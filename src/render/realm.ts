@@ -98,6 +98,20 @@ export class Realm {
       g.font = '900 150px "Hiragino Mincho ProN","Noto Serif CJK JP",serif';
       g.fillText('承', 0, -78);
       g.fillText('認', 0, 82);
+    } else if (k === 'dusk' || k === 'storm') {
+      ring(150, 6);
+      for (let i = 0; i < 24; i++) {
+        g.save();
+        g.rotate((i / 24) * Math.PI * 2);
+        g.beginPath();
+        g.moveTo(-11, -160);
+        g.lineTo(11, -160);
+        g.lineTo(0, i % 2 ? -190 : -218);
+        g.fill();
+        g.restore();
+      }
+      g.font = '900 120px "Hiragino Mincho ProN","Noto Serif CJK JP",serif';
+      g.fillText(k === 'dusk' ? '定時' : '豪雨', 0, 6);
     } else {
       ring(120, 6);
       g.font = '900 44px serif';

@@ -41,14 +41,19 @@ export abstract class MenuFlow extends FightFlow {
   protected choose(choice: Choice) {
     this.token++;
     this.setMode('title');
-    this.life = newLife(1, choice.hero, choice.weapon, choice.outfit, choice.element);
+    this.life = newLife(1, choice.hero, choice.weapon, choice.outfit, choice.element, choice.cat);
     this.grown();
     const p = this.player;
     p.reset(0, 6.5, p.maxHp, 0);
     p.dir = 0.35;
     p.draw();
     this.demo = { t: 0.5, i: 0 };
-    this.world.cam.focus = { x: 0, y: 1.05, z: 6.5, dist: 3.2, height: 1.35, side: 0, yaw: 0, shift: 0.27 };
+    // 猫を選ぶ間は、足元の猫に寄る
+    const cat = this.ui.onCats;
+    this.world.cat.settle(cat ? 0 : -0.75, cat ? 7.6 : 6.95, cat ? 0.5 : 0.35);
+    this.world.cam.focus = cat
+      ? { x: 0, y: 0.3, z: 7.6, dist: 1.6, height: 0.62, side: 0, yaw: 0, shift: 0.27 }
+      : { x: 0, y: 1.05, z: 6.5, dist: 3.2, height: 1.35, side: 0, yaw: 0, shift: 0.27 };
     this.world.cam.snap();
     this.ui.heroes(
       this.actions,
@@ -62,7 +67,15 @@ export abstract class MenuFlow extends FightFlow {
     const d = this.demo!,
       p = this.player,
       S = p.style,
-      seq: (string | null)[] = [...comboKeys(S), null, S.start.h, S.moves[S.start.h].h ?? null, null, S.start.c, null];
+      seq: (string | null)[] = [
+        ...comboKeys(S, p.has),
+        null,
+        S.start.h,
+        S.moves[S.start.h].h ?? null,
+        null,
+        S.start.c,
+        null,
+      ];
     let left = Math.min(real, 0.05);
     this.world.time += left;
     p.dir = 0.35;
@@ -89,11 +102,17 @@ export abstract class MenuFlow extends FightFlow {
   }
 
   protected newRun(
-    c: Choice = { hero: this.life.hero, weapon: this.life.gear, outfit: this.life.outfit, element: this.life.element },
+    c: Choice = {
+      hero: this.life.hero,
+      weapon: this.life.gear,
+      outfit: this.life.outfit,
+      element: this.life.element,
+      cat: this.life.cat,
+    },
   ) {
     this.demo = null;
     this.world.stats = newStats();
-    this.life = newLife(undefined, c.hero, c.weapon, c.outfit, c.element);
+    this.life = newLife(undefined, c.hero, c.weapon, c.outfit, c.element, c.cat);
     this.grown();
     this.player.reset(0, 6.5, this.player.maxHp, 0);
     this.clock = LIFE.startMin;

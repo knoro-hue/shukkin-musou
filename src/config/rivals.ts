@@ -8,6 +8,12 @@ export interface RivalDef {
   speed: number;
   /** よろけずに耐える回数 */ poise: number;
 }
+/** メインストーリーの敵。どちらも架空の人物 */
+export const VILLAINS: RivalDef[] = [
+  { id: 'hiruma', name: '蛭間', post: '社長', hp: 380, power: 1, speed: 1.05, poise: 2 },
+  { id: 'hiruma2', name: '蛭間', post: '社長', hp: 720, power: 1.25, speed: 1.15, poise: 3 },
+  { id: 'mido', name: '御堂', post: '専務', hp: 1300, power: 1.45, speed: 1.2, poise: 5 },
+];
 export const RIVALS: RivalDef[] = [
   { id: 'president', name: '永井', post: '社長', hp: 980, power: 1.6, speed: 1.2, poise: 5 },
   { id: 'M', name: '長田', post: '幹部', power: 1, speed: 1, poise: 0 },

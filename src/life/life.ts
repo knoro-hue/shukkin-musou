@@ -4,6 +4,13 @@ import { BILLS, DEBT, SKILL_MAX, SKILL_UP, lessonFee, type SkillId } from '../co
 import { RESTS, restNeed, type RestId } from '../config/rest';
 import { HEROES, OUTFITS, type HeroId, type OutfitId } from '../config/heroes';
 import type { GearId } from '../config/weapons';
+import type { ShardId } from '../config/arms';
+import { reviveArms, type ArmState } from './arms';
+import { CAT_IDS, type CatId } from '../config/cats';
+import { freshCat, growCat, myCat, reviveCats, type CatState } from './cats';
+import { freshSaga, reviveSaga, type Saga } from '../story/saga';
+import { GACHA } from '../config/gacha';
+import { catComfort, freshOwned, freshRoom, reviveRoom, type Owned, type Room } from './room';
 import { DELTA, FOCUS, LIFE, TITLES, type Outcome } from '../config/life';
 
 /** その日のどこまで進んだか */
@@ -55,6 +62,23 @@ export interface Life {
   /** 技に乗せる属性 */ element: ElementId;
   owned: GearId[];
   gear: GearId;
+  /** 武器の育ち具合、集めたカケラ、強敵を倒した回数 */
+  arms: Partial<Record<GearId, ArmState>>;
+  shards: Partial<Record<ShardId, number>>;
+  felled: Partial<Record<string, number>>;
+  /** 迎えた猫、連れて行く猫、最後に食べた日・なでた日・身代わりになった日 */
+  cats: Partial<Record<CatId, CatState>>;
+  cat: CatId;
+  fed: number;
+  patted: number;
+  saved: number;
+  /** 置いた家具と、持っている家具 */
+  room: Room;
+  furniture: Owned;
+  /** 福引のジェムと、最後の★5からの回数 */
+  gems: number;
+  pity: number;
+  /** メインストーリーの進み具合 */ saga: Saga;
   /** まだ払っていない急な出費、借金、次に取り立てが来る日、追い払った回数 */
   bill: { label: string; text: string; cost: number } | null;
   debt: number;
@@ -67,6 +91,7 @@ export const newLife = (
   weapon: GearId = HEROES[hero].weapon,
   outfit: OutfitId = 'vest',
   element: ElementId = elementOf(WEAPONS[weapon].style),
+  cat: CatId = CAT_IDS[0],
 ): Life => ({
   day: 1,
   seed,
@@ -90,6 +115,19 @@ export const newLife = (
   element,
   owned: ['fists', weapon],
   gear: weapon,
+  arms: {},
+  shards: {},
+  felled: {},
+  cats: { [cat]: freshCat(cat) },
+  cat,
+  fed: 0,
+  patted: 0,
+  saved: 0,
+  room: freshRoom(),
+  furniture: freshOwned(),
+  gems: GACHA.gift,
+  pity: 0,
+  saga: freshSaga(),
   bill: null,
   debt: 0,
   dueDay: 0,
@@ -106,6 +144,10 @@ export function reviveLife(old: Partial<Life>): Life {
   if (!l.owned.includes(l.gear)) l.gear = l.owned.at(-1)!;
   if (!(l.outfit in OUTFITS)) l.outfit = 'vest';
   if (!old.element || !(old.element in ELEMENT)) l.element = elementOf(WEAPONS[l.gear].style);
+  reviveArms(l);
+  reviveCats(l);
+  reviveRoom(l);
+  reviveSaga(l);
   if (isHoliday(l.day) && l.phase !== 'home') {
     l.phase = 'home';
     l.slot = 0;
@@ -159,7 +201,10 @@ export function apply(l: Life, kind: Outcome, r: () => number = Math.random): Lo
   const row = { label: d.label, pay, rating: l.rating - was };
   l.log.push(row);
   const s = l.sum;
-  if (kind === 'great') s.great++;
+  if (kind === 'great') {
+    s.great++;
+    l.gems += GACHA.great;
+  }
   if (kind === 'great' || kind === 'ok') s.jobs++;
   if (kind === 'fail') s.fail++;
   if (kind === 'refuse' || kind === 'forgiven') s.refuse++;
@@ -174,7 +219,8 @@ export function payday(l: Life): number {
   const n = Math.round(l.pay / LIFE.payDays / 100) * 100;
   l.money += n;
   l.sum.earned += n;
-  l.log.push({ label: `日給 ${yen(n)}を受け取った`, pay: 0, rating: 0 });
+  l.gems += GACHA.daily;
+  l.log.push({ label: `日給 ${yen(n)}とジェム${GACHA.daily}を受け取った`, pay: 0, rating: 0 });
   if (l.debt > 0) l.debt = Math.ceil((l.debt * (1 + DEBT.interest)) / 100) * 100;
   if (l.day >= DEBT.from && l.day < LIFE.days && roll(l.seed, l.day, 60) < DEBT.rate) {
     const b = BILLS[Math.floor(roll(l.seed, l.day, 61) * BILLS.length)];
@@ -249,6 +295,7 @@ export const dunning = (l: Life) => l.debt > 0 && l.day >= l.dueDay;
 export function nextDay(l: Life): boolean {
   if (l.day >= LIFE.days) return false;
   l.day++;
+  growCat(myCat(l), catComfort(l.room));
   l.phase = isHoliday(l.day) ? 'home' : 'commute';
   l.slot = 0;
   l.job = l.ask = l.rest = null;

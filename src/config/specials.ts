@@ -1,10 +1,11 @@
+import type { CatRole } from '../player/cat';
 import type { StyleId } from './moves';
 
 /**
  * 必殺技の台本。武器ごとに2つあり、続けて同じ技は出ない。時刻は秒、高さと距離は m。
  * 技を足すときは、ここに1件書くだけでよい。
  */
-export type RealmKind = 'clock' | 'stamp' | 'paper';
+export type RealmKind = 'clock' | 'stamp' | 'paper' | 'dusk' | 'storm';
 export type Beat =
   /** 足元の陣と、立ち上る気 */
   | { t: number; do: 'circle'; r: number; sec: number }
@@ -36,6 +37,7 @@ export type Beat =
   /** 周りの世界を塗り替える */
   | { t: number; do: 'realm'; kind: RealmKind; sec: number };
 export interface SpecialDef {
+  /** 奥義だけが持つ、猫の動き */ cat?: CatRole;
   name: string;
   line: string;
   time: number;

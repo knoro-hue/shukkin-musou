@@ -21,7 +21,13 @@ import { LIFE } from '../config/life';
 import { REST_IDS, restNeed, RESTS, type RestId } from '../config/rest';
 import { dateOf, isHoliday, signed, titleOf, yen, type Life } from '../life/life';
 import { glyph } from './glyphs';
-import { SheetUi } from './sheet';
+import { pawMark, type CatActions } from './catui';
+import { GachaUi, type GachaActions } from './gachaui';
+import type { RoomActions } from './roomui';
+import { CHAPTERS, cluesOf, SAGA, sagaNow } from '../story/saga';
+import { comfort } from '../life/room';
+import type { ForgeActions } from './forge';
+import { BREEDS, CAT_IDS, CATS, PAWS } from '../config/cats';
 
 const secText = (s: number) =>
   s < 60 ? `${s.toFixed(1)}秒` : `${Math.floor(s / 60)}分${String(Math.floor(s % 60)).padStart(2, '0')}秒`;
@@ -38,6 +44,10 @@ const stats = (o: OutfitDef) =>
     .join('　') || '増減なし';
 
 export interface MenuActions {
+  /** 武器を鍛える */ forge: ForgeActions;
+  /** 猫の世話 */ cat: CatActions;
+  /** 部屋の模様替え */ room: RoomActions;
+  /** 福引 */ gacha: GachaActions;
   /** 主人公選びへ / 選んで始める / 武器を持ち替える */ start(): void;
   go(c: Choice): void;
   /** 着替える */ wear(id: OutfitId): void;
@@ -58,7 +68,7 @@ export interface NightActions {
   repay(): boolean;
 }
 /** メニューの中身：題名・主人公選び・設定・自宅・結果 */
-export class Ui extends SheetUi {
+export class Ui extends GachaUi {
   title(a: MenuActions, saved: string | null, s: Settings) {
     const again = () => this.title(a, saved, s);
     let armed = false;
@@ -80,7 +90,11 @@ export class Ui extends SheetUi {
       },
     );
   }
-  private tab: 'arms' | 'mark' | 'wear' = 'arms';
+  /** 猫を選ぶ札を開いているか */
+  get onCats() {
+    return this.tab === 'cat';
+  }
+  private tab: 'arms' | 'mark' | 'wear' | 'cat' = 'arms';
   /** 主人公選び。左では選んだ人が武器の技を見せる。武器・属性・服装は札で切り替える */
   heroes(a: MenuActions, c: Choice, back: () => void, pick: (c: Choice) => void) {
     const h = HEROES[c.hero],
@@ -89,15 +103,16 @@ export class Ui extends SheetUi {
       wear = OUTFITS[c.outfit],
       im = this.portraits(),
       acts: Record<string, () => void> = { back, go: () => a.go(c) };
-    for (const tab of ['arms', 'mark', 'wear'] as const)
+    for (const tab of ['arms', 'mark', 'wear', 'cat'] as const)
       acts[`tab-${tab}`] = () => {
         this.tab = tab;
-        this.heroes(a, c, back, pick);
+        pick(c);
       };
     for (const hero of HERO_IDS) acts[hero] = () => pick({ ...c, hero });
     for (const weapon of STARTERS) acts[weapon] = () => pick({ ...c, weapon });
     for (const element of ELEMENT_IDS) acts[element] = () => pick({ ...c, element });
     for (const outfit of OUTFIT_IDS) acts[outfit] = () => pick({ ...c, outfit });
+    for (const cat of CAT_IDS) acts[`cat-${cat}`] = () => pick({ ...c, cat });
     const cell = (id: string, on: boolean, label: string, inside: string, look = '') =>
         `<button class="btn arm${on ? ' on' : ''}" data-a="${id}" aria-label="${label}"${look}>${inside}</button>`,
       meter = (t: string, v: number) =>
@@ -131,10 +146,14 @@ export class Ui extends SheetUi {
           .map(([t, v]) => meter(t, v))
           .join('')}</div>`,
       ],
+      cat: [
+        CAT_IDS.map((k) => cell(`cat-${k}`, k === c.cat, CATS[k].name, CATS[k].name)),
+        `<h3>${CATS[c.cat].name}</h3><p class="say">${BREEDS[CATS[c.cat].breed]}・${CATS[c.cat].coat}</p><p class="say">${CATS[c.cat].nature}</p><p class="say">${pawMark(PAWS[CATS[c.cat].best].color)}${PAWS[CATS[c.cat].best].name}：${PAWS[CATS[c.cat].best].note}</p>`,
+      ],
     }[this.tab] as [string[], string];
     this.open(
       `<div class="to-side who">${HERO_IDS.map((k) => `<button class="btn face${k === c.hero ? ' on' : ''}" data-a="${k}" aria-label="${HEROES[k].name}"><img src="${im[k]}" alt=""></button>`).join('')}</div>
-      <div class="to-side tabs">${tab('arms', '武器', glyph(WEAPONS[c.weapon].style, 'light'))}${tab('mark', '属性', `<i style="background:${hex(el.a)}">${el.mark}</i>`)}${tab('wear', '服装', '')}</div>
+      <div class="to-side tabs">${tab('arms', '武器', glyph(WEAPONS[c.weapon].style, 'light'))}${tab('mark', '属性', `<i style="background:${hex(el.a)}">${el.mark}</i>`)}${tab('wear', '服装', '')}${tab('cat', '猫', '')}</div>
       <div class="to-side arms n${list.length}">${list.join('')}</div>
       <div class="to-side about"><b>${h.name}</b><em>${h.job}</em>${about}</div>
       <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main" data-a="go">この人で出勤</button></div>`,
@@ -157,12 +176,16 @@ export class Ui extends SheetUi {
   private moves(back: () => void) {
     const id = this.today().life.gear,
       st = STYLES[WEAPONS[id].style];
+    const more = 3 - (this.today().life.arms[id]?.nodes.filter((n) => n.startsWith('combo')).length ?? 0);
     this.open(
-      `<h2>技表</h2><p><b class="rk">${st.name}</b>　${st.note}</p><div class="combos">${comboList(WEAPONS[id].style)
+      `<h2>技表</h2><p><b class="rk">${st.name}</b>　${st.note}</p><div class="combos">${comboList(
+        WEAPONS[id].style,
+        (n) => !!this.today().life.arms[id]?.nodes.includes(n),
+      )
         .map(([k, n]) => `<span>${k}</span><b>${n}</b>`)
         .join(
           '',
-        )}</div><p>「${st.skill.name}」${st.skill.note}</p><button class="btn main" data-a="back">もどる</button>`,
+        )}</div><p>「${st.skill.name}」${st.skill.note}${more ? `　／　武器を鍛えると、連続技があと${more}つ増える` : ''}</p><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       { back },
     );
@@ -170,7 +193,7 @@ export class Ui extends SheetUi {
   /** 持っている武器の持ち替え */
   private carry(a: MenuActions, back: () => void) {
     const l = this.today().life,
-      acts: Record<string, () => void> = { back };
+      acts: Record<string, () => void> = { back, forge: () => this.forge(l, a.forge, () => this.carry(a, back)) };
     for (const id of l.owned)
       acts[id] = () => {
         if (l.gear !== id) {
@@ -179,7 +202,7 @@ export class Ui extends SheetUi {
         }
       };
     this.open(
-      `<h2>持ち替え</h2><p>ほかの武器は、帰宅後の買い物で手に入る</p><div class="grid">${l.owned.map((id) => `<button class="btn item" data-a="${id}"><b>${WEAPONS[id].name}</b><em>${l.gear === id ? '装備中' : ''}</em><small>${STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>持ち替え</h2><p>ほかの武器は、帰宅後の買い物で手に入る</p><div class="grid">${l.owned.map((id) => `<button class="btn item" data-a="${id}"><b>${WEAPONS[id].name}</b><em>${l.gear === id ? '装備中　' : ''}ランク${l.arms[id]?.rank ?? 1}</em><small>${STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div><button class="btn main" data-a="forge">鍛える</button><button class="btn" data-a="back">もどる</button>`,
       'dark wide',
       acts,
     );
@@ -217,7 +240,7 @@ export class Ui extends SheetUi {
   pauseMenu(a: MenuActions, s: Settings) {
     const again = () => this.pauseMenu(a, s);
     this.open(
-      `<h2>小休憩</h2><button class="btn main" data-a="res">仕事に戻る</button><div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="mark">属性</button></div><div class="row"><button class="btn" data-a="q">今日の状況</button><button class="btn" data-a="help">操作説明</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">直前の保存から</button><button class="btn" data-a="title">タイトルへ</button></div>`,
+      `<h2>小休憩</h2><button class="btn main" data-a="res">仕事に戻る</button><div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="cat">猫</button></div><div class="row"><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="saga">物語</button><button class="btn" data-a="q">状況</button><button class="btn" data-a="help">操作</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>`,
       'dim',
       {
         res: () => a.resume(),
@@ -225,6 +248,9 @@ export class Ui extends SheetUi {
         arm: () => this.carry(a, again),
         wear: () => this.wear(a, again),
         mark: () => this.imbue(a, again),
+        cat: () => this.cats(this.today().life, a.cat, false, again),
+        gacha: () => this.gacha(this.today().life, a.gacha, again),
+        saga: () => this.saga(again),
         q: () => this.report1(again),
         help: () => this.help(a, again),
         set: () => this.settings(a, s, again),
@@ -241,6 +267,22 @@ export class Ui extends SheetUi {
             `<span>${r.label}</span><b>${r.pay ? yen(r.pay, true) : ''}${r.rating ? ` <i>評価${signed(r.rating)}</i>` : ''}</b>`,
         )
         .join('') || '<span>まだ何も起きていない</span><b></b>'
+    );
+  }
+  /** 物語のあらすじと、集めた証拠 */
+  private saga(back: () => void) {
+    const l = this.today().life,
+      s = SAGA[l.saga.at],
+      clues = cluesOf(l),
+      ch = s?.ch ?? CHAPTERS.length + 1;
+    this.open(
+      `<h2>押していない判</h2><p>${s ? `<b class="rk">第${'一二三四五六'[ch - 1]}章 ${CHAPTERS[ch - 1][0]}</b><br>次：${s.goal}${sagaNow(l) ? '' : '（次の出勤日から）'}` : '<b class="rk">完結</b><br>専務の不正と、ドロン倉庫の脱税を暴いた'}</p><h3>これまで</h3><div class="help">${
+        CHAPTERS.slice(0, ch - 1)
+          .map(([t, n], i) => `<b>${i + 1}章</b><span>${t}：${n}</span>`)
+          .join('') || '<b>序</b><span>まだ、何も起きていない</span>'
+      }</div><h3>証拠</h3><div class="help">${clues.map(([t, n], i) => `<b>${i + 1}</b><span>${t}：${n}</span>`).join('') || '<b>―</b><span>まだ無い</span>'}</div><button class="btn main" data-a="back">もどる</button>`,
+      'dark help-sheet',
+      { back },
     );
   }
   private report1(back: () => void) {
@@ -262,11 +304,15 @@ export class Ui extends SheetUi {
       n = l.day < LIFE.days ? dateOf(l.day + 1) : null;
     this.open(
       `<h2>${off ? '休日の夜' : 'おつかれさま'}</h2><p>${dateOf(l.day).text}　${l.day}日目 / ${LIFE.days}日　<b class="rk">${titleOf(l.rating)}</b>${said ? `<br>${said}` : ''}</p><div class="stats"><span>月給</span><b>${yen(l.pay)} <i class="${dp < 0 ? 'down' : 'up'}">${dp ? yen(dp, true) : '±0'}</i></b><span>評価</span><b>${l.rating} <i class="${dr < 0 ? 'down' : 'up'}">${dr ? signed(dr) : '±0'}</i></b><span>所持金</span><b>${yen(l.money)}</b>${off ? `<span>能力</span><b class="sk">${this.skills(l)}</b>` : ''}${this.owe(l) || off ? this.owe(l) : `<span>早退させた人（累計）</span><b>${st.kills}人</b>`}</div>
-      <h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div>${last ? '<button class="btn main" data-a="go">一年を振り返る</button>' : `<div class="row">${off ? '' : `<button class="btn" data-a="study">鍛える<small>${l.trained ? '今夜はもう済んだ' : '今夜1つだけ'}</small></button>`}<button class="btn" data-a="shop">買い物<small>武器をそろえる</small></button></div><button class="btn main" data-a="go">翌朝 ${n!.text} へ<small>${next ? '会社は休み。過ごし方を選べる' : `${WORLD.station}から歩いて出勤`}</small></button>${next ? '' : '<button class="btn" data-a="near">会社の近くまで早送り</button>'}`}<button class="btn" data-a="t">保存してタイトルへ</button>`,
+      <h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div>${last ? '<button class="btn main" data-a="go">一年を振り返る</button>' : `<div class="row four">${off ? '' : `<button class="btn" data-a="study">自分<small>${l.trained ? '済み' : '鍛える'}</small></button>`}<button class="btn" data-a="forge">武器<small>ランク${l.arms[l.gear]?.rank ?? 1}</small></button><button class="btn" data-a="cat">猫<small>${l.fed === l.day ? '満腹' : 'ごはん'}</small></button><button class="btn" data-a="shop">買い物<small>${l.debt ? '返済' : '武器'}</small></button><button class="btn" data-a="room">部屋<small>快適さ${comfort(l.room)}</small></button><button class="btn" data-a="gacha">福引<small>${l.gems >= 1000 ? '10回できる' : `ジェム${l.gems}`}</small></button></div><button class="btn main" data-a="go">翌朝 ${n!.text} へ<small>${next ? '会社は休み。過ごし方を選べる' : `${WORLD.station}から歩いて出勤`}</small></button>${next ? '' : '<button class="btn" data-a="near">会社の近くまで早送り</button>'}`}<button class="btn" data-a="t">保存してタイトルへ</button>`,
       'dim day',
       {
         study: () => this.study(l, n1, again),
         shop: () => this.shop(l, n1, again),
+        forge: () => this.forge(l, a.forge, again),
+        cat: () => this.cats(l, a.cat, true, again),
+        room: () => this.decorate(l, a.room, again),
+        gacha: () => this.gacha(l, a.gacha, again),
         go: () => a.nextDay(false),
         near: () => a.nextDay(true),
         t: () => a.title(),

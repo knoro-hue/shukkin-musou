@@ -16,13 +16,35 @@ export const BENCHES: {
   z0: number;
   n: number;
   /** 片側だけ（内側は名前のある人の席） */ outer?: boolean;
-}[] = [1, -1].flatMap((s) => [
-  { c: 6.95 * s, z0: -5.65, n: 8, outer: true },
-  { c: 11.6 * s, z0: -5.65, n: 8 },
-  { c: 16.6 * s, z0: -5.65, n: 8 },
-  { c: 11.6 * s, z0: 9.9, n: 7 },
-  { c: 16.6 * s, z0: 9.9, n: 7 },
-]);
+}[] = [1, -1]
+  .flatMap((s) => [
+    { c: 6.95 * s, z0: -5.65, n: 8, outer: true },
+    { c: 11.6 * s, z0: -5.65, n: 8 },
+    { c: 16.6 * s, z0: -5.65, n: 8 },
+    { c: 11.6 * s, z0: 9.9, n: 7 },
+    { c: 16.6 * s, z0: 9.9, n: 7 },
+  ])
+  .filter((b) => b.c > -16);
+/** 左の壁沿いに並ぶ会議室。gate は入口の中心、table は机の中心 */
+export const ROOMS = { x0: -20, x1: -14.9, z0: 11, d: 5.7, n: 5, door: 1.5 };
+export const roomAt = (i: number) => {
+  const z1 = ROOMS.z0 - i * ROOMS.d;
+  return { z0: z1 - ROOMS.d, z1, gate: z1 - 1.15, table: { x: -17.5, z: z1 - 3.2 } };
+};
+/** 主人公が呼ばれる会議室 */
+export const MEET_ROOM = 2;
+const table = roomAt(MEET_ROOM).table;
+/** 会議の席。入口に近い側に主人公、奥に呼んだ上司、机の両側に同僚 */
+export const MEET = {
+  me: { x: table.x + 1.6, z: table.z, dir: -Math.PI / 2 },
+  chair: { x: table.x - 1.65, z: table.z, dir: Math.PI / 2 },
+  mates: [
+    [table.x, table.z + 1.25, Math.PI],
+    [table.x, table.z - 1.25, 0],
+  ] as [number, number, number][],
+};
+/** 幹部の席。奥の窓を背にして並ぶ。机の中心 */
+export const EXEC = { z: -35.6, back: 1.15, x: { M: -4.4, C: 0, G: 4.4 } };
 /** 植え込みのある大きな木の机 */
 export const TABLE = { x: 0, z: 4.2, w: 2.9, d: 7.2 };
 /** 社長室。壁はガラスで、手前の中央が入口 */
@@ -49,6 +71,12 @@ export function crowdSeats(named: number, walking: number): Seat[] {
     for (let i = 0; i < 4; i++)
       out.push({ x: TABLE.x + s * (TABLE.w / 2 + 0.38), z: TABLE.z + 2.55 - i * PITCH, dir: (-P / 2) * s, bare: true });
   for (const [x, z] of LOUNGE) for (const s of [1, -1]) out.push({ x: x + s * 0.95, z, dir: (-P / 2) * s, bare: true });
+  for (let i = 0; i < ROOMS.n; i++) {
+    if (i === MEET_ROOM) continue;
+    const { x, z } = roomAt(i).table;
+    for (const s of [1, -1])
+      for (const q of [-0.6, 0.6]) out.push({ x: x + q, z: z + s * 1.25, dir: s > 0 ? P : 0, bare: true });
+  }
   const want = HEADCOUNT - 1 - named - walking;
   let spare = out.length - want;
   if (spare < 0) throw new Error('席が足りません');
@@ -68,7 +96,7 @@ export const STROLL: [number, number, number, number][] = [
   [-9.1, -21, -9.1, 9],
   [14.1, 9, 14.1, -19],
   [-14.1, -19, -14.1, 9],
-  [-18, -4.1, 18, -4.1],
+  [-13.9, -4.1, 18, -4.1],
   [18, -20.6, 8.6, -20.6],
   [-8.6, -24.4, -18.6, -24.4],
   [4.4, 10, 4.4, -2.4],

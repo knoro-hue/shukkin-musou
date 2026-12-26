@@ -11,6 +11,8 @@ import { PLAYER } from '../config/tuning';
 import { WORLD } from '../config/world';
 import { Input } from '../input/input';
 import { type Job } from '../life/jobs';
+import { myCat } from '../life/cats';
+import { armOf, armState } from '../life/arms';
 import { apply, Focus, newLife, type Life } from '../life/life';
 import { SKILL_UP } from '../config/grow';
 import { ELEMENT } from '../config/elements';
@@ -20,6 +22,8 @@ import { Player } from '../player/player';
 import { renderCutin } from '../render/portraits';
 import type { CharModel } from '../render/rig';
 import { newStats, store } from '../save/save';
+import { sagaNow } from '../story/saga';
+import { easeHp } from '../life/room';
 import { Stage } from '../stage/stage';
 import { nameOf } from '../story/script';
 import { Story, type Target } from '../story/story';
@@ -61,6 +65,8 @@ export abstract class Flow {
   protected jokerTold = false;
   protected crowd: CharModel[] = [];
   protected token = 0;
+  /** 本筋の戦いの最中か。勝つと次へ進む */
+  protected sagaFight = false;
 
   /** いまの仕事と、今日すでに出た仕事 */
   job: Job | null = null;
@@ -100,7 +106,7 @@ export abstract class Flow {
   /** 着替えた姿を、出す前に準備しておく */
   protected dressed() {
     const gear = this.life.gear;
-    this.cinema.prepare(this.player.hero, this.player.outfit, gear === 'fists' ? null : gear);
+    this.cinema.prepare(this.player.hero, this.player.outfit, gear === 'fists' ? null : gear, this.player.mine);
     void this.display.prepare(this.world.scene, this.world.cam.cam);
   }
 
@@ -158,7 +164,12 @@ export abstract class Flow {
   }
 
   protected begin() {
-    this.cinema.prepare(this.player.hero, this.player.outfit, this.life.gear === 'fists' ? null : this.life.gear);
+    this.cinema.prepare(
+      this.player.hero,
+      this.player.outfit,
+      this.life.gear === 'fists' ? null : this.life.gear,
+      this.player.mine,
+    );
     this.setMode('play');
     this.ui.closeSheet();
     this.ui.hud(true);
@@ -195,6 +206,7 @@ export abstract class Flow {
   protected loadStage(id: Theme) {
     const w = this.world;
     w.clearCombat();
+    w.fierce = 1;
     w.fx.clear();
     this.story.clear();
     if (w.stage) w.stage.dispose();
@@ -203,9 +215,10 @@ export abstract class Flow {
     this.jokerTold = false;
     this.crestT = this.crestN = 0;
     this.seated = false;
+    this.sagaFight = false;
     const d = this.def,
       out = d.theme === 'akiba';
-    w.stage = new Stage(d, this.evening);
+    w.stage = new Stage(d, this.evening, this.life.room);
     w.scene.add(w.stage.group);
     w.outdoor(out);
     this.inside = out && inHall(this.player.x, this.player.z);
@@ -240,6 +253,7 @@ export abstract class Flow {
     this.brawl = false;
     this.player.reset(at[0], at[1], hp, gauge);
     this.player.dir = at[2] + Math.PI;
+    this.world.cat.come();
     this.world.cam.snap(at[2]);
   }
 
@@ -280,7 +294,7 @@ export abstract class Flow {
     p.maxHp = PLAYER.hp + l.skill.tough * SKILL_UP.hp;
     p.power = (1 + l.skill.power * SKILL_UP.power) * h.power;
     const o = OUTFITS[l.outfit];
-    p.maxHp += h.hp + o.hp;
+    p.maxHp += h.hp + o.hp + easeHp(l.room);
     p.power *= o.power;
     p.speed = h.speed * o.speed;
     p.taken = o.taken;
@@ -288,10 +302,13 @@ export abstract class Flow {
     p.element = ELEMENT[l.element];
     p.hp = Math.min(p.hp, p.maxHp);
     this.dress();
-    if (p.own !== l.gear) {
+    const arm = armOf(armState(l, l.gear), l.gear);
+    if (p.own !== l.gear || p.mine.kind !== arm.kind || p.mine.tier !== arm.tier) {
       p.dropWeapon();
       p.own = l.gear;
     }
+    p.mine = arm;
+    this.world.cat.become(l.cat, myCat(l));
     this.ui.hero = h.name;
   }
 
@@ -301,6 +318,7 @@ export abstract class Flow {
     const on = this.fighting && !this.world.practice;
     if (on === this.brawl) return;
     this.brawl = on;
+    if (!on) this.world.fierce = 1;
     const p = this.player,
       { outfit } = this.life,
       o = OUTFITS[outfit];
@@ -334,6 +352,22 @@ export abstract class Flow {
     return d.theme === 'office' && l.phase === 'leave' ? d.doors[0] : null;
   }
 
+  /** 本筋の行き先。いまの場所で進められるときだけ */
+  get saga(): GoalInfo | null {
+    const s = sagaNow(this.life);
+    if (!s || !['desk', 'leave'].includes(this.life.phase)) return null;
+    const here = this.def.theme === 'office' ? 'office' : this.def.theme === 'akiba' && this.evening ? 'akiba' : null,
+      a = this.story.actor(s.who);
+    if (here !== s.stage || !a?.shown) return null;
+    return {
+      title: `本筋 ${'一二三四五六'[s.ch - 1]}章`,
+      text: s.goal,
+      x: a.x,
+      z: a.z,
+      y: a.model.height + 0.45,
+      id: s.who,
+    };
+  }
   get goal(): GoalInfo | null {
     const l = this.life,
       d = this.def,

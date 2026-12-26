@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { elementOf } from '../config/elements';
+import { draw } from '../life/gacha';
+import { furnish } from '../life/room';
+import { CAT_IDS, CATS, PAWS } from '../config/cats';
+import { feed, hasPerk, myCat, pat, pickCat, pickPaw } from '../life/cats';
+import { rankUp, unlock, useKind } from '../life/arms';
 import { audio, setVibrate, vibrate } from '../audio/audio';
 import type { BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
@@ -63,6 +68,9 @@ export class Game extends MenuFlow {
     this.actions = this.createActions();
     this.connectUi();
     this.connectWorld();
+    this.world.cat.earn = (yen) => {
+      this.life.money += yen;
+    };
     this.applySettings();
     const q = new URLSearchParams(location.search);
     if (q.has('debug')) {
@@ -127,9 +135,68 @@ export class Game extends MenuFlow {
       start: () => {
         const hero = HERO_IDS[0],
           weapon = HEROES[hero].weapon;
-        this.choose({ hero, weapon, element: elementOf(WEAPONS[weapon].style), outfit: 'vest' });
+        this.choose({ hero, weapon, element: elementOf(WEAPONS[weapon].style), outfit: 'vest', cat: CAT_IDS[0] });
       },
       go: (c) => this.newRun(c),
+      cat: {
+        pick: (id) => {
+          const own = !!this.life.cats[id],
+            no = pickCat(this.life, id);
+          if (no) return no;
+          this.cared();
+          return own ? `${CATS[id].name}を連れて行く` : `${CATS[id].name}を迎えた！`;
+        },
+        paw: (p) => {
+          const no = pickPaw(this.life, p);
+          if (no) return no;
+          this.cared();
+          return `${PAWS[p].name}に替えた`;
+        },
+        feed: (i) => {
+          if (this.mode !== 'home') return '家に帰ってから';
+          if (this.life.fed === this.life.day) return 'もうおなかいっぱい。また明日';
+          const up = feed(this.life, i);
+          if (up === null) return 'お金が足りない';
+          this.cared();
+          return this.grew(up, 'おいしそうに食べている');
+        },
+        pat: () => {
+          if (this.mode !== 'home') return '家に帰ってから';
+          const up = pat(this.life);
+          if (up === null) return '今日はもう、そっとしておこう';
+          this.cared();
+          return this.grew(up, 'のどを鳴らしている');
+        },
+      },
+      room: {
+        look: (r) => this.look(r),
+        put: (s, i) => {
+          const no = furnish(this.life, s, i);
+          if (no) return no;
+          this.grown();
+          this.save();
+          audio.sfx('pickup');
+          return '';
+        },
+      },
+      gacha: {
+        draw: (n) => {
+          const got = draw(this.life, n);
+          if (!got) return null;
+          this.grown();
+          this.save();
+          return got;
+        },
+        gems: (n) => {
+          this.life.gems += n;
+          this.save();
+        },
+      },
+      forge: {
+        rank: (g) => this.forged(() => rankUp(this.life, g)),
+        unlock: (g, n) => this.forged(() => unlock(this.life, g, n)),
+        kind: (g, i) => this.forged(() => useKind(this.life, g, i)),
+      },
       continueRun: () => this.load(),
       resume: () => this.resume(),
       retry: () => this.retry(),
@@ -163,20 +230,54 @@ export class Game extends MenuFlow {
     };
   }
 
+  private grew(up: number, said: string) {
+    const l = this.life;
+    return up ? `${CATS[l.cat].name}がLv${myCat(l).lv}に育った！` : `${CATS[l.cat].name}は${said}`;
+  }
+  private cared() {
+    this.grown();
+    this.save();
+    audio.sfx('meow');
+  }
+  /** 武器を鍛えた結果を体に反映して残す */
+  private forged(run: () => string): string {
+    if (this.fighting) return '喧嘩の最中は鍛えられない';
+    const no = run();
+    if (no) return no;
+    this.grown();
+    this.save();
+    audio.sfx('stamp');
+    return '';
+  }
+
   private connectWorld() {
     this.world.events = {
       popup: (t, x, y, z, c) => this.ui.popup(t, x, y, z, c),
       toast: (t, s) => this.ui.toast(t, s),
       cutin: (a, b, el) => this.ui.cutin(a, b, el, this.face()),
       arte: (a, b, el) => {
-        this.cinema.play(this.player.hero, this.player.outfit, this.player.armed, el);
+        this.cinema.play(
+          this.player.hero,
+          this.player.outfit,
+          this.player.armed,
+          el,
+          this.player.arm,
+          this.player.special?.d.cat ? this.world.cat.model : null,
+        );
         this.ui.cutin(a, b, el, null);
       },
       combo: (n) => this.ui.combo(n),
       move: (n, k, first) => this.ui.chain(n, k, first),
       foeDown: (f) => this.onFoeDown(f),
       playerDown: () => this.onPlayerDown(),
-      rescue: () => false,
+      rescue: () => {
+        const l = this.life;
+        if (l.saved === l.day || !hasPerk(myCat(l), 'save')) return false;
+        l.saved = l.day;
+        audio.sfx('meow');
+        this.ui.toast(`${this.world.cat.name}が身代わりになった！`, 2);
+        return true;
+      },
       finisher: () => this.startFinisher(),
       tutorial: (k) => this.tutorial.notify(k),
       provoke: (x, z, d, r) => this.provoke(x, z, d, r),
@@ -418,6 +519,7 @@ export class Game extends MenuFlow {
       this.boss.t += real;
       this.boss.sync(real);
     }
+    w.cat.rest(real, this.mode === 'home' ? 'sleep' : 'sit', this.mode === 'home' ? this.bedY : 0);
     w.stage.update(w.time, real, this.view);
     w.fx.update(real);
   }
@@ -434,8 +536,11 @@ export class Game extends MenuFlow {
     const p = this.player;
     const st = this.story;
     const level = (o: { x: number; z: number }) => Math.abs(w.stage.lift(o.x, o.z)) < 0.2;
+    const cat = w.cat;
+    if (level(cat)) w.fx.shadow(cat.x, cat.z, 0.17);
     for (const o of [p, ...w.foes]) if (level(o)) w.fx.shadow(o.x, o.z, o.radius);
     st.goalId = goal?.id ?? null;
+    st.sagaId = goal ? (this.saga?.id ?? null) : null;
     st.open = goal && (goal.id === 'seat' || goal.id === 'meet') ? goal.id : null;
     w.stage.rise(p.x, p.z);
     st.update(real, w.time, p, w.cam.cam.position, this.seated);
@@ -481,16 +586,27 @@ export class Game extends MenuFlow {
     const { ui, world: w, player: p, life: l, talkTarget: target } = this;
     const floor = (this.def.theme === 'akiba' && floorName(p.x, p.z)) || this.def.floor;
     const beforeWork = l.phase === 'commute' || l.phase === 'arrive' || (l.phase === 'desk' && l.slot === 0);
-    ui.bars(p.hp / p.maxHp, p.gauge / PLAYER.gaugeMax, this.clock, floor, beforeWork ? LIFE.workMin : 0);
+    ui.bars(
+      p.hp / p.maxHp,
+      Math.min(1, p.gauge / p.gaugeTop),
+      p.gaugeTop > PLAYER.gaugeMax,
+      this.clock,
+      floor,
+      beforeWork ? LIFE.workMin : 0,
+    );
     ui.status(l);
     const top = this.boss?.alive ? this.boss : w.living.find((f) => f instanceof Mob && f.civil?.who);
     ui.boss(top ? top.name : null, top ? top.hp / top.maxHp : 0, top?.weak ?? null);
     const ammo = p.style.mag ? p.ammo : null;
     const thing = p.weapon?.id ?? '';
     ui.pads(p.styleId, thing, p.style.skill.name, p.skillWait, ammo, p.state === 'reload', this.input.stick);
-    ui.action(p.gauge >= PLAYER.gaugeMax && w.living.length > 0 && !w.practice, this.actionLabel());
-    ui.quest(goal ? { title: goal.title, goal: goal.text, main: true } : null);
-    const way = goal && !(target && goal.id !== 'door') ? this.wayPoint(goal) : null;
+    const ready = p.gauge >= PLAYER.gaugeMax && w.living.length > 0 && !w.practice;
+    ui.action(!ready ? 0 : p.arteReady ? 2 : 1, this.actionLabel());
+    // 本筋が進められるときは、そちらを先に案内する
+    const saga = goal && this.saga,
+      show = saga || goal;
+    ui.quest(show ? { title: show.title, goal: show.text, main: !saga } : null);
+    const way = show && !(target && show.id !== 'door') ? this.wayPoint(show) : null;
     ui.way(way ? { ...w.cam.project(way.x, way.y, way.z), dist: way.dist } : null);
 
     const near = target?.kind === 'npc' ? target.a : null;

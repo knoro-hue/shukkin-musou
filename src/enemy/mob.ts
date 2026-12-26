@@ -25,7 +25,7 @@ const DOWN = 1.05;
 
 export class Mob extends Foe {
   readonly def: EnemyDef;
-  readonly name: string;
+  name: string;
   /** 威力・速さの倍率と、よろけずに耐える回数 */ power = 1;
   quick = 1;
   poise = 0;

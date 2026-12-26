@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { CAT, CAT_IDS, CATS, PAWS } from '../../src/config/cats';
+import { RANK_MAX } from '../../src/config/arms';
+import { GACHA } from '../../src/config/gacha';
+import { FURNITURE, SLOT_IDS } from '../../src/config/room';
+import { armState, useKind } from '../../src/life/arms';
+import {
+  feed,
+  freshCat,
+  growCat,
+  hasPerk,
+  myCat,
+  pat,
+  pawPower,
+  pawsOf,
+  pawWait,
+  pickCat,
+  pickPaw,
+} from '../../src/life/cats';
+import { armsOf, draw, giveArm } from '../../src/life/gacha';
+import { newLife, nextDay, reviveLife } from '../../src/life/life';
+import { comfort, easeHp, furnish } from '../../src/life/room';
+
+describe('猫', () => {
+  it('得意な手ははじめから使え、レベルが上がるとほかの手を覚える', () => {
+    for (const id of CAT_IDS) {
+      expect(pawsOf(id, 1)).toEqual([CATS[id].best]);
+      expect(pawsOf(id, CAT.max).length).toBe(Object.keys(PAWS).length);
+    }
+  });
+  it('ごはんは1日1回。育つほど強く、手を貸すのも早くなる', () => {
+    const l = newLife(1);
+    expect(feed(l, 0)).not.toBeNull();
+    expect(feed(l, 0)).toBeNull();
+    expect(pat(l)).not.toBeNull();
+    expect(pat(l)).toBeNull();
+    const a = freshCat('soba'),
+      b = freshCat('soba');
+    growCat(b, 1e6);
+    b.bond = 100;
+    expect(b.lv).toBe(CAT.max);
+    expect(pawPower('soba', b)).toBeGreaterThan(pawPower('soba', a));
+    expect(pawWait(b)).toBeLessThan(pawWait(a));
+    expect(hasPerk(b, 'save')).toBe(true);
+  });
+  it('お金がないと迎えられず、覚えていない手は選べない', () => {
+    const l = newLife(1);
+    l.money = 0;
+    expect(pickCat(l, 'kinako')).not.toBe('');
+    l.money = CAT.adopt;
+    expect(pickCat(l, 'kinako')).toBe('');
+    expect(l.money).toBe(0);
+    expect(pickPaw(l, 'punch')).not.toBe('');
+  });
+});
+describe('部屋', () => {
+  it('買った家具は次からただで置ける。快適なほど体力が増える', () => {
+    const l = newLife(1);
+    l.money = 60_000;
+    expect(furnish(l, 'sofa', 2)).toBe('');
+    expect(l.money).toBe(0);
+    expect(furnish(l, 'sofa', 0)).toBe('');
+    expect(furnish(l, 'sofa', 2)).toBe('');
+    expect(furnish(l, 'bed', 1)).not.toBe('');
+    expect(easeHp(l.room)).toBeGreaterThan(0);
+  });
+  it('どの場所も、はじめの家具はただで、ほかは有料で快適', () => {
+    for (const s of SLOT_IDS)
+      FURNITURE[s].forEach((d, i) => {
+        expect(d.price > 0).toBe(i > 0);
+        expect(d.ease > 0).toBe(i > 0);
+      });
+  });
+  it('キャットタワーがあると、猫が毎晩育つ', () => {
+    const l = newLife(1);
+    l.room.corner = 1;
+    nextDay(l);
+    expect(myCat(l).xp).toBeGreaterThan(0);
+  });
+  it('古い保存や壊れた値を直す', () => {
+    const l = reviveLife({ day: 3, cat: 'nobody' as never, room: { sofa: 9 } as never });
+    expect(l.room.sofa).toBe(0);
+    expect(comfort(l.room)).toBe(0);
+    expect(l.gems).toBe(GACHA.gift);
+    expect(myCat(l).lv).toBe(1);
+  });
+});
+describe('福引', () => {
+  const lcg = (s: number) => () => (s = (s * 48271) % 2147483647) / 2147483647;
+  it('画面に出している確率のとおりに当たる', () => {
+    const l = newLife(1),
+      r = lcg(77),
+      n = { 3: 0, 4: 0, 5: 0 };
+    l.gems = 1e9;
+    for (let i = 0; i < 60_000; i++) {
+      l.pity = 0;
+      n[draw(l, 1, r)![0].star]++;
+    }
+    expect(n[5] / 60_000).toBeCloseTo(GACHA.rate5, 2);
+    expect(n[4] / 60_000).toBeCloseTo(GACHA.rate4, 2);
+  });
+  it('10回なら★4以上が必ず入り、天井では★5が出る', () => {
+    const l = newLife(1),
+      dull = () => 0.999;
+    l.gems = 1e6;
+    expect(draw(l, 10, dull)!.some((q) => q.star >= 4)).toBe(true);
+    l.pity = GACHA.pity - 1;
+    expect(draw(l, 1, dull)![0].star).toBe(5);
+    expect(l.pity).toBe(0);
+  });
+  it('ジェムが足りないと回せない', () => {
+    const l = newLife(1);
+    l.gems = GACHA.ten - 1;
+    expect(draw(l, 10)).toBeNull();
+    expect(l.gems).toBe(GACHA.ten - 1);
+  });
+  it('限定の武器は買えず、重なるとランクが上がる', () => {
+    const l = newLife(1);
+    expect(armsOf(5).length).toBe(7);
+    expect(useKind(l, 'hammer', 3)).not.toBe('');
+    expect(giveArm(l, 'hammer', 3, 5).fresh).toBe(true);
+    expect(l.owned).toContain('hammer');
+    giveArm(l, 'hammer', 3, 5);
+    expect(armState(l, 'hammer').rank).toBe(1 + GACHA.dupe5);
+    armState(l, 'hammer').rank = RANK_MAX;
+    giveArm(l, 'hammer', 3, 5);
+    expect(l.shards.trump).toBe(1);
+  });
+});

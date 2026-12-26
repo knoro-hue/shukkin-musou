@@ -2,6 +2,7 @@ import { Bgm } from './bgm';
 import type { TrackId } from './tracks';
 
 type Sfx =
+  | 'meow'
   | 'swing'
   | 'swingHeavy'
   | 'shoot'
@@ -251,6 +252,11 @@ class AudioEngine {
         break;
       case 'paper':
         this.burst(t, 0.12, 5200, 0.24, 'highpass');
+        break;
+      case 'meow':
+        this.tone(t, 620, 1150, 0.1, 'triangle', 0.3);
+        this.tone(t + 0.09, 1150, 560, 0.24, 'triangle', 0.3);
+        this.tone(t + 0.09, 2300, 1120, 0.2, 'sine', 0.07);
         break;
       case 'elevator':
         this.tone(t, 784, 784, 0.5, 'sine', 0.3);

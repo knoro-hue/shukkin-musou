@@ -8,7 +8,7 @@ import { bossModel } from '../render/models';
 /** 幹部の共通部分。通常は怯まず、隙（stun）の間だけ大きく削れて投げも通る */
 export abstract class Boss extends Foe {
   readonly def: BossDef;
-  readonly name: string;
+  name: string;
   protected stunMul = 1.35;
   protected stunPose = 'dizzy';
   protected starsY: number;
@@ -39,6 +39,11 @@ export abstract class Boss extends Foe {
   }
   stun(sec: number) {
     this.setState('stun', sec);
+  }
+  /** 倒されるたびに強くなって戻る */
+  toughen(level: number, hp: number) {
+    this.hp = this.maxHp = Math.round(this.maxHp * hp);
+    if (level) this.name += ` Lv${level + 1}`;
   }
   update(dt: number) {
     if (this.alive) this.fightTime += dt;

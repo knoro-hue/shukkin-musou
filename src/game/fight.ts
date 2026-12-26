@@ -1,3 +1,6 @@
+import { SAGA } from '../story/saga';
+import { DROP_ARM, GACHA } from '../config/gacha';
+import { armsOf, giveArm } from '../life/gacha';
 import * as THREE from 'three';
 import { audio, vibrate } from '../audio/audio';
 import { Boss } from '../boss/boss';
@@ -10,11 +13,15 @@ import { TEXT } from '../config/dialogue';
 import type { EnemyId } from '../config/enemies';
 import { LIFE } from '../config/life';
 import { ELEMENTS } from '../config/look';
-import { JOKER, RIVALS } from '../config/rivals';
+import { JOKER, RIVALS, VILLAINS } from '../config/rivals';
 import { Joker } from '../enemy/joker';
 import type { Foe } from '../enemy/foe';
 import { Mob } from '../enemy/mob';
 import { yen } from '../life/life';
+import { DROPS, SHARDS } from '../config/arms';
+import { CAT, CATS } from '../config/cats';
+import { growCat, myCat } from '../life/cats';
+import { loot, rematch } from '../life/arms';
 import { DEBT } from '../config/grow';
 import { LOOKS } from '../story/cast';
 import { figure } from '../render/figure';
@@ -60,12 +67,18 @@ export abstract class FightFlow extends HomeFlow {
   ) {
     const w = this.world,
       m = id === 'joker' ? new Joker(w, x, z, c) : new Mob(w, id, x, z, w.living.length, c),
-      rv = RIVALS.find((q) => q.id === c.who);
+      rv = [...RIVALS, ...VILLAINS].find((q) => q.id === c.who);
     if (rv) {
       m.maxHp = m.hp = rv.hp ?? m.hp;
       m.power = rv.power;
       m.quick = rv.speed;
       m.poise = rv.poise;
+    }
+    if (c.who && c.who in DROPS) {
+      const r = rematch(this.life, c.who);
+      m.maxHp = m.hp = Math.round(m.hp * r.hp);
+      w.fierce = r.power;
+      if (r.level) m.name += ` Lv${r.level + 1}`;
     }
     m.dir = m.dirToPlayer;
     w.stage.move(m, m.radius);
@@ -90,6 +103,12 @@ export abstract class FightFlow extends HomeFlow {
     if (d.id === JOKER.id) {
       w0.fx.blaze.boom(a.x, a.z, 2, ELEMENTS.rulers);
     }
+    if (this.sagaFight && d.id.startsWith('hiruma'))
+      for (let i = 0; i < (d.id === 'hiruma' ? 1 : 2); i++)
+        this.addFoe('thug', a.x + (i ? 1.8 : -1.8), a.z - 1.4, {
+          model: [LOOKS.oda, LOOKS.student][i](),
+          name: '蛭間の用心棒',
+        });
     if (d.id === COLLECTOR) {
       const w = this.world,
         n = this.life.repelled,
@@ -110,6 +129,31 @@ export abstract class FightFlow extends HomeFlow {
       w = this.world,
       office = this.def.theme === 'office' || who === 'reception' || who === 'guard';
     if (who) l.absent.push(who);
+    const up = growCat(myCat(l), who && who in DROPS ? CAT.rival : CAT.kill);
+    if (up) {
+      audio.sfx('meow');
+      this.ui.toast(`${CATS[l.cat].name}がLv${myCat(l).lv}に育った！`, 2.2);
+    }
+    const got = loot(l, who);
+    if (got) {
+      this.ui.report({ label: `${SHARDS[got.id].name} ×${got.n}・ジェム${GACHA.rival}`, pay: 0, rating: 0 });
+      // まれに、武器そのものを落とす
+      if (Math.random() < DROP_ARM) {
+        const list = armsOf(4),
+          { g, i } = list[Math.floor(Math.random() * list.length)],
+          q = giveArm(l, g, i, 4);
+        this.ui.report({ label: `武器「${q.name}」を落とした！ ${q.note}`, pay: 0, rating: 0 });
+        this.grown();
+        audio.sfx('clear');
+      }
+    }
+    if (this.sagaFight && who === SAGA[l.saga.at]?.who) {
+      this.sagaFight = false;
+      // 残った用心棒も一緒に逃げる
+      for (const o of w.living) o.takeHit({ dmg: 9999, sx: o.x, sz: o.z + 1, knock: 4, stagger: 1 });
+      this.sagaWon();
+      return;
+    }
     if (foe === 'thug') return;
     if (foe === 'joker') {
       l.jokers = (l.jokers ?? 0) + 1;
@@ -178,6 +222,9 @@ export abstract class FightFlow extends HomeFlow {
               ? new GutsBoss(w, 0, z)
               : new HankoBoss(w, 0, z);
     this.boss = b;
+    const r = rematch(this.life, id);
+    b.toughen(r.level, r.hp);
+    w.fierce = r.power;
     w.foes.push(b);
     b.sync(1);
     b.model.silhouette(true, id === 'C' ? 0xff60a0 : id === 'G' ? 0xffa040 : 0xff3030);

@@ -1,3 +1,4 @@
+import type { Room } from '../life/room';
 import * as THREE from 'three';
 import { akiba } from './akiba';
 import { BOSSES } from '../config/bosses';
@@ -259,11 +260,12 @@ function interior(def: StageDef): Scenery {
 export const buildScenery = (
   def: StageDef,
   evening = false,
+  room?: Room,
 ): Scenery & { crests?: THREE.MeshBasicMaterial[]; door?: THREE.Mesh | null } =>
   def.theme === 'akiba'
     ? akiba(def, evening)
     : def.theme === 'home'
-      ? home(def, evening)
+      ? home(def, evening, room)
       : def.theme === 'office'
         ? office(def, evening)
         : interior(def);

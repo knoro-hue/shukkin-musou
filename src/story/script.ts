@@ -1,6 +1,8 @@
-import { MEET, MY_SEAT } from '../config/stages';
+import { EXEC, MEET } from '../config/office';
+import { MY_SEAT } from '../config/stages';
 import { JOKER } from '../config/rivals';
 import { WORLD } from '../config/world';
+import { sagaNow } from './saga';
 import type { Job } from '../life/jobs';
 import { dateOf, dunning, roll, yen } from '../life/life';
 import { bossModel, enemyModel } from '../render/models';
@@ -70,7 +72,36 @@ export const COLLECTOR = 'collector';
 /** ジョーカーがいる夜か。金曜は必ず */
 export const jokerOut = (seed: number, day: number, evening: boolean) =>
   evening && (dateOf(day).week === '金' || roll(seed, day, 77) < JOKER.chance);
+/** メインストーリーの出番だけ現れる人 */
+const sagaNpc = (
+  id: string,
+  name: string,
+  stage: NpcDef['stage'],
+  x: number,
+  z: number,
+  dir: number,
+  model: NpcDef['model'],
+  pose?: string,
+): NpcDef => ({
+  id,
+  stage,
+  name,
+  x,
+  z,
+  dir,
+  pose,
+  model,
+  foe: 'chief',
+  when: (l, e) => sagaNow(l)?.who === id && (stage === 'office' || e),
+  *talk() {
+    yield say(name, '……。');
+  },
+});
 export const NPCS: NpcDef[] = [
+  sagaNpc('mido', '専務 御堂', 'office', 0, -21, 0, LOOKS.mido, 'fold'),
+  sagaNpc('hiruma', '社長 蛭間', 'akiba', -66, -83, -P / 2, LOOKS.hiruma, 'fold'),
+  sagaNpc('hiruma2', '社長 蛭間', 'akiba', -66, -83, -P / 2, LOOKS.hiruma),
+  sagaNpc('shiraishi', '税務調査官 白石', 'akiba', -148.5, -113.4, P, LOOKS.shiraishi),
   // --- 借金があると待ち伏せている ---
   {
     id: COLLECTOR,
@@ -449,12 +480,12 @@ export const NPCS: NpcDef[] = [
     id: 'M',
     stage: 'office',
     name: '幹部 長田',
-    x: -4.4,
-    z: -23.2,
+    x: EXEC.x.M,
+    z: EXEC.z - EXEC.back,
     dir: 0,
-    pose: 'fold',
+    pose: 'sitWork',
     boss: 'M',
-    model: () => bossModel('M'),
+    model: () => bossModel('M', false),
     foe: 'chief',
     talk: chat('幹部 長田', 10, [
       '今、立ち話をしたね。これは会議だ。議事録を頼む。',
@@ -465,11 +496,12 @@ export const NPCS: NpcDef[] = [
     id: 'C',
     stage: 'office',
     name: '幹部 尾崎',
-    x: 0,
-    z: -23.2,
+    x: EXEC.x.C,
+    z: EXEC.z - EXEC.back,
     dir: 0,
+    pose: 'sitWork',
     boss: 'C',
-    model: () => bossModel('C'),
+    model: () => bossModel('C', false),
     foe: 'chief',
     talk: chat('幹部 尾崎', 11, [
       'その靴、床を減らしています。静かに歩きなさい。',
@@ -480,12 +512,12 @@ export const NPCS: NpcDef[] = [
     id: 'G',
     stage: 'office',
     name: '幹部 西村',
-    x: 4.4,
-    z: -23.2,
+    x: EXEC.x.G,
+    z: EXEC.z - EXEC.back,
     dir: 0,
-    pose: 'bossStand',
+    pose: 'sitWork',
     boss: 'G',
-    model: () => bossModel('G'),
+    model: () => bossModel('G', false),
     foe: 'chief',
     talk: chat('幹部 西村', 12, ['声が小さァい！！ もう一度！！', '熱があるだと？ それは情熱だァ！！']),
   },

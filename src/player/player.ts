@@ -1,6 +1,16 @@
 import * as THREE from 'three';
 import type { HeroId, OutfitId } from '../config/heroes';
-import { CHARGE_MIN, HASTE, STYLES, THROW, type Key, type MoveDef, type Style, type StyleId } from '../config/moves';
+import {
+  CHARGE_MIN,
+  HASTE,
+  STYLES,
+  THROW,
+  WAVE,
+  type Key,
+  type MoveDef,
+  type Style,
+  type StyleId,
+} from '../config/moves';
 import { TEXT } from '../config/dialogue';
 import { FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
 import { WEAPONS, type GearId, type WeaponId } from '../config/weapons';
@@ -10,6 +20,10 @@ import type { World } from '../combat/world';
 import { angDiff, clamp, damp, dirTo, lerp, rand, turnTo } from '../core/math';
 import type { Foe, Hit, HitResult } from '../enemy/foe';
 import { ActionBuffer, type Action } from '../input/buffer';
+import { ARTES } from '../config/artes';
+import { GIFT, type GiftId, type NodeId } from '../config/arms';
+import { lastHit, SPECIALS } from '../config/specials';
+import { PLAIN, type Arm } from '../life/arms';
 import { ELEMENT, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
 import { Trail } from '../render/trail';
@@ -50,6 +64,8 @@ export type Context =
   | { kind: 'vending'; item: Vending }
   | { kind: 'poster'; text: string };
 
+/** 猫の応援による威力 */
+const CHEER = 1.2;
 export class Player {
   x = 0;
   z = 0;
@@ -64,6 +80,7 @@ export class Player {
   cdMul = 1;
   /** 技に乗せる属性（色と効果） */ element: ElementDef = ELEMENT.fire;
   speed = 1;
+  /** 自分の武器の育ち具合 */ mine: Arm = PLAIN;
   own: GearId = 'fists';
   hero: HeroId = 'taira';
   outfit: OutfitId = 'vest';
@@ -80,7 +97,7 @@ export class Player {
     own: boolean;
   } | null = null;
   state: State = 'free';
-  private t = 0;
+  t = 0;
   private vx = 0;
   private vz = 0;
   private invuln = 0;
@@ -146,6 +163,29 @@ export class Player {
   get style(): Style {
     return STYLES[this.styleId];
   }
+  /** いま振っている物の能力値。拾った物には育てた能力が乗らない */
+  get arm(): Arm {
+    return this.weapon && !this.weapon.own ? PLAIN : this.mine;
+  }
+  /** 猫の応援が続く残り秒数 */ cheerT = 0;
+  /** 威力の倍率 */ get might() {
+    return this.power * this.arm.atk * (this.cheerT > 0 ? CHEER : 1);
+  }
+  /** やる気の上限。奥義を解放すると2本分ためられる */
+  get gaugeTop() {
+    return PLAYER.gaugeMax * (this.mine.nodes.includes('arte') ? 2 : 1);
+  }
+  /** 奥義を出せるか */
+  get arteReady() {
+    return this.gauge >= PLAYER.gaugeMax * 2 && this.arm.nodes.includes('arte');
+  }
+  has = (n: NodeId) => this.arm.nodes.includes(n);
+  private gift(g: GiftId) {
+    return this.arm.gifts.includes(g);
+  }
+  private get flowing() {
+    return this.w.combo >= GIFT.flow.combo && this.gift('flow');
+  }
   /** 技ボタンの残り時間（0〜1） */
   get skillWait() {
     return clamp((this.cds[this.styleId] ?? 0) / this.style.skill.cd, 0, 1);
@@ -157,7 +197,11 @@ export class Player {
     return M[n].name;
   }
   private linked(k: 'l' | 'h'): string | undefined {
-    return this.state === 'attack' || this.comboT > 0 ? this.style.moves[this.moveId]?.[k] : undefined;
+    if (this.state !== 'attack' && this.comboT <= 0) return undefined;
+    const M = this.style.moves,
+      to = M[this.moveId]?.[k],
+      need = to && M[to]?.need;
+    return need && !this.has(need) ? undefined : to;
   }
   private get move(): MoveDef {
     return this.style.moves[this.moveId];
@@ -203,6 +247,7 @@ export class Player {
     this.cds = {};
     this.ammo = STYLES.stapler.mag!.size;
     this.hasteT = 0;
+    this.cheerT = 0;
     this.restT = 9;
     this.comboT = 0;
     this.buffer.clear();
@@ -263,6 +308,7 @@ export class Player {
       this.invuln = 0.5;
       return 'hit';
     }
+    dmg *= this.w.fierce * (this.state === 'attack' && this.gift('aegis') ? GIFT.aegis : 1);
     this.hp = Math.max(0, this.hp - dmg * PLAYER.damageTakenMul * this.taken);
     this.model.flash(0xff3030, 0.14);
     audio.sfx('hurt');
@@ -320,7 +366,7 @@ export class Player {
   }
   addGauge(v: number) {
     if (this.w.practice) return;
-    this.gauge = Math.min(PLAYER.gaugeMax, this.gauge + v);
+    this.gauge = Math.min(Math.max(this.gauge, this.gaugeTop), this.gauge + v);
   }
   heal(v: number) {
     this.hp = Math.min(this.maxHp, this.hp + v);
@@ -452,7 +498,7 @@ export class Player {
     this.heavyK = power;
     this.comboT = 0;
     this.aim(
-      m.reach + (this.weapon ? WEAPONS[this.weapon.id].reachAdd : 0),
+      m.reach + (this.weapon ? WEAPONS[this.weapon.id].reachAdd : 0) + (m.reach > 0 ? this.arm.reach : 0),
       m.step && m.step < 0 ? 0.22 : m.hitAt,
       m.step ?? PLAYER.lungeMax,
     );
@@ -472,7 +518,7 @@ export class Player {
     const id = this.styleId,
       k = this.style.skill;
     if ((this.cds[id] ?? 0) > 0) return;
-    this.cds[id] = this.w.practice ? 1 : k.cd * this.cdMul;
+    this.cds[id] = this.w.practice ? 1 : (k.cd * this.cdMul) / this.arm.skill;
     this.w.events.tutorial('skill');
     if (k.kind === 'move') {
       this.start(k.move!, 's');
@@ -506,6 +552,7 @@ export class Player {
     audio.sfx('dodge');
     this.w.fx.debris(this.x, this.z, 0.2, 3, 0xe0d8d0);
     this.sinceDodge = 0;
+    this.opened = false;
     this.restT = 0;
     if (
       this.w.threats.some(
@@ -523,13 +570,16 @@ export class Player {
   private startSpecial() {
     if (this.gauge < PLAYER.gaugeMax || !this.w.living.length || this.w.practice) return;
     this.ready();
-    this.gauge = 0;
+    const arte = this.arteReady;
+    this.gauge -= PLAYER.gaugeMax * (arte ? 2 : 1);
     this.target = this.findTarget(99) ?? this.w.living[0];
     const f = this.target;
     this.dir = dirTo(this.x, this.z, f.x, f.z);
     this.enter('special');
     this.rootT = 0;
-    this.special = new Special(this, this.w, this.styleId, this.pick(), f);
+    const cat = this.w.cat;
+    this.special = new Special(this, this.w, arte ? ARTES[this.own] : SPECIALS[this.styleId][this.pick()], f);
+    if (arte) cat.join(this.special.d.cat ?? 'ride', f, lastHit(this.special.d), this.special.d.time);
     this.w.events.arte(this.special.d.name, this.special.d.line, this.special.el);
     audio.sfx('special');
     vibrate([20, 30, 60]);
@@ -606,7 +656,8 @@ export class Player {
   }
   give(id: WeaponId, left: number, own = false) {
     this.dropWeapon();
-    const g = weaponGeometry(id),
+    const kind = own ? this.mine.kind : 0,
+      g = weaponGeometry(id, kind, own ? this.mine.tier : 0),
       hang = (bone: string) => {
         const m = new THREE.Group();
         m.add(new THREE.Mesh(g, toonMaterial()), new THREE.Mesh(g, outlineMaterial(0.012)));
@@ -617,7 +668,7 @@ export class Player {
       off = id === 'rulers' ? hang('handL') : null;
     let open: THREE.Group | null = null;
     if (id === 'umbrella') {
-      const c = canopyGeometry();
+      const c = canopyGeometry(kind);
       open = new THREE.Group();
       open.add(new THREE.Mesh(c, toonMaterial(THREE.DoubleSide)), new THREE.Mesh(c, outlineMaterial(0.012)));
       open.visible = false;
@@ -796,7 +847,8 @@ export class Player {
   private strike(m: MoveDef) {
     const last = this.hitN >= (m.hits ?? 1),
       wp = this.weapon ? WEAPONS[this.weapon.id] : null,
-      mul = (wp?.dmgMul ?? 1) * this.heavyK;
+      mul = (wp?.dmgMul ?? 1) * this.heavyK,
+      arm = this.arm;
     if (m.shot) {
       const load = this.style.mag && m.ammo ? Math.max(1, Math.round(m.ammo / (m.hits ?? 1))) : 0;
       if (load) {
@@ -813,7 +865,17 @@ export class Player {
         const g = weaponGeometry(this.weapon.id);
         thing = new THREE.Mesh(g, toonMaterial());
       }
-      this.w.mine.fire(m, this.x, this.z, this.dir + (m.spin ? this.hitN * 0.35 : 0), m.dmg * mul, thing);
+      const twin = !m.breaks && !thing && this.gift('split'),
+        q = twin ? { ...m, shot: { ...m.shot, n: m.shot.n + 1, spread: Math.max(0.1, m.shot.spread) } } : m;
+      this.w.mine.fire(
+        q,
+        this.x,
+        this.z,
+        this.dir + (m.spin ? (this.hitN - 1) * 0.35 : 0),
+        m.dmg * mul * (twin ? GIFT.split : 1),
+        thing,
+        1 + arm.reach,
+      );
       audio.sfx(
         m.shot.kind === 'staple' || m.shot.kind === 'nail'
           ? 'shoot'
@@ -839,8 +901,9 @@ export class Player {
         return;
       }
     }
+    if (last) this.finale(m, mul);
     if (m.reach <= 0) return;
-    const reach = m.reach + (wp?.reachAdd ?? 0);
+    const reach = m.reach + (wp?.reachAdd ?? 0) + arm.reach;
     this.arc(m, reach);
     let any = false;
     this.w.events.provoke(this.x, this.z, this.dir, reach);
@@ -884,6 +947,35 @@ export class Player {
     }
     if (any && last) this.wearWeapon();
   }
+  private waveT = 0;
+  /** 派生能力のうち、技の締めに出るもの */
+  private finale(m: MoveDef, mul: number) {
+    const w = this.w;
+    if (m.breaks && !m.shot && this.gift('wave') && w.time - this.waveT > 0.35) {
+      this.waveT = w.time;
+      w.mine.fire(WAVE, this.x, this.z, this.dir, m.dmg * mul * (m.hits ?? 1) * GIFT.wave);
+      audio.sfx('dodge');
+    }
+    if (this.moveId === this.style.skill.move && this.gift('after')) {
+      const x = this.x + Math.sin(this.dir) * 1.2,
+        z = this.z + Math.cos(this.dir) * 1.2;
+      w.fx.blaze.boom(x, z, GIFT.after.r, this.element);
+      w.fx.punch(0.6);
+      audio.sfx('heavy');
+      for (const f of w.living)
+        if (f.solid && Math.hypot(f.x - x, f.z - z) < GIFT.after.r + f.radius)
+          this.land(f, f, {
+            dmg: Math.max(16, m.dmg * mul * (m.hits ?? 1)) * GIFT.after.rate,
+            sx: x,
+            sz: z,
+            knock: 7,
+            stagger: 0.7,
+            heavy: true,
+            down: true,
+            breaks: true,
+          });
+    }
+  }
   /** 属性と弱点による威力の倍率 */
   bite(f: Foe) {
     return (f.weak === this.element.kind ? INFUSE.weak : 1) * (this.element.kind === 'earth' ? INFUSE.power : 1);
@@ -894,6 +986,7 @@ export class Player {
     if (k === 'wind') return { ...h, knock: h.knock * INFUSE.knock };
     return k === 'earth' ? { ...h, stagger: h.stagger * INFUSE.stagger, rattle: true } : h;
   }
+  /** 回避直後の会心を、もう使ったか */ private opened = false;
   private weakT = 0;
   /** 当たった後の効果 */
   afterglow(f: Foe, dmg: number) {
@@ -904,14 +997,14 @@ export class Player {
       this.weakT = w.time;
       w.events.popup(TEXT.weak, f.x, f.isBoss ? 3.4 : 2.7, f.z, 'perfect');
     }
-    if (el.kind === 'fire') f.ignite(dmg * INFUSE.burn);
+    if (el.kind === 'fire') f.ignite(dmg * INFUSE.burn * this.arm.elem);
     else if (el.kind === 'water') f.chill();
-    else if (el.kind === 'light') this.heal(Math.min(INFUSE.drainMax, dmg * INFUSE.drain));
+    else if (el.kind === 'light') this.heal(Math.min(INFUSE.drainMax, dmg * INFUSE.drain) * this.arm.elem);
     else if (el.kind === 'bolt') {
       const far = (o: Foe) => Math.hypot(o.x - f.x, o.z - f.z),
         next = w.living.filter((o) => o !== f && far(o) < INFUSE.chainR).sort((a, b) => far(a) - far(b))[0];
       if (!next) return;
-      const v = dmg * INFUSE.chain;
+      const v = dmg * INFUSE.chain * this.arm.elem;
       if (next.takeHit({ dmg: v, sx: f.x, sz: f.z, knock: 1, stagger: 0.25 }) !== 'hit') return;
       w.fx.blaze.bolt(next.x, next.z, 4, el, 1.1);
       w.events.popup(String(Math.max(1, Math.round(v))), next.x, 2.1, next.z, 'dmg');
@@ -920,9 +1013,21 @@ export class Player {
   /** 1人に1回当てる。近接も飛び道具もここを通る。盾で止められたら false */
   land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
     const buff = this.perfectT > 0 ? PLAYER.perfectBuffMul : 1,
-      total = o.dmg * buff * this.power * this.bite(f),
+      arm = this.arm,
+      sure = this.sinceDodge < GIFT.opener && !this.opened && this.gift('opener'),
+      crit = sure || Math.random() < arm.crit,
+      total =
+        o.dmg *
+        buff *
+        this.might *
+        this.bite(f) *
+        (crit ? arm.burst : 1) *
+        (this.flowing ? GIFT.flow.atk : 1) *
+        (f.hp / f.maxHp < GIFT.execute.at && this.gift('execute') ? GIFT.execute.mul : 1),
       before = f.hp,
-      r: HitResult = f.takeHit(this.infuse({ ...o, dmg: total }));
+      r: HitResult = f.takeHit(
+        this.infuse({ ...o, dmg: total, knock: o.knock * arm.knock, stagger: o.stagger * arm.stagger }),
+      );
     if (r === 'none') return false;
     if (r === 'hit') f.model.flash(this.element.b, o.heavy ? 0.2 : 0.11);
     this.restT = 0;
@@ -935,7 +1040,16 @@ export class Player {
       this.w.events.popup(TEXT.guard, p.x, 2.9, p.z, 'bad');
       return false;
     }
-    const big = o.heavy || buff > 1;
+    const big = o.heavy || buff > 1 || crit;
+    if (sure) this.opened = true;
+    if (crit) {
+      this.w.events.popup(TEXT.crit, p.x + 0.5, f.isBoss ? 3.2 : 2.5, p.z, 'perfect');
+      this.w.fx.blaze.sparks(p.x, 1.3, p.z, 10, this.element, 8);
+      if (this.gift('thirst')) {
+        this.heal(GIFT.thirst.hp);
+        this.addGauge(GIFT.thirst.gauge);
+      }
+    }
     this.w.addCombo();
     if (buff > 1) this.perfectT = 0;
     this.w.events.popup(
@@ -954,7 +1068,12 @@ export class Player {
       big ? FEEL.shakeHeavy : FEEL.shakeLight,
     );
     if (o.word) this.w.events.popup(o.word, ix, 3.1, iz, 'word');
-    this.addGauge((total * 0.4 + (f.hp <= 0 ? f.gaugeOnKill : 0)) * (this.element.kind === 'wind' ? INFUSE.gauge : 1));
+    this.addGauge(
+      // 威力が上がっても、たまる速さは変えない。速さは「やる気」の値で伸びる
+      ((total / this.might) * 0.4 + (f.hp <= 0 ? f.gaugeOnKill : 0)) *
+        arm.gauge *
+        (this.element.kind === 'wind' ? INFUSE.gauge : 1),
+    );
     this.afterglow(f, total);
     return true;
   }
@@ -992,7 +1111,7 @@ export class Player {
         f.state = f.isBoss ? 'stun' : 'active';
         f.stateT = 0.5;
         f.takeHit({
-          dmg: THROW.dmg * this.power,
+          dmg: THROW.dmg * this.might,
           sx: this.x,
           sz: this.z,
           knock: 16,
@@ -1033,7 +1152,7 @@ export class Player {
       if (o !== f && !this.splashed.has(o) && Math.hypot(o.x - f.x, o.z - f.z) < THROW.splashR * 0.5 + o.radius) {
         this.splashed.add(o);
         if (
-          o.takeHit({ dmg: THROW.splash * this.power, sx: f.x, sz: f.z, knock: 7, stagger: 0.7, down: true }) === 'hit'
+          o.takeHit({ dmg: THROW.splash * this.might, sx: f.x, sz: f.z, knock: 7, stagger: 0.7, down: true }) === 'hit'
         ) {
           this.w.addCombo();
           this.w.impact(o.x, 1.2, o.z, false, 0.05, 0.2);
@@ -1058,12 +1177,16 @@ export class Player {
     if (dt <= 0) {
       return;
     }
-    const fast = this.hasteT > 0 && this.state === 'attack' ? HASTE : 1;
+    const fast =
+      this.state === 'attack'
+        ? (this.hasteT > 0 ? HASTE : 1) * this.arm.speed * (this.flowing ? GIFT.flow.speed : 1)
+        : 1;
     this.t += dt * fast;
     this.buffer.tick(dt);
     this.sinceDodge += dt;
     this.restT += this.w.living.length ? -this.restT : dt;
     this.hasteT = Math.max(0, this.hasteT - dt);
+    this.cheerT = Math.max(0, this.cheerT - dt);
     for (const k in this.cds) this.cds[k as StyleId] = Math.max(0, this.cds[k as StyleId]! - dt);
     this.grip = damp(this.grip, this.state === 'attack' && this.move?.thrust ? 1 : 0, 26, dt);
     this.invuln = Math.max(0, this.invuln - dt);

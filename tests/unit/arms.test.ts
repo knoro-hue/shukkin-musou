@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { DROPS, GIFTS, KINDS, NODE_IDS, NODES, RANK_MAX, rankPrice, SHARD_IDS, STAT_IDS } from '../../src/config/arms';
+import { ARTES } from '../../src/config/artes';
+import { comboList, STYLES } from '../../src/config/moves';
+import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
+import { WEAPONS, type GearId } from '../../src/config/weapons';
+import { armOf, armState, loot, PLAIN, rankUp, rematch, unlock, useKind } from '../../src/life/arms';
+import { newLife, reviveLife } from '../../src/life/life';
+
+const GEARS = Object.keys(KINDS) as GearId[],
+  rich = () => {
+    const l = newLife(1);
+    l.money = 1e9;
+    for (const s of SHARD_IDS) l.shards[s] = 999;
+    l.owned = [...GEARS];
+    return l;
+  };
+describe('武器の成長', () => {
+  it('ランク1・基本の品は、拾った物と同じ強さ', () => {
+    for (const g of GEARS) {
+      const a = armOf(armState(newLife(1), g), g);
+      for (const id of STAT_IDS) expect(a[id]).toBe(PLAIN[id]);
+    }
+  });
+  it('30まで上がり、上がるほど全ての値が伸びる', () => {
+    for (const g of GEARS) {
+      const l = rich(),
+        a = armOf(armState(l, g), g);
+      for (let i = 1; i < RANK_MAX; i++) expect(rankUp(l, g)).toBe('');
+      expect(rankUp(l, g)).not.toBe('');
+      const b = armOf(armState(l, g), g);
+      expect(b.rank).toBe(30);
+      expect(b.tier).toBe(3);
+      for (const id of STAT_IDS) expect(b[id], `${g} ${id}`).toBeGreaterThan(a[id]);
+      expect(b.atk).toBeLessThan(2);
+      expect(b.crit).toBeLessThan(0.5);
+    }
+  });
+  it('お金かカケラが足りないと上がらず、減りもしない', () => {
+    const l = newLife(1);
+    l.money = 0;
+    expect(rankUp(l, l.gear)).toContain('お金');
+    l.money = 1e6;
+    armState(l, l.gear).rank = 5;
+    expect(rankUp(l, l.gear)).toContain('役職');
+    expect(l.money).toBe(1e6);
+  });
+  it('費用はランクとともに上がる', () => {
+    for (let r = 2; r < RANK_MAX; r++) expect(rankPrice(r).money!).toBeGreaterThan(rankPrice(r - 1).money!);
+  });
+  it('派生はランクと順番を守って解放する', () => {
+    const l = rich();
+    expect(unlock(l, 'fists', 'combo1')).toContain('ランク3');
+    armState(l, 'fists').rank = 30;
+    expect(unlock(l, 'fists', 'combo3')).not.toBe('');
+    for (const n of NODE_IDS) expect(unlock(l, 'fists', n), n).toBe('');
+    expect(unlock(l, 'fists', 'arte')).not.toBe('');
+    expect(armOf(armState(l, 'fists'), 'fists').gifts).toEqual(GIFTS.fists.map((q) => q.id));
+  });
+  it('どの武器にも種類が4つ（1つは福引限定）と、能力が3つあり、名前が重ならない', () => {
+    const names = GEARS.flatMap((g) => KINDS[g].map((k) => k.name));
+    expect(new Set(names).size).toBe(GEARS.length * 4);
+    for (const g of GEARS) expect(new Set(GIFTS[g].map((q) => q.id)).size).toBe(3);
+  });
+  it('種類は一度手に入れれば、次からは無料で替えられる', () => {
+    const l = rich();
+    useKind(l, 'fists', 1);
+    const m = l.money;
+    useKind(l, 'fists', 0);
+    useKind(l, 'fists', 1);
+    expect(l.money).toBe(m);
+    expect(armState(l, 'fists').kind).toBe(1);
+  });
+  it('解放すると技表が3つ増える', () => {
+    for (const g of GEARS) {
+      const id = WEAPONS[g].style,
+        a = comboList(id, () => false).map((q) => q[1]),
+        b = comboList(id).map((q) => q[1]),
+        M = STYLES[id].moves;
+      expect(a).not.toContain(M.x2.name);
+      expect(a).not.toContain(M.y1.name);
+      expect(b).toContain(M.x2.name);
+      expect(b).toContain(M.y1.name);
+    }
+  });
+  it('強敵はカケラを落とし、倒すたびに強くなる', () => {
+    const l = newLife(1);
+    for (const who of Object.keys(DROPS)) {
+      expect(rematch(l, who)).toEqual({ level: 0, hp: 1, power: 1 });
+      const n = loot(l, who)!.n;
+      for (let i = 0; i < 40; i++) loot(l, who);
+      expect(loot(l, who)!.n).toBeGreaterThan(n);
+      expect(rematch(l, who).hp).toBeLessThan(2.5);
+      expect(rematch(l, who).power).toBeLessThan(1.7);
+    }
+    expect(loot(l, 'sakura')).toBeNull();
+  });
+  it('どのカケラにも、落とす相手がいる', () =>
+    expect(new Set(Object.values(DROPS).map((q) => q[0]))).toEqual(new Set(SHARD_IDS)));
+  it('古い保存や壊れた値を直す', () => {
+    const l = reviveLife({ hero: 'taira', arms: { fists: { rank: 99, kind: 8, kinds: [7], nodes: ['x' as never] } } });
+    expect(l.arms.fists).toEqual({ rank: 30, kind: 0, kinds: [0], nodes: [] });
+    expect(l.shards).toEqual({});
+    expect(reviveLife({ day: 3 }).arms).toEqual({});
+  });
+  it('派生に必要なランクは上限以内', () => {
+    for (const n of NODE_IDS) expect(NODES[n].rank).toBeLessThanOrEqual(RANK_MAX);
+  });
+});
+describe('奥義', () => {
+  const normal = Math.max(...Object.values(SPECIALS).flat().map(totalDamage));
+  it('武器ごとに違い、必殺技の2倍より強い', () => {
+    expect(Object.keys(ARTES).sort()).toEqual([...GEARS].sort());
+    expect(new Set(Object.values(ARTES).map((d) => d.name)).size).toBe(GEARS.length);
+    for (const d of Object.values(ARTES)) {
+      expect(totalDamage(d), d.name).toBeGreaterThan(normal * 2);
+      expect(totalDamage(d), d.name).toBeLessThan(normal * 2.6);
+    }
+  });
+  it('時間内に終わり、時刻が順番に並び、決めの前に着地する', () => {
+    for (const d of Object.values(ARTES)) {
+      expect(d.beats.filter((b) => 'last' in b && b.last)).toHaveLength(1);
+      expect(lastHit(d), d.name).toBeLessThan(d.time - 0.3);
+      for (const b of d.beats) {
+        if (b.do === 'realm') expect(b.t + b.sec, d.name).toBeLessThan(d.time);
+        if ('n' in b && 'gap' in b) expect(b.t + b.n * b.gap + 0.3, d.name).toBeLessThan(lastHit(d) + 0.35);
+      }
+      for (const L of [d.pose, d.cam, d.fly ?? []] as number[][][])
+        for (let i = 1; i < L.length; i++) expect(L[i][0], d.name).toBeGreaterThan(L[i - 1][0]);
+      if (d.fly) {
+        expect(d.fly.at(-1)![1], d.name).toBe(0);
+        expect(d.fly.at(-1)![0], d.name).toBeLessThan(lastHit(d));
+      }
+    }
+  });
+});

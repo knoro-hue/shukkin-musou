@@ -1,3 +1,4 @@
+import { Cat } from '../player/cat';
 import * as THREE from 'three';
 import { MAX_FOES, PLAYER } from '../config/tuning';
 import { inShape, type Shape } from './shapes';
@@ -82,6 +83,8 @@ export class World {
   private attackers = new Set<Foe>();
   private attackGap = 0;
   private comboT = 0;
+  /** オトモの猫 */ readonly cat = new Cat(this);
+  /** 強くなって戻った相手の威力 */ fierce = 1;
   combo = 0;
   events!: WorldEvents;
   readonly hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1.5);
@@ -234,6 +237,7 @@ export class World {
     this.zones = this.zones.filter((z) => z.life > 0);
     this.mine.update(dt, this);
     this.shots.update(dt, this);
+    this.cat.update(dt, this.foes.some((f) => f.alive) && !this.practice);
     this.fx.update(dt);
   }
 

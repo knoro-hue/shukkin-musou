@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import type { BossId } from '../config/bosses';
 import type { EnemyId } from '../config/enemies';
 import { lookName, type HeroId, type OutfitId } from '../config/heroes';
-import type { WeaponId } from '../config/weapons';
-import { GeoBag } from './geo';
+import { KINDS } from '../config/arms';
+import type { GearId, WeaponId } from '../config/weapons';
+import { GeoBag, type PartOpt } from './geo';
 import { figure } from './figure';
 import { RigBuilder, type BoneDefs, type CharModel } from './rig';
 
@@ -173,13 +174,18 @@ function robot(): CharModel {
   return b.build(1.15, 0.045, 3.9);
 }
 
-export function bossModel(id: BossId): CharModel {
+/** 戦っていないときの幹部の背丈。椅子に収まる大きさ */
+const CALM = 1.22;
+/** armed を外すと、顔や体を隠す武器と防具を持たない、ふだんの姿になる */
+export function bossModel(id: BossId, armed = true): CharModel {
+  const calm = armed ? {} : { variant: `${id}-calm`, scale: CALM };
   if (id === 'M')
     return figure({
       key: id,
       scale: 1.46,
       glasses: true,
       mustache: 0x9a9aa4,
+      ...calm,
       extra: (b) => {
         [0xe04040, 0x3c78e0, 0x40b060, 0xe0b030, 0xa050d0].forEach((c, i) => {
           // 首から胸へ垂れる社員証のひも（左右2本がV字に下りる）
@@ -210,6 +216,7 @@ export function bossModel(id: BossId): CharModel {
               r: [0, 0, (i - 2) * 0.1],
             });
         });
+        if (!armed) return;
         // 背負ったホワイトボード
         b.box('torso', 1.2, 0.86, 0.04, 0x9aa2aa, { p: [0, 0.42, -0.24] }).box('torso', 1.13, 0.79, 0.055, 0xfbfbfb, {
           p: [0, 0.42, -0.24],
@@ -227,7 +234,9 @@ export function bossModel(id: BossId): CharModel {
       key: id,
       scale: 1.38,
       glasses: true,
+      ...calm,
       extra: (b) => {
+        if (!armed) return;
         // 電卓の盾。左の前腕に沿わせ、手の甲の側へ向ける
         const Q = 0.74,
           p = (x: number, y: number, z: number): [number, number, number] => [0.05 - z * Q, x * Q - 0.12, y * Q],
@@ -258,7 +267,9 @@ export function bossModel(id: BossId): CharModel {
     return figure({
       key: id,
       scale: 1.52,
+      ...calm,
       extra: (b) => {
+        if (!armed) return;
         // たすき・はちまき・巨大メガホン・ジャージの側線
         b.box('torso', 0.1, 0.56, 0.02, 0xf8f8f8, { p: [0, 0.25, 0.225], r: [-0.04, 0, 0.62] }).box(
           'torso',
@@ -282,8 +293,37 @@ export function bossModel(id: BossId): CharModel {
   return robot();
 }
 
-export function weaponGeometry(id: WeaponId): THREE.BufferGeometry {
-  const g = new GeoBag();
+/** 種類の色に置き換えながら組み立てる */
+class Tinted extends GeoBag {
+  constructor(private tint: Record<number, number>) {
+    super();
+  }
+  add(g: THREE.BufferGeometry, color: number, o?: PartOpt, parent?: THREE.Matrix4, bone?: number) {
+    return super.add(g, this.tint[color] ?? color, o, parent, bone);
+  }
+}
+/** 育った武器に巻く金の輪の位置 [高さ, 太さ, 間隔]。10・20・30で1本ずつ増える */
+const BAND: Partial<Record<WeaponId, [number, number, number]>> = {
+  umbrella: [0.16, 0.03, 0.05],
+  rulers: [0.05, 0.034, -0.05],
+  harisen: [0.17, 0.046, -0.06],
+  hammer: [0.66, 0.05, -0.07],
+};
+/** kind は武器の種類、tier は育ち具合（0〜3） */
+export function weaponGeometry(id: WeaponId, kind = 0, tier = 0): THREE.BufferGeometry {
+  const g = new Tinted(kind && id in KINDS ? KINDS[id as GearId][kind].tint : {}),
+    band = BAND[id];
+  if (band)
+    for (let i = 0; i < tier; i++)
+      g.add(new THREE.TorusGeometry(band[1], 0.011, 7, 16), i === 2 ? 0xfff2b0 : 0xf0c040, {
+        p: [0, band[0] + band[2] * i, 0],
+        r: [PI / 2, 0, 0],
+      });
+  else if (tier && (id === 'stapler' || id === 'cards'))
+    for (let i = 0; i < tier; i++)
+      g.box(id === 'stapler' ? 0.066 : 0.1, 0.018, id === 'stapler' ? 0.056 : 0.01, 0xf0c041 + i, {
+        p: id === 'stapler' ? [0, 0.02 + i * 0.05, -0.075] : [0, 0.02 - i * 0.022, 0.012],
+      });
   if (id === 'chair') {
     g.box(0.5, 0.1, 0.5, 0x3060a0, { p: [0, 0.45, 0] })
       .box(0.46, 0.5, 0.08, 0x3060a0, { p: [0, 0.8, -0.22] })
@@ -357,8 +397,8 @@ export function weaponGeometry(id: WeaponId): THREE.BufferGeometry {
 }
 
 /** 開いた傘。閉じた傘の先に重ねる */
-export function canopyGeometry() {
-  const g = new GeoBag();
+export function canopyGeometry(kind = 0) {
+  const g = new Tinted(KINDS.umbrella[kind].tint);
   for (let i = 0; i < 8; i++)
     g.add(new THREE.SphereGeometry(1, 3, 6, (i / 8) * PI * 2, PI / 4, 0, 1.15), i % 2 ? 0x2c4a78 : 0x3a62a0, {
       p: [0, 0.34, 0],

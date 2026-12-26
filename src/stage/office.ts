@@ -1,5 +1,17 @@
 import * as THREE from 'three';
-import { BENCHES, crowdSeats, LOUNGE, PRESIDENT, STROLL, TABLE } from '../config/office';
+import {
+  BENCHES,
+  crowdSeats,
+  EXEC,
+  LOUNGE,
+  MEET,
+  MEET_ROOM,
+  PRESIDENT,
+  roomAt,
+  ROOMS,
+  STROLL,
+  TABLE,
+} from '../config/office';
 import type { StageDef } from '../config/stages';
 import { crowdGeometry, walkerGeometry } from '../render/figure';
 import { GeoBag } from '../render/geo';
@@ -44,7 +56,7 @@ function station(desk: boolean): THREE.BufferGeometry {
   return b.build();
 }
 /** 葉の束。幹のまわりに薄い葉を放射状に出す */
-function bush(b: GeoBag, x: number, y: number, z: number, h: number, r: number, n: number, seed: number) {
+export function bush(b: GeoBag, x: number, y: number, z: number, h: number, r: number, n: number, seed: number) {
   b.box(0.05, h, 0.05, 0x7a5a3c, { p: [x, y + h / 2, z] });
   // 細い葉を重ね、上ほど短く、先を垂らす
   for (let i = 0; i < n * 2; i++) {
@@ -192,12 +204,16 @@ export function office(def: StageDef, night: boolean): Scenery {
       bush(b, side ? x : x + q, 0.7, side ? z + q : z, 0.28 + ((i * 3) % 4) * 0.09, 0.36, 5, i);
     }
   };
+  // 会議室の並ぶ側は、窓の無い壁
+  const wallEnd = ROOMS.z0 - ROOMS.d * ROOMS.n;
+  b.box(0.16, WALL, zB - wallEnd, PALE, { p: [-H + 0.1, WALL / 2, (zB + wallEnd) / 2] });
   for (const s of [1, -1]) {
     b.box(0.1, 0.3, len, PALE, { p: [s * (H - 0.03), WALL - 0.15, mid] }).box(0.1, 0.7, len, PALE, {
       p: [s * (H - 0.03), 0.35, mid],
     });
     for (let z = zB - 1.5; z > zA; z -= 3) b.box(0.12, WH, 0.09, 0x2c3440, { p: [s * (H - 0.05), WY, z] });
     for (let z = 7.5; z > zA + 3; z -= 11) {
+      if (s < 0 && z > wallEnd) continue;
       b.box(0.8, WALL, 1.1, BLUE, { p: [s * (H - 0.4), WALL / 2, z] });
       solid(s * (H - 0.4), z, 0.8, 1.1);
     }
@@ -205,7 +221,8 @@ export function office(def: StageDef, night: boolean): Scenery {
       [1.9, 9],
       [-9, 8.6],
       [-19.6, 8],
-    ] as const) {
+    ].map(([z, l]) => (s < 0 ? (z < -15 ? [-21.2, 6.4] : [0, 0]) : [z, l]))) {
+      if (!l) continue;
       sill(s * (H - 0.35), z, l, true);
       solid(s * (H - 0.35), z, 0.5, l);
     }
@@ -283,14 +300,7 @@ export function office(def: StageDef, night: boolean): Scenery {
       solid(x, z, Math.max(w, 0.24), Math.max(d, 0.24));
     },
     post = (x: number, z: number) => b.box(0.12, 2.54, 0.12, 0x3c4450, { p: [x, 1.27, z] });
-  for (const s of [1, -1]) {
-    pane(s * 7, -33.3, 0, 11.4);
-    pane(s * 4.35, -27.6, 5.3, 0);
-    post(s * 7, -27.6);
-    post(s * 1.7, -27.6);
-    post(s * 7, -33.3);
-  }
-  const name = (t: string, x: number, z: number, w: number) => {
+  const name = (t: string, x: number, z: number, w: number, side = false) => {
     const u = atlas.add(300, 80, (g, a, h) => {
       g.fillStyle = '#2f569c';
       g.fillRect(0, 0, a, h);
@@ -299,9 +309,8 @@ export function office(def: StageDef, night: boolean): Scenery {
       g.textBaseline = 'middle';
       fitText(g, t, a / 2, h / 2 + 2, a - 24, 50);
     });
-    panels.add(x, 2.28, z + 0.09, w, w * 0.267, u);
+    panels.add(side ? x + 0.09 : x, 2.28, side ? z : z + 0.09, w, w * 0.267, u, side ? P / 2 : 0);
   };
-  name('会議室', -2.7, -27.6, 1.3);
   {
     const u = atlas.add(420, 240, (g, w, h) => {
       g.fillStyle = '#fdfdfb';
@@ -318,9 +327,64 @@ export function office(def: StageDef, night: boolean): Scenery {
       g.font = '900 34px sans-serif';
       g.fillText('結論：次回へ', 40, 60);
     });
-    panels.add(0, 1.6, zA + 0.14, 2.6, 1.5, u);
-    b.box(2.72, 1.62, 0.05, 0x9aa0a8, { p: [0, 1.6, zA + 0.1] });
+    const { x0, x1, n, door } = ROOMS;
+    for (let i = 0; i < n; i++) {
+      const r = roomAt(i),
+        { x, z } = r.table,
+        far = r.gate - door / 2,
+        near = r.z1 - (r.gate + door / 2);
+      pane(x1, (r.z0 + far) / 2, 0, far - r.z0);
+      pane(x1, r.z1 - near / 2, 0, near);
+      pane((x0 + x1) / 2, r.z1, x1 - x0, 0);
+      for (const q of [r.z1, far, r.gate + door / 2]) post(x1, q);
+      name(`第${((i - MEET_ROOM + n) % n) + 1}会議室`, x1, (r.z0 + far) / 2, 1.5, true);
+      b.box(2.4, 0.07, 1.2, WOOD, { p: [x, 0.72, z] })
+        .box(1.7, 0.66, 0.12, 0x4a4e56, { p: [x, 0.35, z] })
+        .box(0.34, 0.05, 0.24, 0x2a2d34, { p: [x + 0.2, 0.78, z] })
+        .box(0.05, 1.42, 2.3, 0x9aa0a8, { p: [x0 + 0.21, 1.65, z] });
+      for (const q of [-0.8, -0.2, 0.7])
+        b.box(0.21, 0.012, 0.29, 0xffffff, { p: [x + q, 0.762, z + (q > 0 ? 0.3 : -0.3)] });
+      solid(x, z, 2.4, 1.2);
+      panels.add(x0 + 0.25, 1.65, z, 2.18, 1.3, u, P / 2);
+    }
+    pane((x0 + x1) / 2, wallEnd, x1 - x0, 0);
+    post(x1, wallEnd);
+    const seat = new THREE.Object3D();
+    for (const [x, z, dir] of [[MEET.me.x, MEET.me.z, MEET.me.dir] as const, ...MEET.mates]) {
+      seat.position.set(x, 0, z);
+      seat.rotation.y = dir;
+      seat.updateMatrix();
+      officeChair(b, seat.matrix);
+    }
   }
+
+  // --- 役員の机と椅子。画面は横に寄せて、向かいに立った人から顔が見えるようにする ---
+  const exec = (dx: number, dz: number) => {
+    b.box(2.9, 0.1, 1.15, 0x6a3c22, { p: [dx, 0.76, dz] })
+      .box(2.7, 0.7, 0.9, 0x55301c, { p: [dx, 0.36, dz + 0.05] })
+      .box(2.96, 0.04, 1.2, 0xc89a40, { p: [dx, 0.7, dz] })
+      .box(0.55, 0.16, 0.12, 0xe8c050, { p: [dx, 0.89, dz + 0.36] })
+      .box(0.34, 0.04, 0.24, 0xffffff, { p: [dx + 0.75, 0.83, dz] })
+      .box(0.6, 0.38, 0.04, BLACK, { p: [dx - 0.85, 1.04, dz - 0.1], r: [0, 0.4, 0] });
+    solid(dx, dz, 2.9, 1.15);
+    b.box(0.72, 0.1, 0.62, 0x3a2420, { p: [dx, 0.45, dz - 1.15] })
+      .box(0.78, 1.05, 0.12, 0x452a24, { p: [dx, 0.92, dz - 1.5], r: [-0.1, 0, 0] })
+      .box(0.1, 0.4, 0.1, 0xc89a40, { p: [dx, 0.22, dz - 1.15] })
+      .box(0.7, 0.06, 0.7, 0xc89a40, { p: [dx, 0.05, dz - 1.15] });
+  };
+  for (const x of Object.values(EXEC.x)) {
+    exec(x, EXEC.z);
+    b.box(3.7, 0.02, 4.6, 0x39508a, { p: [x, 0.012, EXEC.z + 1.1] });
+  }
+  for (const x of [-2.2, 2.2]) {
+    b.box(0.5, 0.72, 2.4, WOOD, { p: [x, 0.36, EXEC.z - 0.6] }).box(0.54, 0.05, 2.44, 0x54483c, {
+      p: [x, 0.73, EXEC.z - 0.6],
+    });
+    for (let i = 0; i < 3; i++) bush(b, x, 0.72, EXEC.z - 1.35 + i * 0.75, 0.42, 0.4, 7, i);
+    solid(x, EXEC.z - 0.6, 0.5, 2.4);
+  }
+  for (const x of [-1.05, 1.05]) b.box(0.03, 0.5, 0.03, 0x3c4450, { p: [x, WALL - 0.25, EXEC.z + 2.6] });
+  name('幹 部 席', 0, EXEC.z + 2.6, 2.6);
 
   // --- 社長室 ---
   {
@@ -336,17 +400,7 @@ export function office(def: StageDef, night: boolean): Scenery {
     b.box(R.x1 - R.x0 - 0.2, 0.02, R.z1 - R.z0 - 0.3, 0x7a3440, {
       p: [(R.x0 + R.x1) / 2, 0.012, (R.z0 + R.z1) / 2],
     }).box(6.4, 0.022, 7.2, 0x954652, { p: [dx, 0.014, dz + 3.6] });
-    b.box(2.9, 0.1, 1.15, 0x6a3c22, { p: [dx, 0.76, dz] })
-      .box(2.7, 0.7, 0.9, 0x55301c, { p: [dx, 0.36, dz + 0.05] })
-      .box(2.96, 0.04, 1.2, 0xc89a40, { p: [dx, 0.7, dz] })
-      .box(0.55, 0.16, 0.12, 0xe8c050, { p: [dx, 0.89, dz + 0.36] })
-      .box(0.34, 0.04, 0.24, 0xffffff, { p: [dx + 0.75, 0.83, dz] })
-      .box(0.6, 0.38, 0.04, BLACK, { p: [dx - 0.85, 1.04, dz - 0.1], r: [0, 0.4, 0] });
-    solid(dx, dz, 2.9, 1.15);
-    b.box(0.72, 0.1, 0.62, 0x3a2420, { p: [dx, 0.45, dz - 1.15] })
-      .box(0.78, 1.05, 0.12, 0x452a24, { p: [dx, 0.92, dz - 1.5], r: [-0.1, 0, 0] })
-      .box(0.1, 0.4, 0.1, 0xc89a40, { p: [dx, 0.22, dz - 1.15] })
-      .box(0.7, 0.06, 0.7, 0xc89a40, { p: [dx, 0.05, dz - 1.15] });
+    exec(dx, dz);
     for (const s of [1, -1]) {
       const x = dx + s * 1.7,
         z = dz + 4.9;
@@ -427,7 +481,7 @@ export function office(def: StageDef, night: boolean): Scenery {
       g.fillStyle = '#181010';
       p.text.split('\n').forEach((l, i, a) => fitText(g, l, w / 2, 145 + (i - (a.length - 1) / 2) * 58, w - 18, 44));
     });
-    panels.add(p.x * (H - 0.82), 1.75, p.z, 0.95, 1.24, u, (-p.x * P) / 2);
+    panels.add(p.x < 0 ? -H + 0.2 : p.x * (H - 0.82), 1.75, p.z, 0.95, 1.24, u, (-p.x * P) / 2);
   }
   const tex = atlas.texture();
   group.add(

@@ -17,6 +17,13 @@ export abstract class SheetUi extends Hud {
     this.sheet?.el.remove();
     this.sheet = null;
   }
+  /** 送った位置。描き直しても同じ所を見せる */
+  protected get scroll() {
+    return this.sheet?.el.querySelector('.main')?.scrollTop ?? 0;
+  }
+  protected set scroll(y: number) {
+    this.sheet?.el.querySelector('.main')?.scrollTo(0, y);
+  }
   protected open(html: string, cls: string, acts: Record<string, () => void>) {
     this.closeSheet();
     const el = document.createElement('div');

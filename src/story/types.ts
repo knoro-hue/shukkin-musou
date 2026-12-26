@@ -4,7 +4,10 @@ import type { Theme } from '../config/stages';
 import type { Life } from '../life/life';
 import type { CharModel } from '../render/rig';
 
-export type Step = { k: 'say'; who: string; text: string } | { k: 'ask'; who: string; text: string; options: string[] };
+export type Step =
+  | { k: 'say'; who: string; text: string }
+  | { k: 'ask'; who: string; text: string; options: string[] }
+  | { k: 'shout'; who: string; title: string; text: string };
 /** 会話。yield したものが画面に出て、ask なら選んだ番号が返る */
 export type Talk = Generator<Step, void, number>;
 /** 会話が終わった後に起こること */
@@ -14,6 +17,7 @@ export interface After {
   /** 受け答えの出来（0〜2） */ score?: number;
   practice?: boolean;
   /** 帰り方 */ home?: boolean;
+  /** メインストーリーの結末 */ end?: boolean;
   /** 取り立てへの返事 */ debt?: 'pay' | 'wait';
 }
 /** 会話の中から見えるものと、起こせること */

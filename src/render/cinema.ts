@@ -1,3 +1,4 @@
+import { CatModel } from './cat';
 import * as THREE from 'three';
 import { lookName, type HeroId, type OutfitId } from '../config/heroes';
 import type { Element } from '../config/look';
@@ -18,6 +19,7 @@ const ease = (k: number) => 1 - (1 - k) ** 3,
   V = new THREE.Vector3(),
   W = new THREE.Vector3();
 
+const PLAIN = { kind: 0, tier: 0 };
 export class Cinema {
   readonly scene = new THREE.Scene();
   readonly cam = new THREE.PerspectiveCamera(34, 2, 0.05, 60);
@@ -31,7 +33,7 @@ export class Cinema {
   private model: CharModel | null = null;
   private who = '';
   private held: THREE.Group[] = [];
-  private armed: WeaponId | null | undefined;
+  private armed: string | null | undefined;
   private sky: THREE.ShaderMaterial;
   private bits: THREE.InstancedMesh;
   private seeds: number[][];
@@ -106,8 +108,16 @@ export class Cinema {
   }
 
   /** 必殺ボタンを押した瞬間に呼ぶ。人と武器は変わったときだけ作り直す */
-  play(id: HeroId, outfit: OutfitId, weapon: WeaponId | null, el: Element) {
-    this.prepare(id, outfit, weapon);
+  /** 奥義のときだけ、猫も映る */
+  private cat: CatModel | null = null;
+  play(id: HeroId, outfit: OutfitId, weapon: WeaponId | null, el: Element, arm = PLAIN, cat: CatModel | null = null) {
+    this.prepare(id, outfit, weapon, arm);
+    if (cat && (this.cat?.id !== cat.id || this.cat.collar !== cat.collar)) {
+      this.cat?.dispose();
+      this.cat = new CatModel(cat.id, cat.collar);
+      this.scene.add(this.cat.group);
+    }
+    if (this.cat) this.cat.group.visible = !!cat;
     this.el = el;
     this.t = 0;
     this.cut = -1;
@@ -126,7 +136,12 @@ export class Cinema {
       .multiplyScalar(0.72);
   }
   /** 遊び始めるときに用意しておき、初回の引っかかりをなくす */
-  prepare(id: HeroId, outfit: OutfitId, weapon: WeaponId | null) {
+  prepare(
+    id: HeroId,
+    outfit: OutfitId,
+    weapon: WeaponId | null,
+    { kind, tier }: { kind: number; tier: number } = PLAIN,
+  ) {
     const who = lookName(id, outfit);
     if (this.who !== who) {
       this.dropHeld();
@@ -138,11 +153,12 @@ export class Cinema {
       this.model.group.children[2].visible = false;
       this.scene.add(this.model.group);
     }
-    if (this.armed === weapon) return;
+    const key = weapon && `${weapon}-${kind}-${tier}`;
+    if (this.armed === key) return;
     this.dropHeld();
-    this.armed = weapon;
+    this.armed = key;
     if (!weapon) return;
-    const geo = weaponGeometry(weapon),
+    const geo = weaponGeometry(weapon, kind, tier),
       flat = weapon === 'keyboard',
       hang = (bone: string) => {
         const m = new THREE.Group();
@@ -156,7 +172,7 @@ export class Cinema {
     const m = hang('handR');
     if (weapon === 'rulers') hang('handL');
     if (weapon === 'umbrella') {
-      const c = canopyGeometry(),
+      const c = canopyGeometry(kind),
         open = new THREE.Group();
       open.add(new THREE.Mesh(c, toonMaterial(THREE.DoubleSide)));
       open.visible = false;
@@ -259,6 +275,18 @@ export class Cinema {
       glow = 0.06 + k ** 5 * 1.5;
       this.spark.position.set(0.1, 1.15 * s, -0.8);
       this.spark.scale.setScalar(1.5 + k ** 3 * 1.8);
+    }
+    if (this.cat?.group.visible) {
+      // 顔のカットでは肩に乗り、引きの構えでは隣で立ち上がる
+      const q = this.cat;
+      q.group.position.set(
+        c === 1 ? head.x + 0.3 * s : 0.62,
+        c === 1 ? head.y - 0.42 * s : 0,
+        c === 1 ? head.z - 0.02 : 0.3,
+      );
+      q.group.rotation.y = c === 1 ? -0.1 : -0.15;
+      q.pose(c === 1 ? 'sit' : 'cheer', t * 0.8);
+      q.update(first ? 1 : dt);
     }
     if (fov !== cam.fov || first) cam.fov = fov;
     cam.updateProjectionMatrix();

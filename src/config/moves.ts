@@ -2,6 +2,7 @@
  * 武器ごとの技とつながり。ここだけを変えれば、動き・威力・コンボ・技表の全てに反映される。
  * 時刻は秒、距離は m、角度は rad。
  */
+import type { NodeId } from './arms';
 export type Key = 'l' | 'h' | 's' | 'd' | 'c';
 /** 主人公の飛び道具 */
 export interface ShotDef {
@@ -54,6 +55,7 @@ export interface MoveDef {
   /** 次につながる技。無ければ、技の終わりを待って最初に戻る */
   l?: string;
   h?: string;
+  /** 武器を鍛えて解放すると出せる */ need?: NodeId;
 }
 export interface SkillDef {
   name: string;
@@ -1037,6 +1039,226 @@ export const STYLES: Record<StyleId, Style> = {
   },
 };
 
+/**
+ * 武器を鍛えると増える連続技。弱の最後に x1（コンボ追加 一）→ x2（三）、強の最後に y1（二）がつながる。
+ * from は、つなぐ元の技 [弱の最後, 強の最後]
+ */
+const grow = (id: StyleId, from: [string, string], x1: MoveDef, x2: MoveDef, y1: MoveDef) => {
+  const M = STYLES[id].moves;
+  M[from[0]].l = 'x1';
+  M[from[1]].h = 'y1';
+  M.x1 = { ...x1, l: 'x2', h: STYLES[id].start.h, need: 'combo1' };
+  M.x2 = { ...x2, need: 'combo3' };
+  M.y1 = { ...y1, need: 'combo2' };
+};
+/** 連続技の締め。大きく吹き飛ばす */
+const end = (name: string, clip: MoveDef['clip'], o: Opt): MoveDef =>
+  hv(name, clip, { hitAt: 0.18, cancelAt: 0.5, total: 0.74, half: 1.8, knock: 13, ring: 2.8, ...o });
+grow(
+  'fists',
+  ['l4', 'h4'],
+  lt('書類の束連打', CROSS, { hits: 4, gap: 0.08, cancelAt: 0.38, total: 0.54, reach: 1.9, dmg: 6, knock: 3 }),
+  end('昇竜出社', HOOK, { hop: 1.1, spin: 1, reach: 2.3, dmg: 36, word: 'ズガァン' }),
+  end('終電落とし', OVER, { hop: 1.3, hitAt: 0.28, reach: 2.9, dmg: 50, ring: 3.4, word: 'ドゴォォ' }),
+);
+grow(
+  'umbrella',
+  ['l4', 'h4'],
+  lt('水たまり払い', SWEEP, {
+    spin: 1,
+    hitAt: 0.13,
+    cancelAt: 0.3,
+    total: 0.48,
+    reach: 2.8,
+    half: P,
+    dmg: 17,
+    knock: 4,
+  }),
+  end('雷雨貫き', CROSS, {
+    legs: DEEP,
+    thrust: true,
+    hitAt: 0.15,
+    step: 4.4,
+    reach: 3.3,
+    half: 0.7,
+    dmg: 42,
+    word: 'ズバァン',
+  }),
+  end('傘の大輪', SWEEP, {
+    spin: 2,
+    hits: 3,
+    gap: 0.12,
+    hitAt: 0.16,
+    cancelAt: 0.56,
+    total: 0.8,
+    reach: 3,
+    half: P,
+    dmg: 17,
+    word: 'ブオオン',
+  }),
+);
+grow(
+  'rulers',
+  ['l5', 'h4'],
+  lt('平行線', B, {
+    legs: HOLD(F1),
+    hits: 3,
+    gap: 0.07,
+    cancelAt: 0.3,
+    total: 0.46,
+    reach: 2.3,
+    half: 1.4,
+    dmg: 7,
+    knock: 3,
+  }),
+  end('黄金比', SWEEP, {
+    spin: 2,
+    hits: 2,
+    gap: 0.13,
+    cancelAt: 0.52,
+    reach: 2.8,
+    half: P,
+    dmg: 20,
+    word: 'シャキィン',
+  }),
+  end('一刀両断・図面', DROP, { hop: 0.8, hitAt: 0.24, reach: 2.9, dmg: 48, word: 'ザンッ' }),
+);
+grow(
+  'harisen',
+  ['l3', 'h3'],
+  lt('往復ツッコミ', B, {
+    hits: 4,
+    gap: 0.09,
+    cancelAt: 0.42,
+    total: 0.58,
+    reach: 2.3,
+    half: 1.3,
+    dmg: 7,
+    knock: 3,
+    word: 'パパパン',
+  }),
+  end('もうええわ', CHOP, { hitAt: 0.2, reach: 2.8, dmg: 44, knock: 20, word: 'スパァァン' }),
+  end('総ツッコミ', OVER, { hop: 1, hitAt: 0.27, reach: 3, dmg: 52, ring: 3.2, word: 'ドッカーン' }),
+);
+grow(
+  'hammer',
+  ['l3', 'h4'],
+  lt('連打ピコ', OVER, {
+    hits: 3,
+    gap: 0.13,
+    hitAt: 0.13,
+    cancelAt: 0.46,
+    total: 0.64,
+    reach: 2.6,
+    half: 1.3,
+    dmg: 14,
+    knock: 4,
+    word: 'ピコピコ',
+  }),
+  end('ピコ昇天', RISE, { hop: 0.7, hitAt: 0.2, reach: 2.9, dmg: 56, knock: 16, word: 'ピコォン' }),
+  end('満場一致', SWEEP, {
+    spin: 2,
+    hits: 2,
+    gap: 0.17,
+    hitAt: 0.24,
+    cancelAt: 0.62,
+    total: 0.88,
+    reach: 3.2,
+    half: P,
+    dmg: 36,
+    knock: 18,
+    ring: 3.6,
+    word: 'ドゴゴォン',
+  }),
+);
+const PIN: ShotDef = { kind: 'staple', n: 1, spread: 0, speed: 26, range: 12, r: 0.14 };
+grow(
+  'stapler',
+  ['l3', 'h4'],
+  lt('五点留め', FIRE, {
+    kick: 1,
+    legs: HOLD(F1),
+    step: 0,
+    reach: 0,
+    hits: 5,
+    gap: 0.06,
+    hitAt: 0.05,
+    cancelAt: 0.34,
+    total: 0.48,
+    dmg: 6,
+    ammo: 3,
+    shot: PIN,
+  }),
+  end('一括製本', FIRE, {
+    kick: 2.2,
+    legs: DEEP,
+    ring: undefined,
+    step: 0,
+    reach: 0,
+    hitAt: 0.15,
+    half: 0.8,
+    dmg: 12,
+    ammo: 3,
+    shot: { ...PIN, n: 5, spread: 0.32, speed: 24 },
+    word: 'バババッ',
+  }),
+  end('貫通ファイル', FIRE, {
+    kick: 2.6,
+    legs: DEEP,
+    ring: undefined,
+    step: -1.4,
+    reach: 0,
+    half: 0.6,
+    dmg: 46,
+    ammo: 3,
+    shot: { kind: 'nail', n: 1, spread: 0, speed: 30, range: 15, r: 0.42, pierce: true },
+    word: 'ズドォン',
+  }),
+);
+const CARD: ShotDef = { kind: 'card', n: 1, spread: 0, speed: 17, range: 8, r: 0.2, homing: 2 };
+grow(
+  'cards',
+  ['l3', 'h4'],
+  lt('両手投げ', TOSS, {
+    step: 0,
+    reach: 0,
+    hits: 2,
+    gap: 0.12,
+    cancelAt: 0.3,
+    total: 0.46,
+    dmg: 7,
+    shot: { ...CARD, n: 2, spread: 0.14 },
+  }),
+  end('五枚扇', B, {
+    ring: undefined,
+    step: 0,
+    reach: 0,
+    half: 0.8,
+    dmg: 9,
+    shot: { ...CARD, n: 5, spread: 0.4, homing: 3 },
+    word: 'シュババ',
+  }),
+  end('ご挨拶回り', SWEEP, {
+    spin: 1,
+    ring: undefined,
+    step: 0,
+    reach: 0,
+    half: P,
+    dmg: 24,
+    shot: { kind: 'bigcard', n: 3, spread: 0.7, speed: 12, range: 7, r: 0.55, pierce: true, back: true },
+    word: 'バサァッ',
+  }),
+);
+/** 派生能力「衝撃波」 */
+export const WAVE: MoveDef = hv('衝撃波', SWEEP, {
+  reach: 0,
+  dmg: 0,
+  knock: 5,
+  stagger: 0.5,
+  down: false,
+  shot: { kind: 'gust', n: 1, spread: 0, speed: 15, range: 7.5, r: 0.8, pierce: true },
+});
+
 /** 溜めの威力の下限（最大を1として） */
 export const CHARGE_MIN = 0.55;
 /** 周りを回る名刺 */
@@ -1048,22 +1270,26 @@ export const THROW = { name: '巴投げ', dmg: 26, splash: 14, splashR: 2.4, tim
 
 const CALL: Record<Key, string> = { l: '弱', h: '強', s: '技', d: '回避', c: '長押し強' };
 /** 技表。つながりをたどって [押す順, 技の名前] を作る */
-export function comboList(id: StyleId): [string, string][] {
+export function comboList(id: StyleId, has: (n: NodeId) => boolean = () => true): [string, string][] {
   const s = STYLES[id],
     M = s.moves,
     out: [string, string][] = [],
-    main: string[] = [];
-  for (let k: string | undefined = s.start.l; k && !main.includes(k); k = M[k].l) main.push(k);
-  const press = (n: number) => Array(n).fill(CALL.l).join('→');
+    ok = (k?: string) => (k && (!M[k].need || has(M[k].need)) ? k : undefined),
+    line = (from: string, key: 'l' | 'h') => {
+      const L: string[] = [];
+      for (let k: string | undefined = from; k && !L.includes(k); k = ok(M[k][key])) L.push(k);
+      return L;
+    },
+    main = line(s.start.l, 'l'),
+    hs = line(s.start.h, 'h');
+  const press = (n: number) => (n > 4 ? `${CALL.l}×${n}` : Array(n).fill(CALL.l).join('→'));
   out.push([press(main.length), M[main[main.length - 1]].name]);
   main.forEach((k, i) => {
-    const h = M[k].h;
+    const h = ok(M[k].h);
     if (h) out.push([`${press(i + 1)}→${CALL.h}`, M[h].name]);
   });
-  const hs: string[] = [];
-  for (let k: string | undefined = s.start.h; k && !hs.includes(k); k = M[k].h) hs.push(k);
   out.push(
-    [hs.map(() => CALL.h).join('→'), M[hs[hs.length - 1]].name],
+    [hs.length > 4 ? `${CALL.h}×${hs.length}` : hs.map(() => CALL.h).join('→'), M[hs[hs.length - 1]].name],
     [CALL.c, M[s.start.c].name],
     [`${CALL.d}→${CALL.l}`, M[s.start.d].name],
     [CALL.s, s.skill.name],

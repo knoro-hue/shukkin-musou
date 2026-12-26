@@ -196,11 +196,12 @@ export abstract class Hud {
       this.quest(null);
       this.way(null);
       this.tag(null);
-      this.action(false, null);
+      this.action(0, null);
       this.arrow([]);
     }
   }
-  bars(hp: number, gauge: number, clock: number, floor: string, start: number) {
+  /** two はやる気を2本分ためられるとき */
+  bars(hp: number, gauge: number, two: boolean, clock: number, floor: string, start: number) {
     const h = Math.round(hp * 200) / 200,
       g = Math.round(gauge * 100) / 100,
       t = clockText(clock);
@@ -215,6 +216,7 @@ export abstract class Hud {
       b.classList.toggle('full', g >= 1);
       (b.firstElementChild as HTMLElement).style.transform = `scaleX(${g})`;
     });
+    this.set('two', two, () => this.el.hud.querySelector('.gauge')!.classList.toggle('two', two));
     this.set('clock', `${t}${floor}`, () => {
       const c = this.el.hud.querySelector('#clock')!;
       c.querySelector('span')!.textContent = t;
@@ -357,8 +359,14 @@ export abstract class Hud {
     this.chainT = 1.6;
   }
   protected chainT = 0;
-  action(special: boolean, ctx: { icon: string; label: string } | null) {
-    this.button('special', special);
+  /** special が 2 のときは奥義 */
+  action(special: 0 | 1 | 2, ctx: { icon: string; label: string } | null) {
+    this.button('special', special > 0);
+    if (special)
+      this.set('arte', special, () => {
+        this.el.special.classList.toggle('arte', special === 2);
+        this.el.special.querySelector('b')!.textContent = special === 2 ? '奥義' : '必殺';
+      });
     this.button('grab', !!ctx);
     if (ctx)
       this.set('ctx', ctx.icon + ctx.label, () => {
@@ -584,7 +592,7 @@ export abstract class Hud {
     this.el.tut.querySelector('em')!.textContent = step === 'done' ? '' : `練習 ${n}/5　時計は止まっています`;
   }
   /** 必殺技のカットイン。顔の帯が走り、技名が叩きつけられる */
-  cutin(title: string, line: string, el: Hue, face: string | null) {
+  cutin(title: string, line: string, el: Hue, face: string | null, long = 1150) {
     const c = this.el.cut,
       q = <T extends HTMLElement>(k: string) => c.querySelector<T>(k)!,
       hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
@@ -598,7 +606,7 @@ export abstract class Hud {
     c.classList.remove('hide');
     // 顔が無いときは、背後で流れる3Dの映像に技名だけを重ねる
     const wait = face ? 0 : 520,
-      ms = face ? 1150 : 1950,
+      ms = face ? long : 1950,
       o = { duration: ms, easing: 'cubic-bezier(.15,.9,.25,1)', fill: 'both' as const };
     c.animate([{ opacity: 1 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], { duration: ms, fill: 'both' }).onfinish =
       () => c.classList.add('hide');
@@ -704,6 +712,17 @@ export abstract class Hud {
   elevator(on: boolean, text = '', sub = '') {
     this.el.lift.classList.toggle('shut', on);
     if (on) this.el.lift.querySelector('div')!.innerHTML = `${text}<small>${sub}</small>`;
+  }
+  /** 章の題 */
+  chapter(no: string, title: string, note: string) {
+    const e = document.createElement('div');
+    e.className = 'chapter';
+    e.innerHTML = `<em>${no}</em><b>${title}</b><span>${note}</span>`;
+    this.root.append(e);
+    e.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], {
+      duration: 2800,
+      fill: 'both',
+    }).onfinish = () => e.remove();
   }
   fade(on: boolean, text = '') {
     this.el.fade.style.opacity = on ? '1' : '0';

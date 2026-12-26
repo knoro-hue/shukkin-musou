@@ -49,6 +49,60 @@ export const LOOKS = {
       b.box('torso', 0.07, 0.07, 0.012, 0xe8c040, { line: 0.3, p: [0.09, 0.32, 0.155] });
     },
   }),
+  // 肩に掛けた黒い長外套と、金の縁・飾緒。だれが見ても、この階でいちばん偉そうな人
+  mido: make('kuroki', {
+    variant: 'mido',
+    scale: 1.27,
+    glasses: true,
+    mustache: 0x8a8690,
+    extra: (b) => {
+      const open = 1.15,
+        sheet = (r0: number, r1: number, h: number, y: number, c: number, gap = open) =>
+          b.add('torso', new THREE.CylinderGeometry(r0, r1, h, 28, 4, true, gap, Math.PI * 2 - gap * 2), c, {
+            p: [0, y, -0.02],
+            s: [1, 1, 0.72],
+          });
+      sheet(0.235, 0.36, 1.02, -0.08, 0x17151d);
+      sheet(0.232, 0.354, 1.018, -0.08, 0x8a1424, open + 0.02);
+      sheet(0.363, 0.369, 0.03, -0.575, 0xd8a83a);
+      // 立てた襟と肩
+      sheet(0.17, 0.215, 0.13, 0.475, 0x23202b, 0.95);
+      for (const s of [1, -1]) {
+        b.add('torso', new THREE.SphereGeometry(0.1, 16, 10), 0x17151d, {
+          p: [0.175 * s, 0.4, -0.02],
+          s: [1.05, 0.55, 1.05],
+        });
+        b.add('torso', new THREE.CylinderGeometry(0.07, 0.055, 0.02, 16), 0xd8a83a, {
+          p: [0.2 * s, 0.455, -0.02],
+          r: [0, 0, -0.35 * s],
+          s: [1.1, 1, 1.3],
+        });
+        for (let i = 0; i < 5; i++)
+          b.add('torso', new THREE.CylinderGeometry(0.006, 0.006, 0.07, 6), 0xf0c84a, {
+            line: 0.2,
+            p: [(0.262 + (i % 2) * 0.006) * s, 0.4, -0.08 + i * 0.03],
+          });
+      }
+      b.add('torso', new THREE.TorusGeometry(0.075, 0.005, 6, 18, Math.PI), 0xf0c84a, {
+        line: 0.2,
+        p: [0.05, 0.27, 0.16],
+        r: [0, 0, Math.PI],
+      });
+    },
+  }),
+  hiruma: make('uncle', {
+    variant: 'hiruma',
+    scale: 1.2,
+    mustache: 0x3a2c28,
+    extra: (b) => {
+      b.add('torso', new THREE.TorusGeometry(0.1, 0.014, 6, 20), 0xf0c84a, {
+        line: 0.4,
+        p: [0, 0.36, 0.09],
+        r: [1.1, 0, 0],
+      });
+    },
+  }),
+  shiraishi: make('guard', { variant: 'shiraishi', scale: 1.14, glasses: true, extra: badge }),
   // 燕尾の上着と、鈴の付いた三つ角の帽子
   joker: make('kuroki', {
     variant: 'joker',

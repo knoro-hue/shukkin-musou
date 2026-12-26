@@ -57,7 +57,9 @@ export class Story {
   /** 印を付ける相手と、使える場所 */
   goalId: string | null = null;
   open: SpotDef['id'] | null = null;
+  /** 本筋の相手 */ sagaId: string | null = null;
   private mark = badge('!', '#ffc81e', '#4a3426');
+  private star = badge('★', '#d8321e', '#fff4d0');
   constructor(
     private scene: THREE.Scene,
     /** 床の高さ */ private lift: (x: number, z: number) => number,
@@ -234,7 +236,9 @@ export class Story {
       g.position.y = up;
       g.visible = far < 36 && Math.abs(up) < 4 && !back && (far > 1.1 || me);
       a.model.detail(me || (far < 5.5 && far <= second));
-      a.mark.visible = this.goalId === a.def.id && !talking && g.visible;
+      const saga = this.sagaId === a.def.id;
+      a.mark.material = saga ? this.star : this.mark;
+      a.mark.visible = (saga || this.goalId === a.def.id) && !talking && g.visible;
       if (a.mark.visible) {
         const s = 0.42 + Math.min(0.9, far * 0.018);
         a.mark.scale.setScalar(s);

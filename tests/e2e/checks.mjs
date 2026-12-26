@@ -87,6 +87,7 @@ const LAYOUT = () => {
     if (r.left < -0.5 || r.right > root.width + 0.5 || (!scroll(b) && (r.top < -0.5 || r.bottom > root.height + 0.5)))
       out.push(`はみ出し:${n}`);
     if (r.height < 43) out.push(`小さい:${n}`);
+    if (b.matches('.btn') && b.textContent.trim() && b.scrollWidth > b.clientWidth + 1) out.push(`文字あふれ:${n}`);
   }
   const near = (a, c) =>
     a.b.matches('.act') && c.b.matches('.act')
@@ -224,6 +225,7 @@ const groups = {
           f.x = g.player.x;
           f.z = g.player.z - 1.1;
           f.setState('stagger', 6);
+          g.world.cat.wait = 99; // 猫が先に吹き飛ばすと「つかむ」が出ない
           g.world.stats.maxCombo = 32;
           for (let i = 0; i < 12; i++) g.world.addCombo();
         });
@@ -580,6 +582,7 @@ const groups = {
       const f = w.living[0];
       f.maxHp = f.hp = 1e9;
       w.practice = null;
+      w.cat.wait = 1e9; // 技だけを見るので、猫は手を出さない
       f.update = () => {};
       f.solid || f.setState('idle');
       const ids = ['fists', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'chair', 'cone'];
@@ -919,6 +922,7 @@ const groups = {
     await d.page.evaluate(() => (__game.frame = () => {}));
     // 敵を2人並べ、属性ごとに同じ一撃を当てて効き目をくらべる
     const r = await d.page.evaluate(() => {
+      Math.random = () => 0.5; // 会心が混ざると倍率をくらべられない
       const g = __game,
         p = g.player,
         w = g.world,
@@ -1049,7 +1053,7 @@ const groups = {
           wait = (ms) => new Promise((q) => setTimeout(q, ms)),
           data = (await 0, g);
         const put = () => {
-          g.life = run.life;
+          g.life = { ...g.life, ...run.life };
           g.stageI = run.stage;
           g.evening = run.evening;
           g.clock = run.clock;
@@ -1091,7 +1095,7 @@ const groups = {
     await d.page.evaluate(
       (l) => {
         const g = __game;
-        g.life = l;
+        g.life = { ...g.life, ...l };
         g.stageI = 0;
         g.evening = true;
         g.loadStage('akiba');
@@ -1413,7 +1417,7 @@ Object.assign(groups, {
         I = g.renderer.info;
       g.ui.closeSheet();
       const go = (id, at, eve = false) => {
-        g.life = structuredClone(base);
+        g.life = { ...g.life, ...structuredClone(base) };
         g.endCinematic();
         g.evening = eve;
         g.loadStage(id);
@@ -1467,6 +1471,181 @@ Object.assign(groups, {
     await d.browser.close();
   },
 });
+// 育成（武器・猫・部屋・福引）と物語の画面
+for (const [w, h] of [
+  [844, 390],
+  [667, 375],
+  [740, 330],
+])
+  groups[`育成 ${w}x${h}`] = async (n) => {
+    const d = await open(
+        runAt(3, [0, 0, 0], {
+          phase: 'home',
+          day: 5,
+          money: 500000,
+          gear: 'umbrella',
+          owned: ['fists', 'umbrella'],
+          cat: 'kinako',
+          cats: { kinako: { lv: 5, xp: 3, bond: 40, paw: 'heal' } },
+          shards: { post: 9, meet: 9, cost: 9, guts: 9, top: 9, trump: 9 },
+          saga: { at: 8, day: 4 },
+        }),
+        { w, h, ratio: 0.5 },
+      ),
+      tap = async (a) => {
+        await d.button(`[data-a=${a}]`);
+        await sleep(380);
+      },
+      look = async (k) => {
+        await sleep(200);
+        const r = await d.page.evaluate(LAYOUT);
+        ok(`${n} ${k}`, !r.length, r.join(' / '));
+        await d.page.screenshot({ path: `${SHOTS}ui-${w}x${h}-${k}.png` });
+      },
+      get = (f) => d.page.evaluate(f);
+    await look('夜');
+    await tap('forge');
+    await look('鍛える');
+    await tap('rank');
+    ok(`${n} 武器のランクが上がる`, await get(() => __game.life.arms.umbrella.rank === 2));
+    for (const t of ['node', 'kind']) {
+      await tap(`tab-${t}`);
+      await look(`鍛える-${t}`);
+    }
+    await tap('back');
+    await tap('cat');
+    await look('猫');
+    await tap('soba');
+    ok(`${n} 猫を迎える`, await get(() => __game.life.cat === 'soba' && __game.world.cat.id === 'soba'));
+    for (const t of ['paw', 'care']) {
+      await tap(`tab-${t}`);
+      await look(`猫-${t}`);
+    }
+    await tap('food1');
+    ok(`${n} ごはんで育つ`, await get(() => __game.life.fed === 5 && __game.life.cats.soba.bond > 0));
+    await tap('back');
+    await tap('room');
+    await look('部屋');
+    for (const t of ['bed', 'corner', 'wall']) {
+      await tap(`slot-${t}`);
+      await tap('item1');
+      await tap('put');
+    }
+    await look('部屋-買った後');
+    ok(
+      `${n} 家具を買って置く`,
+      await get(() => __game.life.room.bed === 1 && __game.life.room.corner === 1 && __game.player.maxHp > 110),
+    );
+    await tap('back');
+    await tap('gacha');
+    await look('福引');
+    await tap('ten');
+    await sleep(2600);
+    await look('福引-結果');
+    ok(
+      `${n} 10回まわせる`,
+      await get(() => __game.life.gems === 0 && document.querySelectorAll('.prizes span').length === 10),
+    );
+    await tap('back');
+    await tap('rate');
+    await look('福引-確率');
+    await tap('back');
+    await tap('buy');
+    await look('福引-ジェム');
+    await tap('p0');
+    ok(`${n} 仮の売り場でジェムが増える`, await get(() => __game.life.gems === 500));
+    await get(() => (__game.life.phase = 'desk') && __game.loadStage('office'));
+    await get(() => {
+      __game.enter([0, -3, 0], 100, 0);
+      __game.begin();
+    });
+    await sleep(300);
+    await look('本筋の案内');
+    await get(() => __game.pause());
+    await sleep(350);
+    await look('一時停止');
+    await tap('saga');
+    await look('物語');
+    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
+  };
+groups['物語'] = async (n) => {
+  const d = await open(runAt(1, [0, 0, 0], { phase: 'desk', day: 3 })),
+    at = (i) =>
+      d.page.evaluate((i) => {
+        const g = __game,
+          l = g.life;
+        l.saga = { at: i, day: 1 };
+        l.absent = [];
+        for (const [st, ev] of [
+          ['office', false],
+          ['akiba', true],
+        ]) {
+          g.evening = ev;
+          l.phase = ev ? 'leave' : 'desk';
+          g.loadStage(st);
+          g.enter([0, -3, 0], 100, 0);
+          g.begin();
+          if (!g.saga) continue;
+          const a = g.story.actor(g.saga.id);
+          g.player.x = a.x + Math.sin(a.dir) * 1.5;
+          g.player.z = a.z + Math.cos(a.dir) * 1.5;
+          return true;
+        }
+        return false;
+      }, i),
+    talk = async (i) => {
+      ok(`${n} ${i} 相手がいる`, await at(i));
+      await sleep(600);
+      await d.touch.tap(
+        ...(await d.page.evaluate(() => {
+          const r = document.querySelector('.act.on, #grab, .grab')?.getBoundingClientRect();
+          return r ? [r.left + r.width / 2, r.top + r.height / 2] : [0, 0];
+        })),
+      );
+      await sleep(200);
+      if (await d.page.evaluate(() => __game.mode === 'play'))
+        await d.page.evaluate(() => __game.talkTo(__game.story.actor(__game.saga.id)));
+    };
+  await talk(0);
+  await mode(d, 'talk');
+  await chat(d, 0, () => __game.life.saga.at === 1 && __game.mode === 'play');
+  await d.page.waitForFunction(() => __game.life.saga.at === 1 && __game.mode === 'play', null, { timeout: 15000 });
+  ok(`${n} 第一章が進み、証拠が手に入る`, true);
+  await at(11);
+  await d.page.evaluate(() => {
+    const g = __game;
+    g.sagaFight = true;
+    g.enrage(g.story.actor('hiruma2'));
+  });
+  await sleep(300);
+  ok(`${n} 蛭間と用心棒2人が相手になる`, await d.page.evaluate(() => __game.world.living.length === 3));
+  await d.page.evaluate(() => {
+    const f = __game.world.living.find((q) => q.civil?.who);
+    f.takeHit({ dmg: 9999, sx: f.x, sz: f.z + 1, knock: 2, stagger: 1 });
+  });
+  await mode(d, 'talk');
+  ok(`${n} 倒すと用心棒も逃げ、続きが始まる`, await d.page.evaluate(() => !__game.world.living.length));
+  await at(13);
+  await d.page.evaluate(() => {
+    const g = __game;
+    g.sagaFight = true;
+    g.enrage(g.story.actor('mido'));
+    const f = g.world.living[0];
+    f.takeHit({ dmg: 9999, sx: f.x, sz: f.z + 1, knock: 2, stagger: 1 });
+  });
+  await mode(d, 'talk');
+  for (let i = 0; i < 90 && !(await d.page.evaluate(() => __game.life.saga.at === 14)); i++) {
+    await d.page.evaluate(() => __game.story.step?.k !== 'shout' && __game.advance(0));
+    await sleep(120);
+  }
+  ok(
+    `${n} 専務に勝つと結末へ。ごほうびが出る`,
+    await d.page.evaluate(() => __game.life.saga.at === 14 && __game.life.gems >= 3000 && !__game.saga),
+  );
+  ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+  await d.browser.close();
+};
 const only = process.argv.slice(2),
   q = Object.entries(groups).filter(([k]) => !only.length || only.some((o) => k.includes(o)));
 const run = async ([k, f]) => {

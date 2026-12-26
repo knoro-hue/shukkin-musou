@@ -5,9 +5,145 @@ import { painted } from '../render/paint';
 import { Atlas, fitText, repeatTexture } from '../render/textures';
 import { disposeGroup, Panels } from './panels';
 import type { Scenery } from './scenery';
+import { SHAPES } from './furniture';
+import { freshRoom, type Room } from '../life/room';
+
+type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
+const planks = (tones: string[], seam: string) => (g: CanvasRenderingContext2D, s: number) => {
+  for (let i = 0; i < 4; i++) {
+    g.fillStyle = tones[i];
+    g.fillRect(0, (i * s) / 4, s, s / 4);
+    g.fillStyle = seam;
+    g.fillRect(0, (i * s) / 4, s, 2);
+    g.fillRect((((i * 37) % 100) * s) / 100, (i * s) / 4, 2, s / 4);
+  }
+};
+/** 床の模様。順番は config/room.ts の floor と同じ */
+const FLOORS = [
+  planks(['#d8bc98', '#d0b28c', '#dec4a2', '#d4b894'], 'rgba(110,80,50,.3)'),
+  planks(['#7a5236', '#6e4a30', '#84593c', '#754e34'], 'rgba(30,16,8,.45)'),
+  (g: CanvasRenderingContext2D, s: number) => {
+    g.fillStyle = '#c4c684';
+    g.fillRect(0, 0, s, s);
+    g.fillStyle = 'rgba(110,116,60,.22)';
+    for (let i = 0; i < s; i += 5) g.fillRect(0, i, s, 2);
+    g.fillStyle = '#3c5a3c';
+    g.fillRect(0, 0, s, s * 0.045);
+    g.fillRect(0, s * 0.955, s, s * 0.045);
+  },
+  (g: CanvasRenderingContext2D, s: number) => {
+    for (let i = 0; i < 4; i++)
+      for (let k = 0; k < 4; k++) {
+        g.fillStyle = (i + k) % 2 ? '#30343c' : '#f0eee8';
+        g.fillRect((i * s) / 4, (k * s) / 4, s / 4, s / 4);
+      }
+  },
+];
+/** 壁紙の柄 */
+function paper(b: GeoBag, kind: number, H: number, back: number, len: number, wh: number) {
+  if (kind === 1)
+    // 白い縦じま
+    for (let x = -H + 0.3; x < H; x += 0.6) b.box(0.2, wh, 0.012, 0xd8eef8, { p: [x, wh / 2, back + 0.006] });
+  if (kind === 2) {
+    for (let x = -H + 0.45; x < H; x += 0.45) b.box(0.02, wh, 0.012, 0x8a6038, { p: [x, wh / 2, back + 0.006] });
+    for (const s of [1, -1])
+      for (let z = back + 0.45; z < back + len; z += 0.45)
+        b.box(0.012, wh, 0.02, 0x8a6038, { p: [s * (H - 0.006), wh / 2, z] });
+  }
+  if (kind === 3) {
+    const star = (x: number, y: number, z: number, side: boolean, r: number) =>
+      b.add(new THREE.OctahedronGeometry(r), 0xffe8a0, { p: [x, y, z], s: side ? [0.2, 1, 1] : [1, 1, 0.2] });
+    for (let i = 0; i < 46; i++) {
+      const u = ((i * 61) % 97) / 97,
+        y = 0.7 + (((i * 37) % 89) / 89) * 1.9,
+        r = 0.014 + (i % 4) * 0.007;
+      if (i % 3) star(-H + u * H * 2, y, back + 0.01, false, r);
+      else star((i % 2 ? 1 : -1) * (H - 0.01), y, back + u * 4, true, r);
+    }
+  }
+}
+const DECOR: Draw[] = [
+  (g, w, h) => {
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e05a3c';
+    g.fillRect(0, 0, w, 46);
+    g.fillStyle = '#fff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    fitText(g, '休', w / 2, 25, 60, 34);
+    for (let i = 0; i < 28; i++) {
+      g.fillStyle = i % 7 > 4 ? '#e05a3c' : '#8a7a68';
+      g.fillRect(10 + (i % 7) * 19, 62 + Math.floor(i / 7) * 32, 13, 18);
+    }
+  },
+  (g, w, h) => {
+    const q = g.createLinearGradient(0, 0, 0, h);
+    ['#ffd8a0', '#8ad0f0', '#2a80c0'].forEach((c, i) => q.addColorStop(i / 2, c));
+    g.fillStyle = q;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff6d8';
+    g.beginPath();
+    g.arc(w * 0.7, h * 0.32, 18, 0, 7);
+    g.fill();
+    g.strokeStyle = '#ffffffb0';
+    g.lineWidth = 3;
+    for (let k = 0; k < 4; k++) {
+      g.beginPath();
+      for (let x = 0; x <= w; x += 6) g.lineTo(x, h * (0.58 + k * 0.11) + Math.sin(x * 0.07 + k * 2) * 4);
+      g.stroke();
+    }
+    g.fillStyle = '#fff';
+    g.beginPath();
+    g.moveTo(w * 0.3, h * 0.62);
+    g.lineTo(w * 0.3, h * 0.24);
+    g.lineTo(w * 0.45, h * 0.62);
+    g.fill();
+  },
+  (g, w, h) => {
+    g.fillStyle = '#5a2a3c';
+    g.fillRect(0, 0, w, h);
+    const c = w / 2,
+      dot = (x: number, y: number, rx: number, ry: number, f: string) => {
+        g.fillStyle = f;
+        g.beginPath();
+        g.ellipse(x, y, rx, ry, 0, 0, 7);
+        g.fill();
+      };
+    dot(c, h, 62, 74, '#fffaf0');
+    g.fillStyle = '#b08a58';
+    for (const s of [1, -1]) {
+      g.beginPath();
+      g.moveTo(c + s * 52, 92);
+      g.lineTo(c + s * 46, 34);
+      g.lineTo(c + s * 12, 66);
+      g.fill();
+    }
+    dot(c, 104, 56, 47, '#b08a58');
+    dot(c + 12, 122, 36, 30, '#fffaf0');
+    for (const s of [1, -1]) {
+      dot(c + s * 23, 101, 9, 11, '#a8b84c');
+      dot(c + s * 23, 101, 3, 9, '#14141c');
+    }
+    dot(c, 118, 6, 4, '#f08aa0');
+    g.fillStyle = '#f0c840';
+    g.fillRect(c - 34, 150, 68, 7);
+  },
+  (g, w, h) => {
+    g.fillStyle = '#14141c';
+    g.fillRect(0, 0, w, h);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.shadowColor = '#ff4080';
+    g.shadowBlur = 22;
+    g.fillStyle = '#ffd0e4';
+    for (let i = 0; i < 3; i++) fitText(g, '定 時', w / 2, h / 2 + 3, w - 40, 78);
+    g.shadowBlur = 0;
+  },
+];
 
 /** 自宅の一間。手前(+z)の壁を抜いて、カメラが中を見られるようにする */
-export function home(def: StageDef, night: boolean): Scenery {
+export function home(def: StageDef, night: boolean, room: Room = freshRoom()): Scenery {
   const group = new THREE.Group(),
     b = new GeoBag(),
     atlas = new Atlas(1024, 512),
@@ -17,26 +153,14 @@ export function home(def: StageDef, night: boolean): Scenery {
     len = def.zMax - back + 4,
     mid = back + len / 2,
     wh = 2.7;
-  const wood = repeatTexture(
-    (g, s) => {
-      for (let i = 0; i < 4; i++) {
-        g.fillStyle = ['#d8bc98', '#d0b28c', '#dec4a2', '#d4b894'][i];
-        g.fillRect(0, (i * s) / 4, s, s / 4);
-        g.fillStyle = 'rgba(110,80,50,.3)';
-        g.fillRect(0, (i * s) / 4, s, 2);
-        g.fillRect((((i * 37) % 100) * s) / 100, (i * s) / 4, 2, s / 4);
-      }
-    },
-    H,
-    len / 2,
-  );
+  const wood = repeatTexture((g, s) => FLOORS[room.floor](g, s), H, len / 2);
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(H * 2, len).rotateX(-Math.PI / 2),
     painted(new THREE.MeshLambertMaterial({ map: wood }), 0.7),
   );
   floor.position.set(0, 0, mid);
   group.add(floor);
-  const wall = 0xf4ecdc,
+  const wall = [0xf4ecdc, 0xb8dcf0, 0xc89a68, 0x28305c][room.wall],
     trim = 0x9a6a40;
   b.box(H * 2 + 0.4, wh, 0.2, wall, { p: [0, wh / 2, back - 0.1] }).box(H * 2, 0.12, 0.06, trim, {
     p: [0, 0.06, back + 0.03],
@@ -48,29 +172,16 @@ export function home(def: StageDef, night: boolean): Scenery {
   b.box(H * 2, 0.06, len, 0xfaf2e0, { p: [0, wh + 0.03, mid] }).box(0.9, 0.08, 0.9, 0xffffff, {
     p: [0, wh - 0.05, -1],
   });
-  // 敷物・ソファ（左を向いて座る）・低い机
-  b.box(2.9, 0.02, 2.3, 0x6f9a7c, { p: [-0.5, 0.01, -1.2] }).box(2.6, 0.022, 2.0, 0x86b092, { p: [-0.5, 0.012, -1.2] });
-  b.box(0.62, 0.34, 1.9, 0xd0785a, { p: [0.5, 0.21, -1.2] }).box(0.24, 0.86, 1.9, 0xb8644a, { p: [0.84, 0.43, -1.2] });
-  for (const s of [1, -1])
-    b.box(0.74, 0.56, 0.2, 0xb8644a, { p: [0.55, 0.28, -1.2 + s * 1.02] }).box(0.13, 0.34, 0.4, 0xf0d890, {
-      p: [0.68, 0.56, -1.2 + s * 0.68],
-      r: [0, 0, -0.18],
-    });
+  paper(b, room.wall, H, back, len, wh);
+  // 選んだ家具
+  const place = { half: H, back };
+  for (const s of ['rug', 'sofa', 'bed', 'media', 'corner'] as const) SHAPES[s][room[s]](b, place);
+  // 低い机
   b.box(0.6, 0.05, 1.1, 0x9a6a40, { p: [-0.95, 0.36, -1.2] });
   for (const x of [-1.2, -0.7]) for (const z of [-1.7, -0.7]) b.box(0.06, 0.35, 0.06, 0x7a5030, { p: [x, 0.17, z] });
   b.box(0.1, 0.12, 0.1, 0xffffff, { p: [-0.9, 0.44, -0.9] })
     .box(0.3, 0.03, 0.22, 0xe85a50, { p: [-1, 0.4, -1.45], r: [0, 0.4, 0] })
     .box(0.2, 0.03, 0.12, 0x30343c, { p: [-0.85, 0.4, -1.2], r: [0, 0.2, 0] });
-  // テレビとゲーム機
-  b.box(0.45, 0.42, 1.7, 0x8a5a34, { p: [-H + 0.28, 0.21, -1.5] })
-    .box(0.07, 0.8, 1.35, 0x20242c, { p: [-H + 0.24, 0.88, -1.5] })
-    .box(0.26, 0.07, 0.3, 0xf0f0f0, { p: [-H + 0.34, 0.46, -0.95] });
-  // 寝台
-  b.box(1.15, 0.34, 2.1, 0x9a6a40, { p: [H - 0.62, 0.17, back + 1.1] })
-    .box(1.08, 0.18, 2.0, 0xfafafa, { p: [H - 0.62, 0.42, back + 1.1] })
-    .box(1.14, 0.14, 1.35, 0x5a8ac0, { p: [H - 0.62, 0.5, back + 1.45] })
-    .box(0.7, 0.13, 0.4, 0xffffff, { p: [H - 0.62, 0.55, back + 0.38], r: [0.12, 0, 0] })
-    .box(1.18, 0.7, 0.07, 0x8a5a34, { p: [H - 0.62, 0.35, back + 0.05] });
   // 本棚
   {
     const x = -H + 0.62,
@@ -154,22 +265,23 @@ export function home(def: StageDef, night: boolean): Scenery {
     g.font = '900 24px sans-serif';
     g.fillText('STAGE 3', 12, 28);
   });
-  panels.add(-H + 0.29, 0.88, -1.5, 1.25, 0.7, tv, Math.PI / 2);
-  const cal = atlas.add(150, 200, (g, w, h) => {
-    g.fillStyle = '#fff';
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = '#e05a3c';
-    g.fillRect(0, 0, w, 46);
-    g.fillStyle = '#fff';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    fitText(g, '休', w / 2, 25, 60, 34);
-    for (let i = 0; i < 28; i++) {
-      g.fillStyle = i % 7 > 4 ? '#e05a3c' : '#8a7a68';
-      g.fillRect(10 + (i % 7) * 19, 62 + Math.floor(i / 7) * 32, 13, 18);
-    }
-  });
-  panels.add(1.55, 1.75, back + 0.02, 0.42, 0.56, cal);
+  const [px, py, pz, pw, ph] = [
+    [0.29, 0.88, -1.5, 1.25, 0.7],
+    [0.29, 1.12, -1.5, 0.84, 0.46],
+    [0.165, 1.22, -1.4, 2.06, 1.16],
+    [0, 0, 0, 0, 0],
+  ][room.media];
+  if (pw) panels.add(-H + px, py, pz, pw, ph, tv, Math.PI / 2);
+  if (room.corner === 3) panels.add(-1.42, 1.32, back + 0.56, 0.56, 0.42, tv);
+  const [aw, ah, dw, dh] = [
+    [150, 200, 0.42, 0.56],
+    [240, 170, 0.78, 0.55],
+    [180, 220, 0.56, 0.68],
+    [260, 120, 0.86, 0.4],
+  ][room.decor];
+  panels.add(1.68, 1.78, back + 0.045, dw, dh, atlas.add(aw, ah, DECOR[room.decor]));
+  if (room.decor)
+    b.box(dw + 0.08, dh + 0.08, 0.04, [0, 0x8a5a34, 0xd8a83a, 0x20242c][room.decor], { p: [1.68, 1.78, back + 0.02] });
   group.add(
     new THREE.Mesh(b.build(), painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.7)),
     panels.mesh(atlas.texture()),

@@ -1,3 +1,4 @@
+import type { Room } from '../life/room';
 import * as THREE from 'three';
 import { floorAt } from '../config/hall';
 import type { PropKind, StageDef } from '../config/stages';
@@ -66,9 +67,10 @@ export class Stage {
   constructor(
     readonly def: StageDef,
     evening = false,
+    room?: Room,
   ) {
     this.bounds = { minX: def.minX ?? -def.half, maxX: def.half, minZ: def.zMin, maxZ: def.zMax };
-    this.scenery = buildScenery(def, evening);
+    this.scenery = buildScenery(def, evening, room);
     this.group.add(this.scenery.group);
     this.boxes.push(...this.scenery.boxes);
 

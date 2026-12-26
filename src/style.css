@@ -605,6 +605,21 @@ button {
 #special b {
   color: #f6ecd6;
 }
+#special.arte {
+  --fg: #fff;
+  --cut: #5a1030;
+  background: radial-gradient(circle at 50% 30%, #ffb0c8, #c01848 75%);
+}
+.bar.gauge.two::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1px;
+  background: #15161f;
+}
 #grab {
   --x: 88px;
   --y: 174px;
@@ -1509,6 +1524,388 @@ button {
   font-size: 14px;
 }
 
+/* 武器を鍛える */
+.sheet.forge > .side {
+  flex: 0 0 min(270px, 38cqw);
+}
+.arm-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.arm-head svg {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  --fg: #f6ecd6;
+  --cut: #4a3020;
+  color: #f6ecd6;
+}
+.arm-head div {
+  flex: 1;
+  min-width: 0;
+}
+.arm-head b {
+  font: 900 20px/1.2 var(--mincho);
+}
+.arm-head u {
+  display: block;
+  height: 8px;
+  margin-top: 4px;
+  background: #0005;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.arm-head s {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#ffe08a, #e0a030);
+}
+.arm-head em {
+  font: 900 14px var(--gothic);
+}
+.arm-head strong {
+  font: 900 28px var(--mincho);
+  color: #ffe45c;
+  margin: 0 2px 0 5px;
+}
+.params {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 3px 14px;
+  align-items: baseline;
+  font: 900 15px var(--gothic);
+}
+.params b {
+  font: 900 18px var(--mincho);
+  color: #ffe45c;
+  white-space: nowrap;
+}
+.params i {
+  font: 900 14px var(--gothic);
+  color: #a8e88a;
+  margin-left: 5px;
+}
+.params small {
+  font: 700 14px var(--gothic);
+  opacity: 0.8;
+}
+.price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font: 900 14px var(--gothic);
+}
+.price .no {
+  color: #c0301c;
+}
+.main .price .no {
+  text-decoration: underline;
+}
+.btn.main .price .no {
+  color: #ffd0a0;
+  text-decoration: underline;
+}
+.price .down {
+  color: #c0301c;
+}
+.price .yes {
+  color: #2f7a34;
+}
+.shard {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  margin-right: 3px;
+  clip-path: polygon(50% 0, 100% 28%, 88% 86%, 40% 100%, 0 66%, 8% 20%);
+  color: #fff;
+  font: 900 14px/22px var(--gothic);
+  text-align: center;
+  vertical-align: middle;
+}
+.purse {
+  text-align: center;
+  font: 900 14px var(--gothic);
+}
+.purse > b {
+  font: 900 18px var(--mincho);
+  color: #ffe45c;
+}
+.purse div {
+  display: flex;
+  justify-content: space-between;
+}
+.node.got {
+  background: #dff0c8;
+  border-color: var(--leaf);
+}
+.node.got em {
+  color: #2f7a34;
+}
+.grid.one {
+  grid-template-columns: 1fr;
+}
+
+/* 猫 */
+.paw {
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  vertical-align: -5px;
+}
+.arm-head .paw {
+  width: 40px;
+  height: 40px;
+}
+.hearts {
+  color: #ff8aa0;
+  font-size: 17px;
+  letter-spacing: 2px;
+}
+.help b.on {
+  background: var(--leaf);
+  color: #fff;
+}
+.row.four {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.row.four .btn {
+  padding-inline: 2px;
+}
+
+/* 部屋と福引 */
+.slots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.slots .tab {
+  min-height: 43px;
+  font-size: 14px;
+  padding: 0;
+}
+.goods {
+  gap: 5px;
+}
+.goods .item {
+  display: block;
+  padding: 3px 8px;
+  text-align: center;
+}
+.goods .item.on {
+  border-color: var(--red);
+  background: #fff;
+}
+.goods .item b {
+  font-size: 14px;
+}
+.room .purse p,
+.room > .side > p {
+  font-size: 14px;
+  line-height: 1.3;
+}
+.room .up {
+  color: #a8f090;
+}
+.room .down {
+  color: #ffb0a0;
+}
+.gem {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin: 0 6px 0 3px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #d8fbff 30%, #40c8f0 50%, #2070d8);
+  transform: rotate(45deg);
+}
+.trial {
+  padding: 8px 12px;
+  border: 2px dashed #ffe45c;
+  border-radius: 12px;
+}
+.stand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.drum {
+  position: relative;
+  flex: none;
+  width: 104px;
+  height: 104px;
+  margin-left: 10px;
+  border: 5px solid #e8b83c;
+  background: conic-gradient(
+    #d8402c 0 60deg,
+    #f0e0c0 0 120deg,
+    #d8402c 0 180deg,
+    #f0e0c0 0 240deg,
+    #d8402c 0 300deg,
+    #f0e0c0 0
+  );
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+}
+.drum u {
+  position: absolute;
+  inset: 36px;
+  border-radius: 50%;
+  background: #e8b83c;
+}
+.lure {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+}
+.lure span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #ffe08a;
+  opacity: 0.8;
+}
+.lure .got {
+  opacity: 1;
+  color: #a8f090;
+}
+.lure b {
+  font: 900 14px var(--mincho);
+}
+.lure svg,
+.prizes svg {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  --fg: currentColor;
+  --cut: #4a3020;
+  color: inherit;
+}
+.roll {
+  justify-content: center;
+  animation: away 0.25s 1.35s forwards;
+}
+.roll .drum {
+  animation: turn 1s cubic-bezier(0.4, 0, 0.3, 1);
+}
+.ball {
+  position: absolute;
+  left: calc(50% + 62px);
+  bottom: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #8ab0d8 60%);
+  animation: drop 0.4s 1s backwards cubic-bezier(0.3, 0, 0.7, 1.6);
+}
+.s4 .ball {
+  background: radial-gradient(circle at 35% 30%, #fff, #b060f0 60%);
+  box-shadow: 0 0 26px #b060f0;
+}
+.s5 .ball {
+  background: radial-gradient(circle at 35% 30%, #fff, #ffc020 60%);
+  box-shadow: 0 0 40px 12px #ffd040;
+}
+.prizes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.prizes.n1 {
+  grid-template-columns: 190px;
+  justify-content: center;
+}
+.prizes span {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 112px;
+  padding: 5px 3px;
+  border: 2px solid #8ab0d8;
+  border-radius: 12px;
+  background: linear-gradient(#3a4a60, #28303e);
+  color: #fff;
+  text-align: center;
+  animation: pop 0.3s backwards cubic-bezier(0.2, 1.6, 0.5, 1);
+}
+.prizes .s4 {
+  border-color: #c890ff;
+  background: linear-gradient(#7038a8, #38205c);
+}
+.prizes .s5 {
+  border-color: #ffe45c;
+  background: linear-gradient(#d88a10, #7a2c10);
+  box-shadow: 0 0 18px #ffd040;
+}
+.prizes em {
+  font: 900 14px/1 var(--gothic);
+  color: #ffe45c;
+  letter-spacing: -1px;
+}
+.prizes b {
+  font: 900 14px/1.15 var(--mincho);
+}
+.prizes small {
+  font: 700 14px/1.1 var(--gothic);
+  opacity: 0.9;
+}
+@keyframes turn {
+  to {
+    transform: rotate(720deg);
+  }
+}
+@keyframes drop {
+  from {
+    transform: translate(-50px, -56px) scale(0.3);
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.3) rotate(-8deg);
+    opacity: 0;
+  }
+}
+@keyframes away {
+  to {
+    margin-top: -112px;
+    opacity: 0;
+  }
+}
+
+/* 章の題 */
+.chapter {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  background: linear-gradient(#0a0608f0, #2a0a0af0);
+  color: #fff4e0;
+  text-align: center;
+  pointer-events: none;
+}
+.chapter em {
+  font: 900 20px var(--mincho);
+  letter-spacing: 8px;
+  color: #ffd86a;
+}
+.chapter b {
+  font: 900 50px/1.15 var(--mincho);
+  letter-spacing: 6px;
+  text-shadow: 0 0 26px #e03020;
+}
+.chapter span {
+  font: 700 16px var(--gothic);
+}
+
 /* 主人公選び */
 .sheet.pick {
   background: linear-gradient(90deg, transparent 40%, #4a3020e8 52%);
@@ -1550,11 +1947,13 @@ button {
   grid-template-columns: repeat(4, 1fr);
 }
 .arms.n6 {
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
+  letter-spacing: -1px;
 }
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: 6px;
 }
 .tab {

@@ -42,15 +42,6 @@ const seat = (s: 1 | -1, z: number): StageDef['props'] => [
 ];
 /** 自分の席 */
 export const MY_SEAT = { x: -5.25, z: -6.5, dir: -P / 2 };
-/** 会議室の席 */
-export const MEET = {
-  me: { x: 0, z: -30.2 },
-  chair: { x: 0, z: -35.4 },
-  mates: [
-    [-2.1, -32.8],
-    [2.1, -32.8],
-  ] as [number, number][],
-};
 const STREET: [number, number][] = [
   [0, 11],
   [-1, 0],
@@ -131,16 +122,10 @@ export const STAGES: StageDef[] = [
     arenaX: [-6.4, 6.4],
     props: [
       ...([-6.5, -10, -13.5, -17] as const).flatMap((z) => [...seat(-1, z), ...seat(1, z)]),
-      { kind: 'desk', x: -4.4, z: -22, rot: 0 },
-      { kind: 'desk', x: 0, z: -22, rot: 0 },
-      { kind: 'desk', x: 4.4, z: -22, rot: 0 },
       { kind: 'copier', x: 6.3, z: -2.6, rot: -P / 2 },
       { kind: 'shelf', x: -6.3, z: -2.6, rot: P / 2 },
       { kind: 'plant', x: -6.4, z: -20.6 },
       { kind: 'plant', x: 6.4, z: -20.6 },
-      { kind: 'table', x: 0, z: -32.8 },
-      ...MEET.mates.map(([x, z]) => ({ kind: 'chair' as const, x, z, rot: x < 0 ? P / 2 : -P / 2 })),
-      { kind: 'chair', x: 0, z: -30.2, rot: P },
       { kind: 'plant', x: 6.2, z: -37.6 },
       { kind: 'plant', x: -6.2, z: -37.6 },
     ],
@@ -195,7 +180,7 @@ export const STAGES: StageDef[] = [
     zMin: -4,
     zMax: 1.6,
     doors: [],
-    props: [{ kind: 'plant', x: -1.55, z: -3.6 }],
+    props: [],
     weapons: [],
     vending: [],
     posters: [],

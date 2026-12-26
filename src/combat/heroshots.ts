@@ -57,8 +57,8 @@ export class HeroShots {
   }
 
   /** thing は投げる備品の形 */
-  fire(m: MoveDef, x: number, z: number, dir: number, dmg: number, thing?: THREE.Object3D) {
-    const d = m.shot!,
+  fire(m: MoveDef, x: number, z: number, dir: number, dmg: number, thing?: THREE.Object3D, far = 1) {
+    const d = far === 1 ? m.shot! : { ...m.shot!, range: m.shot!.range * far },
       full = d.spread >= Math.PI - 0.01;
     for (let i = 0; i < d.n; i++) {
       const a = d.n === 1 ? 0 : full ? (i / d.n) * Math.PI * 2 : (i / (d.n - 1) - 0.5) * 2 * d.spread;

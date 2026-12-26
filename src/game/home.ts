@@ -25,6 +25,9 @@ import { store } from '../save/save';
 import { COLLECTOR, leaving, MONTHLY } from '../story/script';
 import { hm } from './common';
 import { WorkFlow } from './work';
+import { easeGauge, type Room } from '../life/room';
+import { perch } from '../stage/furniture';
+import { Stage } from '../stage/stage';
 
 /** 帰宅してから翌朝まで */
 export abstract class HomeFlow extends WorkFlow {
@@ -59,6 +62,7 @@ export abstract class HomeFlow extends WorkFlow {
     p.dropWeapon();
     p.dir = dir;
     p.stick = { x: 0, y: 0, mag: 0 };
+    this.nest(this.life.room);
     this.homePose = r === 'game' ? 'sitWork' : r === 'outing' ? 'cheer' : r === 'sport' ? 'idle' : 'sit';
     if (r === 'sport') {
       p.draw();
@@ -77,6 +81,24 @@ export abstract class HomeFlow extends WorkFlow {
             shift: 0.22,
           };
     this.world.cam.snap();
+  }
+
+  /** 猫が寝ている高さ */
+  protected bedY = 0;
+  /** 家具を置き直した部屋を見せる */
+  protected look(r: Room) {
+    const w = this.world;
+    w.stage.dispose();
+    w.stage = new Stage(this.def, this.evening, r);
+    w.scene.add(w.stage.group);
+    this.nest(r);
+    w.cam.focus = { x: 0, y: 0.85, z: -1.5, dist: 4.3, height: 1.9, yaw: -0.12, shift: 0.27 };
+  }
+  /** 猫の寝床。キャットタワーがあれば、その上 */
+  private nest(r: Room) {
+    const [x, y, z] = perch(r.corner, this.def.zMin);
+    this.bedY = y;
+    this.world.cat.settle(x, z, 0.5);
   }
 
   /** 休日の過ごし方を選んだ */
@@ -194,6 +216,7 @@ export abstract class HomeFlow extends WorkFlow {
     this.endCinematic();
     this.loadStage('akiba');
     this.enter(near ? [-132.5, -108, 0.75] : this.spawn('akiba'), this.player.maxHp, this.player.gauge);
+    this.player.addGauge(easeGauge(l.room));
     this.begin();
     {
       const a = this.story.actor(COLLECTOR),

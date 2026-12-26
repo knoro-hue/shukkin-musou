@@ -1,5 +1,6 @@
 import { DELTA, LIFE } from '../config/life';
-import { MEET, MY_SEAT } from '../config/stages';
+import { MEET } from '../config/office';
+import { MY_SEAT } from '../config/stages';
 import { PLAYER } from '../config/tuning';
 import { clamp, dirTo } from '../core/math';
 import { pickJob, type Job } from '../life/jobs';
@@ -84,12 +85,18 @@ export abstract class WorkFlow extends TalkFlow {
     this.stand();
     if (j.kind === 'errand') this.story.home(a);
     else {
-      this.story.place(a, MEET.chair.x, MEET.chair.z, 0, a.def.pose === 'sitWork' ? undefined : a.def.pose);
+      this.story.place(
+        a,
+        MEET.chair.x,
+        MEET.chair.z,
+        MEET.chair.dir,
+        a.def.pose === 'sitWork' ? undefined : a.def.pose,
+      );
       const mates = ['sakura', 'tamura'].filter((id) => id !== j.by);
       mates.forEach((id, i) => {
         const m = this.story.actor(id),
-          [x, z] = MEET.mates[i];
-        if (m?.shown) this.story.place(m, x, z, x < 0 ? Math.PI / 2 : -Math.PI / 2, 'sit');
+          [x, z, dir] = MEET.mates[i];
+        if (m?.shown) this.story.place(m, x, z, dir, 'sit');
       });
     }
   }
@@ -103,7 +110,7 @@ export abstract class WorkFlow extends TalkFlow {
 
   protected startFocus(kind: 'job' | 'overtime') {
     this.focusFor = kind;
-    this.focus = new Focus(this.player.gauge / PLAYER.gaugeMax, Math.random, this.life.skill.work);
+    this.focus = new Focus(Math.min(1, this.player.gauge / PLAYER.gaugeMax), Math.random, this.life.skill.work);
     this.seated = true;
     this.player.seat(MY_SEAT.x, MY_SEAT.z, MY_SEAT.dir);
     this.setMode('focus');
@@ -149,7 +156,7 @@ export abstract class WorkFlow extends TalkFlow {
     const j = this.job,
       a = j && this.story.actor(j.by);
     if (!j || !a || j.kind !== 'meeting') return;
-    this.player.seat(MEET.me.x, MEET.me.z, Math.PI);
+    this.player.seat(MEET.me.x, MEET.me.z, MEET.me.dir);
     this.seated = true;
     this.say(meeting(j), a, (r) => {
       if (r.hit) {

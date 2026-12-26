@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { audio, vibrate } from '../audio/audio';
 import type { Element } from '../config/look';
-import type { StyleId } from '../config/moves';
-import { lastHit, SPECIALS, type Beat, type SpecialDef } from '../config/specials';
+import { lastHit, type Beat, type SpecialDef } from '../config/specials';
 import { clamp, dirTo, lerp, rand } from '../core/math';
 import type { World } from '../combat/world';
 import type { Foe } from '../enemy/foe';
@@ -15,7 +14,6 @@ const ease = (k: number) => k * k * (3 - 2 * k),
 /** 必殺技の進行。台本（config/specials.ts）を時刻どおりに読む */
 export class Special {
   readonly el: Element;
-  readonly d: SpecialDef;
   y = 0;
   private i = 0;
   private beats: Beat[];
@@ -41,11 +39,9 @@ export class Special {
   constructor(
     private p: Player,
     private w: World,
-    style: StyleId,
-    pick: number,
+    readonly d: SpecialDef,
     private target: Foe,
   ) {
-    this.d = SPECIALS[style][pick];
     this.el = p.element;
     this.beats = [...this.d.beats].sort((a, b) => a.t - b.t);
     this.sx = p.x;
@@ -53,6 +49,8 @@ export class Special {
     this.yaw = w.cam.yaw;
     // 相手が多いほど、1人あたりは軽くする
     this.share = w.living.length > 1 ? 0.62 : 1;
+    // 奥義は猫と一緒に出す。猫が育つほど強い
+    if (d.cat) this.share *= 1 + w.cat.s.lv * 0.02;
     w.fx.blaze.mood(true, this.el);
     // カットインの後のため、大技の出だし、決めの直前をゆっくり見せる
     const big = this.beats.find((b) => ['beam', 'realm', 'rain', 'dash', 'twister', 'press'].includes(b.do));
@@ -79,7 +77,7 @@ export class Special {
     for (const f of this.w.living) {
       if (Math.min(Math.hypot(f.x - T.x, f.z - T.z), Math.hypot(f.x - p.x, f.z - p.z)) - f.radius > REACH) continue;
       const before = f.hp,
-        raw = dmg * this.share * p.power * p.bite(f),
+        raw = dmg * this.share * p.might * p.bite(f),
         total = last ? raw : Math.max(0, Math.min(raw, f.hp - 1)); // 倒すのは必ず決めの一撃
       if (
         f.takeHit(
@@ -272,6 +270,7 @@ export class Special {
         if (b.last) {
           this.ended = true;
           w.fx.slow(0.22, 0.7);
+          if (!this.d.cat) this.at(b.t + 0.2, () => w.cat.finish());
           w.events.popup(this.d.word, T.x, 4, T.z, 'word');
           this.at(b.t + 0.32, () => w.fx.blaze.mood(false));
         }
@@ -300,7 +299,9 @@ export class Special {
           ? copierBag().build()
           : b.what === 'hanko'
             ? hankoBag().build()
-            : weaponGeometry(this.p.weapon?.id ?? 'harisen'),
+            : this.p.weapon
+              ? weaponGeometry(this.p.weapon.id, this.p.arm.kind, this.p.arm.tier)
+              : weaponGeometry('harisen'),
       g = new THREE.Group();
     g.add(new THREE.Mesh(geo, toonMaterial()), new THREE.Mesh(geo, outlineMaterial(0.02)));
     g.scale.setScalar(b.size);
@@ -464,6 +465,7 @@ export class Special {
     this.jobs = [];
     this.closeRealm();
     this.w.fx.blaze.mood(false);
+    if (this.d.cat) this.w.cat.leave();
     this.w.cam.shot = null;
     this.y = 0;
   }

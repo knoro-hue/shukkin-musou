@@ -1,11 +1,12 @@
 import { audio } from '../audio/audio';
 import { WORLD } from '../config/world';
 import { dirTo } from '../core/math';
-import { dunning, repay } from '../life/life';
+import { dunning, repay, yen } from '../life/life';
 import { DEBT } from '../config/grow';
 import { COLLECTOR, deliver } from '../story/script';
 import { type Actor } from '../story/story';
 import type { After, Ctx, Talk } from '../story/types';
+import { CHAPTERS, opens, REWARD, SAGA } from '../story/saga';
 import { Flow } from './flow';
 
 /** 会話 */
@@ -84,6 +85,10 @@ export abstract class TalkFlow extends Flow {
       });
       return;
     }
+    if (this.saga?.id === a.def.id) {
+      this.scene(a);
+      return;
+    }
     this.say(
       (c) => a.def.talk(c),
       a,
@@ -103,8 +108,82 @@ export abstract class TalkFlow extends Flow {
     );
   }
 
+  // --- 本筋 ---
+  /** 本筋の場面を始める。章の頭では、題を大きく出す */
+  private scene(a: Actor) {
+    const s = SAGA[this.life.saga.at],
+      play = () =>
+        this.say(s.talk, a, (r) => {
+          if (!r.hit) {
+            this.sagaNext(r);
+            return;
+          }
+          this.sagaFight = true;
+          this.enrage(a);
+        });
+    if (!opens(this.life)) {
+      play();
+      return;
+    }
+    const tk = ++this.token;
+    this.setMode('lift');
+    this.input.setEnabled(false);
+    this.ui.hud(false);
+    this.ui.chapter(`第${'一二三四五六'[s.ch - 1]}章`, CHAPTERS[s.ch - 1][0], CHAPTERS[s.ch - 1][1]);
+    audio.sfx('warn');
+    window.setTimeout(() => {
+      if (tk === this.token) play();
+    }, 2700);
+  }
+  /** 本筋の敵に勝った。ひと息おいて、勝った後の会話へ */
+  protected sagaWon() {
+    const s = SAGA[this.life.saga.at],
+      tk = ++this.token;
+    this.world.fx.slow(0.2, 0.8);
+    window.setTimeout(() => {
+      if (tk !== this.token || this.mode !== 'play') return;
+      const p = this.player,
+        y = this.world.cam.yaw;
+      this.say(s.won!, null, (r) => this.sagaNext(r));
+      p.dir = y + 0.3;
+      this.world.cam.focus = { x: p.x, z: p.z, y: 0.95, dist: 2.5, height: 1.45, yaw: y };
+    }, 1500);
+  }
+  private sagaNext(r: After) {
+    const l = this.life,
+      s = SAGA[l.saga.at];
+    l.saga = { at: l.saga.at + 1, day: l.day };
+    if (s.clue) this.ui.report({ label: `証拠「${s.clue[0]}」を手に入れた`, pay: 0, rating: 0 });
+    if (r.end) {
+      l.money += REWARD.money;
+      l.gems += REWARD.gems;
+      l.pay += REWARD.pay;
+      l.rating = 100;
+      l.shards.trump = (l.shards.trump ?? 0) + REWARD.trump;
+      l.log.push({ label: '専務の不正を暴いた', pay: REWARD.pay, rating: 0 });
+      this.ui.report({ label: `社長賞 ${yen(REWARD.money)}・ジェム${REWARD.gems}`, pay: REWARD.pay, rating: 0 });
+      this.ui.chapter('完', '押していない判', '明日も、普通に働いて帰る。');
+      audio.sfx('clear');
+    } else audio.sfx('pickup');
+    this.save();
+  }
+
   protected showTalk() {
     const s = this.story.step;
+    if (s?.k === 'shout') {
+      // 決め台詞は、映像が終わると自分で次へ進む
+      const tk = this.token;
+      this.ui.talk(null);
+      this.ui.cutin(s.title, s.text, this.player.element, this.face(), 2100);
+      audio.sfx('special');
+      const on = () => {
+        if (tk !== this.token || this.mode !== 'talk' || this.story.step !== s) return;
+        if (this.paused) window.setTimeout(on, 300);
+        else this.advance(0);
+      };
+      window.setTimeout(on, 1950);
+      return;
+    }
     if (s) {
       this.player.model.talking = s.k === 'say' && s.who === WORLD.hero;
       this.ui.talk(s, s.who === WORLD.hero);
