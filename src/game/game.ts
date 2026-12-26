@@ -3,7 +3,7 @@ import { audio, setVibrate, vibrate } from '../audio/audio';
 import type { BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
 import { carry, floorName, inHall } from '../config/hall';
-import { HERO_IDS, type HeroId } from '../config/heroes';
+import { HERO_IDS, HEROES, type HeroId } from '../config/heroes';
 import { LIFE } from '../config/life';
 import { CINEMA_GRADE, MENACE } from '../config/look';
 import { JOKER } from '../config/rivals';
@@ -123,8 +123,8 @@ export class Game extends MenuFlow {
 
   private createActions(): MenuActions {
     return {
-      start: () => this.choose(HERO_IDS[0]),
-      go: (h) => this.newRun(h),
+      start: () => this.choose({ hero: HERO_IDS[0], weapon: HEROES[HERO_IDS[0]].weapon, outfit: 'vest' }),
+      go: (c) => this.newRun(c),
       continueRun: () => this.load(),
       resume: () => this.resume(),
       retry: () => this.retry(),
@@ -140,6 +140,11 @@ export class Game extends MenuFlow {
         this.save();
         this.ui.toast(`${WEAPONS[id].name}に持ち替えた`, 1.6);
       },
+      wear: (id) => {
+        this.life.outfit = id;
+        this.grown();
+        this.save();
+      },
       settings: (s) => {
         store.data.settings = s;
         store.flush();
@@ -152,9 +157,9 @@ export class Game extends MenuFlow {
     this.world.events = {
       popup: (t, x, y, z, c) => this.ui.popup(t, x, y, z, c),
       toast: (t, s) => this.ui.toast(t, s),
-      cutin: (a, b, el) => this.ui.cutin(a, b, el, this.face(this.life.hero)),
+      cutin: (a, b, el) => this.ui.cutin(a, b, el, this.face()),
       arte: (a, b, el) => {
-        this.cinema.play(this.life.hero, this.player.armed, el);
+        this.cinema.play(this.player.hero, this.player.outfit, this.player.armed, el);
         this.ui.cutin(a, b, el, null);
       },
       combo: (n) => this.ui.combo(n),
@@ -259,7 +264,7 @@ export class Game extends MenuFlow {
       [
         '必殺技',
         () => {
-          cinema.prepare(store.data.run?.life.hero ?? HERO_IDS[0], null);
+          cinema.prepare(store.data.run?.life.hero ?? HERO_IDS[0], 'vest', null);
           return display.prepare(cinema.scene, cinema.cam);
         },
       ],

@@ -3,7 +3,7 @@ import { LIFE } from '../config/life';
 import { STAGES } from '../config/stages';
 import { RETRY_MIN_HP } from '../config/tuning';
 import { dateOf, newLife, reviveLife, yen } from '../life/life';
-import { type HeroId } from '../config/heroes';
+import type { Choice } from '../config/heroes';
 import { newStats, store } from '../save/save';
 import { opening } from '../story/script';
 import { clone, comboKeys, STATION_SHOT } from './common';
@@ -38,21 +38,21 @@ export abstract class MenuFlow extends FightFlow {
   }
 
   /** 選んでいる主人公を駅前に立たせ、その武器の連続技を見せる */
-  protected choose(id: HeroId) {
+  protected choose(choice: Choice) {
     this.token++;
     this.setMode('title');
-    this.life = newLife(1, id);
+    this.life = newLife(1, choice.hero, choice.weapon, choice.outfit);
     this.grown();
     const p = this.player;
     p.reset(0, 6.5, p.maxHp, 0);
     p.dir = 0.35;
     p.draw();
     this.demo = { t: 0.5, i: 0 };
-    this.world.cam.focus = { x: 0, y: 1.05, z: 6.5, dist: 4.1, height: 1.45, side: 0, yaw: 0, shift: 0.27 };
+    this.world.cam.focus = { x: 0, y: 1.05, z: 6.5, dist: 3.2, height: 1.35, side: 0, yaw: 0, shift: 0.27 };
     this.world.cam.snap();
     this.ui.heroes(
       this.actions,
-      id,
+      choice,
       () => this.toTitle(),
       (q) => this.choose(q),
     );
@@ -88,10 +88,10 @@ export abstract class MenuFlow extends FightFlow {
     }
   }
 
-  protected newRun(hero: HeroId = this.life.hero) {
+  protected newRun(c: Choice = { hero: this.life.hero, weapon: this.life.gear, outfit: this.life.outfit }) {
     this.demo = null;
     this.world.stats = newStats();
-    this.life = newLife(undefined, hero);
+    this.life = newLife(undefined, c.hero, c.weapon, c.outfit);
     this.grown();
     this.player.reset(0, 6.5, this.player.maxHp, 0);
     this.clock = LIFE.startMin;

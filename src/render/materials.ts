@@ -58,6 +58,18 @@ export function characterMaterial(map: THREE.Texture): THREE.MeshToonMaterial {
         '#include <begin_vertex>',
         '#include <begin_vertex>\ntransformed += aBlink * uFace.x + aTalk * uFace.y;',
       );
+    // 髪のつや。頭の丸みに沿った光の輪を、毛束ごとに少しずつずらす。髪の絵は貼り絵の右上に置いてある
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `if (vMapUv.x > .75 && vMapUv.y < .5) {
+        vec2 lock = vec2(floor(vMapUv.x * 150.), floor(vMapUv.x * 420.));
+        vec2 rnd = fract(sin(lock * vec2(12.9898, 78.233)) * 43758.5453);
+        float up = normalize(vNormal).y + (rnd.x - .5) * .2 + (rnd.y - .5) * .12;
+        float ring = smoothstep(.3, .4, up) * (1. - smoothstep(.46, .62, up));
+        outgoingLight += (outgoingLight * .75 + .035) * ring * (.45 + .55 * rnd.y);
+      }
+      #include <opaque_fragment>`,
+    );
     tintShade(sh, 1.06, true);
   };
   m.customProgramCacheKey = () => 'character';

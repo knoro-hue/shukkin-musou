@@ -28,33 +28,71 @@ export interface Person {
 }
 
 const maps = new Map<string, THREE.Texture>(),
-  people = new Map<string, Person>();
+  people = new Map<string, Person>(),
+  files = new Map<string, Uint8Array>(),
+  waits = new Map<string, Promise<void>>();
+
+async function picture(name: string, src: string) {
+  const im = new Image();
+  im.src = src;
+  await im.decode();
+  const t = new THREE.Texture(im);
+  t.flipY = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  maps.set(name, t);
+}
+
+/** 着替えの素材は別のファイルに置き、選んだときに読み込む（public/people） */
+export function loadLook(name: string): Promise<void> {
+  if (hasLook(name)) return Promise.resolve();
+  let w = waits.get(name);
+  if (!w) {
+    const url = `${import.meta.env.BASE_URL}people/${name}`;
+    w = (async () => {
+      const [bin, pic] = await Promise.all(
+        ['bin', 'webp'].map(async (ext) => {
+          // 電波が途切れることがあるので、だめなら間をおいて2回までやり直す
+          for (let n = 0; ; n++)
+            try {
+              const r = await fetch(`${url}.${ext}`);
+              if (!r.ok) throw new Error(`${name}.${ext}: ${r.status}`);
+              return await r.arrayBuffer();
+            } catch (e) {
+              if (n > 1) throw e;
+              await new Promise((ok) => setTimeout(ok, 600 * (n + 1)));
+            }
+        }),
+      );
+      const src = URL.createObjectURL(new Blob([pic], { type: 'image/webp' }));
+      await picture(name, src).finally(() => URL.revokeObjectURL(src));
+      files.set(name, new Uint8Array(bin));
+    })();
+    waits.set(name, w);
+    w.catch(() => waits.delete(name));
+  }
+  return w;
+}
+export const hasLook = (name: string) => files.has(name) || `../people/${name}.bin` in BINS;
 
 /** 貼り絵を先に読み込む。遊び始めてから人物が白く見えるのを防ぐ */
 export async function loadPeople() {
-  await Promise.all(
-    Object.entries(PICS).map(async ([p, src]) => {
-      const im = new Image();
-      im.src = src;
-      await im.decode();
-      const t = new THREE.Texture(im);
-      t.flipY = false;
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 4;
-      t.needsUpdate = true;
-      maps.set(id(p), t);
-    }),
-  );
+  await Promise.all(Object.entries(PICS).map(([p, src]) => picture(id(p), src)));
+}
+
+function bytes(name: string): Uint8Array<ArrayBuffer> {
+  const file = files.get(name);
+  if (file) return file as Uint8Array<ArrayBuffer>;
+  const src = BINS[`../people/${name}.bin`];
+  if (!src) throw new Error(`人物の素材がありません: ${name}`);
+  return Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), (c) => c.charCodeAt(0));
 }
 
 export function person(name: string): Person {
   const old = people.get(name);
   if (old) return old;
-  const src = BINS[`../people/${name}.bin`];
-  if (!src) throw new Error(`人物の素材がありません: ${name}`);
-  const s = atob(src.slice(src.indexOf(',') + 1)),
-    u8 = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+  const u8 = bytes(name);
   const n = new DataView(u8.buffer).getUint32(0, true),
     h = JSON.parse(new TextDecoder().decode(u8.subarray(4, 4 + n))) as {
       v: number;
@@ -134,6 +172,17 @@ export function farShape(geo: THREE.BufferGeometry, idx: Uint16Array) {
   g.boundingSphere = geo.boundingSphere;
   g.userData.shared = true;
   return g;
+}
+
+/** 輪郭線用。線を出さない部品（目・細い毛束など）の面を省いた形 */
+export function lineShape(geo: THREE.BufferGeometry) {
+  const o = geo.getAttribute('aOut'),
+    all = geo.index!.array,
+    idx: number[] = [],
+    has = (i: number) => o.getX(i) !== 0 || o.getY(i) !== 0 || o.getZ(i) !== 0;
+  for (let i = 0; i < all.length; i += 3)
+    if (has(all[i]) || has(all[i + 1]) || has(all[i + 2])) idx.push(all[i], all[i + 1], all[i + 2]);
+  return farShape(geo, Uint16Array.from(idx));
 }
 
 /** 大勢を遠くに描くときの、いちばん粗い形。無い人物は遠くの形を使う */

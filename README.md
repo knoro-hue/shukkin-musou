@@ -101,15 +101,15 @@ npm run preview         # ビルド結果の確認
 
 ## 主人公と武器
 
-最初に5人から選びます。違うのは、最初の武器と体力・足の速さ・威力です。ほかの武器は給料で買えます。
+最初に、主人公5人・武器5種・服装4種（ベスト、夏服、パーカー、黒服）を別々に選びます。主人公で違うのは体力・足の速さ・威力で、服装は見た目だけです。ほかの武器は給料で買えます。着替えは一時停止 →「着替え」でいつでもできます。
 
-| 主人公 | 最初の武器 | 戦い方 | 技 |
+| 主人公 | 最初に薦める武器 | 戦い方 | 技 |
 |---|---|---|---|
-| 吉田 進一（営業） | 置き傘 | 長い突きと、受け流しの反撃 | 開傘の構え：受けて強く打ち返す |
-| 情野 つむぎ（設計） | 鋼尺二刀 | 両手の連撃。短いが止まらない | 納期モード：しばらく攻撃が速くなる |
+| 吉田 つむぎ（営業） | 置き傘 | 長い突きと、受け流しの反撃 | 開傘の構え：受けて強く打ち返す |
+| 情野 進一（設計） | 鋼尺二刀 | 両手の連撃。短いが止まらない | 納期モード：しばらく攻撃が速くなる |
 | 藤原 大吾（総務） | 業務用ピコピコハンマー | 遅いが重い。溜めるほど強い | 天井叩き：跳んで周りをまとめて叩く |
 | 野呂 レイ（経理） | ホチキス銃（遠隔） | 遠くから撃つ。弾切れに注意 | 全部署一斉留め：回りながら全方向へ撃つ |
-| 上間 ひなた（広報） | 名刺手裏剣（遠隔） | 弾切れなし。中距離で曲がる | 名刺交換の陣：名刺が周りを回る |
+| 上間 つかさ（広報） | 名刺手裏剣（遠隔） | 弾切れなし。中距離で曲がる | 名刺交換の陣：名刺が周りを回る |
 
 ほかに素手と特大ハリセンがあります。操作ボタンの絵は、いま持っている武器の影絵に変わります。
 
@@ -161,7 +161,7 @@ PC の確認用キー：WASD/矢印 = 移動、J/Space = 弱、K = 強（長押�
 |---|---|
 | 給料・評価の増減、時刻、確率、集中ゲージ | `src/config/life.ts` |
 | 休日の過ごし方 | `src/config/rest.ts` |
-| 主人公（最初の武器・体力・速さ） | `src/config/heroes.ts` |
+| 主人公（薦める武器・体力・速さ）と服装 | `src/config/heroes.ts`（素材の組み合わせは `tools/people/cast.py`、結果は `public/people`） |
 | 能力の料金と伸び、武器の値段、急な出費、借金と取り立て | `src/config/grow.ts` |
 | 仕事（机仕事・お使い・会議）の内容 | `src/life/jobs.ts` |
 | 会話の台詞・登場人物・席 | `src/story/script.ts` |
@@ -228,7 +228,7 @@ src/stage/         当たり判定、背景、備品
   office.ts        18階（机の島・会議室・社長室・約150人の社員）
 src/render/        モデル、姿勢、材質、効果、カメラ
   figure.ts        人物の組み立て（素材の体＋眼鏡・帽子・名札などの小物）と通行人
-  people.ts        人物素材（src/people）の読み込みと材質
+  people.ts        人物素材（src/people、主人公の服は public/people）の読み込みと材質
   paint.ts         路面・壁の質感
   photo.ts         実写素材（src/photo）の読み込みと空
   post.ts          接地の影、背景ぼけ、光のにじみ、色調
@@ -287,7 +287,7 @@ README の動画は `node tools/look/record.mjs <出力フォルダ> walk umbrel
 
 遊ぶだけなら不要です。入手先は `CREDITS.md` にあります。
 
-- 人物：`python3 -I tools/people/bake.py <VRMのフォルダ> <作業フォルダ> [名前...]` → `node tools/people/pack.mjs <作業フォルダ> src/people <meshoptimizer を入れた node_modules>`。服の色や髪は `tools/people/cast.py`
+- 人物：`python3 -I tools/people/bake.py <VRMのフォルダ> <作業フォルダ> [名前...]` → `node tools/people/pack.mjs <作業フォルダ> src/people <meshoptimizer を入れた node_modules>`。服の色や髪は `tools/people/cast.py`。主人公（`taira-vest` など20組）だけは出力先を `public/people` にする。作り直したら `node tools/people/crowd.mjs` で遠くの社員の形も作り直す
 - 動き：`node tools/people/motion.mjs <UALのフォルダ> <CMUのフォルダ> src/motion/clips.bin`
 - 路面・壁・空：`tools/photo/bake.py`（Poly Haven の元画像から `src/photo` を作る）
 - 街：`node tools/city/bake.mjs <PLATEAUのデータ> src/city/akiba.bin`

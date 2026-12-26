@@ -25,9 +25,10 @@ const SHARE = {
   back: 0.02,
   hair: 0.32,
   hair2: 0.06,
+  wisp: 1,
 };
 const FACE = ['face', 'mouth', 'eyewhite', 'line', 'lash', 'brow', 'iris', 'light'],
-  FLAT = [...FACE.slice(1), 'back'];
+  FLAT = [...FACE.slice(1), 'back', 'wisp'];
 fs.mkdirSync(out, { recursive: true });
 let total = 0;
 for (const f of fs.readdirSync(src).filter((x) => x.endsWith('.json'))) {
@@ -75,7 +76,7 @@ for (const f of fs.readdirSync(src).filter((x) => x.endsWith('.json'))) {
     if (FACE.includes(p.key)) faceCount = P.length;
   }
   // 遠くで使う粗い面。頂点は近くの形と共有する
-  const far = Math.round(Math.max(420, d.mark.tris * 0.24)) * 3,
+  const far = Math.round(Math.max(420, Math.min(2600, d.mark.tris * 0.24))) * 3,
     fp = new Float32Array(P.flatMap((v) => v.p)),
     fa = new Float32Array(P.flatMap((v) => [...v.n, ...v.u]));
   let [L] = M.simplifyWithAttributes(new Uint32Array(I), fp, 3, fa, 5, [0.1, 0.1, 0.1, 0.6, 0.6], null, far, 0.2, []);

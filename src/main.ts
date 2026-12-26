@@ -1,7 +1,8 @@
 import './style.css';
 import { audio } from './audio/audio';
 import { Game } from './game/game';
-import { loadPeople } from './render/people';
+import { HERO_IDS, lookName } from './config/heroes';
+import { loadLook, loadPeople } from './render/people';
 import { loadPhotos } from './render/photo';
 
 const root = document.getElementById('app')!;
@@ -35,7 +36,7 @@ try {
       if (text) text.textContent = `準備中　${what}`;
     };
   show(0.02, '人物');
-  await Promise.all([loadPeople(), loadPhotos()]);
+  await Promise.all([loadPeople(), loadPhotos(), ...HERO_IDS.map((h) => loadLook(lookName(h, 'vest')))]);
   await new Game(root).start((k, what) => show(0.1 + k * 0.9, what));
   boot?.remove();
 } catch (err) {
@@ -43,6 +44,6 @@ try {
   document.getElementById('boot')?.remove();
   const p = document.createElement('p');
   p.style.cssText = 'padding:30vh 24px 0;text-align:center;font-weight:700';
-  p.textContent = '3D表示を開始できませんでした。ブラウザを更新するか、別のブラウザで開いてください。';
+  p.textContent = 'ゲームを開始できませんでした。通信を確かめて読み込み直すか、別のブラウザで開いてください。';
   root.append(p);
 }

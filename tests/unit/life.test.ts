@@ -165,6 +165,9 @@ describe('成長と買い物', () => {
       if (i) expect(s.price).toBeGreaterThan(SHOP[i - 1].price);
     });
     expect(newLife(1, 'matoba').owned).toEqual(['fists', 'stapler']);
+    const l2 = reviveLife(newLife(1, 'matoba', 'hammer', 'hoodie'));
+    expect([l2.owned, l2.gear, l2.outfit]).toEqual([['fists', 'hammer'], 'hammer', 'hoodie']);
+    expect(reviveLife({ ...newLife(1), outfit: 'x' } as never).outfit).toBe('vest');
   });
   it('武器を選べなかった頃の保存も読み込める', () => {
     const { hero: _h, ...old } = newLife(4);

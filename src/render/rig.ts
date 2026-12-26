@@ -87,7 +87,7 @@ export class CharModel {
   ) {
     this.line = outlineMaterial(outline, undefined, toon.map ?? undefined);
     const mesh = new THREE.SkinnedMesh(geo, this.toon),
-      edge = new THREE.SkinnedMesh(geo, this.line);
+      edge = new THREE.SkinnedMesh((geo.userData.line as THREE.BufferGeometry | undefined) ?? geo, this.line);
     mesh.add(bones[0]);
     mesh.updateMatrixWorld(true);
     const sk = new THREE.Skeleton(bones);
@@ -131,7 +131,7 @@ export class CharModel {
   detail(near: boolean) {
     if (!this.far) return;
     const g = near ? this.near : this.far;
-    for (const m of this.group.children.slice(0, 2)) (m as THREE.SkinnedMesh).geometry = g;
+    (this.group.children[0] as THREE.SkinnedMesh).geometry = g;
     this.edge.visible = near;
     this.group.children[2].visible = near;
   }

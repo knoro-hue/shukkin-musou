@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { HeroId } from '../config/heroes';
+import type { HeroId, OutfitId } from '../config/heroes';
 import { CHARGE_MIN, HASTE, STYLES, THROW, type Key, type MoveDef, type Style, type StyleId } from '../config/moves';
 import { TEXT } from '../config/dialogue';
 import { FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
@@ -63,6 +63,7 @@ export class Player {
   speed = 1;
   own: GearId = 'fists';
   hero: HeroId = 'taira';
+  outfit: OutfitId = 'vest';
   model = heroModel('taira');
   readonly trails = [new Trail(), new Trail()];
   readonly buffer = new ActionBuffer();
@@ -158,14 +159,15 @@ export class Player {
   private get move(): MoveDef {
     return this.style.moves[this.moveId];
   }
-  /** 主人公を替える */
-  become(id: HeroId) {
-    if (this.hero === id) return;
+  /** 主人公と服装を替える */
+  become(id: HeroId, outfit: OutfitId) {
+    if (this.hero === id && this.outfit === outfit) return;
     const w = this.weapon;
     this.dropWeapon();
     this.model.dispose();
     this.hero = id;
-    this.model = heroModel(id);
+    this.outfit = outfit;
+    this.model = heroModel(id, outfit);
     this.w.scene.add(this.model.group);
     if (w) this.give(w.id, w.left, w.own);
     this.sync(0);

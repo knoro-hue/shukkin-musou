@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { HeroId } from '../config/heroes';
+import { lookName, type HeroId, type OutfitId } from '../config/heroes';
 import type { Element } from '../config/look';
 import type { WeaponId } from '../config/weapons';
 import { rand } from '../core/math';
@@ -29,7 +29,7 @@ export class Cinema {
   private front = new THREE.DirectionalLight(0xffffff, 0.7);
   private hemi = new THREE.HemisphereLight(0x8090ff, 0x100818, 0.5);
   private model: CharModel | null = null;
-  private who: HeroId | null = null;
+  private who = '';
   private held: THREE.Group[] = [];
   private armed: WeaponId | null | undefined;
   private sky: THREE.ShaderMaterial;
@@ -106,8 +106,8 @@ export class Cinema {
   }
 
   /** 必殺ボタンを押した瞬間に呼ぶ。人と武器は変わったときだけ作り直す */
-  play(id: HeroId, weapon: WeaponId | null, el: Element) {
-    this.prepare(id, weapon);
+  play(id: HeroId, outfit: OutfitId, weapon: WeaponId | null, el: Element) {
+    this.prepare(id, outfit, weapon);
     this.el = el;
     this.t = 0;
     this.cut = -1;
@@ -126,13 +126,14 @@ export class Cinema {
       .multiplyScalar(0.72);
   }
   /** 遊び始めるときに用意しておき、初回の引っかかりをなくす */
-  prepare(id: HeroId, weapon: WeaponId | null) {
-    if (this.who !== id) {
+  prepare(id: HeroId, outfit: OutfitId, weapon: WeaponId | null) {
+    const who = lookName(id, outfit);
+    if (this.who !== who) {
       this.dropHeld();
       this.model?.group.removeFromParent();
       this.model?.dispose();
-      this.model = heroModel(id);
-      this.who = id;
+      this.model = heroModel(id, outfit);
+      this.who = who;
       this.armed = undefined;
       this.model.group.children[2].visible = false;
       this.scene.add(this.model.group);

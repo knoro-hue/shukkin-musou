@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { BossId } from '../config/bosses';
 import type { EnemyId } from '../config/enemies';
-import { HEROES, type HeroId } from '../config/heroes';
+import { lookName, type HeroId, type OutfitId } from '../config/heroes';
 import type { WeaponId } from '../config/weapons';
 import { GeoBag } from './geo';
 import { figure } from './figure';
@@ -12,9 +12,9 @@ const sph = (r: number, w = 10, h = 8) => new THREE.SphereGeometry(r, w, h);
 const PI = Math.PI;
 
 /** 選んだ主人公。胸の社員証が目印 */
-export const heroModel = (id: HeroId) =>
+export const heroModel = (id: HeroId, outfit: OutfitId = 'vest') =>
   figure({
-    key: HEROES[id].look,
+    key: lookName(id, outfit),
     scale: 1.14,
     extra: (b) => {
       b.box('torso', 0.05, 0.034, 0.006, 0xffffff, { p: [-0.115, 0.27, 0.127] }).box(

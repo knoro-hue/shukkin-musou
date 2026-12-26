@@ -3,12 +3,13 @@ import { TEXT } from '../config/dialogue';
 import { WORLD } from '../config/world';
 import type { RunStats, Settings } from '../save/save';
 import { DEBT, lessonFee, SHOP, SKILL_MAX, SKILLS, type SkillId } from '../config/grow';
-import { HERO_IDS, HEROES, type HeroId } from '../config/heroes';
+import { HERO_IDS, HEROES, OUTFIT_IDS, OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
 import { comboList, STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { LIFE } from '../config/life';
 import { REST_IDS, restNeed, RESTS, type RestId } from '../config/rest';
 import { dateOf, isHoliday, signed, titleOf, yen, type Life } from '../life/life';
+import { glyph } from './glyphs';
 import { SheetUi } from './sheet';
 
 const secText = (s: number) =>
@@ -16,7 +17,8 @@ const secText = (s: number) =>
 
 export interface MenuActions {
   /** 主人公選びへ / 選んで始める / 武器を持ち替える */ start(): void;
-  go(h: HeroId): void;
+  go(c: Choice): void;
+  /** 着替える */ wear(id: OutfitId): void;
   carry(id: GearId): void;
   resume(): void;
   retry(): void;
@@ -56,17 +58,21 @@ export class Ui extends SheetUi {
     );
   }
   /** 主人公選び。左では選んだ人が武器の技を見せる */
-  heroes(a: MenuActions, id: HeroId, back: () => void, pick: (id: HeroId) => void) {
-    const h = HEROES[id],
-      st = STYLES[WEAPONS[h.weapon].style],
+  heroes(a: MenuActions, c: Choice, back: () => void, pick: (c: Choice) => void) {
+    const h = HEROES[c.hero],
+      st = STYLES[WEAPONS[c.weapon].style],
       im = this.portraits(),
-      acts: Record<string, () => void> = { back, go: () => a.go(id) };
-    for (const k of HERO_IDS) acts[k] = () => pick(k);
+      acts: Record<string, () => void> = { back, go: () => a.go(c) };
+    for (const hero of HERO_IDS) acts[hero] = () => pick({ ...c, hero });
+    for (const weapon of STARTERS) acts[weapon] = () => pick({ ...c, weapon });
+    for (const outfit of OUTFIT_IDS) acts[outfit] = () => pick({ ...c, outfit });
     const meter = (t: string, v: number) => `<span>${t}</span><u><s style="width:${Math.round(v * 100)}%"></s></u>`,
       fast = Math.min(1, 0.075 / st.moves[st.start.l].hitAt + 0.05);
     this.open(
-      `<div class="to-side who">${HERO_IDS.map((k) => `<button class="btn face${k === id ? ' on' : ''}" data-a="${k}" aria-label="${HEROES[k].name}"><img src="${im[k]}" alt=""></button>`).join('')}</div>
-      <div class="to-side about"><b>${h.name}</b><em>${h.job}</em><p>「${h.line}」</p><h3>${st.name}</h3><p>${st.note}</p><div class="meters">${meter('体力', (100 + h.hp) / 130)}${meter('速さ', fast)}${meter('間合い', st.range > 6 ? st.range / 12 : 0.25)}${meter('重さ', Math.max(...Object.values(st.moves).map((m) => m.dmg)) / 90)}</div></div>
+      `<div class="to-side who">${HERO_IDS.map((k) => `<button class="btn face${k === c.hero ? ' on' : ''}" data-a="${k}" aria-label="${HEROES[k].name}"><img src="${im[k]}" alt=""></button>`).join('')}</div>
+      <div class="to-side arms">${STARTERS.map((k) => `<button class="btn arm${k === c.weapon ? ' on' : ''}" data-a="${k}" aria-label="${WEAPONS[k].name}">${glyph(WEAPONS[k].style, 'light')}</button>`).join('')}</div>
+      <div class="to-side wear">${OUTFIT_IDS.map((k) => `<button class="btn arm${k === c.outfit ? ' on' : ''}" data-a="${k}">${OUTFITS[k]}</button>`).join('')}</div>
+      <div class="to-side about"><b>${h.name}</b><em>${h.job}</em><p class="line">「${h.line}」</p><h3>${st.name}</h3><p>${st.note}</p><div class="meters">${meter('体力', (100 + h.hp) / 130)}${meter('速さ', fast)}${meter('間合い', st.range > 6 ? st.range / 12 : 0.25)}${meter('重さ', Math.max(...Object.values(st.moves).map((m) => m.dmg)) / 90)}</div></div>
       <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main" data-a="go">この人で出勤</button></div>`,
       'pick',
       acts,
@@ -103,15 +109,31 @@ export class Ui extends SheetUi {
       acts,
     );
   }
+  /** 着替え */
+  private wear(a: MenuActions, back: () => void) {
+    const now = this.today().life.outfit;
+    const acts: Record<string, () => void> = { back };
+    for (const id of OUTFIT_IDS)
+      acts[id] = () => {
+        a.wear(id);
+        this.wear(a, back);
+      };
+    this.open(
+      `<h2>着替え</h2><p>見た目だけが変わる。強さは同じ</p><div class="grid">${OUTFIT_IDS.map((id) => `<button class="btn item" data-a="${id}"><b>${OUTFITS[id]}</b><em>${now === id ? '着用中' : ''}</em></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      'dark wide',
+      acts,
+    );
+  }
   pauseMenu(a: MenuActions, s: Settings) {
     const again = () => this.pauseMenu(a, s);
     this.open(
-      `<h2>小休憩</h2><button class="btn main" data-a="res">仕事に戻る</button><div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">持ち替え</button></div><div class="row"><button class="btn" data-a="q">今日の状況</button><button class="btn" data-a="help">操作説明</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">直前の保存から</button><button class="btn" data-a="title">タイトルへ</button></div>`,
+      `<h2>小休憩</h2><button class="btn main" data-a="res">仕事に戻る</button><div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">持ち替え</button><button class="btn" data-a="wear">着替え</button></div><div class="row"><button class="btn" data-a="q">今日の状況</button><button class="btn" data-a="help">操作説明</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">直前の保存から</button><button class="btn" data-a="title">タイトルへ</button></div>`,
       'dim',
       {
         res: () => a.resume(),
         mv: () => this.moves(again),
         arm: () => this.carry(a, again),
+        wear: () => this.wear(a, again),
         q: () => this.report1(again),
         help: () => this.help(a, again),
         set: () => this.settings(a, s, again),

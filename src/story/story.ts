@@ -213,18 +213,27 @@ export class Story {
   }
 
   update(dt: number, t: number, p: { x: number; z: number }, cam: { x: number; z: number }, seated = false) {
+    // 細かい形で描くのは、カメラに近い2人まで
+    const range = (a: Actor) => (a.shown ? Math.hypot(a.x - cam.x, a.z - cam.z) : Infinity);
+    let first = Infinity,
+      second = Infinity;
+    for (const a of this.actors) {
+      const r = range(a);
+      if (r < first) [first, second] = [r, first];
+      else if (r < second) second = r;
+    }
     for (const a of this.actors) {
       if (!a.shown) continue;
       const d = Math.hypot(a.x - p.x, a.z - p.z),
         g = a.model.group,
         me = this.with === a,
         talking = this.step !== null;
-      const far = Math.hypot(a.x - cam.x, a.z - cam.z),
+      const far = range(a),
         back = !talking && !seated && (a.x - cam.x) * (p.x - cam.x) + (a.z - cam.z) * (p.z - cam.z) < 0;
       const up = this.lift(a.x, a.z);
       g.position.y = up;
       g.visible = far < 36 && Math.abs(up) < 4 && !back && (far > 1.1 || me);
-      a.model.detail(far < 5.5);
+      a.model.detail(me || (far < 5.5 && far <= second));
       a.mark.visible = this.goalId === a.def.id && !talking && g.visible;
       if (a.mark.visible) {
         const s = 0.42 + Math.min(0.9, far * 0.018);

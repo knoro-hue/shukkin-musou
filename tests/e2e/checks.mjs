@@ -144,6 +144,11 @@ const groups = {
           look = async (k) => {
             await sleep(350);
             const r = await d.page.evaluate(LAYOUT);
+            // 人物が縦や横につぶれていないか：カメラの縦横比と画面の比をくらべる
+            const off = await d.page.evaluate(
+              () => Math.abs(__game.world.cam.cam.aspect / (__game.screen.w / __game.screen.h) - 1) > 0.01,
+            );
+            if (off) r.push('縦横比がずれている');
             ok(`${n} ${k}`, !r.length, r.join(' / '));
             await d.page.screenshot({ path: `${SHOTS}ui-${w}x${h}-${k}.png` });
           };
@@ -172,8 +177,20 @@ const groups = {
           `${n} 主人公を選べる`,
           await d.page.evaluate(() => __game.life.hero === 'taira' && __game.player.hero === 'taira'),
         );
+        await d.button('[data-a=hammer]');
+        await sleep(300);
+        await d.button('[data-a=hoodie]');
+        await d.page.waitForFunction(() => __game.player.outfit === 'hoodie');
+        await look('hero-mix');
         await d.button('[data-a=go]');
         await mode(d, 'talk');
+        ok(
+          `${n} 主人公・武器・服装を別々に選べる`,
+          await d.page.evaluate(() => {
+            const l = __game.life;
+            return [l.hero, l.gear, l.outfit, l.owned.length].join() === 'taira,hammer,hoodie,2';
+          }),
+        );
         await sleep(300);
         await d.page.waitForFunction(() => document.getElementById('talk').classList.contains('full'));
         await look('talk');
@@ -219,6 +236,13 @@ const groups = {
         await look('pause');
         await d.button('[data-a=mv]');
         await look('moves');
+        await d.button('[data-a=back]');
+        await sleep(300);
+        await d.button('[data-a=wear]');
+        await look('wear');
+        await d.button('[data-a=black]');
+        await d.page.waitForFunction(() => __game.player.outfit === 'black');
+        await sleep(300);
         await d.button('[data-a=back]');
         await sleep(300);
         await d.button('[data-a=arm]');

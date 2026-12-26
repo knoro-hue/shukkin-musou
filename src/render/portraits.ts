@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { BOSSES, BOSS_ORDER, type BossId } from '../config/bosses';
-import { HERO_IDS, HEROES, type HeroId } from '../config/heroes';
+import { HERO_IDS, HEROES, type HeroId, type OutfitId } from '../config/heroes';
 import { ELEMENTS } from '../config/look';
-import { WEAPONS } from '../config/weapons';
+import type { StyleId } from '../config/moves';
 import { bossModel, heroModel } from './models';
 import { makeCanvas } from './textures';
 
@@ -55,12 +55,12 @@ const grab = (r: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, W: number, H:
   return cv.toDataURL();
 };
 /** カットイン用の顔。下からあおって、技の光を背負わせる */
-export function renderCutin(r: THREE.WebGLRenderer, id: HeroId): string {
+export function renderCutin(r: THREE.WebGLRenderer, id: HeroId, outfit: OutfitId, style: StyleId): string {
   const W = 760,
     H = 460,
     rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
-  const el = ELEMENTS[WEAPONS[HEROES[id].weapon].style],
+  const el = ELEMENTS[style],
     scene = new THREE.Scene(),
     cam = new THREE.PerspectiveCamera(24, W / H, 0.05, 20),
     sun = new THREE.DirectionalLight(0xfff4e4, 2.3),
@@ -71,7 +71,7 @@ export function renderCutin(r: THREE.WebGLRenderer, id: HeroId): string {
   const old = r.getRenderTarget(),
     clear = r.getClearColor(new THREE.Color()),
     alpha = r.getClearAlpha(),
-    m = heroModel(id);
+    m = heroModel(id, outfit);
   m.pose('idle', 0.2, 999);
   m.update(1);
   m.group.rotation.y = -0.42;

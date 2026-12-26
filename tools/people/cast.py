@@ -1,22 +1,16 @@
 """登場人物の組み合わせ表。body（顔・体・服）と hair を CC0 の VRoid サンプルから選び、色を替える（すべて架空の人物）
 hairc/iris/vest/tie/bottom は色、mood は (表情の名前, 強さ)、cap は帽子に髪を収める指定、tris は面の数"""
-FU, HM, HF, SB, SN, DK, VR, VV = 'Sakurada_Fumiriya', 'HairSample_Male', 'HairSample_Female', 'Sendagaya_Shibu', 'Sendagaya_Shino', 'Darkness_Shibu', 'Victoria_Rubin', 'Vivi'
+FU, HM, HF, SB, SN, DK, VR, VV, VT = 'Sakurada_Fumiriya', 'HairSample_Male', 'HairSample_Female', 'Sendagaya_Shibu', 'Sendagaya_Shino', 'Darkness_Shibu', 'Victoria_Rubin', 'Vivi', 'Vita'
 CAST = {
-    'hero': dict(body=FU, hair=HM, hairc=(74, 50, 44), iris=(150, 92, 52), vest=(46, 74, 132), tie=(222, 52, 58), tris=7600),
-    # 選べる主人公
-    'heroHayase': dict(body=SB, hair=VR, hairc=(118, 72, 58), iris=(60, 150, 160), vest=(70, 150, 150), tie=(248, 206, 96), bottom=(54, 66, 98), mood=('Joy', .2), tris=7600),
-    'heroIwakura': dict(body=FU, hair=FU, hairc=(58, 52, 50), iris=(120, 84, 50), vest=(150, 98, 54), tie=(72, 96, 66), mood=('Fun', .3), tris=7600),
-    'heroMatoba': dict(body=SN, hair=SN, hairc=(44, 46, 60), iris=(200, 90, 90), vest=(52, 54, 72), tie=(214, 60, 74), bottom=(40, 42, 56), tris=7600),
-    'heroFumizuki': dict(body=HF, hair=HF, hairc=(228, 168, 96), iris=(110, 170, 80), vest=(246, 206, 92), mood=('Joy', .4), tris=7600),
     # 敵
     'tout': dict(body=HM, hair=FU, hairc=(236, 184, 92), iris=(150, 110, 40), vest=(250, 178, 60), mood=('Fun', .7), cap=1),
     'phone': dict(body=HM, hair=HM, hairc=(58, 66, 96), iris=(70, 130, 170), vest=(88, 168, 190), mood=('Sorrow', .4)),
     'ghost': dict(body=FU, hair=FU, hairc=(98, 92, 134), iris=(160, 90, 220), vest=(92, 88, 130), tie=(150, 110, 200), tone=(214, 222, 236), mood=('Sorrow', .8)),
     'ghostPaper': dict(body=FU, hair=HM, hairc=(112, 88, 140), iris=(160, 90, 220), vest=(118, 92, 142), tie=(90, 90, 140), tone=(214, 222, 236), mood=('Sorrow', .8)),
     # 幹部
-    'M': dict(body=FU, hair=FU, hairc=(176, 176, 190), iris=(120, 90, 60), vest=(140, 88, 62), tie=(226, 170, 60), mood=('Angry', .9), tris=7600),
-    'C': dict(body=DK, hair=DK, mood=('Angry', .8), tris=7600),
-    'G': dict(body=HM, hair=HM, hairc=(244, 150, 52), iris=(210, 100, 40), vest=(62, 164, 104), tone=(255, 226, 204), mood=('Angry', .7), tris=7600),
+    'M': dict(body=FU, hair=FU, hairc=(176, 176, 190), iris=(120, 90, 60), vest=(140, 88, 62), tie=(226, 170, 60), mood=('Angry', .9), tris=8200),
+    'C': dict(body=DK, hair=DK, mood=('Angry', .8), tris=8200),
+    'G': dict(body=HM, hair=HM, hairc=(244, 150, 52), iris=(210, 100, 40), vest=(62, 164, 104), tone=(255, 226, 204), mood=('Angry', .7), tris=8200),
     # 街の人
     'staff': dict(body=FU, hair=FU, hairc=(72, 62, 66), iris=(80, 120, 80), vest=(60, 104, 176), tie=(240, 168, 60), mood=('Joy', .3), cap=1),
     'mint': dict(body=VV, hair=VV, mood=('Fun', .5)),
@@ -35,7 +29,27 @@ CAST = {
     'tamura': dict(body=FU, hair=FU, hairc=(170, 108, 70), iris=(180, 120, 60), vest=(128, 146, 176), tie=(232, 96, 70), mood=('Joy', .3)),
     'ichinose': dict(body=SN, hair=SN, hairc=(64, 58, 98), iris=(120, 104, 220), vest=(110, 90, 156), tie=(236, 196, 90), bottom=(66, 58, 92)),
     # 通行人
-    'walk1': dict(body=FU, hair=HM, hairc=(70, 62, 62), vest=(80, 92, 116), tie=(90, 130, 190), tris=1900, size=512),
-    'walk2': dict(body=SB, hair=SB, hairc=(134, 88, 70), vest=(236, 214, 178), tie=(230, 120, 110), bottom=(98, 120, 164), tris=1900, size=512),
-    'walk3': dict(body=HM, hair=FU, hairc=(94, 76, 66), vest=(120, 176, 200), tris=1900, size=512),
+    'walk1': dict(body=FU, hair=HM, hairc=(70, 62, 62), vest=(80, 92, 116), tie=(90, 130, 190), tris=1900, size=512, wisps=0),
+    'walk2': dict(body=SB, hair=SB, hairc=(134, 88, 70), vest=(236, 214, 178), tie=(230, 120, 110), bottom=(98, 120, 164), tris=1900, size=512, wisps=0),
+    'walk3': dict(body=HM, hair=FU, hairc=(94, 76, 66), vest=(120, 176, 200), tris=1900, size=512, wisps=0),
 }
+
+# 選べる主人公。頭（顔・髪）と服を掛け合わせる。名前は「主人公-服」
+TRIS, SIZE = 12000, 1536
+HEADS = {
+    'taira': dict(face=SB, hair=VR, hairc=(118, 72, 58), iris=(60, 150, 160), mood=('Joy', .2)),
+    'hayase': dict(face=FU, hair=HM, hairc=(74, 50, 44), iris=(150, 92, 52)),
+    'iwakura': dict(face=FU, hair=FU, hairc=(58, 52, 50), iris=(120, 84, 50), mood=('Fun', .3)),
+    'matoba': dict(face=HM, hair=VT, hairc=(120, 128, 152), iris=(90, 120, 190)),
+    'fumizuki': dict(face=HM, hair=FU, hairc=(236, 178, 92), iris=(110, 160, 80), mood=('Joy', .4)),
+}
+# 服ごとの体と色。主人公ごとの色は COLOR（ベスト、ネクタイ）
+COLOR = {'taira': ((70, 150, 150), (248, 206, 96)), 'hayase': ((46, 74, 132), (222, 52, 58)), 'iwakura': ((150, 98, 54), (72, 96, 66)), 'matoba': ((92, 84, 140), (240, 200, 90)), 'fumizuki': ((226, 176, 62), (60, 110, 170))}
+for who, head in HEADS.items():
+    vest, tie = COLOR[who]; girl = who == 'taira'; big = dict(big=1.06) if girl else {}
+    CAST[f'{who}-vest'] = dict(body=SB, vest=vest, tie=tie, bottom=(54, 66, 98)) if girl else dict(body=FU, vest=vest, tie=tie)
+    CAST[f'{who}-shirt'] = dict(body=FU, vest=(236, 238, 244), tie=tie, bottom=(120, 112, 104), **big)
+    CAST[f'{who}-hoodie'] = dict(body=HM, vest=vest, **big)
+    CAST[f'{who}-black'] = dict(body=FU, vest=(44, 44, 56), tie=(196, 34, 48), all=1, **big)
+    for k in ('vest', 'shirt', 'hoodie', 'black'): CAST[f'{who}-{k}'].update(head, tris=TRIS, size=SIZE, wisps=84)
+CAST['taira-hoodie']['hair'] = SB  # 長い髪はフードに埋まるので、短い髪にする

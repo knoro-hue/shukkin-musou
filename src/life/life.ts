@@ -1,6 +1,6 @@
 import { BILLS, DEBT, SKILL_MAX, SKILL_UP, lessonFee, type SkillId } from '../config/grow';
 import { RESTS, restNeed, type RestId } from '../config/rest';
-import { HEROES, type HeroId } from '../config/heroes';
+import { HEROES, OUTFITS, type HeroId, type OutfitId } from '../config/heroes';
 import type { GearId } from '../config/weapons';
 import { DELTA, FOCUS, LIFE, TITLES, type Outcome } from '../config/life';
 
@@ -49,6 +49,7 @@ export interface Life {
   xp: Record<SkillId, number>;
   /** 選んだ主人公、持っている武器、持ち歩く武器 */
   hero: HeroId;
+  outfit: OutfitId;
   owned: GearId[];
   gear: GearId;
   /** まだ払っていない急な出費、借金、次に取り立てが来る日、追い払った回数 */
@@ -57,7 +58,12 @@ export interface Life {
   dueDay: number;
   repelled: number;
 }
-export const newLife = (seed = Math.floor(Math.random() * 1e9), hero: HeroId = 'taira'): Life => ({
+export const newLife = (
+  seed = Math.floor(Math.random() * 1e9),
+  hero: HeroId = 'taira',
+  weapon: GearId = HEROES[hero].weapon,
+  outfit: OutfitId = 'vest',
+): Life => ({
   day: 1,
   seed,
   phase: 'commute',
@@ -76,8 +82,9 @@ export const newLife = (seed = Math.floor(Math.random() * 1e9), hero: HeroId = '
   rest: null,
   xp: { work: 0, talk: 0, power: 0, tough: 0 },
   hero,
-  owned: ['fists', HEROES[hero].weapon],
-  gear: HEROES[hero].weapon,
+  outfit,
+  owned: ['fists', weapon],
+  gear: weapon,
   bill: null,
   debt: 0,
   dueDay: 0,
@@ -88,8 +95,11 @@ export const newLife = (seed = Math.floor(Math.random() * 1e9), hero: HeroId = '
 export function reviveLife(old: Partial<Life>): Life {
   const hero = old.hero && old.hero in HEROES ? old.hero : 'taira',
     l = { ...newLife(1, hero), ...old, hero };
-  l.owned = [...new Set<GearId>(['fists', HEROES[hero].weapon, ...(old.owned ?? [])])];
-  if (!l.gear || !l.owned.includes(l.gear)) l.gear = HEROES[hero].weapon;
+  l.owned = [
+    ...new Set<GearId>(['fists', ...(old.owned ?? []), ...(old.hero && old.owned ? [] : [HEROES[hero].weapon])]),
+  ];
+  if (!l.owned.includes(l.gear)) l.gear = l.owned.at(-1)!;
+  if (!(l.outfit in OUTFITS)) l.outfit = 'vest';
   if (isHoliday(l.day) && l.phase !== 'home') {
     l.phase = 'home';
     l.slot = 0;

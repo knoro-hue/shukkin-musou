@@ -330,7 +330,7 @@ export abstract class FightFlow extends HomeFlow {
       audio.sfx('stamp');
       this.world.fx.burst(b.x, 2.4, b.z + 1, 6);
       this.world.fx.ring(b.x, b.z, 8, 0xff3020, 0.6);
-      this.ui.cutin('承認！！', '返却いたします', ELEMENTS.hammer, this.face(this.life.hero));
+      this.ui.cutin('承認！！', '返却いたします', ELEMENTS.hammer, this.face());
       b.defeat();
     }
   }

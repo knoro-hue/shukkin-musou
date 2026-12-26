@@ -193,7 +193,9 @@ export class CameraRig {
     const sh = this.focus?.shift ?? 0;
     if (sh !== this.shifted) {
       this.shifted = sh;
-      if (sh) this.cam.setViewOffset(1, 1, sh, 0, 1, 1);
+      // 渡した大きさの比がカメラの縦横比になるので、今の比をそのまま渡す
+      const a = this.cam.aspect;
+      if (sh) this.cam.setViewOffset(a, 1, sh * a, 0, a, 1);
       else this.cam.clearViewOffset();
     }
     this.cam.updateMatrixWorld();

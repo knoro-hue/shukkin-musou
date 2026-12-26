@@ -13,7 +13,8 @@ import { Input } from '../input/input';
 import { type Job } from '../life/jobs';
 import { apply, Focus, newLife, type Life } from '../life/life';
 import { SKILL_UP } from '../config/grow';
-import { HEROES, type HeroId } from '../config/heroes';
+import { HEROES, lookName } from '../config/heroes';
+import { hasLook, loadLook } from '../render/people';
 import { Player } from '../player/player';
 import { renderCutin } from '../render/portraits';
 import type { CharModel } from '../render/rig';
@@ -66,11 +67,41 @@ export abstract class Flow {
   protected wayT = 0;
   protected wayAt = 0;
   protected actions!: MenuActions;
-  protected faces: Partial<Record<HeroId, string>> = {};
+  protected faces: Record<string, string> = {};
 
   /** カットインの顔。その人で遊び始めるときに1度だけ描く */
-  protected face(id: HeroId) {
-    return (this.faces[id] ??= renderCutin(this.display.renderer, id));
+  /** カットインの顔。主人公・服装・武器の組み合わせごとに1度だけ描く */
+  protected face() {
+    const { hero, outfit, style, styleId } = this.player;
+    return (this.faces[`${hero}-${outfit}-${style.name}`] ??= renderCutin(
+      this.display.renderer,
+      hero,
+      outfit,
+      styleId,
+    ));
+  }
+
+  /** 選んだ服装にする。素材がまだ無ければ、届くまで標準の服で待つ */
+  private dress() {
+    const { hero, outfit } = this.life;
+    const look = lookName(hero, outfit);
+    this.player.become(hero, hasLook(look) ? outfit : 'vest');
+    if (hasLook(look)) return;
+    const wanted = () => this.life.hero === hero && this.life.outfit === outfit;
+    loadLook(look).then(
+      () => {
+        if (!wanted()) return;
+        this.player.become(hero, outfit);
+        this.dressed();
+      },
+      () => wanted() && this.ui.toast('服を読み込めませんでした。通信を確かめてください', 2.4),
+    );
+  }
+  /** 着替えた姿を、出す前に準備しておく */
+  protected dressed() {
+    const gear = this.life.gear;
+    this.cinema.prepare(this.player.hero, this.player.outfit, gear === 'fists' ? null : gear);
+    void this.display.prepare(this.world.scene, this.world.cam.cam);
   }
 
   readonly cinema = new Cinema();
@@ -127,7 +158,7 @@ export abstract class Flow {
   }
 
   protected begin() {
-    this.cinema.prepare(this.life.hero, this.life.gear === 'fists' ? null : this.life.gear);
+    this.cinema.prepare(this.player.hero, this.player.outfit, this.life.gear === 'fists' ? null : this.life.gear);
     this.setMode('play');
     this.ui.closeSheet();
     this.ui.hud(true);
@@ -249,7 +280,7 @@ export abstract class Flow {
     p.power = (1 + l.skill.power * SKILL_UP.power) * h.power;
     p.maxHp += h.hp;
     p.speed = h.speed;
-    p.become(l.hero);
+    this.dress();
     if (p.own !== l.gear) {
       p.dropWeapon();
       p.own = l.gear;

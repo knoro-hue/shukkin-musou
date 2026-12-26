@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PartOpt } from './geo';
-import { farShape, lowShape, person, personBones, personMaterial, type Mark } from './people';
+import { farShape, lineShape, lowShape, person, personBones, personMaterial, type Mark } from './people';
 import { CharModel, RigBuilder } from './rig';
 
 /** 人物。体・顔・服は素材（src/people）、眼鏡や名札などの小物はここで足す */
@@ -139,6 +139,7 @@ function shape(o: FigureOpt): Shape {
     return g;
   };
   const out = { near: join(p.geo), far: join(farShape(p.geo, p.geo.userData.far)) };
+  out.near.userData.line = lineShape(out.near);
   x?.dispose();
   made.set(name, out);
   return out;
