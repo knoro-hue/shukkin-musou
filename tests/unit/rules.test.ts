@@ -35,11 +35,6 @@ describe('場所', () => {
       const x0 = st.minX ?? -st.half,
         inside = (x: number, z: number) => x > x0 && x < st.half && z > st.zMin && z < st.zMax;
       for (const d of st.doors) expect(inside(d.x, d.z), st.id).toBe(true);
-      if (st.arena) {
-        expect(st.arena[0]).toBeGreaterThanOrEqual(st.zMin);
-        expect(st.arena[1]).toBeLessThanOrEqual(st.zMax);
-        expect(st.arena[1] - st.arena[0]).toBeGreaterThan(14);
-      }
       if (st.id === 'office') for (const p of [MY_SEAT, MEET.me, MEET.chair]) expect(inside(p.x, p.z)).toBe(true);
       if (st.id === 'akiba') for (const [x, z] of [...ROUTE.in, ...ROUTE.out]) expect(inside(x, z)).toBe(true);
     }

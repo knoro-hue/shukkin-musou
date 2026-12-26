@@ -2,7 +2,7 @@ import type { Practice, World } from './combat/world';
 import type { Ui } from './ui/ui';
 import { audio } from './audio/audio';
 
-const STEPS = ['move', 'attack', 'chain', 'dodge', 'skill'] as const;
+const STEPS = ['move', 'attack', 'chain', 'just', 'dodge', 'skill'] as const;
 
 /** 実際に操作させる練習。時計は止まり、双方ダメージを受けない */
 export class Tutorial {

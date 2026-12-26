@@ -21,7 +21,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     name: '吉田 つむぎ',
     job: '営業・三年目',
     en: 'Sales',
-    line: '傘は、降らなくても役に立つ。',
+    line: 'この槍で、定時までの道を貫く。',
     weapon: 'umbrella',
     hp: 0,
     speed: 1,
@@ -31,7 +31,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     name: '情野 進一',
     job: '設計・二年目',
     en: 'Design',
-    line: '1ミリも、ずらしません。',
+    line: '影も残さず、斬り抜けます。',
     weapon: 'rulers',
     hp: -10,
     speed: 1.1,
@@ -41,7 +41,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     name: '藤原 大吾',
     job: '総務・五年目',
     en: 'General affairs',
-    line: '備品は、だいたい武器になる。',
+    line: 'でかい壁ほど、叩き割りがいがある。',
     weapon: 'hammer',
     hp: 30,
     speed: 0.93,
@@ -51,7 +51,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     name: '野呂 レイ',
     job: '経理・四年目',
     en: 'Accounting',
-    line: '書類も敵も、角をそろえて留める。',
+    line: '一発も、無駄にはしない。',
     weapon: 'stapler',
     hp: -10,
     speed: 1,
@@ -61,7 +61,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     name: '上間 つかさ',
     job: '広報・新人',
     en: 'Public relations',
-    line: '名刺なら、一万枚あります！',
+    line: '今日の星は、わたしの味方です！',
     weapon: 'cards',
     hp: 0,
     speed: 1.06,
@@ -128,7 +128,17 @@ export const OUTFITS: Record<OutfitId, OutfitDef> = {
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS) as OutfitId[];
 /** はじめに選べる武器 */
-export const STARTERS = HERO_IDS.map((h) => HEROES[h].weapon);
+export const STARTERS: GearId[] = [
+  'fists',
+  'legs',
+  'umbrella',
+  'rulers',
+  'harisen',
+  'hammer',
+  'stapler',
+  'cards',
+  'psy',
+];
 /** 選ぶ画面で決めること */
 export interface Choice {
   hero: HeroId;

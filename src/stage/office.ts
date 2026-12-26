@@ -590,7 +590,6 @@ export function office(def: StageDef, night: boolean): Scenery {
     m.setColorAt(k, c3.set(tint[i % tint.length]));
     n.set(m, k + 1);
   };
-  const [az0, az1] = def.arena!;
   return {
     group,
     boxes,
@@ -617,7 +616,7 @@ export function office(def: StageDef, night: boolean): Scenery {
       return { look, x: best.x, z: best.z };
     },
     update(t, dt, v) {
-      const p: View = v ?? { x: 0, z: 0, px: 0, pz: 0, calm: false, wide: 2, fx: 0, fz: -1 },
+      const p: View = v ?? { x: 0, z: 0, px: 0, pz: 0, wide: 2, fx: 0, fz: -1 },
         { fx, fz } = p;
       near.visible = nearSign.visible = !v || v.z < def.zMax + 1;
       n.clear();
@@ -631,7 +630,7 @@ export function office(def: StageDef, night: boolean): Scenery {
         return ahead < 2.6 ? 0 : ahead < 8 ? 1 : 2;
       };
       people.forEach((q, i) => {
-        if (q.off || (p.calm && p.lock && Math.abs(q.x) < 9.2 && q.z > az0 - 1 && q.z < az1 + 1)) return;
+        if (q.off) return;
         const k = level(q.x, q.z);
         if (k < 0) return;
         const f = (t * q.v + q.ph) % 1;
@@ -643,7 +642,7 @@ export function office(def: StageDef, night: boolean): Scenery {
           dz = (w.z1 - w.z0) / w.len,
           ux = dx * w.d,
           uz = dz * w.d,
-          stop = p.calm || Math.hypot(w.x + ux * 0.8 - p.px, w.z + uz * 0.8 - p.pz) < 1;
+          stop = Math.hypot(w.x + ux * 0.8 - p.px, w.z + uz * 0.8 - p.pz) < 1;
         if (!stop) {
           w.s += w.d * 1.15 * dt;
           if (w.s > w.len) {
@@ -661,7 +660,6 @@ export function office(def: StageDef, night: boolean): Scenery {
         const want = Math.atan2(dx * w.d, dz * w.d),
           a = Math.atan2(Math.sin(want - w.dir), Math.cos(want - w.dir));
         w.dir += a * (1 - Math.exp(-6 * dt));
-        if (p.calm && p.lock && Math.abs(w.x) < 9.2 && w.z > az0 - 1 && w.z < az1 + 1) return;
         const k = level(w.x, w.z);
         if (k < 0) return;
         const along = w.d > 0 ? w.s : w.len - w.s;

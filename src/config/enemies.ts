@@ -1,7 +1,20 @@
 import { JOKER } from './rivals';
 
 export type EnemyId =
-  'tout' | 'phone' | 'ghost' | 'ghostPaper' | 'walker' | 'jerk' | 'mate' | 'chief' | 'collector' | 'thug' | 'joker';
+  | 'tout'
+  | 'phone'
+  | 'ghost'
+  | 'ghostPaper'
+  | 'walker'
+  | 'jerk'
+  | 'tourist'
+  | 'pack'
+  | 'mate'
+  | 'maid'
+  | 'chief'
+  | 'collector'
+  | 'thug'
+  | 'joker';
 export type AttackShape = 'cone' | 'line' | 'circle';
 
 export interface EnemyAttack {
@@ -22,6 +35,8 @@ export interface EnemyAttack {
   dash?: number;
   /** 飛び道具の速度 */
   shot?: number;
+  /** 予告の範囲いっぱいに光線を撃つ */
+  beam?: boolean;
 }
 export interface EnemyDef {
   name: string;
@@ -225,6 +240,77 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     lines: ['やんのか！', 'こっちは急いでんだよ！', '前見て歩け！'],
     leave: 'すみませんでした…',
   },
+  // 道をふさぐ集団。1人に手を出すと全員が向かってくるので、1人ずつは弱め
+  tourist: {
+    name: '旅行者',
+    hp: 56,
+    speed: 3,
+    radius: 0.42,
+    gauge: 9,
+    keep: 2.8,
+    attacks: [
+      {
+        name: '自撮り棒',
+        anim: 'swing',
+        shape: 'cone',
+        windup: 0.85,
+        recover: 0.9,
+        dmg: 7,
+        range: 2.5,
+        width: 0.75,
+        useDist: 2.3,
+      },
+      {
+        name: '大荷物アタック',
+        anim: 'rush',
+        shape: 'line',
+        windup: 1,
+        recover: 1.1,
+        dmg: 9,
+        range: 4.8,
+        width: 1.2,
+        useDist: 4.8,
+        dash: 8,
+      },
+    ],
+    lines: ['写真の邪魔です！', 'ここは撮影スポットだよ！', '急に何をするんだ！'],
+    leave: 'ホテルに戻ります……',
+  },
+  pack: {
+    name: '学生',
+    hp: 50,
+    speed: 3.3,
+    radius: 0.42,
+    gauge: 9,
+    keep: 2.7,
+    attacks: [
+      {
+        name: 'リュック回し',
+        anim: 'swing',
+        shape: 'cone',
+        windup: 0.8,
+        recover: 0.85,
+        dmg: 7,
+        range: 2.2,
+        width: 1.05,
+        useDist: 2,
+      },
+      {
+        name: '横一列タックル',
+        anim: 'rush',
+        shape: 'line',
+        windup: 0.95,
+        recover: 1,
+        dmg: 8,
+        range: 4.6,
+        width: 1.1,
+        useDist: 4.6,
+        dash: 9,
+      },
+    ],
+    lines: ['え、なに!?', 'ノリ悪いって！', '俺らの道なんだけど！'],
+    leave: '今日、もう解散で……',
+  },
   mate: {
     name: '同僚',
     hp: 70,
@@ -259,6 +345,66 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     ],
     lines: ['え、私!?', '労務に言いますよ！', '疲れてるんですか!?'],
     leave: '早退します…',
+  },
+  // 秋葉原のメイドさん。このまちで長く店を守ってきたので、とても強い
+  maid: {
+    name: 'メイドさん',
+    hp: 250,
+    speed: 4,
+    radius: 0.42,
+    gauge: 30,
+    keep: 3,
+    attacks: [
+      {
+        name: 'おぼん回転斬り',
+        anim: 'swing',
+        shape: 'circle',
+        windup: 0.75,
+        recover: 0.6,
+        dmg: 14,
+        range: 2.7,
+        width: 0,
+        useDist: 2.4,
+      },
+      {
+        name: 'お給仕ダッシュ',
+        anim: 'rush',
+        shape: 'line',
+        windup: 0.75,
+        recover: 0.6,
+        dmg: 15,
+        range: 7,
+        width: 1.1,
+        useDist: 7,
+        dash: 15,
+      },
+      {
+        name: 'おぼん投げ',
+        anim: 'throw',
+        shape: 'line',
+        windup: 0.7,
+        recover: 0.5,
+        dmg: 11,
+        range: 10,
+        width: 0.8,
+        useDist: 9,
+        shot: 13,
+      },
+      {
+        name: '萌えビーム',
+        anim: 'throw',
+        shape: 'line',
+        windup: 1.05,
+        recover: 0.9,
+        dmg: 18,
+        range: 13,
+        width: 1.6,
+        useDist: 12,
+        beam: true,
+      },
+    ],
+    lines: ['お仕置きの時間です、ご主人さま', 'お行儀が悪いですよ？', 'おいしくなる前に、痛くなりますよ'],
+    leave: '……お見それしました。いってらっしゃいませ',
   },
   collector: {
     name: '取り立て屋',

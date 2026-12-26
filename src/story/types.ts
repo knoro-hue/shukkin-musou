@@ -15,6 +15,7 @@ export interface After {
   /** 話していた相手を殴る */ hit?: boolean;
   /** 仕事を引き受けた・断った */ take?: boolean;
   /** 受け答えの出来（0〜2） */ score?: number;
+  /** 集団が道をあける */ clear?: boolean;
   practice?: boolean;
   /** 帰り方 */ home?: boolean;
   /** メインストーリーの結末 */ end?: boolean;
@@ -40,6 +41,7 @@ export interface NpcDef {
   /** 殴ったときの敵の種類。boss があれば幹部戦になる */
   foe: EnemyId;
   boss?: BossId;
+  /** 一緒にいる集団。1人を怒らせると全員が向かってくる */ party?: string;
   when?: (l: Life, evening: boolean) => boolean;
   talk: (c: Ctx) => Talk;
 }

@@ -501,8 +501,11 @@ export class Blaze {
         1.5,
       );
   }
+  /** 床を照らす役。戦いの場がつなぐ */ light: (x: number, z: number, r: number, color: number, k: number) => void =
+    () => {};
   /** 地面に叩きつけたとき */
   slam(x: number, z: number, r: number, el: Element) {
+    this.light(x, z, r * 1.8 + 1, el.a, 1.8);
     this.crack(x, z, r * 1.05, el, 1.8);
     this.dome(x, 0.1, z, r, el, 0.45);
     this.pillar(x, z, r * 0.42, 2.2 + r, el, 0.6);
@@ -514,6 +517,7 @@ export class Blaze {
   /** 必殺技の決め */
   boom(x: number, z: number, r: number, el: Element) {
     this.slam(x, z, r, el);
+    this.light(x, z, r * 3 + 2, el.b, 2.4);
     this.pillar(x, z, r * 0.8, 14, el, 1.1);
     this.dome(x, 0.3, z, r * 1.7, el, 0.7);
     this.flare(x, 1.3, z, r * 1.7, el, 0.5);

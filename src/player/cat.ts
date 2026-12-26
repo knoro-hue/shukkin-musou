@@ -132,7 +132,7 @@ export class Cat {
       return;
     }
     if (d > (this.pose ? 0.25 : 0.9)) {
-      const v = clamp(d * 3.2, 0.8, 8.2),
+      const v = clamp(d * 3.6, 0.8, 13),
         go = Math.min(d, v * dt);
       this.pose = 1;
       this.dir = turnTo(this.dir, dirTo(this.x, this.z, tx, tz), 14 * dt);

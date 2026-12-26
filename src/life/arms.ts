@@ -17,7 +17,6 @@ import {
   type ShardId,
   type Stats,
 } from '../config/arms';
-import { GACHA } from '../config/gacha';
 import type { GearId } from '../config/weapons';
 import type { Life } from './life';
 
@@ -27,6 +26,7 @@ export interface ArmState {
   /** 使っている種類と、持っている種類 */ kind: number;
   kinds: number[];
   nodes: NodeId[];
+  /** 穴にはめた魔晶石の番号。空きは 0 */ slots: number[];
 }
 /** 戦いで使う形にまとめたもの */
 export interface Arm extends Stats {
@@ -36,7 +36,7 @@ export interface Arm extends Stats {
   nodes: NodeId[];
   gifts: GiftId[];
 }
-export const freshArm = (): ArmState => ({ rank: 1, kind: 0, kinds: [0], nodes: [] });
+export const freshArm = (): ArmState => ({ rank: 1, kind: 0, kinds: [0], nodes: [], slots: [] });
 export const armState = (l: Life, g: GearId): ArmState => (l.arms[g] ??= freshArm());
 
 /** 能力値：基本の値 ＋ ランクの伸び × 得意 ＋ 種類の増減 */
@@ -113,20 +113,13 @@ export function useKind(l: Life, g: GearId, i: number): string {
   return '';
 }
 
-/** これまでに倒した回数で決まる、強敵の強さ */
-export function rematch(l: Life, who: string | undefined) {
-  const n = who && who in DROPS ? Math.min(REMATCH.max, l.felled[who] ?? 0) : 0;
-  return { level: n, hp: 1 + n * REMATCH.hp, power: 1 + n * REMATCH.power };
-}
-/** 強敵を倒した。カケラを受け取り、次はもっと強くなる */
+/** 強敵を倒した。落とすカケラを返し、次に会うときのレベルを1つ上げる（level.ts） */
 export function loot(l: Life, who: string | undefined): { id: ShardId; n: number } | null {
   const d = who ? DROPS[who] : undefined;
   if (!d) return null;
   const was = l.felled[who!] ?? 0,
     n = d[1] + Math.min(REMATCH.bonusMax, Math.floor(was / REMATCH.bonusEvery));
   l.felled[who!] = was + 1;
-  l.shards[d[0]] = (l.shards[d[0]] ?? 0) + n;
-  l.gems += GACHA.rival;
   return { id: d[0], n };
 }
 /** 古い保存に無い項目を補い、壊れた値を直す */
@@ -142,6 +135,7 @@ export function reviveArms(l: Life) {
       s.kinds = [...new Set([0, ...s.kinds.filter((i) => KINDS[g][i])])];
       if (!s.kinds.includes(s.kind)) s.kind = 0;
       s.nodes = s.nodes.filter((n) => n in NODES);
+      s.slots = Array.isArray(s.slots) ? s.slots.map((u) => Number(u) || 0) : [];
       l.arms[g] = s;
     }
   }

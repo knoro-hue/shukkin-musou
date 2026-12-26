@@ -13,10 +13,10 @@ const foe = () => {
   const g = window.__game,
     a = g.story.actors.find((x) => x.def.foe === 'jerk'),
     far = g.player.style.range > 6 || ['matoba', 'fumizuki'].includes(g.life.hero) ? 4.2 : 1.5;
-  g.player.x = a.x - far * 0.8;
-  g.player.z = a.z + far * 0.6;
-  g.world.cam.yaw = 0.5;
-  g.enrage(a);
+  window.duel(a, false);
+  g.player.x = -far * 0.4;
+  g.player.z = far;
+  g.world.cam.snap(0.4);
   for (const f of g.world.living) {
     f.maxHp *= 3;
     f.hp = f.maxHp;
@@ -34,8 +34,8 @@ const press = (text, gap, t = 0.5) =>
     t += hold ? 1.5 : gap;
     return q;
   });
-const duel = (hero, text, gap, sec) => ({
-  run: runAt(0, [-6, -40, 0], { hero }),
+const duel = (hero, gear, text, gap, sec) => ({
+  run: runAt(0, [-6, -40, 0], { hero, gear, owned: ['fists', gear] }),
   sec,
   prep: foe,
   keys: press(text, gap),
@@ -50,17 +50,21 @@ const CUTS = {
       [2.0, 2.8, 'a'],
     ],
   },
-  umbrella: duel('taira', 'jjk k jjjk', 0.3, 5),
-  rulers: duel('hayase', 'jjjjj jjkk', 0.24, 5),
-  hammer: duel('iwakura', 'jjj jkkk', 0.5, 6),
-  stapler: duel('matoba', 'jjj jkk i', 0.32, 5),
-  cards: duel('fumizuki', 'jjj jkkk i', 0.33, 5.5),
+  umbrella: duel('taira', 'umbrella', 'jjk k jjjk', 0.3, 5),
+  rulers: duel('hayase', 'rulers', 'jjjjj jjkk', 0.24, 5),
+  hammer: duel('iwakura', 'hammer', 'jjj jkkk', 0.5, 6),
+  stapler: duel('matoba', 'stapler', 'jjj jkk i', 0.32, 5),
+  cards: duel('fumizuki', 'cards', 'jjj jkkk i', 0.33, 5.5),
+  legs: duel('taira', 'legs', 'jjk k jjjk i', 0.3, 5),
+  psy: duel('fumizuki', 'psy', 'jjj kk i jjk', 0.34, 5.5),
+  // 輪が重なる瞬間に自動で押し、追撃をつなぐ
+  chase: { ...duel('hayase', 'rulers', 'j', 0.3, 5.2), chase: true },
   boss: {
     run: runAt(2, [0, -12, 0], { phase: 'desk' }, { gauge: 100 }),
     sec: 6,
     prep: () => {
       const g = window.__game;
-      g.enrage(g.story.actor('C'));
+      window.duel(g.story.actor('C'));
     },
     wait: 3.9,
     keys: [[0.2, 1.0, 'w'], ...press('jjjk', 0.3, 1.1), [2.6, 2.65, 'l'], [3.4, 3.44, 'u'], [5.2, 5.24, 'j']],
@@ -112,6 +116,12 @@ for (const [name, c] of Object.entries(CUTS)) {
               window.dispatchEvent(new KeyboardEvent(type, { key: k, code: 'Key' + k.toUpperCase(), bubbles: true })),
             [type, k],
           );
+    if (c.chase)
+      await d.page.evaluate(() => {
+        const p = window.__game.player;
+        if (p.just && p.just.left <= 0.02) p.act({ type: 'light' });
+        else if (p.state === 'free' && !p.just) p.act({ type: 'light' });
+      });
     // 主人公の全関節が、1コマで何度動いたかも測る
     const jump = await d.page.evaluate((ms) => {
       const b = window.__game.player.model.bones,

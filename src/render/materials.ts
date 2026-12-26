@@ -43,7 +43,9 @@ export function characterMaterial(map: THREE.Texture): THREE.MeshToonMaterial {
     }),
     face = { value: new THREE.Vector2() },
     rim = { value: new THREE.Color(0) },
-    hot = { value: new THREE.Vector4(0, 0, 0, 0) };
+    hot = { value: new THREE.Vector4(0, 0, 0, 0) },
+    // ショートパンツを履かせる高さ（people.ts）。元の形での高さと、体の貼り絵の場所で塗り分ける
+    shorts = { value: new THREE.Vector2(...((map.userData.shorts as [number, number]) ?? [9, 9])) };
   m.userData.face = face.value;
   m.userData.rim = rim.value;
   m.userData.hot = hot.value;
@@ -51,12 +53,19 @@ export function characterMaterial(map: THREE.Texture): THREE.MeshToonMaterial {
     sh.uniforms.uFace = face;
     sh.uniforms.uRim = rim;
     sh.uniforms.uHot = hot;
-    sh.fragmentShader = 'uniform vec3 uRim; uniform vec4 uHot;\n' + sh.fragmentShader;
+    sh.uniforms.uShorts = shorts;
+    sh.fragmentShader =
+      'uniform vec3 uRim; uniform vec4 uHot; uniform vec2 uShorts; varying vec2 vRest;\n' +
+      sh.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        if (vRest.x > .5 && vRest.y > uShorts.x && vRest.y < uShorts.y && vMapUv.x < .25 && vMapUv.y > .437 && vMapUv.y < .688) diffuseColor.rgb = vec3(.014, .016, .032);`,
+      );
     sh.vertexShader =
-      'uniform vec2 uFace; attribute vec3 aBlink; attribute vec3 aTalk;\n' +
+      'uniform vec2 uFace; attribute vec3 aBlink; attribute vec3 aTalk; varying vec2 vRest;\n' +
       sh.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed += aBlink * uFace.x + aTalk * uFace.y;',
+        '#include <begin_vertex>\nvRest = vec2(0., position.y);\n#if defined(USE_SKINNING) || defined(WALKER)\nvRest.x = 1. - step(4.5, skinIndex.x) * step(skinIndex.x, 16.5);\n#endif\ntransformed += aBlink * uFace.x + aTalk * uFace.y;',
       );
     // 髪のつや。頭の丸みに沿った光の輪を、毛束ごとに少しずつずらす。髪の絵は貼り絵の右上に置いてある
     sh.fragmentShader = sh.fragmentShader.replace(
@@ -82,6 +91,7 @@ export function walkerMaterial(map: THREE.Texture, bones: THREE.DataTexture): TH
     base = m.onBeforeCompile,
     rows = bones.image.height - 1;
   m.userData.bones = bones;
+  m.defines = { ...m.defines, WALKER: 1 };
   m.onBeforeCompile = (sh, r) => {
     base.call(m, sh, r);
     sh.uniforms.uBones = { value: bones };
@@ -135,6 +145,25 @@ export const flatShadow = (() => {
     return m;
   };
 })();
+
+/** 床に映る逆さの姿。戦いの場の、半透明の床の下に描く */
+export function mirrorMaterial(map: THREE.Texture | null): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({
+    map,
+    vertexColors: true,
+    color: 0x9a9ab0,
+    side: THREE.DoubleSide,
+    alphaTest: map ? 0.5 : 0,
+  });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace(
+      '#include <project_vertex>',
+      'vec4 mw = modelMatrix * vec4(transformed, 1.); mw.y = -max(mw.y, 0.); vec4 mvPosition = viewMatrix * mw; gl_Position = projectionMatrix * mvPosition;',
+    );
+  };
+  m.customProgramCacheKey = () => 'mirror';
+  return m;
+}
 
 /** 裏面を膨らませて描く輪郭線 */
 export function outlineMaterial(width = 0.03, color = 0x2e1c22, map?: THREE.Texture): THREE.MeshBasicMaterial {

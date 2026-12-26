@@ -40,10 +40,9 @@ export abstract class Boss extends Foe {
   stun(sec: number) {
     this.setState('stun', sec);
   }
-  /** 倒されるたびに強くなって戻る */
-  toughen(level: number, hp: number) {
+  toughen(lv: number, hp: number) {
+    this.lv = lv;
     this.hp = this.maxHp = Math.round(this.maxHp * hp);
-    if (level) this.name += ` Lv${level + 1}`;
   }
   update(dt: number) {
     if (this.alive) this.fightTime += dt;

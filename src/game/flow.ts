@@ -1,7 +1,7 @@
 import { audio, vibrate } from '../audio/audio';
 import { Boss } from '../boss/boss';
 import { World } from '../combat/world';
-import { type BossId } from '../config/bosses';
+import { LEVEL } from '../config/battle';
 import { LIFE, type Outcome } from '../config/life';
 import { HALL, inHall } from '../config/hall';
 import { ROUTE, STAGES, stageIndex, type StageDef, type Theme } from '../config/stages';
@@ -13,6 +13,7 @@ import { Input } from '../input/input';
 import { type Job } from '../life/jobs';
 import { myCat } from '../life/cats';
 import { armOf, armState } from '../life/arms';
+import { spellsOf, traitsOf } from '../life/orbs';
 import { apply, Focus, newLife, type Life } from '../life/life';
 import { SKILL_UP } from '../config/grow';
 import { ELEMENT } from '../config/elements';
@@ -31,6 +32,7 @@ import type { After, Ctx } from '../story/types';
 import { Screen } from '../ui/screen';
 import { Tutorial } from '../tutorial';
 import { Ui, type MenuActions } from '../ui/ui';
+import type { Battle } from './battle';
 import { hm, LIGHTS, type GoalInfo, type Mode } from './common';
 import type { Display } from './display';
 
@@ -58,7 +60,7 @@ export abstract class Flow {
   protected then: ((a: After) => void) | null = null;
   protected modeT = 0;
   protected talkCd = 0;
-  protected fight: BossId | null = null;
+  /** 進行中の戦い */ battle: Battle | null = null;
   protected boss: Boss | null = null;
   protected crestT = 0;
   protected crestN = 0;
@@ -106,7 +108,7 @@ export abstract class Flow {
   /** 着替えた姿を、出す前に準備しておく */
   protected dressed() {
     const gear = this.life.gear;
-    this.cinema.prepare(this.player.hero, this.player.outfit, gear === 'fists' ? null : gear, this.player.mine);
+    this.cinema.prepare(this.player.hero, this.player.outfit, gear, this.player.mine);
     void this.display.prepare(this.world.scene, this.world.cam.cam);
   }
 
@@ -134,9 +136,12 @@ export abstract class Flow {
     };
   }
 
+  /** 戦いをやめて元の場所を出す（battle.ts） */
+  protected abstract dropBattle(): void;
+
   /** 戦っている最中か */
   get fighting() {
-    return this.fight !== null || this.world.living.length > 0;
+    return this.battle !== null;
   }
 
   /** いま話しかけたり座ったりできる相手 */
@@ -164,12 +169,7 @@ export abstract class Flow {
   }
 
   protected begin() {
-    this.cinema.prepare(
-      this.player.hero,
-      this.player.outfit,
-      this.life.gear === 'fists' ? null : this.life.gear,
-      this.player.mine,
-    );
+    this.cinema.prepare(this.player.hero, this.player.outfit, this.life.gear, this.player.mine);
     this.setMode('play');
     this.ui.closeSheet();
     this.ui.hud(true);
@@ -192,8 +192,8 @@ export abstract class Flow {
     this.world.cam.focus = null;
     for (const m of this.crowd) m.dispose();
     this.crowd = [];
+    this.dropBattle();
     this.boss = null;
-    this.fight = null;
     this.focus = null;
     this.seated = false;
     this.then = null;
@@ -205,13 +205,13 @@ export abstract class Flow {
   // --- 場所の移動 ---
   protected loadStage(id: Theme) {
     const w = this.world;
+    this.dropBattle();
     w.clearCombat();
-    w.fierce = 1;
     w.fx.clear();
+    w.loot.clear();
     this.story.clear();
     if (w.stage) w.stage.dispose();
     this.stageI = stageIndex(id);
-    this.fight = null;
     this.jokerTold = false;
     this.crestT = this.crestN = 0;
     this.seated = false;
@@ -222,8 +222,6 @@ export abstract class Flow {
     w.scene.add(w.stage.group);
     w.outdoor(out);
     this.inside = out && inHall(this.player.x, this.player.z);
-    w.practice = null;
-    w.maxAttackers = 1;
     w.stats ??= newStats();
     w.cam.half = d.half;
     w.cam.boxes = w.stage.boxes;
@@ -234,6 +232,7 @@ export abstract class Flow {
     this.stageLight();
     if (out) w.bake(this.display.renderer);
     void this.display.prepare(w.scene, w.cam.cam);
+    this.display.upload(w.scene, w.cam.cam);
     audio.play(d.track);
   }
 
@@ -250,7 +249,6 @@ export abstract class Flow {
   }
 
   protected enter(at: [number, number, number], hp: number, gauge: number) {
-    this.brawl = false;
     this.player.reset(at[0], at[1], hp, gauge);
     this.player.dir = at[2] + Math.PI;
     this.world.cat.come();
@@ -293,6 +291,8 @@ export abstract class Flow {
       h = HEROES[l.hero];
     p.maxHp = PLAYER.hp + l.skill.tough * SKILL_UP.hp;
     p.power = (1 + l.skill.power * SKILL_UP.power) * h.power;
+    p.maxHp += LEVEL.hp * (l.lv - 1);
+    p.power *= 1 + LEVEL.power * (l.lv - 1);
     const o = OUTFITS[l.outfit];
     p.maxHp += h.hp + o.hp + easeHp(l.room);
     p.power *= o.power;
@@ -300,7 +300,6 @@ export abstract class Flow {
     p.taken = o.taken;
     p.cdMul = l.outfit === 'shirt' ? o.value : 1;
     p.element = ELEMENT[l.element];
-    p.hp = Math.min(p.hp, p.maxHp);
     this.dress();
     const arm = armOf(armState(l, l.gear), l.gear);
     if (p.own !== l.gear || p.mine.kind !== arm.kind || p.mine.tier !== arm.tier) {
@@ -308,6 +307,17 @@ export abstract class Flow {
       p.own = l.gear;
     }
     p.mine = arm;
+    // 魔晶石：能力の石と、使える魔法
+    const t = traitsOf(l, l.gear);
+    p.maxHp += t.life;
+    p.hp = Math.min(p.hp, p.maxHp);
+    p.power *= 1 + t.power;
+    p.taken *= 1 - t.guard;
+    p.cdMul /= 1 + t.haste;
+    arm.crit += t.keen;
+    arm.gauge += t.zeal;
+    p.magic.haste = 1 / (1 + t.haste);
+    p.magic.spells = spellsOf(l, l.gear);
     this.world.cat.become(l.cat, myCat(l));
     this.ui.hero = h.name;
   }
@@ -315,10 +325,11 @@ export abstract class Flow {
   private brawl = false;
   /** 喧嘩の始まりと終わりに働く、服装の能力 */
   protected outfitTurn() {
-    const on = this.fighting && !this.world.practice;
+    const on = this.fighting && this.mode === 'play' && !this.battle!.practice;
+    // 登場や決着の場面では切り替えない
+    if (this.fighting && !on) return;
     if (on === this.brawl) return;
     this.brawl = on;
-    if (!on) this.world.fierce = 1;
     const p = this.player,
       { outfit } = this.life,
       o = OUTFITS[outfit];
@@ -329,18 +340,32 @@ export abstract class Flow {
   }
 
   protected save(fresh = false) {
-    const p = this.player;
+    const p = this.player,
+      // 戦いの途中なら、始める前の場所と体の具合を残す
+      at = this.battle?.back ?? { x: p.x, z: p.z, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge };
     store.saveRun({
       life: { ...this.life, job: null },
       stage: this.stageI,
       evening: this.evening,
-      hp: p.hp,
-      gauge: p.gauge,
+      hp: at.hp,
+      gauge: at.gauge,
       clock: this.clock,
       stats: this.world.stats,
-      pos: fresh ? undefined : [p.x, p.z, this.world.cam.yaw],
+      pos: fresh ? undefined : [at.x, at.z, at.yaw],
     });
     if (!fresh) this.ui.saved();
+  }
+
+  /** 時計が自然に進む上限。用事が済むまで、次の区切りを越えない */
+  protected get clockCap() {
+    const l = this.life;
+    return l.phase === 'leave'
+      ? 23 * 60
+      : l.phase === 'desk' && l.slot > 0
+        ? LIFE.slots[l.slot] - 5
+        : l.phase === 'job'
+          ? LIFE.endMin - 10
+          : LIFE.slots[0] - 5;
   }
 
   // --- 今やること ---

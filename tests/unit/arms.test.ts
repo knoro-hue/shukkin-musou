@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { DROPS, GIFTS, KINDS, NODE_IDS, NODES, RANK_MAX, rankPrice, SHARD_IDS, STAT_IDS } from '../../src/config/arms';
+import {
+  DROPS,
+  GIFTS,
+  KINDS,
+  NODE_IDS,
+  NODES,
+  RANK_MAX,
+  rankPrice,
+  REMATCH,
+  SHARD_IDS,
+  STAT_IDS,
+} from '../../src/config/arms';
 import { ARTES } from '../../src/config/artes';
 import { comboList, STYLES } from '../../src/config/moves';
 import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
 import { WEAPONS, type GearId } from '../../src/config/weapons';
-import { armOf, armState, loot, PLAIN, rankUp, rematch, unlock, useKind } from '../../src/life/arms';
+import { armOf, armState, loot, PLAIN, rankUp, unlock, useKind } from '../../src/life/arms';
+import { foeLevel } from '../../src/life/level';
 import { newLife, reviveLife } from '../../src/life/life';
 
 const GEARS = Object.keys(KINDS) as GearId[],
@@ -42,7 +54,7 @@ describe('武器の成長', () => {
     expect(rankUp(l, l.gear)).toContain('お金');
     l.money = 1e6;
     armState(l, l.gear).rank = 5;
-    expect(rankUp(l, l.gear)).toContain('役職');
+    expect(rankUp(l, l.gear)).toContain('霊銀');
     expect(l.money).toBe(1e6);
   });
   it('費用はランクとともに上がる', () => {
@@ -86,22 +98,28 @@ describe('武器の成長', () => {
   it('強敵はカケラを落とし、倒すたびに強くなる', () => {
     const l = newLife(1);
     for (const who of Object.keys(DROPS)) {
-      expect(rematch(l, who)).toEqual({ level: 0, hp: 1, power: 1 });
-      const n = loot(l, who)!.n;
+      const lv = foeLevel(l, 'mate', who),
+        n = loot(l, who)!.n;
+      expect(foeLevel(l, 'mate', who)).toBe(lv + 1);
       for (let i = 0; i < 40; i++) loot(l, who);
       expect(loot(l, who)!.n).toBeGreaterThan(n);
-      expect(rematch(l, who).hp).toBeLessThan(2.5);
-      expect(rematch(l, who).power).toBeLessThan(1.7);
+      expect(foeLevel(l, 'mate', who)).toBe(lv + REMATCH.max);
     }
     expect(loot(l, 'sakura')).toBeNull();
   });
   it('どのカケラにも、落とす相手がいる', () =>
     expect(new Set(Object.values(DROPS).map((q) => q[0]))).toEqual(new Set(SHARD_IDS)));
   it('古い保存や壊れた値を直す', () => {
-    const l = reviveLife({ hero: 'taira', arms: { fists: { rank: 99, kind: 8, kinds: [7], nodes: ['x' as never] } } });
-    expect(l.arms.fists).toEqual({ rank: 30, kind: 0, kinds: [0], nodes: [] });
+    const l = reviveLife({
+      hero: 'taira',
+      arms: { fists: { rank: 99, kind: 8, kinds: [7], nodes: ['x' as never], slots: [7] } },
+    });
+    expect(l.arms.fists).toEqual({ rank: 30, kind: 0, kinds: [0], nodes: [], slots: [] });
     expect(l.shards).toEqual({});
-    expect(reviveLife({ day: 3 }).arms).toEqual({});
+    // 魔晶石のなかった頃の保存には、はじめの2つを配る
+    const o = reviveLife({ day: 3 });
+    expect(o.arms[o.gear]!.slots).toEqual([1, 2]);
+    expect(o.orbs.map((q) => q.id)).toEqual(['fire', 'all']);
   });
   it('派生に必要なランクは上限以内', () => {
     for (const n of NODE_IDS) expect(NODES[n].rank).toBeLessThanOrEqual(RANK_MAX);

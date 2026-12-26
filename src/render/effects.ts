@@ -88,6 +88,10 @@ export class Effects {
   kick = 0;
   private rings: { m: THREE.Mesh; t: number; max: number; r: number }[] = [];
   private stamps: { m: THREE.Mesh; t: number }[] = [];
+  /** 空気のゆがみが広がる輪。t は進み具合（0〜1） */ readonly wave = { x: 0, y: 0, z: 0, t: 1 };
+  shock(x: number, y: number, z: number) {
+    Object.assign(this.wave, { x, y, z, t: 0 });
+  }
   shake = 0;
   shakeOn = true;
   stop = 0;
@@ -248,6 +252,24 @@ export class Effects {
         i % 4 ? color : 0x282c34,
       );
   }
+  /** 走る足元の土ぼこり。a は流れる向き */
+  dust(x: number, z: number, a: number) {
+    for (let i = 0; i < 3; i++) {
+      const q = a + rand(-0.6, 0.6),
+        s = rand(0.6, 2);
+      this.emit(
+        x,
+        0.08,
+        z,
+        [Math.sin(q) * s, rand(0.6, 1.6), Math.cos(q) * s],
+        rand(0.25, 0.45),
+        rand(0.05, 0.12),
+        0xd8d0c4,
+        false,
+        3,
+      );
+    }
+  }
   papers(x: number, y: number, z: number, n: number, color = 0xffffff, power = 5) {
     for (let i = 0; i < n; i++) {
       const a = rand(0, 6.28),
@@ -398,6 +420,7 @@ export class Effects {
   updateReal(dt: number) {
     this.blaze.updateReal(dt);
     this.realm.update(dt);
+    this.wave.t = Math.min(1, this.wave.t + dt * 2.6);
     this.flash = Math.max(0, this.flash - dt * 3.2);
     this.kick *= Math.exp(-7 * dt);
     for (const r of this.rings)

@@ -1,0 +1,131 @@
+import type { ShardId } from './arms';
+import type { EnemyId } from './enemies';
+
+/** エンカウント戦の数値。レベル、敵の強さ、レア敵、戦利品は、全てここで決める */
+export const LEVEL = {
+  max: 99,
+  /** 次のレベルに必要な経験値 = base + step × (レベル−1)^pow */ base: 40,
+  step: 24,
+  pow: 1.35,
+  /** 1レベルごとに増える体力と威力 */ hp: 5,
+  power: 0.025,
+};
+/** 敵は主人公のレベルに合わせて強くなる。1レベルごとの伸び */
+export const FOE_GROW = { hp: 0.05, power: 0.02, exp: 0.12, yen: 0.05 };
+
+/** 倒したときの戦利品。lv は主人公のレベルとの差、yen は [下限, 上限]、shard と orb は落とす確率 */
+export interface Reward {
+  lv: number;
+  exp: number;
+  yen: [number, number];
+  shard: number;
+  n: number;
+  orb: number;
+}
+const r = (lv: number, exp: number, yen: [number, number], shard = 0, n = 1, orb = 0): Reward => ({
+  lv,
+  exp,
+  yen,
+  shard,
+  n,
+  orb,
+});
+export type SpoilId = EnemyId | 'boss';
+export const REWARD: Record<SpoilId, Reward> = {
+  walker: r(-1, 10, [300, 1200], 0.15),
+  mate: r(0, 12, [300, 1200], 0.2),
+  phone: r(0, 14, [500, 1800], 0.25),
+  tout: r(1, 18, [1200, 4000], 0.4, 1, 0.03),
+  ghost: r(1, 18, [500, 1800], 0.3),
+  ghostPaper: r(1, 18, [500, 1800], 0.3),
+  jerk: r(1, 24, [1500, 5000], 0.5, 1, 0.04),
+  tourist: r(0, 14, [500, 1800], 0.3, 1, 0.02),
+  pack: r(0, 14, [500, 1800], 0.3, 1, 0.02),
+  maid: r(4, 60, [4000, 9000], 1, 2, 0.12),
+  thug: r(0, 14, [800, 2500], 0.3),
+  collector: r(2, 70, [10_000, 20_000], 1, 2, 0.15),
+  chief: r(2, 55, [2000, 6000], 0.6, 1, 0.05),
+  boss: r(3, 160, [15_000, 30_000], 1, 2, 0.2),
+  joker: r(8, 600, [100_000, 100_000], 1, 4, 1),
+};
+/** 道をふさぐ集団を全員どかしたときの、おまけ */
+export const PARTY_BONUS = r(0, 20, [2000, 5000], 1, 2, 0.12);
+/** 戦利品のカケラ。社長とジョーカーの物は、本人とレア敵だけが落とす */
+export const COMMON_SHARDS: ShardId[] = ['post', 'meet', 'cost', 'guts'];
+
+/** 殴った相手に加勢する人数 [最小, 最大]。書いていない敵は1人で来る */
+export const FRIENDS: Partial<Record<EnemyId, [number, number]>> = {
+  walker: [1, 2],
+  jerk: [1, 2],
+  mate: [0, 1],
+  tout: [0, 1],
+  chief: [0, 1],
+};
+
+export type RareId = 'gold' | 'crystal' | 'legend';
+export interface Rare {
+  name: string;
+  /** 現れる確率 */ chance: number;
+  hp: number;
+  power: number;
+  exp: number;
+  yen: number;
+  /** 必ず落とすカケラの追加と、魔晶石・★4の武器を落とす確率 */ shard: number;
+  orb: number;
+  arm: number;
+  /** この秒数で逃げる。0 は逃げない */ limit: number;
+  /** まとう光 */ color: number;
+  line: string;
+}
+export const RARES: Record<RareId, Rare> = {
+  gold: {
+    name: '黄金の',
+    chance: 0.05,
+    hp: 1.1,
+    power: 1,
+    exp: 2,
+    yen: 8,
+    shard: 0,
+    orb: 0.1,
+    arm: 0,
+    limit: 25,
+    color: 0xffc22e,
+    line: '逃げ足が速い。急いで倒せ！',
+  },
+  crystal: {
+    name: '晶石の',
+    chance: 0.04,
+    hp: 1.8,
+    power: 1.1,
+    exp: 2.5,
+    yen: 2,
+    shard: 4,
+    orb: 0.6,
+    arm: 0,
+    limit: 0,
+    color: 0x5fd0ff,
+    line: 'カケラと魔晶石を抱えている！',
+  },
+  legend: {
+    name: '伝説の',
+    chance: 0.012,
+    hp: 3,
+    power: 1.35,
+    exp: 6,
+    yen: 6,
+    shard: 6,
+    orb: 1,
+    arm: 1,
+    limit: 0,
+    color: 0xb866ff,
+    line: 'ただ者ではない。武器を落とす！',
+  },
+};
+export const RARE_IDS = Object.keys(RARES) as RareId[];
+
+/** 1戦で進む時刻（分）。朝に寄り道しすぎると遅刻する */
+export const FIGHT_MIN = 6;
+/** 場面の長さ（秒）：殴る動き、幕が閉じる、幕が開く、敵の紹介、決着から戦績まで */
+export const ENCOUNTER = { hit: 0.42, shut: 0.45, open: 0.5, show: 1.9, last: 2.1 };
+/** 吹き飛んだ敵が場の端に当たったときの、追加の威力（最大体力に対する割合）と上限、必要な勢い */
+export const CRASH = { rate: 0.08, max: 60, speed: 5.5 };

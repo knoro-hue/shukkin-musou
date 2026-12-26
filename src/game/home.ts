@@ -174,7 +174,7 @@ export abstract class HomeFlow extends WorkFlow {
         if (!equip(l, id, price)) return false;
         keep();
         audio.sfx('pickup');
-        this.ui.toast(id === 'fists' ? '武器は家に置いた' : `${WEAPONS[id].name}を鞄に入れた`, 2);
+        this.ui.toast(`${WEAPONS[id].name}を装備した`, 2);
         return true;
       },
       repay: () => {

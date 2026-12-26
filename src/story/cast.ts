@@ -17,6 +17,21 @@ const lanyard = (b: Props) => {
   );
 };
 
+const bag = (b: Props, c: number) => {
+  b.box('torso', 0.3, 0.4, 0.17, c, { p: [0, 0.2, -0.21] }).box('torso', 0.22, 0.16, 0.06, c, {
+    p: [0, 0.12, -0.31],
+  });
+  for (const s of [1, -1]) b.box('torso', 0.035, 0.3, 0.012, c, { line: 0.3, p: [0.1 * s, 0.24, 0.15] });
+};
+const camera = (b: Props) => {
+  b.box('torso', 0.13, 0.085, 0.06, 0x1c1c20, { p: [0, 0.1, 0.18] }).add(
+    'torso',
+    new THREE.CylinderGeometry(0.03, 0.034, 0.05, 14).rotateX(Math.PI / 2),
+    0x34343c,
+    { p: [0, 0.1, 0.23] },
+  );
+};
+
 /** 会話相手の見た目 */
 export const LOOKS = {
   staff: make('staff', { cap: 0x24324a, extra: badge }),
@@ -31,6 +46,31 @@ export const LOOKS = {
       });
     },
   }),
+  // 道をふさぐ集団
+  tourA: make('tout', {
+    variant: 'tourA',
+    cap: 0xe8e4d8,
+    sporty: true,
+    extra: (b) => {
+      bag(b, 0x2f6fae);
+      camera(b);
+    },
+  }),
+  tourB: make('alex', { variant: 'tourB', scale: 1.18, glasses: true, extra: (b) => bag(b, 0x3a8a5c) }),
+  tourC: make('morishita', { variant: 'tourC', scale: 1.08, extra: camera }),
+  tourD: make('uncle', {
+    variant: 'tourD',
+    scale: 1.16,
+    mustache: 0xc8a060,
+    extra: (b) => {
+      bag(b, 0xd08a2c);
+      camera(b);
+    },
+  }),
+  packA: make('student', { variant: 'packA', extra: (b) => bag(b, 0x2a2c38) }),
+  packB: make('phone', { variant: 'packB', scale: 1.08, extra: (b) => bag(b, 0xc8483c) }),
+  packC: make('tamura', { variant: 'packC', scale: 1.06, extra: (b) => bag(b, 0x4a5a9c) }),
+  packD: make('noguchi', { variant: 'packD', scale: 1.04, extra: (b) => bag(b, 0xe0b040) }),
   collector: make('uncle', { variant: 'collector', scale: 1.22, glasses: true, mustache: 0x2c2420 }),
   oda: make('oda', { scale: 1.06, extra: lanyard }),
   guard: make('guard', { scale: 1.16, cap: 0x1e2c48, extra: badge }),

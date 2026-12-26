@@ -10,7 +10,8 @@ import { type Key, type StyleId } from '../config/moves';
 import type { Pad } from '../input/input';
 import type { Stick } from '../input/stick';
 import type { Screen } from './screen';
-import { glyph } from './glyphs';
+import { glyph, orbGlyph } from './glyphs';
+import type { SpellId } from '../config/orbs';
 import { FOCUS } from '../config/life';
 import { dateOf, signed, yen, type Focus, type Life, type LogRow } from '../life/life';
 import type { Step } from '../story/types';
@@ -33,9 +34,11 @@ export abstract class Hud {
   protected pops: HTMLElement[] = [];
   protected popI = 0;
   protected arrows: HTMLElement[] = [];
+  private lately: { x: number; y: number; w: number; h: number; t: number }[] = [];
   protected toastT = 0;
   protected cache = new Map<string, string | number | boolean>();
   protected hudOn = false;
+  /** 戦いの場にいる */ protected fighting = false;
   portraits: () => Record<BossId | HeroId, string> = () => ({}) as Record<BossId | HeroId, string>;
   /** 選んだ主人公の名前 */ hero = '';
   /** 会話を進める。選択肢では選んだ番号 */
@@ -72,7 +75,7 @@ export abstract class Hud {
     add('<div id="flash"></div>');
     this.layer = add('<div id="layer"></div>');
     add(
-      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">やる気</div><div class="bar gauge"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><b></b><span></span><em></em></div></div>`,
+      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">やる気</div><div class="bar gauge"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><u></u><b></b><span></span><em></em></div></div>`,
     );
     add(
       '<div id="focus" class="hide"><div class="ti"></div><div class="track"><u></u><s></s><i></i></div><div class="msg"></div></div>',
@@ -87,6 +90,7 @@ export abstract class Hud {
     for (let i = 0; i < 26; i++) this.pops.push(add('<div class="pop"></div>'));
     for (let i = 0; i < 5; i++) this.arrows.push(add('<div class="arrow hide"></div>'));
     add('<div id="quest" class="hide"><b></b><span></span></div>');
+    add('<div id="aim" class="hide"><i></i></div>');
     add('<div id="way" class="hide"><i></i><span></span></div>');
     add('<div id="tag" class="hide"></div>');
     add('<div id="got"></div>');
@@ -102,6 +106,7 @@ export abstract class Hud {
       ['heavy', '強'],
       ['skill', '技'],
       ['dodge', '回避'],
+      ['magic', '魔法'],
     ];
     for (const [k, t] of PADS) {
       const b = add(
@@ -186,9 +191,11 @@ export abstract class Hud {
     this.hudOn = on;
     this.show('hud', on);
     this.show('pause', on);
-    for (const k of ['light', 'heavy', 'skill', 'dodge']) this.show(`p-${k}`, on);
+    this.pads5();
     if (!on) {
       this.show('stick', false);
+      this.show('p-magic', false);
+      this.aim(null);
       this.el.chain.innerHTML = '';
       this.show('boss', false);
       this.show('combo', false);
@@ -198,6 +205,9 @@ export abstract class Hud {
       this.action(0, null);
       this.arrow([]);
     }
+  }
+  protected pads5() {
+    for (const k of ['light', 'heavy', 'skill', 'dodge']) this.show(`p-${k}`, this.hudOn && this.fighting);
   }
   /** two はやる気を2本分ためられるとき */
   bars(hp: number, gauge: number, two: boolean, clock: number, floor: string, start: number) {
@@ -226,13 +236,14 @@ export abstract class Hud {
   }
   status(l: Life) {
     const d = dateOf(l.day);
-    this.set('life', `${l.day}/${l.pay}/${l.rating}/${l.debt}`, () => {
+    this.set('life', `${l.day}/${l.pay}/${l.rating}/${l.debt}/${l.lv}`, () => {
       const e = this.el.hud.querySelector('#life')!;
       e.querySelector('b')!.textContent = d.text;
       const m = e.querySelector('span')!;
       m.textContent = l.debt ? `借金 ${yen(l.debt)}` : `月給 ${yen(l.pay)}`;
       m.classList.toggle('owe', l.debt > 0);
       e.querySelector('em')!.textContent = `評価 ${l.rating}`;
+      e.querySelector('u')!.textContent = `Lv ${l.lv}`;
     });
   }
   /** 給料と評価の増減 */
@@ -338,6 +349,35 @@ export abstract class Hud {
         `translate(${st.x - st.ox}px, ${st.y - st.oy}px)`;
     }
   }
+  /** 魔法のボタン。石が無ければ出さない */
+  magic(s: { id: SpellId; name: string } | null, wait: number) {
+    this.show('p-magic', !!s);
+    if (!s) return;
+    const e = this.el['p-magic'];
+    this.set('spell', s.name, () => {
+      e.querySelector('.ic')!.innerHTML = orbGlyph(s.id);
+      e.setAttribute('aria-label', `魔法：${s.name}`);
+    });
+    const w = Math.ceil(wait * 40) / 40;
+    this.set('spellW', w, () => {
+      e.style.setProperty('--cd', `${w * 360}deg`);
+      e.classList.toggle('wait', w > 0);
+    });
+  }
+  /** 照準。near は射程の中にいるとき */
+  aim(p: { x: number; y: number; near: boolean; key: number } | null) {
+    this.show('aim', !!p);
+    if (!p) return;
+    const e = this.el.aim;
+    e.style.transform = `translate(${p.x * this.root.clientWidth}px, ${p.y * this.root.clientHeight}px)`;
+    this.set('aimNear', p.near, () => e.classList.toggle('far', !p.near));
+    this.set('aimKey', p.key, () =>
+      e.firstElementChild!.animate([{ transform: 'scale(2.4) rotate(45deg)', opacity: 0 }, {}], {
+        duration: 160,
+        easing: 'ease-out',
+      }),
+    );
+  }
   /** 出した技を、押した順に並べて見せる */
   chain(name: string, k: Key, first: boolean) {
     const c = this.el.chain;
@@ -345,7 +385,7 @@ export abstract class Hud {
     while (c.children.length > 5) c.firstElementChild!.remove();
     const e = document.createElement('span');
     e.className = k;
-    e.innerHTML = `<i>${{ l: '弱', h: '強', s: '技', d: '踏込', c: '溜め' }[k]}</i><b>${name}</b>`;
+    e.innerHTML = `<i>${{ l: '弱', h: '強', s: '技', d: '踏込', c: '溜め', m: '魔' }[k]}</i><b>${name}</b>`;
     c.append(e);
     e.animate(
       [
@@ -517,10 +557,21 @@ export abstract class Hud {
     e.textContent = text;
     const W = this.root.clientWidth,
       H = this.root.clientHeight,
-      w = e.offsetWidth;
+      w = e.offsetWidth,
+      h = e.offsetHeight,
+      now = performance.now();
     const px = Math.max(6, Math.min(W - w - 6, p.x * W - w / 2)),
-      py = Math.max(H * 0.16, Math.min(H * 0.8, p.y * H)),
+      free = (y: number) =>
+        !this.lately.some((q) => Math.abs(q.x - px - w / 2) < (q.w + w) / 2 && Math.abs(q.y - y) < (q.h + h) * 0.42),
       at = (dy: number, s: number) => `translate(${px}px, ${py + dy}px) scale(${s})`;
+    let py = Math.max(H * 0.16, Math.min(H * 0.8, p.y * H));
+    // 出たばかりの文字と重なるなら、空いている所へずらす
+    this.lately = this.lately.filter((q) => now - q.t < 380);
+    for (let i = 1; i < 14 && !free(py); i++) {
+      const y = py + (i % 2 ? -1 : 1) * i * 11;
+      if (y > H * 0.1 && y < H * 0.82) py = y;
+    }
+    this.lately.push({ x: px + w / 2, y: py, w, h, t: now });
     const say = cls === 'say' || cls === 'item';
     e.animate(
       say
@@ -578,7 +629,7 @@ export abstract class Hud {
     this.show('skip', !!step && step !== 'done');
     this.show('hand', step === 'move');
     for (const [k, on] of [
-      ['light', step === 'attack' || step === 'chain'],
+      ['light', step === 'attack' || step === 'chain' || step === 'just'],
       ['heavy', step === 'chain'],
       ['dodge', step === 'dodge'],
       ['skill', step === 'skill'],
@@ -587,7 +638,7 @@ export abstract class Hud {
     if (!step) return;
     this.toast('', 0.01);
     this.el.tut.querySelector('b')!.textContent = TEXT.tutorial[step];
-    this.el.tut.querySelector('em')!.textContent = step === 'done' ? '' : `練習 ${n}/5　時計は止まっています`;
+    this.el.tut.querySelector('em')!.textContent = step === 'done' ? '' : `練習 ${n}/6　時計は止まっています`;
   }
   /** 必殺技のカットイン。顔の帯が走り、技名が叩きつけられる */
   cutin(title: string, line: string, face: string | null, long = 1150) {

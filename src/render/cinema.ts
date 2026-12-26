@@ -4,8 +4,8 @@ import { lookName, type HeroId, type OutfitId } from '../config/heroes';
 import type { Element } from '../config/look';
 import type { WeaponId } from '../config/weapons';
 import { rand } from '../core/math';
-import { outlineMaterial, toonMaterial } from './materials';
-import { canopyGeometry, heroModel, weaponGeometry } from './models';
+import { Held } from './held';
+import { heroModel } from './models';
 import type { CharModel } from './rig';
 
 /**
@@ -32,7 +32,7 @@ export class Cinema {
   private hemi = new THREE.HemisphereLight(0x8090ff, 0x100818, 0.5);
   private model: CharModel | null = null;
   private who = '';
-  private held: THREE.Group[] = [];
+  private held: Held | null = null;
   private armed: string | null | undefined;
   private sky: THREE.ShaderMaterial;
   private bits: THREE.InstancedMesh;
@@ -158,39 +158,12 @@ export class Cinema {
     this.dropHeld();
     this.armed = key;
     if (!weapon) return;
-    const geo = weaponGeometry(weapon, kind, tier),
-      flat = weapon === 'keyboard',
-      hang = (bone: string) => {
-        const m = new THREE.Group();
-        m.add(new THREE.Mesh(geo, toonMaterial()), new THREE.Mesh(geo, outlineMaterial(0.012)));
-        m.position.set(0.01, flat ? -0.4 : -0.075, 0.02);
-        m.rotation.set(weapon === 'stapler' ? Math.PI + 0.23 : flat ? 0 : Math.PI / 2 + 0.2, 0, flat ? Math.PI / 2 : 0);
-        this.model!.bone[bone].add(m);
-        this.held.push(m);
-        return m;
-      };
-    const m = hang('handR');
-    if (weapon === 'rulers') hang('handL');
-    if (weapon === 'umbrella') {
-      const c = canopyGeometry(kind),
-        open = new THREE.Group();
-      open.add(new THREE.Mesh(c, toonMaterial(THREE.DoubleSide)));
-      open.visible = false;
-      m.add(open);
-    }
+    this.held = new Held(this.model!, weapon, kind, tier);
+    this.held.pose(0, false, 0);
   }
   private dropHeld() {
-    for (const h of this.held) {
-      h.removeFromParent();
-      h.traverse((c) => {
-        const m = c as THREE.Mesh;
-        if (m.isMesh) {
-          m.geometry.dispose();
-          (m.material as THREE.Material).dispose();
-        }
-      });
-    }
-    this.held = [];
+    this.held?.dispose();
+    this.held = null;
   }
   stop() {
     this.t = -1;
@@ -232,7 +205,7 @@ export class Cinema {
       b.head.rotateZ(0.09);
       this.reach(m, e);
     }
-    for (const h of this.held) h.visible = c !== 1; // 大きな武器が顔を隠すので、顔のカットでは外す
+    for (const h of this.held?.parts ?? []) h.visible = c !== 1; // 大きな武器が顔を隠すので、顔のカットでは外す
     m.group.updateMatrixWorld(true);
     const s = m.height / 1.75,
       hand = m.bone.handR.getWorldPosition(V),

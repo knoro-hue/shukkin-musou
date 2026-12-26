@@ -109,6 +109,37 @@ export class Display {
     this.resize();
   }
 
+  /** 視界の外にある形も、先に描画装置へ送る。走って初めて見えた瞬間に止まるのを防ぐ */
+  upload(scene: THREE.Scene, cam: THREE.Camera) {
+    const r = this.renderer,
+      off: THREE.Object3D[] = [];
+    scene.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && o.frustumCulled) {
+        o.frustumCulled = false;
+        off.push(o);
+      }
+    });
+    this.post.target(() => {
+      const t = r.getRenderTarget(),
+        s = t?.scissor.clone();
+      // 1画素だけ塗ることにして、送る手間だけをかける
+      if (t) {
+        t.scissorTest = true;
+        t.scissor.set(0, 0, 1, 1);
+        r.setRenderTarget(t);
+      } else {
+        r.setScissorTest(true);
+        r.setScissor(0, 0, 1, 1);
+      }
+      r.render(scene, cam);
+      if (t) {
+        t.scissorTest = false;
+        t.scissor.copy(s!);
+      } else r.setScissorTest(false);
+    });
+    for (const o of off) o.frustumCulled = true;
+  }
+
   /** 使う材質のプログラムと画像を、画面に出す前に用意する。いちど作ったプログラムは捨てない */
   prepare(scene: THREE.Scene, cam: THREE.Camera): Promise<unknown> {
     const r = this.renderer;

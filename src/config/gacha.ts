@@ -12,13 +12,19 @@ export const GACHA = {
   /** もらえるジェム：出勤した日、大成功、強敵 */ daily: 40,
   great: 20,
   rival: 50,
-  /** 持っている武器が重なったとき、代わりに上がるランク（最高なら切り札のカケラ） */ dupe5: 3,
+  /** 持っている武器が重なったとき、代わりに上がるランク（最高なら星晶のカケラ） */ dupe5: 3,
   dupe4: 1,
 };
 /** 強敵が武器を直接落とす確率 */
 export const DROP_ARM = 0.08;
 /** ★3と★4のカケラ・お金。重みで選ぶ */
-export type Goods = { shard?: ShardId; money?: number; n: number; w: number };
+export type Goods = {
+  shard?: ShardId;
+  money?: number;
+  /** 魔晶石。種類は回すたびに決まる */ orb?: boolean;
+  n: number;
+  w: number;
+};
 export const GOODS3: Goods[] = [
   { shard: 'post', n: 3, w: 4 },
   { shard: 'meet', n: 1, w: 3 },
@@ -31,6 +37,7 @@ export const GOODS4: Goods[] = [
   { shard: 'cost', n: 4, w: 3 },
   { shard: 'guts', n: 4, w: 3 },
   { shard: 'top', n: 2, w: 3 },
+  { orb: true, n: 1, w: 4 },
   { shard: 'trump', n: 1, w: 1 },
 ];
 /** 仮の販売所。実際の請求はなく、支払い情報も扱わない */

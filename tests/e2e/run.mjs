@@ -122,7 +122,7 @@ if (full) {
       runAt(0, [-6, -40, 0], { hero: 'fumizuki' }),
       () => __game.life.sum.street >= 1 && __game.mode === 'play',
       'work',
-      "(()=>{const a=__game.story.actors.find((q)=>q.def.foe==='jerk');__game.player.x=a.x+1.3;__game.player.z=a.z+1;__game.enrage(a);})()",
+      "(()=>{const a=__game.story.actors.find((q)=>q.def.foe==='jerk');__game.enrage(a);})()",
     ],
     [
       '取り立て屋を追い払う',
@@ -148,7 +148,7 @@ if (full) {
       runAt(2, [9.1, -9, 0], desk),
       () => __game.life.sum.mate >= 1 && !__game.fighting && __game.mode === 'play',
       'punch',
-      '(()=>{const g=__game;g.provoke(9.1,-9,Math.PI/2,2.4)})()',
+      '(()=>{const g=__game;g.punchWalker(g.world.stage.takeWalker(9.1,-9,2.4))})()',
     ],
     [
       '残業を頼む上司を殴り倒して帰る',
@@ -200,7 +200,7 @@ if (full) {
           await sleep(500);
           await d.page.evaluate(first);
         }
-        const r = await play(d, { until, how, maxSec: 200, again: name.startsWith('幹部') ? first : null });
+        const r = await play(d, { until, how, maxSec: 200 });
         report(name, pass(r) && !d.errors.length, brief(r) + d.errors.slice(0, 3).join());
         if (!r.ok) await d.page.screenshot({ path: `${SHOTS}seg-${name}.png` });
       } catch (e) {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GeoBag, type PartOpt } from './geo';
-import { flatShadow, outlineMaterial, toonMaterial } from './materials';
+import { flatShadow, mirrorMaterial, outlineMaterial, toonMaterial } from './materials';
 import { BONES, gait, mix, motion, MOVING, sample } from './motion';
 import { POSES, type Pose } from './poses';
 
@@ -122,6 +122,27 @@ export class CharModel {
       this.sole = LEGS[0].slice(2).map(y);
       this.leg = y(LEGS[0][0]) - this.sole[0];
     }
+  }
+
+  private glass: THREE.SkinnedMesh | null = null;
+  get mirrored() {
+    return !!this.glass;
+  }
+  /** 床への映り込みを付ける・外す */
+  mirror(on: boolean) {
+    if (on === !!this.glass) return;
+    if (!on) {
+      this.glass!.removeFromParent();
+      (this.glass!.material as THREE.Material).dispose();
+      this.glass = null;
+      return;
+    }
+    const src = this.group.children[0] as THREE.SkinnedMesh,
+      m = new THREE.SkinnedMesh(this.shape, mirrorMaterial(this.toon.map));
+    m.bind(src.skeleton, src.bindMatrix);
+    m.frustumCulled = false;
+    this.glass = m;
+    this.group.add(m);
   }
 
   /** 残像に使う粗い形 */ get shape() {
@@ -363,6 +384,7 @@ export class CharModel {
   }
 
   dispose() {
+    this.mirror(false);
     this.group.removeFromParent();
     const m = this.group.children[0] as THREE.SkinnedMesh;
     if (!m.geometry.userData.shared) m.geometry.dispose();

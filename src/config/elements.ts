@@ -11,12 +11,12 @@ export interface ElementDef extends Element {
   note: string;
 }
 export const ELEMENT: Record<ElementId, ElementDef> = {
-  fire: { ...ELEMENTS.fists, mark: '炎', name: '炎上', note: '当てた相手が3秒燃え、体力が減り続ける' },
-  water: { ...ELEMENTS.umbrella, mark: '水', name: '冷や水', note: '当てた相手の動きが3秒にぶる' },
-  bolt: { ...ELEMENTS.rulers, mark: '雷', name: '雷', note: '近くのもう1人にも電気が走る' },
-  wind: { ...ELEMENTS.harisen, mark: '風', name: '追い風', note: '遠くへ吹き飛ばし、やる気が3割多くたまる' },
-  earth: { ...ELEMENTS.hammer, mark: '地', name: '地固め', note: '威力が1割上がり、相手がよろけやすい' },
-  light: { ...ELEMENTS.cards, mark: '光', name: '後光', note: '当てるたびに体力が少し戻る' },
+  fire: { ...ELEMENTS.fists, mark: '炎', name: 'ファイア', note: '当てた相手が3秒燃え、体力が減り続ける' },
+  water: { ...ELEMENTS.umbrella, mark: '氷', name: 'ブリザード', note: '当てた相手の動きが3秒にぶる' },
+  bolt: { ...ELEMENTS.rulers, mark: '雷', name: 'サンダー', note: '近くのもう1人にも電気が走る' },
+  wind: { ...ELEMENTS.harisen, mark: '風', name: 'エアロ', note: '遠くへ吹き飛ばし、やる気が3割多くたまる' },
+  earth: { ...ELEMENTS.hammer, mark: '地', name: 'ストーン', note: '威力が1割上がり、相手がよろけやすい' },
+  light: { ...ELEMENTS.cards, mark: '光', name: 'ホーリー', note: '当てるたびに体力が少し戻る' },
 };
 export const ELEMENT_IDS = Object.keys(ELEMENT) as ElementId[];
 
@@ -52,7 +52,10 @@ export const WEAK: Record<EnemyId, ElementId> = {
   ghostPaper: 'fire',
   walker: 'wind',
   jerk: 'water',
+  tourist: 'fire',
+  pack: 'bolt',
   mate: 'wind',
+  maid: 'earth',
   chief: 'earth',
   collector: 'fire',
   thug: 'bolt',

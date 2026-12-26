@@ -23,6 +23,7 @@ export class Post {
   blur = 0;
   split = 0;
   flash = 0;
+  /** 空気のゆがみ：中心、輪の半径、強さ */ readonly wave = new THREE.Vector4(0.5, 0.5, 0, 0);
   grade!: Grade;
   /** 背景のぼけの強さと、ピントの合う距離・ぼけ切る距離(m) */
   dof = 0;
@@ -59,11 +60,12 @@ export class Post {
     { t: null, px: new THREE.Vector2(), clip: new THREE.Vector2(), tan2: new THREE.Vector2() },
   );
   private mix = quad(
-    `varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash; uniform vec3 low, high; uniform vec2 mid;
+    `varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave; uniform float aspect;
     // 明るすぎる色は、色味を残したまま抑え、ごく強い光の芯だけ白くする
     vec3 shoulder(vec3 c){ float m = max(c.r, max(c.g, c.b)); if (m < .78) return c; float n = .78 + .22 * (1. - exp(-(m - .78) / .7)); return mix(c * n / m, vec3(n), smoothstep(2.2, 11., m) * .85); }
     void main(){
-      vec2 d = v - mid; vec3 c = texture2D(t, v).rgb;
+      vec2 d = v - mid, at = v; if (wave.w > .001) { vec2 q = (v - wave.xy) * vec2(aspect, 1.); float l = length(q), k = (l - wave.z) * 11.; at -= q / max(l, .001) * exp(-k * k) * wave.w / vec2(aspect, 1.); }
+      vec3 c = texture2D(t, at).rgb;
       if (dof.w > 0.) { float z = texture2D(deep, v).r, solid = step(z, .999999); z = clip.x * clip.y / (clip.y - z * (clip.y - clip.x)); float o = (texture2D(ao, v + apx * vec2(.5, 1.5)).r + texture2D(ao, v + apx * vec2(-1.5, .5)).r + texture2D(ao, v + apx * vec2(-.5, -1.5)).r + texture2D(ao, v + apx * vec2(1.5, -.5)).r) * .25; c *= mix(vec3(.2, .22, .36), vec3(1.), o);
         c = mix(c, texture2D(soft, v).rgb, smoothstep(dof.x, dof.y, z) * dof.z * solid); }
       if (blur > .01) { float e = blur * smoothstep(.08, .6, length(d)); for (int i = 1; i < 7; i++) c += texture2D(t, v - d * e * float(i) * .035).rgb; c /= 7.; }
@@ -94,6 +96,8 @@ export class Post {
       low: new THREE.Vector3(),
       high: new THREE.Vector3(1, 1, 1),
       mid: this.center,
+      wave: this.wave,
+      aspect: 2,
     },
   );
 
@@ -261,6 +265,7 @@ export class Post {
     u.blur.value = this.blur;
     u.split.value = this.split;
     u.flash.value = this.flash;
+    u.aspect.value = cam.aspect;
     this.pass(this.mix, this.main, null);
     r.autoClear = auto;
   }

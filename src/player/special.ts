@@ -6,7 +6,7 @@ import { clamp, dirTo, lerp, rand } from '../core/math';
 import type { World } from '../combat/world';
 import type { Foe } from '../enemy/foe';
 import { outlineMaterial, toonMaterial } from '../render/materials';
-import { copierBag, hankoBag, weaponGeometry } from '../render/models';
+import { boulderBag, crystalBag, weaponGeometry } from '../render/arsenal';
 import type { Player } from './player';
 
 const ease = (k: number) => k * k * (3 - 2 * k),
@@ -295,10 +295,10 @@ export class Special {
   }
   private press(b: Extract<Beat, { do: 'press' }>, x: number, z: number) {
     const geo =
-        b.what === 'copier'
-          ? copierBag().build()
-          : b.what === 'hanko'
-            ? hankoBag().build()
+        b.what === 'rock'
+          ? boulderBag().build()
+          : b.what === 'crystal'
+            ? crystalBag().build()
             : this.p.weapon
               ? weaponGeometry(this.p.weapon.id, this.p.arm.kind, this.p.arm.tier)
               : weaponGeometry('harisen'),
@@ -315,7 +315,7 @@ export class Special {
       t1: b.t + b.fall,
       x,
       z,
-      h: b.what === 'weapon' ? 0 : b.what === 'copier' ? 9 : 15,
+      h: b.what === 'weapon' ? 0 : b.what === 'rock' ? 9 : 15,
       size: b.size,
       flat: b.what === 'weapon',
     };

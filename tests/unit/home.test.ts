@@ -116,7 +116,7 @@ describe('福引', () => {
   });
   it('限定の武器は買えず、重なるとランクが上がる', () => {
     const l = newLife(1);
-    expect(armsOf(5).length).toBe(7);
+    expect(armsOf(5).length).toBe(9);
     expect(useKind(l, 'hammer', 3)).not.toBe('');
     expect(giveArm(l, 'hammer', 3, 5).fresh).toBe(true);
     expect(l.owned).toContain('hammer');

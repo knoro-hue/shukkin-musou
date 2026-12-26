@@ -812,7 +812,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
       return { look: LOOK[bi % 4], x: w.ax + w.dx * w.s, z: w.az + w.dz * w.s };
     },
     update(t, dt, cam) {
-      const p = cam ?? { x: 0, z: 0, px: 0, pz: 0, calm: false, wide: 2, fx: 0, fz: -1 };
+      const p = cam ?? { x: 0, z: 0, px: 0, pz: 0, wide: 2, fx: 0, fz: -1 };
       clock = (clock + dt) % CYCLE;
       const inRoad = p.px > ROAD.x0 - 0.6 && p.px < ROAD.x1 + 0.6 && CROSS.some((z) => Math.abs(p.pz - z) < 6),
         go = clock > RED + 1.5 && clock < CYCLE - 2 && !inRoad,
@@ -885,12 +885,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
         const x = w.ax + w.dx * w.s,
           z = w.az + w.dz * w.s;
         if (inHall(p.px, p.pz) ? floor > 3 && inHall(x, z) : false) return;
-        if (
-          Math.hypot(x - p.x, z - p.z) > 40 ||
-          Math.hypot(x - p.px, z - p.pz) < 0.7 ||
-          (p.calm && Math.hypot(x - p.px, z - p.pz) < 7)
-        )
-          return;
+        if (Math.hypot(x - p.x, z - p.z) > 40 || Math.hypot(x - p.px, z - p.pz) < 0.7) return;
         const ahead = ((x - p.x) * fx + (z - p.z) * fz) / fl;
         if (cam && (ahead < -1 || Math.abs((x - p.x) * fz - (z - p.z) * fx) / fl > ahead * p.wide + 1.6)) return; // 画面の外は描かない
 

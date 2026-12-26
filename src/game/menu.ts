@@ -1,4 +1,5 @@
 import { audio } from '../audio/audio';
+import { ENCOUNTER } from '../config/battle';
 import { LIFE } from '../config/life';
 import { STAGES } from '../config/stages';
 import { RETRY_MIN_HP } from '../config/tuning';
@@ -7,10 +8,10 @@ import type { Choice } from '../config/heroes';
 import { newStats, store } from '../save/save';
 import { opening } from '../story/script';
 import { clone, comboKeys, STATION_SHOT } from './common';
-import { FightFlow } from './fight';
+import { BattleFlow } from './battle';
 
 /** 題名・主人公選び・再開・一時停止 */
-export abstract class MenuFlow extends FightFlow {
+export abstract class MenuFlow extends BattleFlow {
   // --- メニュー操作 ---
   protected toTitle() {
     this.demo = null;
@@ -165,12 +166,17 @@ export abstract class MenuFlow extends FightFlow {
       this.world.cam.snap();
       this.say(opening, null, (a) => {
         this.save();
-        if (a.practice) this.tutorial.start();
+        if (a.practice) this.practice();
       });
     } else this.ui.toast(`${dateOf(l.day).text}　${this.def.name}`, 2);
   }
 
   protected retry() {
+    // 戦いに負けたら、同じ相手ともう一度
+    if (this.mode === 'dead' && this.battle) {
+      this.rematch();
+      return;
+    }
     const run = store.data.run;
     if (!run) {
       this.newRun();
@@ -189,14 +195,15 @@ export abstract class MenuFlow extends FightFlow {
     this.input.setEnabled(false);
     this.player.setCharging(false, true);
     audio.suspend();
-    this.ui.pauseMenu(this.actions, store.data.settings);
+    this.ui.pauseMenu(this.actions, store.data.settings, !!this.battle?.flee && this.mode === 'play');
   }
 
   protected resume() {
     if (!this.paused) return;
     this.paused = false;
     this.ui.closeSheet();
-    this.input.setEnabled(this.mode !== 'lift' && this.mode !== 'talk');
+    this.input.setEnabled(!['lift', 'talk', 'victory'].includes(this.mode));
     audio.resume();
+    if (this.mode === 'victory' && this.battle?.spoils && this.modeT > ENCOUNTER.last) this.showSpoils();
   }
 }

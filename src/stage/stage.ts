@@ -1,14 +1,14 @@
 import type { Room } from '../life/room';
 import * as THREE from 'three';
 import { floorAt } from '../config/hall';
-import type { PropKind, StageDef } from '../config/stages';
-import { WEAPONS, type WeaponId } from '../config/weapons';
+import type { PropKind, AnyStage } from '../config/stages';
+import { type WeaponId } from '../config/weapons';
 import { GeoBag } from '../render/geo';
 import { outlineMaterial, toonMaterial } from '../render/materials';
-import { weaponGeometry } from '../render/models';
-import { repeatTexture } from '../render/textures';
+import { weaponGeometry } from '../render/arsenal';
 import { resolve, type Box, type Point } from './collision';
 import { PROPS, type PropSpec } from './props';
+import { ARENA_R } from '../config/arenas';
 import { buildScenery, type View } from './scenery';
 
 export interface Prop {
@@ -53,19 +53,16 @@ export class Stage {
   vendings: Vending[] = [];
   private scenery: ReturnType<typeof buildScenery>;
   private inst = new Map<PropKind, [THREE.InstancedMesh, THREE.InstancedMesh]>();
-  private gates: THREE.Mesh[] = [];
   private exitPad: THREE.Mesh;
   private doorOpen = 0;
   private litCount = 0;
-  locked: [number, number] | null = null;
-  private lockedX: [number, number] | null = null;
   doorState: 'none' | 'closed' | 'opening' | 'open' = 'none';
   private toon = toonMaterial();
   private line = outlineMaterial(0.022);
   private o = new THREE.Object3D();
 
   constructor(
-    readonly def: StageDef,
+    readonly def: AnyStage,
     evening = false,
     room?: Room,
   ) {
@@ -74,7 +71,7 @@ export class Stage {
     this.group.add(this.scenery.group);
     this.boxes.push(...this.scenery.boxes);
 
-    const list: StageDef['props'] = [];
+    const list: AnyStage['props'] = [];
     for (const p of def.props) {
       list.push(p);
       if (p.kind === 'desk') list.push({ ...p, kind: 'monitor' });
@@ -113,7 +110,6 @@ export class Stage {
     }
     this.props.forEach((p) => this.place(p));
 
-    for (const w of def.weapons) this.dropWeapon(w.id, w.x, w.z, WEAPONS[w.id].durability);
     for (const v of def.vending) {
       const s = v.x > 0 ? -Math.PI / 2 : Math.PI / 2,
         g = new GeoBag()
@@ -135,33 +131,6 @@ export class Stage {
       this.group.add(mesh);
       this.boxes.push({ minX: v.x - 0.38, maxX: v.x + 0.38, minZ: v.z - 0.55, maxZ: v.z + 0.55 });
       this.vendings.push({ x: v.x, z: v.z, used: false, mesh, glow });
-    }
-    const tape = repeatTexture(
-      (g, s) => {
-        g.fillStyle = '#ffd400';
-        g.fillRect(0, 0, s, s);
-        g.fillStyle = '#181010';
-        for (let i = -1; i < 3; i++) {
-          g.beginPath();
-          g.moveTo(i * 64, s);
-          g.lineTo(i * 64 + 32, s);
-          g.lineTo(i * 64 + 96, 0);
-          g.lineTo(i * 64 + 64, 0);
-          g.fill();
-        }
-      },
-      def.half * 2,
-      1,
-    );
-    for (let i = 0; i < (def.arenaX ? 4 : 2); i++) {
-      const m = new THREE.Mesh(
-        new THREE.PlaneGeometry(def.half * 2, 0.3),
-        new THREE.MeshBasicMaterial({ map: tape, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }),
-      );
-      m.position.y = 0.75;
-      m.visible = false;
-      this.gates.push(m);
-      this.group.add(m);
     }
     this.exitPad = new THREE.Mesh(
       new THREE.RingGeometry(1.0, 1.4, 32).rotateX(-Math.PI / 2),
@@ -220,26 +189,7 @@ export class Stage {
     return !p.alive;
   }
 
-  lock(range: [number, number] | null, x: [number, number] | null = null) {
-    this.locked = range;
-    this.lockedX = range ? x : null;
-    const [x0, x1] = x ?? [-this.def.half, this.def.half];
-    this.gates.forEach((g, i) => {
-      g.visible = !!range;
-      if (!range) return;
-      if (i < 2) {
-        g.position.set((x0 + x1) / 2, 0.75, range[i]);
-        g.scale.x = (x1 - x0) / (this.def.half * 2);
-      } else {
-        g.visible = !!x;
-        g.rotation.y = Math.PI / 2;
-        g.position.set(i === 2 ? x0 : x1, 0.75, (range[0] + range[1]) / 2);
-        g.scale.x = (range[1] - range[0]) / (this.def.half * 2);
-      }
-    });
-  }
-  /** 今動ける範囲 */
-  /** all は結界の中で全部、roof は必殺技の間だけ天井を隠す */
+  /** all は結界の中や戦いの間に全部、roof は必殺技の間だけ天井を隠す */
   hide(all: boolean, roof: boolean) {
     this.group.visible = !all;
     if (roof === this.roofOff) return;
@@ -249,22 +199,29 @@ export class Stage {
     });
   }
   private roofOff = false;
+  /** 今動ける範囲 */
   area(): Box {
     const b = this.bounds;
-    let minZ = b.minZ;
-    if (this.doorState === 'closed' || this.doorState === 'opening') minZ = this.def.crestDoorZ! + 0.3;
-    if (!this.locked) return minZ === b.minZ ? b : { ...b, minZ };
-    return {
-      minX: this.lockedX?.[0] ?? b.minX,
-      maxX: this.lockedX?.[1] ?? b.maxX,
-      minZ: Math.max(minZ, this.locked[0]),
-      maxZ: this.locked[1],
-    };
+    return this.doorState === 'closed' || this.doorState === 'opening' ? { ...b, minZ: this.def.crestDoorZ! + 0.3 } : b;
   }
   move(p: Point, r: number) {
     const h = resolve(p, r, this.boxes, this.area());
     if (this.scenery.ground?.push(p, r)) h.wall = true;
+    if (this.def.arena) {
+      // 戦いの場は丸い
+      const d = Math.hypot(p.x, p.z),
+        R = ARENA_R - r;
+      if (d > R) {
+        p.x *= R / d;
+        p.z *= R / d;
+        h.wall = true;
+      }
+    }
     return h;
+  }
+  /** 戦いの場の、光を受ける床 */
+  get lit() {
+    return this.scenery.lit;
   }
   /** 街の建物の中か */
   get ground() {

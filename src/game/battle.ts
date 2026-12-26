@@ -1,0 +1,816 @@
+import * as THREE from 'three';
+import { audio, vibrate } from '../audio/audio';
+import { Boss } from '../boss/boss';
+import { CostCutBoss } from '../boss/costcut';
+import { GutsBoss } from '../boss/guts';
+import { HankoBoss } from '../boss/hanko';
+import { MeetingBoss } from '../boss/meeting';
+import { DROPS } from '../config/arms';
+import { ARENAS, type ArenaId } from '../config/arenas';
+import { ENCOUNTER, FIGHT_MIN, FRIENDS, RARES, type RareId, type SpoilId } from '../config/battle';
+import { BOSSES, FINISHER, type BossId } from '../config/bosses';
+import { TEXT } from '../config/dialogue';
+import type { EnemyId } from '../config/enemies';
+import { DEBT } from '../config/grow';
+import { LIFE } from '../config/life';
+import { ELEMENTS } from '../config/look';
+import { JOKER, RIVALS, VILLAINS } from '../config/rivals';
+import { MAX_FOES } from '../config/tuning';
+import { WEAPONS } from '../config/weapons';
+import { dirTo, pick } from '../core/math';
+import type { Foe } from '../enemy/foe';
+import { Joker } from '../enemy/joker';
+import { Mob } from '../enemy/mob';
+import { foeLevel, foeScale, rollRare } from '../life/level';
+import { collect, type Fallen, type Spoils } from '../life/spoils';
+import { figure } from '../render/figure';
+import { enemyModel } from '../render/models';
+import type { CharModel } from '../render/rig';
+import { store } from '../save/save';
+import { Stage } from '../stage/stage';
+import { LOOKS } from '../story/cast';
+import { COLLECTOR } from '../story/script';
+import type { Actor } from '../story/story';
+import { HomeFlow } from './home';
+
+/** 戦いに出る1人。負けて再戦するときは、同じ顔ぶれをここから作り直す */
+interface Fighter {
+  id: EnemyId;
+  name: string;
+  model: () => CharModel;
+  who?: string;
+  rare?: RareId | null;
+  /** 体力の倍率 */ hp?: number;
+}
+/** 1回の戦い。元の場所の控えも持つ */
+export interface Battle {
+  arena: ArenaId;
+  team: Fighter[];
+  boss: BossId | null;
+  /** 自由に始めた喧嘩だけ、途中で逃げられる */ flee: boolean;
+  /** 道をふさぐ集団 */ crowd: boolean;
+  practice: boolean;
+  /** 物語や仕事の相手 */ lead: { who?: string; foe: SpoilId };
+  field: Stage;
+  /** 元の立ち位置と体の具合。保存にも使う */
+  back: { x: number; z: number; dir: number; yaw: number; hp: number; gauge: number };
+  fallen: Fallen[];
+  spoils: Spoils | null;
+  was: { lv: number; exp: number };
+  /** 逃げるまでの残り時間（0 なら逃げない） */ limit: number;
+  /** 進み具合。encounter の中で使う */ step: 'hit' | 'shut' | 'show';
+}
+
+/** エンカウント戦：元の場所を隠して戦いの場へ移り、終わると結果を反映して戻る */
+export abstract class BattleFlow extends HomeFlow {
+  private fin = 0;
+  private finRate = 1;
+  private swept = false;
+  /** 戦いを仕掛ける相手の位置 */
+  private aimed: { x: number; z: number; a: Actor | null } | null = null;
+  /** 殴り終えたか */
+  protected swing = 0;
+
+  // --- 始める ---
+  /** 話している相手・目の前の人に殴りかかる */
+  protected enrage(a: Actor) {
+    const d = a.def;
+    if (this.seated) this.stand();
+    if (d.boss) {
+      this.meet({ arena: 'top', boss: d.boss, team: [], lead: { who: d.boss, foe: 'boss' } }, a);
+      return;
+    }
+    const team: Fighter[] = [
+      d,
+      ...this.story
+        .party(a)
+        .filter((q) => q !== a)
+        .map((q) => q.def),
+    ]
+      .slice(0, MAX_FOES)
+      .map((q) => ({ id: q.foe, name: q.name, model: q.model, who: q.id }));
+    const helpers = (n: number, name: string) => {
+      for (let i = 0; i < n; i++)
+        team.push({ id: 'thug', name, model: [LOOKS.oda, LOOKS.student, LOOKS.guard][i % 3] });
+    };
+    if (this.sagaFight && d.id.startsWith('hiruma')) helpers(d.id === 'hiruma' ? 1 : 2, '蛭間の用心棒');
+    else if (d.id === COLLECTOR) {
+      const n = this.life.repelled;
+      team[0].hp = 1 + Math.min(10, n) * DEBT.tougher;
+      helpers(Math.min(n, DEBT.helpers), '取り立て屋の子分');
+    } else if (!this.sagaFight && team.length === 1) this.friends(team);
+    const office = this.def.theme === 'office';
+    this.meet(
+      {
+        arena: d.foe === 'joker' ? 'void' : d.foe === 'maid' ? 'cafe' : office ? 'office' : 'street',
+        team,
+        crowd: d.foe === 'tourist' || d.foe === 'pack',
+        flee: !office && !this.sagaFight && d.foe !== 'collector',
+        lead: { who: d.id, foe: d.foe },
+      },
+      a,
+    );
+  }
+  /** 最上階で待つ相手に挑む */
+  protected challenge() {
+    this.meet({ arena: 'top', boss: 'H', team: [], lead: { who: 'H', foe: 'boss' } }, null);
+  }
+  /** 名前のない通行人や社員に殴りかかる */
+  protected punchWalker(q: { look: string; x: number; z: number }) {
+    const office = this.def.theme === 'office',
+      team: Fighter[] = [
+        { id: 'walker', name: office ? '社員' : '通行人', model: () => figure({ key: q.look, scale: 1.1 }) },
+      ];
+    this.friends(team);
+    this.meet({ arena: office ? 'office' : 'street', team, flee: true, lead: { foe: 'walker' } }, null, q);
+  }
+  /** 近くにいた人が加勢する。まれに、珍しい敵として現れる */
+  private friends(team: Fighter[]) {
+    const f = team[0],
+      [a, b] = FRIENDS[f.id] ?? [0, 0],
+      office = this.def.theme === 'office',
+      looks = office ? [LOOKS.guard, LOOKS.oda] : [LOOKS.oda, LOOKS.student, LOOKS.alex];
+    for (let n = a + Math.floor(Math.random() * (b - a + 1)); n > 0; n--) {
+      // 同じ姿の人が並ばないようにする
+      const [model] = looks.splice(Math.floor(Math.random() * looks.length), 1);
+      team.push({ id: office ? 'mate' : 'walker', name: office ? '社員' : '通りすがり', model });
+    }
+    if (!(f.who && f.who in DROPS)) f.rare = rollRare();
+  }
+  /** 練習。攻めてこない相手と、同じ場所で動きを試す */
+  protected practice() {
+    this.meet(
+      {
+        arena: 'street',
+        practice: true,
+        team: [{ id: 'mate', name: '練習相手', model: LOOKS.oda }],
+        lead: { foe: 'mate' },
+      },
+      null,
+    );
+  }
+
+  private meet(
+    b: Partial<Battle> & Pick<Battle, 'arena' | 'team' | 'lead'>,
+    a: Actor | null,
+    at?: { x: number; z: number },
+  ) {
+    const p = this.player,
+      l = this.life;
+    if (this.battle) return;
+    this.battle = {
+      boss: null,
+      flee: false,
+      crowd: false,
+      practice: false,
+      field: this.world.stage,
+      back: { x: p.x, z: p.z, dir: p.dir, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge },
+      fallen: [],
+      spoils: null,
+      was: { lv: l.lv, exp: l.exp },
+      limit: 0,
+      step: 'hit',
+      ...b,
+    };
+    this.aimed = a ? { x: a.x, z: a.z, a } : at ? { ...at, a: null } : null;
+    this.setMode('encounter');
+    this.hush();
+    this.ui.hud(false);
+    this.ui.toast('', 0.01);
+    const q = this.aimed;
+    if (q) {
+      p.dir = dirTo(p.x, p.z, q.x, q.z);
+      const y = p.dir + Math.PI * 0.62;
+      this.world.cam.focus = { x: (p.x + q.x) / 2, y: 1.2, z: (p.z + q.z) / 2, dist: 2.7, height: 1.35, yaw: y };
+      audio.sfx('swing');
+    } else this.battle.step = 'shut';
+    if (this.battle.step === 'shut') this.shut();
+  }
+  /** 操作を受け付けない場面に入る */
+  private hush() {
+    const p = this.player;
+    this.input.setEnabled(false);
+    p.stick = { x: 0, y: 0, mag: 0 };
+    p.setCharging(false, true);
+    p.buffer.clear();
+  }
+  private shut() {
+    this.battle!.step = 'shut';
+    this.modeT = 0;
+    audio.sfx('break');
+    this.ui.shatter(true);
+  }
+
+  /** 出会いの場面：殴る → 画面が割れる → 敵の紹介 */
+  protected updateEncounter() {
+    const b = this.battle!,
+      w = this.world,
+      p = this.player,
+      T = ENCOUNTER;
+    if (b.step === 'hit') {
+      const q = this.aimed!;
+      if (this.modeT >= T.hit * 0.7 && this.swing === 0) {
+        this.swing = 1;
+        const x = p.x + (q.x - p.x) * 0.75,
+          z = p.z + (q.z - p.z) * 0.75;
+        w.fx.blaze.hit(x, 1.3, z, true, p.element);
+        w.fx.flash = 0.8;
+        w.fx.shock(x, 1.3, z);
+        w.fx.addShake(0.45);
+        this.story.struck = q.a;
+        audio.sfx('heavy');
+        vibrate([30, 20, 60]);
+      }
+      if (this.modeT >= T.hit + 0.18) this.shut();
+    } else if (b.step === 'shut') {
+      if (this.modeT < T.shut + 0.08) return;
+      this.swing = 0;
+      this.stage(b);
+      if (b.boss) this.bossIntro(b.boss);
+      else this.show(b);
+      this.ui.shatter(false);
+    } else {
+      // 敵の前から主人公の後ろへ、カメラが回り込む
+      const k = Math.min(1, this.modeT / T.show),
+        e = k * k * (3 - 2 * k);
+      w.cam.focus = {
+        x: 0,
+        y: 1.25 - e * 0.2,
+        z: -2.6 + e * 1.4,
+        dist: 3 + e * 4.4,
+        height: 0.75 + e * 1.35,
+        yaw: 0.95 - e * 0.95,
+      };
+      if (this.modeT >= T.show) this.engage();
+    }
+  }
+
+  /** 戦いの場を組み立てて、全員を立たせる */
+  private stage(b: Battle) {
+    const w = this.world,
+      p = this.player,
+      A = ARENAS[b.arena];
+    this.clearArena();
+    w.clearCombat();
+    w.fx.clear();
+    w.loot.clear();
+    b.field.group.visible = false;
+    this.story.group.visible = false;
+    const s = (w.stage = new Stage(A.stage));
+    w.scene.add(s.group);
+    if (A.arms.length && !b.practice) {
+      const id = pick(A.arms),
+        x = Math.random() < 0.5 ? -4.6 : 4.6;
+      s.dropWeapon(id, x, 1.2, WEAPONS[id].durability);
+    }
+    w.arena(A.look);
+    this.display.post.grade = A.look.grade;
+    w.maxAttackers = 1;
+    w.fierce = 1;
+    w.practice = b.practice ? 'calm' : null;
+    b.fallen = [];
+    b.limit = 0;
+    p.reset(0, 3.4, p.hp, p.gauge);
+    p.model.mirror(true);
+    p.draw();
+    if (b.boss) this.summon(b.boss);
+    else b.team.forEach((f, i) => this.place(f, i, b));
+    w.cat.come();
+    const c = w.cam;
+    c.battle = true;
+    c.boxes = s.boxes;
+    c.ground = null;
+    c.room = null;
+    c.lift = () => 0;
+    c.focus = null;
+    c.snap(0);
+    void this.display.prepare(w.scene, c.cam);
+    this.display.upload(w.scene, c.cam);
+  }
+  private place(f: Fighter, i: number, b: Battle) {
+    const w = this.world,
+      [x, z] = [
+        [0, -2.6],
+        [-2.1, -3.3],
+        [2.1, -3.3],
+        [-3.9, -2.3],
+        [3.9, -2.3],
+      ][i],
+      c = { model: f.model(), name: (f.rare ? RARES[f.rare].name : '') + f.name, who: f.who },
+      m = f.id === 'joker' ? new Joker(w, x, z, c) : new Mob(w, f.id, x, z, i, c),
+      rv = [...RIVALS, ...VILLAINS].find((q) => q.id === f.who),
+      rare = f.rare ? RARES[f.rare] : null;
+    m.lv = b.practice ? 1 : foeLevel(this.life, f.id, f.who);
+    const k = foeScale(m.lv);
+    if (rv) {
+      m.power = rv.power;
+      m.quick = rv.speed;
+      m.poise = rv.poise;
+    } else if (f.id === 'maid') m.poise = 3;
+    m.maxHp = m.hp = Math.round((rv?.hp ?? m.hp) * k.hp * (f.hp ?? 1) * (rare?.hp ?? 1));
+    m.power *= k.power * (rare?.power ?? 1);
+    if (rare) {
+      m.model.glow.set(rare.color).multiplyScalar(0.16);
+      m.shine = rare.color;
+      b.limit = rare.limit;
+    }
+    m.model.mirror(true);
+    m.dir = m.dirToPlayer;
+    m.sync(0);
+    w.foes.push(m);
+  }
+  /** 敵の名前とレベルを見せる */
+  private show(b: Battle) {
+    const f = b.team[0],
+      rare = f.rare ? RARES[f.rare] : null,
+      m = this.world.foes[0],
+      n = b.team.length - 1;
+    b.step = 'show';
+    this.modeT = 0;
+    audio.play(b.arena === 'void' ? 'joker' : 'fight');
+    audio.sfx(rare ? 'perfect' : 'warn');
+    this.input.setEnabled(true);
+    this.ui.versus({
+      name: m.name + (n ? `　ほか${n}人` : ''),
+      lv: m.lv,
+      note: b.practice
+        ? '好きなだけ試せる。時計は止まっている'
+        : (rare?.line ?? pick(m instanceof Mob ? m.def.lines : [JOKER.lines[0]])),
+      rare: !!rare,
+    });
+    this.world.cam.focus = { x: 0, y: 1.25, z: -2.6, dist: 3, height: 0.75, yaw: 0.95 };
+    this.world.cam.cut();
+    const aura = rare ? { kind: 'light' as const, a: rare.color, b: 0xffffff } : ELEMENTS.rulers;
+    if (rare || b.arena === 'void') {
+      // 相手の姿を隠さないよう、足元と背中から光らせる
+      const B = this.world.fx.blaze;
+      B.circle(0, 0, -2.6, 2.4, aura, 1.8, 1.4);
+      B.crack(0, -2.6, 2.6, aura, 2);
+      B.sparks(0, 0.4, -2.6, 46, aura, 9, 1.4);
+      B.pillar(-0.8, -4.6, 0.9, 9, aura, 1.2);
+      B.light(0, -2.6, 6, aura.a, 2.2);
+    }
+  }
+  /** 戦い始める */
+  private engage() {
+    const b = this.battle!;
+    this.ui.versus(null);
+    this.world.cam.focus = null;
+    this.world.cam.yaw = 0;
+    this.begin();
+    this.player.buffer.clear();
+    this.world.fx.ring(this.player.x, this.player.z, 3, 0xffffff, 0.4);
+    if (b.practice) this.tutorial.start();
+  }
+
+  // --- 戦っている間 ---
+  protected updateBattle(real: number) {
+    const b = this.battle!,
+      w = this.world;
+    if (b.limit > 0) {
+      const was = b.limit;
+      b.limit -= real;
+      if (was > 8 && b.limit <= 8) this.ui.toast('逃げ出しそうだ！ 急げ！', 1.6);
+      if (b.limit <= 0)
+        for (const f of w.living)
+          if (f instanceof Mob && f.shine) {
+            this.ui.toast(`${f.name}に逃げられた……`, 1.8);
+            f.escape();
+          }
+    }
+    for (const f of w.living)
+      if (f instanceof Mob && f.shine && Math.random() < real * 14)
+        w.fx.blaze.sparks(f.x, 0.6 + Math.random(), f.z, 1, { kind: 'light', a: f.shine, b: 0xffffff }, 1.5);
+    if (!w.living.length && !b.boss) this.win();
+  }
+
+  protected onFoeDown(f: Foe) {
+    const b = this.battle,
+      w = this.world;
+    if (!b) return;
+    if (f instanceof Mob) {
+      if (f.fled) return;
+      const at = b.team.find((q) => q.who === f.civil?.who && q.id === f.id && f.civil?.who),
+        rare = f.shine ? (b.team[0].rare ?? null) : null;
+      this.ui.popup('早退！', f.x, 2.5, f.z, 'leave');
+      if (!b.practice) {
+        b.fallen.push({ id: f.id, who: at?.who, lv: f.lv, rare });
+        w.loot.drop(f.x, 0, f.z, rare ? 14 : 5, rare ? 8 : 2);
+      }
+      // 本筋の相手が倒れたら、残った用心棒も逃げる
+      if (this.sagaFight && f.civil?.who === b.lead.who) for (const o of w.living) if (o instanceof Mob) o.escape();
+      if (!w.living.length) this.lastBlow(f);
+      return;
+    }
+    if (!(f instanceof Boss)) return;
+    b.fallen.push({ id: 'boss', who: f.id, lv: f.lv });
+    w.stats.bossTimes[f.id] = f.fightTime;
+    store.recordBoss(f.id, f.fightTime);
+    w.fx.slow(0.2, 0.7);
+    w.fx.addShake(0.7);
+    w.fx.impact = 0.15;
+    w.fx.papers(f.x, 2, f.z, 24, 0xffffff, 9);
+    vibrate([60, 40, 120]);
+    this.setMode('reveal');
+    this.hush();
+    this.input.setEnabled(true);
+    this.ui.hud(false);
+    audio.play('');
+    this.ui.reveal(f.id);
+    const h = f.model.height;
+    // 主人公が間に入らないよう、斜め前から写す
+    w.cam.focus = {
+      x: f.x,
+      y: h * 0.55,
+      z: f.z,
+      dist: h * 2.6,
+      height: h * 0.9,
+      yaw: dirTo(f.x, f.z, this.player.x, this.player.z) + 0.95,
+    };
+  }
+  /** とどめ。時間を遅くし、低い横顔の構図で見せる */
+  private lastBlow(f: Foe) {
+    const w = this.world,
+      p = this.player;
+    if (p.special) return;
+    w.fx.slow(0.16, 0.75);
+    w.fx.punch(0.8);
+    w.cam.shot = {
+      x: (f.x + p.x) / 2,
+      y: 1.35,
+      z: (f.z + p.z) / 2,
+      dist: 3.7,
+      height: 0.85,
+      yaw: dirTo(p.x, p.z, f.x, f.z) + Math.PI * 0.55,
+    };
+    w.cam.cut();
+  }
+
+  // --- 勝った ---
+  private win() {
+    const b = this.battle!,
+      l = this.life,
+      p = this.player;
+    this.swept = false;
+    this.setMode('victory');
+    this.hush();
+    this.ui.hud(false);
+    this.world.clearHazards();
+    this.tutorial.stop(false);
+    if (!b.practice) {
+      b.spoils = collect(l, b.fallen, b.crowd && b.fallen.length === b.team.length);
+      const hp = p.maxHp;
+      this.grown();
+      // レベルが上がると全快する
+      if (b.spoils.ups) p.heal(999);
+      else p.heal(p.maxHp - hp);
+    }
+  }
+  protected updateVictory() {
+    const b = this.battle!,
+      w = this.world,
+      p = this.player,
+      t = this.modeT;
+    if (t < 0.9) return;
+    if (!this.swept) {
+      // 倒れた相手は光になって消え、勝った姿だけを映す
+      this.swept = true;
+      for (const f of w.foes) {
+        w.fx.blaze.sparks(f.x, 0.8, f.z, 18, p.element, 4, 1.2);
+        f.gone = true;
+      }
+      w.cam.shot = null;
+      audio.play('result');
+    }
+    const k = Math.min(1, (t - 0.9) / 1.6);
+    w.cam.focus = {
+      x: p.x,
+      y: 1.12,
+      z: p.z,
+      dist: 3.1 - k * 0.25,
+      height: 1.05,
+      yaw: p.dir - 0.55 + k * 0.3,
+      shift: 0.24,
+    };
+    if (t < ENCOUNTER.last || this.ui.menuOpen) return;
+    if (b.practice || !b.fallen.length) {
+      this.leave();
+      return;
+    }
+    audio.sfx(b.spoils!.ups ? 'clear' : 'pickup');
+    this.showSpoils();
+  }
+  /** 戦績の画面。一時停止から戻ったときも出し直す */
+  protected showSpoils() {
+    const b = this.battle!;
+    this.ui.spoils(this.life, b.was, b.spoils!, b.fallen.length, () => this.leave());
+  }
+
+  /** 負けた後、同じ相手ともう一度 */
+  protected rematch() {
+    const b = this.battle;
+    if (!b) return;
+    this.ui.closeSheet();
+    this.boss = null;
+    this.ui.boss(null);
+    this.player.hp = this.player.maxHp;
+    this.player.gauge = b.back.gauge;
+    this.setMode('encounter');
+    this.hush();
+    audio.duck(false);
+    this.shut();
+  }
+  /** 途中で逃げる */
+  protected flee() {
+    if (!this.battle?.flee) return;
+    this.battle.fallen = [];
+    this.leave();
+    this.ui.toast('その場から逃げ出した', 1.8);
+  }
+
+  // --- 元の場所へ ---
+  /** 戦いの場を片づける。元の場所はまだ隠れたまま */
+  private clearArena() {
+    const b = this.battle;
+    if (!b || this.world.stage === b.field) return;
+    this.world.stage.dispose();
+    this.world.stage = b.field;
+  }
+  /** 戦いをやめて、隠していた場所を出す */
+  protected dropBattle() {
+    const b = this.battle,
+      w = this.world;
+    if (!b) return;
+    this.battle = null;
+    this.swing = 0;
+    this.story.struck = null;
+    this.aimed = null;
+    if (w.stage !== b.field) w.stage.dispose();
+    w.stage = b.field;
+    w.clearCombat();
+    w.fx.clear();
+    w.loot.clear();
+    w.stage.group.visible = this.story.group.visible = true;
+    w.arena(null);
+    w.practice = null;
+    w.fierce = 1;
+    w.cam.battle = false;
+    w.cam.shot = w.cam.focus = null;
+    this.player.model.mirror(false);
+    this.player.dropWeapon();
+    this.boss = null;
+    this.ui.boss(null);
+    this.stageLight();
+    this.ui.foes([]);
+    this.ui.versus(null);
+    this.ui.shatter(null);
+  }
+  /** 幕を閉じて元の場所へ戻り、結果を反映する */
+  protected leave() {
+    const b = this.battle!,
+      tk = ++this.token;
+    this.ui.closeSheet();
+    this.setMode('lift');
+    this.hush();
+    this.ui.hud(false);
+    // 最上階の決着は、その場で結びへ進む
+    if (b.boss === 'H' && b.fallen.length) {
+      this.startEnding();
+      return;
+    }
+    this.ui.shatter(true);
+    window.setTimeout(
+      () => {
+        if (tk !== this.token) return;
+        const p = this.player,
+          { hp, gauge } = p;
+        this.dropBattle();
+        p.reset(b.back.x, b.back.z, hp, gauge);
+        p.dir = b.back.dir;
+        this.world.stage.rise(p.x, p.z);
+        this.world.cat.come();
+        this.world.cam.snap(b.back.yaw);
+        this.ui.shatter(false);
+        audio.play(this.def.track);
+        this.begin();
+        this.input.setEnabled(!this.paused);
+        if (b.fallen.length) this.settle(b);
+        else if (!b.practice) this.save();
+      },
+      ENCOUNTER.shut * 1000 + 60,
+    );
+  }
+
+  /** 勝った相手に応じた後始末 */
+  private settle(b: Battle) {
+    const l = this.life,
+      { who, foe } = b.lead,
+      street = this.def.theme === 'akiba' && who !== 'reception' && who !== 'guard';
+    for (const f of b.team) if (f.who) l.absent.push(f.who);
+    if (b.boss) l.absent.push(b.boss);
+    for (const a of this.story.actors) if (l.absent.includes(a.def.id)) a.out = true;
+    this.story.refresh();
+    // 朝に戦いすぎると遅刻する
+    this.clock = Math.max(
+      this.clock,
+      Math.min(this.clockCap + (l.phase === 'commute' ? 50 : 0), this.clock + FIGHT_MIN),
+    );
+    if (this.sagaFight) {
+      this.sagaFight = false;
+      this.sagaWon();
+      return;
+    }
+    if (foe === 'joker') {
+      l.jokers = (l.jokers ?? 0) + 1;
+      this.player.addGauge(100);
+    } else if (foe === 'collector') {
+      l.repelled++;
+      l.dueDay = l.day + DEBT.beatDays;
+      this.ui.report({ label: `取り立てを追い払った！ ${DEBT.beatDays}日は来ない`, pay: 0, rating: 0 });
+    } else if (street) {
+      l.sum.street += b.fallen.length;
+      this.player.addGauge(foe === 'jerk' ? 25 : 10);
+      if (foe === 'jerk') this.ui.report({ label: 'スッキリした！ やる気アップ', pay: 0, rating: 0 });
+      else if (b.crowd) this.ui.toast('集団をどかした！ 道があいた', 1.8);
+    } else {
+      this.atWork(who, foe);
+      return;
+    }
+    this.save();
+  }
+  /** 会社の人を殴った後。仕事や残業の行方が決まる */
+  private atWork(who: string | undefined, foe: SpoilId) {
+    const l = this.life,
+      j = this.job,
+      by = !!who && j?.by === who,
+      to = !!who && j?.to === who;
+    if (l.ask && l.ask === who) {
+      l.ask = null;
+      this.outcome('freed');
+      this.player.addGauge(40);
+      this.ui.toast('残業は消滅した。胸を張って帰ろう', 2.6);
+    } else if ((foe === 'chief' || foe === 'boss') && who !== 'guard')
+      this.outcome(Math.random() < LIFE.punchLuck ? 'lucky' : 'punch');
+    else this.outcome('mate');
+    if (l.phase === 'job' && (by || to)) {
+      if (to) this.outcome('fail');
+      this.closeJob();
+    }
+    if (l.phase !== 'job') this.save();
+  }
+
+  // --- 幹部戦 ---
+  private summon(id: BossId) {
+    const w = this.world,
+      z = id === 'H' ? -3.4 : -3,
+      b: Boss = new { M: MeetingBoss, C: CostCutBoss, G: GutsBoss, H: HankoBoss }[id](w, 0, z);
+    this.boss = b;
+    const lv = foeLevel(this.life, 'boss', id),
+      k = foeScale(lv);
+    b.toughen(lv, k.hp);
+    w.fierce = k.power;
+    w.foes.push(b);
+    b.model.mirror(true);
+    b.sync(1);
+  }
+  private bossIntro(id: BossId) {
+    const w = this.world,
+      b = this.boss!,
+      h = b.model.height;
+    b.model.silhouette(true, id === 'C' ? 0xff60a0 : id === 'G' ? 0xffa040 : 0xff3030);
+    this.setMode('intro');
+    this.input.setEnabled(true);
+    w.setLight(0x000000, 0x000000, 0x000000, new THREE.Color(BOSSES[id].light.bg).multiplyScalar(4).getHex(), 8, 40);
+    w.cam.focus = { x: 0, y: h * 0.62, z: b.z, dist: h * 2.3, height: h * 0.35 };
+    w.cam.cut();
+    audio.play('');
+    audio.sfx('warn');
+    this.ui.bossIntro(id);
+    const tk = ++this.token;
+    window.setTimeout(() => {
+      if (tk === this.token && this.mode === 'intro') {
+        audio.sfx('stamp');
+        vibrate(60);
+      }
+    }, 860);
+  }
+  protected endIntro() {
+    const b = this.boss!;
+    this.token++;
+    b.model.silhouette(false);
+    this.ui.introOff();
+    this.world.arena(ARENAS[this.battle!.arena].look);
+    audio.play(b.def.track);
+    this.engage();
+    this.ui.toast(b.def.hint, 2.4);
+  }
+  protected endReveal() {
+    const b = this.boss!,
+      w = this.world;
+    this.ui.revealOff();
+    w.cam.focus = null;
+    w.fx.papers(b.x, 1.5, b.z, 30, 0xffffff, 8);
+    w.fx.ring(b.x, b.z, 4, 0xffffff, 0.5);
+    audio.sfx('leave');
+    b.gone = true;
+    this.boss = null;
+    this.ui.boss(null);
+    this.win();
+  }
+
+  protected startFinisher() {
+    if (this.mode === 'finisher') return;
+    const b = this.boss!;
+    this.setMode('finisher');
+    this.fin = FINISHER.start;
+    this.finRate = 1;
+    this.hush();
+    this.input.setEnabled(true);
+    this.ui.hud(false);
+    this.ui.toast('', 0.01);
+    this.ui.finisher(this.fin);
+    audio.sfx('stamp');
+    this.world.fx.slow(0.4, 0.3);
+    this.world.cam.focus = { x: (b.x + this.player.x) / 2, y: 2.2, z: b.z, dist: 9.5, height: 4.4 };
+  }
+  protected updateFinisher(real: number) {
+    if (this.modeT < 0.5) return;
+    this.fin -= FINISHER.decayPerSec * this.finRate * real;
+    if (this.fin <= 0) {
+      this.finRate *= FINISHER.easierPerFail;
+      this.fin = FINISHER.start;
+      audio.sfx('heavy');
+      this.world.fx.addShake(0.6);
+      vibrate(80);
+      this.player.hp = Math.max(1, this.player.hp - FINISHER.failDmg);
+      this.ui.toast(TEXT.finisherFail, 1.4);
+      this.modeT = 0;
+    }
+    this.ui.finisher(this.fin);
+  }
+  private pushStamp() {
+    if (this.modeT < 0.5) return;
+    this.fin += FINISHER.perTap;
+    audio.sfx('push');
+    vibrate(10);
+    this.world.fx.addShake(0.12);
+    this.ui.finisher(Math.min(1, this.fin), true);
+    if (this.fin >= 1) {
+      this.ui.finisher(null);
+      const b = this.boss!;
+      audio.sfx('stamp');
+      this.world.fx.burst(b.x, 2.4, b.z + 1, 6);
+      this.world.fx.ring(b.x, b.z, 8, 0xff3020, 0.6);
+      this.ui.cutin('承認！！', '返却いたします', this.face());
+      b.defeat();
+    }
+  }
+
+  private startEnding() {
+    const w = this.world,
+      p = this.player;
+    this.outcome('hanko');
+    this.setMode('ending');
+    this.input.setEnabled(true);
+    audio.play('result');
+    audio.sfx('clear');
+    w.setLight(0xffe8d0, 0xa07060, 0xffe0a0, 0xf0a070, 24, 70);
+    this.ui.toast(TEXT.shiage, 5);
+    const ids: EnemyId[] = ['ghost', 'phone', 'ghostPaper', 'tout', 'ghost', 'phone', 'ghostPaper'];
+    this.crowd = ids.map((id, i) => {
+      const m = enemyModel(id);
+      m.group.position.set(p.x + (i - 3) * 1.5, 0, p.z - 9 - (i % 3) * 1.6);
+      w.scene.add(m.group);
+      return m;
+    });
+    w.cam.focus = { x: p.x, y: 1.6, z: p.z - 1, dist: 8, height: 4 };
+  }
+
+  protected onPlayerDown() {
+    this.world.stats.deaths++;
+    this.setMode('dead');
+    this.input.setEnabled(false);
+    this.world.fx.slow(0.3, 0.8);
+    audio.sfx('leave');
+    audio.duck(true);
+    if (store.data.run) {
+      store.data.run.stats.deaths = this.world.stats.deaths;
+      store.flush();
+    }
+  }
+
+  protected onPress() {
+    audio.unlock();
+    if (this.paused) return;
+    if (this.mode === 'encounter' && this.battle?.step === 'show' && this.modeT > 0.6) this.engage();
+    else if (this.mode === 'intro' && this.modeT > 0.5) this.endIntro();
+    else if (this.mode === 'reveal' && this.modeT > 0.9) this.endReveal();
+    else if (this.mode === 'finisher') this.pushStamp();
+    else if (this.mode === 'focus' && this.modeT > 0.6 && this.focus && !this.focus.done) {
+      const r = this.focus.tap();
+      audio.sfx(r === 'perfect' ? 'perfect' : r === 'good' ? 'push' : 'guard');
+      vibrate(r === 'miss' ? 30 : 12);
+      this.ui.focus(this.focus, null, r);
+    } else if (this.mode === 'ending' && this.modeT > 1.5) this.yearEnd();
+  }
+}

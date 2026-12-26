@@ -6,7 +6,9 @@ import { HEROES, OUTFITS, type HeroId, type OutfitId } from '../config/heroes';
 import type { GearId } from '../config/weapons';
 import type { ShardId } from '../config/arms';
 import { reviveArms, type ArmState } from './arms';
+import { reviveOrbs, starterOrbs, type Orb } from './orbs';
 import { CAT_IDS, type CatId } from '../config/cats';
+import { reviveLevel } from './level';
 import { freshCat, growCat, myCat, reviveCats, type CatState } from './cats';
 import { freshSaga, reviveSaga, type Saga } from '../story/saga';
 import { GACHA } from '../config/gacha';
@@ -66,6 +68,7 @@ export interface Life {
   arms: Partial<Record<GearId, ArmState>>;
   shards: Partial<Record<ShardId, number>>;
   felled: Partial<Record<string, number>>;
+  /** 持っている魔晶石 */ orbs: Orb[];
   /** 迎えた猫、連れて行く猫、最後に食べた日・なでた日・身代わりになった日 */
   cats: Partial<Record<CatId, CatState>>;
   cat: CatId;
@@ -84,6 +87,8 @@ export interface Life {
   debt: number;
   dueDay: number;
   repelled: number;
+  /** 主人公のレベルと、次のレベルまでにためた経験値 */ lv: number;
+  exp: number;
 }
 export const newLife = (
   seed = Math.floor(Math.random() * 1e9),
@@ -92,47 +97,54 @@ export const newLife = (
   outfit: OutfitId = 'vest',
   element: ElementId = elementOf(WEAPONS[weapon].style),
   cat: CatId = CAT_IDS[0],
-): Life => ({
-  day: 1,
-  seed,
-  phase: 'commute',
-  pay: LIFE.startPay,
-  money: LIFE.startMoney,
-  rating: LIFE.startRating,
-  slot: 0,
-  job: null,
-  ask: null,
-  absent: [],
-  log: [],
-  start: { pay: LIFE.startPay, rating: LIFE.startRating, money: LIFE.startMoney },
-  sum: { jobs: 0, great: 0, fail: 0, refuse: 0, punch: 0, mate: 0, street: 0, late: 0, overtime: 0, earned: 0 },
-  skill: { work: 0, talk: 0, power: 0, tough: 0 },
-  trained: false,
-  rest: null,
-  xp: { work: 0, talk: 0, power: 0, tough: 0 },
-  hero,
-  outfit,
-  element,
-  owned: ['fists', weapon],
-  gear: weapon,
-  arms: {},
-  shards: {},
-  felled: {},
-  cats: { [cat]: freshCat(cat) },
-  cat,
-  fed: 0,
-  patted: 0,
-  saved: 0,
-  room: freshRoom(),
-  furniture: freshOwned(),
-  gems: GACHA.gift,
-  pity: 0,
-  saga: freshSaga(),
-  bill: null,
-  debt: 0,
-  dueDay: 0,
-  repelled: 0,
-});
+): Life => {
+  const l: Life = {
+    day: 1,
+    seed,
+    phase: 'commute',
+    pay: LIFE.startPay,
+    money: LIFE.startMoney,
+    rating: LIFE.startRating,
+    slot: 0,
+    job: null,
+    ask: null,
+    absent: [],
+    log: [],
+    start: { pay: LIFE.startPay, rating: LIFE.startRating, money: LIFE.startMoney },
+    sum: { jobs: 0, great: 0, fail: 0, refuse: 0, punch: 0, mate: 0, street: 0, late: 0, overtime: 0, earned: 0 },
+    skill: { work: 0, talk: 0, power: 0, tough: 0 },
+    trained: false,
+    rest: null,
+    xp: { work: 0, talk: 0, power: 0, tough: 0 },
+    hero,
+    outfit,
+    element,
+    owned: ['fists', weapon],
+    gear: weapon,
+    arms: {},
+    shards: {},
+    felled: {},
+    orbs: [],
+    cats: { [cat]: freshCat(cat) },
+    cat,
+    fed: 0,
+    patted: 0,
+    saved: 0,
+    room: freshRoom(),
+    furniture: freshOwned(),
+    gems: GACHA.gift,
+    pity: 0,
+    saga: freshSaga(),
+    bill: null,
+    debt: 0,
+    dueDay: 0,
+    repelled: 0,
+    lv: 1,
+    exp: 0,
+  };
+  starterOrbs(l);
+  return l;
+};
 
 /** 保存した一日を読み込む。古い保存に無い項目は補う */
 export function reviveLife(old: Partial<Life>): Life {
@@ -144,10 +156,13 @@ export function reviveLife(old: Partial<Life>): Life {
   if (!l.owned.includes(l.gear)) l.gear = l.owned.at(-1)!;
   if (!(l.outfit in OUTFITS)) l.outfit = 'vest';
   if (!old.element || !(old.element in ELEMENT)) l.element = elementOf(WEAPONS[l.gear].style);
+  if (!old.orbs) l.orbs = undefined as unknown as Orb[];
   reviveArms(l);
+  reviveOrbs(l);
   reviveCats(l);
   reviveRoom(l);
   reviveSaga(l);
+  reviveLevel(l);
   if (isHoliday(l.day) && l.phase !== 'home') {
     l.phase = 'home';
     l.slot = 0;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HEROES, HERO_IDS } from '../../src/config/heroes';
-import { comboList, STYLES, type StyleId } from '../../src/config/moves';
+import { CHASES, comboList, STYLES, type StyleId } from '../../src/config/moves';
 import { WEAPONS } from '../../src/config/weapons';
 import { CLIP_INFO } from '../../src/render/motion';
 
@@ -13,12 +13,13 @@ describe('武器ごとの技', () => {
       for (const [k, m] of Object.entries(s.moves)) {
         const at = `${id}.${k}`;
         expect(CLIP_INFO[m.clip[0]], at).toBeTruthy();
+        if (m.body) expect(CLIP_INFO[m.body[0]], at).toBeTruthy();
         if (m.legs) expect(CLIP_INFO[m.legs[0]], at).toBeTruthy();
         for (const n of [m.l, m.h]) if (n) expect(s.moves[n], `${at} → ${n}`).toBeTruthy();
         const end = m.hitAt + ((m.hits ?? 1) - 1) * (m.gap ?? 0.1);
         expect(m.cancelAt, `${at} 最後の一撃より前に切れる`).toBeGreaterThanOrEqual(end - 0.02);
         expect(m.total, at).toBeGreaterThanOrEqual(m.cancelAt);
-        expect(m.reach > 0 || !!m.shot, `${at} 当たる手段がない`).toBe(true);
+        expect(m.reach > 0 || !!m.shot || !!m.field, `${at} 当たる手段がない`).toBe(true);
       }
     }
   });
@@ -33,10 +34,18 @@ describe('武器ごとの技', () => {
         };
       Object.values(s.start).forEach(go);
       go(s.skill.move);
+      CHASES.forEach(go);
       expect(
         Object.keys(s.moves).filter((k) => !seen.has(k)),
         id,
       ).toEqual([]);
+    }
+  });
+  it('どの武器にも、だんだん強くなる追撃が3つある', () => {
+    for (const [id, s] of all) {
+      const p = CHASES.map((k) => s.moves[k].dmg * (s.moves[k].hits ?? 1));
+      expect(p[0], id).toBeLessThan(p[1]);
+      expect(p[1], id).toBeLessThan(p[2]);
     }
   });
   it('武器ごとに技名と技表が違う', () => {

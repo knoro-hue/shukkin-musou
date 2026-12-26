@@ -155,6 +155,9 @@ const MAP: Record<string, (t: number) => Play> = {
   dual: (t) => ({ clip: 'combat', t, loop: true, twin: true }),
   gun: loop('gun'),
   chargeCard: windup('throw', 0.24),
+  chargeKick: windup('kickRound', 0.2, 0.6),
+  chargeMind: loop('spell', 1.6),
+  cast: once('shoot', 1.1),
   chargeRush: windup('sdash', 0.25, 0.7),
   reload: once('reload', 1.6),
   parry: (t) => ({ clip: 'block', t: 0.04 + Math.min(t, 0.4) * 0.9, stay: true }),
@@ -166,6 +169,31 @@ const MAP: Record<string, (t: number) => Play> = {
   getUp: once('getUp', 2.1, 0.14, 'air'),
   dizzy: loop('zombieIdle'),
   dodge: (t) => ({ clip: 'roll', t: 0.1 + t * 0.78, stay: true, ground: 'air' }),
+  // 回避：後ろへは宙返り、横へは側転。見切ると、弾をかわすように大きくのけぞる
+  dodgeBack: (t) => ({ clip: 'kickFlip', t: 0.04 + t * 0.56, stay: true, ground: 'air' }),
+  dodgeSide: (t) => ({ clip: 'wheel', t: 0.12 + t * 0.8, stay: true, ground: 'air' }),
+  lean: (t) => {
+    const k = S(up(t * 2.6) * Math.PI * 0.5) * (1 - up((t - 0.84) / 0.16)),
+      w = S(t * 14) * 0.1 * k;
+    return {
+      clip: 'stand',
+      t: 0,
+      stay: true,
+      ground: 'planted',
+      add: {
+        hips: [-1.12 * k, 0, 0],
+        spine: [-0.16 * k, 0, 0],
+        torso: [-0.2 * k, 0, 0],
+        head: [0.3 * k, 0, 0],
+        legL1: [0.35 * k, 0, 0.16 * k],
+        legR1: [0.35 * k, 0, -0.16 * k],
+        legL2: [1.05 * k, 0, 0],
+        legR2: [1.05 * k, 0, 0],
+        armL1: [0.5 * k + w, 0, 1.25 * k],
+        armR1: [0.5 * k - w, 0, -1.25 * k],
+      },
+    };
+  },
   grab: (t) => ({ clip: 'push', t: 0.1 + t * 0.2, stay: true }),
   lift: (t) => ({ clip: 'heavy', t: 0.24 + S(t * 9) * 0.01, stay: true }),
   // 必殺と幹部
@@ -177,21 +205,32 @@ const MAP: Record<string, (t: number) => Play> = {
   inhale: windup('zombieHit', 0.52),
   shout: loop('spell'),
 };
+/** 高さも元の動きのまま使う、宙を舞う動き */
+const FLOWN = new Set(['kickFlip', 'flipSide', 'kickOver', 'wheel', 'kickFly', 'kickSpin', 'twist', 'kickSweep']);
 /** 武器の技。当たる瞬間を HIT にそろえ、その後は after の速さで流す */
 const when = ([, from, hit, after]: MoveDef['clip'], t: number) =>
   t < HIT ? from + (hit - from) * (t / HIT) : hit + (t - HIT) * after;
 const cut =
-  ({ clip, legs, kick, flip, hop }: MoveDef) =>
+  ({ clip, legs, body, kick, flip, hop }: MoveDef) =>
   (t: number): Play => {
     // 撃った瞬間に跳ね上がり、すぐ戻る
     const r = kick && t >= HIT ? kick * Math.exp(-(t - HIT) * 11) : 0;
+    if (body)
+      return {
+        clip: body[0],
+        t: when(body, t),
+        stay: true,
+        flip,
+        ground: 'air',
+        over: { clip: clip[0], t: when(clip, t), bones: ARMS },
+      };
     return {
       clip: clip[0],
       t: when(clip, t),
       stay: true,
       loop: clip[0] === 'chop',
       flip,
-      ground: hop ? 'air' : 'planted',
+      ground: hop || FLOWN.has(clip[0]) ? 'air' : 'planted',
       legs: legs && { clip: legs[0], t: when(legs, t) },
       add: r ? { spine: [-0.16 * r, 0, 0], torso: [-0.2 * r, 0, 0], head: [0.2 * r, 0, 0] } : undefined,
     };
@@ -286,6 +325,37 @@ const at = (clip: string, ph: number) => ((((ph + CLIPS[clip].ph!) % 1) + 1) % 1
     const k = up((x - lo) / (hi - lo));
     return k * k * (3 - 2 * k);
   };
+/**
+ * 速さ（脚の長さ/秒）ごとの、1秒に何周ぶん足を運ぶか。人は速く走るほど、歩幅だけでなく足の回転も上げる。
+ * 元の動きの歩幅のままだと、走りが1秒に2歩しかなく、進む距離に足が追いつかないように見える
+ */
+const CADENCE: [number, number][] = [
+  [1.18, 0.75],
+  [2.2, 1.12],
+  [3.5, 1.4],
+  [6.5, 1.62],
+  [9, 1.82],
+  [13, 2.05],
+];
+const cadence = (v: number) => {
+  const i = CADENCE.findIndex(([q]) => v < q),
+    [a0, b0] = CADENCE[i < 0 ? CADENCE.length - 2 : Math.max(0, i - 1)],
+    [a1, b1] = CADENCE[i < 0 ? CADENCE.length - 1 : Math.max(1, i)];
+  return b0 + (b1 - b0) * up((v - a0) / (a1 - a0));
+};
+const THIGH = [id('legL1'), id('legR1')],
+  MID: THREE.Quaternion[] = [];
+/** 走りの、太ももの平均の向き */
+const middle = () => {
+  if (!MID.length) {
+    const s = sample();
+    for (let i = 0; i < 24; i++) {
+      read('run', (i / 24) * CLIPS.run.dur, true, s);
+      THIGH.forEach((b, k) => (MID[k] ? MID[k].slerp(s.q[b], 1 / (i + 1)) : MID.push(s.q[b].clone())));
+    }
+  }
+  return MID;
+};
 const pace = (clip: string) => CLIPS[clip].go! / CLIPS[clip].dur;
 /** 速さ（脚の長さ/秒）に合わせて歩き・走りを混ぜる。返り値は1周で進む距離（脚の長さ=1） */
 export function gait(name: string, ph: number, v: number, t: number, out: Sample): number {
@@ -302,6 +372,13 @@ export function gait(name: string, ph: number, v: number, t: number, out: Sample
   if (s > 0) {
     mix(out, read('sprint', at('sprint', ph), true, S2), s);
     go += (CLIPS.sprint.go! - go) * s;
+  }
+  if (r > 0) {
+    // 足の回転を上げたぶん歩幅を縮め、床についた足が後ろへ流れる速さを、進む速さに近づける
+    const want = Math.min(go, v / cadence(v)),
+      k = (1 - want / go) * 0.6;
+    middle().forEach((q, i) => out.q[THIGH[i]].slerp(q, k));
+    go = want;
   }
   if (name === 'phone') read('torch', t, true, out, ARM_L);
   if (name === 'leave') read('railCall', t * 1.4, true, out, ARM_R);

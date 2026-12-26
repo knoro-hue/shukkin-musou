@@ -10,9 +10,10 @@ import {
   type MoveDef,
   type Style,
   type StyleId,
+  CHASES,
 } from '../config/moves';
 import { TEXT } from '../config/dialogue';
-import { FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
+import { DASH, DODGE, FEEL, JUST, PLAYER, VENDING_HEAL } from '../config/tuning';
 import { WEAPONS, type GearId, type WeaponId } from '../config/weapons';
 import { audio, vibrate } from '../audio/audio';
 import { inShape } from '../combat/shapes';
@@ -27,8 +28,14 @@ import { PLAIN, type Arm } from '../life/arms';
 import { ELEMENT, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
 import { Trail } from '../render/trail';
-import { canopyGeometry, heroModel, weaponGeometry } from '../render/models';
-import { outlineMaterial, toonMaterial } from '../render/materials';
+import { weaponGeometry } from '../render/arsenal';
+import { Held } from '../render/held';
+import { heroModel } from '../render/models';
+import { toonMaterial } from '../render/materials';
+import { CASTING } from '../config/orbs';
+import type { Spell } from '../life/orbs';
+import { Sight } from './sight';
+import { Magic } from './magic';
 import type { Pickup, Vending } from '../stage/stage';
 
 /** 相手に当てる一撃 */
@@ -47,17 +54,18 @@ export interface Blow {
 import { HIT } from '../render/motion';
 /** 刃先までの長さ */
 const TIP: Partial<Record<WeaponId, number>> = {
-  umbrella: 1.08,
-  rulers: 0.82,
-  harisen: 1.05,
-  hammer: 1.15,
+  umbrella: 1.4,
+  rulers: 0.84,
+  harisen: 1.3,
+  hammer: 1.14,
   cards: 0.4,
   chair: 0.95,
   monitor: 0.8,
   keyboard: 0.7,
   cone: 0.85,
 };
-type State = 'free' | 'attack' | 'charge' | 'guard' | 'reload' | 'dodge' | 'hurt' | 'throw' | 'special' | 'down';
+type State =
+  'free' | 'attack' | 'charge' | 'guard' | 'reload' | 'dodge' | 'hurt' | 'throw' | 'special' | 'cast' | 'down';
 export type Context =
   | { kind: 'grab'; foe: Foe }
   | { kind: 'pickup'; item: Pickup }
@@ -88,14 +96,7 @@ export class Player {
   readonly trails = [new Trail(), new Trail()];
   readonly buffer = new ActionBuffer();
   stick = { x: 0, y: 0, mag: 0 };
-  weapon: {
-    id: WeaponId;
-    left: number;
-    mesh: THREE.Group;
-    off: THREE.Group | null;
-    open: THREE.Group | null;
-    own: boolean;
-  } | null = null;
+  weapon: { id: WeaponId; left: number; held: Held; own: boolean } | null = null;
   state: State = 'free';
   t = 0;
   private vx = 0;
@@ -110,18 +111,30 @@ export class Player {
   private hitN = 0;
   private heavyK = 1;
   private comboT = 0;
+  /** 追撃：技を出してからの時間、押し時の中心、続いた回数、早押ししたか、手応えがあったか、続きの技 */
+  private justT = 9;
+  private justAt = 0;
+  private justN = 0;
+  private hasty = false;
+  private struck = false;
+  private resume: { l?: string; h?: string } = {};
+  private leanT = 0;
+  private step: 'dodge' | 'dodgeBack' | 'dodgeSide' = 'dodge';
   private chargeT = 0;
   private charging = false;
   private tapped = false;
   private countered = false;
-  /** 技の残り時間、弾、納期モード、戦わずにいる時間 */
+  /** 技の残り時間、弾、加速 */
   private cds: Partial<Record<StyleId, number>> = {};
   ammo = STYLES.stapler.mag!.size;
   hasteT = 0;
-  restT = 9;
   private grip = 0;
   private dodgeCd = 0;
   private sinceDodge = 9;
+  /** ダッシュ：深く倒している時間、進み具合（0〜1） */
+  private runT = 0;
+  rush = 0;
+  private stepT = 0;
   perfectT = 0;
   private perfectAge = 9;
   rootT = 0;
@@ -131,6 +144,8 @@ export class Player {
   guide: { x: number; z: number } | null = null;
   private rings: THREE.Mesh[] = [];
   private targetRing: THREE.Mesh;
+  /** 離れて戦う武器の照準 */ readonly sight: Sight;
+  /** 魔晶石の魔法 */ readonly magic: Magic;
 
   constructor(private w: World) {
     w.scene.add(this.model.group, ...this.trails.map((q) => q.mesh));
@@ -155,10 +170,12 @@ export class Player {
     this.targetRing.position.y = 0.05;
     this.targetRing.visible = false;
     w.scene.add(this.targetRing);
+    this.sight = new Sight(this, w);
+    this.magic = new Magic(this, w);
   }
 
   get styleId(): StyleId {
-    return this.weapon ? WEAPONS[this.weapon.id].style : 'fists';
+    return WEAPONS[this.weapon?.id ?? this.own].style;
   }
   get style(): Style {
     return STYLES[this.styleId];
@@ -186,6 +203,10 @@ export class Player {
   private get flowing() {
     return this.w.combo >= GIFT.flow.combo && this.gift('flow');
   }
+  /** 離れて戦う武器か */
+  get ranged() {
+    return this.style.range > 6;
+  }
   /** 技ボタンの残り時間（0〜1） */
   get skillWait() {
     return clamp((this.cds[this.styleId] ?? 0) / this.style.skill.cd, 0, 1);
@@ -199,7 +220,8 @@ export class Player {
   private linked(k: 'l' | 'h'): string | undefined {
     if (this.state !== 'attack' && this.comboT <= 0) return undefined;
     const M = this.style.moves,
-      to = M[this.moveId]?.[k],
+      // 追撃の後は、飛ばした技の続きへ戻る
+      to = this.justN ? this.resume[k] : M[this.moveId]?.[k],
       need = to && M[to]?.need;
     return need && !this.has(need) ? undefined : to;
   }
@@ -209,12 +231,14 @@ export class Player {
   /** 主人公と服装を替える */
   become(id: HeroId, outfit: OutfitId) {
     if (this.hero === id && this.outfit === outfit) return;
-    const w = this.weapon;
+    const w = this.weapon,
+      glass = this.model.mirrored;
     this.dropWeapon();
     this.model.dispose();
     this.hero = id;
     this.outfit = outfit;
     this.model = heroModel(id, outfit);
+    this.model.mirror(glass);
     this.w.scene.add(this.model.group);
     if (w) this.give(w.id, w.left, w.own);
     this.sync(0);
@@ -248,7 +272,8 @@ export class Player {
     this.ammo = STYLES.stapler.mag!.size;
     this.hasteT = 0;
     this.cheerT = 0;
-    this.restT = 9;
+    this.magic.reset();
+    this.sight.clear();
     this.comboT = 0;
     this.buffer.clear();
     this.special?.end();
@@ -273,7 +298,45 @@ export class Player {
     if (cancel && this.state === 'charge') this.enter('free');
   }
   act(a: Action) {
+    if (a.type === 'light' && this.chase()) return;
     this.buffer.push(a);
+  }
+  /** 追撃の輪。left は押し時までの秒数、on は今押せば決まる */
+  get just(): { left: number; on: boolean; x: number; z: number; n: number } | null {
+    const f = this.target;
+    if (!f?.alive || !this.struck || this.hasty || this.justN >= CHASES.length) return null;
+    if (this.state !== 'attack' && this.state !== 'free') return null;
+    const left = this.justAt - this.justT;
+    return left < -JUST.wide ? null : { left, on: left <= JUST.wide, x: f.x, z: f.z, n: this.justN };
+  }
+  /** 押し時なら、追撃を割り込ませる。早すぎたら、その技では狙えなくなる。強は派生に使うので、追撃にしない */
+  private chase() {
+    const j = this.just;
+    if (!j?.on) {
+      this.hasty = true;
+      return false;
+    }
+    // 追撃は、次の弱の技の代わりに入る。その先は技表どおりにつながる
+    const M = this.style.moves,
+      ok = (id?: string) => (id && (!M[id].need || this.has(M[id].need)) ? id : undefined),
+      next = M[this.linked('l') ?? ''];
+    this.resume = { l: ok(next?.l), h: ok(next?.h) };
+    const n = this.justN;
+    this.buffer.clear();
+    this.start(CHASES[n], 'l', 1 + n * JUST.grow, false);
+    this.justN = n + 1;
+    const w = this.w,
+      last = this.justN === CHASES.length;
+    w.events.popup(`${TEXT.just} ${this.justN}`, this.x, 2.7, this.z, 'perfect');
+    w.fx.slow(JUST.slow, last ? JUST.sec * 2 : JUST.sec);
+    w.fx.ring(this.x, this.z, 2.2 + n * 0.7, this.element.b, 0.4);
+    w.fx.punch(0.35 + n * 0.15);
+    w.cam.swing(last ? 1.5 : 0.55, last ? 1.1 : 0.6);
+    this.addGauge(JUST.gauge);
+    audio.sfx('perfect');
+    vibrate(20);
+    w.events.tutorial('just');
+    return true;
   }
 
   // --- 被弾 ---
@@ -363,6 +426,28 @@ export class Player {
     audio.sfx('perfect');
     vibrate(20);
     this.addGauge(6);
+    // 弾をかわすようにのけぞり、時間が遅くなる間にカメラが回り込む
+    const f = this.findTarget(DODGE.eye);
+    if (this.state !== 'dodge' || !f) return;
+    this.dir = dirTo(this.x, this.z, f.x, f.z);
+    this.leanT = PLAYER.dodgeTime - this.t;
+    this.invuln = Math.max(this.invuln, DODGE.safe);
+    this.w.cam.swing(1.35, DODGE.swing);
+    for (let i = 0; i < 5; i++) {
+      const o = (i - 2) * 0.24,
+        s = Math.sin(this.dir),
+        c = Math.cos(this.dir);
+      this.w.fx.blaze.puff(
+        this.x + s * 2.4 + c * o,
+        1.15 + rand(0, 0.5),
+        this.z + c * 2.4 - s * o,
+        [-s * 16, 0, -c * 16],
+        0.34,
+        0.08,
+        i % 2 ? this.element.a : this.element.b,
+        5,
+      );
+    }
   }
   addGauge(v: number) {
     if (this.w.practice) return;
@@ -373,14 +458,19 @@ export class Player {
   }
 
   // --- 自動の狙い ---
-  private nearestPart(f: Foe) {
+  nearestPart(f: Foe) {
     return f
       .hurtPoints()
       .reduce((a, b) =>
         Math.hypot(b.x - this.x, b.z - this.z) - b.r < Math.hypot(a.x - this.x, a.z - this.z) - a.r ? b : a,
       );
   }
-  private findTarget(range: number): Foe | null {
+  findTarget(range: number): Foe | null {
+    const lock = this.sight.lock;
+    if (lock && this.ranged) {
+      const p = this.nearestPart(lock);
+      if (Math.hypot(p.x - this.x, p.z - this.z) - p.r <= range) return lock;
+    }
     let best: Foe | null = null,
       bs = Infinity;
     const want = this.stick.mag > 0 ? Math.atan2(this.stick.x, this.stick.y) : this.dir;
@@ -410,9 +500,7 @@ export class Player {
       this.lvz = Math.cos(this.dir) * go;
     } else {
       if (this.stick.mag > 0) this.dir = Math.atan2(this.stick.x, this.stick.y);
-      const q = this.w.events.bystander(this.x, this.z, this.dir);
-      if (q) this.dir = dirTo(this.x, this.z, q.x, q.z);
-      const v = step < 0 ? step / over : step === 0 ? 0 : Math.min(step / over, step > 3 ? step / over : q ? 4.5 : 3);
+      const v = step < 0 ? step / over : step === 0 ? 0 : Math.min(step / over, step > 3 ? step / over : 3);
       this.lvx = Math.sin(this.dir) * v;
       this.lvz = Math.cos(this.dir) * v;
     }
@@ -452,13 +540,15 @@ export class Player {
       if (m && !(cut && link)) return;
       if (!m && !ready) return;
       this.buffer.take();
-      this.ready();
+      this.draw();
       if (link && this.style.moves[link]) {
         this.start(link, k, 1, false);
         return;
       }
       if (k === 'l') {
-        this.start(this.sinceDodge < 0.4 ? this.style.start.d : this.style.start.l, this.sinceDodge < 0.4 ? 'd' : 'l');
+        // 回避の直後と、ダッシュ中は踏み込む攻撃になる
+        const d = this.sinceDodge < 0.4 || this.rush > 0.6;
+        this.start(d ? this.style.start.d : this.style.start.l, d ? 'd' : 'l');
         return;
       }
       this.enter('charge');
@@ -469,12 +559,8 @@ export class Player {
     this.buffer.take();
     if (a.type === 'skill') this.startSkill();
     else if (a.type === 'special') this.startSpecial();
+    else if (a.type === 'magic') this.startMagic();
     else this.interact();
-  }
-  /** 戦う前に鞄の武器を出す */
-  private ready() {
-    this.restT = 0;
-    this.draw();
   }
   /** 足止め中の連打 */
   private struggle() {
@@ -487,13 +573,16 @@ export class Player {
   private start(id: string, k: Key, power = 1, first = true) {
     const M = this.style.moves,
       m = M[id];
-    this.restT = 0;
     if (m.ammo && this.ammo <= 0) {
       this.reload();
       return;
     }
     this.moveId = id;
     this.enter('attack');
+    this.justT = 0;
+    this.justAt = Math.max(m.cancelAt, m.hitAt + ((m.hits ?? 1) - 1) * (m.gap ?? 0.1)) + JUST.after;
+    this.justN = 0;
+    this.hasty = this.struck = false;
     this.hitN = 0;
     this.heavyK = power;
     this.comboT = 0;
@@ -514,7 +603,7 @@ export class Player {
     audio.sfx('reload');
   }
   private startSkill() {
-    this.ready();
+    this.draw();
     const id = this.styleId,
       k = this.style.skill;
     if ((this.cds[id] ?? 0) > 0) return;
@@ -540,12 +629,39 @@ export class Player {
     this.w.fx.ring(this.x, this.z, 2.6, k.kind === 'haste' ? 0xff9a40 : 0xffffff, 0.5);
     this.w.events.popup(k.name, this.x, 2.6, this.z, 'word');
   }
+  /** 次に使える魔法を放つ */
+  private startMagic() {
+    const sp = this.magic.next;
+    if (!sp || (this.magic.waits.get(sp.uid) ?? 0) > 0) return;
+    this.draw();
+    this.comboT = 0;
+    this.target = this.findTarget(CASTING.range);
+    if (this.target) this.dir = dirTo(this.x, this.z, this.target.x, this.target.z);
+    this.casting = sp;
+    this.hitDone = false;
+    this.enter('cast');
+    this.magic.spend(sp);
+    this.w.events.move(sp.name, 'm', true);
+    audio.sfx('charge');
+  }
+  private casting: Spell | null = null;
   private startDodge(dx: number, dy: number) {
     const a = dx || dy ? Math.atan2(dx, dy) : this.dir + Math.PI,
       v = PLAYER.dodgeDist / PLAYER.dodgeTime;
     this.enter('dodge');
+    this.step = 'dodge';
+    this.leanT = 0;
     this.dodgeCd = PLAYER.dodgeTime + PLAYER.dodgeCooldown;
     this.dir = a;
+    const f = this.w.living.length ? this.findTarget(DODGE.eye) : null;
+    if (f) {
+      // 相手から見た向きで、宙返り・側転・前転を使い分ける
+      const off = angDiff(a, dirTo(this.x, this.z, f.x, f.z));
+      if (off > DODGE.back) {
+        this.step = 'dodgeBack';
+        this.dir = a + Math.PI;
+      } else if (off > DODGE.side) this.step = 'dodgeSide';
+    }
     this.lvx = Math.sin(a) * v;
     this.lvz = Math.cos(a) * v;
     this.comboT = 0;
@@ -553,7 +669,6 @@ export class Player {
     this.w.fx.debris(this.x, this.z, 0.2, 3, 0xe0d8d0);
     this.sinceDodge = 0;
     this.opened = false;
-    this.restT = 0;
     if (
       this.w.threats.some(
         (t) =>
@@ -569,7 +684,7 @@ export class Player {
 
   private startSpecial() {
     if (this.gauge < PLAYER.gaugeMax || !this.w.living.length || this.w.practice) return;
-    this.ready();
+    this.draw();
     const arte = this.arteReady;
     this.gauge -= PLAYER.gaugeMax * (arte ? 2 : 1);
     this.target = this.findTarget(99) ?? this.w.living[0];
@@ -643,55 +758,25 @@ export class Player {
       audio.sfx('paper');
     }
   }
-  /** 鞄の武器を構える・しまう */
+  /** 鞄の武器を構える */
   draw() {
-    this.restT = 0;
-    if (!this.weapon && this.own !== 'fists') {
-      this.give(this.own, 0, true);
-      audio.sfx('pickup');
-    }
-  }
-  stow() {
-    if (this.weapon?.own && this.restT > PLAYER.stowAfter && this.state === 'free') this.dropWeapon();
+    if (this.weapon) return;
+    this.give(this.own, 0, true);
+    audio.sfx('pickup');
   }
   give(id: WeaponId, left: number, own = false) {
     this.dropWeapon();
-    const kind = own ? this.mine.kind : 0,
-      g = weaponGeometry(id, kind, own ? this.mine.tier : 0),
-      hang = (bone: string) => {
-        const m = new THREE.Group();
-        m.add(new THREE.Mesh(g, toonMaterial()), new THREE.Mesh(g, outlineMaterial(0.012)));
-        this.model.bone[bone].add(m);
-        return m;
-      };
-    const mesh = hang('handR'),
-      off = id === 'rulers' ? hang('handL') : null;
-    let open: THREE.Group | null = null;
-    if (id === 'umbrella') {
-      const c = canopyGeometry(kind);
-      open = new THREE.Group();
-      open.add(new THREE.Mesh(c, toonMaterial(THREE.DoubleSide)), new THREE.Mesh(c, outlineMaterial(0.012)));
-      open.visible = false;
-      mesh.add(open);
-    }
-    this.weapon = { id, left, mesh, off, open, own };
+    const held = new Held(this.model, id, own ? this.mine.kind : 0, own ? this.mine.tier : 0);
+    this.weapon = { id, left, held, own };
     this.grip = 0;
-    this.hold();
+    this.hold(0);
   }
-  /** 握り方。突きでは腕の延長へ、ふだんは親指の側へ向ける */
-  private hold() {
-    const w = this.weapon;
-    if (!w) return;
-    const flat = w.id === 'keyboard',
-      tilt = w.id === 'stapler' ? Math.PI + 0.23 : flat ? 0 : lerp(Math.PI / 2 + 0.12, Math.PI - 0.06, this.grip);
-    for (const m of [w.mesh, w.off])
-      if (m) {
-        m.position.set(0.01, flat ? -0.4 : -0.075, w.id === 'stapler' ? 0.03 : 0.02);
-        m.rotation.set(tilt, 0, flat ? Math.PI / 2 : 0);
-      }
-    if (w.open)
-      w.open.visible =
-        this.state === 'guard' || (this.countered && this.state === 'attack' && this.moveId === this.style.skill.move);
+  private hold(dt: number) {
+    this.weapon?.held.pose(
+      this.grip,
+      this.state === 'guard' || (this.countered && this.state === 'attack' && this.moveId === this.style.skill.move),
+      dt,
+    );
   }
   /** 武器の軌跡。近接の技を振っている間だけ出す */
   private streak(dt: number) {
@@ -703,23 +788,20 @@ export class Player {
         this.t > m.hitAt * 0.35 &&
         this.t < m.hitAt + ((m.hits ?? 1) - 1) * (m.gap ?? 0.1) + 0.12,
       id = this.weapon?.id ?? 'fists',
-      L = TIP[id] ?? 0.8,
+      clip = m?.clip[0] ?? '',
+      foot = !m?.body && /kick/i.test(clip),
+      hand = id === 'fists' || foot,
+      L = hand ? 0.12 : (TIP[id] ?? 0.8),
+      low = hand ? -0.18 : L * 0.3,
       c = m?.breaks ? this.element.a : this.element.b;
     if (on) this.model.group.updateMatrixWorld(true);
-    const one =
-      this.weapon?.mesh ??
-      this.model.bone[/^(jab)$/.test(m?.clip[0] ?? '') ? 'handL' : m?.clip[0] === 'kick' ? 'footR' : 'handR'];
-    this.trails[0].update(dt, on ? one : null, id === 'fists' ? -0.16 : L * 0.3, id === 'fists' ? 0.1 : L, c);
-    this.trails[1].update(dt, on ? (this.weapon?.off ?? null) : null, L * 0.3, L, c);
-  }
-  private scrap(g: THREE.Object3D) {
-    g.removeFromParent();
-    g.traverse((c) => {
-      const m = c as THREE.Mesh;
-      if (!m.isMesh) return;
-      m.geometry.dispose();
-      (m.material as THREE.Material).dispose();
-    });
+    const P = this.weapon?.held.parts,
+      // 左右を入れ替えて使う動きでは、反対の手足を追う
+      left = ['jab', 'kickSide', 'kickFly'].includes(clip) !== !!m?.flip,
+      B = this.model.bone,
+      one = foot ? B[left ? 'footL' : 'footR'] : hand || !P?.length ? B[left ? 'handL' : 'handR'] : P[0];
+    this.trails[0].update(dt, on ? one : null, low, L, c);
+    this.trails[1].update(dt, on && id === 'rulers' && !foot ? (P?.[1] ?? null) : null, low, L, c);
   }
   dropWeapon() {
     const w = this.weapon;
@@ -729,8 +811,7 @@ export class Player {
     this.comboT = 0;
     if (this.state === 'attack' || this.state === 'charge' || this.state === 'guard' || this.state === 'reload')
       this.enter('free');
-    this.scrap(w.mesh);
-    if (w.off) this.scrap(w.off);
+    w.held.dispose();
   }
   /** 拾った物は使うほど傷み、壊れると弁償になる */
   private wearWeapon() {
@@ -830,16 +911,17 @@ export class Player {
     }
   }
   private ghostT = 0;
-  /** 回避・突進・納期モードの間は残像を引く */
+  /** 回避・突進・加速の間は残像を引く */
   private afterimage(dt: number) {
-    if (dt <= 0 || (this.ghostT -= dt) > 0) return;
+    // のけぞる間は姿そのものを見せる
+    if (dt <= 0 || this.leanT > 0 || (this.ghostT -= dt) > 0) return;
     const rush =
       this.state === 'dodge' ||
       (this.state === 'attack' && this.lungeT > 0 && !!this.move?.breaks) ||
       (this.hasteT > 0 && this.vx * this.vx + this.vz * this.vz > 4) ||
       (this.hasteT > 0 && this.state === 'attack');
     if (!rush) return;
-    this.ghostT = 0.055;
+    this.ghostT = this.state === 'attack' && this.move.hop ? 0.09 : 0.055;
     this.w.fx.blaze.ghost(this.model, this.element, 0.26);
   }
 
@@ -856,7 +938,7 @@ export class Player {
         this.ammo = Math.max(0, this.ammo - load);
       }
       if (this.target?.alive && m.half < Math.PI && !m.spin) {
-        const p = this.nearestPart(this.target);
+        const p = this.sight.lead(this.target, m.shot.speed);
         this.dir = dirTo(this.x, this.z, p.x, p.z);
       }
       let thing: THREE.Object3D | undefined;
@@ -875,15 +957,18 @@ export class Player {
         m.dmg * mul * (twin ? GIFT.split : 1),
         thing,
         1 + arm.reach,
+        this.sight.on ? this.target : null,
       );
       audio.sfx(
-        m.shot.kind === 'staple' || m.shot.kind === 'nail'
+        m.shot.kind === 'bullet' || m.shot.kind === 'slug'
           ? 'shoot'
           : m.shot.kind === 'gust'
             ? 'dodge'
             : m.shot.kind === 'thing'
               ? 'throw'
-              : 'paper',
+              : m.shot.kind === 'rock'
+                ? 'heavy'
+                : 'paper',
       );
       if (this.style.mag) {
         this.w.fx.spark(
@@ -901,12 +986,12 @@ export class Player {
         return;
       }
     }
+    if (m.field) this.press(m, mul);
     if (last) this.finale(m, mul);
     if (m.reach <= 0) return;
     const reach = m.reach + (wp?.reachAdd ?? 0) + arm.reach;
     this.arc(m, reach);
     let any = false;
-    this.w.events.provoke(this.x, this.z, this.dir, reach);
     for (const f of this.w.living) {
       if (!f.solid) continue;
       const p = f.hurtPoints().find((q) => {
@@ -946,6 +1031,42 @@ export class Player {
       audio.sfx('heavy');
     }
     if (any && last) this.wearWeapon();
+  }
+  /** 離れた相手の足元で起こす念動 */
+  private press(m: MoveDef, mul: number) {
+    const F = m.field!,
+      B = this.w.fx.blaze,
+      f = this.target?.alive ? this.target : null,
+      r = F.r + this.arm.reach,
+      x = f ? f.x : this.x + Math.sin(this.dir) * 5,
+      z = f ? f.z : this.z + Math.cos(this.dir) * 5;
+    B.circle(x, 0, z, r, this.element, 0.7, F.pull ? -3 : 1);
+    if (F.pull) {
+      B.twister(x, z, r * 0.8, 3, this.element, 0.5);
+      B.dome(x, 0.2, z, r, this.element, 0.3);
+    } else B.slam(x, z, r, this.element);
+    B.flare(x, 1.2, z, r * 1.2, this.element, 0.25);
+    this.w.fx.punch(0.4);
+    this.w.fx.addShake(0.2);
+    audio.sfx('heavy');
+    for (const o of this.w.living) {
+      const d = Math.hypot(o.x - x, o.z - z);
+      if (!o.solid || d > r + o.radius) continue;
+      // 引き寄せは、中心の反対側から押す。近い相手ほど弱く、行き過ぎない
+      const k = d > 0.3 ? 1 : 0;
+      this.land(o, o, {
+        dmg: m.dmg * mul,
+        sx: F.pull && k ? o.x + (o.x - x) / d : x,
+        sz: F.pull && k ? o.z + (o.z - z) / d : z,
+        knock: F.pull ? Math.min(m.knock * 2, d * 4) : m.knock,
+        stagger: m.stagger,
+        heavy: true,
+        down: !!m.down && !F.pull,
+        breaks: !!m.breaks,
+        word: o === f || !f ? m.word : undefined,
+      });
+    }
+    this.w.hitProps(x, z, r * 0.8, m.dmg * mul);
   }
   private waveT = 0;
   /** 派生能力のうち、技の締めに出るもの */
@@ -1029,8 +1150,8 @@ export class Player {
         this.infuse({ ...o, dmg: total, knock: o.knock * arm.knock, stagger: o.stagger * arm.stagger }),
       );
     if (r === 'none') return false;
+    this.struck = true;
     if (r === 'hit') f.model.flash(this.element.b, o.heavy ? 0.2 : 0.11);
-    this.restT = 0;
     const ix = lerp(o.sx, p.x, 0.75),
       iz = lerp(o.sz, p.z, 0.75);
     if (r === 'guard') {
@@ -1160,6 +1281,33 @@ export class Player {
       }
   }
 
+  private stopRush(dt: number) {
+    this.runT = 0;
+    this.rush = Math.max(0, this.rush - dt * 6);
+  }
+  /** 深く倒して走り続けると、ダッシュになる */
+  private dash(mag: number, off: number, dt: number) {
+    if (mag < (this.rush > 0 ? DASH.keep : DASH.start) || off > DASH.turn) {
+      this.stopRush(dt);
+      return;
+    }
+    this.runT += dt;
+    if (this.runT < DASH.after) return;
+    if (!this.rush) {
+      audio.sfx('dodge');
+      this.w.fx.ring(this.x, this.z, 1.1, 0xd8ecf8, 0.3);
+      this.stepT = 0;
+    }
+    this.rush = Math.min(1, this.rush + dt * DASH.rise);
+    this.stepT -= dt;
+    if (this.stepT <= 0) {
+      // 蹴った足元に、土ぼこりを残す
+      this.stepT = 0.14;
+      const b = this.dir + Math.PI;
+      this.w.fx.dust(this.x + Math.sin(b) * 0.5, this.z + Math.cos(b) * 0.5, b);
+    }
+  }
+
   /** 進行中の必殺技 */ special: Special | null = null;
   private lastSpecial: Partial<Record<StyleId, number>> = {};
   /** 場面が切り替わるときは、演出を残さずやめる */
@@ -1182,9 +1330,12 @@ export class Player {
         ? (this.hasteT > 0 ? HASTE : 1) * this.arm.speed * (this.flowing ? GIFT.flow.speed : 1)
         : 1;
     this.t += dt * fast;
-    this.buffer.tick(dt);
+    this.justT += dt * fast;
+    this.leanT = Math.max(0, this.leanT - dt);
+    // 宙を舞う長い技の間に押した操作は、着地まで覚えておく
+    const m0 = this.state === 'attack' ? this.move : null;
+    if (!(m0 && (m0.body || this.justN) && this.t < m0.cancelAt)) this.buffer.tick(dt);
     this.sinceDodge += dt;
-    this.restT += this.w.living.length ? -this.restT : dt;
     this.hasteT = Math.max(0, this.hasteT - dt);
     this.cheerT = Math.max(0, this.cheerT - dt);
     for (const k in this.cds) this.cds[k as StyleId] = Math.max(0, this.cds[k as StyleId]! - dt);
@@ -1196,8 +1347,11 @@ export class Player {
     this.comboT = Math.max(0, this.comboT - dt);
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.updateThrown();
+    this.sight.update(dt);
+    this.magic.update(dt);
     this.tryAction();
 
+    if (this.state !== 'free' || !this.stick.mag) this.stopRush(dt);
     let wx = 0,
       wz = 0;
     switch (this.state) {
@@ -1213,21 +1367,15 @@ export class Player {
             const g = dirTo(this.x, this.z, this.guide.x, this.guide.z);
             if (angDiff(a, g) < PLAYER.assistAngle) a = turnTo(a, g, angDiff(a, g) * PLAYER.assistStrength);
           }
-          wx = Math.sin(a) * PLAYER.speed * this.speed * m.mag;
-          wz = Math.cos(a) * PLAYER.speed * this.speed * m.mag;
+          this.dash(m.mag, angDiff(a, this.dir), dt);
+          const v = PLAYER.speed * this.speed * lerp(m.mag, DASH.mul, this.rush);
+          wx = Math.sin(a) * v;
+          wz = Math.cos(a) * v;
           this.dir = turnTo(this.dir, a, 14 * dt);
           this.model.pose('run', 0, 16);
         } else {
-          this.model.pose(
-            this.w.living.length || this.restT < PLAYER.stowAfter ? this.style.stance : 'stand',
-            this.w.time,
-            12,
-          );
-          if (
-            this.style.mag &&
-            (this.ammo <= 0 || (this.ammo < this.style.mag.size && !this.w.living.length && this.restT > 0.9))
-          )
-            this.reload();
+          this.model.pose(this.weapon ? this.style.stance : 'stand', this.w.time, 12);
+          if (this.weapon && this.style.mag && this.ammo <= 0) this.reload();
         }
         break;
       }
@@ -1244,11 +1392,11 @@ export class Player {
         this.model.pose(
           this.style.stance === 'gun'
             ? 'gun'
-            : this.styleId === 'cards'
-              ? 'chargeCard'
-              : this.styleId === 'umbrella'
-                ? 'chargeRush'
-                : 'charge',
+            : ((
+                { cards: 'chargeCard', umbrella: 'chargeRush', legs: 'chargeKick', psy: 'chargeMind' } as Partial<
+                  Record<StyleId, string>
+                >
+              )[this.styleId] ?? 'charge'),
           this.chargeT,
           18,
         );
@@ -1281,6 +1429,14 @@ export class Player {
         }
         break;
       }
+      case 'cast':
+        this.model.pose('cast', this.t, 26);
+        if (!this.hitDone && this.t >= CASTING.at) {
+          this.hitDone = true;
+          this.magic.cast(this.casting!, this.target?.alive ? this.target : null);
+        }
+        if (this.t >= CASTING.time) this.enter('free');
+        break;
       case 'guard':
         this.model.pose('parry', this.t, 30);
         if (this.t >= (this.style.skill.time ?? 0.6)) this.enter('free');
@@ -1296,8 +1452,9 @@ export class Player {
         break;
       }
       case 'dodge': {
-        this.model.pose('dodge', clamp(this.t / PLAYER.dodgeTime, 0, 1), 40);
-        const k = 1.35 - (this.t / PLAYER.dodgeTime) * 0.7;
+        const q = clamp(this.t / PLAYER.dodgeTime, 0, 1);
+        this.model.pose(this.leanT > 0 ? 'lean' : this.step, q, 40);
+        const k = (1.35 - q * 0.7) * (this.leanT > 0 ? DODGE.lean : 1);
         wx = this.lvx * k;
         wz = this.lvz * k;
         if (this.t >= PLAYER.dodgeTime) {
@@ -1385,7 +1542,7 @@ export class Player {
     let y = 0,
       turn = 0;
     if (m?.hop) {
-      const k = clamp(this.t / m.hitAt, 0, 1);
+      const k = clamp(this.t / (m.body || CHASES.includes(this.moveId as 'j1') ? m.total * 0.8 : m.hitAt), 0, 1);
       y = 4 * m.hop * k * (1 - k);
     }
     if (m?.spin) {
@@ -1395,10 +1552,11 @@ export class Player {
     }
     g.position.set(this.x, y + (this.special?.y ?? 0), this.z);
     g.rotation.y = this.dir + turn;
-    this.hold();
+    this.hold(dt);
     // 無敵時間は点滅
     g.visible = !(
       this.invuln > 0 &&
+      this.perfectAge > DODGE.safe &&
       this.state !== 'throw' &&
       this.state !== 'special' &&
       Math.floor(this.invuln * 16) % 2 === 1
@@ -1423,6 +1581,7 @@ export class Player {
       );
     }
     const f = this.isDown || this.state === 'special' ? null : this.findTarget(this.style.range);
+    this.sight.line(this.state === 'charge' && this.ranged ? f : null);
     this.targetRing.visible = !!f;
     if (f) {
       this.targetRing.position.set(f.x, 0.05, f.z);

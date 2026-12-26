@@ -6,6 +6,7 @@ export type Action =
   | { type: 'heavy' }
   | { type: 'skill' }
   | { type: 'special' }
+  | { type: 'magic' }
   | { type: 'grab' };
 
 /** 技の途中の操作を bufferMs だけ覚えておく。最新の1件を優先する */

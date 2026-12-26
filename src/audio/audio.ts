@@ -15,6 +15,7 @@ type Sfx =
   | 'guard'
   | 'break'
   | 'pickup'
+  | 'coin'
   | 'throw'
   | 'special'
   | 'stamp'
@@ -209,6 +210,10 @@ class AudioEngine {
         break;
       case 'pickup':
         this.tone(t, 420, 840, 0.09, 'square', 0.2);
+        break;
+      case 'coin':
+        this.tone(t, 1320, 1320, 0.05, 'square', 0.12);
+        this.tone(t + 0.05, 1980, 1980, 0.12, 'square', 0.12);
         break;
       case 'throw':
         this.burst(t, 0.25, 500, 0.5, 'bandpass', this.master, 1800);

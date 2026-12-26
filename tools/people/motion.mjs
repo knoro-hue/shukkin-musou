@@ -240,7 +240,12 @@ for (const f of ['UAL1_Standard', 'UAL2_Standard']) {
   }
 }
 // 蹴り：足が最も高く前に出た瞬間を中心に切り出し、蹴る向きを正面にそろえる
-for (const [n, f, side] of [['kick', '144_05', 1]]) {
+for (const [n, f, side] of [
+  ['kick', '144_05', 1],
+  ['kickFront', '135_04', 1],
+  ['kickRound', '135_07', 1],
+  ['kickSide', '135_10', 0],
+]) {
   const r = new BVHLoader().parse(fs.readFileSync(path.join(cmu, f + '.bvh'), 'utf8')),
     root = new THREE.Group();
   root.add(r.skeleton.bones[0]);
@@ -278,6 +283,75 @@ for (const [n, f, side] of [['kick', '144_05', 1]]) {
   }
   put(n, F, { dur: b - a, hit: 0.42 });
   info.push([n, D.toFixed(1), best.map((x) => x.toFixed(2)).join()]);
+}
+// 宙返り・側転・飛び蹴り：[元の動き, 始まり, 終わり, 当たる瞬間, 正面の決め方]
+// front は始まりの胸の向き、L / R は当たる瞬間にその足が伸びている向きを正面とする
+for (const [n, f, a, b, hit, by] of [
+  ['kickFlip', '88_01', 0.34, 0.98, 0.49, 'front'],
+  ['flipSide', '90_08', 1.52, 2.2, 1.85, 'front'],
+  ['kickOver', '90_11', 0.06, 0.7, 0.43, 'front'],
+  ['wheel', '49_06', 1.7, 2.62, 2.12, 'front'],
+  ['kickFly', '90_05', 1.95, 2.8, 2.53, 'L'],
+  ['kickSpin', '88_06', 0.36, 0.95, 0.65, 'R'],
+  ['twist', '85_02', 4.08, 4.95, 4.45, 'front'],
+  ['kickSweep', '85_08', 5.02, 5.9, 5.4, 'R'],
+]) {
+  const r = new BVHLoader().parse(fs.readFileSync(path.join(cmu, f + '.bvh'), 'utf8')),
+    root = new THREE.Group();
+  root.add(r.skeleton.bones[0]);
+  const R = rig(root, CM, CM_END, new THREE.Vector3(0, 0, 1)),
+    mix = new THREE.AnimationMixer(r.skeleton.bones[0]),
+    go = (t) => {
+      mix.setTime(t);
+      root.updateMatrixWorld(true);
+    };
+  R.base();
+  mix.clipAction(r.clip).play();
+  let low = 1e9;
+  for (let t = a; t < b; t += 1 / 60) {
+    go(t);
+    low = Math.min(low, R.wp('LeftFoot').y, R.wp('RightFoot').y);
+  }
+  R.rest.y = low + R.rest.up;
+  go(by === 'front' ? a : hit);
+  const d =
+      by === 'front'
+        ? R.wp('LeftArm')
+            .sub(R.wp('RightArm'))
+            .cross(new THREE.Vector3(0, 1, 0))
+        : R.wp(by === 'R' ? 'RightFoot' : 'LeftFoot').sub(R.wp('Hips')),
+    h = R.wp('Hips');
+  d.y = 0;
+  const yaw = new THREE.Quaternion().setFromUnitVectors(d.normalize(), new THREE.Vector3(0, 0, 1)),
+    N = Math.round((b - a) * FPS),
+    F = [];
+  for (let i = 0; i <= N; i++) {
+    go(a + ((b - a) * i) / N);
+    F.push(R.sample(yaw, h));
+  }
+  // 逆さの間に足首の印が乱れることがあるので、人が曲げられる範囲で止める
+  for (const f of F)
+    for (const x of LR) {
+      const q = f.q[GB.indexOf(`foot${x}`)],
+        g = 2 * Math.acos(Math.min(1, Math.abs(q.w)));
+      if (g > 0.9) q.copy(new THREE.Quaternion().slerp(q.w < 0 ? q.set(-q.x, -q.y, -q.z, -q.w) : q, 0.9 / g));
+    }
+  for (const g of ['toeL', 'toeR']) for (const f of F) f.q[GB.indexOf(g)].identity();
+  // 1コマで大きくねじれる所は、前後のコマの間でならす
+  for (const [k, g] of GB.entries()) {
+    if (g === 'hips') continue;
+    for (let pass = 0; pass < 12; pass++) {
+      const jump = F.map((f, i) => (i ? f.q[k].angleTo(F[i - 1].q[k]) : 0)),
+        was = F.map((f) => f.q[k].clone());
+      for (let i = 1; i < N; i++)
+        if (Math.max(jump[i], jump[i + 1]) > 0.85)
+          F[i].q[k]
+            .copy(was[i - 1])
+            .slerp(was[i + 1], 0.5)
+            .slerp(was[i], 0.4);
+    }
+  }
+  put(n, F, { dur: b - a, hit: hit - a });
 }
 // 拳や武器が最も前に出る瞬間を、当たる瞬間とする
 for (const n of ['jab', 'cross', 'hook', 'slashA', 'slashB', 'heavy', 'throw', 'zombieHit', 'dash']) {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { CAMERA } from '../config/tuning';
-import { clamp, damp, rand } from '../core/math';
+import { AIM, CAMERA, DASH } from '../config/tuning';
+import { clamp, damp, rand, wrap } from '../core/math';
 import type { Box } from '../stage/collision';
 
 interface Pt {
@@ -51,7 +51,18 @@ export class CameraRig {
     this.roll = this.side * (heavy ? 0.075 : 0.018);
     this.near = heavy ? 0.24 : 0.06;
   }
+  private arc = 0;
+  private arcT = 9;
+  private arcSec = 1;
+  /** 相手を中心に回り込み、元の向きへ戻る。amount は回る角度、sec は実時間 */
+  swing(amount: number, sec: number) {
+    this.arc = amount * -this.side;
+    this.arcT = 0;
+    this.arcSec = sec;
+  }
   half = 5;
+  /** 戦いの間、主人公を画面の端へ寄せる向き。ボタンの反対側 */ hand = 1;
+  /** 戦いの場にいる */ battle = false;
   boxes: readonly Box[] = [];
   room: { minX: number; maxX: number; minZ: number; maxZ: number } | null = null;
 
@@ -67,9 +78,15 @@ export class CameraRig {
     this.yaw = yaw;
   }
   private turnV = 0;
+  /** 狙っている相手。画面から外れそうなら、ゆっくりそちらへ向く */ mark: Pt | null = null;
+  /** ダッシュの勢い（0〜1）。画角を広げる */ rush = 0;
+  private hands = 0;
+  private following = false;
   /** 指でなぞったぶんだけ見回す */
   drag(px: number) {
-    if (!this.focus) this.yaw -= px * CAMERA.look;
+    if (this.focus) return;
+    this.yaw -= px * CAMERA.look;
+    this.hands = AIM.rest;
   }
   /** 画面上の指の向き → 地面の向き */
   toWorld(x: number, y: number) {
@@ -92,7 +109,7 @@ export class CameraRig {
   update(dt: number, p: Pt, foes: (Pt & { isBoss: boolean; radius: number })[], shake: number, stickX = 0, kick = 0) {
     const shot = this.shot;
     this.wasShot = !!shot;
-    const fight = foes.length > 0,
+    const fight = this.battle,
       big = foes.some((f) => f.radius > 1.2),
       m = big ? CAMERA.robot : fight ? CAMERA.fight : CAMERA.walk;
     let tx = p.x,
@@ -102,6 +119,14 @@ export class CameraRig {
       this.snapNext || fight || this.focus
         ? 0
         : damp(this.turnV, clamp(stickX * 1.5, -1, 1) * CAMERA.turn, CAMERA.turnDamp, dt);
+    this.hands -= dt;
+    if (fight && this.mark && this.hands <= 0) {
+      const d = wrap(Math.atan2(p.x - this.mark.x, p.z - this.mark.z) - this.yaw),
+        a = Math.abs(d);
+      if (a > AIM.off) this.following = true;
+      else if (a < AIM.off * 0.35) this.following = false;
+      if (this.following) this.yaw += clamp(d, -AIM.turn * dt, AIM.turn * dt);
+    }
     if (fight) {
       // 今の向きのまま見下ろす。手前方向を (s,c) とする
       const s = Math.sin(this.yaw),
@@ -128,7 +153,8 @@ export class CameraRig {
       tz += c * k;
       if (this.room) tx = clamp(tx, -this.half * 0.5, this.half * 0.5);
     } else if (!this.focus) this.yaw -= this.turnV * dt;
-    const k = fight ? CAMERA.damp : 9;
+    // ダッシュ中は、置いて行かれないよう追いかける力を強める
+    const k = (fight ? CAMERA.damp : 9) + this.rush * 9;
     if (this.snapNext) {
       this.fx = tx;
       this.fz = tz;
@@ -154,29 +180,42 @@ export class CameraRig {
       this.pos.lerp(this.v, e);
       this.look.lerp(this.v.set(f.x, f.y, f.z), e);
     } else {
-      const e = this.snapNext ? 1 : 1 - Math.exp(-14 * dt),
-        s = Math.sin(this.yaw),
-        c = Math.cos(this.yaw);
+      this.arcT += dt / this.arcSec;
+      const e = this.snapNext ? 1 : 1 - Math.exp(-(14 + this.rush * 14) * dt),
+        bend = fight && this.arcT < 1 ? this.arc * Math.sin(this.arcT * Math.PI) : 0,
+        s = Math.sin(this.yaw + bend),
+        c = Math.cos(this.yaw + bend);
       // 壁に入る手前まで寄せる
       let d = this.b;
       {
         d = 0.8;
         while (d < this.b && !this.blocked(this.fx + s * (d + 0.3), this.fz + c * (d + 0.3))) d += 0.3;
-        d = Math.min(d, this.b) * (1 - this.near);
+        d = Math.min(d, this.b) * (1 - Math.max(this.near, this.rush * DASH.near));
       }
-      this.v.set(this.fx + s * d, this.h, this.fz + c * d);
+      // 戦いでは肩越しに構え、正面の敵が主人公に隠れないようにする
+      this.over = damp(this.over, fight ? CAMERA.over * this.hand : 0, this.snapNext ? 999 : 5, dt);
+      const ox = c * this.over,
+        oz = -s * this.over;
+      this.v.set(this.fx + s * d + ox, this.h, this.fz + c * d + oz);
       if (this.room) {
         this.v.x = clamp(this.v.x, this.room.minX, this.room.maxX);
         this.v.z = clamp(this.v.z, this.room.minZ, this.room.maxZ);
       }
+      if (fight) {
+        const r = Math.hypot(this.v.x, this.v.z);
+        if (r > CAMERA.ring) {
+          this.v.x *= CAMERA.ring / r;
+          this.v.z *= CAMERA.ring / r;
+        }
+      }
       this.pos.lerp(this.v, e);
-      this.look.lerp(this.v.set(this.fx - s * this.a, this.ly, this.fz - c * this.a), e);
+      this.look.lerp(this.v.set(this.fx - s * this.a + ox * 0.6, this.ly, this.fz - c * this.a + oz * 0.6), e);
     }
     this.pos.y = Math.max(this.pos.y, this.lift(this.pos.x, this.pos.z) + 1);
     this.snapNext = false;
     this.cam.position.copy(this.pos);
     this.cam.lookAt(this.look);
-    const fov = CAMERA.fov - kick * 7 + (this.wasShot ? 6 : 0);
+    const fov = CAMERA.fov - kick * 7 + (this.wasShot ? 6 : this.focus ? 0 : this.rush * DASH.fov);
     if (Math.abs(fov - this.cam.fov) > 0.05) {
       this.cam.fov = fov;
       this.cam.updateProjectionMatrix();
@@ -200,6 +239,7 @@ export class CameraRig {
     }
     this.cam.updateMatrixWorld();
   }
+  private over = 0;
   private shifted = 0;
 
   /** 0〜1 の画面座標。背後なら behind */

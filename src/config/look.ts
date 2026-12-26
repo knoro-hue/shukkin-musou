@@ -86,6 +86,8 @@ export const ELEMENTS: Record<StyleId, Element> = {
   hammer: { kind: 'earth', a: 0xffa010, b: 0xfff0a0 },
   stapler: { kind: 'plasma', a: 0x10d0e8, b: 0xd8ffff },
   cards: { kind: 'light', a: 0xff4c9c, b: 0xffe8c0 },
+  legs: { kind: 'wind', a: 0x30d0a0, b: 0xe0fff0 },
+  psy: { kind: 'light', a: 0x8a5cff, b: 0xf0e0ff },
   bulky: { kind: 'fire', a: 0xff7a20, b: 0xffe090 },
   bat: { kind: 'plasma', a: 0x70e020, b: 0xf0ffb0 },
 };

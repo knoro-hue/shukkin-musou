@@ -11,7 +11,7 @@ import { Flow } from './flow';
 
 /** 会話 */
 export abstract class TalkFlow extends Flow {
-  /** 話した相手を怒らせる（fight.ts） */
+  /** 話した相手を怒らせる（battle.ts） */
   protected abstract enrage(a: Actor): void;
   /** 仕事の結果を出す（work.ts） */
   protected abstract finishJob(r: 'great' | 'ok' | 'fail', call: boolean): void;
@@ -102,6 +102,15 @@ export abstract class TalkFlow extends Flow {
           l.dueDay = l.day + DEBT.waitDays;
           this.outcome('dunned');
         }
+        if (r.clear) {
+          // 集団が道をあけて、いなくなる
+          for (const q of this.story.party(a)) {
+            q.out = true;
+            l.absent.push(q.def.id);
+          }
+          this.story.refresh();
+          this.ui.toast('道があいた', 1.6);
+        }
         if (r.hit) this.enrage(a);
         else this.save();
       },
@@ -139,7 +148,6 @@ export abstract class TalkFlow extends Flow {
   protected sagaWon() {
     const s = SAGA[this.life.saga.at],
       tk = ++this.token;
-    this.world.fx.slow(0.2, 0.8);
     window.setTimeout(() => {
       if (tk !== this.token || this.mode !== 'play') return;
       const p = this.player,
@@ -147,7 +155,7 @@ export abstract class TalkFlow extends Flow {
       this.say(s.won!, null, (r) => this.sagaNext(r));
       p.dir = y + 0.3;
       this.world.cam.focus = { x: p.x, z: p.z, y: 0.95, dist: 2.5, height: 1.45, yaw: y };
-    }, 1500);
+    }, 900);
   }
   private sagaNext(r: After) {
     const l = this.life,

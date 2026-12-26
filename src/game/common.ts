@@ -7,6 +7,8 @@ export type Mode =
   | 'play'
   | 'talk'
   | 'focus'
+  | 'encounter'
+  | 'victory'
   | 'intro'
   | 'reveal'
   | 'finisher'

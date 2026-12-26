@@ -1,6 +1,6 @@
 import type { TrackId } from '../audio/tracks';
 import { HALL, HALL_IN, HALL_OUT } from './hall';
-import type { WeaponId } from './weapons';
+import type { ArenaId } from './arenas';
 
 export type Theme = 'akiba' | 'office' | 'top' | 'home';
 export type PropKind =
@@ -11,9 +11,10 @@ export interface PosterDef {
   z: number;
   text: string;
 }
-export interface StageDef {
-  id: Theme;
-  theme: Theme;
+export interface StageDef<T extends Theme | 'arena' = Theme> {
+  id: T;
+  theme: T;
+  /** 戦いの場の種類 */ arena?: ArenaId;
   name: string;
   floor: string;
   /** 左端。省略すると -half */ minX?: number;
@@ -22,11 +23,7 @@ export interface StageDef {
   zMax: number;
   /** 出入口。奥(out)と手前(in) */
   doors: { x: number; z: number; r: number }[];
-  /** 幹部と戦うときに閉じ込める z の範囲 [奥, 手前] */
-  arena?: [number, number];
-  /** その左右の範囲。省略すると部屋の幅 */ arenaX?: [number, number];
   props: { kind: PropKind; x: number; z: number; rot?: number }[];
-  weapons: { id: WeaponId; x: number; z: number }[];
   vending: { x: number; z: number }[];
   posters: PosterDef[];
   /** 最上階の扉 */
@@ -92,10 +89,6 @@ const AKIBA: StageDef = {
       ] as const
     ).map(([x, z]) => ({ kind: 'plant' as const, x, z })),
   ],
-  weapons: [
-    { id: 'cone', x: 17, z: -36 },
-    { id: 'cone', x: -101.6, z: -70 },
-  ],
   vending: [
     { x: -191.4, z: -113.8 },
     { x: -20.4, z: -14 },
@@ -106,6 +99,8 @@ const AKIBA: StageDef = {
 };
 
 /** 保存データは番号で場所を覚える。1 は以前のロビーで、いまは街とひと続き */
+/** 戦いの場も含めた、全ての場所 */
+export type AnyStage = StageDef<Theme | 'arena'>;
 export const STAGES: StageDef[] = [
   AKIBA,
   AKIBA,
@@ -118,8 +113,6 @@ export const STAGES: StageDef[] = [
     zMin: -39,
     zMax: 13.5,
     doors: [{ x: 0, z: 12.4, r: 1.3 }],
-    arena: [-20.2, -3.6],
-    arenaX: [-6.4, 6.4],
     props: [
       ...([-6.5, -10, -13.5, -17] as const).flatMap((z) => [...seat(-1, z), ...seat(1, z)]),
       { kind: 'copier', x: 6.3, z: -2.6, rot: -P / 2 },
@@ -128,10 +121,6 @@ export const STAGES: StageDef[] = [
       { kind: 'plant', x: 6.4, z: -20.6 },
       { kind: 'plant', x: 6.2, z: -37.6 },
       { kind: 'plant', x: -6.2, z: -37.6 },
-    ],
-    weapons: [
-      { id: 'keyboard', x: 3.2, z: -11.8 },
-      { id: 'monitor', x: -3.2, z: -15.3 },
     ],
     vending: [
       { x: -19.3, z: -36.4 },
@@ -153,7 +142,6 @@ export const STAGES: StageDef[] = [
     zMin: -34,
     zMax: 5,
     doors: [],
-    arena: [-31.5, -11.5],
     props: [
       { kind: 'plant', x: 5.6, z: -3 },
       { kind: 'plant', x: -5.6, z: -3 },
@@ -161,10 +149,6 @@ export const STAGES: StageDef[] = [
       { kind: 'plant', x: -5.6, z: -9 },
       { kind: 'desk', x: -5.3, z: -17, rot: P / 2 },
       { kind: 'desk', x: 5.3, z: -17, rot: -P / 2 },
-    ],
-    weapons: [
-      { id: 'chair', x: -4, z: -15 },
-      { id: 'monitor', x: 4, z: -20 },
     ],
     vending: [{ x: 5.7, z: -6 }],
     posters: [{ x: -1, z: -6, text: 'Hの承認なき\n者、帰れず' }],
@@ -181,7 +165,6 @@ export const STAGES: StageDef[] = [
     zMax: 1.6,
     doors: [],
     props: [],
-    weapons: [],
     vending: [],
     posters: [],
     track: 'home',

@@ -1,5 +1,6 @@
 import type { World } from '../combat/world';
 import { audio } from '../audio/audio';
+import { CRASH } from '../config/battle';
 import { ELEMENT, INFUSE, type ElementId } from '../config/elements';
 import { clamp, dirTo, turnTo } from '../core/math';
 import type { CharModel } from '../render/rig';
@@ -34,6 +35,7 @@ export abstract class Foe {
   stateT = 0;
   /** この状態になってからの時間 */ since = 0;
   gone = false;
+  /** 強さの目安。体力と威力はこれで決まる */ lv = 1;
   isBoss = false;
   /** 弱点の属性 */ weak: ElementId | null = null;
   private burn = { t: 0, left: 0, tick: 0 };
@@ -162,8 +164,24 @@ export abstract class Foe {
       this.script ??= this.brain();
       if (this.script.next().done) this.script = null;
     } else this.offScript(dt);
-    if (this.state !== 'held' && this.state !== 'leave') this.w.stage.move(this, this.radius);
+    if (this.state !== 'held' && this.state !== 'leave') this.bounce();
     this.sync(dt);
+  }
+  private crashT = 0;
+  /** 勢いよく端に当たると、壁にひびを入れて追加の痛手を受ける */
+  private bounce() {
+    const v = Math.hypot(this.kx, this.kz),
+      x = this.x,
+      z = this.z,
+      { wall } = this.w.stage.move(this, this.radius);
+    this.crashT -= this.dt;
+    if (!wall || v < CRASH.speed || this.isBoss || this.crashT > 0 || this.w.practice || !this.alive) return;
+    this.crashT = 0.8;
+    this.kx *= -0.35;
+    this.kz *= -0.35;
+    const dmg = Math.min(CRASH.max, this.maxHp * CRASH.rate, this.hp - 1);
+    if (dmg > 0) this.hp -= dmg;
+    this.w.crash(x, z, dmg);
   }
   /** active 以外の状態の進行 */
   protected offScript(dt: number) {

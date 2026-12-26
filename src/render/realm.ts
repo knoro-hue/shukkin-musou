@@ -14,7 +14,7 @@ export class Realm {
   private bits: THREE.InstancedMesh;
   private dials: THREE.Mesh[] = [];
   private o = new THREE.Object3D();
-  private kind: RealmKind = 'clock';
+  private kind: RealmKind = 'moon';
   private tex = new Map<RealmKind, THREE.Texture>();
   constructor() {
     const u = (this.u = {
@@ -81,48 +81,69 @@ export class Realm {
     };
     ring(244, 12);
     ring(226, 3);
-    if (k === 'clock') {
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        g.font = '900 46px serif';
-        g.fillText('18', Math.sin(a) * 188, -Math.cos(a) * 188);
-      }
-      for (let i = 0; i < 60; i++) {
-        g.save();
-        g.rotate((i / 60) * Math.PI * 2);
-        g.fillRect(-2, -150, 4, i % 5 ? 8 : 20);
-        g.restore();
-      }
-    } else if (k === 'stamp') {
-      ring(170, 8);
-      g.font = '900 150px "Hiragino Mincho ProN","Noto Serif CJK JP",serif';
-      g.fillText('承', 0, -78);
-      g.fillText('認', 0, 82);
-    } else if (k === 'dusk' || k === 'storm') {
-      ring(150, 6);
-      for (let i = 0; i < 24; i++) {
-        g.save();
-        g.rotate((i / 24) * Math.PI * 2);
+    const around = (n: number, draw: (i: number) => void) => {
+        for (let i = 0; i < n; i++) {
+          g.save();
+          g.rotate((i / n) * Math.PI * 2);
+          draw(i);
+          g.restore();
+        }
+      },
+      poly = (...p: number[]) => {
         g.beginPath();
-        g.moveTo(-11, -160);
-        g.lineTo(11, -160);
-        g.lineTo(0, i % 2 ? -190 : -218);
+        for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+        g.closePath();
         g.fill();
-        g.restore();
-      }
-      g.font = '900 120px "Hiragino Mincho ProN","Noto Serif CJK JP",serif';
-      g.fillText(k === 'dusk' ? '定時' : '豪雨', 0, 6);
-    } else {
+      },
+      word = (t: string, size: number, y: number) => {
+        g.font = `900 ${size}px "Hiragino Mincho ProN","Noto Serif CJK JP",serif`;
+        g.fillText(t, 0, y);
+      };
+    if (k === 'moon') {
+      // 12の月の満ち欠け
+      around(12, (i) => {
+        g.beginPath();
+        g.arc(0, -186, 23, 0, 7);
+        g.fill();
+        g.fillStyle = '#000';
+        g.beginPath();
+        g.arc((i - 6) * 7, -186, 23, 0, 7);
+        g.fill();
+        g.fillStyle = '#fff';
+      });
+      around(60, (i) => g.fillRect(-2, -150, 4, i % 5 ? 8 : 20));
+      g.beginPath();
+      g.arc(0, 0, 96, 0, 7);
+      g.fill();
+      g.fillStyle = '#000';
+      g.beginPath();
+      g.arc(38, -20, 82, 0, 7);
+      g.fill();
+    } else if (k === 'earth') {
+      ring(170, 8);
+      around(8, () => poly(-16, -178, 16, -178, 0, -214));
+      word('大', 150, -72);
+      word('地', 150, 84);
+    } else if (k === 'sun' || k === 'sky') {
+      ring(150, 6);
+      around(24, (i) => poly(-11, -160, 11, -160, 0, i % 2 ? -190 : -218));
+      word(k === 'sun' ? '日輪' : '蒼天', 120, 6);
+    } else if (k === 'star') {
       ring(120, 6);
-      g.font = '900 44px serif';
-      for (let i = 0; i < 10; i++) {
+      const star = (r: number, y: number) => {
         g.save();
-        g.rotate((i / 10) * Math.PI * 2);
-        g.fillText('名刺', 0, -172);
+        g.translate(0, y);
+        around(5, () => poly(0, -r, r * 0.23, -r * 0.31, 0, 0, -r * 0.23, -r * 0.31));
         g.restore();
-      }
-      g.font = '900 110px serif';
-      g.fillText('礼', 0, 6);
+      };
+      around(12, (i) => star(i % 3 ? 16 : 30, -172));
+      star(104, 0);
+    } else {
+      // 割れた空間
+      ring(160, 5);
+      around(9, (i) => poly(-5 - (i % 3) * 4, -52, 5, -56, (i % 4) * 9 - 12, -150 - (i % 3) * 32));
+      around(18, (i) => i % 3 && poly(-5, -176, 5, -176, 0, -214));
+      word('虚空', 92, 4);
     }
     t = new THREE.CanvasTexture(cv);
     t.anisotropy = 4;
@@ -138,8 +159,8 @@ export class Realm {
     this.u.uA.value.set(el.a);
     this.u.uB.value.set(el.b);
     (this.bits.material as THREE.MeshBasicMaterial).color
-      .set(kind === 'paper' ? 0xffffff : el.a)
-      .multiplyScalar(kind === 'stamp' ? 0.28 : kind === 'clock' ? 1.6 : 1.2);
+      .set(kind === 'star' ? 0xffffff : el.a)
+      .multiplyScalar(kind === 'earth' ? 0.28 : kind === 'moon' ? 1.6 : 1.2);
     this.fu.uM.value = this.make(kind);
     for (const d of this.dials) {
       (d.material as THREE.Material).dispose();
@@ -185,17 +206,17 @@ export class Realm {
       k = this.kind,
       rise = 1 - Math.exp(-this.t * 5);
     for (let i = 0; i < 130; i++) {
-      const a = i * 2.4 + this.t * (k === 'paper' ? 0.9 : 0.12) * (i % 2 ? 1 : 0.6),
+      const a = i * 2.4 + this.t * (k === 'star' ? 0.9 : 0.12) * (i % 2 ? 1 : 0.6),
         r = 15.5 + ((i * 7.3) % 26),
-        h = k === 'stamp' ? -0.2 : ((i * 3.7) % 13) + Math.sin(this.t * 1.3 + i) * 0.6;
+        h = k === 'earth' ? -0.2 : ((i * 3.7) % 13) + Math.sin(this.t * 1.3 + i) * 0.6;
       o.position.set(Math.sin(a) * r, h * rise, Math.cos(a) * r);
-      if (k === 'stamp') {
+      if (k === 'earth') {
         const s = 1.1 + ((i * 5) % 7) * 0.7;
         o.rotation.set(0, i, 0);
         o.scale.set(1.1, s * 2 * rise + 0.01, 1.5);
       } else {
         o.rotation.set(this.t * (0.5 + (i % 3) * 0.4) + i, i, this.t * 0.6);
-        o.scale.set(k === 'clock' ? 0.16 : 1.1, k === 'clock' ? 1.6 : 0.03, k === 'clock' ? 0.16 : 0.66);
+        o.scale.set(k === 'moon' ? 0.16 : 1.1, k === 'moon' ? 1.6 : 0.03, k === 'moon' ? 0.16 : 0.66);
       }
       o.updateMatrix();
       this.bits.setMatrixAt(i, o.matrix);

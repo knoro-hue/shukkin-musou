@@ -3,7 +3,8 @@ import type { MoveDef, ShotDef } from '../config/moves';
 import { ORBIT } from '../config/moves';
 import { damp, dirTo, wrap } from '../core/math';
 import type { Foe } from '../enemy/foe';
-import { shotGeometry } from '../render/models';
+import { shotGeometry } from '../render/arsenal';
+import { AIM } from '../config/tuning';
 import type { World } from './world';
 
 interface Shot {
@@ -19,20 +20,21 @@ interface Shot {
   seen: Set<Foe>;
   done: boolean;
   word: boolean;
+  /** 照準を合わせた相手 */ lock: Foe | null;
   thing?: THREE.Object3D;
 }
-const MAX = { staple: 56, nail: 10, card: 48, bigcard: 8 } as const;
+const MAX = { bullet: 56, slug: 10, card: 48, bigcard: 8, orb: 40, rock: 32 } as const;
 type Kind = keyof typeof MAX;
 const KINDS = Object.keys(MAX) as Kind[];
 
-/** 主人公の飛び道具：針・名刺・風・投げた備品 */
+/** 主人公の飛び道具：魔弾・星札・念弾・瓦礫・風・投げた備品 */
 export class HeroShots {
   readonly group = new THREE.Group();
   shots: Shot[] = [];
   private mesh = {} as Record<Kind, THREE.InstancedMesh>;
   private gust: THREE.Mesh;
   private o = new THREE.Object3D();
-  /** 周りを回る名刺の残り時間 */
+  /** 周りを回る星札の残り時間 */
   orbitT = 0;
   private orbitA = 0;
   private orbitHit = new Map<Foe, number>();
@@ -57,7 +59,16 @@ export class HeroShots {
   }
 
   /** thing は投げる備品の形 */
-  fire(m: MoveDef, x: number, z: number, dir: number, dmg: number, thing?: THREE.Object3D, far = 1) {
+  fire(
+    m: MoveDef,
+    x: number,
+    z: number,
+    dir: number,
+    dmg: number,
+    thing?: THREE.Object3D,
+    far = 1,
+    lock: Foe | null = null,
+  ) {
     const d = far === 1 ? m.shot! : { ...m.shot!, range: m.shot!.range * far },
       full = d.spread >= Math.PI - 0.01;
     for (let i = 0; i < d.n; i++) {
@@ -76,6 +87,7 @@ export class HeroShots {
         seen: new Set(),
         done: false,
         word: true,
+        lock,
         thing,
       });
     }
@@ -86,18 +98,22 @@ export class HeroShots {
     for (const s of this.shots) {
       const d = s.d;
       s.age += dt;
-      if (d.homing && s.gone < d.range * 0.8) {
-        let best: Foe | null = null,
-          bd = 0.7;
-        for (const f of w.living) {
-          const a = Math.abs(wrap(dirTo(s.x, s.z, f.x, f.z) - s.dir));
-          if (f.solid && a < bd && Math.hypot(f.x - s.x, f.z - s.z) < 7) {
-            bd = a;
-            best = f;
+      // 照準を合わせた相手には、どの弾も少し曲がって向かう
+      const turn = d.homing ?? (s.lock && !d.pierce ? AIM.bend : 0),
+        wide = turn >= AIM.swarm ? Math.PI : 0.7;
+      if (turn && s.age > (wide > 3 ? 0.18 : 0) && s.gone < d.range * 0.8 && !s.back) {
+        const at = (f: Foe) => Math.abs(wrap(dirTo(s.x, s.z, f.x, f.z) - s.dir));
+        let best = s.lock?.alive && !s.seen.has(s.lock) && at(s.lock) < Math.max(1.2, wide) ? s.lock : null,
+          bd = wide;
+        if (!best)
+          for (const f of w.living) {
+            const a = at(f);
+            if (f.solid && a < bd && !s.seen.has(f) && Math.hypot(f.x - s.x, f.z - s.z) < 7) {
+              bd = a;
+              best = f;
+            }
           }
-        }
-        if (best)
-          s.dir += Math.max(-d.homing * dt, Math.min(d.homing * dt, wrap(dirTo(s.x, s.z, best.x, best.z) - s.dir)));
+        if (best) s.dir += Math.max(-turn * dt, Math.min(turn * dt, wrap(dirTo(s.x, s.z, best.x, best.z) - s.dir)));
       }
       if (d.back && !s.back && s.gone > d.range) {
         s.back = true;
@@ -134,7 +150,6 @@ export class HeroShots {
   }
   private touch(s: Shot, w: World) {
     // 戦う相手がいない所では、通り道の人を怒らせる
-    if (!w.living.length) w.events.provoke(s.x - Math.sin(s.dir) * 0.4, s.z - Math.cos(s.dir) * 0.4, s.dir, 0.9);
     for (const f of w.living) {
       if (!f.solid || s.seen.has(f)) continue;
       const h = f.hurtPoints().find((q) => Math.hypot(q.x - s.x, q.z - s.z) < q.r + s.d.r);
@@ -228,7 +243,7 @@ export class HeroShots {
   }
   private lift = 0;
   private draw(px: number, pz: number) {
-    const n: Record<Kind, number> = { staple: 0, nail: 0, card: 0, bigcard: 0 },
+    const n: Record<Kind, number> = { bullet: 0, slug: 0, card: 0, bigcard: 0, orb: 0, rock: 0 },
       o = this.o;
     let wind = false;
     const put = (k: Kind, x: number, z: number, y: number, ry: number) => {
@@ -251,7 +266,14 @@ export class HeroShots {
           s.thing.position.set(s.x, 1.1, s.z);
           s.thing.rotation.set(s.age * 15, s.dir, 0);
         }
-      } else put(k, s.x, s.z, 1.15, k === 'card' || k === 'bigcard' ? s.dir + s.age * 22 : s.dir);
+      } else
+        put(
+          k,
+          s.x,
+          s.z,
+          1.15,
+          k === 'card' || k === 'bigcard' ? s.dir + s.age * 22 : k === 'rock' ? s.dir + s.age * 9 : s.dir,
+        );
     }
     this.lift = damp(this.lift, this.orbitT > 0 ? 1 : 0, 6, 0.016);
     if (this.orbitT > 0)

@@ -1,6 +1,7 @@
 import { WEAK, WEAK_RIVAL } from '../config/elements';
 import { ENEMIES, type EnemyAttack, type EnemyDef, type EnemyId } from '../config/enemies';
 import { audio } from '../audio/audio';
+import type { Element } from '../config/look';
 import type { Shape } from '../combat/shapes';
 import type { World } from '../combat/world';
 import { angDiff, dirTo, pick, rand, turnTo } from '../core/math';
@@ -16,8 +17,9 @@ export interface Civil {
   model: CharModel;
   name: string;
   /** 物語の人物 id */ who?: string;
-  /** 逃げ出す */ flee?: boolean;
 }
+/** 光線とおぼんの光 */
+const LOVE: Element = { kind: 'light', a: 0xff5fae, b: 0xffc4e2 };
 /** 振り下ろしが当たる瞬間の時刻（motion.ts の HIT） */
 const HIT = 0.343;
 /** 倒れてから立ち上がるまでの時間 */
@@ -64,14 +66,6 @@ export class Mob extends Foe {
   }
 
   protected *brain(): Script {
-    if (this.civil || Math.random() < 0.35) this.say(pick(this.def.lines));
-    while (this.civil?.flee) {
-      yield;
-      this.dir = this.dirToPlayer + Math.PI;
-      this.walk(this.dir, 5.2);
-      this.model.pose('run', this.t * 13, 18);
-      if (this.distToPlayer > 15) this.gone = true;
-    }
     for (;;) {
       yield;
       this.cool -= this.dt;
@@ -143,6 +137,18 @@ export class Mob extends Foe {
         if (Math.hypot(this.x - sx, this.z - sz) > at.range) break;
       }
       this.dashing = false;
+    } else if (at.beam) {
+      this.model.pose('throw', HIT, 34);
+      audio.sfx('special');
+      const B = this.w.fx.blaze,
+        n = 9;
+      for (let i = 1; i <= n; i++) {
+        const d = (i / n) * at.range;
+        B.flare(this.x + Math.sin(this.dir) * d, 1.15, this.z + Math.cos(this.dir) * d, 1.5, LOVE, 0.32 + i * 0.012);
+      }
+      B.dome(this.x + Math.sin(this.dir), 1.1, this.z + Math.cos(this.dir), 1.2, LOVE, 0.4);
+      this.w.fx.punch(0.4);
+      this.w.strike(s, at.dmg * this.power, this.x, this.z, { knock: 9 });
     } else if (at.shot) {
       this.model.pose('throw', HIT, 34);
       audio.sfx('paper');
@@ -156,13 +162,14 @@ export class Mob extends Foe {
     } else {
       this.model.pose('heavy', HIT, 34);
       audio.sfx('swing');
+      if (at.shape === 'circle') this.w.fx.blaze.slam(this.x, this.z, at.range * 0.8, LOVE);
       this.w.strike(s, at.dmg * this.power, this.x, this.z, { knock: 6 });
     }
     this.w.releaseAttack(this);
     let f = HIT;
     yield* this.wait(at.recover, () => {
       f += this.dt;
-      if (!at.dash && f < 1) this.model.pose(at.shot ? 'throw' : 'heavy', f, 34);
+      if (!at.dash && f < 1) this.model.pose(at.shot || at.beam ? 'throw' : 'heavy', f, 34);
       else this.model.pose('idle', this.t, 6);
     });
   }
@@ -194,19 +201,35 @@ export class Mob extends Foe {
       return 'hit';
     }
     if (h.down) {
-      this.vy = 2.4;
+      this.vy = h.heavy ? 6 : 3.6;
       this.setState('down', DOWN);
     } else this.setState('stagger', h.stagger);
     return 'hit';
   }
 
+  private away = false;
+  /** 珍しい敵がまとう光の色 */ shine = 0;
+  /** 倒されずに逃げた */ get fled() {
+    return this.away;
+  }
+  /** 倒される前に逃げ出す */
+  escape() {
+    if (!this.alive) return;
+    this.away = true;
+    this.beginLeave();
+  }
   /** 倒した敵は目を回して早退する */
   private beginLeave() {
     this.hp = 0;
     this.setState('leave');
     this.leaveT = 0;
-    this.vy = 3;
-    this.w.stats.kills++;
+    this.vy = 6.8;
+    if (this.away) {
+      this.leaveT = 1.35;
+      this.vy = 0;
+      return;
+    }
+    if (!this.away) this.w.stats.kills++;
     this.w.events.foeDown(this);
   }
 
@@ -231,7 +254,7 @@ export class Mob extends Foe {
         this.model.group.scale.setScalar(this.model.scale * Math.max(0.01, 1 - Math.max(0, t - 2.1) * 2.4));
         if (t > 2.5) this.gone = true;
       }
-      if (t < 2.1) this.w.fx.dizzy(this.x, this.y + (t < 0.6 ? 0.6 : 2.1), this.z, this.t);
+      if (t < 2.1 && !this.away) this.w.fx.dizzy(this.x, this.y + (t < 0.6 ? 0.6 : 2.1), this.z, this.t);
       return;
     }
     if (this.state === 'down') {

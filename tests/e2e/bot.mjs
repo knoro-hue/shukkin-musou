@@ -79,14 +79,15 @@ function decide() {
     return {
       ...base,
       tut: step,
-      act: { move: 'drag', attack: 'tap', chain: 'chain', dodge: 'flick', skill: 'skill' }[step] ?? 'none',
+      act:
+        { move: 'drag', attack: 'tap', chain: 'chain', just: 'just', dodge: 'flick', skill: 'skill' }[step] ?? 'none',
       dx: 0,
       dy: step === 'dodge' ? 1 : -1,
     };
   const t = w.living.map((f) => ({ f, d: Math.hypot(f.x - p.x, f.z - p.z) - f.radius })).sort((a, c) => a.d - c.d)[0],
     boss = w.living.find((f) => f.isBoss);
   if (!t) {
-    if (g.fight) return { ...base, act: 'none' };
+    if (g.battle) return { ...base, act: 'none' };
     const goal = g.goal;
     if (!goal && g.def.id !== 'top') return { ...base, act: 'none' };
     const go = goal && goal.id !== 'door' ? goal.id : null,
@@ -229,10 +230,7 @@ const choose = (o, how) => {
   return o[0].startsWith('このまま') || o[0].startsWith('駅まで') ? 0 : Math.floor(Math.random() * n);
 };
 /** until が真になるまで、左手で移動し右手のボタンで戦う */
-export async function play(
-  d,
-  { until, maxSec = 170, log = () => {}, how = 'work', /** 倒れて再開したあと、もう一度しかける操作 */ again = null },
-) {
+export async function play(d, { until, maxSec = 170, log = () => {}, how = 'work' }) {
   const t0 = Date.now(),
     st = { deaths: 0, oob: 0, over: 0, seen: [], minHp: 100, maxFoes: 0 };
   const X = d.w * 0.6,
@@ -282,11 +280,6 @@ export async function play(
         await sleep(300);
         await d.button('[data-a=r]');
         await sleep(500);
-        if (again) {
-          await d.page.waitForFunction(() => window.__game.mode === 'play');
-          await sleep(500);
-          await d.page.evaluate(again);
-        }
       } else await sleep(200);
       continue;
     }
@@ -294,6 +287,13 @@ export async function play(
       await lift();
       await d.touch.tap(X, Y);
       await sleep(45);
+      continue;
+    }
+    if (s.mode === 'encounter' || s.mode === 'victory') {
+      await lift();
+      lastMove = Date.now();
+      if (s.menu) await d.button('[data-a=ok]').catch(() => {});
+      await sleep(250);
       continue;
     }
     if (['intro', 'reveal', 'ending'].includes(s.mode)) {
@@ -365,6 +365,14 @@ export async function play(
       await sleep(170);
       await d.pad('heavy');
       await sleep(500);
+    } else if (s.act === 'just') {
+      // 追撃：弱を当て、輪が重なる瞬間にもう一度押す
+      await d.pad('light');
+      await d.page
+        .waitForFunction(() => window.__game.player.just?.on, null, { timeout: 900, polling: 'raf' })
+        .then(() => d.pad('light'))
+        .catch(() => {});
+      await sleep(300);
     } else if (s.act === 'heavy' || s.act === 'skill') {
       await d.pad(s.act);
       await sleep(90);

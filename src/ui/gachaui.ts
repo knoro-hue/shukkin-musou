@@ -5,7 +5,7 @@ import { WEAPONS } from '../config/weapons';
 import { armsOf, type Prize } from '../life/gacha';
 import type { Life } from '../life/life';
 import { MARK } from './forge';
-import { glyph } from './glyphs';
+import { glyph, orbGlyph } from './glyphs';
 import { RoomUi } from './roomui';
 
 export interface GachaActions {
@@ -36,7 +36,7 @@ export abstract class GachaUi extends RoomUi {
         )
         .join(
           '',
-        )}</div></div><p>★5は限定の武器7種。重なるとランク+${GACHA.dupe5}<br>★5確定まで あと<b class="rk">${GACHA.pity - l.pity}回</b></p><div class="to-side purse"><b>${GEM}${num(l.gems)}</b><p>出勤・大成功・強敵退治でもらえる</p></div><button class="btn main" data-a="ten">10回まわす<small>${GEM}${num(GACHA.ten)}　★4以上が1つ確定</small></button><button class="btn" data-a="one">1回まわす　${GEM}${GACHA.single}</button><div class="row"><button class="btn" data-a="rate">確率</button><button class="btn" data-a="buy">ジェム</button></div><button class="btn" data-a="back">もどる</button>`,
+        )}</div></div><p>★5は限定の武器${armsOf(5).length}種。重なるとランク+${GACHA.dupe5}<br>★5確定まで あと<b class="rk">${GACHA.pity - l.pity}回</b></p><div class="to-side purse"><b>${GEM}${num(l.gems)}</b><p>出勤・大成功・強敵退治でもらえる</p></div><button class="btn main" data-a="ten">10回まわす<small>${GEM}${num(GACHA.ten)}　★4以上が1つ確定</small></button><button class="btn" data-a="one">1回まわす　${GEM}${GACHA.single}</button><div class="row"><button class="btn" data-a="rate">確率</button><button class="btn" data-a="buy">ジェム</button></div><button class="btn" data-a="back">もどる</button>`,
       'dark forge gacha',
       { back, ten: pull(10), one: pull(1), rate: () => this.rates(again), buy: () => this.shopGems(l, a, again) },
     );
@@ -49,9 +49,11 @@ export abstract class GachaUi extends RoomUi {
       art = (q: Prize) =>
         q.gear
           ? glyph(WEAPONS[q.gear].style, 'light')
-          : q.goods!.shard
-            ? `<i class="shard">${MARK[q.goods!.shard]}</i>`
-            : '<i class="shard">円</i>',
+          : q.orb
+            ? orbGlyph(q.orb)
+            : q.goods!.shard
+              ? `<i class="shard">${MARK[q.goods!.shard]}</i>`
+              : '<i class="shard">円</i>',
       el = this.open(
         `<div class="stand roll s${top}"><div class="drum"><u></u></div><i class="ball"></i></div><div class="prizes n${n}">${got
           .map(
@@ -87,7 +89,7 @@ export abstract class GachaUi extends RoomUi {
         return g
           .map(
             (q) =>
-              `${q.shard ? `${SHARDS[q.shard].name}×${q.n}` : `${num(q.money!)}円`} ${pct((rest(star) * q.w) / all)}`,
+              `${q.orb ? '魔晶石×1' : q.shard ? `${SHARDS[q.shard].name}×${q.n}` : `${num(q.money!)}円`} ${pct((rest(star) * q.w) / all)}`,
           )
           .join('、');
       },

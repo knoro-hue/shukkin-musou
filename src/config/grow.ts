@@ -23,9 +23,11 @@ export const lessonFee = (lv: number) => Math.round((6_000 * (1 + lv * 0.9)) / 1
 export const SHOP: { id: GearId; price: number }[] = [
   { id: 'fists', price: 0 },
   { id: 'umbrella', price: 12_000 },
+  { id: 'legs', price: 18_000 },
   { id: 'cards', price: 24_000 },
   { id: 'rulers', price: 36_000 },
   { id: 'harisen', price: 48_000 },
+  { id: 'psy', price: 60_000 },
   { id: 'stapler', price: 72_000 },
   { id: 'hammer', price: 98_000 },
 ];

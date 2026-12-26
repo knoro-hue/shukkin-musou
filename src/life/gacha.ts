@@ -1,7 +1,9 @@
 import { KINDS, RANK_MAX, SHARDS } from '../config/arms';
 import { GACHA, GOODS3, GOODS4, type Goods } from '../config/gacha';
 import { WEAPONS, type GearId } from '../config/weapons';
+import { ORB_IDS, ORBS, type OrbId } from '../config/orbs';
 import { armState } from './arms';
+import { addOrb } from './orbs';
 import { yen, type Life } from './life';
 
 export interface Prize {
@@ -10,6 +12,7 @@ export interface Prize {
   /** 重なったときや、初めての武器のときの一言 */ note: string;
   gear?: GearId;
   goods?: Goods;
+  orb?: OrbId;
   fresh?: boolean;
 }
 type Rnd = () => number;
@@ -41,6 +44,13 @@ export function giveArm(l: Life, g: GearId, i: number, star: 4 | 5): Prize {
 const goods = (l: Life, list: Goods[], star: 3 | 4, r: Rnd): Prize => {
   let v = r() * list.reduce((n, q) => n + q.w, 0);
   const d = list.find((q) => (v -= q.w) < 0) ?? list[0];
+  if (d.orb) {
+    const id = ORB_IDS[Math.min(ORB_IDS.length - 1, Math.floor(r() * ORB_IDS.length))];
+    if (addOrb(l, id)) return { star, goods: d, orb: id, name: ORBS[id].name, note: '魔晶石' };
+    // もう持てないときは、星晶のカケラに替わる
+    l.shards.trump = (l.shards.trump ?? 0) + 1;
+    return { star, goods: { shard: 'trump', n: 1, w: 0 }, name: SHARDS.trump.name, note: '石がいっぱい：×1' };
+  }
   if (d.money) l.money += d.money;
   if (d.shard) l.shards[d.shard] = (l.shards[d.shard] ?? 0) + d.n;
   return {

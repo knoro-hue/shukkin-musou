@@ -60,6 +60,30 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
         sessionStorage.setItem('seeded', '1');
       }
     }, save);
+  // 出会いの場面を飛ばして、すぐに戦い始める。加勢とレア敵は出さない
+  await page.addInitScript(() => {
+    window.duel = (a, solo = true) => {
+      const g = window.__game,
+        w = g.world,
+        r = Math.random;
+      Math.random = () => 0.5;
+      typeof a === 'function' ? a() : g.enrage(a);
+      Math.random = r;
+      g.battle.step = 'shut';
+      g.modeT = 9;
+      g.updateEncounter();
+      if (g.mode === 'intro') g.endIntro();
+      else g.engage();
+      g.ui.shatter(null);
+      if (solo) for (const f of w.foes.splice(1)) f.dispose();
+      return w.living;
+    };
+    window.kill = () => {
+      const w = window.__game.world,
+        p = w.player;
+      for (const f of [...w.living]) f.takeHit({ dmg: 1e7, sx: p.x, sz: p.z, knock: 4, stagger: 1 });
+    };
+  });
   await page.goto(`${url}?debug=1&ratio=${ratio}${extra}`);
   await page.waitForFunction(() => window.__game?.ui.menuOpen, null, { timeout: 40000 });
   const cdp = await ctx.newCDPSession(page),
@@ -99,8 +123,9 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
   };
   /** 要素の中心（横画面の座標） */
   const center = async (sel) => {
-    const b = await page.locator(sel).first().boundingBox({ timeout: 12000 }),
-      x = b.x + b.width / 2,
+    const b = await page.locator(sel).first().boundingBox({ timeout: 12000 });
+    if (!b) return null;
+    const x = b.x + b.width / 2,
       y = b.y + b.height / 2;
     return turned ? [y, w - x] : [x, y];
   };
@@ -111,7 +136,10 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
     pads = {};
   /** 右下のボタンを、移動とは別の指で押す */
   const pad = async (k, ms = 25) => {
-    const [x, y] = (pads[k] ??= await center(`#p-${k}`));
+    // 戦いが終わった直後は、押す前にボタンが消えることがある
+    const at = (pads[k] ??= await center(`#p-${k}`));
+    if (!at) return;
+    const [x, y] = at;
     await touch.down(x, y, 2);
     await sleep(ms);
     await touch.up(2);

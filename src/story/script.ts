@@ -1,6 +1,8 @@
 import { EXEC, MEET } from '../config/office';
 import { MY_SEAT } from '../config/stages';
 import { JOKER } from '../config/rivals';
+import { REWARD } from '../config/battle';
+import { PARTY, type PartyId } from '../config/street';
 import { WORLD } from '../config/world';
 import { sagaNow } from './saga';
 import type { Job } from '../life/jobs';
@@ -67,6 +69,79 @@ const jerkNpc = (
   when: (l, e) => jerksOf(l.seed, l.day, e).includes(id),
   talk: (c) => jerk(c, name, hello, opts, punch),
 });
+
+/** 集団が今いる場所の番号。いなければ -1。2組は同じ場所に重ならない */
+export function partyAt(id: PartyId, seed: number, day: number, evening: boolean) {
+  const at = 200 + (evening ? 10 : 0),
+    n = PARTY.spots.length;
+  if (roll(seed, day, at + (id === 'tour' ? 1 : 2)) >= PARTY.chance[id]) return -1;
+  const tour = Math.floor(roll(seed, day, at + 3) * n);
+  return id === 'tour' ? tour : (tour + 1 + Math.floor(roll(seed, day, at + 4) * (n - 1))) % n;
+}
+const TOUR: [string, NpcDef['model'], string?][] = [
+    ['旅行者 ダニー', LOOKS.tourA, 'point'],
+    ['旅行者 ルカ', LOOKS.tourB, 'talk'],
+    ['旅行者 エマ', LOOKS.tourC, 'cheer'],
+    ['旅行者 ヨハン', LOOKS.tourD],
+  ],
+  PACK: [string, NpcDef['model'], string?][] = [
+    ['横並びの学生 タク', LOOKS.packA, 'talk'],
+    ['横並びの学生 リク', LOOKS.packB, 'call'],
+    ['横並びの学生 ショウ', LOOKS.packC, 'cheer'],
+    ['横並びの学生 ケン', LOOKS.packD, 'talk'],
+  ];
+/** 道いっぱいに広がる集団。どちらも、話して道をあけてもらうことも、実力でどかすこともできる */
+function* tourTalk(c: Ctx, n: string): Talk {
+  yield say(n, '（英語で）ここが秋葉原か！ みんな横に並んで、もう一枚撮ろう！');
+  const a = yield ask(
+    '道がふさがっている。どうする？',
+    ['シャッターを押してあげる', '通してください', '実力でどかす'],
+    n,
+  );
+  if (a === 2) c.after.hit = true;
+  else if (a === 0) {
+    yield say(n, '（英語で）ありがとう、最高の一枚だ！ これ、国のお菓子。朝ごはんにどうぞ。');
+    c.heal(25);
+    c.spirit(15);
+    c.after.clear = true;
+  } else yield say(n, '（笑顔で手を振っている。撮影は、まだ続くようだ）');
+}
+function* packTalk(c: Ctx, n: string): Talk {
+  yield say(n, 'でさー、昨日のあれ見た？ （四人で横一列。道が埋まっている）');
+  const a = yield ask(
+    '道がふさがっている。どうする？',
+    ['会社員の圧で、咳払いする', '通してください', '実力でどかす'],
+    n,
+  );
+  if (a === 2) c.after.hit = true;
+  else if (a === 0) {
+    yield say(n, 'うわ、目がこわ……。す、すみません、どきます。');
+    c.after.clear = true;
+  } else yield say(n, 'え、別に広がってなくね？');
+}
+const partyNpcs = (id: PartyId): NpcDef[] =>
+  PARTY.spots.flatMap(([x, z, turn], s) =>
+    PARTY.row.map(([side, fore], i): NpcDef => {
+      const [name, model, pose] = (id === 'tour' ? TOUR : PACK)[i],
+        c = Math.cos(turn),
+        k = Math.sin(turn);
+      return {
+        id: `${id}${s}${i}`,
+        stage: 'akiba',
+        name,
+        x: x + side * c + fore * k,
+        z: z + fore * c - side * k,
+        // 隣の仲間の方へ、少し向き合う
+        dir: turn - Math.sign(side) * 0.7,
+        pose,
+        model,
+        foe: id === 'tour' ? 'tourist' : 'pack',
+        party: id,
+        when: (l, e) => partyAt(id, l.seed, l.day, e) === s,
+        talk: (q) => (id === 'tour' ? tourTalk : packTalk)(q, name),
+      };
+    }),
+  );
 
 export const COLLECTOR = 'collector';
 /** ジョーカーがいる夜か。金曜は必ず */
@@ -169,7 +244,9 @@ export const NPCS: NpcDef[] = [
           ? `また会ったね。${w}敗では、まだ足りないらしい。`
           : 'こんばんは。社内の誰よりも強い人間が、なぜ外にいると思う？',
       );
-      if ((yield ask(`勝てば賞金${yen(JOKER.prize)}。勝負するかい？`, ['勝負する', '今日はやめておく'], n)) === 0)
+      if (
+        (yield ask(`勝てば賞金${yen(REWARD.joker.yen[0])}。勝負するかい？`, ['勝負する', '今日はやめておく'], n)) === 0
+      )
         c.after.hit = true;
       else yield say(n, '賢明だ。金曜の夜は、いつもここにいるよ。');
     },
@@ -205,7 +282,7 @@ export const NPCS: NpcDef[] = [
     z: -48,
     dir: P / 2,
     model: LOOKS.mint,
-    foe: 'mate',
+    foe: 'maid',
     *talk(c) {
       yield say(
         'ミント',
@@ -521,6 +598,9 @@ export const NPCS: NpcDef[] = [
     foe: 'chief',
     talk: chat('幹部 西村', 12, ['声が小さァい！！ もう一度！！', '熱があるだと？ それは情熱だァ！！']),
   },
+  // --- 道をふさぐ集団 ---
+  ...partyNpcs('tour'),
+  ...partyNpcs('pack'),
 ];
 export const nameOf = (id: string) => NPCS.find((n) => n.id === id)!.name;
 

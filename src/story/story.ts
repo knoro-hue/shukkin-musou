@@ -49,6 +49,8 @@ const badge = (t: string, bg: string, fg: string) => {
 /** その場にいる人と、座れる場所と、会話 */
 export class Story {
   actors: Actor[] = [];
+  /** 殴られてのけぞっている人 */ struck: Actor | null = null;
+  /** 人と印。戦いの間はまとめて隠す */ readonly group = new THREE.Group();
   private spots: Spot[] = [];
   private talk: Talk | null = null;
   step: Step | null = null;
@@ -61,11 +63,13 @@ export class Story {
   private mark = badge('!', '#ffc81e', '#4a3426');
   private star = badge('★', '#d8321e', '#fff4d0');
   constructor(
-    private scene: THREE.Scene,
+    scene: THREE.Scene,
     /** 床の高さ */ private lift: (x: number, z: number) => number,
     private boxes: () => Box[],
     private ctx: () => Omit<Ctx, 'after'>,
-  ) {}
+  ) {
+    scene.add(this.group);
+  }
 
   clear() {
     for (const a of this.actors) {
@@ -113,7 +117,7 @@ export class Story {
         model.pose(def.pose ?? 'stand', 0, 999);
         model.update(1);
         this.boxes().push(box);
-        this.scene.add(model.group, mark);
+        this.group.add(model.group, mark);
         this.actors.push(a);
       }
     for (const def of SPOTS)
@@ -125,7 +129,7 @@ export class Story {
         mesh.position.set(def.x, 0.05, def.z);
         mesh.renderOrder = 4;
         mesh.visible = false;
-        this.scene.add(mesh);
+        this.group.add(mesh);
         this.spots.push({ def, mesh, shown: false });
       }
   }
@@ -144,11 +148,10 @@ export class Story {
   home(a: Actor) {
     this.place(a, a.def.x, a.def.z, a.def.dir, a.def.pose);
   }
-  /** 幹部戦の間、範囲の中の人を避難させる */
-  refresh(range: Box | null) {
+  /** 早退した人を消す */
+  refresh() {
     for (const a of this.actors) {
-      const inside = !!range && a.x > range.minX && a.x < range.maxX && a.z > range.minZ && a.z < range.maxZ;
-      a.shown = !a.out && !inside;
+      a.shown = !a.out;
       a.model.group.visible = a.shown;
       a.box.off = !a.shown;
       if (!a.shown) a.mark.visible = false;
@@ -156,6 +159,10 @@ export class Story {
   }
   actor(id: string | null) {
     return this.actors.find((a) => a.def.id === id);
+  }
+  /** 同じ集団の、まだここにいる人 */
+  party(a: Actor) {
+    return a.def.party ? this.actors.filter((q) => q.def.party === a.def.party && !q.out) : [];
   }
   point(id: string): { x: number; z: number; y: number } | null {
     const a = this.actor(id),
@@ -252,6 +259,11 @@ export class Story {
       g.rotation.y = a.dir;
       const speak = me && this.step?.k === 'say' && this.step.who.startsWith(a.def.name);
       a.model.talking = speak || (a.pose === 'call' && d < 9);
+      if (a === this.struck) {
+        a.model.pose('hurt', 0.12, 40);
+        a.model.update(dt);
+        continue;
+      }
       a.model.pose(
         sit
           ? me

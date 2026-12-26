@@ -27,6 +27,8 @@ export interface Person {
   map: THREE.Texture;
 }
 
+/** スカートの人物。蹴りや転倒で足が上がっても困らないよう、下に黒いショートパンツを履かせる */
+const SKIRTS = new Set(['taira-vest', 'reception', 'morishita', 'sakura', 'ichinose', 'walk2', 'mint']);
 const maps = new Map<string, THREE.Texture>(),
   people = new Map<string, Person>(),
   files = new Map<string, Uint8Array>(),
@@ -159,6 +161,10 @@ export function person(name: string): Person {
   geo.setAttribute('aTalk', new THREE.BufferAttribute(talk, 3));
   geo.setIndex(new THREE.BufferAttribute(I.slice(), 1));
   geo.userData.far = L.slice();
+  if (SKIRTS.has(name)) {
+    const hip = h.bones.legR1[1];
+    maps.get(name)!.userData.shorts = [hip - (hip - h.bones.legR2[1]) * 0.45, hip + 0.08];
+  }
   const out = { geo, bones: h.bones, mark: h.mark, map: maps.get(name)! };
   people.set(name, out);
   return out;

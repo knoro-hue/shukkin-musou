@@ -1,3 +1,5 @@
+import { LEVEL } from '../config/battle';
+import { need } from '../life/level';
 import { BOSSES, BOSS_ORDER, type BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
 import { WORLD } from '../config/world';
@@ -55,6 +57,8 @@ export interface MenuActions {
   carry(id: GearId): void;
   resume(): void;
   retry(): void;
+  /** 保存した所からやり直す */ reload(): void;
+  /** 戦いから逃げる */ flee(): void;
   title(): void;
   continueRun(): void;
   practice(): void;
@@ -230,13 +234,15 @@ export class Ui extends GachaUi {
       acts,
     );
   }
-  pauseMenu(a: MenuActions, s: Settings) {
-    const again = () => this.pauseMenu(a, s);
+  /** flee は、戦いから逃げられるとき */
+  pauseMenu(a: MenuActions, s: Settings, flee = false) {
+    const again = () => this.pauseMenu(a, s, flee);
     this.open(
-      `<h2>小休憩</h2><button class="btn main" data-a="res">仕事に戻る</button><div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="cat">猫</button></div><div class="row"><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="saga">物語</button><button class="btn" data-a="q">状況</button><button class="btn" data-a="help">操作</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>`,
+      `<h2>小休憩</h2><button class="btn main" data-a="res">${this.fighting ? '戦いに戻る' : '仕事に戻る'}</button>${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="cat">猫</button></div><div class="row"><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="saga">物語</button><button class="btn" data-a="q">状況</button><button class="btn" data-a="help">操作</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>`,
       'dim',
       {
         res: () => a.resume(),
+        flee: () => a.flee(),
         mv: () => this.moves(again),
         arm: () => this.carry(a, again),
         wear: () => this.wear(a, again),
@@ -247,7 +253,7 @@ export class Ui extends GachaUi {
         q: () => this.report1(again),
         help: () => this.help(a, again),
         set: () => this.settings(a, s, again),
-        retry: () => a.retry(),
+        retry: () => a.reload(),
         title: () => a.title(),
       },
     );
@@ -281,7 +287,7 @@ export class Ui extends GachaUi {
   private report1(back: () => void) {
     const { life: l, goal } = this.today();
     this.open(
-      `<h2>${dateOf(l.day).text}</h2><p>${l.day}日目 / ${LIFE.days}日　${titleOf(l.rating)}${goal ? `<br>今やること：${goal}` : ''}</p><div class="stats"><span>月給</span><b>${yen(l.pay)}</b><span>評価</span><b>${l.rating} / 100</b><span>所持金</span><b>${yen(l.money)}</b>${this.owe(l)}<span>能力</span><b class="sk">${this.skills(l)}</b><span>武器・属性</span><b class="sk">${WEAPONS[l.gear].name}・${ELEMENT[l.element].name}</b><span>服装</span><b class="sk">${OUTFITS[l.outfit].name}「${OUTFITS[l.outfit].skill}」</b></div><h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>${dateOf(l.day).text}</h2><p>${l.day}日目 / ${LIFE.days}日　${titleOf(l.rating)}${goal ? `<br>今やること：${goal}` : ''}</p><div class="stats"><span>レベル</span><b>${l.lv}${l.lv < LEVEL.max ? ` <i>あと${need(l.lv) - l.exp}</i>` : ''}</b><span>月給</span><b>${yen(l.pay)}</b><span>評価</span><b>${l.rating} / 100</b><span>所持金</span><b>${yen(l.money)}</b>${this.owe(l)}<span>能力</span><b class="sk">${this.skills(l)}</b><span>武器・属性</span><b class="sk">${WEAPONS[l.gear].name}・${ELEMENT[l.element].name}</b><span>服装</span><b class="sk">${OUTFITS[l.outfit].name}「${OUTFITS[l.outfit].skill}」</b></div><h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark',
       { back },
     );
@@ -391,7 +397,7 @@ export class Ui extends GachaUi {
       else this.toast('お金が足りない', 1.6);
     };
     this.open(
-      `<h2>買い物・返済</h2><p>武器ごとに技が違う。喧嘩になると鞄から出す　所持金 <b class="rk">${yen(l.money)}</b></p><div class="grid">${rows}${l.debt ? `<button class="btn item" data-a="repay"><b>借金を返す</b><em class="owe">${yen(l.debt)}</em><small>${l.money >= l.debt ? '全額返せる' : `手持ちの${yen(l.money)}だけ返す`}</small></button>` : ''}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>買い物・返済</h2><p>武器ごとに技が違う。喧嘩になると鞄から出す　所持金 <b class="rk">${yen(l.money)}</b></p><div class="grid">${l.debt ? `<button class="btn item" data-a="repay"><b>借金を返す</b><em class="owe">${yen(l.debt)}</em><small>${l.money >= l.debt ? '全額返せる' : `手持ちの${yen(l.money)}だけ返す`}</small></button>` : ''}${rows}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       acts,
     );
@@ -404,7 +410,7 @@ export class Ui extends GachaUi {
     );
   }
   settings(a: MenuActions, s: Settings, back: () => void) {
-    const sw = (k: 'shake' | 'vibrate' | 'leftHand', label: string, on = 'オン', off = 'オフ') =>
+    const sw = (k: 'aim' | 'shake' | 'vibrate' | 'leftHand', label: string, on = 'オン', off = 'オフ') =>
       `<div class="set">${label}<button class="btn sw ${s[k] ? 'on' : ''}" data-a="${k}">${s[k] ? on : off}</button></div>`;
     const lv = Math.round(s.volume * 5),
       draw = () => {
@@ -418,6 +424,10 @@ export class Ui extends GachaUi {
           void (
             document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
           ).then(draw, () => this.toast('この環境では全画面にできません', 1.8));
+        },
+        aim: () => {
+          s.aim = !s.aim;
+          draw();
         },
         shake: () => {
           s.shake = !s.shake;
@@ -442,7 +452,7 @@ export class Ui extends GachaUi {
         draw();
       };
     this.open(
-      `<h2>設定</h2><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div><div class="set">画質<button class="btn sw on" data-a="quality">${{ auto: '自動', smooth: 'なめらか優先', high: 'きれい優先' }[s.quality]}</button></div>${sw('shake', '画面揺れ')}${sw('vibrate', '振動（対応端末のみ）')}${sw('leftHand', 'ボタン配置', '左にボタン', '右にボタン')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="cred">素材の出典</button><button class="btn main" data-a="back">もどる</button></div>`,
+      `<h2>設定</h2><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div><div class="set">画質<button class="btn sw on" data-a="quality">${{ auto: '自動', smooth: 'なめらか優先', high: 'きれい優先' }[s.quality]}</button></div>${sw('aim', '照準サポート（遠距離の武器）')}${sw('shake', '画面揺れ')}${sw('vibrate', '振動（対応端末のみ）')}${sw('leftHand', 'ボタン配置', '左にボタン', '右にボタン')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="cred">素材の出典</button><button class="btn main" data-a="back">もどる</button></div>`,
       'dark',
       acts,
     );
@@ -455,11 +465,12 @@ export class Ui extends GachaUi {
       { back },
     );
   }
-  gameOver(a: MenuActions, label: string) {
+  /** fight は戦いに負けたとき */
+  gameOver(a: MenuActions, fight: boolean) {
     this.open(
-      `<h2>本日は体調不良</h2><p>目が回った…。少し休めば大丈夫。<br>${label}から再開します</p><button class="btn main" data-a="r">すぐに復帰する</button><button class="btn" data-a="t">タイトルへ</button>`,
+      `<h2>本日は体調不良</h2><p>目が回った…。少し休めば大丈夫。</p><button class="btn main" data-a="r">${fight ? 'もう一度戦う' : 'すぐに復帰する'}</button>${fight ? '<button class="btn" data-a="l">保存した所から</button>' : ''}<button class="btn" data-a="t">タイトルへ</button>`,
       'dim',
-      { r: () => a.retry(), t: () => a.title() },
+      { r: () => a.retry(), l: () => a.reload(), t: () => a.title() },
     );
   }
   private cards(times: Partial<Record<BossId, number>>) {
