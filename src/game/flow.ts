@@ -1,0 +1,356 @@
+import { audio, vibrate } from '../audio/audio';
+import { Boss } from '../boss/boss';
+import { World } from '../combat/world';
+import { type BossId } from '../config/bosses';
+import { LIFE, type Outcome } from '../config/life';
+import { HALL, inHall } from '../config/hall';
+import { ROUTE, STAGES, stageIndex, type StageDef, type Theme } from '../config/stages';
+import { GRADES } from '../config/look';
+import { Cinema } from '../render/cinema';
+import { PLAYER } from '../config/tuning';
+import { WORLD } from '../config/world';
+import { Input } from '../input/input';
+import { type Job } from '../life/jobs';
+import { apply, Focus, newLife, type Life } from '../life/life';
+import { SKILL_UP } from '../config/grow';
+import { HEROES, type HeroId } from '../config/heroes';
+import { Player } from '../player/player';
+import { renderCutin } from '../render/portraits';
+import type { CharModel } from '../render/rig';
+import { newStats, store } from '../save/save';
+import { Stage } from '../stage/stage';
+import { nameOf } from '../story/script';
+import { Story, type Target } from '../story/story';
+import type { After, Ctx } from '../story/types';
+import { Screen } from '../ui/screen';
+import { Tutorial } from '../tutorial';
+import { Ui, type MenuActions } from '../ui/ui';
+import { hm, LIGHTS, type GoalInfo, type Mode } from './common';
+import type { Display } from './display';
+
+/** 進行の土台：状態、場所の移動、保存、道案内 */
+export abstract class Flow {
+  readonly world = new World();
+  screen!: Screen;
+  ui!: Ui;
+  input!: Input;
+  player!: Player;
+  story!: Story;
+  protected tutorial!: Tutorial;
+  protected display!: Display;
+  mode: Mode = 'title';
+  paused = false;
+  life: Life = newLife(1);
+  protected evening = false;
+  protected clock = LIFE.startMin;
+  protected stageI = 0;
+  protected seated = false;
+  protected focus: Focus | null = null;
+  protected focusFor: 'job' | 'overtime' = 'job';
+
+  /** 会話が終わったときの続き */
+  protected then: ((a: After) => void) | null = null;
+  protected modeT = 0;
+  protected talkCd = 0;
+  protected fight: BossId | null = null;
+  protected boss: Boss | null = null;
+  protected crestT = 0;
+  protected crestN = 0;
+  protected jokerTold = false;
+  protected crowd: CharModel[] = [];
+  protected token = 0;
+
+  /** いまの仕事と、今日すでに出た仕事 */
+  job: Job | null = null;
+  protected used: string[] = [];
+  protected wayT = 0;
+  protected wayAt = 0;
+  protected actions!: MenuActions;
+  protected faces: Partial<Record<HeroId, string>> = {};
+
+  /** カットインの顔。その人で遊び始めるときに1度だけ描く */
+  protected face(id: HeroId) {
+    return (this.faces[id] ??= renderCutin(this.display.renderer, id));
+  }
+
+  readonly cinema = new Cinema();
+
+  // --- 主人公選び ---
+  protected demo: { t: number; i: number } | null = null;
+
+  /** ビルの中にいる */
+  protected inside = false;
+
+  protected get def(): StageDef {
+    return STAGES[this.stageI];
+  }
+
+  protected ctx(): Omit<Ctx, 'after'> {
+    return {
+      life: this.life,
+      evening: this.evening,
+      heal: (v) => {
+        this.player.heal(v);
+        audio.sfx('heal');
+      },
+      spirit: (v) => this.player.addGauge(v),
+    };
+  }
+
+  /** 戦っている最中か */
+  get fighting() {
+    return this.fight !== null || this.world.living.length > 0;
+  }
+
+  /** いま話しかけたり座ったりできる相手 */
+  protected get talkTarget(): Target | null {
+    return this.mode === 'play' &&
+      !this.fighting &&
+      !this.tutorial.active &&
+      this.talkCd <= 0 &&
+      this.player.state === 'free'
+      ? this.story.near(this.player.x, this.player.z)
+      : null;
+  }
+
+  protected get inRun() {
+    return !['title', 'result', 'home'].includes(this.mode);
+  }
+
+  protected setMode(m: Mode) {
+    if (m !== 'play') {
+      this.player.stopSpecial();
+      this.cinema.stop();
+    }
+    this.mode = m;
+    this.modeT = 0;
+  }
+
+  protected begin() {
+    this.cinema.prepare(this.life.hero, this.life.gear === 'fists' ? null : this.life.gear);
+    this.setMode('play');
+    this.ui.closeSheet();
+    this.ui.hud(true);
+    this.input.setEnabled(true);
+    this.talkCd = 0.4;
+  }
+
+  protected endCinematic() {
+    this.demo = null;
+    this.tutorial.stop(false);
+    this.ui.introOff();
+    this.ui.revealOff();
+    this.ui.finisher(null);
+    this.ui.elevator(false);
+    this.ui.fade(false);
+    this.ui.boss(null);
+    this.ui.combo(0);
+    this.ui.toast('', 0.01);
+    this.ui.focus(null);
+    this.world.cam.focus = null;
+    for (const m of this.crowd) m.dispose();
+    this.crowd = [];
+    this.boss = null;
+    this.fight = null;
+    this.focus = null;
+    this.seated = false;
+    this.then = null;
+    this.ui.talk(null);
+    this.ui.quest(null);
+    this.ui.way(null);
+  }
+
+  // --- 場所の移動 ---
+  protected loadStage(id: Theme) {
+    const w = this.world;
+    w.clearCombat();
+    w.fx.clear();
+    this.story.clear();
+    if (w.stage) w.stage.dispose();
+    this.stageI = stageIndex(id);
+    this.fight = null;
+    this.jokerTold = false;
+    this.crestT = this.crestN = 0;
+    this.seated = false;
+    const d = this.def,
+      out = d.theme === 'akiba';
+    w.stage = new Stage(d, this.evening);
+    w.scene.add(w.stage.group);
+    w.outdoor(out);
+    this.inside = out && inHall(this.player.x, this.player.z);
+    w.practice = null;
+    w.maxAttackers = 1;
+    w.stats ??= newStats();
+    w.cam.half = d.half;
+    w.cam.boxes = w.stage.boxes;
+    w.cam.ground = w.stage.ground ?? null;
+    w.cam.lift = (x, z) => w.stage.lift(x, z);
+    w.cam.room = out ? null : { minX: -d.half + 0.35, maxX: d.half - 0.35, minZ: d.zMin + 0.4, maxZ: d.zMax + 1 };
+    this.story.load(d.id);
+    this.stageLight();
+    if (out) w.bake(this.display.renderer);
+    void this.display.prepare(w.scene, w.cam.cam);
+    audio.play(d.track);
+  }
+
+  protected stageLight() {
+    this.display.post.grade = GRADES[this.def.theme === 'akiba' && this.evening ? 'evening' : this.def.theme];
+    const l = LIGHTS[this.def.theme === 'akiba' && this.evening ? 'evening' : this.def.theme];
+    this.world.setLight(l.sky, l.ground, l.key, l.bg, l.near, l.far);
+  }
+
+  /** その場所に入ったときの立ち位置 [x, z, カメラの向き]。向き 0 は奥(-z)を見る */
+  protected spawn(id: Theme): [number, number, number] {
+    if (id === 'akiba') return this.evening ? [HALL.lift.x, HALL.lift.z + 2.4, Math.PI / 2] : [0, 6.5, 0];
+    return id === 'office' ? [0, 10.4, 0] : [0, 2.5, 0];
+  }
+
+  protected enter(at: [number, number, number], hp: number, gauge: number) {
+    this.player.reset(at[0], at[1], hp, gauge);
+    this.player.dir = at[2] + Math.PI;
+    this.world.cam.snap(at[2]);
+  }
+
+  /** 扉を閉めて場所を変える */
+  protected travel(to: Theme, title: string, sub: string, after?: () => void) {
+    this.setMode('lift');
+    this.input.setEnabled(false);
+    this.world.clearHazards();
+    this.ui.quest(null);
+    this.ui.way(null);
+    this.ui.tag(null);
+    audio.sfx('elevator');
+    vibrate(20);
+    this.ui.elevator(true, title, sub);
+    const tk = ++this.token,
+      { hp, gauge } = this.player;
+    window.setTimeout(() => {
+      if (tk !== this.token) return;
+      this.loadStage(to);
+      this.enter(this.spawn(to), Math.min(this.player.maxHp, hp + 15), gauge);
+      after?.();
+      this.save();
+    }, 700);
+    window.setTimeout(() => {
+      if (tk !== this.token) return;
+      this.ui.elevator(false);
+      this.begin();
+      this.input.setEnabled(!this.paused);
+      this.ui.toast(this.def.name, 1.8);
+    }, 1700);
+  }
+
+  /** 能力と装備を体に反映する */
+  protected grown() {
+    const l = this.life,
+      p = this.player,
+      h = HEROES[l.hero];
+    p.maxHp = PLAYER.hp + l.skill.tough * SKILL_UP.hp;
+    p.power = (1 + l.skill.power * SKILL_UP.power) * h.power;
+    p.maxHp += h.hp;
+    p.speed = h.speed;
+    p.become(l.hero);
+    if (p.own !== l.gear) {
+      p.dropWeapon();
+      p.own = l.gear;
+    }
+    this.ui.hero = h.name;
+  }
+
+  protected save(fresh = false) {
+    const p = this.player;
+    store.saveRun({
+      life: { ...this.life, job: null },
+      stage: this.stageI,
+      evening: this.evening,
+      hp: p.hp,
+      gauge: p.gauge,
+      clock: this.clock,
+      stats: this.world.stats,
+      pos: fresh ? undefined : [p.x, p.z, this.world.cam.yaw],
+    });
+    if (!fresh) this.ui.saved();
+  }
+
+  // --- 今やること ---
+  /** 使える出入口。行き先が無いときは null */
+  protected get door(): { x: number; z: number; r: number } | null {
+    const d = this.def,
+      l = this.life;
+    if (d.theme === 'akiba') return d.doors[this.evening ? 1 : 0];
+    return d.theme === 'office' && l.phase === 'leave' ? d.doors[0] : null;
+  }
+
+  get goal(): GoalInfo | null {
+    const l = this.life,
+      d = this.def,
+      at = (title: string, text: string, id: string): GoalInfo => {
+        const q = this.story.point(id)!;
+        return { title, text, ...q, id };
+      },
+      dr = this.door,
+      go = (title: string, text: string): GoalInfo => ({ title, text, x: dr!.x, z: dr!.z, y: 1.8, id: 'door' });
+    if (d.theme === 'akiba')
+      return this.evening
+        ? go('退勤', `${WORLD.station}へ帰る`)
+        : go('出勤', inHall(this.player.x, this.player.z) ? '3階のエレベーターで18階へ' : `${WORLD.building}へ向かう`);
+    if (d.theme !== 'office') return null;
+    const t = this.job;
+    if (l.phase === 'leave') return go('退勤', 'エレベーターへ');
+    if (t?.kind === 'errand') return at(t.title, `${nameOf(t.to!)}に渡す`, t.to!);
+    if (t?.kind === 'meeting') return at(t.title, '会議室で着席する', 'meet');
+    return at('勤務', l.slot === 0 ? '自分の席に着く' : `席で次の仕事を待つ（${hm(LIFE.slots[l.slot])}）`, 'seat');
+  }
+
+  /** 街では、見通せる一番先の曲がり角を指す。距離は道のり */
+  wayPoint(g: GoalInfo): { x: number; y: number; z: number; dist: number } {
+    const p = this.player,
+      gr = this.world.stage.ground,
+      direct = { x: g.x, y: g.y + this.world.stage.lift(g.x, g.z), z: g.z, dist: Math.hypot(g.x - p.x, g.z - p.z) };
+    if (!gr || g.id !== 'door') return direct;
+    const R = this.evening ? [...ROUTE.out].reverse() : ROUTE.in,
+      st = this.world.stage,
+      up = (y: number, x: number, z: number) => y + st.lift(x, z),
+      clear = ([x, z]: [number, number]) => {
+        const d = Math.hypot(x - p.x, z - p.z),
+          n = Math.ceil(d);
+        for (let i = 1; i < n; i++)
+          if (gr.clear(p.x + ((x - p.x) * i) / n, p.z + ((z - p.z) * i) / n) < 0.6) return false;
+        return d < 60;
+      };
+    if ((this.wayT -= 1) <= 0) {
+      this.wayT = 12;
+      let k = -1;
+      for (let i = R.length - 1; i >= 0; i--)
+        if (clear(R[i])) {
+          k = i;
+          break;
+        }
+      if (k < 0) {
+        let bd = Infinity;
+        R.forEach(([x, z], i) => {
+          const d = Math.hypot(x - p.x, z - p.z);
+          if (d < bd) {
+            bd = d;
+            k = i;
+          }
+        });
+      }
+      this.wayAt = k;
+    }
+    const k = Math.min(this.wayAt, R.length - 1),
+      [x, z] = R[k];
+    let dist = Math.hypot(x - p.x, z - p.z);
+    for (let i = k; i < R.length - 1; i++) dist += Math.hypot(R[i + 1][0] - R[i][0], R[i + 1][1] - R[i][1]);
+    return { x, y: up(1.8, x, z), z, dist };
+  }
+
+  /** 給料と評価に反映して知らせる */
+  protected outcome(k: Outcome) {
+    const r = apply(this.life, k),
+      good = r.pay > 0 || r.rating > 0;
+    this.ui.report(r);
+    audio.sfx(good ? 'clear' : r.pay < 0 || r.rating < 0 ? 'guard' : 'ui');
+    if (!good && r.pay < 0) vibrate(40);
+  }
+}

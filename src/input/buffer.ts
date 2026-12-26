@@ -12,10 +12,21 @@ export type Action =
 export class ActionBuffer {
   private item: Action | null = null;
   private age = 0;
-  push(a: Action) { this.item = a; this.age = 0; }
-  peek(): Action | null { return this.item; }
-  take(): Action | null { const a = this.item; this.item = null; return a; }
-  clear() { this.item = null; }
+  push(a: Action) {
+    this.item = a;
+    this.age = 0;
+  }
+  peek(): Action | null {
+    return this.item;
+  }
+  take(): Action | null {
+    const a = this.item;
+    this.item = null;
+    return a;
+  }
+  clear() {
+    this.item = null;
+  }
   /** ヒットストップやスロー中は dt が縮むため、受付も同じだけ伸びる */
   tick(dt: number) {
     if (!this.item) return;

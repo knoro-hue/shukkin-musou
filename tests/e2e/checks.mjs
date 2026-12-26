@@ -1,176 +1,1329 @@
 /** 表示・タッチ・保存・終盤の確認。npm run build && npm run test:checks */
 import { freshSave, life, phone, runAt, serve, sleep, SHOTS } from './lib.mjs';
 
-const s = await serve(4800 + Math.floor(Math.random() * 150)); let bad = 0;
-const ok = (name, v, info = '') => { if (!v) bad++; console.log(`${v ? 'OK  ' : 'NG  '} ${name} ${v ? '' : info}`); };
-const open = async (run, o = {}) => { const d = await phone(s.url, { save: freshSave(run, o.tut ?? true), ...o }); if (run) { await sleep(350); await d.button('[data-a=cont]'); await d.page.waitForFunction(() => __game.mode !== 'title'); await sleep(250); } return d; };
+const s = await serve(4800 + Math.floor(Math.random() * 150));
+let bad = 0;
+const ok = (name, v, info = '') => {
+  if (!v) bad++;
+  console.log(`${v ? 'OK  ' : 'NG  '} ${name} ${v ? '' : info}`);
+};
+const open = async (run, o = {}) => {
+  const d = await phone(s.url, { save: freshSave(run, o.tut ?? true), ...o });
+  if (run) {
+    await sleep(350);
+    await d.button('[data-a=cont]');
+    await d.page.waitForFunction(() => __game.mode !== 'title');
+    await sleep(250);
+  }
+  return d;
+};
 const mode = (d, m, t = 8000) => d.page.waitForFunction((m) => __game.mode === m, m, { timeout: t });
 /** 会話を送る。選択肢では n 番を選ぶ */
-const chat = async (d, n = 0, until = () => __game.mode !== 'talk') => { for (let i = 0; i < 40 && !(await d.page.evaluate(until)); i++) { if ((await d.page.evaluate(() => __game.mode)) !== 'talk') { await sleep(100); continue; } const ask = await d.page.evaluate(() => __game.story.step?.k === 'ask'); if (ask) await d.button(`#talk [data-c="${n}"]`).catch(() => {}); else await d.touch.tap(d.w / 2, d.h * 0.4); await sleep(130); } };
+const chat = async (d, n = 0, until = () => __game.mode !== 'talk') => {
+  for (let i = 0; i < 40 && !(await d.page.evaluate(until)); i++) {
+    if ((await d.page.evaluate(() => __game.mode)) !== 'talk') {
+      await sleep(100);
+      continue;
+    }
+    const ask = await d.page.evaluate(() => __game.story.step?.k === 'ask');
+    if (ask) await d.button(`#talk [data-c="${n}"]`).catch(() => {});
+    else await d.touch.tap(d.w / 2, d.h * 0.4);
+    await sleep(130);
+  }
+};
 const state = (d) => d.page.evaluate(() => __game.player.state);
 /** 敵を動かさず置くだけの練習相手 */
-const dummy = (d, x = 0, z = -2) => d.page.evaluate(([x, z]) => { const g = __game; g.world.practice = 'calm'; g.story.inReach = () => null; g.world.stage.takeWalker = () => null; g.player.reset(0, -8, 100, 0); return [x, z]; }, [x, z]);
+const dummy = (d, x = 0, z = -2) =>
+  d.page.evaluate(
+    ([x, z]) => {
+      const g = __game;
+      g.world.practice = 'calm';
+      g.story.inReach = () => null;
+      g.world.stage.takeWalker = () => null;
+      g.player.reset(0, -8, 100, 0);
+      return [x, z];
+    },
+    [x, z],
+  );
 
 const LAYOUT = () => {
-  const S = __game.screen, root = { width: S.w, height: S.h }, box = (e) => { const r = e.getBoundingClientRect(), o = document.getElementById('app').getBoundingClientRect(); return S.turned ? { left: r.top, right: r.bottom, top: innerWidth - r.right, bottom: innerWidth - r.left, width: r.height, height: r.width } : { left: r.left - o.left, right: r.right - o.left, top: r.top - o.top, bottom: r.bottom - o.top, width: r.width, height: r.height }; }, scroll = (e) => { const m = e.closest('.sheet > .main'); return !!m && m.scrollHeight > m.clientHeight + 1; }, out = [], vis = (e) => { const c = getComputedStyle(e); return e.offsetParent !== null && c.visibility !== 'hidden' && +c.opacity > 0.05; };
-  const btns = [...document.querySelectorAll('#app button')].filter(vis), sheet = document.querySelector('.sheet');
+  const S = __game.screen,
+    root = { width: S.w, height: S.h },
+    box = (e) => {
+      const r = e.getBoundingClientRect(),
+        o = document.getElementById('app').getBoundingClientRect();
+      return S.turned
+        ? {
+            left: r.top,
+            right: r.bottom,
+            top: innerWidth - r.right,
+            bottom: innerWidth - r.left,
+            width: r.height,
+            height: r.width,
+          }
+        : {
+            left: r.left - o.left,
+            right: r.right - o.left,
+            top: r.top - o.top,
+            bottom: r.bottom - o.top,
+            width: r.width,
+            height: r.height,
+          };
+    },
+    scroll = (e) => {
+      const m = e.closest('.sheet > .main');
+      return !!m && m.scrollHeight > m.clientHeight + 1;
+    },
+    out = [],
+    vis = (e) => {
+      const c = getComputedStyle(e);
+      return e.offsetParent !== null && c.visibility !== 'hidden' && +c.opacity > 0.05;
+    };
+  const btns = [...document.querySelectorAll('#app button')].filter(vis),
+    sheet = document.querySelector('.sheet');
   const use = btns.filter((b) => !sheet || sheet.contains(b)).map((b) => ({ b, r: box(b) }));
-  for (const { b, r } of use) { const n = b.textContent.trim() || b.id; if (r.left < -0.5 || r.right > root.width + 0.5 || (!scroll(b) && (r.top < -0.5 || r.bottom > root.height + 0.5))) out.push(`はみ出し:${n}`); if (r.height < 43) out.push(`小さい:${n}`); }
-  const near = (a, c) => a.b.matches('.act') && c.b.matches('.act') ? Math.hypot((a.r.left + a.r.right - c.r.left - c.r.right) / 2, (a.r.top + a.r.bottom - c.r.top - c.r.bottom) / 2) < (a.r.width + c.r.width) / 2 : true; // 丸いボタンは中心の間隔で見る
-  use.forEach((a, i) => use.slice(i + 1).forEach((c) => { if (near(a, c) && a.r.left < c.r.right - 4 && c.r.left < a.r.right - 4 && a.r.top < c.r.bottom - 2 && c.r.top < a.r.bottom - 2) out.push(`重なり:${a.b.textContent.trim()}/${c.b.textContent.trim()}`); }));
+  for (const { b, r } of use) {
+    const n = b.textContent.trim() || b.id;
+    if (r.left < -0.5 || r.right > root.width + 0.5 || (!scroll(b) && (r.top < -0.5 || r.bottom > root.height + 0.5)))
+      out.push(`はみ出し:${n}`);
+    if (r.height < 43) out.push(`小さい:${n}`);
+  }
+  const near = (a, c) =>
+    a.b.matches('.act') && c.b.matches('.act')
+      ? Math.hypot(
+          (a.r.left + a.r.right - c.r.left - c.r.right) / 2,
+          (a.r.top + a.r.bottom - c.r.top - c.r.bottom) / 2,
+        ) <
+        (a.r.width + c.r.width) / 2
+      : true; // 丸いボタンは中心の間隔で見る
+  use.forEach((a, i) =>
+    use.slice(i + 1).forEach((c) => {
+      if (
+        near(a, c) &&
+        a.r.left < c.r.right - 4 &&
+        c.r.left < a.r.right - 4 &&
+        a.r.top < c.r.bottom - 2 &&
+        c.r.top < a.r.bottom - 2
+      )
+        out.push(`重なり:${a.b.textContent.trim()}/${c.b.textContent.trim()}`);
+    }),
+  );
   const w = document.createTreeWalker(document.getElementById('app'), NodeFilter.SHOW_TEXT);
-  while (w.nextNode()) { const e = w.currentNode.parentElement, t = w.currentNode.textContent.trim(); if (!t || !vis(e)) continue; const f = parseFloat(getComputedStyle(e).fontSize), r = box(e); if (f < 13.99) out.push(`文字${f}px:${t}`); if (r.width && !e.closest('#cut,.pop,#logo') && !scroll(e) && (r.left < -2 || r.right > root.width + 2 || r.top < -2 || r.bottom > root.height + 2)) out.push(`文字切れ:${t}`); }
-  if (document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1) out.push('スクロール発生');
+  while (w.nextNode()) {
+    const e = w.currentNode.parentElement,
+      t = w.currentNode.textContent.trim();
+    if (!t || !vis(e)) continue;
+    const f = parseFloat(getComputedStyle(e).fontSize),
+      r = box(e);
+    if (f < 13.99) out.push(`文字${f}px:${t}`);
+    if (
+      r.width &&
+      !e.closest('#cut,.pop,#logo') &&
+      !scroll(e) &&
+      (r.left < -2 || r.right > root.width + 2 || r.top < -2 || r.bottom > root.height + 2)
+    )
+      out.push(`文字切れ:${t}`);
+  }
+  if (document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1)
+    out.push('スクロール発生');
   return out;
 };
 
 const groups = {
-  ...Object.fromEntries([[844, 390], [932, 430], [667, 375], [740, 330], [390, 844]].map(([w, h]) => [`表示 ${w}x${h}`, async (n) => {
-    const d = await open(null, { w, h, ratio: 0.5, tut: false }), look = async (k) => { await sleep(350); const r = await d.page.evaluate(LAYOUT); ok(`${n} ${k}`, !r.length, r.join(' / ')); await d.page.screenshot({ path: `${SHOTS}ui-${w}x${h}-${k}.png` }); };
-    await look('title'); await d.button('[data-a=set]'); await look('settings'); await d.button('[data-a=leftHand]'); await sleep(300); await d.button('[data-a=leftHand]'); await sleep(300); await d.button('[data-a=back]'); await sleep(300); await d.button('[data-a=roster]'); await look('roster'); await d.button('[data-a=back]'); await sleep(300); await d.button('[data-a=new]'); await sleep(500); await look('hero'); for (const h of ['hayase', 'iwakura', 'matoba', 'fumizuki', 'taira']) { await d.button(`[data-a=${h}]`); await sleep(350); if (h !== 'taira') await look(`hero-${h}`); } ok(`${n} 主人公を選べる`, await d.page.evaluate(() => __game.life.hero === 'taira' && __game.player.hero === 'taira')); await d.button('[data-a=go]'); await mode(d, 'talk'); await sleep(300);
-    await d.page.waitForFunction(() => document.getElementById('talk').classList.contains('full')); await look('talk'); await chat(d, 0, () => __game.story.step?.k === 'ask'); await d.page.waitForFunction(() => document.getElementById('talk').classList.contains('full')); await look('choice'); await d.button('#talk [data-c="1"]'); await chat(d); await sleep(200); ok(`${n} 会話から練習へ進む`, await d.page.evaluate(() => __game.mode === 'play' && __game.tutorial.active)); await look('tutorial'); await d.button('#skip'); await sleep(300); await look('walk');
-    await d.page.evaluate(() => { const g = __game, a = g.story.actors.find((q) => q.def.foe === 'jerk'); g.player.x = a.x + 1.2; g.player.z = a.z + 1; g.player.gauge = 100; g.enrage(a); const f = g.world.living[0]; f.x = g.player.x; f.z = g.player.z - 1.1; f.setState('stagger', 6); g.world.stats.maxCombo = 32; for (let i = 0; i < 12; i++) g.world.addCombo(); }); await look('battle');
-    const b = await d.page.evaluate(() => ['special', 'grab', 'p-light', 'p-heavy', 'p-skill', 'p-dodge'].map((i) => document.getElementById(i).offsetWidth)); ok(`${n} ボタン寸法`, b[0] >= 64 && b[1] >= 56 && b.slice(2).every((q) => q >= 60), JSON.stringify(b));
-    await d.page.evaluate(() => { const g = __game; g.world.practice = null; g.world.living.slice().forEach((f) => f.takeHit({ dmg: 9999, sx: f.x, sz: f.z, knock: 0, stagger: 1 })); }); await sleep(500); await d.button('#pause'); await look('pause'); await d.button('[data-a=mv]'); await look('moves'); await d.button('[data-a=back]'); await sleep(300); await d.button('[data-a=arm]'); await look('carry'); await d.button('[data-a=back]'); await sleep(300); await d.button('[data-a=q]'); await look('status'); await d.button('[data-a=back]'); await sleep(300); await d.button('[data-a=help]'); await look('help'); await d.button('[data-a=back]'); await sleep(300); await d.button('[data-a=res]'); await sleep(200);
-    await d.page.evaluate(() => { const g = __game; g.life.phase = 'desk'; g.loadStage('office'); g.enter([-3.6, -6, 0], 100, 40); g.job = { id: 'x', by: 'kawabe', kind: 'desk', title: '一円合わない予算表' }; g.startFocus('job'); }); await sleep(500); await look('focus');
-    await d.page.evaluate(() => { const g = __game; g.focus = null; g.ui.focus(null); g.stand(); g.job = null; g.begin(); g.outcome('punch'); }); await look('report');
-    await d.page.evaluate(() => { __game.player.hp = 1; __game.player.invuln = 0; __game.player.state = 'free'; __game.player.receive(50, 0, 0); }); await d.page.waitForFunction(() => __game.ui.menuOpen); await look('gameover');
-    await d.page.evaluate(() => { const g = __game; for (const k of ['great', 'refuse', 'punch', 'late', 'mate', 'overtime']) g.outcome(k); g.life.day = 212; Object.assign(g.life, { money: 34567, debt: 98700 }); g.goHome(); g.life.bill = { label: '壊した備品の弁償', text: '総務から請求書が届いた。心当たりはある。', cost: 99000 }; g.night(); }); await sleep(3200); await look('bill'); await d.button('[data-a=p]'); await sleep(3300); await look('day');
-    await d.page.evaluate(() => { __game.life.money = 70000; }); await d.button('[data-a=study]'); await look('study'); await d.button('[data-a=power]'); await sleep(300); const g1 = await d.page.evaluate(() => [__game.life.skill.power, __game.player.power, __game.life.money].join()); ok(`${n} 腕力を鍛えられる`, g1 === '1,1.08,64000', g1); await d.button('[data-a=back]'); await sleep(300); await d.button('[data-a=shop]'); await look('shop'); await d.button('[data-a=cards]'); await sleep(400); await d.button('[data-a=repay]'); await sleep(400); const g2 = await d.page.evaluate(() => [__game.life.gear, __game.life.money, __game.life.debt].join()); ok(`${n} 武器の購入と返済`, g2.startsWith('cards,0,'), g2); await sleep(2600); await d.button('[data-a=back]'); await sleep(300);
-    await d.page.evaluate(() => { const g = __game; Object.assign(g.world.stats, { kills: 128, maxCombo: 47, damageCost: 13456800, time: 9412, bossTimes: { M: 45.2, C: 71, G: 50, H: 130 } }); g.life.day = 6; g.life.rest = null; g.life.money = 3000; g.goHome(); }); await sleep(500); await look('holiday'); await d.button('[data-a=outing]'); await sleep(300); ok(`${n} お金が足りない遊びは選べない`, await d.page.evaluate(() => __game.life.rest === null && __game.life.money === 3000)); await d.button('[data-a=sport]'); await sleep(2200); await look('holiday-night'); ok(`${n} 休日に能力が上がる`, await d.page.evaluate(() => __game.life.rest === 'sport' && __game.life.skill.power === 2 && __game.mode === 'home'));
-    await d.page.evaluate(() => { const g = __game; Object.assign(g.life, { day: 365, pay: 1234567, money: 12345678 }); g.yearEnd(); }); await sleep(500); await look('result');
-    ok(`${n} エラーなし`, !d.errors.length, d.errors.join()); await d.browser.close();
-  }])),
+  ...Object.fromEntries(
+    [
+      [844, 390],
+      [932, 430],
+      [667, 375],
+      [740, 330],
+      [390, 844],
+    ].map(([w, h]) => [
+      `表示 ${w}x${h}`,
+      async (n) => {
+        const d = await open(null, { w, h, ratio: 0.5, tut: false }),
+          look = async (k) => {
+            await sleep(350);
+            const r = await d.page.evaluate(LAYOUT);
+            ok(`${n} ${k}`, !r.length, r.join(' / '));
+            await d.page.screenshot({ path: `${SHOTS}ui-${w}x${h}-${k}.png` });
+          };
+        await look('title');
+        await d.button('[data-a=set]');
+        await look('settings');
+        await d.button('[data-a=leftHand]');
+        await sleep(300);
+        await d.button('[data-a=leftHand]');
+        await sleep(300);
+        await d.button('[data-a=back]');
+        await sleep(300);
+        await d.button('[data-a=roster]');
+        await look('roster');
+        await d.button('[data-a=back]');
+        await sleep(300);
+        await d.button('[data-a=new]');
+        await sleep(500);
+        await look('hero');
+        for (const h of ['hayase', 'iwakura', 'matoba', 'fumizuki', 'taira']) {
+          await d.button(`[data-a=${h}]`);
+          await sleep(350);
+          if (h !== 'taira') await look(`hero-${h}`);
+        }
+        ok(
+          `${n} 主人公を選べる`,
+          await d.page.evaluate(() => __game.life.hero === 'taira' && __game.player.hero === 'taira'),
+        );
+        await d.button('[data-a=go]');
+        await mode(d, 'talk');
+        await sleep(300);
+        await d.page.waitForFunction(() => document.getElementById('talk').classList.contains('full'));
+        await look('talk');
+        await chat(d, 0, () => __game.story.step?.k === 'ask');
+        await d.page.waitForFunction(() => document.getElementById('talk').classList.contains('full'));
+        await look('choice');
+        await d.button('#talk [data-c="1"]');
+        await chat(d);
+        await sleep(200);
+        ok(`${n} 会話から練習へ進む`, await d.page.evaluate(() => __game.mode === 'play' && __game.tutorial.active));
+        await look('tutorial');
+        await d.button('#skip');
+        await sleep(300);
+        await look('walk');
+        await d.page.evaluate(() => {
+          const g = __game,
+            a = g.story.actors.find((q) => q.def.foe === 'jerk');
+          g.player.x = a.x + 1.2;
+          g.player.z = a.z + 1;
+          g.player.gauge = 100;
+          g.enrage(a);
+          const f = g.world.living[0];
+          f.x = g.player.x;
+          f.z = g.player.z - 1.1;
+          f.setState('stagger', 6);
+          g.world.stats.maxCombo = 32;
+          for (let i = 0; i < 12; i++) g.world.addCombo();
+        });
+        await look('battle');
+        const b = await d.page.evaluate(() =>
+          ['special', 'grab', 'p-light', 'p-heavy', 'p-skill', 'p-dodge'].map(
+            (i) => document.getElementById(i).offsetWidth,
+          ),
+        );
+        ok(`${n} ボタン寸法`, b[0] >= 64 && b[1] >= 56 && b.slice(2).every((q) => q >= 60), JSON.stringify(b));
+        await d.page.evaluate(() => {
+          const g = __game;
+          g.world.practice = null;
+          g.world.living.slice().forEach((f) => f.takeHit({ dmg: 9999, sx: f.x, sz: f.z, knock: 0, stagger: 1 }));
+        });
+        await sleep(500);
+        await d.button('#pause');
+        await look('pause');
+        await d.button('[data-a=mv]');
+        await look('moves');
+        await d.button('[data-a=back]');
+        await sleep(300);
+        await d.button('[data-a=arm]');
+        await look('carry');
+        await d.button('[data-a=back]');
+        await sleep(300);
+        await d.button('[data-a=q]');
+        await look('status');
+        await d.button('[data-a=back]');
+        await sleep(300);
+        await d.button('[data-a=help]');
+        await look('help');
+        await d.button('[data-a=back]');
+        await sleep(300);
+        await d.button('[data-a=res]');
+        await sleep(200);
+        await d.page.evaluate(() => {
+          const g = __game;
+          g.life.phase = 'desk';
+          g.loadStage('office');
+          g.enter([-3.6, -6, 0], 100, 40);
+          g.job = { id: 'x', by: 'kawabe', kind: 'desk', title: '一円合わない予算表' };
+          g.startFocus('job');
+        });
+        await sleep(500);
+        await look('focus');
+        await d.page.evaluate(() => {
+          const g = __game;
+          g.focus = null;
+          g.ui.focus(null);
+          g.stand();
+          g.job = null;
+          g.begin();
+          g.outcome('punch');
+        });
+        await look('report');
+        await d.page.evaluate(() => {
+          __game.player.hp = 1;
+          __game.player.invuln = 0;
+          __game.player.state = 'free';
+          __game.player.receive(50, 0, 0);
+        });
+        await d.page.waitForFunction(() => __game.ui.menuOpen);
+        await look('gameover');
+        await d.page.evaluate(() => {
+          const g = __game;
+          for (const k of ['great', 'refuse', 'punch', 'late', 'mate', 'overtime']) g.outcome(k);
+          g.life.day = 212;
+          Object.assign(g.life, { money: 34567, debt: 98700 });
+          g.goHome();
+          g.life.bill = { label: '壊した備品の弁償', text: '総務から請求書が届いた。心当たりはある。', cost: 99000 };
+          g.night();
+        });
+        await sleep(3200);
+        await look('bill');
+        await d.button('[data-a=p]');
+        await sleep(3300);
+        await look('day');
+        await d.page.evaluate(() => {
+          __game.life.money = 70000;
+        });
+        await d.button('[data-a=study]');
+        await look('study');
+        await d.button('[data-a=power]');
+        await sleep(300);
+        const g1 = await d.page.evaluate(() =>
+          [__game.life.skill.power, __game.player.power, __game.life.money].join(),
+        );
+        ok(`${n} 腕力を鍛えられる`, g1 === '1,1.08,64000', g1);
+        await d.button('[data-a=back]');
+        await sleep(300);
+        await d.button('[data-a=shop]');
+        await look('shop');
+        await d.button('[data-a=cards]');
+        await sleep(400);
+        await d.button('[data-a=repay]');
+        await sleep(400);
+        const g2 = await d.page.evaluate(() => [__game.life.gear, __game.life.money, __game.life.debt].join());
+        ok(`${n} 武器の購入と返済`, g2.startsWith('cards,0,'), g2);
+        await sleep(2600);
+        await d.button('[data-a=back]');
+        await sleep(300);
+        await d.page.evaluate(() => {
+          const g = __game;
+          Object.assign(g.world.stats, {
+            kills: 128,
+            maxCombo: 47,
+            damageCost: 13456800,
+            time: 9412,
+            bossTimes: { M: 45.2, C: 71, G: 50, H: 130 },
+          });
+          g.life.day = 6;
+          g.life.rest = null;
+          g.life.money = 3000;
+          g.goHome();
+        });
+        await sleep(500);
+        await look('holiday');
+        await d.button('[data-a=outing]');
+        await sleep(300);
+        ok(
+          `${n} お金が足りない遊びは選べない`,
+          await d.page.evaluate(() => __game.life.rest === null && __game.life.money === 3000),
+        );
+        await d.button('[data-a=sport]');
+        await sleep(2200);
+        await look('holiday-night');
+        ok(
+          `${n} 休日に能力が上がる`,
+          await d.page.evaluate(
+            () => __game.life.rest === 'sport' && __game.life.skill.power === 2 && __game.mode === 'home',
+          ),
+        );
+        await d.page.evaluate(() => {
+          const g = __game;
+          Object.assign(g.life, { day: 365, pay: 1234567, money: 12345678 });
+          g.yearEnd();
+        });
+        await sleep(500);
+        await look('result');
+        ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+        await d.browser.close();
+      },
+    ]),
+  ),
 
-  ...Object.fromEntries([['タッチ', {}], ['タッチ・縦持ち', { w: 390, h: 844 }]].map(([title, size]) => [title, async (n) => {
-    const d = await open(runAt(0, [0, -8, 0]), size); await dummy(d); const T = d.touch, W = d.w, H = d.h;
-    await d.page.evaluate(() => { const g = __game, a = g.player.act.bind(g.player), m = g.world.events.move; g.story.near = () => null; window.__h = []; window.__m = []; g.player.act = (x) => { window.__h.push(x.type); a(x); }; g.world.events.move = (...q) => { window.__m.push(q[0]); m(...q); }; });
-    const hist = () => d.page.evaluate(() => { const h = window.__h; window.__h = []; return h; }), made = () => d.page.evaluate(() => { const h = window.__m; window.__m = []; return h.join(); }), at = () => d.page.evaluate(() => [__game.player.x, __game.player.z, __game.world.cam.yaw, __game.input.move.mag]), idle = () => d.page.waitForFunction(() => __game.player.state === 'free' && __game.player.nextName('l') === '傘突き', null, { timeout: 5000 });
-    // 左：移動
-    const a = await at(); await d.stick.to(0, -1); await sleep(700); const b = await at(); await sleep(400); const c = await at(); ok(`${n} 左を倒すと歩き、止めても進み続ける`, b[1] < a[1] - 0.8 && c[1] < b[1] - 0.8, [a, b, c].join());
-    await d.pad('light'); await sleep(40); const both = await at(); let h = await hist(); ok(`${n} 歩きながら別の指で弱を押せる`, h.join() === 'light' && both[3] > 0.9, h.join() + both); await d.stick.off(); await sleep(60); ok(`${n} 離したら止まる`, (await at())[3] === 0); await idle(); await made(); await hist();
-    await d.pad('heavy'); await sleep(60); await d.stick.to(1, 0); await d.pad('dodge'); await sleep(60); h = await hist(); ok(`${n} 倒した向きへ回避`, h.join() === 'heavy,dodge', h.join()); await d.stick.off(); await sleep(600); await hist();
-    // 右：ボタン
-    for (let i = 0; i < 10; i++) { await d.pad('light', 10); await sleep(20); } h = await hist(); ok(`${n} 10連打が全て届く`, h.join() === Array(10).fill('light').join(), h.join()); await sleep(500); await idle(); await made();
-    await d.pad('light'); await sleep(130); await d.pad('light'); await sleep(130); await d.pad('heavy'); await sleep(500); let m = await made(); ok(`${n} 弱→弱→強で派生`, m === '傘突き,払い,かち上げ' || m === '傘突き,払い,傘回し', m); ok(`${n} 弱→弱→強の派生先が技表どおり`, m === '傘突き,払い,傘回し', m); await sleep(500); await idle();
-    await d.pad('heavy', 60); await sleep(120); m = await made(); ok(`${n} 強を短く押すと強攻撃`, m === '唐傘割り', m); await sleep(900); await idle();
-    { const [x, y] = await (async () => d.pads.heavy)(); await T.down(x, y, 2); await sleep(600); const st = await state(d); await T.up(2); await sleep(100); m = await made(); ok(`${n} 強の長押しで溜め攻撃`, st === 'charge' && m === '一閃・直帰', st + m); } await sleep(900); await idle();
-    await d.page.evaluate(() => { __game.world.practice = null; __game.player.cds = {}; }); await d.pad('skill'); await sleep(80); const g1 = await state(d); await sleep(900); await made(); await d.pad('skill'); await sleep(80); m = await made(); ok(`${n} 技は待ち時間のあいだ出ない`, g1 === 'guard' && m === '', g1 + m); await hist();
-    // 右の空き：見回し
-    { const e0 = await at(); await T.down(W * 0.5, H * 0.45); for (const x of [40, 80, 120, 150]) await T.move(W * 0.5 + x, H * 0.45); await T.up(); await sleep(150); const e1 = await at(); h = await hist(); ok(`${n} 右側をなぞると、動かずに見回せる`, e0[2] - e1[2] > 0.8 && Math.hypot(e0[0] - e1[0], e0[1] - e1[1]) < 0.05 && !h.length, JSON.stringify([e0, e1, h])); }
-    // 指が残らない
-    await d.stick.to(1, 0); await T.move(W * 0.95, H * 0.5); await T.up(); d.stick.held = false; await sleep(60); ok(`${n} 右へはみ出して離しても残らない`, (await at())[3] === 0); await d.stick.to(0, -1); await T.cancel(); d.stick.held = false; await sleep(60); ok(`${n} 指の取り上げで残らない`, await d.page.evaluate(() => !__game.input.stick.active)); await hist();
-    await d.page.evaluate(() => { const g = __game; g.world.practice = null; g.world.stage.dropWeapon('chair', g.player.x, g.player.z - 0.6, 8); }); await sleep(500); await d.button('#grab'); await sleep(150); const r = await d.page.evaluate(() => [__game.player.weapon?.id, __game.input.stick.active]); h = await hist(); ok(`${n} つかむボタンで備品を持つ`, h.join() === 'grab' && r[0] === 'chair' && !r[1], h.join() + r);
-    ok(`${n} エラーなし`, !d.errors.length, d.errors.join()); await d.browser.close();
-  }])),
+  ...Object.fromEntries(
+    [
+      ['タッチ', {}],
+      ['タッチ・縦持ち', { w: 390, h: 844 }],
+    ].map(([title, size]) => [
+      title,
+      async (n) => {
+        const d = await open(runAt(0, [0, -8, 0]), size);
+        await dummy(d);
+        const T = d.touch,
+          W = d.w,
+          H = d.h;
+        await d.page.evaluate(() => {
+          const g = __game,
+            a = g.player.act.bind(g.player),
+            m = g.world.events.move;
+          g.story.near = () => null;
+          window.__h = [];
+          window.__m = [];
+          g.player.act = (x) => {
+            window.__h.push(x.type);
+            a(x);
+          };
+          g.world.events.move = (...q) => {
+            window.__m.push(q[0]);
+            m(...q);
+          };
+        });
+        const hist = () =>
+            d.page.evaluate(() => {
+              const h = window.__h;
+              window.__h = [];
+              return h;
+            }),
+          made = () =>
+            d.page.evaluate(() => {
+              const h = window.__m;
+              window.__m = [];
+              return h.join();
+            }),
+          at = () =>
+            d.page.evaluate(() => [__game.player.x, __game.player.z, __game.world.cam.yaw, __game.input.move.mag]),
+          idle = () =>
+            d.page.waitForFunction(
+              () => __game.player.state === 'free' && __game.player.nextName('l') === '傘突き',
+              null,
+              { timeout: 5000 },
+            );
+        // 左：移動
+        const a = await at();
+        await d.stick.to(0, -1);
+        await sleep(700);
+        const b = await at();
+        await sleep(400);
+        const c = await at();
+        ok(`${n} 左を倒すと歩き、止めても進み続ける`, b[1] < a[1] - 0.8 && c[1] < b[1] - 0.8, [a, b, c].join());
+        await d.pad('light');
+        await sleep(40);
+        const both = await at();
+        let h = await hist();
+        ok(`${n} 歩きながら別の指で弱を押せる`, h.join() === 'light' && both[3] > 0.9, h.join() + both);
+        await d.stick.off();
+        await sleep(60);
+        ok(`${n} 離したら止まる`, (await at())[3] === 0);
+        await idle();
+        await made();
+        await hist();
+        await d.pad('heavy');
+        await sleep(60);
+        await d.stick.to(1, 0);
+        await d.pad('dodge');
+        await sleep(60);
+        h = await hist();
+        ok(`${n} 倒した向きへ回避`, h.join() === 'heavy,dodge', h.join());
+        await d.stick.off();
+        await sleep(600);
+        await hist();
+        // 右：ボタン
+        for (let i = 0; i < 10; i++) {
+          await d.pad('light', 10);
+          await sleep(20);
+        }
+        h = await hist();
+        ok(`${n} 10連打が全て届く`, h.join() === Array(10).fill('light').join(), h.join());
+        await sleep(500);
+        await idle();
+        await made();
+        await d.pad('light');
+        await sleep(130);
+        await d.pad('light');
+        await sleep(130);
+        await d.pad('heavy');
+        await sleep(500);
+        let m = await made();
+        ok(`${n} 弱→弱→強で派生`, m === '傘突き,払い,かち上げ' || m === '傘突き,払い,傘回し', m);
+        ok(`${n} 弱→弱→強の派生先が技表どおり`, m === '傘突き,払い,傘回し', m);
+        await sleep(500);
+        await idle();
+        await d.pad('heavy', 60);
+        await sleep(120);
+        m = await made();
+        ok(`${n} 強を短く押すと強攻撃`, m === '唐傘割り', m);
+        await sleep(900);
+        await idle();
+        {
+          const [x, y] = await (async () => d.pads.heavy)();
+          await T.down(x, y, 2);
+          await sleep(600);
+          const st = await state(d);
+          await T.up(2);
+          await sleep(100);
+          m = await made();
+          ok(`${n} 強の長押しで溜め攻撃`, st === 'charge' && m === '一閃・直帰', st + m);
+        }
+        await sleep(900);
+        await idle();
+        await d.page.evaluate(() => {
+          __game.world.practice = null;
+          __game.player.cds = {};
+        });
+        await d.pad('skill');
+        await sleep(80);
+        const g1 = await state(d);
+        await sleep(900);
+        await made();
+        await d.pad('skill');
+        await sleep(80);
+        m = await made();
+        ok(`${n} 技は待ち時間のあいだ出ない`, g1 === 'guard' && m === '', g1 + m);
+        await hist();
+        // 右の空き：見回し
+        {
+          const e0 = await at();
+          await T.down(W * 0.5, H * 0.45);
+          for (const x of [40, 80, 120, 150]) await T.move(W * 0.5 + x, H * 0.45);
+          await T.up();
+          await sleep(150);
+          const e1 = await at();
+          h = await hist();
+          ok(
+            `${n} 右側をなぞると、動かずに見回せる`,
+            e0[2] - e1[2] > 0.8 && Math.hypot(e0[0] - e1[0], e0[1] - e1[1]) < 0.05 && !h.length,
+            JSON.stringify([e0, e1, h]),
+          );
+        }
+        // 指が残らない
+        await d.stick.to(1, 0);
+        await T.move(W * 0.95, H * 0.5);
+        await T.up();
+        d.stick.held = false;
+        await sleep(60);
+        ok(`${n} 右へはみ出して離しても残らない`, (await at())[3] === 0);
+        await d.stick.to(0, -1);
+        await T.cancel();
+        d.stick.held = false;
+        await sleep(60);
+        ok(`${n} 指の取り上げで残らない`, await d.page.evaluate(() => !__game.input.stick.active));
+        await hist();
+        await d.page.evaluate(() => {
+          const g = __game;
+          g.world.practice = null;
+          g.world.stage.dropWeapon('chair', g.player.x, g.player.z - 0.6, 8);
+        });
+        await sleep(500);
+        await d.button('#grab');
+        await sleep(150);
+        const r = await d.page.evaluate(() => [__game.player.weapon?.id, __game.input.stick.active]);
+        h = await hist();
+        ok(`${n} つかむボタンで備品を持つ`, h.join() === 'grab' && r[0] === 'chair' && !r[1], h.join() + r);
+        ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+        await d.browser.close();
+      },
+    ]),
+  ),
 
   武器の技: async (n) => {
     const d = await open(runAt(0, [-6, -40, 0]));
     const r = await d.page.evaluate(async () => {
-      const g = __game, w = g.world, p = g.player, a = g.story.actors.find((q) => q.def.foe === 'jerk'), out = [], run = (s) => { for (let i = 0; i < s * 60; i++) w.update(1 / 60); };
-      g.setMode('talk'); g.mode = 'x'; p.reset(a.x + 1.5, a.z + 1.5, 100, 0); g.mode = 'play'; g.enrage(a); g.mode = 'x'; const f = w.living[0]; f.maxHp = f.hp = 1e9; w.practice = null; f.update = () => {}; f.solid || f.setState('idle');
+      const g = __game,
+        w = g.world,
+        p = g.player,
+        a = g.story.actors.find((q) => q.def.foe === 'jerk'),
+        out = [],
+        run = (s) => {
+          for (let i = 0; i < s * 60; i++) w.update(1 / 60);
+        };
+      g.setMode('talk');
+      g.mode = 'x';
+      p.reset(a.x + 1.5, a.z + 1.5, 100, 0);
+      g.mode = 'play';
+      g.enrage(a);
+      g.mode = 'x';
+      const f = w.living[0];
+      f.maxHp = f.hp = 1e9;
+      w.practice = null;
+      f.update = () => {};
+      f.solid || f.setState('idle');
       const ids = ['fists', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'chair', 'cone'];
-      for (const id of ids) { p.dropWeapon(); if (id !== 'fists') p.give(id, 99, true); const S = p.style, far = S.range > 6;
-        for (const [k, m] of Object.entries(S.moves)) { if (id !== 'fists' && !p.weapon) p.give(id, 99, true); p.state = 'free'; p.moveId = ''; p.comboT = 0; p.ammo = 14; w.mine.clear(); p.x = a.x + 1.5; p.z = a.z + 1.5; const D = far && m.reach <= 0 ? 4 : 1.6; f.x = p.x; f.z = p.z - D; const h0 = f.hp; let n = 0; const land = p.land.bind(p); p.land = (...q) => { n++; f.x = p.x + Math.sin(p.dir) * D; f.z = p.z + Math.cos(p.dir) * D; return land(...q); }; p.start(k, 'l'); run(m.total + 0.9); delete p.land; const t = n; if (!(f.hp < h0) || (m.hits && !m.shot && t < m.hits)) out.push(`${id}.${k} ${m.name} 命中${t}/${m.hits ?? 1}`); } }
+      for (const id of ids) {
+        p.dropWeapon();
+        if (id !== 'fists') p.give(id, 99, true);
+        const S = p.style,
+          far = S.range > 6;
+        for (const [k, m] of Object.entries(S.moves)) {
+          if (id !== 'fists' && !p.weapon) p.give(id, 99, true);
+          p.state = 'free';
+          p.moveId = '';
+          p.comboT = 0;
+          p.ammo = 14;
+          w.mine.clear();
+          p.x = a.x + 1.5;
+          p.z = a.z + 1.5;
+          const D = far && m.reach <= 0 ? 4 : 1.6;
+          f.x = p.x;
+          f.z = p.z - D;
+          const h0 = f.hp;
+          let n = 0;
+          const land = p.land.bind(p);
+          p.land = (...q) => {
+            n++;
+            f.x = p.x + Math.sin(p.dir) * D;
+            f.z = p.z + Math.cos(p.dir) * D;
+            return land(...q);
+          };
+          p.start(k, 'l');
+          run(m.total + 0.9);
+          delete p.land;
+          const t = n;
+          if (!(f.hp < h0) || (m.hits && !m.shot && t < m.hits))
+            out.push(`${id}.${k} ${m.name} 命中${t}/${m.hits ?? 1}`);
+        }
+      }
       return { out, foe: !!f };
-    }); ok(`${n} 全武器の全技が、狙った相手に当たる`, r.foe && !r.out.length, r.out.join(' / '));
-    const g2 = await d.page.evaluate(() => { const g = __game, w = g.world, p = g.player, f = w.living[0], run = (s) => { for (let i = 0; i < s * 60; i++) w.update(1 / 60); }, out = []; p.dropWeapon(); p.give('stapler', 0, true); p.state = 'free'; f.x = p.x; f.z = p.z - 8; let h = f.hp; p.ammo = 3; p.act({ type: 'light' }); run(0.6); out.push(f.hp < h, p.ammo === 2); p.act({ type: 'heavy' }); run(0.7); out.push(p.ammo === 0 || p.state === 'reload'); run(1.6); out.push(p.ammo === 14); p.dropWeapon(); p.give('umbrella', 0, true); p.state = 'free'; p.cds = {}; p.act({ type: 'skill' }); run(0.2); const hp = p.hp, res = p.receive(20, f.x, f.z); out.push(res === 'dodged' && p.hp === hp && p.state === 'attack'); p.dropWeapon(); p.give('cone', 1, false); p.state = 'free'; p.own = 'umbrella'; f.z = p.z - 1.4; f.x = p.x; p.act({ type: 'light' }); run(0.6); out.push(p.weapon?.id === 'umbrella'); return out; });
-    ok(`${n} 遠くへ当たる・弾が減る・装填・傘の受け流し・拾った物が壊れたら自分の武器へ`, g2.every(Boolean), g2.join()); ok(`${n} エラーなし`, !d.errors.length, d.errors.join()); await d.browser.close();
+    });
+    ok(`${n} 全武器の全技が、狙った相手に当たる`, r.foe && !r.out.length, r.out.join(' / '));
+    const g2 = await d.page.evaluate(() => {
+      const g = __game,
+        w = g.world,
+        p = g.player,
+        f = w.living[0],
+        run = (s) => {
+          for (let i = 0; i < s * 60; i++) w.update(1 / 60);
+        },
+        out = [];
+      p.dropWeapon();
+      p.give('stapler', 0, true);
+      p.state = 'free';
+      f.x = p.x;
+      f.z = p.z - 8;
+      let h = f.hp;
+      p.ammo = 3;
+      p.act({ type: 'light' });
+      run(0.6);
+      out.push(f.hp < h, p.ammo === 2);
+      p.act({ type: 'heavy' });
+      run(0.7);
+      out.push(p.ammo === 0 || p.state === 'reload');
+      run(1.6);
+      out.push(p.ammo === 14);
+      p.dropWeapon();
+      p.give('umbrella', 0, true);
+      p.state = 'free';
+      p.cds = {};
+      p.act({ type: 'skill' });
+      run(0.2);
+      const hp = p.hp,
+        res = p.receive(20, f.x, f.z);
+      out.push(res === 'dodged' && p.hp === hp && p.state === 'attack');
+      p.dropWeapon();
+      p.give('cone', 1, false);
+      p.state = 'free';
+      p.own = 'umbrella';
+      f.z = p.z - 1.4;
+      f.x = p.x;
+      p.act({ type: 'light' });
+      run(0.6);
+      out.push(p.weapon?.id === 'umbrella');
+      return out;
+    });
+    ok(`${n} 遠くへ当たる・弾が減る・装填・傘の受け流し・拾った物が壊れたら自分の武器へ`, g2.every(Boolean), g2.join());
+    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
   },
 
   必殺技: async (n) => {
     const d = await open(runAt(0, [-6, -40, 0]));
     const r = await d.page.evaluate(() => {
-      const g = __game, w = g.world, p = g.player, out = [], a = g.story.actors.find((q) => q.def.foe === 'jerk'); p.x = a.x + 1.5; p.z = a.z + 1.5; g.enrage(a); g.frame = () => {}; const f = w.living[0]; f.update = () => {}; const I = g.renderer.info.render; let calls = 0, tri = 0;
-      const go = (each) => { p.gauge = 100; p.hp = p.maxHp; p.enter('free'); f.maxHp = 1e6; f.hp = 1e6; p.act({ type: 'special' }); for (let k = 0; k < 9 && !p.special; k++) g.tick(1 / 60); const name = p.special?.d.name; let i = 0, hits = 0, last = f.hp; while (p.special && i++ < 60 * 12) { g.tick(1 / 60); if (i % 24 === 0) { g.draw(); calls = Math.max(calls, I.calls); tri = Math.max(tri, I.triangles); } if (f.hp < last) hits++; last = f.hp; each?.(i); } return { name, hits, dmg: 1e6 - f.hp, end: i < 60 * 12 }; };
-      for (const id of ['fists', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'chair', 'cone']) { const L = []; for (let k = 0; k < 4; k++) { p.dropWeapon(); if (id === 'chair' || id === 'cone') p.give(id, 99, true); else { p.own = id; p.draw(); } const e = go(); L.push(e.name); if (!e.name || !e.end || !e.hits || e.dmg < 60 || w.realm || w.cam.shot || p.state === 'special' || !w.stage.group.visible) out.push(`${id} ${JSON.stringify(e)}`); if (p.gauge > 99) out.push(`${id} ゲージが減らない`); } if (L[0] === L[1] || L[0] !== L[2] || L[1] !== L[3]) out.push(`${id} 順番 ${L.join()}`); }
-      p.own = 'cards'; p.dropWeapon(); p.draw(); p.lastSpecial.cards = 0; let safe = true, seen = false; go((i) => { if (i === 40) safe = p.receive(50, f.x, f.z) !== 'hit' && p.hp === p.maxHp; if (w.realm && !seen) { seen = true; g.setMode('title'); g.mode = 'play'; } }); g.tick(1 / 60); const clean = !w.realm && !w.cam.shot && w.stage.group.visible && !p.special;
+      const g = __game,
+        w = g.world,
+        p = g.player,
+        out = [],
+        a = g.story.actors.find((q) => q.def.foe === 'jerk');
+      p.x = a.x + 1.5;
+      p.z = a.z + 1.5;
+      g.enrage(a);
+      g.frame = () => {};
+      const f = w.living[0];
+      f.update = () => {};
+      const I = g.renderer.info.render;
+      let calls = 0,
+        tri = 0;
+      const go = (each) => {
+        p.gauge = 100;
+        p.hp = p.maxHp;
+        p.enter('free');
+        f.maxHp = 1e6;
+        f.hp = 1e6;
+        p.act({ type: 'special' });
+        for (let k = 0; k < 9 && !p.special; k++) g.tick(1 / 60);
+        const name = p.special?.d.name;
+        let i = 0,
+          hits = 0,
+          last = f.hp;
+        while (p.special && i++ < 60 * 12) {
+          g.tick(1 / 60);
+          if (i % 24 === 0) {
+            g.draw();
+            calls = Math.max(calls, I.calls);
+            tri = Math.max(tri, I.triangles);
+          }
+          if (f.hp < last) hits++;
+          last = f.hp;
+          each?.(i);
+        }
+        return { name, hits, dmg: 1e6 - f.hp, end: i < 60 * 12 };
+      };
+      for (const id of ['fists', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'chair', 'cone']) {
+        const L = [];
+        for (let k = 0; k < 4; k++) {
+          p.dropWeapon();
+          if (id === 'chair' || id === 'cone') p.give(id, 99, true);
+          else {
+            p.own = id;
+            p.draw();
+          }
+          const e = go();
+          L.push(e.name);
+          if (
+            !e.name ||
+            !e.end ||
+            !e.hits ||
+            e.dmg < 60 ||
+            w.realm ||
+            w.cam.shot ||
+            p.state === 'special' ||
+            !w.stage.group.visible
+          )
+            out.push(`${id} ${JSON.stringify(e)}`);
+          if (p.gauge > 99) out.push(`${id} ゲージが減らない`);
+        }
+        if (L[0] === L[1] || L[0] !== L[2] || L[1] !== L[3]) out.push(`${id} 順番 ${L.join()}`);
+      }
+      p.own = 'cards';
+      p.dropWeapon();
+      p.draw();
+      p.lastSpecial.cards = 0;
+      let safe = true,
+        seen = false;
+      go((i) => {
+        if (i === 40) safe = p.receive(50, f.x, f.z) !== 'hit' && p.hp === p.maxHp;
+        if (w.realm && !seen) {
+          seen = true;
+          g.setMode('title');
+          g.mode = 'play';
+        }
+      });
+      g.tick(1 / 60);
+      const clean = !w.realm && !w.cam.shot && w.stage.group.visible && !p.special;
       return { out, safe, clean: clean && seen, calls, tri };
     });
-    ok(`${n} 全18種が出て当たり、続けて同じ技が出ない`, !r.out.length, r.out.join(' / ')); ok(`${n} 技の間は無敵`, r.safe); ok(`${n} 途中で場面が変わっても結界とカメラが残らない`, r.clean); ok(`${n} 必殺中の負荷 ${r.calls}回 ${r.tri}`, r.calls <= 200 && r.tri <= 200000); ok(`${n} エラーなし`, !d.errors.length, d.errors.join()); await d.browser.close();
+    ok(`${n} 全18種が出て当たり、続けて同じ技が出ない`, !r.out.length, r.out.join(' / '));
+    ok(`${n} 技の間は無敵`, r.safe);
+    ok(`${n} 途中で場面が変わっても結界とカメラが残らない`, r.clean);
+    ok(`${n} 必殺中の負荷 ${r.calls}回 ${r.tri}`, r.calls <= 200 && r.tri <= 200000);
+    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
   },
 
   ジョーカー: async (n) => {
     const d = await open(runAt(0, [-138, -122, -1.57], { day: 5, phase: 'leave' }));
     const r = await d.page.evaluate(() => {
-      const g = __game, w = g.world, p = g.player; g.life.day = 5; g.evening = true; g.loadStage('akiba'); g.enter([-138, -122, -1.57], 100, 0); g.frame = () => {}; const a = g.story.actors.find((q) => q.def.id === 'joker'); if (!a) return null; const near = Math.hypot(a.x - p.x, a.z - p.z);
-      p.maxHp = p.hp = 1e6; g.enrage(a); const f = w.living[0], used = new Set(), hp = p.hp, money = g.life.money, I = g.renderer.info.render; let wind = 9, calls = 0, max = 0;
-      const step = (s) => { for (let i = 0; i < s * 60; i++) { g.tick(1 / 60); if (f.last) used.add(f.last); for (const t of w.threats) wind = Math.min(wind, t.total); max = Math.max(max, w.attackerCount); if (i % 40 === 0) { g.draw(); calls = Math.max(calls, I.calls); } } };
-      step(45); const hurt = hp - p.hp; f.takeHit({ dmg: f.maxHp * 0.6, sx: p.x, sz: p.z, knock: 0, stagger: 0.4 }); const half = f.second && f.hp === f.maxHp / 2; step(45); for (let i = 0; i < 400 && f.alive; i++) f.takeHit({ dmg: 400, sx: p.x, sz: p.z, knock: 1, stagger: 0.2 }); step(1);
-      return { near, name: f.name, used: [...used], wind, hurt, half, dead: !f.alive, prize: g.life.money - money, count: g.life.jokers, calls, max };
+      const g = __game,
+        w = g.world,
+        p = g.player;
+      g.life.day = 5;
+      g.evening = true;
+      g.loadStage('akiba');
+      g.enter([-138, -122, -1.57], 100, 0);
+      g.frame = () => {};
+      const a = g.story.actors.find((q) => q.def.id === 'joker');
+      if (!a) return null;
+      const near = Math.hypot(a.x - p.x, a.z - p.z);
+      p.maxHp = p.hp = 1e6;
+      g.enrage(a);
+      const f = w.living[0],
+        used = new Set(),
+        hp = p.hp,
+        money = g.life.money,
+        I = g.renderer.info.render;
+      let wind = 9,
+        calls = 0,
+        max = 0;
+      const step = (s) => {
+        for (let i = 0; i < s * 60; i++) {
+          g.tick(1 / 60);
+          if (f.last) used.add(f.last);
+          for (const t of w.threats) wind = Math.min(wind, t.total);
+          max = Math.max(max, w.attackerCount);
+          if (i % 40 === 0) {
+            g.draw();
+            calls = Math.max(calls, I.calls);
+          }
+        }
+      };
+      step(45);
+      const hurt = hp - p.hp;
+      f.takeHit({ dmg: f.maxHp * 0.6, sx: p.x, sz: p.z, knock: 0, stagger: 0.4 });
+      const half = f.second && f.hp === f.maxHp / 2;
+      step(45);
+      for (let i = 0; i < 400 && f.alive; i++) f.takeHit({ dmg: 400, sx: p.x, sz: p.z, knock: 1, stagger: 0.2 });
+      step(1);
+      return {
+        near,
+        name: f.name,
+        used: [...used],
+        wind,
+        hurt,
+        half,
+        dead: !f.alive,
+        prize: g.life.money - money,
+        count: g.life.jokers,
+        calls,
+        max,
+      };
     });
-    ok(`${n} 金曜の帰り道にいる`, !!r && r.near < 24 && r.name === 'ジョーカー 西尾', JSON.stringify(r)); ok(`${n} 5つの技を使い、予備動作は0.6秒以上`, r.used.length === 5 && r.wind >= 0.6 && r.max <= 1, r.used.join() + r.wind); ok(`${n} 攻撃が当たる`, r.hurt > 100, r.hurt); ok(`${n} 半分で切り札、倒すと賞金`, r.half && r.dead && r.prize === 100000 && r.count === 1, JSON.stringify(r)); ok(`${n} 負荷 ${r.calls}回`, r.calls <= 200); ok(`${n} エラーなし`, !d.errors.length, d.errors.join()); await d.browser.close();
+    ok(`${n} 金曜の帰り道にいる`, !!r && r.near < 24 && r.name === 'ジョーカー 西尾', JSON.stringify(r));
+    ok(
+      `${n} 5つの技を使い、予備動作は0.6秒以上`,
+      r.used.length === 5 && r.wind >= 0.6 && r.max <= 1,
+      r.used.join() + r.wind,
+    );
+    ok(`${n} 攻撃が当たる`, r.hurt > 100, r.hurt);
+    ok(`${n} 半分で切り札、倒すと賞金`, r.half && r.dead && r.prize === 100000 && r.count === 1, JSON.stringify(r));
+    ok(`${n} 負荷 ${r.calls}回`, r.calls <= 200);
+    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
   },
 
   中断と向き: async (n) => {
-    const d = await open(runAt(2, [0, 1, 0], { phase: 'desk' })); await d.stick.to(0, -1);
-    await d.page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); ok(`${n} 別アプリで一時停止・入力解除`, await d.page.evaluate(() => __game.paused && !__game.input.stick.active && __game.ui.menuOpen)); await d.stick.off();
-    await d.page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await sleep(350); const t = await d.page.evaluate(() => __game.world.time); await sleep(300); ok(`${n} 停止中は時間が進まない`, (await d.page.evaluate(() => __game.world.time)) === t); await d.button('[data-a=res]'); await sleep(100); ok(`${n} 再開`, await d.page.evaluate(() => !__game.paused && __game.input.enabled));
-    await d.page.setViewportSize({ width: 390, height: 844 }); await sleep(300); ok(`${n} 縦に持ち替えても横画面のまま続く`, await d.page.evaluate(() => !__game.paused && __game.screen.turned && __game.screen.w === 844 && __game.world.cam.cam.aspect > 2)); await d.page.setViewportSize({ width: 844, height: 390 }); await sleep(300); ok(`${n} 横へ戻る`, await d.page.evaluate(() => !__game.screen.turned && !__game.paused));
-    await d.button('#pause'); await sleep(350); await d.button('[data-a=arm]'); await sleep(300); await d.button('[data-a=fists]'); await sleep(300); ok(`${n} 途中で武器を持ち替えられる`, await d.page.evaluate(() => __game.life.gear === 'fists' && __game.player.own === 'fists')); await d.button('[data-a=back]'); await sleep(300); await d.button('[data-a=set]'); await sleep(300); await d.button('[data-a=leftHand]'); await sleep(300); ok(`${n} 左右反転と保存`, await d.page.evaluate(() => document.getElementById('app').classList.contains('left') && JSON.parse(localStorage.getItem('shukkin-musou-save')).settings.leftHand)); await d.button('[data-a=back]'); await sleep(300); await d.button('[data-a=help]'); await sleep(300); await d.button('[data-a=pr]'); await sleep(200); const c0 = await d.page.evaluate(() => [__game.tutorial.active, __game.clock]); await sleep(300); ok(`${n} 練習の再表示・時計停止`, c0[0] && (await d.page.evaluate(() => __game.clock)) === c0[1]);
-    d.stick.x = d.w * 0.8; await d.stick.to(0, -1); await sleep(80); const mv = await d.page.evaluate(() => [__game.input.move.mag, document.getElementById('p-light').getBoundingClientRect().left]); await d.stick.off(); ok(`${n} 反転時は右で移動、左にボタン`, mv[0] > 0.9 && mv[1] < 200, mv.join()); ok(`${n} エラーなし`, !d.errors.length, d.errors.join()); await d.browser.close();
+    const d = await open(runAt(2, [0, 1, 0], { phase: 'desk' }));
+    await d.stick.to(0, -1);
+    await d.page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    ok(
+      `${n} 別アプリで一時停止・入力解除`,
+      await d.page.evaluate(() => __game.paused && !__game.input.stick.active && __game.ui.menuOpen),
+    );
+    await d.stick.off();
+    await d.page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await sleep(350);
+    const t = await d.page.evaluate(() => __game.world.time);
+    await sleep(300);
+    ok(`${n} 停止中は時間が進まない`, (await d.page.evaluate(() => __game.world.time)) === t);
+    await d.button('[data-a=res]');
+    await sleep(100);
+    ok(`${n} 再開`, await d.page.evaluate(() => !__game.paused && __game.input.enabled));
+    await d.page.setViewportSize({ width: 390, height: 844 });
+    await sleep(300);
+    ok(
+      `${n} 縦に持ち替えても横画面のまま続く`,
+      await d.page.evaluate(
+        () => !__game.paused && __game.screen.turned && __game.screen.w === 844 && __game.world.cam.cam.aspect > 2,
+      ),
+    );
+    await d.page.setViewportSize({ width: 844, height: 390 });
+    await sleep(300);
+    ok(`${n} 横へ戻る`, await d.page.evaluate(() => !__game.screen.turned && !__game.paused));
+    await d.button('#pause');
+    await sleep(350);
+    await d.button('[data-a=arm]');
+    await sleep(300);
+    await d.button('[data-a=fists]');
+    await sleep(300);
+    ok(
+      `${n} 途中で武器を持ち替えられる`,
+      await d.page.evaluate(() => __game.life.gear === 'fists' && __game.player.own === 'fists'),
+    );
+    await d.button('[data-a=back]');
+    await sleep(300);
+    await d.button('[data-a=set]');
+    await sleep(300);
+    await d.button('[data-a=leftHand]');
+    await sleep(300);
+    ok(
+      `${n} 左右反転と保存`,
+      await d.page.evaluate(
+        () =>
+          document.getElementById('app').classList.contains('left') &&
+          JSON.parse(localStorage.getItem('shukkin-musou-save')).settings.leftHand,
+      ),
+    );
+    await d.button('[data-a=back]');
+    await sleep(300);
+    await d.button('[data-a=help]');
+    await sleep(300);
+    await d.button('[data-a=pr]');
+    await sleep(200);
+    const c0 = await d.page.evaluate(() => [__game.tutorial.active, __game.clock]);
+    await sleep(300);
+    ok(`${n} 練習の再表示・時計停止`, c0[0] && (await d.page.evaluate(() => __game.clock)) === c0[1]);
+    d.stick.x = d.w * 0.8;
+    await d.stick.to(0, -1);
+    await sleep(80);
+    const mv = await d.page.evaluate(() => [
+      __game.input.move.mag,
+      document.getElementById('p-light').getBoundingClientRect().left,
+    ]);
+    await d.stick.off();
+    ok(`${n} 反転時は右で移動、左にボタン`, mv[0] > 0.9 && mv[1] < 200, mv.join());
+    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
   },
 
   保存と再開: async (n) => {
-    const d = await open(null), cases = [['朝の街', runAt(0, [-60, -83, 1.5])], ['ビルの2階', runAt(0, [-180, -134, 0], { phase: 'arrive' })], ['仕事の合間', runAt(2, [0, -9, 0], { phase: 'desk', slot: 1 })], ['仕事の途中', runAt(2, [0, -9, 0], { phase: 'job', slot: 2, job: 'x' })], ['定時後', runAt(2, [0, -9, 0], { phase: 'leave', slot: 3 }, { evening: true })], ['夕方の街', runAt(0, [-60, -83, 1.5], { phase: 'leave', slot: 3 }, { evening: true })], ['最上階', runAt(3, [0, 1, 0], { phase: 'leave', day: 365 }, { evening: true })]];
+    const d = await open(null),
+      cases = [
+        ['朝の街', runAt(0, [-60, -83, 1.5])],
+        ['ビルの2階', runAt(0, [-180, -134, 0], { phase: 'arrive' })],
+        ['仕事の合間', runAt(2, [0, -9, 0], { phase: 'desk', slot: 1 })],
+        ['仕事の途中', runAt(2, [0, -9, 0], { phase: 'job', slot: 2, job: 'x' })],
+        ['定時後', runAt(2, [0, -9, 0], { phase: 'leave', slot: 3 }, { evening: true })],
+        ['夕方の街', runAt(0, [-60, -83, 1.5], { phase: 'leave', slot: 3 }, { evening: true })],
+        ['最上階', runAt(3, [0, 1, 0], { phase: 'leave', day: 365 }, { evening: true })],
+      ];
     for (const [name, run] of cases) {
-      const r = await d.page.evaluate(async (run) => { const g = __game, wait = (ms) => new Promise((q) => setTimeout(q, ms)), data = (await 0, g); const put = () => { g.life = run.life; g.stageI = run.stage; g.evening = run.evening; g.clock = run.clock; g.loadStage(['akiba', 'akiba', 'office', 'top'][run.stage]); g.enter(run.pos, 100, 0); g.setMode('play'); g.save(); }; void data; put(); g.toTitle(); await wait(60); g.load(); await wait(100); const p = g.player, a = [g.mode, g.stageI === run.stage, g.evening === run.evening, g.life.slot === run.life.slot, g.life.phase === (run.life.phase === 'job' ? 'desk' : run.life.phase), Math.hypot(p.x - run.pos[0], p.z - run.pos[1]) < 0.3, g.stageI === 3 || !!g.goal]; p.invuln = 0; p.receive(999, 0, 0); await wait(80); const dead = g.mode; g.retry(); await wait(100); return [...a, dead, g.mode, p.hp >= 80, g.world.stats.deaths > 0, g.input.enabled]; }, run);
-      ok(`${n} ${name} 再開→体調不良→復帰`, r.join() === 'play,true,true,true,true,true,true,dead,play,true,true,true', r.join());
+      const r = await d.page.evaluate(async (run) => {
+        const g = __game,
+          wait = (ms) => new Promise((q) => setTimeout(q, ms)),
+          data = (await 0, g);
+        const put = () => {
+          g.life = run.life;
+          g.stageI = run.stage;
+          g.evening = run.evening;
+          g.clock = run.clock;
+          g.loadStage(['akiba', 'akiba', 'office', 'top'][run.stage]);
+          g.enter(run.pos, 100, 0);
+          g.setMode('play');
+          g.save();
+        };
+        void data;
+        put();
+        g.toTitle();
+        await wait(60);
+        g.load();
+        await wait(100);
+        const p = g.player,
+          a = [
+            g.mode,
+            g.stageI === run.stage,
+            g.evening === run.evening,
+            g.life.slot === run.life.slot,
+            g.life.phase === (run.life.phase === 'job' ? 'desk' : run.life.phase),
+            Math.hypot(p.x - run.pos[0], p.z - run.pos[1]) < 0.3,
+            g.stageI === 3 || !!g.goal,
+          ];
+        p.invuln = 0;
+        p.receive(999, 0, 0);
+        await wait(80);
+        const dead = g.mode;
+        g.retry();
+        await wait(100);
+        return [...a, dead, g.mode, p.hp >= 80, g.world.stats.deaths > 0, g.input.enabled];
+      }, run);
+      ok(
+        `${n} ${name} 再開→体調不良→復帰`,
+        r.join() === 'play,true,true,true,true,true,true,dead,play,true,true,true',
+        r.join(),
+      );
     }
-    await d.page.evaluate((l) => { const g = __game; g.life = l; g.stageI = 0; g.evening = true; g.loadStage('akiba'); g.enter([0, 8, 0], 100, 0); g.setMode('play'); g.goHome(); g.toTitle(); }, life({ phase: 'leave', slot: 3, day: 25 })); await sleep(300); await d.button('[data-a=cont]'); await sleep(400); const pay = await d.page.evaluate(() => [__game.mode, __game.life.money, __game.life.pay]); ok(`${n} まとめ画面から再開しても給料は一度だけ`, pay[0] === 'home' && pay[1] === 61900, pay.join()); await d.button('[data-a=near]'); await sleep(500); const nx = await d.page.evaluate(() => [__game.life.day, __game.life.slot, __game.life.absent.length, __game.evening, __game.player.x < -120].join()); ok(`${n} 翌朝は会社の近くから`, nx === '26,0,0,false,true', nx);
-    const old = await phone(s.url, { save: { ...freshSave(), run: { cp: 'office', flags: {}, hp: 50 } } }); ok(`${n} 旧版の途中保存があっても起動する`, await old.page.evaluate(() => __game.mode === 'title' && !document.querySelector('[data-a=cont]')) && !old.errors.length, old.errors.join()); await old.browser.close();
-    ok(`${n} エラーなし`, !d.errors.length, d.errors.join()); await d.browser.close();
+    await d.page.evaluate(
+      (l) => {
+        const g = __game;
+        g.life = l;
+        g.stageI = 0;
+        g.evening = true;
+        g.loadStage('akiba');
+        g.enter([0, 8, 0], 100, 0);
+        g.setMode('play');
+        g.goHome();
+        g.toTitle();
+      },
+      life({ phase: 'leave', slot: 3, day: 25 }),
+    );
+    await sleep(300);
+    await d.button('[data-a=cont]');
+    await sleep(400);
+    const pay = await d.page.evaluate(() => [__game.mode, __game.life.money, __game.life.pay]);
+    ok(`${n} まとめ画面から再開しても給料は一度だけ`, pay[0] === 'home' && pay[1] === 61900, pay.join());
+    await d.button('[data-a=near]');
+    await sleep(500);
+    const nx = await d.page.evaluate(() =>
+      [__game.life.day, __game.life.slot, __game.life.absent.length, __game.evening, __game.player.x < -120].join(),
+    );
+    ok(`${n} 翌朝は会社の近くから`, nx === '26,0,0,false,true', nx);
+    const old = await phone(s.url, { save: { ...freshSave(), run: { cp: 'office', flags: {}, hp: 50 } } });
+    ok(
+      `${n} 旧版の途中保存があっても起動する`,
+      (await old.page.evaluate(() => __game.mode === 'title' && !document.querySelector('[data-a=cont]'))) &&
+        !old.errors.length,
+      old.errors.join(),
+    );
+    await old.browser.close();
+    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
   },
 
   時計と日付: async (n) => {
-    const d = await open(runAt(2, [-3.6, -6.5, 0], { phase: 'desk' }, { clock: 700 })); const r = await d.page.evaluate(async () => { const g = __game, wait = (ms) => new Promise((q) => setTimeout(q, ms)), out = []; const c0 = g.clock; await wait(600); out.push(g.clock <= c0 + 1); g.clock = 560; g.sit(); await wait(300); out.push(g.life.sum.late === 1, g.life.pay < 250000); await wait(900); out.push(g.life.phase === 'job', g.clock >= 600); return out; }); ok(`${n} 遅刻は減給、着席で仕事が来る`, r.every(Boolean), r.join()); await d.browser.close();
-    const e = await open(runAt(0, [0, 6, 0], { day: 364, phase: 'leave', slot: 3 }, { evening: true })); const q = await e.page.evaluate(() => { const g = __game; g.goHome(); g.morning(false); return [g.life.day, g.mode, g.evening].join(); }); ok(`${n} 364日目の次は365日目の朝`, q === '365,play,false', q); await e.browser.close();
+    const d = await open(runAt(2, [-3.6, -6.5, 0], { phase: 'desk' }, { clock: 700 }));
+    const r = await d.page.evaluate(async () => {
+      const g = __game,
+        wait = (ms) => new Promise((q) => setTimeout(q, ms)),
+        out = [];
+      const c0 = g.clock;
+      await wait(600);
+      out.push(g.clock <= c0 + 1);
+      g.clock = 560;
+      g.sit();
+      await wait(300);
+      out.push(g.life.sum.late === 1, g.life.pay < 250000);
+      await wait(900);
+      out.push(g.life.phase === 'job', g.clock >= 600);
+      return out;
+    });
+    ok(`${n} 遅刻は減給、着席で仕事が来る`, r.every(Boolean), r.join());
+    await d.browser.close();
+    const e = await open(runAt(0, [0, 6, 0], { day: 364, phase: 'leave', slot: 3 }, { evening: true }));
+    const q = await e.page.evaluate(() => {
+      const g = __game;
+      g.goHome();
+      g.morning(false);
+      return [g.life.day, g.mode, g.evening].join();
+    });
+    ok(`${n} 364日目の次は365日目の朝`, q === '365,play,false', q);
+    await e.browser.close();
   },
 
   残業: async (n) => {
     const d = await open(runAt(2, [0, -9, 0], { phase: 'job', slot: 2 }));
-    const r = await d.page.evaluate(async () => { // 頼まれる日を探して定時にし、殴って負けたら同じ場面からやり直せるかを見る
-      const g = __game, wait = (ms) => new Promise((q) => setTimeout(q, ms)), out = []; let asked = 0; g.askOvertime = ((f) => function (id) { asked++; f.call(this, id); })(g.askOvertime);
-      for (let day = 1; day < 60 && !asked; day++) { if ((day - 1) % 7 > 4) continue; g.life.day = day; g.life.phase = 'desk'; g.quitting(); await wait(720); if (!asked) { g.ui.fade(false); g.begin(); } }
-      const id = g.life.ask; out.push(asked === 1, !!id, g.mode === 'talk'); while (g.story.step?.k === 'say') { g.advance(0); await wait(10); } out.push(g.story.step?.options.some((o) => o.startsWith('殴り倒'))); await wait(500); g.toTitle(); g.load(); await wait(200); out.push(g.life.ask === id, g.mode === 'talk', g.life.phase === 'leave', g.evening, !g.ui.menuOpen); g.advance(0); while (g.story.step?.k === 'say') g.advance(0); g.advance(g.story.step.options.length - 1); while (g.mode === 'talk') g.advance(0); await wait(100); if (g.mode === 'intro') { g.toTitle(); g.load(); await wait(200); out.push(g.life.ask === id); return out; } g.player.invuln = 0; g.player.state = 'free'; g.player.receive(999, 0, 0); await wait(100); out.push(g.mode === 'dead'); g.retry(); await wait(300); out.push(g.mode === 'talk', g.life.ask === id, !g.ui.menuOpen); return out;
-    }); ok(`${n} 頼まれる日があり、中断しても同じ場面から`, r.every(Boolean), r.join()); ok(`${n} エラーなし`, !d.errors.length, d.errors.join()); await d.browser.close();
+    const r = await d.page.evaluate(async () => {
+      // 頼まれる日を探して定時にし、殴って負けたら同じ場面からやり直せるかを見る
+      const g = __game,
+        wait = (ms) => new Promise((q) => setTimeout(q, ms)),
+        out = [];
+      let asked = 0;
+      g.askOvertime = ((f) =>
+        function (id) {
+          asked++;
+          f.call(this, id);
+        })(g.askOvertime);
+      for (let day = 1; day < 60 && !asked; day++) {
+        if ((day - 1) % 7 > 4) continue;
+        g.life.day = day;
+        g.life.phase = 'desk';
+        g.quitting();
+        await wait(720);
+        if (!asked) {
+          g.ui.fade(false);
+          g.begin();
+        }
+      }
+      const id = g.life.ask;
+      out.push(asked === 1, !!id, g.mode === 'talk');
+      while (g.story.step?.k === 'say') {
+        g.advance(0);
+        await wait(10);
+      }
+      out.push(g.story.step?.options.some((o) => o.startsWith('殴り倒')));
+      await wait(500);
+      g.toTitle();
+      g.load();
+      await wait(200);
+      out.push(g.life.ask === id, g.mode === 'talk', g.life.phase === 'leave', g.evening, !g.ui.menuOpen);
+      g.advance(0);
+      while (g.story.step?.k === 'say') g.advance(0);
+      g.advance(g.story.step.options.length - 1);
+      while (g.mode === 'talk') g.advance(0);
+      await wait(100);
+      if (g.mode === 'intro') {
+        g.toTitle();
+        g.load();
+        await wait(200);
+        out.push(g.life.ask === id);
+        return out;
+      }
+      g.player.invuln = 0;
+      g.player.state = 'free';
+      g.player.receive(999, 0, 0);
+      await wait(100);
+      out.push(g.mode === 'dead');
+      g.retry();
+      await wait(300);
+      out.push(g.mode === 'talk', g.life.ask === id, !g.ui.menuOpen);
+      return out;
+    });
+    ok(`${n} 頼まれる日があり、中断しても同じ場面から`, r.every(Boolean), r.join());
+    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
   },
 
   最終局面: async (n) => {
-    const d = await open(runAt(3, [0, 0, 0], { day: 365, phase: 'leave' }, { evening: true })); await d.page.evaluate(() => { __game.player.z = -7; __game.startBoss('H'); }); await mode(d, 'intro'); await sleep(400); await d.touch.tap(); await d.page.waitForFunction(() => __game.mode === 'play'); await sleep(300);
-    await d.page.evaluate(() => { const b = __game.boss; b.phase = 2; b.setState('stun', 0.1); b.hp = b.maxHp * 0.12; }); await d.page.waitForFunction(() => __game.boss.finalCharging, null, { timeout: 8000 });
-    await d.page.evaluate(() => { const g = __game, b = g.boss; g.player.x = b.x; g.player.z = Math.min(b.z + 2.6, -12.2); }); for (let i = 0; i < 5; i++) { await d.pad('light'); await sleep(60); } await sleep(200); ok(`${n} 弱攻撃では中断しない`, await d.page.evaluate(() => __game.boss.finalCharging && __game.boss.hp >= 1));
-    await d.pad('heavy', 450); await sleep(350); ok(`${n} 長押しの強攻撃で中断`, await d.page.evaluate(() => !__game.boss.finalCharging && __game.boss.state === 'stun'), await d.page.evaluate(() => __game.boss.state + __game.boss.finalCharging));
-    await d.page.evaluate(() => { __game.boss.hp = 5; }); await sleep(600); await d.pad('light'); await d.page.waitForFunction(() => __game.mode === 'finisher', null, { timeout: 4000 }); await sleep(600);
+    const d = await open(runAt(3, [0, 0, 0], { day: 365, phase: 'leave' }, { evening: true }));
+    await d.page.evaluate(() => {
+      __game.player.z = -7;
+      __game.startBoss('H');
+    });
+    await mode(d, 'intro');
+    await sleep(400);
+    await d.touch.tap();
+    await d.page.waitForFunction(() => __game.mode === 'play');
+    await sleep(300);
+    await d.page.evaluate(() => {
+      const b = __game.boss;
+      b.phase = 2;
+      b.setState('stun', 0.1);
+      b.hp = b.maxHp * 0.12;
+    });
+    await d.page.waitForFunction(() => __game.boss.finalCharging, null, { timeout: 8000 });
+    await d.page.evaluate(() => {
+      const g = __game,
+        b = g.boss;
+      g.player.x = b.x;
+      g.player.z = Math.min(b.z + 2.6, -12.2);
+    });
+    for (let i = 0; i < 5; i++) {
+      await d.pad('light');
+      await sleep(60);
+    }
+    await sleep(200);
+    ok(`${n} 弱攻撃では中断しない`, await d.page.evaluate(() => __game.boss.finalCharging && __game.boss.hp >= 1));
+    await d.pad('heavy', 450);
+    await sleep(350);
+    ok(
+      `${n} 長押しの強攻撃で中断`,
+      await d.page.evaluate(() => !__game.boss.finalCharging && __game.boss.state === 'stun'),
+      await d.page.evaluate(() => __game.boss.state + __game.boss.finalCharging),
+    );
+    await d.page.evaluate(() => {
+      __game.boss.hp = 5;
+    });
+    await sleep(600);
+    await d.pad('light');
+    await d.page.waitForFunction(() => __game.mode === 'finisher', null, { timeout: 4000 });
+    await sleep(600);
     // 何もしないと押し切られ、やり直しになる
-    await d.page.waitForFunction(() => __game.finRate < 1, null, { timeout: 6000 }); ok(`${n} 押し切られても進行不能にならない`, await d.page.evaluate(() => __game.mode === 'finisher' && __game.player.hp >= 1)); await sleep(600);
-    const f0 = await d.page.evaluate(() => { window.__p = 0; const o = __game.pushStamp.bind(__game); __game.pushStamp = () => { window.__p++; o(); }; return 0; }); void f0; let taps = 0; await d.page.screenshot({ path: `${SHOTS}finisher.png` });
+    await d.page.waitForFunction(() => __game.finRate < 1, null, { timeout: 6000 });
+    ok(
+      `${n} 押し切られても進行不能にならない`,
+      await d.page.evaluate(() => __game.mode === 'finisher' && __game.player.hp >= 1),
+    );
+    await sleep(600);
+    const f0 = await d.page.evaluate(() => {
+      window.__p = 0;
+      const o = __game.pushStamp.bind(__game);
+      __game.pushStamp = () => {
+        window.__p++;
+        o();
+      };
+      return 0;
+    });
+    void f0;
+    let taps = 0;
+    await d.page.screenshot({ path: `${SHOTS}finisher.png` });
     // 指がずれた雑な連打でも、触れた回数がそのまま数えられる
-    while (taps < 40 && (await d.page.evaluate(() => __game.mode)) === 'finisher') { await d.touch.down(480 + (taps % 5) * 12, 150 + (taps % 3) * 20); if (taps % 2) await d.touch.move(480 + (taps % 5) * 12 + 18, 150); await d.touch.up(); taps++; await sleep(50); }
-    const got = await d.page.evaluate(() => [__game.mode, window.__p]); ok(`${n} 雑な連打も全て数えて成功`, got[0] === 'reveal' && got[1] === taps, got + ' taps' + taps); await sleep(700); await d.page.screenshot({ path: `${SHOTS}reveal.png` }); await sleep(400); await d.touch.tap(); await sleep(1300); await d.page.screenshot({ path: `${SHOTS}ending.png` }); await sleep(500); await d.touch.tap(); await d.page.waitForFunction(() => __game.mode === 'result', null, { timeout: 7000 }); ok(`${n} 結果画面へ到達・保存は消える`, await d.page.evaluate(() => JSON.parse(localStorage.getItem('shukkin-musou-save')).run === null)); ok(`${n} エラーなし`, !d.errors.length, d.errors.join()); await d.browser.close();
+    while (taps < 40 && (await d.page.evaluate(() => __game.mode)) === 'finisher') {
+      await d.touch.down(480 + (taps % 5) * 12, 150 + (taps % 3) * 20);
+      if (taps % 2) await d.touch.move(480 + (taps % 5) * 12 + 18, 150);
+      await d.touch.up();
+      taps++;
+      await sleep(50);
+    }
+    const got = await d.page.evaluate(() => [__game.mode, window.__p]);
+    ok(`${n} 雑な連打も全て数えて成功`, got[0] === 'reveal' && got[1] === taps, got + ' taps' + taps);
+    await sleep(700);
+    await d.page.screenshot({ path: `${SHOTS}reveal.png` });
+    await sleep(400);
+    await d.touch.tap();
+    await sleep(1300);
+    await d.page.screenshot({ path: `${SHOTS}ending.png` });
+    await sleep(500);
+    await d.touch.tap();
+    await d.page.waitForFunction(() => __game.mode === 'result', null, { timeout: 7000 });
+    ok(
+      `${n} 結果画面へ到達・保存は消える`,
+      await d.page.evaluate(() => JSON.parse(localStorage.getItem('shukkin-musou-save')).run === null),
+    );
+    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
   },
 };
 Object.assign(groups, {
   音: async (n) => {
-    const d = await phone(s.url, { save: { ...freshSave(), settings: { volume: 0.5, shake: true, vibrate: true, leftHand: false } } });
-    await d.page.evaluate(() => { const A = AudioContext; window.__ctx = []; window.__osc = 0; window.AudioContext = class extends A { constructor() { super(); window.__ctx.push(this); } createOscillator() { window.__osc++; return super.createOscillator(); } }; });
-    await sleep(400); const a = await d.page.evaluate(() => window.__ctx.length); await d.button('[data-a=new]'); await sleep(500); await d.button('[data-a=go]'); await sleep(900); const b = await d.page.evaluate(() => [window.__ctx.length, window.__ctx[0]?.state, window.__osc]);
-    ok(`${n} 最初のタップまで無音`, a === 0, a); ok(`${n} タップ後に鳴り始める`, b[0] === 1 && b[1] === 'running' && b[2] > 3, b.join()); await chat(d, 1); await d.button('#pause'); await sleep(200); ok(`${n} 一時停止で止まる`, (await d.page.evaluate(() => window.__ctx[0].state)) === 'suspended'); ok(`${n} エラーなし`, !d.errors.length, d.errors.join()); await d.browser.close();
+    const d = await phone(s.url, {
+      save: { ...freshSave(), settings: { volume: 0.5, shake: true, vibrate: true, leftHand: false } },
+    });
+    await d.page.evaluate(() => {
+      const A = AudioContext;
+      window.__ctx = [];
+      window.__bgm = [];
+      window.AudioContext = class extends A {
+        constructor() {
+          super();
+          window.__ctx.push(this);
+        }
+        createBufferSource() {
+          const q = super.createBufferSource(),
+            start = q.start.bind(q);
+          // 長い曲だけを数える（効果音の素は1秒）
+          q.start = (...a) => {
+            if (q.buffer.duration > 20) window.__bgm.push(Math.round(q.loopEnd - q.loopStart));
+            start(...a);
+          };
+          return q;
+        }
+      };
+    });
+    await sleep(400);
+    const a = await d.page.evaluate(() => window.__ctx.length);
+    await d.button('[data-a=new]');
+    await sleep(500);
+    await d.button('[data-a=go]');
+    const music = (sec) =>
+      d.page
+        .waitForFunction((v) => window.__bgm.at(-1) === v, sec, { timeout: 15000 })
+        .then(
+          () => true,
+          () => false,
+        );
+    const town = await music(88);
+    const b = await d.page.evaluate(() => [window.__ctx.length, window.__ctx[0]?.state]);
+    ok(`${n} 最初のタップまで無音`, a === 0, a);
+    ok(`${n} タップ後に鳴り始める`, b[0] === 1 && b[1] === 'running' && town, b.join());
+    await chat(d, 1);
+    await d.page.evaluate(() => __game.enrage(__game.story.actors.find((a) => a.def.foe === 'jerk')));
+    ok(`${n} 喧嘩で速い曲に変わる`, await music(89));
+    await d.page.evaluate(() =>
+      __game.world.living.forEach((f) => f.takeHit({ dmg: 9999, sx: 0, sz: 0, knock: 1, stagger: 1 })),
+    );
+    ok(`${n} 片づくと街の曲に戻る`, await music(88));
+    await d.button('#pause');
+    await sleep(200);
+    ok(`${n} 一時停止で止まる`, (await d.page.evaluate(() => window.__ctx[0].state)) === 'suspended');
+    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
   },
   PCと負荷: async (n) => {
-    const d = await phone(s.url, { w: 1280, h: 800, save: freshSave(), pc: true }); ok(`${n} 横いっぱいに表示`, await d.page.evaluate(() => { const r = document.getElementById('app').getBoundingClientRect(); return r.width === 1280 && r.height > 780; })); await sleep(300); await d.page.click('[data-a=new]'); await sleep(400); await d.page.click('[data-a=go]'); await sleep(400); for (let i = 0; i < 40 && (await d.page.evaluate(() => __game.mode)) === 'talk'; i++) { await d.page.keyboard.press((await d.page.evaluate(() => __game.story.step?.k === 'ask')) ? '2' : i % 2 ? 'Enter' : ' '); await sleep(140); } ok(`${n} キーで会話を送れる`, await d.page.evaluate(() => __game.mode === 'play')); await d.page.evaluate(() => { __game.story.near = () => null; __game.story.inReach = () => null; __game.world.stage.takeWalker = () => null; });
-    const st = () => d.page.evaluate(() => [__game.player.state, __game.player.z]), z = (await st())[1]; await d.page.keyboard.down('w'); await sleep(400); await d.page.keyboard.up('w'); ok(`${n} キー移動`, (await st())[1] < z - 1); await d.page.keyboard.press('j'); await sleep(60); ok(`${n} キー攻撃`, (await st())[0] === 'attack'); await sleep(500); await d.page.keyboard.press('l'); await sleep(50); ok(`${n} キー回避`, (await st())[0] === 'dodge'); await sleep(500); await d.page.click('#p-light'); await sleep(50); ok(`${n} マウス攻撃`, (await st())[0] === 'attack');
-    const load = await d.page.evaluate(async (base) => { const g = __game, wait = (ms) => new Promise((q) => setTimeout(q, ms)), out = {}, I = g.renderer.info; g.ui.closeSheet(); const go = (id, at, eve = false) => { g.life = structuredClone(base); g.endCinematic(); g.evening = eve; g.loadStage(id); g.enter(at, 100, 0); g.begin(); g.life.phase = id === 'office' ? 'desk' : 'commute'; };
-      const views = { 駅前: ['akiba', [0, 6, 0]], 広場: ['akiba', [-9, -40, 0.3]], 裏通り: ['akiba', [-60, -83, 1.57]], 中央通り: ['akiba', [-103, -84, 0.9]], 会社前: ['akiba', [-132, -108, 0.75]], 振り返り: ['akiba', [-9, -40, 3.1], true], '1F': ['akiba', [-147.5, -122, 1.4]], 'エスカレーター下り': ['akiba', [-168, -136.7, -1.57]], '2F': ['akiba', [-178, -132, 2.4]], '3F': ['akiba', [-179, -115.6, -1.4]], '18階': ['office', [0, 11, 0]], '18階・席の間': ['office', [9.1, 6, 0]], '18階・振り返り': ['office', [0, -20, 3.14]], 社長室: ['office', [14.5, -30, 0]] };
-      for (const [k, v] of Object.entries(views)) { go(...v); await wait(450); out[k] = [I.render.calls, I.render.triangles]; }
-      for (const id of ['M', 'C', 'G', 'H']) { go(id === 'H' ? 'top' : 'office', [0, -5, 0]); g.startBoss(id); g.endIntro(); await wait(350); out['幹部' + id] = [I.render.calls, I.render.triangles]; }
-      const mem = []; for (let i = 0; i < 12; i++) { go(['akiba', 'home', 'office', 'top'][i % 4], [0, -2, 0]); await wait(160); if (i % 4 === 3) mem.push(I.memory.geometries, I.memory.textures); } return { out, mem: mem.slice(-4) }; }, life());
-    console.log('      描画回数・三角形', JSON.stringify(load.out), 'メモリ(形状,画像)', load.mem.join()); ok(`${n} 描画200回以下・20万三角形以下`, Object.values(load.out).every(([c, t]) => c <= 200 && t <= 200000)); ok(`${n} ステージ往復で資源が増えない`, load.mem[2] <= load.mem[0] && load.mem[3] <= load.mem[1], load.mem.join()); ok(`${n} エラーなし`, !d.errors.length, d.errors.join()); await d.browser.close();
+    const d = await phone(s.url, { w: 1280, h: 800, save: freshSave(), pc: true });
+    ok(
+      `${n} 横いっぱいに表示`,
+      await d.page.evaluate(() => {
+        const r = document.getElementById('app').getBoundingClientRect();
+        return r.width === 1280 && r.height > 780;
+      }),
+    );
+    await sleep(300);
+    await d.page.click('[data-a=new]');
+    await sleep(400);
+    await d.page.click('[data-a=go]');
+    await sleep(400);
+    for (let i = 0; i < 40 && (await d.page.evaluate(() => __game.mode)) === 'talk'; i++) {
+      await d.page.keyboard.press(
+        (await d.page.evaluate(() => __game.story.step?.k === 'ask')) ? '2' : i % 2 ? 'Enter' : ' ',
+      );
+      await sleep(140);
+    }
+    ok(`${n} キーで会話を送れる`, await d.page.evaluate(() => __game.mode === 'play'));
+    await d.page.evaluate(() => {
+      __game.story.near = () => null;
+      __game.story.inReach = () => null;
+      __game.world.stage.takeWalker = () => null;
+    });
+    const st = () => d.page.evaluate(() => [__game.player.state, __game.player.z]),
+      z = (await st())[1];
+    await d.page.keyboard.down('w');
+    await sleep(400);
+    await d.page.keyboard.up('w');
+    ok(`${n} キー移動`, (await st())[1] < z - 1);
+    await d.page.keyboard.press('j');
+    await sleep(60);
+    ok(`${n} キー攻撃`, (await st())[0] === 'attack');
+    await sleep(500);
+    await d.page.keyboard.press('l');
+    await sleep(50);
+    ok(`${n} キー回避`, (await st())[0] === 'dodge');
+    await sleep(500);
+    await d.page.click('#p-light');
+    await sleep(50);
+    ok(`${n} マウス攻撃`, (await st())[0] === 'attack');
+    const load = await d.page.evaluate(async (base) => {
+      const g = __game,
+        wait = (ms) => new Promise((q) => setTimeout(q, ms)),
+        out = {},
+        I = g.renderer.info;
+      g.ui.closeSheet();
+      const go = (id, at, eve = false) => {
+        g.life = structuredClone(base);
+        g.endCinematic();
+        g.evening = eve;
+        g.loadStage(id);
+        g.enter(at, 100, 0);
+        g.begin();
+        g.life.phase = id === 'office' ? 'desk' : 'commute';
+      };
+      const views = {
+        駅前: ['akiba', [0, 6, 0]],
+        広場: ['akiba', [-9, -40, 0.3]],
+        裏通り: ['akiba', [-60, -83, 1.57]],
+        中央通り: ['akiba', [-103, -84, 0.9]],
+        会社前: ['akiba', [-132, -108, 0.75]],
+        振り返り: ['akiba', [-9, -40, 3.1], true],
+        '1F': ['akiba', [-147.5, -122, 1.4]],
+        エスカレーター下り: ['akiba', [-168, -136.7, -1.57]],
+        '2F': ['akiba', [-178, -132, 2.4]],
+        '3F': ['akiba', [-179, -115.6, -1.4]],
+        '18階': ['office', [0, 11, 0]],
+        '18階・席の間': ['office', [9.1, 6, 0]],
+        '18階・振り返り': ['office', [0, -20, 3.14]],
+        社長室: ['office', [14.5, -30, 0]],
+      };
+      for (const [k, v] of Object.entries(views)) {
+        go(...v);
+        await wait(450);
+        out[k] = [I.render.calls, I.render.triangles];
+      }
+      for (const id of ['M', 'C', 'G', 'H']) {
+        go(id === 'H' ? 'top' : 'office', [0, -5, 0]);
+        g.startBoss(id);
+        g.endIntro();
+        await wait(350);
+        out['幹部' + id] = [I.render.calls, I.render.triangles];
+      }
+      const mem = [];
+      for (let i = 0; i < 12; i++) {
+        go(['akiba', 'home', 'office', 'top'][i % 4], [0, -2, 0]);
+        await wait(160);
+        if (i % 4 === 3) mem.push(I.memory.geometries, I.memory.textures);
+      }
+      return { out, mem: mem.slice(-4) };
+    }, life());
+    console.log('      描画回数・三角形', JSON.stringify(load.out), 'メモリ(形状,画像)', load.mem.join());
+    ok(
+      `${n} 描画200回以下・20万三角形以下`,
+      Object.values(load.out).every(([c, t]) => c <= 200 && t <= 200000),
+    );
+    ok(`${n} ステージ往復で資源が増えない`, load.mem[2] <= load.mem[0] && load.mem[3] <= load.mem[1], load.mem.join());
+    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
   },
 });
-const only = process.argv.slice(2), q = Object.entries(groups).filter(([k]) => !only.length || only.some((o) => k.includes(o)));
-const run = async ([k, f]) => { try { await f(k); } catch (e) { ok(k, false, e.message.split('\n')[0]); } };
+const only = process.argv.slice(2),
+  q = Object.entries(groups).filter(([k]) => !only.length || only.some((o) => k.includes(o)));
+const run = async ([k, f]) => {
+  try {
+    await f(k);
+  } catch (e) {
+    ok(k, false, e.message.split('\n')[0]);
+  }
+};
 // 押すタイミングを見る組は、並列の負荷で送信が遅れないよう先に単独で行う
-for (let i; (i = q.findIndex(([k]) => k.startsWith('タッチ'))) >= 0; ) await run(q.splice(i, 1)[0]);
-await Promise.all([0, 1, 2, 3].map(async () => { for (let g; (g = q.shift());) await run(g); }));
-s.stop(); console.log(bad ? `失敗 ${bad} 件` : '全て成功'); process.exit(bad ? 1 : 0);
+for (let i; (i = q.findIndex(([k]) => k.startsWith('タッチ'))) >= 0;) await run(q.splice(i, 1)[0]);
+await Promise.all(
+  [0, 1, 2, 3].map(async () => {
+    for (let g; (g = q.shift());) await run(g);
+  }),
+);
+s.stop();
+console.log(bad ? `失敗 ${bad} 件` : '全て成功');
+process.exit(bad ? 1 : 0);

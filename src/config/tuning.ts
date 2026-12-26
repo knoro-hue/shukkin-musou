@@ -3,7 +3,9 @@
 /** 左手：触れた所に出る移動スティック */
 export const STICK = {
   /** これ未満の動きでは歩かない / この距離まで倒すと最高速 / これ以上離れたら中心が指を追う */
-  deadPx: 8, fullPx: 46, leashPx: 64,
+  deadPx: 8,
+  fullPx: 46,
+  leashPx: 64,
   /** 倒し始めの速度割合 */
   minSpeed: 0.5,
   /** 画面の幅のうち、移動に使う割合 */
@@ -69,10 +71,11 @@ export const CAMERA = {
 };
 
 export const QUALITY = {
-  maxPixelRatio: 2,
   minPixelRatio: 0.75,
-  /** 平均フレーム時間がこれを超えたら解像度を下げる（ms） */
-  downMs: 21,
+  /** 平均フレーム時間がこれを超えたら軽くする（ms） */
+  downMs: 19,
+  /** 平均を取るコマ数 */
+  frames: 45,
   step: 0.8,
 };
 

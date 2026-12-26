@@ -5,7 +5,12 @@ export type SkillId = 'work' | 'talk' | 'power' | 'tough';
 export const SKILL_MAX = 10;
 export const SKILLS: Record<SkillId, { name: string; lesson: string; effect: string; done: string }> = {
   work: { name: '仕事力', lesson: '資格の勉強', effect: '集中ゲージの緑が広がる', done: '参考書を1冊、読み切った' },
-  talk: { name: '交渉力', lesson: '話し方講座', effect: '減給と評価ダウンが軽くなる', done: '謝罪の声が、いい声になった' },
+  talk: {
+    name: '交渉力',
+    lesson: '話し方講座',
+    effect: '減給と評価ダウンが軽くなる',
+    done: '謝罪の声が、いい声になった',
+  },
   power: { name: '腕力', lesson: '格闘ジム', effect: '攻撃の威力が上がる', done: 'サンドバッグに上司の顔を描いた' },
   tough: { name: '体力', lesson: '走り込み', effect: '最大体力が増える', done: '終電3本分、走った' },
 };
@@ -16,18 +21,28 @@ export const lessonFee = (lv: number) => Math.round((6_000 * (1 + lv * 0.9)) / 1
 
 /** 自分の武器は壊れない。最初の武器は主人公ごとに違い、ほかは給料で買い足す */
 export const SHOP: { id: GearId; price: number }[] = [
-  { id: 'fists', price: 0 }, { id: 'umbrella', price: 12_000 }, { id: 'cards', price: 24_000 }, { id: 'rulers', price: 36_000 }, { id: 'harisen', price: 48_000 }, { id: 'stapler', price: 72_000 }, { id: 'hammer', price: 98_000 },
+  { id: 'fists', price: 0 },
+  { id: 'umbrella', price: 12_000 },
+  { id: 'cards', price: 24_000 },
+  { id: 'rulers', price: 36_000 },
+  { id: 'harisen', price: 48_000 },
+  { id: 'stapler', price: 72_000 },
+  { id: 'hammer', price: 98_000 },
 ];
 
 export const DEBT = {
   /** 急な出費が起こる確率（1晩）と、起こらない最初の日数 */
-  rate: 0.16, from: 3,
+  rate: 0.16,
+  from: 3,
   /** 借金の利息（1日）、待ってもらうときの上乗せ、会社へ電話される評価 */
-  interest: 0.02, delayFee: 0.1,
+  interest: 0.02,
+  delayFee: 0.1,
   /** 次に来るまでの日数：待ってもらった・追い払った */
-  waitDays: 2, beatDays: 4,
+  waitDays: 2,
+  beatDays: 4,
   /** 追い払うたびに連れてくる子分の上限と、体力の伸び */
-  helpers: 3, tougher: 0.15,
+  helpers: 3,
+  tougher: 0.15,
 };
 export const BILLS: { label: string; text: string; cost: [number, number] }[] = [
   { label: 'エアコンの故障', text: '部屋のエアコンが、最後の冷気を吐いて止まった。', cost: [40_000, 90_000] },

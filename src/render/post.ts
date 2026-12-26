@@ -1,37 +1,65 @@
 import * as THREE from 'three';
 import type { Grade } from '../config/look';
+import type { Level } from './tier';
 
 const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
-const quad = (fs: string, u: Record<string, unknown>) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, uniforms: Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])) });
+const quad = (fs: string, u: Record<string, unknown>) =>
+  new THREE.ShaderMaterial({
+    vertexShader: VS,
+    fragmentShader: fs,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])),
+  });
 const LEVELS = 4;
 
 /**
  * 描いた画面に、光のにじみ・色調整・周辺の暗さ・放射状のぶれを重ねる。
- * 重い端末では lite（にじみを減らす）→ off（素通し）の順に軽くする。
+ * full（接地の影・背景ぼけあり）→ mid（なし）→ lite（輪郭のなめらかさも減らす）→ off（素通し）の順に軽い。
  */
 export class Post {
-  level: 'full' | 'lite' | 'off' = 'full';
+  level: Level = 'full';
   /** 0〜1。中心から外へ流れるぶれ / 色ずれ / 白く飛ばす量 */
-  blur = 0; split = 0; flash = 0; grade!: Grade;
+  blur = 0;
+  split = 0;
+  flash = 0;
+  grade!: Grade;
   /** 背景のぼけの強さと、ピントの合う距離・ぼけ切る距離(m) */
-  dof = 0; near = 6; far = 40;
+  dof = 0;
+  near = 6;
+  far = 40;
   /** ぶれの中心（画面の 0〜1） */
   readonly center = new THREE.Vector2(0.5, 0.5);
-  private main: THREE.WebGLRenderTarget | null = null; private chain: THREE.WebGLRenderTarget[] = []; private shade: THREE.WebGLRenderTarget[] = []; private soft: THREE.WebGLRenderTarget[] = [];
-  private scene = new THREE.Scene(); private cam = new THREE.Camera(); private mesh: THREE.Mesh;
-  private down = quad(`varying vec2 v; uniform sampler2D t; uniform vec2 px; uniform float cut;
+  private main: THREE.WebGLRenderTarget | null = null;
+  private chain: THREE.WebGLRenderTarget[] = [];
+  private shade: THREE.WebGLRenderTarget[] = [];
+  private soft: THREE.WebGLRenderTarget[] = [];
+  private scene = new THREE.Scene();
+  private cam = new THREE.Camera();
+  private mesh: THREE.Mesh;
+  private down = quad(
+    `varying vec2 v; uniform sampler2D t; uniform vec2 px; uniform float cut;
     vec3 g(vec2 o){ vec3 c = min(texture2D(t, v + o * px).rgb, vec3(12.)); if (cut > 0.) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(cut, cut + .7, l); } return c; }
-    void main(){ gl_FragColor = vec4(g(vec2(0.)) * .25 + (g(vec2(1.,1.)) + g(vec2(-1.,1.)) + g(vec2(1.,-1.)) + g(vec2(-1.,-1.))) * .1875, 1.); }`, { t: null, px: new THREE.Vector2(), cut: 0 });
-  private up = quad(`varying vec2 v; uniform sampler2D t; uniform vec2 px;
-    void main(){ vec3 c = vec3(0.); for (int i = 0; i < 8; i++) { float a = float(i) * .7854; c += texture2D(t, v + vec2(cos(a), sin(a)) * px * 1.6).rgb; } gl_FragColor = vec4(c * .125, 1.); }`, { t: null, px: new THREE.Vector2() });
+    void main(){ gl_FragColor = vec4(g(vec2(0.)) * .25 + (g(vec2(1.,1.)) + g(vec2(-1.,1.)) + g(vec2(1.,-1.)) + g(vec2(-1.,-1.))) * .1875, 1.); }`,
+    { t: null, px: new THREE.Vector2(), cut: 0 },
+  );
+  private up = quad(
+    `varying vec2 v; uniform sampler2D t; uniform vec2 px;
+    void main(){ vec3 c = vec3(0.); for (int i = 0; i < 8; i++) { float a = float(i) * .7854; c += texture2D(t, v + vec2(cos(a), sin(a)) * px * 1.6).rgb; } gl_FragColor = vec4(c * .125, 1.); }`,
+    { t: null, px: new THREE.Vector2() },
+  );
   /** 物と物の境目や足元の暗さ。奥行きの画像から周りの8点を見て求める */
-  private ao = quad(`varying vec2 v; uniform highp sampler2D t; uniform vec2 px, clip, tan2; float lin(vec2 u){ float d = texture2D(t, u).r; return clip.x * clip.y / (clip.y - d * (clip.y - clip.x)); }
+  private ao = quad(
+    `varying vec2 v; uniform highp sampler2D t; uniform vec2 px, clip, tan2; float lin(vec2 u){ float d = texture2D(t, u).r; return clip.x * clip.y / (clip.y - d * (clip.y - clip.x)); }
     vec3 at(vec2 u){ float z = lin(u); return vec3((u * 2. - 1.) * tan2 * z, z); }
     void main(){ vec3 p = at(v); if (p.z > 60.) { gl_FragColor = vec4(1.); return; } vec3 a = at(v + vec2(px.x, 0.)) - p, a2 = p - at(v - vec2(px.x, 0.)), b = at(v + vec2(0., px.y)) - p, b2 = p - at(v - vec2(0., px.y)); if (abs(a2.z) < abs(a.z)) a = a2; if (abs(b2.z) < abs(b.z)) b = b2; vec3 n = normalize(cross(b, a));
       float r = .62, q = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * 6.283, o = 0.; vec2 s = vec2(r / tan2.x, r / tan2.y) / p.z * .5; s = min(s, vec2(.16));
       for (int i = 0; i < 10; i++) { float f = (float(i) + .6) / 10., g = q + float(i) * 2.4; vec3 d = at(v + vec2(cos(g), sin(g)) * s * f) - p; float l = length(d); o += max(0., dot(d, n) / (l + .02) - .12) * smoothstep(r * 1.6, r * .3, l); }
-      gl_FragColor = vec4(mix(clamp(1. - o * .24, 0., 1.), 1., smoothstep(35., 60., p.z))); }`, { t: null, px: new THREE.Vector2(), clip: new THREE.Vector2(), tan2: new THREE.Vector2() });
-  private mix = quad(`varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash; uniform vec3 low, high; uniform vec2 mid;
+      gl_FragColor = vec4(mix(clamp(1. - o * .24, 0., 1.), 1., smoothstep(35., 60., p.z))); }`,
+    { t: null, px: new THREE.Vector2(), clip: new THREE.Vector2(), tan2: new THREE.Vector2() },
+  );
+  private mix = quad(
+    `varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash; uniform vec3 low, high; uniform vec2 mid;
     // 明るすぎる色は、色味を残したまま抑え、ごく強い光の芯だけ白くする
     vec3 shoulder(vec3 c){ float m = max(c.r, max(c.g, c.b)); if (m < .78) return c; float n = .78 + .22 * (1. - exp(-(m - .78) / .7)); return mix(c * n / m, vec3(n), smoothstep(2.2, 11., m) * .85); }
     void main(){
@@ -45,37 +73,195 @@ export class Post {
       float l = dot(s, vec3(.3, .59, .11)); s = mix(vec3(l), s, sat);
       vec2 q = (v - .5) * vec2(1.25, 1.1); s *= 1. - vig * smoothstep(.25, .95, length(q)); s = mix(s, vec3(1.), flash);
       gl_FragColor = vec4(s, 1.);
-    }`, { t: null, b: null, ao: null, soft: null, deep: null, clip: new THREE.Vector2(), apx: new THREE.Vector2(), dof: new THREE.Vector4(), bloom: 0.5, expo: 1, contrast: 1, sat: 1, vig: 0.3, blur: 0, split: 0, flash: 0, low: new THREE.Vector3(), high: new THREE.Vector3(1, 1, 1), mid: this.center });
+    }`,
+    {
+      t: null,
+      b: null,
+      ao: null,
+      soft: null,
+      deep: null,
+      clip: new THREE.Vector2(),
+      apx: new THREE.Vector2(),
+      dof: new THREE.Vector4(),
+      bloom: 0.5,
+      expo: 1,
+      contrast: 1,
+      sat: 1,
+      vig: 0.3,
+      blur: 0,
+      split: 0,
+      flash: 0,
+      low: new THREE.Vector3(),
+      high: new THREE.Vector3(1, 1, 1),
+      mid: this.center,
+    },
+  );
 
   constructor(private r: THREE.WebGLRenderer) {
-    this.up.blending = THREE.AdditiveBlending; this.up.transparent = true;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mix); this.mesh.frustumCulled = false; this.scene.add(this.mesh);
+    this.up.blending = THREE.AdditiveBlending;
+    this.up.transparent = true;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mix);
+    this.mesh.frustumCulled = false;
+    this.scene.add(this.mesh);
   }
-  private free() { this.main?.depthTexture?.dispose(); this.main?.dispose(); this.main = null; for (const c of [...this.chain, ...this.shade, ...this.soft]) c.dispose(); this.chain = []; this.shade = []; this.soft = []; }
+  private free() {
+    this.main?.depthTexture?.dispose();
+    this.main?.dispose();
+    this.main = null;
+    for (const c of [...this.chain, ...this.shade, ...this.soft]) c.dispose();
+    this.chain = [];
+    this.shade = [];
+    this.soft = [];
+  }
   /** 画面の大きさか軽さが変わったら作り直す */
-  reset() { this.free(); }
+  reset() {
+    this.free();
+  }
+  private color: {
+    type: THREE.TextureDataType;
+    format?: THREE.PixelFormat;
+    internalFormat?: THREE.PixelFormatGPU;
+  } | null = null;
+  /** 明るさの幅を保ったまま、1画素を8バイトから4バイトにする。使えない端末では元の形式にする */
+  private pick() {
+    const small = {
+        type: THREE.UnsignedInt101111Type,
+        format: THREE.RGBFormat,
+        internalFormat: 'R11F_G11F_B10F' as THREE.PixelFormatGPU,
+      },
+      r = this.r,
+      gl = r.getContext() as WebGL2RenderingContext,
+      old = r.getRenderTarget();
+    let ok = false;
+    for (const samples of [0, 2]) {
+      const t = new THREE.WebGLRenderTarget(4, 4, { ...small, stencilBuffer: true, samples });
+      r.setRenderTarget(t);
+      r.clear();
+      ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      r.setRenderTarget(old);
+      t.dispose();
+      if (!ok) break;
+    }
+    return ok && gl.getError() === 0 ? small : { type: THREE.HalfFloatType };
+  }
+  /** 材質の準備を、実際に描く先と同じ条件で行う */
+  target<T>(f: () => T): T {
+    const r = this.r,
+      old = r.getRenderTarget();
+    if (this.level !== 'off') {
+      if (!this.main) this.make();
+      r.setRenderTarget(this.main);
+    }
+    const v = f();
+    r.setRenderTarget(old);
+    return v;
+  }
+  /** 後処理のプログラムを先に作っておく */
+  warm() {
+    this.target(() => {
+      for (const m of [this.down, this.up, this.ao, this.mix]) {
+        this.mesh.material = m;
+        this.r.compile(this.scene, this.cam);
+      }
+    });
+    this.mesh.material = this.mix;
+    this.r.compile(this.scene, this.cam);
+  }
   private make() {
-    const s = this.r.getDrawingBufferSize(new THREE.Vector2()), lite = this.level === 'lite', o = { type: THREE.HalfFloatType, depthBuffer: false } as const;
-    this.main = new THREE.WebGLRenderTarget(s.x, s.y, { type: THREE.HalfFloatType, stencilBuffer: true, samples: lite ? 0 : this.r.getPixelRatio() < 2 ? 4 : 2 });
-    if (!lite) { const d = new THREE.DepthTexture(s.x, s.y, THREE.UnsignedInt248Type); d.format = THREE.DepthStencilFormat; this.main.depthTexture = d; const at = (k: number, f: object) => new THREE.WebGLRenderTarget(Math.max(2, Math.round(s.x / k)), Math.max(2, Math.round(s.y / k)), f); this.shade = [at(2, { depthBuffer: false })]; this.soft = [at(4, o), at(8, o)]; }
-    for (let i = 0, w = s.x, h = s.y; i < (lite ? LEVELS - 1 : LEVELS); i++) { const k = i ? 2 : lite ? 6 : 4; w = Math.max(2, Math.round(w / k)); h = Math.max(2, Math.round(h / k)); this.chain.push(new THREE.WebGLRenderTarget(w, h, o)); }
+    const s = this.r.getDrawingBufferSize(new THREE.Vector2()),
+      lite = this.level !== 'full',
+      c = (this.color ??= this.pick()),
+      o = { ...c, depthBuffer: false } as const;
+    this.main = new THREE.WebGLRenderTarget(s.x, s.y, {
+      ...c,
+      stencilBuffer: true,
+      samples: this.level === 'lite' ? 0 : this.level === 'mid' ? 2 : this.r.getPixelRatio() < 2 ? 4 : 2,
+    });
+    if (!lite) {
+      const d = new THREE.DepthTexture(s.x, s.y, THREE.UnsignedInt248Type);
+      d.format = THREE.DepthStencilFormat;
+      this.main.depthTexture = d;
+      const at = (k: number, f: object) =>
+        new THREE.WebGLRenderTarget(Math.max(2, Math.round(s.x / k)), Math.max(2, Math.round(s.y / k)), f);
+      this.shade = [at(2, { depthBuffer: false })];
+      this.soft = [at(4, o), at(8, o)];
+    }
+    for (let i = 0, w = s.x, h = s.y; i < (lite ? LEVELS - 1 : LEVELS); i++) {
+      const k = i ? 2 : lite ? 6 : 4;
+      w = Math.max(2, Math.round(w / k));
+      h = Math.max(2, Math.round(h / k));
+      this.chain.push(new THREE.WebGLRenderTarget(w, h, o));
+    }
   }
   private pass(m: THREE.ShaderMaterial, src: THREE.WebGLRenderTarget | null, dst: THREE.WebGLRenderTarget | null) {
-    if (src) { m.uniforms.t.value = src.texture; (m.uniforms.px?.value as THREE.Vector2 | undefined)?.set(1 / src.width, 1 / src.height); }
-    this.mesh.material = m; this.r.setRenderTarget(dst); this.r.render(this.scene, this.cam);
+    if (src) {
+      m.uniforms.t.value = src.texture;
+      (m.uniforms.px?.value as THREE.Vector2 | undefined)?.set(1 / src.width, 1 / src.height);
+    }
+    this.mesh.material = m;
+    this.r.setRenderTarget(dst);
+    this.r.render(this.scene, this.cam);
   }
 
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
-    const r = this.r; r.info.autoReset = false; r.info.reset();
-    if (this.level === 'off') { r.setRenderTarget(null); r.render(scene, cam); return; }
+    const r = this.r;
+    r.info.autoReset = false;
+    r.info.reset();
+    if (this.level === 'off') {
+      r.setRenderTarget(null);
+      r.render(scene, cam);
+      return;
+    }
     if (!this.main) this.make();
-    r.setRenderTarget(this.main); r.render(scene, cam);
-    const auto = r.autoClear, C = this.chain, q = this.mix.uniforms, full = this.shade.length > 0; r.autoClear = false; q.dof.value.set(this.near, this.far, this.dof, full ? 1 : 0);
-    if (full) { const a = this.ao.uniforms, D = this.main!.depthTexture!, th = Math.tan((cam.fov * Math.PI) / 360); a.t.value = q.deep.value = D; a.px.value.set(1 / this.main!.width, 1 / this.main!.height); a.clip.value.set(cam.near, cam.far); q.clip.value.set(cam.near, cam.far); a.tan2.value.set(th * cam.aspect, th); this.pass(this.ao, null, this.shade[0]); q.ao.value = this.shade[0].texture; q.apx.value.set(1 / this.shade[0].width, 1 / this.shade[0].height); this.down.uniforms.cut.value = 0; if (this.dof > 0) { this.pass(this.down, this.main, this.soft[0]); this.pass(this.down, this.soft[0], this.soft[1]); this.up.blending = THREE.NoBlending; this.pass(this.up, this.soft[1], this.soft[0]); this.up.blending = THREE.AdditiveBlending; } q.soft.value = this.soft[0].texture; }
-    this.down.uniforms.cut.value = 1.02; this.pass(this.down, this.main, C[0]); this.down.uniforms.cut.value = 0;
+    r.setRenderTarget(this.main);
+    r.render(scene, cam);
+    const auto = r.autoClear,
+      C = this.chain,
+      q = this.mix.uniforms,
+      full = this.shade.length > 0;
+    r.autoClear = false;
+    q.dof.value.set(this.near, this.far, this.dof, full ? 1 : 0);
+    if (full) {
+      const a = this.ao.uniforms,
+        D = this.main!.depthTexture!,
+        th = Math.tan((cam.fov * Math.PI) / 360);
+      a.t.value = q.deep.value = D;
+      a.px.value.set(1 / this.main!.width, 1 / this.main!.height);
+      a.clip.value.set(cam.near, cam.far);
+      q.clip.value.set(cam.near, cam.far);
+      a.tan2.value.set(th * cam.aspect, th);
+      this.pass(this.ao, null, this.shade[0]);
+      q.ao.value = this.shade[0].texture;
+      q.apx.value.set(1 / this.shade[0].width, 1 / this.shade[0].height);
+      this.down.uniforms.cut.value = 0;
+      if (this.dof > 0) {
+        this.pass(this.down, this.main, this.soft[0]);
+        this.pass(this.down, this.soft[0], this.soft[1]);
+        this.up.blending = THREE.NoBlending;
+        this.pass(this.up, this.soft[1], this.soft[0]);
+        this.up.blending = THREE.AdditiveBlending;
+      }
+      q.soft.value = this.soft[0].texture;
+    }
+    this.down.uniforms.cut.value = 1.02;
+    this.pass(this.down, this.main, C[0]);
+    this.down.uniforms.cut.value = 0;
     for (let i = 1; i < C.length; i++) this.pass(this.down, C[i - 1], C[i]);
     for (let i = C.length - 1; i > 0; i--) this.pass(this.up, C[i], C[i - 1]);
-    const u = this.mix.uniforms, g = this.grade; u.b.value = C[0].texture; u.bloom.value = g.bloom; u.expo.value = g.expo; u.contrast.value = g.contrast; u.sat.value = g.sat; u.vig.value = g.vignette; u.low.value.set(...g.low); u.high.value.set(...g.high); u.blur.value = this.blur; u.split.value = this.split; u.flash.value = this.flash;
-    this.pass(this.mix, this.main, null); r.autoClear = auto;
+    const u = this.mix.uniforms,
+      g = this.grade;
+    u.b.value = C[0].texture;
+    u.bloom.value = g.bloom;
+    u.expo.value = g.expo;
+    u.contrast.value = g.contrast;
+    u.sat.value = g.sat;
+    u.vig.value = g.vignette;
+    u.low.value.set(...g.low);
+    u.high.value.set(...g.high);
+    u.blur.value = this.blur;
+    u.split.value = this.split;
+    u.flash.value = this.flash;
+    this.pass(this.mix, this.main, null);
+    r.autoClear = auto;
   }
 }

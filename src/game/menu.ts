@@ -1,0 +1,177 @@
+import { audio } from '../audio/audio';
+import { LIFE } from '../config/life';
+import { STAGES } from '../config/stages';
+import { RETRY_MIN_HP } from '../config/tuning';
+import { dateOf, newLife, reviveLife, yen } from '../life/life';
+import { type HeroId } from '../config/heroes';
+import { newStats, store } from '../save/save';
+import { opening } from '../story/script';
+import { clone, comboKeys, STATION_SHOT } from './common';
+import { FightFlow } from './fight';
+
+/** 題名・主人公選び・再開・一時停止 */
+export abstract class MenuFlow extends FightFlow {
+  // --- メニュー操作 ---
+  protected toTitle() {
+    this.demo = null;
+    this.token++;
+    this.paused = false;
+    audio.resume();
+    this.endCinematic();
+    this.setMode('title');
+    this.life = store.data.run ? reviveLife(clone(store.data.run.life)) : newLife(1);
+    this.grown();
+    this.evening = false;
+    this.loadStage('akiba');
+    this.ui.hud(false);
+    this.input.setEnabled(false);
+    audio.play('title');
+    this.player.reset(0, 6.5, this.player.maxHp, 0);
+    this.world.cam.focus = STATION_SHOT;
+    this.world.cam.snap();
+    const r = store.data.run;
+    this.ui.title(
+      this.actions,
+      r ? `${dateOf(r.life.day).text}・${r.life.day}日目　月給${yen(r.life.pay)}` : null,
+      store.data.settings,
+    );
+  }
+
+  /** 選んでいる主人公を駅前に立たせ、その武器の連続技を見せる */
+  protected choose(id: HeroId) {
+    this.token++;
+    this.setMode('title');
+    this.life = newLife(1, id);
+    this.grown();
+    const p = this.player;
+    p.reset(0, 6.5, p.maxHp, 0);
+    p.dir = 0.35;
+    p.draw();
+    this.demo = { t: 0.5, i: 0 };
+    this.world.cam.focus = { x: 0, y: 1.05, z: 6.5, dist: 4.1, height: 1.45, side: 0, yaw: 0, shift: 0.27 };
+    this.world.cam.snap();
+    this.ui.heroes(
+      this.actions,
+      id,
+      () => this.toTitle(),
+      (q) => this.choose(q),
+    );
+  }
+
+  protected playDemo(real: number) {
+    const d = this.demo!,
+      p = this.player,
+      S = p.style,
+      seq: (string | null)[] = [...comboKeys(S), null, S.start.h, S.moves[S.start.h].h ?? null, null, S.start.c, null];
+    let left = Math.min(real, 0.05);
+    this.world.time += left;
+    p.dir = 0.35;
+    while (left > 0) {
+      const dt = Math.min(left, 1 / 60);
+      left -= dt;
+      d.t += dt;
+      p.preview(seq[d.i % seq.length], d.t, dt);
+      const m = seq[d.i % seq.length],
+        M = m ? S.moves[m] : null;
+      if (
+        d.t >
+        (M
+          ? (S.moves[m!].l === seq[(d.i + 1) % seq.length] || M.h === seq[(d.i + 1) % seq.length]
+              ? M.cancelAt
+              : M.total) +
+            ((M.hits ?? 1) - 1) * 0.02
+          : 0.7)
+      ) {
+        d.t = 0;
+        d.i++;
+      }
+    }
+  }
+
+  protected newRun(hero: HeroId = this.life.hero) {
+    this.demo = null;
+    this.world.stats = newStats();
+    this.life = newLife(undefined, hero);
+    this.grown();
+    this.player.reset(0, 6.5, this.player.maxHp, 0);
+    this.clock = LIFE.startMin;
+    this.stageI = 0;
+    this.evening = false;
+    this.save(true);
+    this.load();
+  }
+
+  /** 保存した所から始める */
+  protected load() {
+    const run = store.data.run;
+    if (!run) {
+      this.newRun();
+      return;
+    }
+    this.token++;
+    this.paused = false;
+    audio.resume();
+    this.endCinematic();
+    this.world.stats = clone(run.stats);
+    this.life = reviveLife(clone(run.life));
+    this.grown();
+    this.clock = run.clock;
+    this.evening = run.evening;
+    this.job = null;
+    this.used = [];
+    const l = this.life;
+    if (l.phase === 'job') l.phase = 'desk';
+    l.job = null;
+    if (l.phase === 'home') {
+      this.goHome();
+      return;
+    }
+    const old = run.stage === 1;
+    this.loadStage(STAGES[run.stage]?.id ?? 'akiba');
+    this.enter((!old && run.pos) || this.spawn(this.def.id), Math.max(run.hp, 1), run.gauge);
+    if (l.ask) {
+      this.begin();
+      this.askOvertime(l.ask);
+      return;
+    }
+    this.begin();
+    if (l.day === 1 && l.phase === 'commute' && !run.pos && !old) {
+      this.world.cam.focus = { ...STATION_SHOT, y: 1.25, dist: 3.9, height: 1.7, z: this.player.z };
+      this.world.cam.snap();
+      this.say(opening, null, (a) => {
+        this.save();
+        if (a.practice) this.tutorial.start();
+      });
+    } else this.ui.toast(`${dateOf(l.day).text}　${this.def.name}`, 2);
+  }
+
+  protected retry() {
+    const run = store.data.run;
+    if (!run) {
+      this.newRun();
+      return;
+    }
+    run.hp = Math.max(run.hp, RETRY_MIN_HP);
+    run.stats.deaths = this.world.stats.deaths;
+    run.stats.time = this.world.stats.time;
+    store.flush();
+    this.load();
+  }
+
+  pause() {
+    if (this.paused || !this.inRun || this.mode === 'dead') return;
+    this.paused = true;
+    this.input.setEnabled(false);
+    this.player.setCharging(false, true);
+    audio.suspend();
+    this.ui.pauseMenu(this.actions, store.data.settings);
+  }
+
+  protected resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    this.ui.closeSheet();
+    this.input.setEnabled(this.mode !== 'lift' && this.mode !== 'talk');
+    audio.resume();
+  }
+}

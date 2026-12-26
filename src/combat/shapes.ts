@@ -7,7 +7,8 @@ export type Shape =
   | { kind: 'cone'; x: number; z: number; dir: number; r: number; half: number };
 
 export function inShape(s: Shape, x: number, z: number, pad = 0): boolean {
-  const dx = x - s.x, dz = z - s.z;
+  const dx = x - s.x,
+    dz = z - s.z;
   if (s.kind === 'line') {
     const f = dx * Math.sin(s.dir) + dz * Math.cos(s.dir);
     const side = dx * Math.cos(s.dir) - dz * Math.sin(s.dir);

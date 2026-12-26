@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "node tests/e2e/run.mjs",
-    "test:checks": "node tests/e2e/checks.mjs"
+    "test:checks": "node tests/e2e/checks.mjs",
+    "format": "prettier --write \"src/**/*.{ts,css}\" \"tests/**/*.{ts,mjs}\" \"tools/**/*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.{ts,css}\" \"tests/**/*.{ts,mjs}\" \"tools/**/*.mjs\""
   },
   "dependencies": {
     "three": "^0.188.0"
@@ -18,6 +20,7 @@
   "devDependencies": {
     "@types/three": "^0.188.0",
     "playwright": "^1.63.0",
+    "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

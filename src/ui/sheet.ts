@@ -1,0 +1,90 @@
+import { audio } from '../audio/audio';
+import { Hud } from './hud';
+
+interface Sheet {
+  el: HTMLElement;
+  back?: () => void;
+}
+
+/** 上に重ねる1枚の画面：左に内容、右にボタン */
+export abstract class SheetUi extends Hud {
+  private sheet: Sheet | null = null;
+
+  get menuOpen() {
+    return this.sheet !== null;
+  }
+  closeSheet() {
+    this.sheet?.el.remove();
+    this.sheet = null;
+  }
+  protected open(html: string, cls: string, acts: Record<string, () => void>) {
+    this.closeSheet();
+    const el = document.createElement('div');
+    el.className = `sheet ${cls}`;
+    el.innerHTML = html;
+    // 横画面では、左に内容、右にボタンを並べる
+    const main = document.createElement('div'),
+      side = document.createElement('div');
+    main.className = 'main';
+    side.className = 'side';
+    for (const c of [...el.children]) (c.matches('.btn, .row, .to-side') ? side : main).append(c);
+    el.append(main, side);
+    this.drag(main);
+    this.root.append(el);
+    this.sheet = { el };
+    // 直前の連打がそのままボタンを押してしまうのを防ぐ
+    const born = performance.now();
+    el.querySelectorAll<HTMLElement>('[data-a]').forEach((b) =>
+      b.addEventListener('click', () => {
+        if (performance.now() - born < 250) return;
+        audio.unlock();
+        audio.sfx('ui');
+        acts[b.dataset.a!]?.();
+      }),
+    );
+    return el;
+  }
+  /** 内容が画面より長いとき、指でなぞって送る */
+  protected drag(m: HTMLElement) {
+    const more = () => m.classList.toggle('more', m.scrollTop + m.clientHeight < m.scrollHeight - 2);
+    requestAnimationFrame(more);
+    m.addEventListener('scroll', more, { passive: true });
+    let id = -1,
+      y0 = 0,
+      top = 0,
+      moved = false;
+    m.addEventListener('pointerdown', (e) => {
+      id = e.pointerId;
+      y0 = this.screen.at(e.clientX, e.clientY)[1];
+      top = m.scrollTop;
+      moved = false;
+    });
+    m.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      const d = this.screen.at(e.clientX, e.clientY)[1] - y0;
+      if (Math.abs(d) > 8) moved = true;
+      if (moved) m.scrollTop = top - d;
+    });
+    for (const n of ['pointerup', 'pointercancel', 'pointerleave'] as const)
+      m.addEventListener(n, () => {
+        id = -1;
+      });
+    m.addEventListener(
+      'click',
+      (e) => {
+        if (moved) {
+          e.stopPropagation();
+          moved = false;
+        }
+      },
+      true,
+    );
+    m.addEventListener(
+      'wheel',
+      (e) => {
+        m.scrollTop += e.deltaY;
+      },
+      { passive: true },
+    );
+  }
+}

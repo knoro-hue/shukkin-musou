@@ -4,17 +4,33 @@ import { STYLES, type StyleId } from './moves';
 export type GearId = 'fists' | 'umbrella' | 'rulers' | 'harisen' | 'hammer' | 'stapler' | 'cards';
 export type WeaponId = GearId | 'chair' | 'keyboard' | 'monitor' | 'cone';
 export interface WeaponDef {
-  name: string; style: StyleId; dmgMul: number; reachAdd: number;
+  name: string;
+  style: StyleId;
+  dmgMul: number;
+  reachAdd: number;
   /** 拾った物が壊れるまでの回数。自分の武器は壊れない（0） */
   durability: number;
   /** 壊したときの弁償額 */
   cost: number;
 }
-const own = (style: GearId, dmgMul = 1): WeaponDef => ({ name: STYLES[style].name, style, dmgMul, reachAdd: 0, durability: 0, cost: 0 });
+const own = (style: GearId, dmgMul = 1): WeaponDef => ({
+  name: STYLES[style].name,
+  style,
+  dmgMul,
+  reachAdd: 0,
+  durability: 0,
+  cost: 0,
+});
 
 /** 追加するときは moves.ts に技を、render/models.ts の weaponGeometry に形を足す */
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
-  fists: own('fists'), umbrella: own('umbrella'), rulers: own('rulers'), harisen: own('harisen', 1.1), hammer: own('hammer'), stapler: own('stapler'), cards: own('cards'),
+  fists: own('fists'),
+  umbrella: own('umbrella'),
+  rulers: own('rulers'),
+  harisen: own('harisen', 1.1),
+  hammer: own('hammer'),
+  stapler: own('stapler'),
+  cards: own('cards'),
   chair: { name: 'オフィスチェア', style: 'bulky', dmgMul: 1, reachAdd: 0.3, durability: 9, cost: 18000 },
   monitor: { name: 'モニター', style: 'bulky', dmgMul: 1.15, reachAdd: 0, durability: 7, cost: 32000 },
   keyboard: { name: 'キーボード', style: 'bat', dmgMul: 1, reachAdd: 0, durability: 14, cost: 6800 },

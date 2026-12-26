@@ -1,0 +1,9 @@
+dist
+node_modules
+docs
+src/city
+src/people
+src/motion
+src/photo
+package-lock.json
+*.md
