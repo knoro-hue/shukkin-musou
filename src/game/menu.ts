@@ -41,7 +41,7 @@ export abstract class MenuFlow extends FightFlow {
   protected choose(choice: Choice) {
     this.token++;
     this.setMode('title');
-    this.life = newLife(1, choice.hero, choice.weapon, choice.outfit);
+    this.life = newLife(1, choice.hero, choice.weapon, choice.outfit, choice.element);
     this.grown();
     const p = this.player;
     p.reset(0, 6.5, p.maxHp, 0);
@@ -88,10 +88,12 @@ export abstract class MenuFlow extends FightFlow {
     }
   }
 
-  protected newRun(c: Choice = { hero: this.life.hero, weapon: this.life.gear, outfit: this.life.outfit }) {
+  protected newRun(
+    c: Choice = { hero: this.life.hero, weapon: this.life.gear, outfit: this.life.outfit, element: this.life.element },
+  ) {
     this.demo = null;
     this.world.stats = newStats();
-    this.life = newLife(undefined, c.hero, c.weapon, c.outfit);
+    this.life = newLife(undefined, c.hero, c.weapon, c.outfit, c.element);
     this.grown();
     this.player.reset(0, 6.5, this.player.maxHp, 0);
     this.clock = LIFE.startMin;

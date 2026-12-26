@@ -3,7 +3,18 @@ import { TEXT } from '../config/dialogue';
 import { WORLD } from '../config/world';
 import type { RunStats, Settings } from '../save/save';
 import { DEBT, lessonFee, SHOP, SKILL_MAX, SKILLS, type SkillId } from '../config/grow';
-import { HERO_IDS, HEROES, OUTFIT_IDS, OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
+import {
+  HERO_IDS,
+  HEROES,
+  OUTFIT_IDS,
+  OUTFITS,
+  STARTERS,
+  type Choice,
+  type HeroId,
+  type OutfitDef,
+  type OutfitId,
+} from '../config/heroes';
+import { ELEMENT, ELEMENT_IDS, hex, type ElementId } from '../config/elements';
 import { comboList, STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { LIFE } from '../config/life';
@@ -15,10 +26,22 @@ import { SheetUi } from './sheet';
 const secText = (s: number) =>
   s < 60 ? `${s.toFixed(1)}秒` : `${Math.floor(s / 60)}分${String(Math.floor(s % 60)).padStart(2, '0')}秒`;
 
+/** 服装の増減を、変わる所だけ書く */
+const stats = (o: OutfitDef) =>
+  [
+    o.hp && `体力${o.hp > 0 ? '+' : ''}${o.hp}`,
+    o.speed !== 1 && `足の速さ${o.speed > 1 ? '+' : ''}${Math.round((o.speed - 1) * 100)}%`,
+    o.power !== 1 && `威力${o.power > 1 ? '+' : ''}${Math.round((o.power - 1) * 100)}%`,
+    o.taken !== 1 && `受けるダメージ${Math.round((o.taken - 1) * 100)}%`,
+  ]
+    .filter(Boolean)
+    .join('　') || '増減なし';
+
 export interface MenuActions {
   /** 主人公選びへ / 選んで始める / 武器を持ち替える */ start(): void;
   go(c: Choice): void;
   /** 着替える */ wear(id: OutfitId): void;
+  /** 属性を替える */ imbue(id: ElementId): void;
   carry(id: GearId): void;
   resume(): void;
   retry(): void;
@@ -57,26 +80,78 @@ export class Ui extends SheetUi {
       },
     );
   }
-  /** 主人公選び。左では選んだ人が武器の技を見せる */
+  private tab: 'arms' | 'mark' | 'wear' = 'arms';
+  /** 主人公選び。左では選んだ人が武器の技を見せる。武器・属性・服装は札で切り替える */
   heroes(a: MenuActions, c: Choice, back: () => void, pick: (c: Choice) => void) {
     const h = HEROES[c.hero],
       st = STYLES[WEAPONS[c.weapon].style],
+      el = ELEMENT[c.element],
+      wear = OUTFITS[c.outfit],
       im = this.portraits(),
       acts: Record<string, () => void> = { back, go: () => a.go(c) };
+    for (const tab of ['arms', 'mark', 'wear'] as const)
+      acts[`tab-${tab}`] = () => {
+        this.tab = tab;
+        this.heroes(a, c, back, pick);
+      };
     for (const hero of HERO_IDS) acts[hero] = () => pick({ ...c, hero });
     for (const weapon of STARTERS) acts[weapon] = () => pick({ ...c, weapon });
+    for (const element of ELEMENT_IDS) acts[element] = () => pick({ ...c, element });
     for (const outfit of OUTFIT_IDS) acts[outfit] = () => pick({ ...c, outfit });
-    const meter = (t: string, v: number) => `<span>${t}</span><u><s style="width:${Math.round(v * 100)}%"></s></u>`,
-      fast = Math.min(1, 0.075 / st.moves[st.start.l].hitAt + 0.05);
+    const cell = (id: string, on: boolean, label: string, inside: string, look = '') =>
+        `<button class="btn arm${on ? ' on' : ''}" data-a="${id}" aria-label="${label}"${look}>${inside}</button>`,
+      meter = (t: string, v: number) =>
+        `<span>${t}</span><u><s style="width:${Math.round(Math.min(1, v) * 100)}%"></s></u>`,
+      tab = (id: string, label: string, now: string) =>
+        `<button class="btn tab${this.tab === id ? ' on' : ''}" data-a="tab-${id}">${label}${now}</button>`,
+      fast = Math.min(1, 0.075 / st.moves[st.start.l].hitAt + 0.05),
+      weight = Math.max(...Object.values(st.moves).map((m) => m.dmg)) / 90;
+    const [list, about] = {
+      arms: [
+        STARTERS.map((k) => cell(k, k === c.weapon, WEAPONS[k].name, glyph(WEAPONS[k].style, 'light'))),
+        `<h3>${st.name}</h3><p class="say">${st.note}</p><div class="meters">${meter('連打', fast)}${meter('間合い', st.range > 6 ? st.range / 12 : 0.25)}${meter('重さ', weight)}</div>`,
+      ],
+      mark: [
+        ELEMENT_IDS.map((k) =>
+          cell(
+            k,
+            k === c.element,
+            ELEMENT[k].name,
+            `<i style="background:${hex(ELEMENT[k].a)}">${ELEMENT[k].mark}</i>`,
+          ),
+        ),
+        `<h3>${el.name}</h3><p class="say">${el.note}</p><p class="say">敵の弱点に合わせると、威力が1.35倍</p>`,
+      ],
+      wear: [
+        OUTFIT_IDS.map((k) => cell(k, k === c.outfit, OUTFITS[k].name, OUTFITS[k].name)),
+        `<h3>${wear.name}「${wear.skill}」</h3><p class="say">${wear.note}</p><div class="meters">${this.body(
+          c.hero,
+          c.outfit,
+        )
+          .map(([t, v]) => meter(t, v))
+          .join('')}</div>`,
+      ],
+    }[this.tab] as [string[], string];
     this.open(
       `<div class="to-side who">${HERO_IDS.map((k) => `<button class="btn face${k === c.hero ? ' on' : ''}" data-a="${k}" aria-label="${HEROES[k].name}"><img src="${im[k]}" alt=""></button>`).join('')}</div>
-      <div class="to-side arms">${STARTERS.map((k) => `<button class="btn arm${k === c.weapon ? ' on' : ''}" data-a="${k}" aria-label="${WEAPONS[k].name}">${glyph(WEAPONS[k].style, 'light')}</button>`).join('')}</div>
-      <div class="to-side wear">${OUTFIT_IDS.map((k) => `<button class="btn arm${k === c.outfit ? ' on' : ''}" data-a="${k}">${OUTFITS[k]}</button>`).join('')}</div>
-      <div class="to-side about"><b>${h.name}</b><em>${h.job}</em><p class="line">「${h.line}」</p><h3>${st.name}</h3><p>${st.note}</p><div class="meters">${meter('体力', (100 + h.hp) / 130)}${meter('速さ', fast)}${meter('間合い', st.range > 6 ? st.range / 12 : 0.25)}${meter('重さ', Math.max(...Object.values(st.moves).map((m) => m.dmg)) / 90)}</div></div>
+      <div class="to-side tabs">${tab('arms', '武器', glyph(WEAPONS[c.weapon].style, 'light'))}${tab('mark', '属性', `<i style="background:${hex(el.a)}">${el.mark}</i>`)}${tab('wear', '服装', '')}</div>
+      <div class="to-side arms n${list.length}">${list.join('')}</div>
+      <div class="to-side about"><b>${h.name}</b><em>${h.job}</em>${about}</div>
       <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main" data-a="go">この人で出勤</button></div>`,
       'pick',
       acts,
     );
+  }
+  /** 主人公と服装を合わせた体の強さ。0〜1 の目盛り */
+  private body(hero: HeroId, outfit: OutfitId): [string, number][] {
+    const h = HEROES[hero],
+      o = OUTFITS[outfit];
+    return [
+      ['体力', (100 + h.hp + o.hp) / 160],
+      ['足', (h.speed * o.speed - 0.8) / 0.5],
+      ['威力', (h.power * o.power - 0.7) / 0.6],
+      ['守り', (1.35 - o.taken) / 0.55],
+    ];
   }
   /** 今の武器の技表 */
   private moves(back: () => void) {
@@ -119,7 +194,22 @@ export class Ui extends SheetUi {
         this.wear(a, back);
       };
     this.open(
-      `<h2>着替え</h2><p>見た目だけが変わる。強さは同じ</p><div class="grid">${OUTFIT_IDS.map((id) => `<button class="btn item" data-a="${id}"><b>${OUTFITS[id]}</b><em>${now === id ? '着用中' : ''}</em></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>着替え</h2><p>${OUTFITS[now].name}：${stats(OUTFITS[now])}</p><div class="grid">${OUTFIT_IDS.map((id) => `<button class="btn item" data-a="${id}"><b>${OUTFITS[id].name}</b><em>${now === id ? '着用中' : OUTFITS[id].skill}</em><small>${OUTFITS[id].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      'dark wide',
+      acts,
+    );
+  }
+  /** 属性の付け替え */
+  private imbue(a: MenuActions, back: () => void) {
+    const now = this.today().life.element;
+    const acts: Record<string, () => void> = { back };
+    for (const id of ELEMENT_IDS)
+      acts[id] = () => {
+        a.imbue(id);
+        this.imbue(a, back);
+      };
+    this.open(
+      `<h2>属性</h2><p>どの武器にも乗る。強敵の弱点は、体力の上に出る</p><div class="grid three">${ELEMENT_IDS.map((id) => `<button class="btn item" data-a="${id}"><b><i class="mark" style="background:${hex(ELEMENT[id].a)}">${ELEMENT[id].mark}</i>${ELEMENT[id].name}</b><em>${now === id ? '使用中' : ''}</em><small>${ELEMENT[id].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       acts,
     );
@@ -127,13 +217,14 @@ export class Ui extends SheetUi {
   pauseMenu(a: MenuActions, s: Settings) {
     const again = () => this.pauseMenu(a, s);
     this.open(
-      `<h2>小休憩</h2><button class="btn main" data-a="res">仕事に戻る</button><div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">持ち替え</button><button class="btn" data-a="wear">着替え</button></div><div class="row"><button class="btn" data-a="q">今日の状況</button><button class="btn" data-a="help">操作説明</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">直前の保存から</button><button class="btn" data-a="title">タイトルへ</button></div>`,
+      `<h2>小休憩</h2><button class="btn main" data-a="res">仕事に戻る</button><div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="mark">属性</button></div><div class="row"><button class="btn" data-a="q">今日の状況</button><button class="btn" data-a="help">操作説明</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">直前の保存から</button><button class="btn" data-a="title">タイトルへ</button></div>`,
       'dim',
       {
         res: () => a.resume(),
         mv: () => this.moves(again),
         arm: () => this.carry(a, again),
         wear: () => this.wear(a, again),
+        mark: () => this.imbue(a, again),
         q: () => this.report1(again),
         help: () => this.help(a, again),
         set: () => this.settings(a, s, again),
@@ -155,7 +246,7 @@ export class Ui extends SheetUi {
   private report1(back: () => void) {
     const { life: l, goal } = this.today();
     this.open(
-      `<h2>${dateOf(l.day).text}</h2><p>${l.day}日目 / ${LIFE.days}日　${titleOf(l.rating)}${goal ? `<br>今やること：${goal}` : ''}</p><div class="stats"><span>月給</span><b>${yen(l.pay)}</b><span>評価</span><b>${l.rating} / 100</b><span>所持金</span><b>${yen(l.money)}</b>${this.owe(l)}<span>能力</span><b class="sk">${this.skills(l)}</b><span>武器</span><b class="sk">${WEAPONS[l.gear].name}</b></div><h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>${dateOf(l.day).text}</h2><p>${l.day}日目 / ${LIFE.days}日　${titleOf(l.rating)}${goal ? `<br>今やること：${goal}` : ''}</p><div class="stats"><span>月給</span><b>${yen(l.pay)}</b><span>評価</span><b>${l.rating} / 100</b><span>所持金</span><b>${yen(l.money)}</b>${this.owe(l)}<span>能力</span><b class="sk">${this.skills(l)}</b><span>武器・属性</span><b class="sk">${WEAPONS[l.gear].name}・${ELEMENT[l.element].name}</b><span>服装</span><b class="sk">${OUTFITS[l.outfit].name}「${OUTFITS[l.outfit].skill}」</b></div><h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark',
       { back },
     );

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { elementOf } from '../config/elements';
 import { audio, setVibrate, vibrate } from '../audio/audio';
 import type { BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
@@ -123,7 +124,11 @@ export class Game extends MenuFlow {
 
   private createActions(): MenuActions {
     return {
-      start: () => this.choose({ hero: HERO_IDS[0], weapon: HEROES[HERO_IDS[0]].weapon, outfit: 'vest' }),
+      start: () => {
+        const hero = HERO_IDS[0],
+          weapon = HEROES[hero].weapon;
+        this.choose({ hero, weapon, element: elementOf(WEAPONS[weapon].style), outfit: 'vest' });
+      },
       go: (c) => this.newRun(c),
       continueRun: () => this.load(),
       resume: () => this.resume(),
@@ -142,6 +147,11 @@ export class Game extends MenuFlow {
       },
       wear: (id) => {
         this.life.outfit = id;
+        this.grown();
+        this.save();
+      },
+      imbue: (id) => {
+        this.life.element = id;
         this.grown();
         this.save();
       },
@@ -358,6 +368,7 @@ export class Game extends MenuFlow {
     if (this.inRun && this.mode !== 'dead') w.stats.time += real;
     // 必殺技で最後の相手を倒したときは、演出が終わってから話を進める
     if (this.mode === 'play' && !p.special) this.progress(real, goal);
+    this.outfitTurn();
     if (this.mode === 'play' && !this.fight) this.updateMusic(real);
 
     const turn = this.mode === 'play' && mv.mag > 0 ? mv.x * mv.mag : 0;
@@ -473,7 +484,7 @@ export class Game extends MenuFlow {
     ui.bars(p.hp / p.maxHp, p.gauge / PLAYER.gaugeMax, this.clock, floor, beforeWork ? LIFE.workMin : 0);
     ui.status(l);
     const top = this.boss?.alive ? this.boss : w.living.find((f) => f instanceof Mob && f.civil?.who);
-    ui.boss(top ? top.name : null, top ? top.hp / top.maxHp : 0);
+    ui.boss(top ? top.name : null, top ? top.hp / top.maxHp : 0, top?.weak ?? null);
     const ammo = p.style.mag ? p.ammo : null;
     const thing = p.weapon?.id ?? '';
     ui.pads(p.styleId, thing, p.style.skill.name, p.skillWait, ammo, p.state === 'reload', this.input.stick);

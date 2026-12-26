@@ -1,3 +1,5 @@
+import { WEAPONS } from '../config/weapons';
+import { ELEMENT, elementOf, type ElementId } from '../config/elements';
 import { BILLS, DEBT, SKILL_MAX, SKILL_UP, lessonFee, type SkillId } from '../config/grow';
 import { RESTS, restNeed, type RestId } from '../config/rest';
 import { HEROES, OUTFITS, type HeroId, type OutfitId } from '../config/heroes';
@@ -50,6 +52,7 @@ export interface Life {
   /** 選んだ主人公、持っている武器、持ち歩く武器 */
   hero: HeroId;
   outfit: OutfitId;
+  /** 技に乗せる属性 */ element: ElementId;
   owned: GearId[];
   gear: GearId;
   /** まだ払っていない急な出費、借金、次に取り立てが来る日、追い払った回数 */
@@ -63,6 +66,7 @@ export const newLife = (
   hero: HeroId = 'taira',
   weapon: GearId = HEROES[hero].weapon,
   outfit: OutfitId = 'vest',
+  element: ElementId = elementOf(WEAPONS[weapon].style),
 ): Life => ({
   day: 1,
   seed,
@@ -83,6 +87,7 @@ export const newLife = (
   xp: { work: 0, talk: 0, power: 0, tough: 0 },
   hero,
   outfit,
+  element,
   owned: ['fists', weapon],
   gear: weapon,
   bill: null,
@@ -100,6 +105,7 @@ export function reviveLife(old: Partial<Life>): Life {
   ];
   if (!l.owned.includes(l.gear)) l.gear = l.owned.at(-1)!;
   if (!(l.outfit in OUTFITS)) l.outfit = 'vest';
+  if (!old.element || !(old.element in ELEMENT)) l.element = elementOf(WEAPONS[l.gear].style);
   if (isHoliday(l.day) && l.phase !== 'home') {
     l.phase = 'home';
     l.slot = 0;
@@ -144,7 +150,9 @@ export function apply(l: Life, kind: Outcome, r: () => number = Math.random): Lo
     ease = 1 - l.skill.talk * SKILL_UP.relief,
     soft = (v: number) => (v < 0 ? v * ease : v),
     at = ([a, b]: [number, number], step: number) => Math.round((a + (b - a) * r()) / step) * step,
-    pay = Math.max(-l.pay, Math.round(soft(at(d.pay, 100)) / 100) * 100),
+    fine = l.outfit === 'vest' ? OUTFITS.vest.value : 0,
+    raw = soft(at(d.pay, 100)),
+    pay = Math.max(-l.pay, Math.round((raw * (raw < 0 ? 1 - fine : 1 + fine)) / 100) * 100),
     was = l.rating;
   l.pay += pay;
   l.rating = Math.max(0, Math.min(100, l.rating + Math.round(soft(at(d.rating, 1)))));

@@ -4,6 +4,7 @@ import { INPUT } from '../config/tuning';
 import { WORLD } from '../config/world';
 import type { CameraRig } from '../render/camera';
 import { brushLetter } from '../render/textures';
+import { ELEMENT, hex, type ElementId } from '../config/elements';
 import { type HeroId } from '../config/heroes';
 import { type Key, type StyleId } from '../config/moves';
 import type { Pad } from '../input/input';
@@ -283,12 +284,18 @@ export abstract class Hud {
       );
     }
   }
-  boss(name: string | null, hp = 0) {
+  boss(name: string | null, hp = 0, weak: ElementId | null = null) {
     this.show('boss', name !== null);
     if (name === null) return;
     const h = Math.round(hp * 300) / 300;
-    this.set('bossName', name, () => {
-      this.el.boss.querySelector('.nm')!.textContent = name;
+    this.set('bossName', name + weak, () => {
+      const nm = this.el.boss.querySelector('.nm')!;
+      nm.textContent = name;
+      if (!weak) return;
+      const tag = document.createElement('em');
+      tag.textContent = `弱点 ${ELEMENT[weak].mark}`;
+      tag.style.background = hex(ELEMENT[weak].a);
+      nm.append(tag);
     });
     this.set('bossHp', h, () =>
       this.el.boss.querySelectorAll<HTMLElement>('i').forEach((i) => {

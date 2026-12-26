@@ -1,5 +1,6 @@
 import type { World } from '../combat/world';
 import { audio } from '../audio/audio';
+import { ELEMENT, INFUSE, type ElementId } from '../config/elements';
 import { clamp, dirTo, turnTo } from '../core/math';
 import type { CharModel } from '../render/rig';
 
@@ -12,6 +13,7 @@ export interface Hit {
   breaks?: boolean;
   down?: boolean;
   heavy?: boolean;
+  /** よろけやすい一撃 */ rattle?: boolean;
   word?: string;
   noGauge?: boolean;
 }
@@ -33,6 +35,9 @@ export abstract class Foe {
   /** この状態になってからの時間 */ since = 0;
   gone = false;
   isBoss = false;
+  /** 弱点の属性 */ weak: ElementId | null = null;
+  private burn = { t: 0, left: 0, tick: 0 };
+  private chillT = 0;
   t = Math.random() * 5;
   dt = 0;
   protected kx = 0;
@@ -67,6 +72,35 @@ export abstract class Foe {
   }
   protected abstract brain(): Script;
   abstract takeHit(h: Hit): HitResult;
+
+  /** 燃やす。燃え尽きて倒れることはない */
+  ignite(dmg: number) {
+    this.burn.t = INFUSE.burnSec;
+    this.burn.left = Math.max(this.burn.left, dmg);
+  }
+  chill() {
+    this.chillT = INFUSE.chillSec;
+  }
+  /** これより下へは、炎では減らない */
+  protected get least() {
+    return 1;
+  }
+  private smoulder(dt: number) {
+    const b = this.burn;
+    this.chillT = Math.max(0, this.chillT - dt);
+    if (b.t <= 0 || !this.alive || dt <= 0) return;
+    b.tick += dt;
+    if (b.tick < 0.5) return;
+    b.tick -= 0.5;
+    const v = Math.min((b.left * 0.5) / b.t, Math.max(0, this.hp - this.least));
+    b.t -= 0.5;
+    b.left = b.t > 0 ? b.left - v : 0;
+    if (v < 0.5) return;
+    this.hp -= v;
+    this.model.flash(ELEMENT.fire.b, 0.08);
+    this.w.fx.blaze.sparks(this.x, 1.1, this.z, 5, ELEMENT.fire, 3);
+    this.w.events.popup(String(Math.round(v)), this.x, this.isBoss ? 3 : 2.3, this.z, 'dmg');
+  }
 
   setState(s: FoeState, t = 0) {
     this.state = s;
@@ -106,7 +140,10 @@ export abstract class Foe {
     }
   }
 
-  update(dt: number) {
+  update(real: number) {
+    this.smoulder(real);
+    // にぶっている間はゆっくり動く。攻撃の予告と動きがずれないよう、予告中は元の速さで動く
+    const dt = this.chillT > 0 && !this.w.threats.some((t) => t.owner === this && t.alive) ? real * INFUSE.chill : real;
     this.dt = dt;
     this.t += dt;
     this.since += dt;

@@ -1,3 +1,4 @@
+import type { ElementId } from './elements';
 import type { GearId } from './weapons';
 
 export type HeroId = 'taira' | 'hayase' | 'iwakura' | 'matoba' | 'fumizuki';
@@ -63,8 +64,61 @@ export const HEROES: Record<HeroId, HeroDef> = {
 export const HERO_IDS = Object.keys(HEROES) as HeroId[];
 
 /** 服装。形と色は tools/people/cast.py、素材は public/people の「主人公-服装」 */
-export const OUTFITS = { vest: 'ベスト', shirt: '夏服', hoodie: 'パーカー', black: '黒服' };
-export type OutfitId = keyof typeof OUTFITS;
+export type OutfitId = 'vest' | 'shirt' | 'hoodie' | 'black';
+export interface OutfitDef {
+  name: string;
+  /** 最大体力（足し算）、足の速さ・威力・受けるダメージ（倍率） */
+  hp: number;
+  speed: number;
+  power: number;
+  taken: number;
+  /** 着ている間だけ働く能力と、その強さ */
+  skill: string;
+  note: string;
+  value: number;
+}
+export const OUTFITS: Record<OutfitId, OutfitDef> = {
+  vest: {
+    name: 'ベスト',
+    hp: 10,
+    speed: 1,
+    power: 1,
+    taken: 1,
+    skill: '好印象',
+    note: '仕事でもらえる額が2割増え、減らされる額が2割減る',
+    value: 0.2,
+  },
+  shirt: {
+    name: '夏服',
+    hp: 0,
+    speed: 1.12,
+    power: 1,
+    taken: 1,
+    skill: 'クールビズ',
+    note: '武器の「技」を、3割早くまた使える',
+    value: 0.7,
+  },
+  hoodie: {
+    name: 'パーカー',
+    hp: 25,
+    speed: 0.96,
+    power: 1,
+    taken: 0.85,
+    skill: 'ひと休み',
+    note: '喧嘩が片づくと、体力が15戻る',
+    value: 15,
+  },
+  black: {
+    name: '黒服',
+    hp: -10,
+    speed: 1,
+    power: 1.15,
+    taken: 1,
+    skill: '勝負の日',
+    note: '喧嘩の始めに、やる気が30たまる',
+    value: 30,
+  },
+};
 export const OUTFIT_IDS = Object.keys(OUTFITS) as OutfitId[];
 /** はじめに選べる武器 */
 export const STARTERS = HERO_IDS.map((h) => HEROES[h].weapon);
@@ -72,6 +126,7 @@ export const STARTERS = HERO_IDS.map((h) => HEROES[h].weapon);
 export interface Choice {
   hero: HeroId;
   weapon: GearId;
+  element: ElementId;
   outfit: OutfitId;
 }
 export const lookName = (hero: HeroId, outfit: OutfitId) => `${hero}-${outfit}`;

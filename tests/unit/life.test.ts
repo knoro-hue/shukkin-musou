@@ -94,7 +94,7 @@ describe('給料と評価', () => {
   it('増減は決めた幅に収まり、下限と上限を超えない', () => {
     for (const k of Object.keys(DELTA) as (keyof typeof DELTA)[])
       for (let i = 0; i < 200; i++) {
-        const l = newLife(1),
+        const l = newLife(1, 'taira', 'umbrella', 'shirt'),
           r = apply(l, k);
         expect(r.pay).toBeGreaterThanOrEqual(DELTA[k].pay[0]);
         expect(r.pay).toBeLessThanOrEqual(DELTA[k].pay[1]);
@@ -106,6 +106,19 @@ describe('給料と評価', () => {
     expect(l.rating).toBe(0);
     for (let i = 0; i < 80; i++) apply(l, 'great');
     expect(l.rating).toBe(100);
+  });
+  it('ベストを着ていると、増える額は2割増え、減る額は2割減る', () => {
+    for (const k of ['great', 'fail'] as const) {
+      const [a, b] = (['shirt', 'vest'] as const).map(
+        (o) => apply(newLife(1, 'taira', 'umbrella', o), k, () => 0.5).pay,
+      );
+      expect(b / a).toBeCloseTo(k === 'great' ? 1.2 : 0.8, 1);
+    }
+  });
+  it('属性を選べなかった頃の保存は、武器に合った属性になる', () => {
+    const { element: _e, ...old } = newLife(1, 'matoba');
+    expect(reviveLife(old).element).toBe('bolt');
+    expect(reviveLife({ ...old, element: 'light' }).element).toBe('light');
   });
   it('マイナスのほうが大きく、殴って得をすることは少ない', () => {
     expect(-DELTA.fail.pay[0]).toBeGreaterThan(DELTA.great.pay[1]);

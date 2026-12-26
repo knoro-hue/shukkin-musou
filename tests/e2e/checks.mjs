@@ -179,16 +179,24 @@ const groups = {
         );
         await d.button('[data-a=hammer]');
         await sleep(300);
+        await look('hero-mix-arms');
+        await d.button('[data-a=tab-mark]');
+        await sleep(200);
+        await d.button('[data-a=light]');
+        await sleep(200);
+        await look('hero-mix-mark');
+        await d.button('[data-a=tab-wear]');
+        await sleep(200);
         await d.button('[data-a=hoodie]');
         await d.page.waitForFunction(() => __game.player.outfit === 'hoodie');
         await look('hero-mix');
         await d.button('[data-a=go]');
         await mode(d, 'talk');
         ok(
-          `${n} 主人公・武器・服装を別々に選べる`,
+          `${n} 主人公・武器・属性・服装を別々に選べる`,
           await d.page.evaluate(() => {
             const l = __game.life;
-            return [l.hero, l.gear, l.outfit, l.owned.length].join() === 'taira,hammer,hoodie,2';
+            return [l.hero, l.gear, l.element, l.outfit, l.owned.length].join() === 'taira,hammer,light,hoodie,2';
           }),
         );
         await sleep(300);
@@ -243,6 +251,13 @@ const groups = {
         await d.button('[data-a=black]');
         await d.page.waitForFunction(() => __game.player.outfit === 'black');
         await sleep(300);
+        await d.button('[data-a=back]');
+        await sleep(300);
+        await d.button('[data-a=mark]');
+        await look('mark');
+        await d.button('[data-a=water]');
+        await sleep(200);
+        ok(`${n} 途中で属性を替えられる`, await d.page.evaluate(() => __game.player.element.kind === 'water'));
         await d.button('[data-a=back]');
         await sleep(300);
         await d.button('[data-a=arm]');
@@ -309,9 +324,10 @@ const groups = {
         await d.button('[data-a=power]');
         await sleep(300);
         const g1 = await d.page.evaluate(() =>
-          [__game.life.skill.power, __game.player.power, __game.life.money].join(),
+          [__game.life.skill.power, __game.player.power.toFixed(3), __game.life.money].join(),
         );
-        ok(`${n} 腕力を鍛えられる`, g1 === '1,1.08,64000', g1);
+        // 鍛えた 1.08 倍に、途中で着替えた黒服の 1.15 倍が掛かる
+        ok(`${n} 腕力を鍛えられる`, g1 === `1,${(1.08 * 1.15).toFixed(3)},64000`, g1);
         await d.button('[data-a=back]');
         await sleep(300);
         await d.button('[data-a=shop]');
@@ -893,6 +909,125 @@ const groups = {
     ]);
     await d.stick.off();
     ok(`${n} 反転時は右で移動、左にボタン`, mv[0] > 0.9 && mv[1] < 200, mv.join());
+    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
+  },
+
+  属性と服装: async (n) => {
+    const d = await open(runAt(0, [-60, -83, 1.5]));
+    await d.page.waitForFunction(() => __game.mode === 'play');
+    await d.page.evaluate(() => (__game.frame = () => {}));
+    // 敵を2人並べ、属性ごとに同じ一撃を当てて効き目をくらべる
+    const r = await d.page.evaluate(() => {
+      const g = __game,
+        p = g.player,
+        w = g.world,
+        out = {};
+      const pair = () => {
+        for (const f of w.foes) f.dispose();
+        w.foes = [];
+        const model = () => g.story.actors.find((a) => a.def.foe !== 'joker').def.model();
+        for (const dx of [1, 2.4]) g.addFoe('tout', p.x + dx, p.z, { model: model(), name: '敵' });
+        for (const f of w.foes) {
+          f.hp = f.maxHp = 1000;
+          f.weak = null;
+          f.brain = function* () {
+            for (;;) yield;
+          };
+        }
+        return w.foes;
+      };
+      for (const el of ['fire', 'water', 'bolt', 'wind', 'earth', 'light']) {
+        g.life.element = el;
+        g.grown();
+        p.hp = 50;
+        p.gauge = 0;
+        const [a, b] = pair();
+        p.land(a, p, { dmg: 20, sx: p.x, sz: p.z, knock: 4, stagger: 0.3, heavy: false, down: false, breaks: false });
+        const o = (out[el] = {
+          hit: 1000 - a.hp,
+          knock: Math.hypot(a.kx, a.kz),
+          stagger: a.stateT,
+          gauge: p.gauge,
+          hp: p.hp,
+        });
+        a.x += 0;
+        const x0 = a.t;
+        for (let i = 0; i < 60 * 4; i++) w.foes.forEach((f) => f.update(1 / 60));
+        o.later = 1000 - a.hp;
+        o.other = 1000 - b.hp;
+        o.pace = a.t - x0;
+      }
+      const [a] = pair();
+      a.weak = 'light';
+      p.land(a, p, { dmg: 20, sx: p.x, sz: p.z, knock: 4, stagger: 0.3, heavy: false, down: false, breaks: false });
+      out.weak = 1000 - a.hp;
+      a.hp = 5;
+      a.ignite(500);
+      for (let i = 0; i < 300; i++) a.update(1 / 60);
+      out.burnt = a.hp;
+      return out;
+    });
+    const say = (k) => `${k} ${JSON.stringify(r[k])}`;
+    ok(
+      `${n} 炎は当てた後も減り続け、倒しきらない`,
+      r.fire.later > r.fire.hit * 1.2 && r.burnt >= 1,
+      say('fire') + r.burnt,
+    );
+    ok(`${n} 水は相手がにぶる`, r.water.pace < r.wind.pace - 0.8, say('water'));
+    ok(`${n} 雷は隣にも走る`, r.bolt.other > 5 && r.fire.other === 0, say('bolt'));
+    ok(
+      `${n} 風は遠くへ飛ばし、やる気がたまる`,
+      r.wind.knock > r.fire.knock * 1.5 && r.wind.gauge > r.fire.gauge * 1.2,
+      say('wind'),
+    );
+    ok(
+      `${n} 地は重く、よろけが長い`,
+      r.earth.hit > r.fire.hit * 1.05 && r.earth.stagger > r.fire.stagger * 1.3,
+      say('earth'),
+    );
+    ok(`${n} 光は体力が戻る`, r.light.hp > 50 && r.fire.hp === 50, say('light'));
+    ok(`${n} 弱点は1.35倍`, Math.abs(r.weak / r.light.hit - 1.35) < 0.02, String(r.weak));
+    const s = await d.page.evaluate(() => {
+      const g = __game,
+        p = g.player,
+        w = g.world,
+        out = {};
+      for (const id of ['vest', 'shirt', 'hoodie', 'black']) {
+        for (const f of w.foes) f.dispose();
+        w.foes = [];
+        g.life.outfit = id;
+        g.grown();
+        g.outfitTurn();
+        p.gauge = 0;
+        p.hp = 40;
+        p.invuln = 0;
+        p.enter('free');
+        const o = (out[id] = { max: p.maxHp, speed: p.speed, power: p.power, cd: p.cdMul });
+        g.addFoe('tout', p.x + 1, p.z, { model: g.story.actors[0].def.model(), name: '敵' });
+        g.outfitTurn();
+        o.gauge = p.gauge;
+        p.receive(10, p.x + 1, p.z);
+        o.taken = 40 - p.hp;
+        w.foes.forEach((f) => f.dispose());
+        w.foes = [];
+        const hp = p.hp;
+        g.outfitTurn();
+        o.rest = p.hp - hp;
+      }
+      return out;
+    });
+    const { vest: V, shirt: H, hoodie: P, black: B } = s;
+    ok(
+      `${n} 服装で体力・足・威力・守りが変わる`,
+      P.max > V.max && B.max < V.max && H.speed > V.speed && B.power > V.power && P.taken < V.taken,
+      JSON.stringify(s),
+    );
+    ok(
+      `${n} 服装の能力が働く`,
+      H.cd < 1 && P.rest === 15 && B.gauge === 30 && V.gauge === 0 && V.rest === 0,
+      JSON.stringify(s),
+    );
     ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
   },

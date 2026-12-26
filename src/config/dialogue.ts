@@ -38,6 +38,7 @@ export const TEXT = {
   clear: '片づいた！',
   heal: 'エナドリで体力回復！',
   perfect: '見切り！',
+  weak: '弱点！',
   guard: '却下！',
   guardBreak: '盾、崩壊！',
   wallCrash: '壁に激突！今だ！',

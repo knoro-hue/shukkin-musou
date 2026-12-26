@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { audio, vibrate } from '../audio/audio';
-import { ELEMENTS, type Element } from '../config/look';
+import type { Element } from '../config/look';
 import type { StyleId } from '../config/moves';
 import { lastHit, SPECIALS, type Beat, type SpecialDef } from '../config/specials';
 import { clamp, dirTo, lerp, rand } from '../core/math';
@@ -46,7 +46,7 @@ export class Special {
     private target: Foe,
   ) {
     this.d = SPECIALS[style][pick];
-    this.el = ELEMENTS[style];
+    this.el = p.element;
     this.beats = [...this.d.beats].sort((a, b) => a.t - b.t);
     this.sx = p.x;
     this.sz = p.z;
@@ -79,22 +79,25 @@ export class Special {
     for (const f of this.w.living) {
       if (Math.min(Math.hypot(f.x - T.x, f.z - T.z), Math.hypot(f.x - p.x, f.z - p.z)) - f.radius > REACH) continue;
       const before = f.hp,
-        raw = dmg * this.share * p.power,
+        raw = dmg * this.share * p.power * p.bite(f),
         total = last ? raw : Math.max(0, Math.min(raw, f.hp - 1)); // 倒すのは必ず決めの一撃
       if (
-        f.takeHit({
-          dmg: total,
-          sx: last ? this.sx : p.x,
-          sz: last ? this.sz : p.z,
-          knock: last ? 13 : 0.4,
-          stagger: last ? 1.2 : 0.7,
-          down: last,
-          heavy: last,
-          breaks: true,
-        }) !== 'hit'
+        f.takeHit(
+          p.infuse({
+            dmg: total,
+            sx: last ? this.sx : p.x,
+            sz: last ? this.sz : p.z,
+            knock: last ? 13 : 0.4,
+            stagger: last ? 1.2 : 0.7,
+            down: last,
+            heavy: last,
+            breaks: true,
+          }),
+        ) !== 'hit'
       )
         continue;
       any = true;
+      if (last) p.afterglow(f, total);
       f.model.flash(this.el.b, last ? 0.3 : 0.1);
       this.w.addCombo();
       this.w.events.popup(

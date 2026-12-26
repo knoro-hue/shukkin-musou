@@ -8,9 +8,9 @@ import { audio, vibrate } from '../audio/audio';
 import { inShape } from '../combat/shapes';
 import type { World } from '../combat/world';
 import { angDiff, clamp, damp, dirTo, lerp, rand, turnTo } from '../core/math';
-import type { Foe, HitResult } from '../enemy/foe';
+import type { Foe, Hit, HitResult } from '../enemy/foe';
 import { ActionBuffer, type Action } from '../input/buffer';
-import { ELEMENTS } from '../config/look';
+import { ELEMENT, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
 import { Trail } from '../render/trail';
 import { canopyGeometry, heroModel, weaponGeometry } from '../render/models';
@@ -60,6 +60,9 @@ export class Player {
   /** 成長で変わる最大体力と威力、鞄に入れてきた武器 */
   maxHp = PLAYER.hp;
   power = 1;
+  /** 受けるダメージの倍率、「技」の待ち時間の倍率 */ taken = 1;
+  cdMul = 1;
+  /** 技に乗せる属性（色と効果） */ element: ElementDef = ELEMENT.fire;
   speed = 1;
   own: GearId = 'fists';
   hero: HeroId = 'taira';
@@ -260,12 +263,12 @@ export class Player {
       this.invuln = 0.5;
       return 'hit';
     }
-    this.hp = Math.max(0, this.hp - dmg * PLAYER.damageTakenMul);
+    this.hp = Math.max(0, this.hp - dmg * PLAYER.damageTakenMul * this.taken);
     this.model.flash(0xff3030, 0.14);
     audio.sfx('hurt');
     vibrate(o.light ? 15 : 50);
     this.w.breakCombo();
-    this.w.events.popup(`-${Math.round(dmg)}`, this.x, 2.2, this.z, 'ouch');
+    this.w.events.popup(`-${Math.round(dmg * this.taken)}`, this.x, 2.2, this.z, 'ouch');
     if (o.gauge) {
       this.gauge = Math.max(0, this.gauge - o.gauge);
       this.w.events.popup(TEXT.gaugeCut, this.x, 2.8, this.z, 'bad');
@@ -469,7 +472,7 @@ export class Player {
     const id = this.styleId,
       k = this.style.skill;
     if ((this.cds[id] ?? 0) > 0) return;
-    this.cds[id] = this.w.practice ? 1 : k.cd;
+    this.cds[id] = this.w.practice ? 1 : k.cd * this.cdMul;
     this.w.events.tutorial('skill');
     if (k.kind === 'move') {
       this.start(k.move!, 's');
@@ -881,12 +884,45 @@ export class Player {
     }
     if (any && last) this.wearWeapon();
   }
+  /** 属性と弱点による威力の倍率 */
+  bite(f: Foe) {
+    return (f.weak === this.element.kind ? INFUSE.weak : 1) * (this.element.kind === 'earth' ? INFUSE.power : 1);
+  }
+  /** 属性の性質を一撃に乗せる */
+  infuse<T extends Hit>(h: T): T {
+    const k = this.element.kind;
+    if (k === 'wind') return { ...h, knock: h.knock * INFUSE.knock };
+    return k === 'earth' ? { ...h, stagger: h.stagger * INFUSE.stagger, rattle: true } : h;
+  }
+  private weakT = 0;
+  /** 当たった後の効果 */
+  afterglow(f: Foe, dmg: number) {
+    const w = this.w,
+      el = this.element;
+    if (w.practice) return;
+    if (f.weak === el.kind && w.time - this.weakT > 0.7) {
+      this.weakT = w.time;
+      w.events.popup(TEXT.weak, f.x, f.isBoss ? 3.4 : 2.7, f.z, 'perfect');
+    }
+    if (el.kind === 'fire') f.ignite(dmg * INFUSE.burn);
+    else if (el.kind === 'water') f.chill();
+    else if (el.kind === 'light') this.heal(Math.min(INFUSE.drainMax, dmg * INFUSE.drain));
+    else if (el.kind === 'bolt') {
+      const far = (o: Foe) => Math.hypot(o.x - f.x, o.z - f.z),
+        next = w.living.filter((o) => o !== f && far(o) < INFUSE.chainR).sort((a, b) => far(a) - far(b))[0];
+      if (!next) return;
+      const v = dmg * INFUSE.chain;
+      if (next.takeHit({ dmg: v, sx: f.x, sz: f.z, knock: 1, stagger: 0.25 }) !== 'hit') return;
+      w.fx.blaze.bolt(next.x, next.z, 4, el, 1.1);
+      w.events.popup(String(Math.max(1, Math.round(v))), next.x, 2.1, next.z, 'dmg');
+    }
+  }
   /** 1人に1回当てる。近接も飛び道具もここを通る。盾で止められたら false */
   land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
     const buff = this.perfectT > 0 ? PLAYER.perfectBuffMul : 1,
-      total = o.dmg * buff * this.power,
+      total = o.dmg * buff * this.power * this.bite(f),
       before = f.hp,
-      r: HitResult = f.takeHit({ ...o, dmg: total });
+      r: HitResult = f.takeHit(this.infuse({ ...o, dmg: total }));
     if (r === 'none') return false;
     if (r === 'hit') f.model.flash(this.element.b, o.heavy ? 0.2 : 0.11);
     this.restT = 0;
@@ -918,7 +954,8 @@ export class Player {
       big ? FEEL.shakeHeavy : FEEL.shakeLight,
     );
     if (o.word) this.w.events.popup(o.word, ix, 3.1, iz, 'word');
-    this.addGauge(total * 0.4 + (f.hp <= 0 ? f.gaugeOnKill : 0));
+    this.addGauge((total * 0.4 + (f.hp <= 0 ? f.gaugeOnKill : 0)) * (this.element.kind === 'wind' ? INFUSE.gauge : 1));
+    this.afterglow(f, total);
     return true;
   }
 
@@ -1009,9 +1046,6 @@ export class Player {
   /** 場面が切り替わるときは、演出を残さずやめる */
   stopSpecial() {
     if (this.special) this.enter('free');
-  }
-  /** 技の属性（色と散るもの） */ get element() {
-    return ELEMENTS[this.styleId];
   }
   /** 次に出る必殺技。武器ごとに2つを交互に使う */
   private pick() {

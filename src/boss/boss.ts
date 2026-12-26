@@ -1,3 +1,4 @@
+import { WEAK_BOSS } from '../config/elements';
 import { BOSSES, type BossDef, type BossId } from '../config/bosses';
 import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
@@ -24,6 +25,7 @@ export abstract class Boss extends Foe {
     this.def = BOSSES[id];
     this.name = this.def.callName;
     this.isBoss = true;
+    this.weak = WEAK_BOSS[id];
     this.hp = this.maxHp = this.def.hp;
     this.radius = this.def.radius;
     this.x = x;
@@ -67,6 +69,10 @@ export abstract class Boss extends Foe {
   /** 体力の下限（0なら倒せる） */
   protected get floor() {
     return 0;
+  }
+
+  protected get least() {
+    return Math.max(1, this.floor);
   }
 
   takeHit(h: Hit): HitResult {

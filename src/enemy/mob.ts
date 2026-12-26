@@ -1,3 +1,4 @@
+import { WEAK, WEAK_RIVAL } from '../config/elements';
 import { ENEMIES, type EnemyAttack, type EnemyDef, type EnemyId } from '../config/enemies';
 import { audio } from '../audio/audio';
 import type { Shape } from '../combat/shapes';
@@ -45,6 +46,7 @@ export class Mob extends Foe {
     super(w, civil?.model ?? enemyModel(id));
     this.def = ENEMIES[id];
     this.name = civil?.name ?? this.def.name;
+    this.weak = WEAK_RIVAL[civil?.who ?? ''] ?? WEAK[id];
     this.hp = this.maxHp = this.def.hp;
     this.radius = this.def.radius;
     this.x = x;
@@ -173,7 +175,7 @@ export class Mob extends Foe {
       this.state === 'active' &&
       !this.w.practice &&
       this.hp > h.dmg &&
-      (this.soak += h.heavy ? 2 : 1) <= this.poise
+      (this.soak += h.heavy || h.rattle ? 2 : 1) <= this.poise
     ) {
       this.hp -= h.dmg;
       this.model.flash();

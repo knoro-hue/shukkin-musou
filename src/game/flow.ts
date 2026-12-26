@@ -13,7 +13,8 @@ import { Input } from '../input/input';
 import { type Job } from '../life/jobs';
 import { apply, Focus, newLife, type Life } from '../life/life';
 import { SKILL_UP } from '../config/grow';
-import { HEROES, lookName } from '../config/heroes';
+import { ELEMENT } from '../config/elements';
+import { HEROES, lookName, OUTFITS } from '../config/heroes';
 import { hasLook, loadLook } from '../render/people';
 import { Player } from '../player/player';
 import { renderCutin } from '../render/portraits';
@@ -69,15 +70,14 @@ export abstract class Flow {
   protected actions!: MenuActions;
   protected faces: Record<string, string> = {};
 
-  /** カットインの顔。その人で遊び始めるときに1度だけ描く */
-  /** カットインの顔。主人公・服装・武器の組み合わせごとに1度だけ描く */
+  /** カットインの顔。主人公・服装・属性の組み合わせごとに1度だけ描く */
   protected face() {
-    const { hero, outfit, style, styleId } = this.player;
-    return (this.faces[`${hero}-${outfit}-${style.name}`] ??= renderCutin(
+    const { hero, outfit, element } = this.player;
+    return (this.faces[`${hero}-${outfit}-${element.kind}`] ??= renderCutin(
       this.display.renderer,
       hero,
       outfit,
-      styleId,
+      element,
     ));
   }
 
@@ -237,6 +237,7 @@ export abstract class Flow {
   }
 
   protected enter(at: [number, number, number], hp: number, gauge: number) {
+    this.brawl = false;
     this.player.reset(at[0], at[1], hp, gauge);
     this.player.dir = at[2] + Math.PI;
     this.world.cam.snap(at[2]);
@@ -278,14 +279,35 @@ export abstract class Flow {
       h = HEROES[l.hero];
     p.maxHp = PLAYER.hp + l.skill.tough * SKILL_UP.hp;
     p.power = (1 + l.skill.power * SKILL_UP.power) * h.power;
-    p.maxHp += h.hp;
-    p.speed = h.speed;
+    const o = OUTFITS[l.outfit];
+    p.maxHp += h.hp + o.hp;
+    p.power *= o.power;
+    p.speed = h.speed * o.speed;
+    p.taken = o.taken;
+    p.cdMul = l.outfit === 'shirt' ? o.value : 1;
+    p.element = ELEMENT[l.element];
+    p.hp = Math.min(p.hp, p.maxHp);
     this.dress();
     if (p.own !== l.gear) {
       p.dropWeapon();
       p.own = l.gear;
     }
     this.ui.hero = h.name;
+  }
+
+  private brawl = false;
+  /** 喧嘩の始まりと終わりに働く、服装の能力 */
+  protected outfitTurn() {
+    const on = this.fighting && !this.world.practice;
+    if (on === this.brawl) return;
+    this.brawl = on;
+    const p = this.player,
+      { outfit } = this.life,
+      o = OUTFITS[outfit];
+    if (on && outfit === 'black') p.addGauge(o.value);
+    else if (!on && outfit === 'hoodie' && !p.isDown && p.hp < p.maxHp) p.heal(o.value);
+    else return;
+    this.ui.toast(`${o.name}「${o.skill}」`, 1.3);
   }
 
   protected save(fresh = false) {

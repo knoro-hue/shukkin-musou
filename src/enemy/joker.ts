@@ -191,7 +191,7 @@ export class Joker extends Mob {
       audio.sfx('shout');
       return 'hit';
     }
-    this.hurtN += h.heavy || h.down ? 3 : 1;
+    this.hurtN += h.heavy || h.down ? 3 : h.rattle ? 2 : 1;
     if (this.hp - h.dmg > 0 && this.hurtN < J.poise) {
       if (!this.w.practice) this.hp -= h.dmg;
       this.model.flash();

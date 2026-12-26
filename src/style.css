@@ -1541,14 +1541,77 @@ button {
   border-color: #fff;
   outline: 4px solid #e86a3c;
 }
-.arms,
-.wear {
+.arms {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 6px;
 }
-.wear {
+.arms.n4 {
   grid-template-columns: repeat(4, 1fr);
+}
+.arms.n6 {
+  grid-template-columns: repeat(6, 1fr);
+}
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 4px;
+  min-height: 43px;
+  border-radius: 12px 12px 4px 4px;
+  font-size: 15px;
+  box-shadow: none;
+  background: #6a4a36;
+  color: #fff;
+}
+.tab.on {
+  background: var(--gold);
+  color: #3a2010;
+}
+.tab svg {
+  width: 26px;
+  height: 26px;
+}
+.tab i,
+.arm i,
+.mark {
+  display: inline-block;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  color: #fff;
+  font: 900 16px/27px var(--gothic);
+  text-align: center;
+  text-shadow: 0 1px 2px #000a;
+}
+.arm i {
+  width: 32px;
+  height: 32px;
+  font-size: 18px;
+  line-height: 32px;
+}
+.mark {
+  margin-right: 6px;
+}
+.sheet .grid.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.dim .row .btn {
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+#boss .nm em {
+  margin-left: 8px;
+  padding: 0 7px;
+  border-radius: 9px;
+  font: 900 14px/20px var(--gothic);
+  text-shadow: 0 1px 2px #000c;
 }
 .arm {
   padding: 0 4px;
@@ -1574,6 +1637,9 @@ button {
   border: 3px solid var(--gold);
   border-radius: 16px;
   padding: 7px 14px 9px;
+}
+.pick .about {
+  min-height: 124px;
 }
 .about > b {
   font: 900 21px var(--mincho);
@@ -1689,7 +1755,19 @@ button {
     line-height: 1.3;
   }
   .pick .about p {
-    display: none;
+    line-height: 1.2;
+  }
+  .sheet.pick > .side {
+    gap: 4px;
+  }
+  .pick .about {
+    min-height: 112px;
+    padding: 1px 14px 4px;
+  }
+  .pick .face,
+  .pick .face img {
+    min-height: 44px;
+    height: 44px;
   }
 }
 @container (max-width: 700px) {
