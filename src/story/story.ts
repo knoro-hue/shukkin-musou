@@ -1,0 +1,84 @@
+import * as THREE from 'three';
+import { angDiff, dirTo, turnTo } from '../core/math';
+import { makeCanvas } from '../render/textures';
+import type { CharModel } from '../render/rig';
+import type { Box } from '../stage/collision';
+import { NPCS, SPOTS } from './script';
+import type { After, Ctx, NpcDef, SpotDef, Step, Talk } from './types';
+
+export interface Actor { def: NpcDef; model: CharModel; box: Box; mark: THREE.Sprite; x: number; z: number; dir: number; home: number; pose?: string; shown: boolean; /** 戦っている最中・早退済み */ out: boolean }
+interface Spot { def: SpotDef; mesh: THREE.Mesh; shown: boolean }
+export type Target = { kind: 'npc'; a: Actor } | { kind: 'spot'; s: Spot };
+
+const badge = (t: string, bg: string, fg: string) => {
+  const [c, g] = makeCanvas(96, 96); g.fillStyle = '#4a3426'; g.beginPath(); g.arc(48, 48, 46, 0, 7); g.fill(); g.fillStyle = bg; g.beginPath(); g.arc(48, 48, 39, 0, 7); g.fill();
+  g.fillStyle = fg; g.font = '900 60px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 48, 52); const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: x, depthTest: false, fog: false });
+};
+
+/** その場にいる人と、座れる場所と、会話 */
+export class Story {
+  actors: Actor[] = []; private spots: Spot[] = [];
+  private talk: Talk | null = null; step: Step | null = null; with: Actor | null = null; private after: After = {};
+  /** 印を付ける相手と、使える場所 */
+  goalId: string | null = null; open: SpotDef['id'] | null = null;
+  private mark = badge('!', '#ffc81e', '#4a3426');
+  constructor(private scene: THREE.Scene, private boxes: () => Box[], private ctx: () => Omit<Ctx, 'after'>) {}
+
+  clear() {
+    for (const a of this.actors) { a.model.dispose(); a.mark.removeFromParent(); a.box.off = true; }
+    for (const s of this.spots) { s.mesh.removeFromParent(); s.mesh.geometry.dispose(); (s.mesh.material as THREE.Material).dispose(); }
+    this.actors = []; this.spots = []; this.talk = null; this.step = null; this.with = null; this.after = {}; this.goalId = this.open = null;
+  }
+  load(stage: string) {
+    this.clear(); const c = this.ctx();
+    for (const def of NPCS) if (def.stage === stage && (def.when?.(c.life, c.evening) ?? true) && !c.life.absent.includes(def.id)) {
+      const model = def.model(), box: Box = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }, mark = new THREE.Sprite(this.mark); mark.visible = false; mark.renderOrder = 6;
+      const a: Actor = { def, model, box, mark, x: def.x, z: def.z, dir: def.dir, home: def.dir, pose: def.pose, shown: true, out: false }; this.place(a, def.x, def.z, def.dir, def.pose); model.pose(def.pose ?? 'stand', 0, 999); model.update(1);
+      this.boxes().push(box); this.scene.add(model.group, mark); this.actors.push(a);
+    }
+    for (const def of SPOTS) if (def.stage === stage) {
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc81e, transparent: true, opacity: 0.9, depthWrite: false })); mesh.position.set(def.x, 0.05, def.z); mesh.renderOrder = 4; mesh.visible = false; this.scene.add(mesh); this.spots.push({ def, mesh, shown: false });
+    }
+  }
+  /** 人を移す */
+  place(a: Actor, x: number, z: number, dir: number, pose?: string) { const r = a.def.boss ? 0.55 : 0.3; a.x = x; a.z = z; a.dir = a.home = dir; a.pose = pose; Object.assign(a.box, { minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r }); a.model.group.position.set(x, 0, z); a.model.group.rotation.y = dir; }
+  /** 元の場所へ戻す */
+  home(a: Actor) { this.place(a, a.def.x, a.def.z, a.def.dir, a.def.pose); }
+  /** 幹部戦の間、範囲の中の人を避難させる */
+  refresh(range: Box | null) { for (const a of this.actors) { const inside = !!range && a.x > range.minX && a.x < range.maxX && a.z > range.minZ && a.z < range.maxZ; a.shown = !a.out && !inside; a.model.group.visible = a.shown; a.box.off = !a.shown; if (!a.shown) a.mark.visible = false; } }
+  actor(id: string | null) { return this.actors.find((a) => a.def.id === id); }
+  point(id: string): { x: number; z: number; y: number } | null { const a = this.actor(id), s = SPOTS.find((q) => q.id === id); return a ? { x: a.x, z: a.z, y: a.model.height + 0.45 } : s ? { x: s.x, z: s.z, y: 1.4 } : null; }
+
+  near(x: number, z: number): Target | null {
+    for (const s of this.spots) if (s.shown && Math.hypot(s.def.x - x, s.def.z - z) < 1.5) return { kind: 'spot', s };
+    let best: Target | null = null, bd = Infinity;
+    for (const a of this.actors) if (a.shown) { const d = Math.hypot(a.x - x, a.z - z) - (a.def.boss ? 0.5 : 0); if (d < 2.4 && d < bd) { bd = d; best = { kind: 'npc', a }; } }
+    return best;
+  }
+  /** 拳の届く所にいる人 */
+  inReach(x: number, z: number, dir: number, reach: number): Actor | null {
+    let best: Actor | null = null, bd = reach;
+    for (const a of this.actors) if (a.shown) { const d = Math.hypot(a.x - x, a.z - z) - 0.35; if (d < bd && (d < 0.4 || angDiff(dirTo(x, z, a.x, a.z), dir) < 1.15)) { bd = d; best = a; } }
+    return best;
+  }
+
+  // --- 会話 ---
+  begin(t: (c: Ctx) => Talk, a: Actor | null) { this.after = {}; this.with = a; this.talk = t({ ...this.ctx(), after: this.after }); this.next(0); }
+  /** 次の台詞へ。終わったら null */
+  next(choice: number): Step | null { const r = this.talk?.next(choice); this.step = r && !r.done ? r.value : null; if (!this.step) this.talk = null; return this.step; }
+  end(): After { const a = this.after; this.after = {}; this.with = null; this.step = null; return a; }
+
+  update(dt: number, t: number, p: { x: number; z: number }, cam: { x: number; z: number }, seated = false) {
+    for (const a of this.actors) {
+      if (!a.shown) continue; const d = Math.hypot(a.x - p.x, a.z - p.z), g = a.model.group, me = this.with === a, talking = this.step !== null;
+      const far = Math.hypot(a.x - cam.x, a.z - cam.z), back = !talking && !seated && (a.x - cam.x) * (p.x - cam.x) + (a.z - cam.z) * (p.z - cam.z) < 0; g.visible = far < 36 && !back && (far > 1.1 || me); a.model.detail(far < 5.5);
+      a.mark.visible = this.goalId === a.def.id && !talking && g.visible; if (a.mark.visible) { const s = 0.42 + Math.min(0.9, far * 0.018); a.mark.scale.setScalar(s); a.mark.position.set(a.x, a.model.height + 0.3 + s / 2 + Math.sin(t * 4) * 0.06, a.z); }
+      if (!g.visible) continue;
+      // 近づくとこちらを向き、話している間は身振りと口を付ける
+      const sit = a.pose === 'sitWork' || a.pose === 'sit', want = me || (d < 2.6 && !sit) ? dirTo(a.x, a.z, p.x, p.z) : a.home; if (angDiff(a.dir, want) > 0.02) a.dir = turnTo(a.dir, want, 5 * dt); g.rotation.y = a.dir;
+      const speak = me && this.step?.k === 'say' && this.step.who.startsWith(a.def.name); a.model.talking = speak || (a.pose === 'call' && d < 9);
+      a.model.pose(sit ? (me ? 'sitTalk' : a.pose!) : speak && !a.pose ? (Math.sin(t * 1.3 + a.x) > -0.2 ? 'talk' : 'stand') : (a.pose ?? 'stand'), t + a.x, 8); a.model.update(dt);
+    }
+    for (const s of this.spots) { s.shown = s.def.id === this.open; s.mesh.visible = s.shown; if (s.shown) s.mesh.scale.setScalar(1 + Math.sin(t * 5) * 0.14); }
+  }
+}

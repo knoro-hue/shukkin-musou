@@ -1,0 +1,21 @@
+import type { BossId } from '../config/bosses';
+import type { EnemyId } from '../config/enemies';
+import type { Theme } from '../config/stages';
+import type { Life } from '../life/life';
+import type { CharModel } from '../render/rig';
+
+export type Step = { k: 'say'; who: string; text: string } | { k: 'ask'; who: string; text: string; options: string[] };
+/** 会話。yield したものが画面に出て、ask なら選んだ番号が返る */
+export type Talk = Generator<Step, void, number>;
+/** 会話が終わった後に起こること */
+export interface After { /** 話していた相手を殴る */ hit?: boolean; /** 仕事を引き受けた・断った */ take?: boolean; /** 受け答えの出来（0〜2） */ score?: number; practice?: boolean; /** 帰り方 */ home?: boolean; /** 取り立てへの返事 */ debt?: 'pay' | 'wait' }
+/** 会話の中から見えるものと、起こせること */
+export interface Ctx { life: Life; evening: boolean; after: After; heal(v: number): void; spirit(v: number): void }
+export interface NpcDef {
+  id: string; stage: Theme; name: string; x: number; z: number; dir: number; pose?: string; model: () => CharModel;
+  /** 殴ったときの敵の種類。boss があれば幹部戦になる */
+  foe: EnemyId; boss?: BossId;
+  when?: (l: Life, evening: boolean) => boolean; talk: (c: Ctx) => Talk;
+}
+/** 近づくとボタンで使える場所 */
+export interface SpotDef { id: 'seat' | 'meet'; stage: Theme; x: number; z: number; label: string }

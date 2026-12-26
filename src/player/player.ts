@@ -1,0 +1,465 @@
+import * as THREE from 'three';
+import type { HeroId } from '../config/heroes';
+import { CHARGE_MIN, HASTE, SPECIALS, STYLES, THROW, type Key, type MoveDef, type Style, type StyleId } from '../config/moves';
+import { TEXT } from '../config/dialogue';
+import { FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
+import { WEAPONS, type GearId, type WeaponId } from '../config/weapons';
+import { audio, vibrate } from '../audio/audio';
+import { inShape } from '../combat/shapes';
+import type { World } from '../combat/world';
+import { angDiff, clamp, damp, dirTo, lerp, turnTo } from '../core/math';
+import type { Foe, HitResult } from '../enemy/foe';
+import { ActionBuffer, type Action } from '../input/buffer';
+import { Trail } from '../render/trail';
+import { canopyGeometry, copierBag, heroModel, weaponGeometry } from '../render/models';
+import { outlineMaterial, toonMaterial } from '../render/materials';
+import type { Pickup, Vending } from '../stage/stage';
+
+/** 相手に当てる一撃 */
+export interface Blow { dmg: number; sx: number; sz: number; knock: number; stagger: number; heavy: boolean; down: boolean; breaks: boolean; word?: string; stop?: number }
+import { HIT } from '../render/motion';
+/** 刃先までの長さ */
+const TIP: Partial<Record<WeaponId, number>> = { umbrella: 1.08, rulers: 0.82, harisen: 1.05, hammer: 1.15, cards: 0.4, chair: 0.95, monitor: 0.8, keyboard: 0.7, cone: 0.85 };
+type State = 'free' | 'attack' | 'charge' | 'guard' | 'reload' | 'dodge' | 'hurt' | 'throw' | 'special' | 'down';
+export type Context =
+  | { kind: 'grab'; foe: Foe } | { kind: 'pickup'; item: Pickup } | { kind: 'vending'; item: Vending } | { kind: 'poster'; text: string };
+
+export class Player {
+  x = 0; z = 0; dir = Math.PI; radius = PLAYER.radius;
+  hp = PLAYER.hp; gauge = 0;
+  /** 成長で変わる最大体力と威力、鞄に入れてきた武器 */
+  maxHp = PLAYER.hp; power = 1; speed = 1; own: GearId = 'fists';
+  hero: HeroId = 'taira'; model = heroModel('taira'); readonly trails = [new Trail(), new Trail()];
+  readonly buffer = new ActionBuffer();
+  stick = { x: 0, y: 0, mag: 0 };
+  weapon: { id: WeaponId; left: number; mesh: THREE.Group; off: THREE.Group | null; open: THREE.Group | null; own: boolean } | null = null;
+  state: State = 'free'; private t = 0;
+  private vx = 0; private vz = 0; private invuln = 0;
+  private lvx = 0; private lvz = 0; private lungeT = 0; private hitDone = false;
+  /** 出している技、その名前、当てた回数、溜めの強さ、つながりの残り時間 */
+  private moveId = ''; private hitN = 0; private heavyK = 1; private comboT = 0; private chargeT = 0; private charging = false; private countered = false;
+  /** 技の残り時間、弾、納期モード、戦わずにいる時間 */
+  private cds: Partial<Record<StyleId, number>> = {}; ammo = STYLES.stapler.mag!.size; hasteT = 0; restT = 9; private grip = 0;  private dodgeCd = 0; private sinceDodge = 9;
+  perfectT = 0; private perfectAge = 9;
+  rootT = 0;
+  private held: Foe | null = null; private target: Foe | null = null; private special: 'cards' | 'copier' = 'cards'; private specialHits = 0;
+  /** 敵がいないときに向かう先 */
+  guide: { x: number; z: number } | null = null;
+  private rings: THREE.Mesh[] = []; private targetRing: THREE.Mesh; private copier: THREE.Group;
+
+  constructor(private w: World) {
+    w.scene.add(this.model.group, ...this.trails.map((q) => q.mesh));
+    for (const [r0, r1, c] of [[0.92, 1.04, 0xffffff], [0.78, 0.92, 0xffb020]] as const) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false }));
+      m.position.y = 0.06; m.visible = false; m.renderOrder = 3; w.scene.add(m); this.rings.push(m);
+    }
+    this.targetRing = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff040, transparent: true, opacity: 0.75, depthWrite: false }));
+    this.targetRing.position.y = 0.05; this.targetRing.visible = false; w.scene.add(this.targetRing);
+    const g = copierBag().build(); this.copier = new THREE.Group();
+    this.copier.add(new THREE.Mesh(g, toonMaterial()), new THREE.Mesh(g, outlineMaterial(0.02))); this.copier.scale.setScalar(2.4); this.copier.visible = false; w.scene.add(this.copier);
+  }
+
+  get styleId(): StyleId { return this.weapon ? WEAPONS[this.weapon.id].style : 'fists'; }
+  get style(): Style { return STYLES[this.styleId]; }
+  /** 技ボタンの残り時間（0〜1） */
+  get skillWait() { return clamp((this.cds[this.styleId] ?? 0) / this.style.skill.cd, 0, 1); }
+  /** いまの連続技で次に出る技の名前 */
+  nextName(k: 'l' | 'h'): string { const M = this.style.moves, n = this.linked(k) ?? this.style.start[k]; return M[n].name; }
+  private linked(k: 'l' | 'h'): string | undefined { return this.state === 'attack' || this.comboT > 0 ? this.style.moves[this.moveId]?.[k] : undefined; }
+  private get move(): MoveDef { return this.style.moves[this.moveId]; }
+  /** 主人公を替える */
+  become(id: HeroId) {
+    if (this.hero === id) return; const w = this.weapon; this.dropWeapon(); this.model.dispose(); this.hero = id; this.model = heroModel(id); this.w.scene.add(this.model.group); if (w) this.give(w.id, w.left, w.own); this.sync(0);
+  }
+
+  get isDown() { return this.state === 'down'; }
+  /** 回避中は敵をすり抜けて背後へ回れる */
+  get passThrough() { return this.state === 'dodge' || this.state === 'throw' || this.state === 'special'; }
+  get busy() { return this.state !== 'free'; }
+
+  reset(x: number, z: number, hp: number, gauge: number) {
+    this.x = x; this.z = z; this.dir = Math.PI; this.hp = hp; this.gauge = gauge; this.enter('free');
+    this.vx = this.vz = this.invuln = this.rootT = this.perfectT = this.lungeT = 0; this.held = null; this.charging = false; this.cds = {}; this.ammo = STYLES.stapler.mag!.size; this.hasteT = 0; this.restT = 9; this.comboT = 0;
+    this.buffer.clear(); this.dropWeapon(); this.copier.visible = false; this.sync(0);
+  }
+  private enter(s: State) { this.state = s; this.t = 0; this.lungeT = 0; }
+
+  /** 強ボタンを押しているか。離すと溜めた分だけ強く打つ。cancel は撃たずにやめる */
+  setCharging(on: boolean, cancel = false) {
+    this.charging = on;
+    if (cancel && this.state === 'charge') this.enter('free');
+  }
+  act(a: Action) { this.buffer.push(a); }
+
+  // --- 被弾 ---
+  receive(dmg: number, sx: number, sz: number, o: { knock?: number; root?: number; gauge?: number; light?: boolean } = {}): 'hit' | 'dodged' | 'ignored' {
+    if (this.state === 'down' || this.state === 'special' || this.state === 'throw') return 'ignored';
+    if (this.state === 'dodge' && this.t < PLAYER.dodgeInvuln) { this.perfect(); return 'dodged'; }
+    if (this.state === 'guard') { this.dir = dirTo(this.x, this.z, sx, sz); this.w.events.popup(TEXT.parry, this.x, 2.5, this.z, 'perfect'); audio.sfx('guard'); vibrate(20); this.w.fx.slow(0.25, 0.28); this.w.fx.ring(this.x, this.z, 2.4, 0x9ad0ff, 0.4); this.addGauge(8); this.countered = true; this.invuln = 0.7; this.start(this.style.skill.move!, 's'); return 'dodged'; }
+    if (this.invuln > 0) return 'ignored';
+    if (this.w.practice) { this.model.flash(0xff8080); this.w.fx.addShake(0.15); this.invuln = 0.5; return 'hit'; }
+    this.hp = Math.max(0, this.hp - dmg * PLAYER.damageTakenMul);
+    this.model.flash(0xff3030, 0.14); audio.sfx('hurt'); vibrate(o.light ? 15 : 50);
+    this.w.breakCombo(); this.w.events.popup(`-${Math.round(dmg)}`, this.x, 2.2, this.z, 'ouch');
+    if (o.gauge) { this.gauge = Math.max(0, this.gauge - o.gauge); this.w.events.popup(TEXT.gaugeCut, this.x, 2.8, this.z, 'bad'); }
+    if (this.hp <= 0 && this.w.events.rescue()) { this.hp = 45; this.invuln = 1.6; this.model.flash(0x60ffb0, 0.3); return 'hit'; }
+    if (this.hp <= 0) { this.enter('down'); this.charging = false; this.buffer.clear(); this.dropWeapon(); this.push(sx, sz, 7); this.w.events.playerDown(); return 'hit'; }
+    if (o.light) return 'hit';
+    this.w.fx.addShake(0.28); this.w.fx.hitStop(0.05); this.w.fx.spark(this.x, 1.2, this.z, 6, 0xff4030);
+    this.charging = false; this.enter('hurt'); this.invuln = PLAYER.hurtInvuln; this.push(sx, sz, o.knock ?? 5);
+    if (o.root) { this.rootT = o.root; this.w.events.toast(TEXT.rootedTip, 1.2); }
+    return 'hit';
+  }
+  private push(sx: number, sz: number, v: number) { const a = dirTo(sx, sz, this.x, this.z); this.vx = Math.sin(a) * v; this.vz = Math.cos(a) * v; }
+  private perfect() {
+    if (this.perfectAge < 0.5) return;
+    this.perfectAge = 0; this.perfectT = PLAYER.perfectBuffTime;
+    this.w.fx.slow(PLAYER.perfectSlowScale, PLAYER.perfectSlowMs / 1000); this.w.fx.ring(this.x, this.z, 3, 0x60f0ff, 0.5);
+    this.w.events.popup(TEXT.perfect, this.x, 2.5, this.z, 'perfect'); audio.sfx('perfect'); vibrate(20);
+    this.addGauge(6);
+  }
+  addGauge(v: number) {
+    if (this.w.practice) return;
+    this.gauge = Math.min(PLAYER.gaugeMax, this.gauge + v);
+  }
+  heal(v: number) { this.hp = Math.min(this.maxHp, this.hp + v); }
+
+  // --- 自動の狙い ---
+  private nearestPart(f: Foe) { return f.hurtPoints().reduce((a, b) => (Math.hypot(b.x - this.x, b.z - this.z) - b.r < Math.hypot(a.x - this.x, a.z - this.z) - a.r ? b : a)); }
+  private findTarget(range: number): Foe | null {
+    let best: Foe | null = null, bs = Infinity;
+    const want = this.stick.mag > 0 ? Math.atan2(this.stick.x, this.stick.y) : this.dir;
+    for (const f of this.w.living) {
+      if (!f.solid) continue;
+      const p = this.nearestPart(f), d = Math.hypot(p.x - this.x, p.z - this.z) - p.r;
+      if (d > range) continue;
+      const s = d - Math.cos(angDiff(dirTo(this.x, this.z, p.x, p.z), want)) * 1.1;
+      if (s < bs) { bs = s; best = f; }
+    }
+    return best;
+  }
+  private aim(reach: number, over: number, step: number) {
+    const f = (this.target = this.findTarget(this.style.range));
+    this.lvx = this.lvz = 0; this.lungeT = over;
+    if (f) {
+      const p = this.nearestPart(f), d = Math.hypot(p.x - this.x, p.z - this.z);
+      this.dir = dirTo(this.x, this.z, p.x, p.z);
+      const go = (step < 0 ? step : clamp(d - p.r - reach * 0.55, 0, step)) / over;
+      this.lvx = Math.sin(this.dir) * go; this.lvz = Math.cos(this.dir) * go;
+    } else {
+      if (this.stick.mag > 0) this.dir = Math.atan2(this.stick.x, this.stick.y);
+      const q = this.w.events.bystander(this.x, this.z, this.dir); if (q) this.dir = dirTo(this.x, this.z, q.x, q.z);
+      const v = step < 0 ? step / over : step === 0 ? 0 : Math.min(step / over, step > 3 ? step / over : q ? 4.5 : 3); this.lvx = Math.sin(this.dir) * v; this.lvz = Math.cos(this.dir) * v;
+    }
+  }
+
+  // --- 技の開始 ---
+  private tryAction() {
+    const a = this.buffer.peek();
+    if (!a) return;
+    const s = this.state, m = s === 'attack' ? this.move : null, ready = s === 'free' || s === 'reload', cut = !!m && this.t >= m.cancelAt;
+    if (a.type === 'dodge') {
+      if (this.rootT > 0) { this.buffer.take(); this.struggle(); return; }
+      // 回避は攻撃の途中でも出せる。跳んでいる間だけは着地を待つ
+      if (!(ready || s === 'charge' || s === 'guard' || (m && !(m.hop && this.t < m.hitAt))) || this.dodgeCd > 0) return;
+      this.buffer.take(); this.startDodge(a.dx, a.dy); return;
+    }
+    if (this.rootT > 0) { if (ready) { this.buffer.take(); this.struggle(); } return; }
+    if (a.type === 'light' || a.type === 'heavy') {
+      const k = a.type === 'light' ? 'l' : 'h', link = m || this.comboT > 0 ? this.linked(k) : undefined;
+      if (m && !(cut && link)) return; if (!m && !ready) return;
+      this.buffer.take(); this.ready();
+      if (link && this.style.moves[link]) { this.start(link, k, 1, false); return; }
+      if (k === 'l') { this.start(this.sinceDodge < 0.4 ? this.style.start.d : this.style.start.l, this.sinceDodge < 0.4 ? 'd' : 'l'); return; }
+      this.enter('charge'); this.chargeT = 0; return;
+    }
+    if (!(ready || cut || s === 'charge')) return;
+    this.buffer.take();
+    if (a.type === 'skill') this.startSkill(); else if (a.type === 'special') this.startSpecial(); else this.interact();
+  }
+  /** 戦う前に鞄の武器を出す */
+  private ready() { this.restT = 0; this.draw(); }
+  /** 足止め中の連打 */
+  private struggle() { this.rootT = Math.max(0, this.rootT - 0.22); this.model.flash(0xffffff, 0.05); audio.sfx('push'); }
+
+  /** 技を出す。k は押したボタン */
+  private start(id: string, k: Key, power = 1, first = true) {
+    const M = this.style.moves, m = M[id]; this.restT = 0;
+    if (m.ammo && this.ammo <= 0) { this.reload(); return; }
+    this.moveId = id; this.enter('attack'); this.hitN = 0; this.heavyK = power; this.comboT = 0;
+    this.aim(m.reach + (this.weapon ? WEAPONS[this.weapon.id].reachAdd : 0), m.step && m.step < 0 ? 0.22 : m.hitAt, m.step ?? PLAYER.lungeMax);
+    if (!m.shot) audio.sfx(m.breaks ? 'swingHeavy' : 'swing'); this.w.events.move(m.name, k, first);
+    this.w.events.tutorial('light'); if (k === 'h' && !first) this.w.events.tutorial('chain');
+  }
+  private reload() { if (!this.style.mag || this.state === 'reload') return; this.enter('reload'); this.comboT = 0; audio.sfx('reload'); }
+  private startSkill() {
+    this.ready(); const id = this.styleId, k = this.style.skill; if ((this.cds[id] ?? 0) > 0) return; this.cds[id] = this.w.practice ? 1 : k.cd; this.w.events.tutorial('skill');
+    if (k.kind === 'move') { this.start(k.move!, 's'); return; }
+    this.w.events.move(k.name, 's', true); this.comboT = 0;
+    if (k.kind === 'guard') { this.enter('guard'); audio.sfx('dodge'); const f = this.findTarget(this.style.range); if (f) this.dir = dirTo(this.x, this.z, f.x, f.z); return; }
+    if (k.kind === 'haste') this.hasteT = k.time!; else this.w.mine.orbitT = k.time!; this.enter('free'); audio.sfx('perfect'); this.w.fx.ring(this.x, this.z, 2.6, k.kind === 'haste' ? 0xff9a40 : 0xffffff, 0.5); this.w.events.popup(k.name, this.x, 2.6, this.z, 'word');
+  }
+  private startDodge(dx: number, dy: number) {
+    const a = dx || dy ? Math.atan2(dx, dy) : this.dir + Math.PI, v = PLAYER.dodgeDist / PLAYER.dodgeTime;
+    this.enter('dodge'); this.dodgeCd = PLAYER.dodgeTime + PLAYER.dodgeCooldown; this.dir = a; this.lvx = Math.sin(a) * v; this.lvz = Math.cos(a) * v; this.comboT = 0;
+    audio.sfx('dodge'); this.w.fx.debris(this.x, this.z, 0.2, 3, 0xe0d8d0);
+    this.sinceDodge = 0; this.restT = 0;
+    if (this.w.threats.some((t) => t.owner && t.total - t.t <= PLAYER.perfectWindow && t.total - t.t > -0.02 && inShape(t.shape, this.x, this.z, 0.25))) this.perfect();
+    this.w.events.tutorial('dodge');
+  }
+
+  private startSpecial() {
+    if (this.gauge < PLAYER.gaugeMax || !this.w.living.length || this.w.practice) return;
+    this.gauge = 0; this.special = this.w.living.length > 1 ? 'cards' : 'copier'; this.target = this.findTarget(99) ?? this.w.living[0];
+    const d = SPECIALS[this.special]; this.enter('special'); this.specialHits = 0; this.rootT = 0;
+    this.w.events.cutin(d.name, d.line); this.w.fx.slow(0.22, 0.45); audio.sfx('special'); vibrate([20, 30, 60]);
+    if (this.special === 'copier') this.dir = dirTo(this.x, this.z, this.target.x, this.target.z);
+  }
+
+  /** つかむボタンが今できること */
+  context(): Context | null {
+    if (this.isDown || this.state === 'throw' || this.state === 'special') return null;
+    let best: Context | null = null, bd = Infinity;
+    for (const f of this.w.living) { const d = Math.hypot(f.x - this.x, f.z - this.z) - f.radius; if (f.grabbable && d < PLAYER.grabRange - 0.42 && d < bd) { bd = d; best = { kind: 'grab', foe: f }; } }
+    if (best) return best;
+    if (!this.weapon || this.weapon.own) for (const p of this.w.stage.pickups) { const d = Math.hypot(p.x - this.x, p.z - this.z); if (d < 1.5 && d < bd) { bd = d; best = { kind: 'pickup', item: p }; } }
+    if (best) return best;
+    for (const v of this.w.stage.vendings) if (!v.used && Math.hypot(v.x - this.x, v.z - this.z) < PLAYER.interactRange) return { kind: 'vending', item: v };
+    if (!this.w.living.length) for (const p of this.w.stage.def.posters) if (Math.hypot(p.x * this.w.stage.def.half - this.x, p.z - this.z) < PLAYER.interactRange) return { kind: 'poster', text: p.text.replace('\n', '') };
+    return null;
+  }
+  private interact() {
+    const c = this.context();
+    if (!c) return;
+    if (c.kind === 'grab') {
+      this.held = c.foe; c.foe.setState('held'); this.enter('throw'); this.hitDone = false; this.invuln = THROW.invuln; this.dir = dirTo(this.x, this.z, c.foe.x, c.foe.z); audio.sfx('pickup');
+    } else if (c.kind === 'pickup') { this.give(c.item.id, c.item.durability); this.w.stage.removePickup(c.item); audio.sfx('pickup'); this.w.events.popup(WEAPONS[c.item.id].name, this.x, 2.4, this.z, 'item'); } else if (c.kind === 'vending') { c.item.used = true; this.heal(VENDING_HEAL); audio.sfx('heal'); this.w.events.toast(TEXT.heal, 1.6); this.w.fx.ring(this.x, this.z, 2, 0x60ff90, 0.6); this.w.fx.spark(this.x, 1, this.z, 10, 0x60ff90); } else { this.w.events.toast(`貼り紙「${c.text}」`, 2.2); audio.sfx('paper'); }
+  }
+  /** 鞄の武器を構える・しまう */
+  draw() { this.restT = 0; if (!this.weapon && this.own !== 'fists') { this.give(this.own, 0, true); audio.sfx('pickup'); } }
+  stow() { if (this.weapon?.own && this.restT > PLAYER.stowAfter && this.state === 'free') this.dropWeapon(); }
+  give(id: WeaponId, left: number, own = false) {
+    this.dropWeapon();
+    const g = weaponGeometry(id), hang = (bone: string) => { const m = new THREE.Group(); m.add(new THREE.Mesh(g, toonMaterial()), new THREE.Mesh(g, outlineMaterial(0.012))); this.model.bone[bone].add(m); return m; };
+    const mesh = hang('handR'), off = id === 'rulers' ? hang('handL') : null; let open: THREE.Group | null = null;
+    if (id === 'umbrella') { const c = canopyGeometry(); open = new THREE.Group(); open.add(new THREE.Mesh(c, toonMaterial(false, THREE.DoubleSide)), new THREE.Mesh(c, outlineMaterial(0.012))); open.visible = false; mesh.add(open); }
+    this.weapon = { id, left, mesh, off, open, own }; this.grip = 0; this.hold();
+  }
+  /** 握り方。突きでは腕の延長へ、ふだんは親指の側へ向ける */
+  private hold() {
+    const w = this.weapon; if (!w) return; const flat = w.id === 'keyboard', tilt = w.id === 'stapler' ? Math.PI + 0.23 : flat ? 0 : lerp(Math.PI / 2 + 0.12, Math.PI - 0.06, this.grip);
+    for (const m of [w.mesh, w.off]) if (m) { m.position.set(0.01, flat ? -0.4 : -0.075, w.id === 'stapler' ? 0.03 : 0.02); m.rotation.set(tilt, 0, flat ? Math.PI / 2 : 0); }
+    if (w.open) w.open.visible = this.state === 'guard' || (this.countered && this.state === 'attack' && this.moveId === this.style.skill.move);
+  }
+  /** 武器の軌跡。近接の技を振っている間だけ出す */
+  private streak(dt: number) {
+    const m = this.state === 'attack' ? this.move : null, on = !!m && m.reach > 0 && this.styleId !== 'stapler' && this.t > m.hitAt * 0.35 && this.t < m.hitAt + ((m.hits ?? 1) - 1) * (m.gap ?? 0.1) + 0.12, id = this.weapon?.id ?? 'fists', L = TIP[id] ?? 0.8, c = m?.breaks ? 0xffc060 : 0xbfe8ff;
+    if (on) this.model.group.updateMatrixWorld(true); const one = this.weapon?.mesh ?? this.model.bone[/^(jab)$/.test(m?.clip[0] ?? '') ? 'handL' : m?.clip[0] === 'kick' ? 'footR' : 'handR'];
+    this.trails[0].update(dt, on ? one : null, id === 'fists' ? -0.16 : L * 0.3, id === 'fists' ? 0.1 : L, c); this.trails[1].update(dt, on ? this.weapon?.off ?? null : null, L * 0.3, L, c);
+  }
+  private scrap(g: THREE.Object3D) { g.removeFromParent(); g.traverse((c) => { const m = c as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); (m.material as THREE.Material).dispose(); }); }
+  dropWeapon() {
+    const w = this.weapon; if (!w) return; this.weapon = null; this.moveId = ''; this.comboT = 0; if (this.state === 'attack' || this.state === 'charge' || this.state === 'guard' || this.state === 'reload') this.enter('free');
+    this.scrap(w.mesh); if (w.off) this.scrap(w.off);
+  }
+  /** 拾った物は使うほど傷み、壊れると弁償になる */
+  private wearWeapon() { const wp = this.weapon; if (!wp || wp.own) return; if (--wp.left > 0) return; const id = wp.id; this.dropWeapon(); this.broke(id, this.x + Math.sin(this.dir), this.z + Math.cos(this.dir)); this.draw(); }
+  private broke(id: WeaponId, x: number, z: number) { const d = WEAPONS[id]; audio.sfx('break'); this.w.fx.debris(x, z, 1.4, 12, 0x90a0b0); this.w.addCost(d.cost, x, 2.2, z); this.w.events.popup(`${d.name}${TEXT.broken}`, x, 2.6, z, 'bad'); }
+  private flying: WeaponId | null = null;
+  /** 投げた備品がぶつかった */
+  smashed(x: number, z: number) { if (this.flying) this.broke(this.flying, x, z); this.flying = null; }
+
+  private attackPose(m: MoveDef) {
+    const n = m.hits ?? 1, gap = m.gap ?? 0.1; let t = this.t < m.hitAt ? (this.t / m.hitAt) * HIT : HIT + this.t - m.hitAt;
+    // 連続技は、1発ごとに少し引いてから打ち直す
+    if (n > 1 && this.t >= m.hitAt) { const over = this.t - m.hitAt, end = gap * (n - 1); t = over < end ? m.kick ? HIT + (over % gap) : HIT - (m.spin ? 0 : Math.sin(((over / gap) % 1) * Math.PI) * 0.17) : HIT + over - end; }
+    this.model.pose(`${this.styleId}.${this.moveId}`, t, 38);
+  }
+
+  // --- 攻撃判定 ---
+  private strike(m: MoveDef) {
+    const last = this.hitN >= (m.hits ?? 1), wp = this.weapon ? WEAPONS[this.weapon.id] : null, mul = (wp?.dmgMul ?? 1) * this.heavyK;
+    if (m.shot) {
+      const load = this.style.mag && m.ammo ? Math.max(1, Math.round(m.ammo / (m.hits ?? 1))) : 0; if (load) { if (this.ammo <= 0) return; this.ammo = Math.max(0, this.ammo - load); }
+      if (this.target?.alive && m.half < Math.PI && !m.spin) { const p = this.nearestPart(this.target); this.dir = dirTo(this.x, this.z, p.x, p.z); }
+      let thing: THREE.Object3D | undefined; if (m.shot.kind === 'thing' && this.weapon) { this.flying = this.weapon.id; const g = weaponGeometry(this.weapon.id); thing = new THREE.Mesh(g, toonMaterial()); }
+      this.w.mine.fire(m, this.x, this.z, this.dir + (m.spin ? this.hitN * 0.35 : 0), m.dmg * mul, thing); audio.sfx(m.shot.kind === 'staple' || m.shot.kind === 'nail' ? 'shoot' : m.shot.kind === 'gust' ? 'dodge' : m.shot.kind === 'thing' ? 'throw' : 'paper');
+      if (this.style.mag) { this.w.fx.spark(this.x + Math.sin(this.dir) * 0.9, 1.35, this.z + Math.cos(this.dir) * 0.9, m.breaks ? 6 : 2, 0xfff0a0); if (m.breaks) this.w.fx.addShake(0.12); }
+      if (thing) { this.dropWeapon(); this.draw(); return; }
+    }
+    if (m.reach <= 0) return;
+    const reach = m.reach + (wp?.reachAdd ?? 0); let any = false; this.w.events.provoke(this.x, this.z, this.dir, reach);
+    for (const f of this.w.living) {
+      if (!f.solid) continue;
+      const p = f.hurtPoints().find((q) => { const d = Math.hypot(q.x - this.x, q.z - this.z); return d - q.r <= reach && (d < q.r + 0.55 || angDiff(dirTo(this.x, this.z, q.x, q.z), this.dir) <= m.half); });
+      if (!p) continue;
+      // 連続技の途中では飛ばさず、最後の一撃で吹き飛ばす
+      if (this.land(f, p, { dmg: m.dmg * mul, sx: this.x, sz: this.z, knock: last ? m.knock : 0.6, stagger: last ? m.stagger : 0.35, heavy: !!m.breaks && last, down: !!m.down && last, breaks: !!m.breaks, word: last ? m.word : undefined, stop: m.hits ? (last ? undefined : 0.018) : undefined })) any = true;
+    }
+    this.w.hitProps(this.x + Math.sin(this.dir) * reach * 0.6, this.z + Math.cos(this.dir) * reach * 0.6, reach * 0.55, m.dmg * mul);
+    if (last && m.ring) { const f = m.half >= Math.PI ? 0 : 1; this.w.fx.ring(this.x + Math.sin(this.dir) * f, this.z + Math.cos(this.dir) * f, m.ring, 0xffc040); this.w.fx.addShake(0.22); this.w.fx.debris(this.x + Math.sin(this.dir) * f, this.z + Math.cos(this.dir) * f, 0.4, 8, 0xd8ccb8); audio.sfx('heavy'); }
+    if (any && last) this.wearWeapon();
+  }
+  /** 1人に1回当てる。近接も飛び道具もここを通る。盾で止められたら false */
+  land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
+    const buff = this.perfectT > 0 ? PLAYER.perfectBuffMul : 1, total = o.dmg * buff * this.power, before = f.hp, r: HitResult = f.takeHit({ ...o, dmg: total }); if (r === 'none') return false;
+    this.restT = 0; const ix = lerp(o.sx, p.x, 0.75), iz = lerp(o.sz, p.z, 0.75);
+    if (r === 'guard') { this.w.fx.spark(ix, 1.3, iz, 8, 0xffffff); audio.sfx('guard'); this.w.fx.hitStop(0.04); this.w.events.popup(TEXT.guard, p.x, 2.9, p.z, 'bad'); return false; }
+    const big = o.heavy || buff > 1; this.w.addCombo(); if (buff > 1) this.perfectT = 0;
+    this.w.events.popup(String(Math.max(1, Math.round(before - Math.max(0, f.hp)) || Math.round(total))), p.x, f.isBoss ? 2.8 : 2.1, p.z, big ? 'dmg big' : 'dmg');
+    this.w.impact(ix, 1.25, iz, big, o.stop ?? (big ? FEEL.hitStopHeavy : FEEL.hitStopLight), big ? FEEL.shakeHeavy : FEEL.shakeLight);
+    if (o.word) this.w.events.popup(o.word, ix, 2.0, iz, 'word');
+    this.addGauge(total * 0.4 + (f.hp <= 0 ? f.gaugeOnKill : 0)); return true;
+  }
+
+  private updateThrow() {
+    const f = this.held;
+    if (!f) { this.enter('free'); return; }
+    const k = this.t / THROW.time;
+    if (!this.hitDone) {
+      this.model.pose(k < 0.3 ? 'grab' : 'lift', this.t, 24);
+      const up = clamp(k / 0.4, 0, 1); f.x = this.x + Math.sin(this.dir) * (0.8 - up * 0.6); f.z = this.z + Math.cos(this.dir) * (0.8 - up * 0.6); f.y = up * 0.35; f.model.pose('held', this.t, 18);
+      if (k > 0.55) {
+        // 他の敵がいればそちらへ投げる
+        const other = this.w.living.filter((o) => o !== f).sort((a, b) => Math.hypot(a.x - this.x, a.z - this.z) - Math.hypot(b.x - this.x, b.z - this.z))[0];
+        const want = this.stick.mag > 0 ? Math.atan2(this.stick.x, this.stick.y) : other ? dirTo(this.x, this.z, other.x, other.z) : this.dir;
+        this.dir = want; this.hitDone = true; f.x = this.x + Math.sin(want) * 0.5; f.z = this.z + Math.cos(want) * 0.5;
+        this.w.stage.move(f, f.radius); f.state = f.isBoss ? 'stun' : 'active'; f.stateT = 0.5; f.takeHit({ dmg: THROW.dmg * this.power, sx: this.x, sz: this.z, knock: 16, stagger: 1, down: true, heavy: true, breaks: true }); f.thrownT = 0.4;
+        this.w.addCombo(); this.addGauge(10); audio.sfx('throw'); this.w.impact(f.x, 1.2, f.z, true, 0.06, 0.3); this.w.events.popup(THROW.name, this.x, 2.6, this.z, 'word');
+        this.thrown = f; this.splashed.clear(); this.held = null; this.enter('throw'); this.t = THROW.time * 0.6; this.hitDone = true; this.afterThrow = true;
+      }
+    }
+  }
+  private afterThrow = false; private thrown: Foe | null = null; private splashed = new Set<Foe>();
+  /** 投げた敵がぶつかった相手にもダメージ */
+  private updateThrown() {
+    const f = this.thrown; if (!f) return;
+    if (f.thrownT <= 0) { this.thrown = null; this.w.hitProps(f.x, f.z, 1, 30); return; }
+    for (const o of this.w.living) if (o !== f && !this.splashed.has(o) && Math.hypot(o.x - f.x, o.z - f.z) < THROW.splashR * 0.5 + o.radius) { this.splashed.add(o); if (o.takeHit({ dmg: THROW.splash * this.power, sx: f.x, sz: f.z, knock: 7, stagger: 0.7, down: true }) === 'hit') { this.w.addCombo(); this.w.impact(o.x, 1.2, o.z, false, 0.05, 0.2); } }
+  }
+
+  private updateSpecial() {
+    if (this.special === 'cards') {
+      const d = SPECIALS.cards; if (this.t < 0.25) this.model.pose('card', this.t, 20); else this.model.pose('cards', this.t - 0.25, 24);
+      if (this.t > 0.25 && Math.random() < 0.8) this.w.fx.papers(this.x, 1.2, this.z, 3, 0xfffff0, 12);
+      const n = Math.floor((this.t - 0.3) / 0.2);
+      if (n >= this.specialHits && this.specialHits < d.hits) {
+        this.specialHits++; const last = this.specialHits === d.hits; this.w.fx.ring(this.x, this.z, d.radius, 0xfff4c0, 0.3); audio.sfx('paper');
+        for (const f of this.w.living) if (Math.hypot(f.x - this.x, f.z - this.z) - f.radius < d.radius && f.takeHit({ dmg: (d.dmg / d.hits) * this.power, sx: this.x, sz: this.z, knock: last ? 12 : 1, stagger: 0.6, down: last, breaks: true, heavy: last }) === 'hit') { this.w.addCombo(); this.w.impact(f.x, 1.2, f.z, last, 0.03, 0.2); }
+        this.w.hitProps(this.x, this.z, d.radius * 0.6, 14);
+      }
+      if (this.t > d.time) { this.enter('free'); this.invuln = 0.5; }
+      return;
+    }
+    const d = SPECIALS.copier, f = this.target;
+    this.model.pose(this.t < d.hitAt ? 'lift' : 'heavy', 0.343 + Math.max(0, this.t - d.hitAt), 20);
+    if (f && !this.hitDoneSpecial) {
+      const k = clamp(this.t / d.hitAt, 0, 1); this.copier.visible = true;
+      const y = k < 0.55 ? 1 + k * 11 : lerp(7, 0.6, ((k - 0.55) / 0.45) ** 2);
+      this.copier.position.set(lerp(this.x, f.x, Math.min(1, k * 1.8)), y, lerp(this.z, f.z, Math.min(1, k * 1.8)) + 0.1); this.copier.rotation.set(k * 6.28, 0, 0);
+      if (k >= 1) {
+        this.hitDoneSpecial = true;
+        const r = f.takeHit({ dmg: d.dmg * this.power, sx: this.x, sz: this.z, knock: 6, stagger: 1.2, down: true, heavy: true, breaks: true });
+        if (r === 'hit') { this.w.addCombo(); this.w.events.popup(String(d.dmg), f.x, 3, f.z, 'dmg big'); }
+        audio.sfx('copier'); this.w.impact(f.x, 1.5, f.z, true, 0.16, 0.6); this.w.fx.papers(f.x, 1.5, f.z, 26, 0xffffff, 8); this.w.fx.debris(f.x, f.z, 1.5, 14, 0xe4e6ea); this.w.fx.impact = 0.12; this.w.fx.ring(f.x, f.z, 5, 0xffffff, 0.5); this.w.hitProps(f.x, f.z, 1.8, 60); this.w.events.popup('ドッゴォン', f.x, 2.2, f.z, 'word');
+      }
+    }
+    if (this.hitDoneSpecial && this.t > d.hitAt + 0.22) this.copier.visible = false;
+    if (this.t > d.time) { this.copier.visible = false; this.hitDoneSpecial = false; this.enter('free'); this.invuln = 0.5; }
+  }
+  private hitDoneSpecial = false;
+
+  update(dt: number) {
+    if (dt <= 0) { return; }
+    const fast = this.hasteT > 0 && this.state === 'attack' ? HASTE : 1; this.t += dt * fast; this.buffer.tick(dt); this.sinceDodge += dt; this.restT += this.w.living.length ? -this.restT : dt; this.hasteT = Math.max(0, this.hasteT - dt);
+    for (const k in this.cds) this.cds[k as StyleId] = Math.max(0, this.cds[k as StyleId]! - dt); this.grip = damp(this.grip, this.state === 'attack' && this.move?.thrust ? 1 : 0, 26, dt);
+    this.invuln = Math.max(0, this.invuln - dt); this.perfectT = Math.max(0, this.perfectT - dt); this.perfectAge += dt; this.rootT = Math.max(0, this.rootT - dt); this.comboT = Math.max(0, this.comboT - dt); this.dodgeCd = Math.max(0, this.dodgeCd - dt);
+    this.updateThrown();
+    this.tryAction();
+
+    let wx = 0, wz = 0;
+    switch (this.state) {
+      case 'free': {
+        if (this.rootT > 0) { this.model.pose('dizzy', this.w.time * 2, 10); break; }
+        const m = this.stick;
+        if (m.mag > 0) {
+          let a = Math.atan2(m.x, m.y);
+          if (this.guide && !this.w.living.length) {
+            const g = dirTo(this.x, this.z, this.guide.x, this.guide.z);
+            if (angDiff(a, g) < PLAYER.assistAngle) a = turnTo(a, g, angDiff(a, g) * PLAYER.assistStrength);
+          }
+          wx = Math.sin(a) * PLAYER.speed * this.speed * m.mag; wz = Math.cos(a) * PLAYER.speed * this.speed * m.mag;
+          this.dir = turnTo(this.dir, a, 14 * dt); this.model.pose('run', 0, 16);
+        } else {
+          this.model.pose(this.w.living.length || this.restT < PLAYER.stowAfter ? this.style.stance : 'stand', this.w.time, 12);
+          if (this.style.mag && (this.ammo <= 0 || (this.ammo < this.style.mag.size && !this.w.living.length && this.restT > 0.9))) this.reload();
+        }
+        break;
+      }
+      case 'charge': {
+        const was = this.chargeT; this.chargeT += dt; if (was < PLAYER.tapSec && this.chargeT >= PLAYER.tapSec) audio.sfx('charge');
+        if (!this.charging) { const k = clamp((this.chargeT - PLAYER.tapSec) / PLAYER.chargeFull, 0, 1); if (this.chargeT < PLAYER.tapSec) this.start(this.style.start.h, 'h'); else this.start(this.style.start.c, 'c', lerp(CHARGE_MIN, 1, k)); break; }
+        this.model.pose(this.style.stance === 'gun' ? 'gun' : this.styleId === 'cards' ? 'chargeCard' : this.styleId === 'umbrella' ? 'chargeRush' : 'charge', this.chargeT, 18);
+        const f = this.findTarget(this.style.range + 2); if (f) { const p = this.nearestPart(f); this.dir = turnTo(this.dir, dirTo(this.x, this.z, p.x, p.z), 10 * dt); }
+        break;
+      }
+      case 'attack': {
+        const m = this.move, n = m.hits ?? 1, gap = m.gap ?? 0.1; this.attackPose(m);
+        const id = this.moveId; while (this.state === 'attack' && this.moveId === id && this.hitN < n && this.t >= m.hitAt + this.hitN * gap) { this.hitN++; this.strike(m); }
+        if (this.state !== 'attack') break;
+        if (this.t >= m.total) { this.countered = false; if (this.style.mag && this.ammo <= 0 && m.ammo) { this.reload(); break; } this.enter('free'); this.comboT = PLAYER.chainKeep; }
+        break;
+      }
+      case 'guard': this.model.pose('parry', this.t, 30); if (this.t >= (this.style.skill.time ?? 0.6)) this.enter('free'); break;
+      case 'reload': { this.model.pose('reload', this.t, 14); const g = this.style.mag; if (!g || this.t >= g.reload) { if (g) this.ammo = g.size; this.enter('free'); this.w.events.popup(TEXT.reloaded, this.x, 2.4, this.z, 'item'); } break; }
+      case 'dodge': {
+        this.model.pose('dodge', clamp(this.t / PLAYER.dodgeTime, 0, 1), 40);
+        const k = 1.35 - (this.t / PLAYER.dodgeTime) * 0.7; wx = this.lvx * k; wz = this.lvz * k;
+        if (this.t >= PLAYER.dodgeTime) { this.enter('free'); }
+        break;
+      }
+      case 'hurt': this.model.pose('hurt', this.t, 34); if (this.t > 0.34) this.enter('free'); break;
+      case 'throw': if (this.afterThrow) { this.model.pose('throw', 0.343 + (this.t - THROW.time * 0.6), 26); if (this.t > THROW.time) { this.afterThrow = false; this.enter('free'); } } else this.updateThrow(); break;
+      case 'special': this.updateSpecial(); break;
+      case 'down': this.model.pose('knock', this.t, 24); if (this.t > 0.6) this.w.fx.dizzy(this.x, 0.7, this.z, this.w.time); break;
+    }
+
+    // 速度の合成：自分の移動は即応、のけぞりは摩擦で減衰
+    const walking = this.state === 'free' && this.rootT <= 0;
+    if (walking || this.state === 'dodge') { const k = this.state === 'dodge' ? 1 : 1 - Math.exp(-(PLAYER.accel / 3) * dt); this.vx += (wx - this.vx) * k; this.vz += (wz - this.vz) * k; } else { const f = Math.exp(-9 * dt); this.vx *= f; this.vz *= f; }
+    let mx = this.vx, mz = this.vz;
+    if (this.lungeT > 0 && this.state === 'attack') { this.lungeT -= dt; mx = this.lvx; mz = this.lvz; this.vx = this.vz = 0; }
+    this.x += mx * dt; this.z += mz * dt;
+    const res = this.w.stage.move(this, this.radius);
+    // 障害物に正面から当たったら、近い側へ滑らせて引っかかりを防ぐ
+    if (walking && res.box && Math.abs(wz) > Math.abs(wx) && (this.z < res.box.minZ || this.z > res.box.maxZ)) {
+      const c = (res.box.minX + res.box.maxX) / 2, toOpen = Math.abs(res.box.minX) >= this.w.stage.def.half - 0.9 ? 1 : Math.abs(res.box.maxX) >= this.w.stage.def.half - 0.9 ? -1 : this.x >= c ? 1 : -1;
+      this.x += toOpen * PLAYER.speed * 0.6 * dt; this.w.stage.move(this, this.radius);
+    }
+    this.sync(dt);
+  }
+  /** 椅子に座る。演出中だけ使う */
+  seat(x: number, z: number, dir: number) { this.x = x; this.z = z; this.dir = dir; this.enter('free'); this.vx = this.vz = this.invuln = 0; this.buffer.clear(); }
+
+  sync(dt: number) {
+    const g = this.model.group, m = this.state === 'attack' ? this.move : undefined; let y = 0, turn = 0;
+    if (m?.hop) { const k = clamp(this.t / m.hitAt, 0, 1); y = 4 * m.hop * k * (1 - k); }
+    if (m?.spin) { const a = m.hitAt * 0.35, k = clamp((this.t - a) / (m.hitAt - a + (m.gap ?? 0) * ((m.hits ?? 1) - 1) + 0.14), 0, 1); turn = m.spin * Math.PI * 2 * k * k * (3 - 2 * k); }
+    g.position.set(this.x, y, this.z); g.rotation.y = this.dir + turn; this.hold();
+    // 無敵時間は点滅
+    g.visible = !(this.invuln > 0 && this.state !== 'throw' && this.state !== 'special' && Math.floor(this.invuln * 16) % 2 === 1);
+    this.model.glow.set(this.perfectT > 0 ? 0x104858 : this.hasteT > 0 ? 0x4a2408 : 0);
+    if (dt > 0) this.model.update(dt); this.streak(dt);
+    const ch = this.state === 'charge' && this.chargeT > PLAYER.tapSec, k = clamp((this.chargeT - PLAYER.tapSec) / PLAYER.chargeFull, 0, 1);
+    this.rings[0].visible = this.rings[1].visible = ch;
+    if (ch) { for (const r of this.rings) r.position.set(this.x, 0.06, this.z); this.rings[0].scale.setScalar(1.7); this.rings[1].scale.setScalar(0.3 + k * 1.55); (this.rings[1].material as THREE.MeshBasicMaterial).color.set(k >= 1 ? (Math.floor(this.chargeT * 14) % 2 ? 0xffffff : 0xff4020) : 0xffb020); }
+    const f = this.isDown || this.state === 'special' ? null : this.findTarget(this.style.range); this.targetRing.visible = !!f;
+    if (f) { this.targetRing.position.set(f.x, 0.05, f.z); this.targetRing.scale.setScalar(f.radius + 0.45); this.targetRing.rotation.y = this.w.time * 2; }
+  }
+  /** 主人公選びの見本。当たり判定を動かさず、技の動きだけを見せる */
+  preview(id: string | null, t: number, dt: number) {
+    if (id && this.moveId !== id) { this.enter('attack'); this.moveId = id; audio.sfx('swing'); } else if (!id && this.state === 'attack') this.enter('free'); this.t = t; const m = id ? this.style.moves[id] : null; this.grip = damp(this.grip, m?.thrust ? 1 : 0, 26, dt);
+    if (m) this.attackPose(m); else this.model.pose(this.style.stance, this.w.time, 12); this.sync(dt);
+  }
+  cheer() { this.model.pose('cheer', this.w.time, 12); }
+}

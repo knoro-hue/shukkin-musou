@@ -1,0 +1,165 @@
+import * as THREE from 'three';
+import { GeoBag, type PartOpt } from './geo';
+import { outlineMaterial, toonMaterial } from './materials';
+import { BONES, gait, mix, motion, MOVING, sample } from './motion';
+import { POSES, type Pose } from './poses';
+
+const UP = new THREE.Vector3(0, 1, 0), WHITE = new THREE.Color(1, 1, 1), E = new THREE.Euler(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), TO = sample(), SOLE = [new THREE.Vector3(), new THREE.Vector3()], wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), B = (n: string) => BONES.indexOf(n), LEGS = ['L', 'R'].map((s) => [`leg${s}1`, `leg${s}2`, `foot${s}`, `toe${s}`].map(B));
+export type BoneDefs = Record<string, { parent?: string; p: [number, number, number] }>;
+
+const WAS = BONES.map(() => new THREE.Quaternion()), ARM = new Set(BONES.flatMap((b, i) => (/^(arm|hand)/.test(b) ? [i] : [])));
+/** 関節ごとに形状を割り当て、最終的に1つの SkinnedMesh にする */
+export class RigBuilder {
+  readonly bones: THREE.Bone[] = [];
+  readonly names: string[] = [];
+  private bag = new GeoBag();
+  private world = new Map<string, THREE.Matrix4>();
+
+  constructor(defs: BoneDefs) {
+    for (const [name, d] of Object.entries(defs)) {
+      const b = new THREE.Bone();
+      b.name = name; b.position.set(...d.p);
+      const parent = d.parent ? this.bones[this.names.indexOf(d.parent)] : null;
+      parent?.add(b);
+      this.bones.push(b); this.names.push(name);
+      const m = new THREE.Matrix4().makeTranslation(...d.p);
+      if (d.parent) m.premultiply(this.world.get(d.parent)!);
+      this.world.set(name, m);
+    }
+  }
+  add(bone: string, g: THREE.BufferGeometry, color: number, o?: PartOpt): this {
+    this.bag.add(g, color, o, this.world.get(bone), this.names.indexOf(bone));
+    return this;
+  }
+  /** 骨の付け根の位置（モデル座標） */
+  origin(bone: string): [number, number, number] { const e = this.world.get(bone)!.elements; return [e[12], e[13], e[14]]; }
+  box(bone: string, w: number, h: number, d: number, color: number, o?: PartOpt) { return this.add(bone, new THREE.BoxGeometry(w, h, d), color, o); }
+  /** 足した部品だけの形。何もなければ null */
+  geometry() { return this.bag.empty ? null : this.bag.build(true); }
+  build(scale = 1, outline = 0.028, height = 1.9): CharModel { return new CharModel(this.bag.build(true), this.bones, this.names, scale, outline, height); }
+}
+
+export class CharModel {
+  readonly group = new THREE.Group();
+  readonly bone: Record<string, THREE.Bone> = {};
+  private line: THREE.MeshBasicMaterial;
+  private rest: THREE.Vector3[];
+  private near: THREE.BufferGeometry;
+  private flashT = 0;
+  private flashColor = new THREE.Color(0xffffff);
+  private poseName = 'idle'; private poseT = 0; private rate = 20;
+  glow = new THREE.Color(0);
+
+  /** 輪郭線。遠くでは省く */
+  private edge: THREE.Object3D;
+  constructor(geo: THREE.BufferGeometry, readonly bones: THREE.Bone[], names: string[], readonly scale: number, outline: number, readonly height: number, private toon: THREE.MeshToonMaterial = toonMaterial(), private far?: THREE.BufferGeometry) {
+    this.line = outlineMaterial(outline, undefined, toon.map ?? undefined);
+    const mesh = new THREE.SkinnedMesh(geo, this.toon), edge = new THREE.SkinnedMesh(geo, this.line);
+    mesh.add(bones[0]);
+    mesh.updateMatrixWorld(true);
+    const sk = new THREE.Skeleton(bones);
+    const id = new THREE.Matrix4();
+    mesh.bind(sk, id); edge.bind(sk, id);
+    // 武器や飛び上がりも収まる大きめの球で、画面外かどうかを判定する
+    mesh.boundingSphere = edge.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, height / scale / 2, 0), height / scale * 1.1); this.edge = edge; mesh.receiveShadow = true;
+    this.group.add(mesh, edge); this.near = geo;
+    this.group.scale.setScalar(scale);
+    bones.forEach((b, i) => { this.bone[names[i]] = b; });
+    this.rest = bones.map((b) => b.position.clone());
+    this.human = names.length === BONES.length; if (this.human) { const y = (n: number) => { let s = 0; for (let b: THREE.Object3D | null = bones[n]; b && b !== mesh; b = b.parent) s += b.position.y; return s; }; this.sole = LEGS[0].slice(2).map(y); this.leg = y(LEGS[0][0]) - this.sole[0]; }
+  }
+
+  /** 遠くの人物は粗い形で描く */
+  detail(near: boolean) { if (!this.far) return; const g = near ? this.near : this.far; for (const m of this.group.children.slice(0, 2)) (m as THREE.SkinnedMesh).geometry = g; this.edge.visible = near; }
+  /** 話している間は口を動かす */
+  talking = false; private blink = Math.random() * 4;
+  private face(dt: number) {
+    const f = this.toon.userData.face as THREE.Vector2 | undefined; if (!f) return; this.blink -= dt; if (this.blink < -0.16) this.blink = 1.6 + Math.random() * 3.4;
+    this.say += dt * 15; const m = this.talking ? 0.35 + 0.65 * Math.abs(Math.sin(this.say) * Math.sin(this.say * 0.37 + 1)) : 0;
+    f.x = this.shut ? 1 : this.blink < 0 ? Math.sin(-this.blink / 0.16 * Math.PI) : 0; f.y += (m - f.y) * (1 - Math.exp(-24 * dt));
+  }
+  private say = Math.random() * 9;
+  /** 目を閉じたままにする */
+  shut = false;
+  pose(name: string, t = 0, rate = 20) { this.poseName = name; this.poseT = t; this.rate = rate; }
+  flash(color = 0xffffff, t = 0.09) { this.flashT = t; this.flashColor.set(color); }
+  /** 逆光のシルエット表示 */
+  silhouette(on: boolean, rim = 0xff2020) {
+    if (on) this.toon.color.setScalar(0); else this.toon.color.copy(WHITE);
+    this.line.color.set(on ? rim : 0x2e1c22); this.edge.visible = true;
+  }
+
+  update(dt: number) {
+    this.face(dt); const root = this.bones[0];
+    if (this.human) this.play(dt); else { const k = 1 - Math.exp(-this.rate * dt); this.hand(k); this.at.set(this.off[0], this.off[1], this.off[2]); }
+    root.position.set(this.at.x, this.rest[0].y + this.at.y, this.rest[0].z + this.at.z); root.quaternion.copy(this.lean);
+    if (this.flashT > 0) { this.flashT -= dt; this.toon.emissive.copy(this.flashColor).multiplyScalar(0.75); } else this.toon.emissive.copy(this.glow);
+  }
+  private lean = new THREE.Quaternion(); private at = new THREE.Vector3(); private off: number[] = [0, 0, 0];
+
+  // --- 人物の動き ---
+  private human = false; private leg = 1; private sole: number[] = [];
+  private now = sample(); private from = sample(); private playing = ''; private lastT = 0; private fade = 1; private fadeT = 1;
+  private px = NaN; private pz = NaN; private speed = 0; private phase = Math.random(); private clock = Math.random() * 9; private twist = 0; private drop = 0;
+  /** 動きの切り替えは、その瞬間の姿勢から新しい動きへ短く重ねる。姿勢が飛ぶことも、遅れて溶けることもない */
+  private play(dt: number) {
+    const g = this.group.position, dx = g.x - this.px, dz = g.z - this.pz, d = Math.hypot(dx, dz), jumped = !(d < 1.2); this.px = g.x; this.pz = g.z; this.clock += dt;
+    const move = MOVING.has(this.poseName), again = !move && this.poseName === this.playing && this.poseT < this.lastT - 0.04 && this.poseT < 0.12, v = jumped || dt <= 0 ? 0 : d / dt / (this.leg * this.scale); this.lastT = this.poseT;
+    this.speed += ((move ? v : 0) - this.speed) * (1 - Math.exp(-14 * dt));
+    if (this.poseName !== this.playing || again) { mix(this.from, this.now, 1); this.fade = Math.min(0.3, 2.4 / this.rate); this.fadeT = this.rate > 90 ? this.fade : 0; this.playing = this.poseName; }
+    let ground: string, turn = 0;
+    if (move) {
+      // 向きと違う方へ動くときは、腰から下を進む向きへひねり、後ずさりなら足運びを逆にする
+      let back = 1; if (!jumped && d > 0.002) { turn = wrap(Math.atan2(dx, dz) - this.group.rotation.y); if (Math.abs(turn) > 1.75) { turn = wrap(turn + Math.PI); back = -1; } }
+      const go = gait(this.poseName, this.phase, this.speed, this.clock, TO); if (!jumped) this.phase += (back * d) / (go * this.leg * this.scale); ground = this.speed > 2 ? 'air' : 'planted';
+    } else ground = motion(this.poseName, this.poseT, TO);
+    this.twist += (Math.max(-1.1, Math.min(1.1, turn)) * 0.85 - this.twist) * (1 - Math.exp(-9 * dt));
+    this.fadeT = Math.min(this.fade, this.fadeT + dt); const u = this.fadeT / this.fade, k = u * u * (3 - 2 * u); for (let i = 0; i < BONES.length; i++) WAS[i].copy(this.now.q[i]); mix(this.now, this.from, 1); mix(this.now, TO, k);
+    // 1コマで動ける角度に上限を置く。逆向きの技へつないだときに、体がコマ落ちして見えるのを防ぐ
+    if (!jumped && dt > 0 && this.rate <= 90) for (let i = 0; i < BONES.length; i++) { const w = WAS[i], lim = (ARM.has(i) ? 48 : 36) * dt, g = w.angleTo(this.now.q[i]); if (g > lim) this.now.q[i].slerpQuaternions(w, Q.copy(this.now.q[i]), lim / g); }
+    this.now.q.forEach((q, i) => { if (i) this.bones[i].quaternion.copy(q); else this.lean.copy(q); });
+    if (Math.abs(this.twist) > 0.01) { this.lean.premultiply(Q.setFromAxisAngle(UP, this.twist)); Q.setFromAxisAngle(UP, -this.twist * 0.5); this.bones[1].quaternion.premultiply(Q); this.bones[2].quaternion.premultiply(Q); }
+    this.at.fromArray(this.now.root).multiplyScalar(this.leg);
+    // 足裏の高さを測り、床へのめり込みと浮きをなくす
+    let want = 0; if (ground !== 'free') { const low = this.lowest() + this.at.y; want = ground === 'planted' ? -low : Math.max(0, -low); }
+    this.drop += (Math.max(-0.35, Math.min(0.35, want)) - this.drop) * (1 - Math.exp(-(want > this.drop ? 45 : 16) * dt)); if (this.fade === this.fadeT && this.rate > 90) this.drop = want; this.at.y += this.drop;
+  }
+  /** 両足のかかととつま先のうち、最も低い点の高さ */
+  private lowest() {
+    let low = Infinity;
+    for (const [h, n, f, t] of LEGS) {
+      const o = SOLE[0].copy(this.rest[h]).applyQuaternion(this.lean); Q.copy(this.lean).multiply(this.bones[h].quaternion); o.add(V.copy(this.rest[n]).applyQuaternion(Q)); Q.multiply(this.bones[n].quaternion); o.add(V.copy(this.rest[f]).applyQuaternion(Q)); Q.multiply(this.bones[f].quaternion);
+      low = Math.min(low, o.y + V.set(0, -this.sole[0], -0.04).applyQuaternion(Q).y); o.add(V.copy(this.rest[t]).applyQuaternion(Q)); Q.multiply(this.bones[t].quaternion); low = Math.min(low, o.y + V.set(0, -this.sole[1], 0.05).applyQuaternion(Q).y);
+    }
+    return low + this.rest[0].y;
+  }
+  /** 人の形をしていないロボットは、手で決めた角度で動かす */
+  private hand(k: number) {
+    const p: Pose = (POSES[this.poseName] ?? POSES.robot)(this.poseT);
+    this.bones.forEach((b, i) => {
+      if (i === 0) return;
+      const r = p[b.name];
+      b.quaternion.slerp(Q.setFromEuler(E.set(r?.[0] ?? 0, r?.[1] ?? 0, r?.[2] ?? 0)), k);
+    });
+     const o = p.root ?? [0, 0, 0], z = this.off; this.off = z.map((v, i) => v + (o[i] - v) * Math.min(1, k * 1.6));
+  }
+
+  /** 歩く1周（rows 行）と立ち姿（最後の1行）の、骨の行列を書き出す */
+  bakeWalk(rows: number, put: (row: number, bone: number, e: number[]) => void) {
+    const sk = (this.group.children[0] as THREE.SkinnedMesh).skeleton, M = new THREE.Matrix4(); let go = 1;
+    for (let r = 0; r <= rows; r++) { go = gait('walk', r / rows, r < rows ? 1.2 : 0, 0.4, this.now); this.now.q.forEach((q, i) => { if (i) this.bones[i].quaternion.copy(q); else this.lean.copy(q); }); this.at.fromArray(this.now.root).multiplyScalar(this.leg); this.at.y -= this.lowest() + this.at.y; const b = this.bones[0]; b.position.set(this.at.x, this.rest[0].y + this.at.y, this.rest[0].z + this.at.z); b.quaternion.copy(this.lean); this.group.updateMatrixWorld(true); this.bones.forEach((q, i) => put(r, i, M.multiplyMatrices(q.matrixWorld, sk.boneInverses[i]).elements)); }
+    return go * this.leg;
+  }
+
+  /** 決まった姿勢を seconds 秒ぶん書き出す。最後の1行は同じ姿勢の始まり */
+  bakePose(name: string, seconds: number, rows: number, put: (row: number, bone: number, e: number[]) => void) {
+    const sk = (this.group.children[0] as THREE.SkinnedMesh).skeleton, M = new THREE.Matrix4();
+    for (let r = 0; r <= rows; r++) { motion(name, r < rows ? (r / rows) * seconds : 0, this.now); this.now.q.forEach((q, i) => { if (i) this.bones[i].quaternion.copy(q); else this.lean.copy(q); }); this.at.fromArray(this.now.root).multiplyScalar(this.leg); this.at.y -= this.lowest() + this.at.y; const b = this.bones[0]; b.position.set(this.at.x, this.rest[0].y + this.at.y, this.rest[0].z + this.at.z); b.quaternion.copy(this.lean); this.group.updateMatrixWorld(true); this.bones.forEach((q, i) => put(r, i, M.multiplyMatrices(q.matrixWorld, sk.boneInverses[i]).elements)); }
+  }
+
+  dispose() {
+    this.group.removeFromParent();
+    const m = this.group.children[0] as THREE.SkinnedMesh;
+    if (!m.geometry.userData.shared) m.geometry.dispose(); m.skeleton.dispose(); this.toon.dispose(); this.line.dispose();
+  }
+}

@@ -1,0 +1,53 @@
+import type { BossId } from '../config/bosses';
+import type { Life } from '../life/life';
+
+export interface RunStats {
+  kills: number; maxCombo: number; damageCost: number; deaths: number;
+  /** プレイした実時間（秒） */
+  time: number;
+  bossTimes: Partial<Record<BossId, number>>;
+}
+export interface RunSave {
+  life: Life; /** STAGES の番号 */ stage: number; evening: boolean; hp: number; gauge: number; clock: number; stats: RunStats;
+  /** 位置とカメラの向き [x, z, yaw] */
+  pos?: [number, number, number];
+}
+export interface Settings { volume: number; shake: boolean; vibrate: boolean; leftHand: boolean }
+interface SaveData {
+  version: 1; run: RunSave | null; settings: Settings; tutorialDone: boolean;
+  /** 過去に倒した幹部の最短時間 */
+  roster: Partial<Record<BossId, number>>;
+}
+
+const KEY = 'shukkin-musou-save';
+export const newStats = (): RunStats => ({ kills: 0, maxCombo: 0, damageCost: 0, deaths: 0, time: 0, bossTimes: {} });
+const defaults = (): SaveData => ({
+  version: 1, run: null, settings: { volume: 0.7, shake: true, vibrate: true, leftHand: false }, tutorialDone: false, roster: {},
+});
+
+/** localStorage が使えない環境（プライベートブラウズ等）でもメモリ上で動く */
+class SaveStore {
+  data: SaveData = defaults();
+  constructor() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const d = JSON.parse(raw) as Partial<SaveData>;
+        if (d.version === 1) this.data = { ...defaults(), ...d, settings: { ...defaults().settings, ...d.settings } } as SaveData;
+        // 365日勤務になる前の保存は続きから遊べない
+        if (this.data.run && !this.data.run.life) this.data.run = null;
+      }
+    } catch { /* 壊れた保存は初期値で始める */ }
+  }
+  flush() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* 保存不可でも続行 */ } }
+  saveRun(run: RunSave) { this.data.run = structuredCloneSafe(run); this.flush(); }
+  clearRun() { this.data.run = null; this.flush(); }
+  recordBoss(id: BossId, sec: number) {
+    const old = this.data.roster[id];
+    // 0 は「話し合いで解決」。戦った記録があればそちらを残す
+    this.data.roster[id] = !old ? sec : sec > 0 ? Math.min(old, sec) : old;
+    this.flush();
+  }
+}
+function structuredCloneSafe<T>(v: T): T { return JSON.parse(JSON.stringify(v)) as T; }
+export const store = new SaveStore();
