@@ -480,7 +480,6 @@ export const JOBS: Job[] = [
     ],
   },
 ];
-export const jobOf = (id: string) => JOBS.find((j) => j.id === id)!;
 
 /** 今日の slot 件目の仕事。早退した上司や受け取り手の仕事は来ない。同じ日に同じ仕事は出さない */
 export function pickJob(l: Life, slot: number, used: string[] = []): Job | null {

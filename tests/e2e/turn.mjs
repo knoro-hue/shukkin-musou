@@ -1,6 +1,6 @@
 /** カメラの回り方を測る。npm run build && node tests/e2e/turn.mjs */
 import { freshSave, phone, runAt, serve, sleep } from './lib.mjs';
-const s = await serve(4950 + Math.floor(Math.random() * 40));
+const s = await serve();
 await Promise.all(
   [
     ['街', 0, [-5, -30, 0]],

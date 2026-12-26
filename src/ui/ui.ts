@@ -17,8 +17,9 @@ import {
   type OutfitId,
 } from '../config/heroes';
 import { ELEMENT, ELEMENT_IDS, type ElementId } from '../config/elements';
-import { comboList, STYLES } from '../config/moves';
+import { chainOf, comboList, STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
+import { JUDGE } from '../config/turns';
 import { LIFE } from '../config/life';
 import { REST_IDS, restNeed, RESTS, type RestId } from '../config/rest';
 import { dateOf, isHoliday, signed, titleOf, yen, type Life } from '../life/life';
@@ -123,12 +124,12 @@ export class Ui extends GachaUi {
         `<span>${t}</span><u><s style="width:${Math.round(Math.min(1, v) * 100)}%"></s></u>`,
       tab = (id: string, label: string, now: string) =>
         `<button class="btn tab${this.tab === id ? ' on' : ''}" data-a="tab-${id}">${label}${now}</button>`,
-      fast = Math.min(1, 0.075 / st.moves[st.start.l].hitAt + 0.05),
-      weight = Math.max(...Object.values(st.moves).map((m) => m.dmg)) / 90;
+      power = st.chain.reduce((n, m) => n + m.dmg * m.hits.length, 0) / 110,
+      crush = Math.max(...st.techs.map((m) => m.crush)) / 8;
     const [list, about] = {
       arms: [
         STARTERS.map((k) => cell(k, k === c.weapon, WEAPONS[k].name, glyph(WEAPONS[k].style, 'light'))),
-        `<h3>${st.name}</h3><p class="say">${st.note}</p><div class="meters">${meter('連打', fast)}${meter('間合い', st.range > 6 ? st.range / 12 : 0.25)}${meter('重さ', weight)}</div>`,
+        `<h3>${st.name}</h3><p class="say">${st.note}</p><div class="meters">${meter('手数', chainOf(c.weapon, () => false).length / 6)}${meter('威力', power)}${meter('崩し', crush)}</div>`,
       ],
       mark: [
         ELEMENT_IDS.map((k) => cell(k, k === c.element, ELEMENT[k].name, `<i>${ELEMENT[k].mark}</i>`)),
@@ -182,7 +183,7 @@ export class Ui extends GachaUi {
         .map(([k, n]) => `<span>${k}</span><b>${n}</b>`)
         .join(
           '',
-        )}</div><p>「${st.skill.name}」${st.skill.note}${more ? `　／　武器を鍛えると、連続技があと${more}つ増える` : ''}</p><button class="btn main" data-a="back">もどる</button>`,
+        )}</div><p>「攻撃」は、上から順に全部つながる。輪に合わせて押すほど強い${more ? `　／　武器を鍛えると、あと${more}つ増える` : ''}</p><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       { back },
     );
@@ -234,11 +235,11 @@ export class Ui extends GachaUi {
       acts,
     );
   }
-  /** flee は、戦いから逃げられるとき */
-  pauseMenu(a: MenuActions, s: Settings, flee = false) {
-    const again = () => this.pauseMenu(a, s, flee);
+  /** fight は戦いの間、flee は逃げられるとき */
+  pauseMenu(a: MenuActions, s: Settings, fight = false, flee = false) {
+    const again = () => this.pauseMenu(a, s, fight, flee);
     this.open(
-      `<h2>小休憩</h2><button class="btn main" data-a="res">${this.fighting ? '戦いに戻る' : '仕事に戻る'}</button>${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="cat">猫</button></div><div class="row"><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="saga">物語</button><button class="btn" data-a="q">状況</button><button class="btn" data-a="help">操作</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>`,
+      `<h2>小休憩</h2><button class="btn main" data-a="res">${fight ? '戦いに戻る' : '仕事に戻る'}</button>${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="cat">猫</button></div><div class="row"><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="saga">物語</button><button class="btn" data-a="q">状況</button><button class="btn" data-a="help">操作</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>`,
       'dim',
       {
         res: () => a.resume(),
@@ -410,7 +411,7 @@ export class Ui extends GachaUi {
     );
   }
   settings(a: MenuActions, s: Settings, back: () => void) {
-    const sw = (k: 'aim' | 'shake' | 'vibrate' | 'leftHand', label: string, on = 'オン', off = 'オフ') =>
+    const sw = (k: 'shake' | 'vibrate' | 'leftHand', label: string, on = 'オン', off = 'オフ') =>
       `<div class="set">${label}<button class="btn sw ${s[k] ? 'on' : ''}" data-a="${k}">${s[k] ? on : off}</button></div>`;
     const lv = Math.round(s.volume * 5),
       draw = () => {
@@ -425,8 +426,12 @@ export class Ui extends GachaUi {
             document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
           ).then(draw, () => this.toast('この環境では全画面にできません', 1.8));
         },
-        aim: () => {
-          s.aim = !s.aim;
+        early: () => {
+          s.shift = Math.max(-JUDGE.shift, s.shift - 10);
+          draw();
+        },
+        late: () => {
+          s.shift = Math.min(JUDGE.shift, s.shift + 10);
           draw();
         },
         shake: () => {
@@ -452,7 +457,7 @@ export class Ui extends GachaUi {
         draw();
       };
     this.open(
-      `<h2>設定</h2><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div><div class="set">画質<button class="btn sw on" data-a="quality">${{ auto: '自動', smooth: 'なめらか優先', high: 'きれい優先' }[s.quality]}</button></div>${sw('aim', '照準サポート（遠距離の武器）')}${sw('shake', '画面揺れ')}${sw('vibrate', '振動（対応端末のみ）')}${sw('leftHand', 'ボタン配置', '左にボタン', '右にボタン')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="cred">素材の出典</button><button class="btn main" data-a="back">もどる</button></div>`,
+      `<h2>設定</h2><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div><div class="set">画質<button class="btn sw on" data-a="quality">${{ auto: '自動', smooth: 'なめらか優先', high: 'きれい優先' }[s.quality]}</button></div><div class="set">判定の補正<div class="nudge"><button class="btn" data-a="early" aria-label="早める">−</button><b>${s.shift > 0 ? '+' : ''}${s.shift}ミリ秒</b><button class="btn" data-a="late" aria-label="遅らせる">＋</button></div></div>${sw('shake', '画面揺れ')}${sw('vibrate', '振動（対応端末のみ）')}${sw('leftHand', 'ボタン配置', '左にボタン', '右にボタン')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="cred">素材の出典</button><button class="btn main" data-a="back">もどる</button></div>`,
       'dark',
       acts,
     );

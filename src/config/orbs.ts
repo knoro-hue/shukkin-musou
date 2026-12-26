@@ -49,7 +49,7 @@ export const ORBS: Record<OrbId, OrbDef> = {
   ice: magic(
     'water',
     '氷の魔晶石',
-    '氷柱を落とし、動きをにぶらせる',
+    '氷柱を落とし、相手の番を遅らせる',
     14_000,
     ['ブリザード', 'アイスランス', 'アブソリュートゼロ'],
     [14, 16, 18],
@@ -60,7 +60,7 @@ export const ORBS: Record<OrbId, OrbDef> = {
   bolt: magic(
     'bolt',
     '雷の魔晶石',
-    '稲妻を落とす。すぐ届く',
+    '稲妻を落とす。早くまた使える',
     16_000,
     ['サンダー', 'ライトニング', 'ジャッジメントボルト'],
     [26, 21, 23],
@@ -82,7 +82,7 @@ export const ORBS: Record<OrbId, OrbDef> = {
   earth: magic(
     'earth',
     '地の魔晶石',
-    '岩を落として、よろけさせる',
+    '岩を落として、体勢を崩しやすくする',
     22_000,
     ['ストーン', 'アースクエイク', 'メテオ'],
     [38, 60, 92],
@@ -148,7 +148,13 @@ export const ORBS: Record<OrbId, OrbDef> = {
     price: 18_000,
     value: [0.1, 0.18, 0.28],
   },
-  haste: { kind: 'trait', name: '刻の能力石', note: '「技」と魔法が早く戻る', price: 22_000, value: [0.1, 0.18, 0.28] },
+  haste: {
+    kind: 'trait',
+    name: '刻の能力石',
+    note: '技のやる気が減り、魔法が早く戻る',
+    price: 22_000,
+    value: [0.1, 0.18, 0.28],
+  },
   guard: {
     kind: 'trait',
     name: '守護の能力石',
@@ -169,5 +175,5 @@ export const SOCKET = {
   /** 同じ石を持てる数と、全部で持てる数 */ same: 4,
   max: 48,
 };
-/** 魔法を放つ：届く距離、放つ瞬間、全体の長さ、2度目までの間、拡散が届く距離と人数 */
-export const CASTING = { range: 12, at: 0.2, time: 0.46, again: 0.38, spreadR: 11, spreadMax: 5 };
+/** 魔法を放つ：届く距離、放つ瞬間、全体の長さ、2度目までの間、待ち時間を手番に直すときの1手番、拡散が届く距離と人数 */
+export const CASTING = { range: 12, at: 0.2, time: 0.46, again: 0.38, turn: 5, spreadR: 11, spreadMax: 5 };

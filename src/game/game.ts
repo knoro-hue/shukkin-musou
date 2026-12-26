@@ -15,11 +15,12 @@ import { LIFE } from '../config/life';
 import { CINEMA_GRADE, MENACE } from '../config/look';
 import { JOKER } from '../config/rivals';
 import type { Theme } from '../config/stages';
-import { AIM, PLAYER, JUST } from '../config/tuning';
+import { PLAYER } from '../config/tuning';
 import { WEAPONS } from '../config/weapons';
 import { clamp } from '../core/math';
-import type { Foe } from '../enemy/foe';
-import { Mob } from '../enemy/mob';
+import { Mob, type Foe } from '../battle/foe';
+import { BUFFS, describe } from '../config/moves';
+import type { FightView } from '../ui/command';
 import { Input } from '../input/input';
 import { equip } from '../life/life';
 import { Player } from '../player/player';
@@ -32,8 +33,6 @@ import { jokerOut } from '../story/script';
 import { Story, type Actor } from '../story/story';
 import { ARENAS } from '../config/arenas';
 import { ENCOUNTER } from '../config/battle';
-import { STYLES } from '../config/moves';
-import { HIT } from '../render/motion';
 import { Stage } from '../stage/stage';
 import { Tutorial } from '../tutorial';
 import { Screen } from '../ui/screen';
@@ -97,54 +96,51 @@ export class Game extends MenuFlow {
   // --- 組み立て ---
   private createInput() {
     return new Input(this.ui.layer, this.screen, {
-      action: (a) => {
-        if (this.mode !== 'play' || this.paused) return;
-        // 街や会社では戦わない。使えるのは「殴る」と「話す」だけ
-        if (!this.fighting) {
-          if (a.type === 'light') this.punch();
-          else if (a.type === 'grab') this.ui.onGrab();
-          return;
-        }
-        if (a.type === 'dodge') {
-          const d = this.world.cam.toWorld(a.dx, a.dy);
-          this.player.act({ ...a, dx: d.x, dy: d.y });
-        } else this.player.act(a);
+      press: (at) => this.onPress(at),
+      guard: (k, at) => {
+        if (this.mode === 'play' && !this.paused) this.world.fight?.press(at, k);
       },
-      charge: (on, cancel, held) => {
-        if ((this.mode === 'play' && this.fighting) || !on) this.player.setCharging(on, cancel, held);
+      command: (n) => {
+        if (this.mode === 'play' && !this.paused) this.ui.commandKey(n);
       },
-      press: () => this.onPress(),
+      act: (k) => {
+        if (this.mode !== 'play' || this.paused || this.fighting) return;
+        if (k === 'punch') this.punch();
+        else this.ui.onGrab();
+      },
       look: (px) => {
         if (this.mode === 'play' && !this.paused) this.world.cam.drag(px);
       },
       tap: (at) => {
-        const s = this.player.sight;
-        if (this.mode !== 'play' || this.paused || !s.on) return;
+        const F = this.world.fight;
+        if (this.mode !== 'play' || this.paused || F?.phase !== 'command') return;
+        if (!at) {
+          F.aim(null);
+          return;
+        }
         let f: Foe | null = null,
-          near = AIM.touch;
-        if (at)
-          for (const o of this.world.living) {
-            const q = this.world.cam.project(o.x, o.model.height * 0.55, o.z),
-              d = q.behind ? 1e9 : Math.hypot(q.x * this.screen.w - at.x, q.y * this.screen.h - at.y);
-            if (d < near) [f, near] = [o, d];
-          }
-        if (f && f !== s.lock) s.choose(f, true);
-        else if (!s.next()) return;
-        audio.sfx('ui');
+          near = 90;
+        for (const o of this.world.living) {
+          const q = this.world.cam.project(o.x, o.model.height * 0.55, o.z),
+            d = q.behind ? 1e9 : Math.hypot(q.x * this.screen.w - at.x, q.y * this.screen.h - at.y);
+          if (d < near) [f, near] = [o, d];
+        }
+        if (f) F.aim(f);
       },
       pause: () => (this.paused ? this.actions.resume() : this.pause()),
     });
   }
 
   private connectUi() {
-    this.ui.onPad = (b, id, at) => {
-      if (this.mode === 'play' && !this.paused) this.input.pad(b, id, at);
+    this.ui.onCommand = (c) => (this.mode === 'play' && !this.paused && this.world.fight?.choose(c)) || '';
+    this.ui.onTarget = () => this.world.fight?.aim(null);
+    this.ui.onGuard = (k, at) => {
+      if (this.mode === 'play' && !this.paused) this.world.fight?.press(at, k);
     };
     this.ui.onPunch = () => this.punch();
-    this.ui.onSpecial = () => this.player.act({ type: 'special' });
     this.ui.onGrab = () => {
       const t = this.talkTarget;
-      if (!t) this.player.act({ type: 'grab' });
+      if (!t) this.player.examine();
       else if (t.kind === 'npc') this.talkTo(t.a);
       else if (t.s.def.id === 'seat') this.sit();
       else this.startMeeting();
@@ -302,7 +298,27 @@ export class Game extends MenuFlow {
         this.ui.cutin(a, b, null);
       },
       combo: (n) => this.ui.combo(n),
-      move: (n, k, first) => this.ui.chain(n, k, first),
+      move: (n, first) => {
+        this.ui.act(null);
+        this.ui.chain(n, first);
+      },
+      myTurn: () => {
+        this.ui.act(null);
+        audio.sfx('pickup');
+      },
+      act: (who, name, heavy) => this.ui.act({ who, name, heavy }),
+      graded: (c) => {
+        const F = this.world.fight!,
+          at = c.kind === 'guard' ? this.player : F.target,
+          q = this.world.cam.project(
+            at.x,
+            c.kind === 'guard' ? 1.15 : Math.min(2.4, F.target.model.height * 0.58),
+            at.z,
+          );
+        this.ui.grade(c, q.behind ? 0.5 : clamp(q.x, 0.15, 0.85), q.behind ? 0.5 : clamp(q.y, 0.25, 0.8));
+        audio.sfx(c.grade === 'perfect' ? 'perfect' : c.grade === 'good' ? 'push' : 'guard');
+        vibrate(c.grade === 'perfect' ? 18 : 8);
+      },
       foeDown: (f) => this.onFoeDown(f),
       playerDown: () => this.onPlayerDown(),
       rescue: () => {
@@ -345,7 +361,7 @@ export class Game extends MenuFlow {
     this.ui.mirror(s.leftHand);
     this.world.cam.hand = s.leftHand ? -1 : 1;
     this.input.mirrored = s.leftHand;
-    this.player.sight.assist = s.aim;
+    if (this.world.fight) this.world.fight.shift = s.shift / 1000;
     this.display.setQuality(s.quality);
   }
 
@@ -448,7 +464,7 @@ export class Game extends MenuFlow {
     const real = clamp(ms / 1000, 0, 0.1);
     if (!this.paused) {
       if (this.world.time > 1.5) this.display.watch(ms);
-      this.tick(real);
+      this.tick(real, now);
       this.ui.update(real);
     }
     this.draw();
@@ -477,9 +493,9 @@ export class Game extends MenuFlow {
     const q = w.cam.focus;
     const near = q && ['talk', 'encounter', 'victory'].includes(this.mode);
     P.dof = near ? 0.95 : this.fighting ? 0.7 : 0.5;
-    P.near = near ? q.dist + 0.9 : this.fighting ? 10 : 26;
+    P.near = near ? q.dist + 0.9 : this.fighting ? 11 : 26;
     P.far = near ? q.dist + 9 : this.fighting ? 30 : 130;
-    P.blur = Math.min(1, f.kick * 0.9 + (this.player.state === 'dodge' ? 0.25 : this.player.rush * 0.16));
+    P.blur = Math.min(1, f.kick * 0.9 + this.player.rush * 0.16);
     P.split = Math.min(1, f.kick * 0.45 + (f.slowing ? 0.2 : 0));
     P.flash = store.data.settings.shake ? f.flash : f.flash * 0.35;
     const c = s ? w.cam.project(this.player.x, 1.2 + s.y, this.player.z) : null;
@@ -492,7 +508,7 @@ export class Game extends MenuFlow {
     w.shade();
   }
 
-  private tick(real: number) {
+  private tick(real: number, now: number) {
     this.modeT += real;
     if (this.cinema.on) {
       this.playCinema(real);
@@ -507,9 +523,11 @@ export class Game extends MenuFlow {
     this.blockT = Math.max(0, this.blockT - real);
     const dt = w.fx.tickTime(real);
     w.fx.beginFrame();
+    this.input.walking = !this.fighting;
     if (this.mode !== 'dead') audio.duck(false);
     if (LIVE.includes(this.mode) && !this.seated) this.simulate(dt);
     else this.pose(real);
+    w.fight?.mark(now, real > 0 ? dt / real : 1);
     w.fx.updateReal(real);
 
     const goal = this.mode === 'play' && !this.fighting ? this.goal : null;
@@ -521,15 +539,17 @@ export class Game extends MenuFlow {
     this.outfitTurn();
 
     const turn = this.mode === 'play' && mv.mag > 0 ? mv.x * mv.mag : 0;
-    w.cam.mark = this.mode === 'play' && !p.special ? p.sight.lock : null;
+    if (w.fight && !p.special)
+      w.cam.shot = this.mode === 'play' || this.mode === 'dead' ? w.fight.director.update(real) : null;
     w.cam.rush = p.rush;
     w.cam.update(real, p, w.living, w.fx.shake, turn, w.fx.kick);
+    w.fight?.clearView(w.cam.cam.position.x, w.cam.cam.position.z);
     w.mood(real);
     this.menace();
     if (w.realm) for (const a of this.story.actors) a.model.group.visible = false;
     this.ui.cinema(!!p.special);
     if (this.mode === 'play') this.updateHud(goal);
-    const focused = (w.fx.slowing && !p.special) || p.state === 'charge' || this.mode === 'finisher';
+    const focused = (w.fx.slowing && !p.special) || this.mode === 'finisher';
     this.ui.screenFx(focused ? 0.5 : this.mode === 'intro' ? 0.25 : 0, w.fx.impact > 0);
   }
 
@@ -562,7 +582,7 @@ export class Game extends MenuFlow {
     else {
       p.sync(real);
       if (this.mode === 'encounter' && this.battle?.step !== 'show')
-        p.model.pose(`fists.${STYLES.fists.start.h}`, (this.modeT / (ENCOUNTER.hit * 0.7)) * HIT, 38);
+        p.model.pose('swing:lunge', this.modeT - ENCOUNTER.hit * 0.7, 26);
       else p.model.pose(this.restPose(), w.time, 10);
       w.time += real;
     }
@@ -652,10 +672,15 @@ export class Game extends MenuFlow {
     // 強敵の体力は上に大きく、ほかの敵は頭の上に出す
     const top = this.boss?.alive
       ? this.boss
-      : w.living.find((f) => f instanceof Mob && (f.shine > 0 || f.def.hp > 180 || f.maxHp > 700 || f.poise > 0));
-    ui.boss(top ? `Lv${top.lv} ${top.name}` : null, top ? top.hp / top.maxHp : 0, top?.weak ?? null);
+      : w.living.find((f) => f instanceof Mob && (f.shine > 0 || f.maxHp > 700 || f.poise > 0));
+    ui.boss(
+      top ? `Lv${top.lv} ${top.name}` : null,
+      top ? top.hp / top.maxHp : 0,
+      top?.weak ?? null,
+      top ? top.guard / top.maxGuard : 1,
+    );
     ui.foes(
-      p.special || !this.fighting
+      p.special || !w.fight || w.fight.phase === 'attack'
         ? []
         : w.living
             .filter((f) => f !== top)
@@ -663,23 +688,14 @@ export class Game extends MenuFlow {
               ...w.cam.project(f.x, f.y + f.model.height + 0.28, f.z),
               name: `Lv${f.lv} ${f.name}`,
               hp: f.hp / f.maxHp,
+              guard: f.guard / f.maxGuard,
+              on: w.fight?.phase === 'command' && f === w.fight.target,
             })),
     );
-    const ammo = p.style.mag ? p.ammo : null;
-    const thing = p.weapon?.id ?? p.own;
-    ui.pads(p.styleId, thing, p.style.skill.name, p.skillWait, ammo, p.state === 'reload', this.input.stick);
-    ui.magic(this.fighting ? p.magic.next : null, p.magic.wait);
+    ui.stick(this.input.stick);
     ui.punch(!!this.victim);
-    const lock = p.sight.lock,
-      spot = lock && !p.special && w.cam.project(lock.x, lock.model.height * 0.55, lock.z);
-    ui.aim(spot && !spot.behind ? { ...spot, near: p.sight.inRange, key: w.foes.indexOf(lock!) } : null);
-    const tap = this.fighting && this.mode === 'play' ? p.just : null,
-      seat = tap && tap.left < JUST.lead ? w.cam.project(tap.x, 1.15, tap.z) : null;
-    ui.just(
-      tap && seat && !seat.behind ? { ...seat, k: Math.max(0, tap.left / JUST.lead), on: tap.on, n: tap.n } : null,
-    );
-    const ready = p.gauge >= PLAYER.gaugeMax && w.living.length > 0 && !w.practice;
-    ui.action(!ready ? 0 : p.arteReady ? 2 : 1, this.actionLabel());
+    ui.fight(this.fightView());
+    ui.action(this.actionLabel());
     // 本筋が進められるときは、そちらを先に案内する
     const saga = goal && this.saga,
       show = saga || goal;
@@ -691,13 +707,41 @@ export class Game extends MenuFlow {
     const head = near ? near.model.height * (near.pose === 'sitWork' ? 0.8 : 1) + 0.12 : 0;
     const at = near && w.cam.project(near.x, head, near.z);
     ui.tag(near && at && !at.behind ? { name: near.def.name, ...at } : null);
-    ui.arrow(
-      w.threats
-        .filter((t) => t.owner)
-        .map((t) => w.cam.project(t.owner!.x, 1, t.owner!.z))
-        .filter((q) => q.behind || q.x < 0 || q.x > 1 || q.y < 0.05 || q.y > 0.95)
-        .slice(0, 5),
-    );
+  }
+  /** 戦いの操作に要る情報 */
+  private fightView(): FightView | null {
+    const { player: p, world: w } = this,
+      F = w.fight;
+    if (!F || p.special) return null;
+    return {
+      phase: F.phase,
+      style: p.styleId,
+      target: F.target.name,
+      many: w.living.length > 1,
+      attack: `${F.chain.length}連撃`,
+      techs: F.techs.map((m) => ({
+        m,
+        note: m.buff ? BUFFS[m.buff].note : describe(m),
+        cost: F.cost(m),
+        ok: !F.blocked({ kind: 'tech', m }),
+      })),
+      spells: p.magic.spells.map((s) => ({
+        s,
+        note:
+          s.id === 'cure'
+            ? `体力を${s.value}回復`
+            : `威力${s.value}${s.hits > 1 ? `×${s.hits}` : ''}${s.all ? '　全員' : ''}`,
+        left: F.cools.get(s.uid) ?? 0,
+      })),
+      special: F.blocked({ kind: 'special' }) ? 0 : p.arteReady ? 2 : 1,
+      flee: F.canFlee,
+      order: F.order(6).map((f) => ({ name: f ? f.name : '自分', me: !f })),
+      rings: F.rings().flatMap((r) => {
+        const q = w.cam.project(r.x, r.y, r.z);
+        return q.behind ? [] : [{ x: clamp(q.x, 0.14, 0.86), y: clamp(q.y, 0.24, 0.8), k: r.k, cue: r.cue }];
+      }),
+      heavy: !!F.move?.heavy,
+    };
   }
   /** 殴りかかれる相手。話せる人か、すぐそばを歩く人 */
   private get victim(): { a: Actor } | { q: { look: string; x: number; z: number } } | null {
@@ -721,15 +765,12 @@ export class Game extends MenuFlow {
     const q = this.world.stage.takeWalker(p.x + Math.sin(p.dir) * 0.8, p.z + Math.cos(p.dir) * 0.8, 1.9);
     if (q) this.punchWalker(q);
   }
-  /** 話す・つかむボタンの絵と文字 */
-  private actionLabel(): Parameters<Ui['action']>[1] {
+  /** 話す・調べるボタンの絵と文字 */
+  private actionLabel(): Parameters<Ui['action']>[0] {
     const target = this.talkTarget;
     if (target)
       return target.kind === 'npc' ? { icon: 'talk', label: '話す' } : { icon: 'look', label: target.s.def.label };
-    const c = this.player.context();
-    if (!c) return null;
-    if (c.kind === 'grab') return { icon: 'grab', label: 'つかむ' };
-    return c.kind === 'pickup' ? { icon: 'pickup', label: '拾う' } : { icon: 'look', label: '調べる' };
+    return this.player.spot() ? { icon: 'look', label: '調べる' } : null;
   }
 
   private blockT = 0;
@@ -749,6 +790,8 @@ export class Game extends MenuFlow {
       const h = f.model.height,
         d = Math.hypot(f.x - c.x, f.z - c.z) || 1;
       f.model.rim(MENACE.a, 0.75);
+      // 打ち合いの近い構図では、背中の光が画面を覆うので出さない
+      if (w.fight?.phase === 'attack') break;
       w.fx.blaze.halo(f.x + ((f.x - c.x) / d) * 0.6, h * 0.66, f.z + ((f.z - c.z) / d) * 0.6, h * 0.78, MENACE);
       break;
     }

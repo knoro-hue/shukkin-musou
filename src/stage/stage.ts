@@ -2,10 +2,8 @@ import type { Room } from '../life/room';
 import * as THREE from 'three';
 import { floorAt } from '../config/hall';
 import type { PropKind, AnyStage } from '../config/stages';
-import { type WeaponId } from '../config/weapons';
 import { GeoBag } from '../render/geo';
 import { outlineMaterial, toonMaterial } from '../render/materials';
-import { weaponGeometry } from '../render/arsenal';
 import { resolve, type Box, type Point } from './collision';
 import { PROPS, type PropSpec } from './props';
 import { ARENA_R } from '../config/arenas';
@@ -24,15 +22,6 @@ export interface Prop {
   wobble: number;
   child?: Prop;
 }
-export interface Pickup {
-  id: WeaponId;
-  x: number;
-  z: number;
-  mesh: THREE.Group;
-  durability: number;
-  vy: number;
-  y: number;
-}
 export interface Vending {
   x: number;
   z: number;
@@ -49,7 +38,6 @@ export class Stage {
   readonly bounds: Box;
   readonly boxes: Box[] = [];
   props: Prop[] = [];
-  pickups: Pickup[] = [];
   vendings: Vending[] = [];
   private scenery: ReturnType<typeof buildScenery>;
   private inst = new Map<PropKind, [THREE.InstancedMesh, THREE.InstancedMesh]>();
@@ -231,30 +219,6 @@ export class Stage {
     return this.scenery.takeWalker?.(x, z, r, peek) ?? null;
   }
 
-  dropWeapon(id: WeaponId, x: number, z: number, durability: number) {
-    const g = weaponGeometry(id),
-      mesh = new THREE.Group();
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.5, 0.62, 20).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x40e0ff, transparent: true, opacity: 0.75, depthWrite: false }),
-    );
-    ring.position.y = 0.02;
-    mesh.add(new THREE.Mesh(g, this.toon), new THREE.Mesh(g, this.line), ring);
-    const p = { x, z };
-    resolve(p, 0.45, this.boxes, this.bounds);
-    mesh.position.set(p.x, this.level(p.x, p.z), p.z);
-    this.group.add(mesh);
-    this.pickups.push({ id, x: p.x, z: p.z, mesh, durability, vy: 0, y: 0 });
-  }
-  removePickup(p: Pickup) {
-    this.pickups = this.pickups.filter((q) => q !== p);
-    p.mesh.removeFromParent();
-    (p.mesh.children[0] as THREE.Mesh).geometry.dispose();
-    const ring = p.mesh.children[2] as THREE.Mesh;
-    ring.geometry.dispose();
-    (ring.material as THREE.Material).dispose();
-  }
-
   /** 今使える出入口に輪を出す */
   showExit(d: { x: number; z: number } | null) {
     this.exitPad.visible = !!d;
@@ -287,10 +251,6 @@ export class Stage {
         p.wobble = Math.max(0, p.wobble - dt);
         if (p.alive) this.place(p);
       }
-    for (const p of this.pickups) {
-      p.mesh.children[0].rotation.y = p.mesh.children[1].rotation.y = t * 1.2;
-      p.mesh.children[0].position.y = p.mesh.children[1].position.y = 0.12 + Math.sin(t * 3) * 0.06;
-    }
     for (const v of this.vendings) v.glow.opacity = v.used ? 0 : 0.35 + Math.sin(t * 4) * 0.2;
     if (this.exitPad.visible) this.exitPad.scale.setScalar(1 + Math.sin(t * 5) * 0.12);
     if (this.doorState === 'opening') {
@@ -302,7 +262,6 @@ export class Stage {
 
   dispose() {
     this.group.removeFromParent();
-    for (const p of [...this.pickups]) this.removePickup(p);
     this.scenery.dispose();
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;

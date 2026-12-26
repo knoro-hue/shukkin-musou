@@ -6,21 +6,14 @@ import type { CameraRig } from '../render/camera';
 import { brushLetter } from '../render/textures';
 import { ELEMENT, type ElementId } from '../config/elements';
 import { type HeroId } from '../config/heroes';
-import { type Key, type StyleId } from '../config/moves';
-import type { Pad } from '../input/input';
 import type { Stick } from '../input/stick';
 import type { Screen } from './screen';
-import { glyph, orbGlyph } from './glyphs';
-import type { SpellId } from '../config/orbs';
 import { FOCUS } from '../config/life';
 import { dateOf, signed, yen, type Focus, type Life, type LogRow } from '../life/life';
 import type { Step } from '../story/types';
 
 /** 状況で変わるボタンの絵 */
 const ICONS: Record<string, string> = {
-  grab: '<path d="M8 15V7a2 2 0 0 1 4 0v5V4a2 2 0 0 1 4 0v8V5a2 2 0 0 1 4 0v8V8a2 2 0 0 1 4 0v10c0 6-3 10-9 10-5 0-7-3-9-7l-3-6c-1-2 2-4 4-1z"/>',
-  pickup:
-    '<path d="M16 4v14m-6-6 6 7 6-7" fill="none" stroke-width="4" stroke="currentColor"/><path d="M5 22h22v5H5z"/>',
   talk: '<path d="M4 5h24v16H15l-7 7v-7H4z"/><path d="M9 11h14M9 15.5h9" stroke="var(--cut)" stroke-width="2.4"/>',
   look: '<circle cx="13" cy="13" r="8" fill="none" stroke-width="4" stroke="currentColor"/><path d="m19 19 8 8" stroke-width="5" stroke="currentColor"/>',
 };
@@ -33,12 +26,10 @@ export abstract class Hud {
   protected el: Record<string, HTMLElement> = {};
   protected pops: HTMLElement[] = [];
   protected popI = 0;
-  protected arrows: HTMLElement[] = [];
   private lately: { x: number; y: number; w: number; h: number; t: number }[] = [];
   protected toastT = 0;
   protected cache = new Map<string, string | number | boolean>();
   protected hudOn = false;
-  /** 戦いの場にいる */ protected fighting = false;
   portraits: () => Record<BossId | HeroId, string> = () => ({}) as Record<BossId | HeroId, string>;
   /** 選んだ主人公の名前 */ hero = '';
   /** 会話を進める。選択肢では選んだ番号 */
@@ -49,11 +40,9 @@ export abstract class Hud {
   protected typing = 0;
   protected talkStep: Step | null = null;
   protected talkBorn = 0;
-  onSpecial = () => {};
   onGrab = () => {};
   onSkip = () => {};
   onPause = () => {};
-  onPad: (b: Pad, finger: number, at: number) => void = () => {};
 
   constructor(
     readonly root: HTMLElement,
@@ -82,15 +71,13 @@ export abstract class Hud {
     );
     add('<div id="report"></div>');
     add(
-      '<div id="boss" class="hide"><div class="nm"></div><div class="bar"><i class="lag"></i><i class="main"></i></div></div>',
+      '<div id="boss" class="hide"><div class="nm"></div><div class="bar"><i class="lag"></i><i class="main"></i></div><div class="bar poise"><i class="main"></i></div></div>',
     );
     add('<div id="combo" class="hide"></div>');
     add('<div id="toast"></div>');
     add(`<div id="saved">● ${TEXT.checkpoint}</div>`);
     for (let i = 0; i < 26; i++) this.pops.push(add('<div class="pop"></div>'));
-    for (let i = 0; i < 5; i++) this.arrows.push(add('<div class="arrow hide"></div>'));
     add('<div id="quest" class="hide"><b></b><span></span></div>');
-    add('<div id="aim" class="hide"><i></i></div>');
     add('<div id="way" class="hide"><i></i><span></span></div>');
     add('<div id="tag" class="hide"></div>');
     add('<div id="got"></div>');
@@ -98,32 +85,10 @@ export abstract class Hud {
       '<div id="talk" class="hide"><div class="panel"><div class="nm"></div><div class="tx"></div><div class="op"></div><div class="nx">▼</div></div></div>',
     );
     add('<div id="tut" class="hide"><b></b><em></em></div>');
-    add('<div id="hand" class="hide"></div>');
     add('<div id="stick" class="hide"><i></i></div>');
     add('<div id="chain"></div>');
-    const PADS: [Pad, string][] = [
-      ['light', '弱'],
-      ['heavy', '強'],
-      ['skill', '技'],
-      ['dodge', '回避'],
-      ['magic', '魔法'],
-    ];
-    for (const [k, t] of PADS) {
-      const b = add(
-        `<button id="p-${k}" class="act pad hide" aria-label="${t}"><i class="ic"></i><b>${t}</b><span></span></button>`,
-      );
-      b.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        b.classList.add('on');
-        this.onPad(k, e.pointerId, e.timeStamp);
-      });
-      for (const n of ['pointerup', 'pointercancel', 'pointerleave'] as const)
-        b.addEventListener(n, () => b.classList.remove('on'));
-    }
-    add('<button id="special" class="act hide" aria-label="必殺"><i class="ic"></i><b>必殺</b></button>');
     add(
-      '<button id="grab" class="act hide" aria-label="つかむ"><i class="ic"><svg viewBox="0 0 32 32" fill="currentColor"></svg></i><b></b></button>',
+      '<button id="grab" class="act hide" aria-label="話す"><i class="ic"><svg viewBox="0 0 32 32" fill="currentColor"></svg></i><b></b></button>',
     );
     this.pauseBtn = add('<button id="pause" class="hide" aria-label="一時停止"></button>') as HTMLButtonElement;
     add('<button id="skip" class="hide">練習をスキップ</button>');
@@ -147,7 +112,6 @@ export abstract class Hud {
         e.preventDefault();
         f();
       });
-    press('special', () => this.onSpecial());
     press('grab', () => this.onGrab());
     press('pause', () => this.onPause());
     press('skip', () => this.onSkip());
@@ -191,23 +155,16 @@ export abstract class Hud {
     this.hudOn = on;
     this.show('hud', on);
     this.show('pause', on);
-    this.pads5();
     if (!on) {
       this.show('stick', false);
-      this.show('p-magic', false);
-      this.aim(null);
       this.el.chain.innerHTML = '';
       this.show('boss', false);
       this.show('combo', false);
       this.quest(null);
       this.way(null);
       this.tag(null);
-      this.action(0, null);
-      this.arrow([]);
+      this.action(null);
     }
-  }
-  protected pads5() {
-    for (const k of ['light', 'heavy', 'skill', 'dodge']) this.show(`p-${k}`, this.hudOn && this.fighting);
   }
   /** two はやる気を2本分ためられるとき */
   bars(hp: number, gauge: number, two: boolean, clock: number, floor: string, start: number) {
@@ -296,7 +253,8 @@ export abstract class Hud {
       );
     }
   }
-  boss(name: string | null, hp = 0, weak: ElementId | null = null) {
+  /** 強敵の体力と、体勢の残り */
+  boss(name: string | null, hp = 0, weak: ElementId | null = null, guard = 1) {
     this.show('boss', name !== null);
     if (name === null) return;
     const h = Math.round(hp * 300) / 300;
@@ -309,10 +267,14 @@ export abstract class Hud {
       nm.append(tag);
     });
     this.set('bossHp', h, () =>
-      this.el.boss.querySelectorAll<HTMLElement>('i').forEach((i) => {
+      this.el.boss.querySelectorAll<HTMLElement>('.bar:not(.poise) i').forEach((i) => {
         i.style.transform = `scaleX(${h})`;
       }),
     );
+    const g = Math.round(guard * 100) / 100;
+    this.set('bossG', g, () => {
+      this.el.boss.querySelector<HTMLElement>('.poise i')!.style.transform = `scaleX(${g})`;
+    });
   }
   combo(n: number) {
     this.show('combo', n >= 2 && this.hudOn);
@@ -321,71 +283,22 @@ export abstract class Hud {
     c.innerHTML = `${n}<small>連勤</small>`;
     c.animate([{ transform: 'skewX(-8deg) scale(1.5)' }, { transform: 'skewX(-8deg) scale(1)' }], { duration: 130 });
   }
-  /** 右下のボタンと左のスティック */
-  pads(style: StyleId, thing: string, skill: string, wait: number, ammo: number | null, loading: boolean, st: Stick) {
-    // 持っている武器の影絵に差し替える
-    this.set('style', style + thing, () => {
-      for (const k of ['light', 'heavy', 'skill', 'dodge'] as const)
-        this.el[`p-${k}`].querySelector('.ic')!.innerHTML = glyph(style, k, thing);
-      this.el.special.querySelector('.ic')!.innerHTML = glyph(style, 'special', thing);
-    });
-    this.set('skill', skill, () => {
-      this.el['p-skill'].setAttribute('aria-label', `技：${skill}`);
-    });
-    const w = Math.ceil(wait * 40) / 40;
-    this.set('skillW', w, () => {
-      this.el['p-skill'].style.setProperty('--cd', `${w * 360}deg`);
-      this.el['p-skill'].classList.toggle('wait', w > 0);
-    });
-    const a = ammo === null ? '' : loading ? '装填' : `${ammo}発`;
-    this.set('ammo', a, () => {
-      this.el['p-light'].querySelector('span')!.textContent = a;
-      this.el['p-light'].classList.toggle('empty', ammo === 0 || loading);
-    });
+  /** 左の移動スティック */
+  stick(st: Stick) {
     this.show('stick', st.active);
-    if (st.active) {
-      this.el.stick.style.transform = `translate(${st.ox}px, ${st.oy}px)`;
-      (this.el.stick.firstElementChild as HTMLElement).style.transform =
-        `translate(${st.x - st.ox}px, ${st.y - st.oy}px)`;
-    }
+    if (!st.active) return;
+    this.el.stick.style.transform = `translate(${st.ox}px, ${st.oy}px)`;
+    (this.el.stick.firstElementChild as HTMLElement).style.transform =
+      `translate(${st.x - st.ox}px, ${st.y - st.oy}px)`;
   }
-  /** 魔法のボタン。石が無ければ出さない */
-  magic(s: { id: SpellId; name: string } | null, wait: number) {
-    this.show('p-magic', !!s);
-    if (!s) return;
-    const e = this.el['p-magic'];
-    this.set('spell', s.name, () => {
-      e.querySelector('.ic')!.innerHTML = orbGlyph(s.id);
-      e.setAttribute('aria-label', `魔法：${s.name}`);
-    });
-    const w = Math.ceil(wait * 40) / 40;
-    this.set('spellW', w, () => {
-      e.style.setProperty('--cd', `${w * 360}deg`);
-      e.classList.toggle('wait', w > 0);
-    });
-  }
-  /** 照準。near は射程の中にいるとき */
-  aim(p: { x: number; y: number; near: boolean; key: number } | null) {
-    this.show('aim', !!p);
-    if (!p) return;
-    const e = this.el.aim;
-    e.style.transform = `translate(${p.x * this.root.clientWidth}px, ${p.y * this.root.clientHeight}px)`;
-    this.set('aimNear', p.near, () => e.classList.toggle('far', !p.near));
-    this.set('aimKey', p.key, () =>
-      e.firstElementChild!.animate([{ transform: 'scale(2.4) rotate(45deg)', opacity: 0 }, {}], {
-        duration: 160,
-        easing: 'ease-out',
-      }),
-    );
-  }
-  /** 出した技を、押した順に並べて見せる */
-  chain(name: string, k: Key, first: boolean) {
-    const c = this.el.chain;
-    if (first) c.innerHTML = '';
-    while (c.children.length > 5) c.firstElementChild!.remove();
+  /** 出した技の名前。連続技は数を重ねる */
+  chain(name: string, first: boolean) {
+    const c = this.el.chain,
+      n = first ? 1 : Number(c.dataset.n ?? 0) + 1;
+    c.dataset.n = String(n);
+    c.innerHTML = '';
     const e = document.createElement('span');
-    e.className = k;
-    e.innerHTML = `<i>${{ l: '弱', h: '強', s: '技', d: '踏込', c: '溜め', m: '魔' }[k]}</i><b>${name}</b>`;
+    e.innerHTML = `<i>${n}</i><b>${name}</b>`;
     c.append(e);
     e.animate(
       [
@@ -397,14 +310,7 @@ export abstract class Hud {
     this.chainT = 1.6;
   }
   protected chainT = 0;
-  /** special が 2 のときは奥義 */
-  action(special: 0 | 1 | 2, ctx: { icon: string; label: string } | null) {
-    this.button('special', special > 0);
-    if (special)
-      this.set('arte', special, () => {
-        this.el.special.classList.toggle('arte', special === 2);
-        this.el.special.querySelector('b')!.textContent = special === 2 ? '奥義' : '必殺';
-      });
+  action(ctx: { icon: string; label: string } | null) {
     this.button('grab', !!ctx);
     if (ctx)
       this.set('ctx', ctx.icon + ctx.label, () => {
@@ -611,34 +517,13 @@ export abstract class Hud {
       this.el.saved.style.opacity = '0';
     }, 1300);
   }
-  arrow(list: { x: number; y: number }[]) {
-    const W = this.root.clientWidth,
-      H = this.root.clientHeight;
-    this.arrows.forEach((a, i) => {
-      const p = list[i];
-      a.classList.toggle('hide', !p);
-      if (!p) return;
-      const dx = p.x - 0.5,
-        dy = p.y - 0.45,
-        k = Math.min(0.44 / Math.max(0.001, Math.abs(dx)), 0.3 / Math.max(0.001, Math.abs(dy)));
-      a.style.transform = `translate(${(0.5 + dx * k) * W}px, ${(0.45 + dy * k) * H}px) rotate(${Math.atan2(dy * H, dx * W)}rad)`;
-    });
-  }
   tutorial(step: keyof typeof TEXT.tutorial | null, n = 0) {
     this.show('tut', !!step);
     this.show('skip', !!step && step !== 'done');
-    this.show('hand', step === 'move');
-    for (const [k, on] of [
-      ['light', step === 'attack' || step === 'chain' || step === 'just'],
-      ['heavy', step === 'chain'],
-      ['dodge', step === 'dodge'],
-      ['skill', step === 'skill'],
-    ] as const)
-      this.el[`p-${k}`].classList.toggle('hint', on);
     if (!step) return;
     this.toast('', 0.01);
     this.el.tut.querySelector('b')!.textContent = TEXT.tutorial[step];
-    this.el.tut.querySelector('em')!.textContent = step === 'done' ? '' : `練習 ${n}/6　時計は止まっています`;
+    this.el.tut.querySelector('em')!.textContent = step === 'done' ? '' : `練習 ${n}/5　時計は止まっています`;
   }
   /** 必殺技のカットイン。顔の帯が走り、技名が叩きつけられる */
   cutin(title: string, line: string, face: string | null, long = 1150) {

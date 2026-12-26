@@ -3,7 +3,7 @@ import type { World } from '../combat/world';
 import { CASTING } from '../config/orbs';
 import type { ElementDef } from '../config/elements';
 import { rand } from '../core/math';
-import type { Foe } from '../enemy/foe';
+import type { Foe } from '../battle/foe';
 import type { Spell } from '../life/orbs';
 import type { Player } from './player';
 
@@ -21,12 +21,10 @@ interface Burst {
 /** 1発ごとの間（秒） */
 const GAP = 0.14;
 
-/** 魔晶石の魔法：待ち時間と、離れた所で起こる爆発 */
+/** 魔晶石の魔法：離れた所で起こる爆発 */
 export class Magic {
   spells: Spell[] = [];
-  readonly waits = new Map<number, number>();
-  /** 「刻」の石で縮む待ち時間の倍率 */ haste = 1;
-  private at = 0;
+  /** 待つ手番の倍率（能力の石で減る） */ haste = 1;
   private bursts: Burst[] = [];
   private cures: { t: number; hp: number }[] = [];
 
@@ -34,35 +32,24 @@ export class Magic {
     private p: Player,
     private w: World,
   ) {}
-  /** 次に放つ魔法。待ち時間の済んだものを、穴の順に回す */
-  get next(): Spell | null {
-    const S = this.spells;
-    for (let i = 0; i < S.length; i++) {
-      const q = S[(this.at + i) % S.length];
-      if (!(this.waits.get(q.uid)! > 0)) return q;
-    }
-    return S.reduce<Spell | null>((a, b) => (!a || this.waits.get(b.uid)! < this.waits.get(a.uid)! ? b : a), null);
+  /** 次に使えるまでの手番 */
+  waitOf(s: Spell) {
+    return Math.max(1, Math.round((s.cd * this.haste) / CASTING.turn));
   }
-  /** 残り時間（0〜1） */
-  get wait() {
-    const s = this.next;
-    return s ? Math.min(1, (this.waits.get(s.uid) ?? 0) / (s.cd * this.haste)) : 0;
+  /** まだ爆発や回復が残っている */
+  get busy() {
+    return this.bursts.length + this.cures.length > 0;
   }
   reset() {
-    this.waits.clear();
     this.bursts = [];
     this.cures = [];
-    this.at = 0;
   }
-  spend(s: Spell) {
-    this.waits.set(s.uid, this.w.practice ? 1 : s.cd * this.haste);
-    this.at = (this.spells.indexOf(s) + 1) % this.spells.length;
-  }
-  cast(s: Spell, f: Foe | null) {
+  /** mul はタイミングによる倍率 */
+  cast(s: Spell, f: Foe | null, mul: number) {
     const p = this.p;
     if (!s.el) {
-      this.cures.push({ t: 0, hp: s.value });
-      if (s.twin) this.cures.push({ t: CASTING.again, hp: s.value * s.twin });
+      this.cures.push({ t: 0, hp: s.value * mul });
+      if (s.twin) this.cures.push({ t: CASTING.again, hp: s.value * s.twin * mul });
       return;
     }
     this.w.fx.blaze.circle(p.x, 0, p.z, 1.5, s.el, 0.6, 2);
@@ -86,15 +73,14 @@ export class Magic {
         put(f, false, mul, late);
         if (!s.all) return;
         this.w.living
-          .filter((o) => o !== f && o.solid && Math.hypot(o.x - x, o.z - z) < CASTING.spreadR)
+          .filter((o) => o !== f && Math.hypot(o.x - x, o.z - z) < CASTING.spreadR)
           .slice(0, CASTING.spreadMax - 1)
           .forEach((o, i) => put(o, true, mul * s.all, late + 0.05 * (i + 1)));
       };
-    wave(1, 0);
-    if (s.twin) wave(s.twin, CASTING.again + (s.hits - 1) * GAP);
+    wave(mul, 0);
+    if (s.twin) wave(s.twin * mul, CASTING.again + (s.hits - 1) * GAP);
   }
   update(dt: number) {
-    for (const [k, v] of this.waits) this.waits.set(k, Math.max(0, v - dt));
     for (const c of this.cures)
       if ((c.t -= dt) <= 0) {
         const { p, w } = this;
@@ -121,7 +107,7 @@ export class Magic {
     try {
       for (const f of w.living) {
         const d = Math.hypot(f.x - b.x, f.z - b.z);
-        if (!f.solid || (b.only ? f !== b.foe : d > s.r + f.radius)) continue;
+        if (!f.alive || (b.only ? f !== b.foe : d > s.r + f.radius)) continue;
         const pull = s.id === 'wind' && !b.last && d > 0.3,
           hp = f.hp;
         p.land(f, f, {
@@ -129,10 +115,9 @@ export class Magic {
           sx: pull ? f.x + (f.x - b.x) / d : b.x,
           sz: pull ? f.z + (f.z - b.z) / d : b.z,
           knock: pull ? Math.min(6, d * 3) : b.last ? 6 + s.lv : 0.6,
-          stagger: b.last ? 0.5 + s.lv * 0.2 : 0.3,
+          crush: b.last ? 2 + s.lv : 0.4,
           heavy: b.last,
           down: b.last && s.lv > 1,
-          breaks: b.last,
           stop: b.last ? undefined : 0.012,
         });
         if (s.drain) p.heal(Math.max(0, hp - Math.max(0, f.hp)) * s.drain);

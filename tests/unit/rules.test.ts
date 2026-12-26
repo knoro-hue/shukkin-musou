@@ -1,31 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS_MOVES } from '../../src/config/bosses';
-import { ENEMIES } from '../../src/config/enemies';
+import { BOSS_ACTS } from '../../src/config/bosses';
+import { ENEMIES, type FoeAct } from '../../src/config/enemies';
 import { carry, floorAt, HALL, HALL_IN, HALL_OUT } from '../../src/config/hall';
 import { MY_SEAT, ROUTE, STAGES } from '../../src/config/stages';
 import { BENCHES, MEET, crowdSeats, HEADCOUNT, STROLL } from '../../src/config/office';
 import { NPCS } from '../../src/story/script';
-import { INPUT, PLAYER } from '../../src/config/tuning';
-import { inShape } from '../../src/combat/shapes';
-import { ActionBuffer } from '../../src/input/buffer';
+import { JOKER } from '../../src/config/rivals';
 import { resolve, type Box } from '../../src/stage/collision';
 
 describe('公平さの決まり', () => {
-  it('全ての予備動作が0.6秒以上', () => {
-    for (const e of Object.values(ENEMIES))
-      for (const a of e.attacks) expect(a.windup, `${e.name} ${a.name}`).toBeGreaterThanOrEqual(0.6);
-    const walk = (o: object, path: string) => {
-      for (const [k, v] of Object.entries(o)) {
-        if (typeof v === 'object' && v) walk(v, `${path}.${k}`);
-        else if (/windup/i.test(k)) expect(v, `${path}.${k}`).toBeGreaterThanOrEqual(0.6);
-      }
-    };
-    walk(BOSS_MOVES, 'boss');
-    expect(BOSS_MOVES.H.slam.second).toBeGreaterThanOrEqual(0.6);
+  const acts: [string, FoeAct][] = [
+    ...Object.values(ENEMIES).flatMap((e) => e.acts.map((a): [string, FoeAct] => [`${e.name} ${a.name}`, a])),
+    ...Object.values(BOSS_ACTS)
+      .flatMap((q): FoeAct[] => Object.values(q))
+      .map((a): [string, FoeAct] => [a.name, a]),
+    ...Object.values(JOKER.acts).map((a): [string, FoeAct] => [a.name, a]),
+  ];
+  it('どの攻撃も、振りかぶりが0.6秒以上あり、続く1撃との間は押し直せる長さがある', () => {
+    for (const [n, a] of acts) {
+      if (a.dmg) expect(a.beats.length, n).toBeGreaterThan(0);
+      if (a.beats.length) expect(a.beats[0], n).toBeGreaterThanOrEqual(0.6);
+      for (const b of a.beats.slice(1)) expect(b, n).toBeGreaterThanOrEqual(0.3);
+    }
   });
-  it('大きな円の攻撃は、中心からでも回避1回で外へ出るか無敵で抜けられる', () => {
-    for (const r of [BOSS_MOVES.M.meeting.r, BOSS_MOVES.H.slam.r]) expect(PLAYER.dodgeDist).toBeGreaterThan(r);
-    expect(PLAYER.dodgeInvuln).toBeGreaterThan(0.25);
+  it('どの敵にも、受け流せる攻撃がある', () => {
+    for (const e of Object.values(ENEMIES))
+      if (e.acts.length > 1)
+        expect(
+          e.acts.some((a) => !a.heavy),
+          e.name,
+        ).toBe(true);
   });
 });
 
@@ -129,28 +133,7 @@ describe('18階', () => {
   });
 });
 
-describe('先行入力', () => {
-  it(`${INPUT.bufferMs}ms 以内は残り、過ぎると消える`, () => {
-    const b = new ActionBuffer();
-    b.push({ type: 'light' });
-    b.tick(INPUT.bufferMs / 1000 - 0.001);
-    expect(b.peek()?.type).toBe('light');
-    b.tick(0.002);
-    expect(b.peek()).toBeNull();
-  });
-});
-
-describe('当たり判定', () => {
-  it('直線・扇・円の内外', () => {
-    const line = { kind: 'line', x: 0, z: 0, dir: 0, len: 5, w: 1 } as const;
-    expect(inShape(line, 0, 4)).toBe(true);
-    expect(inShape(line, 0.8, 4)).toBe(false);
-    expect(inShape(line, 0, -1)).toBe(false);
-    const cone = { kind: 'cone', x: 0, z: 0, dir: Math.PI, r: 3, half: 0.8 } as const;
-    expect(inShape(cone, 0, -2)).toBe(true);
-    expect(inShape(cone, 0, 2)).toBe(false);
-    expect(inShape({ kind: 'circle', x: 1, z: 1, r: 1 }, 1.5, 1.5)).toBe(true);
-  });
+describe('壁', () => {
   it('どの向きに高速で押し込んでも範囲の外へ出ない', () => {
     const area: Box = { minX: -6, maxX: 6, minZ: -20, maxZ: 0 },
       boxes: Box[] = [

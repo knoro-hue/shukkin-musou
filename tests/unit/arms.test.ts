@@ -12,7 +12,7 @@ import {
   STAT_IDS,
 } from '../../src/config/arms';
 import { ARTES } from '../../src/config/artes';
-import { comboList, STYLES } from '../../src/config/moves';
+import { comboList } from '../../src/config/moves';
 import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
 import { WEAPONS, type GearId } from '../../src/config/weapons';
 import { armOf, armState, loot, PLAIN, rankUp, unlock, useKind } from '../../src/life/arms';
@@ -83,16 +83,13 @@ describe('武器の成長', () => {
     expect(l.money).toBe(m);
     expect(armState(l, 'fists').kind).toBe(1);
   });
-  it('解放すると技表が3つ増える', () => {
+  it('解放すると、技表に連撃と技が増える', () => {
     for (const g of GEARS) {
       const id = WEAPONS[g].style,
-        a = comboList(id, () => false).map((q) => q[1]),
-        b = comboList(id).map((q) => q[1]),
-        M = STYLES[id].moves;
-      expect(a).not.toContain(M.x2.name);
-      expect(a).not.toContain(M.y1.name);
-      expect(b).toContain(M.x2.name);
-      expect(b).toContain(M.y1.name);
+        a = comboList(id, () => false),
+        b = comboList(id);
+      expect(b.length).toBeGreaterThan(a.length);
+      expect(b[0][1].split('→').length).toBeGreaterThan(a[0][1].split('→').length);
     }
   });
   it('強敵はカケラを落とし、倒すたびに強くなる', () => {

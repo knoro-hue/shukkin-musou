@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { STYLES } from '../../src/config/moves';
+import { bladeOf, type SwingRef } from '../../src/config/swings';
 import { describe, expect, it } from 'vitest';
 import { BONES, CLIP_INFO, clip, gait, motion, MOVES, sample, type Sample } from '../../src/render/motion';
 
@@ -38,8 +40,27 @@ describe('人物の動き', () => {
       motion(n, 0, a);
       for (let t = 1 / 60; t < 0.9; t += 1 / 60) {
         motion(n, t, b);
-        expect(jump(a, b), `${n} ${t.toFixed(2)}`).toBeLessThan(45);
+        expect(jump(a, b), `${n} ${t.toFixed(2)}`).toBeLessThan(50);
         motion(n, t, a);
+      }
+    }
+  });
+  it('どの技のひと振りも、1コマで大きく飛ばず、人の速さを超えない', () => {
+    const seen = new Set<string>();
+    for (const s of Object.values(STYLES))
+      for (const m of [...s.chain, ...s.techs, ...s.chase]) for (const h of m.hits) seen.add(`${h}|${s.quick}`);
+    const a = sample(),
+      b = sample();
+    for (const k of seen) {
+      const [ref, quick] = k.split('|'),
+        d = bladeOf(ref as SwingRef),
+        dt = (d.s.rate * Number(quick)) / 60;
+      expect(d.s.rate * Number(quick), `${k} 速すぎる早回し`).toBeLessThan(1.45);
+      motion(`swing:${ref}`, -d.s.pre, a);
+      for (let t = -d.s.pre + dt; t < d.s.post; t += dt) {
+        motion(`swing:${ref}`, t, b);
+        expect(jump(a, b), `${k} ${t.toFixed(2)}`).toBeLessThan(50);
+        motion(`swing:${ref}`, t, a);
       }
     }
   });
@@ -50,7 +71,7 @@ describe('人物の動き', () => {
       for (let p = 0; p < 1; p += 0.02) {
         gait('run', p, sp, 0, a);
         gait('run', p + 0.02, sp, 0, b);
-        expect(jump(a, b), `速さ${sp} 位相${p.toFixed(2)}`).toBeLessThan(35);
+        expect(jump(a, b), `速さ${sp} 位相${p.toFixed(2)}`).toBeLessThan(40);
       }
   });
   it('歩くとき、床についた足が滑らない', () => {

@@ -8,9 +8,8 @@ import { play } from './bot.mjs';
 
 const args = process.argv.slice(2),
   full = args.includes('full'),
-  only = args.filter((a) => a !== 'full'),
-  port = 4400 + Math.floor(Math.random() * 400);
-const s = await serve(port);
+  only = args.filter((a) => a !== 'full');
+const s = await serve();
 let bad = 0;
 const report = (name, ok, info = '') => {
   if (!ok) bad++;
@@ -22,12 +21,11 @@ const brief = (r) =>
     deaths: r.deaths,
     minHp: r.minHp,
     oob: r.oob,
-    over: r.over,
     foes: r.maxFoes,
     talks: r.talks,
     why: r.why,
   });
-const pass = (r) => r.ok && !r.oob && !r.over && r.maxFoes <= 5;
+const pass = (r) => r.ok && !r.oob && r.maxFoes <= 5;
 const sum = (d) =>
   d.page.evaluate(() =>
     JSON.stringify({ day: __game.life.day, pay: __game.life.pay, rating: __game.life.rating, sum: __game.life.sum }),

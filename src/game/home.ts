@@ -66,7 +66,7 @@ export abstract class HomeFlow extends WorkFlow {
     this.homePose = r === 'game' ? 'sitWork' : r === 'outing' ? 'cheer' : r === 'sport' ? 'idle' : 'sit';
     if (r === 'sport') {
       p.draw();
-      this.demo = { t: 0.5, i: 0 };
+      this.demo = { t: 0 };
     }
     this.world.cam.focus =
       isHoliday(this.life.day) && !this.life.rest

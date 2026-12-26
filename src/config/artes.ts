@@ -63,7 +63,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
     pose: [
       [0, 'chargeRush', 0, 1],
       [0.5, 'shout', 0, 1],
-      [3.3, 'umbrella.h1', 0.1, 0.9],
+      [3.3, 'swing:stabDeep', -0.27, 1],
     ],
     fly: [
       [2.5, 0],
@@ -97,9 +97,9 @@ export const ARTES: Record<GearId, SpecialDef> = {
     ],
     pose: [
       [0, 'dual', 0, 1],
-      [0.7, 'rulers.h1', 0.1, 1.6],
-      [1.6, 'rulers.h3', 0.1, 1.6],
-      [2.5, 'rulers.h4', 0.1, 0.35],
+      [0.7, 'swing:heavy', -0.152, 1],
+      [1.6, 'swing:rise', -0.152, 1],
+      [2.5, 'swing:big', -0.62, 0.89],
     ],
     cam: [
       [0, 2.7, 2.2, 1.1, 1.3, 0],
@@ -189,8 +189,8 @@ export const ARTES: Record<GearId, SpecialDef> = {
     ],
     pose: [
       [0, 'gun', 0, 1],
-      [0.7, 'stapler.h4', 0.3, 0.04],
-      [2.9, 'stapler.c', 0.3, 0.08],
+      [0.7, 'swing:push', -0.043, 0.04],
+      [2.9, 'swing:fire', -0.043, 0.08],
     ],
     fly: [
       [0.4, 0],
@@ -227,7 +227,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
       [0, 'card', 0, 0.6],
       [0.5, 'shout', 0, 1],
       [2.4, 'cards', 0, 0.9],
-      [3.4, 'cards.c', 0.1, 1.1],
+      [3.4, 'swing:cast', -0.16, 0.72],
     ],
     fly: [
       [0.6, 0],
@@ -259,10 +259,10 @@ export const ARTES: Record<GearId, SpecialDef> = {
     ],
     pose: [
       [0, 'charge', 0, 1],
-      [0.75, 'legs.l3', 0.15, 0.7],
-      [1.3, 'legs.l2', 0.15, 0.7],
-      [2.05, 'legs.h1', 0.1, 0.3],
-      [3.3, 'legs.h2', 0.2, 0.35],
+      [0.75, 'swing:round', -0.276, 1],
+      [1.3, 'swing:side', -0.276, 1],
+      [2.05, 'swing:flyKick', -0.54, 0.67],
+      [3.3, 'swing:tornado', -0.409, 1],
     ],
     fly: [
       [2.1, 0],

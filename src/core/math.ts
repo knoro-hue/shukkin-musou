@@ -16,4 +16,3 @@ export const dirTo = (x0: number, z0: number, x1: number, z1: number) => Math.at
 export const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 export const rand = (a: number, b: number) => a + Math.random() * (b - a);
 export const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
-export const easeOut = (t: number) => 1 - (1 - t) ** 3;

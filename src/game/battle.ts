@@ -1,10 +1,7 @@
 import * as THREE from 'three';
 import { audio, vibrate } from '../audio/audio';
-import { Boss } from '../boss/boss';
-import { CostCutBoss } from '../boss/costcut';
-import { GutsBoss } from '../boss/guts';
-import { HankoBoss } from '../boss/hanko';
-import { MeetingBoss } from '../boss/meeting';
+import { Boss, Joker, summonBoss } from '../battle/bosses';
+import { Mob, type Foe } from '../battle/foe';
 import { DROPS } from '../config/arms';
 import { ARENAS, type ArenaId } from '../config/arenas';
 import { ENCOUNTER, FIGHT_MIN, FRIENDS, RARES, type RareId, type SpoilId } from '../config/battle';
@@ -16,11 +13,9 @@ import { LIFE } from '../config/life';
 import { ELEMENTS } from '../config/look';
 import { JOKER, RIVALS, VILLAINS } from '../config/rivals';
 import { MAX_FOES } from '../config/tuning';
-import { WEAPONS } from '../config/weapons';
+import { BREAK } from '../config/turns';
 import { dirTo, pick } from '../core/math';
-import type { Foe } from '../enemy/foe';
-import { Joker } from '../enemy/joker';
-import { Mob } from '../enemy/mob';
+import { SHOTS } from '../render/director';
 import { foeLevel, foeScale, rollRare } from '../life/level';
 import { collect, type Fallen, type Spoils } from '../life/spoils';
 import { figure } from '../render/figure';
@@ -57,7 +52,7 @@ export interface Battle {
   fallen: Fallen[];
   spoils: Spoils | null;
   was: { lv: number; exp: number };
-  /** 逃げるまでの残り時間（0 なら逃げない） */ limit: number;
+  /** 逃げ出すまでの、主人公の手番（0 なら逃げない） */ limit: number;
   /** 進み具合。encounter の中で使う */ step: 'hit' | 'shut' | 'show';
 }
 
@@ -68,6 +63,8 @@ export abstract class BattleFlow extends HomeFlow {
   private swept = false;
   /** 戦いを仕掛ける相手の位置 */
   private aimed: { x: number; z: number; a: Actor | null } | null = null;
+  private warned = false;
+  private quiet = 0;
   /** 殴り終えたか */
   protected swing = 0;
 
@@ -191,8 +188,6 @@ export abstract class BattleFlow extends HomeFlow {
     const p = this.player;
     this.input.setEnabled(false);
     p.stick = { x: 0, y: 0, mag: 0 };
-    p.setCharging(false, true);
-    p.buffer.clear();
   }
   private shut() {
     this.battle!.step = 'shut';
@@ -258,15 +253,8 @@ export abstract class BattleFlow extends HomeFlow {
     this.story.group.visible = false;
     const s = (w.stage = new Stage(A.stage));
     w.scene.add(s.group);
-    if (A.arms.length && !b.practice) {
-      const id = pick(A.arms),
-        x = Math.random() < 0.5 ? -4.6 : 4.6;
-      s.dropWeapon(id, x, 1.2, WEAPONS[id].durability);
-    }
     w.arena(A.look);
     this.display.post.grade = A.look.grade;
-    w.maxAttackers = 1;
-    w.fierce = 1;
     w.practice = b.practice ? 'calm' : null;
     b.fallen = [];
     b.limit = 0;
@@ -304,9 +292,10 @@ export abstract class BattleFlow extends HomeFlow {
     const k = foeScale(m.lv);
     if (rv) {
       m.power = rv.power;
-      m.quick = rv.speed;
+      m.pace *= rv.speed;
       m.poise = rv.poise;
     } else if (f.id === 'maid') m.poise = 3;
+    if (f.id !== 'joker') m.steady(BREAK.mob + m.poise * BREAK.poise);
     m.maxHp = m.hp = Math.round((rv?.hp ?? m.hp) * k.hp * (f.hp ?? 1) * (rare?.hp ?? 1));
     m.power *= k.power * (rare?.power ?? 1);
     if (rare) {
@@ -358,7 +347,13 @@ export abstract class BattleFlow extends HomeFlow {
     this.world.cam.focus = null;
     this.world.cam.yaw = 0;
     this.begin();
-    this.player.buffer.clear();
+    this.player.fight();
+    this.warned = false;
+    this.quiet = 0;
+    const f = this.world.startFight();
+    f.canFlee = b.flee;
+    f.shift = store.data.settings.shift / 1000;
+    f.onFlee = () => this.flee();
     this.world.fx.ring(this.player.x, this.player.z, 3, 0xffffff, 0.4);
     if (b.practice) this.tutorial.start();
   }
@@ -367,11 +362,14 @@ export abstract class BattleFlow extends HomeFlow {
   protected updateBattle(real: number) {
     const b = this.battle!,
       w = this.world;
-    if (b.limit > 0) {
-      const was = b.limit;
-      b.limit -= real;
-      if (was > 8 && b.limit <= 8) this.ui.toast('逃げ出しそうだ！ 急げ！', 1.6);
-      if (b.limit <= 0)
+    const F = w.fight;
+    if (b.limit && F && !F.busyTurn) {
+      const left = b.limit - F.rounds;
+      if (left <= 1 && !this.warned) {
+        this.warned = true;
+        this.ui.toast('逃げ出しそうだ！ 急げ！', 1.6);
+      }
+      if (left < 0)
         for (const f of w.living)
           if (f instanceof Mob && f.shine) {
             this.ui.toast(`${f.name}に逃げられた……`, 1.8);
@@ -381,7 +379,9 @@ export abstract class BattleFlow extends HomeFlow {
     for (const f of w.living)
       if (f instanceof Mob && f.shine && Math.random() < real * 14)
         w.fx.blaze.sparks(f.x, 0.6 + Math.random(), f.z, 1, { kind: 'light', a: f.shine, b: 0xffffff }, 1.5);
-    if (!w.living.length && !b.boss) this.win();
+    // 最後の一撃の動きが終わってから、勝利の場面へ移る
+    if (w.living.length || b.boss) this.quiet = 0;
+    else if (!F?.busy || (this.quiet += real) > 2.2) this.win();
   }
 
   protected onFoeDown(f: Foe) {
@@ -403,9 +403,9 @@ export abstract class BattleFlow extends HomeFlow {
       return;
     }
     if (!(f instanceof Boss)) return;
-    b.fallen.push({ id: 'boss', who: f.id, lv: f.lv });
-    w.stats.bossTimes[f.id] = f.fightTime;
-    store.recordBoss(f.id, f.fightTime);
+    b.fallen.push({ id: 'boss', who: f.who, lv: f.lv });
+    w.stats.bossTimes[f.who] = f.fightTime;
+    store.recordBoss(f.who, f.fightTime);
     w.fx.slow(0.2, 0.7);
     w.fx.addShake(0.7);
     w.fx.impact = 0.15;
@@ -416,7 +416,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.input.setEnabled(true);
     this.ui.hud(false);
     audio.play('');
-    this.ui.reveal(f.id);
+    this.ui.reveal(f.who);
     const h = f.model.height;
     // 主人公が間に入らないよう、斜め前から写す
     w.cam.focus = {
@@ -435,15 +435,7 @@ export abstract class BattleFlow extends HomeFlow {
     if (p.special) return;
     w.fx.slow(0.16, 0.75);
     w.fx.punch(0.8);
-    w.cam.shot = {
-      x: (f.x + p.x) / 2,
-      y: 1.35,
-      z: (f.z + p.z) / 2,
-      dist: 3.7,
-      height: 0.85,
-      yaw: dirTo(p.x, p.z, f.x, f.z) + Math.PI * 0.55,
-    };
-    w.cam.cut();
+    w.fight?.director.play(SHOTS.last, p, f);
   }
 
   // --- 勝った ---
@@ -455,7 +447,8 @@ export abstract class BattleFlow extends HomeFlow {
     this.setMode('victory');
     this.hush();
     this.ui.hud(false);
-    this.world.clearHazards();
+    this.world.endFight();
+    p.y = 0;
     this.tutorial.stop(false);
     if (!b.practice) {
       b.spoils = collect(l, b.fallen, b.crowd && b.fallen.length === b.team.length);
@@ -553,7 +546,6 @@ export abstract class BattleFlow extends HomeFlow {
     w.stage.group.visible = this.story.group.visible = true;
     w.arena(null);
     w.practice = null;
-    w.fierce = 1;
     w.cam.battle = false;
     w.cam.shot = w.cam.focus = null;
     this.player.model.mirror(false);
@@ -663,12 +655,11 @@ export abstract class BattleFlow extends HomeFlow {
   private summon(id: BossId) {
     const w = this.world,
       z = id === 'H' ? -3.4 : -3,
-      b: Boss = new { M: MeetingBoss, C: CostCutBoss, G: GutsBoss, H: HankoBoss }[id](w, 0, z);
+      b = summonBoss(w, id, z);
     this.boss = b;
     const lv = foeLevel(this.life, 'boss', id),
       k = foeScale(lv);
-    b.toughen(lv, k.hp);
-    w.fierce = k.power;
+    b.toughen(lv, k.hp, k.power);
     w.foes.push(b);
     b.model.mirror(true);
     b.sync(1);
@@ -700,9 +691,9 @@ export abstract class BattleFlow extends HomeFlow {
     b.model.silhouette(false);
     this.ui.introOff();
     this.world.arena(ARENAS[this.battle!.arena].look);
-    audio.play(b.def.track);
+    audio.play(b.boss.track);
     this.engage();
-    this.ui.toast(b.def.hint, 2.4);
+    this.ui.toast(b.boss.hint, 3);
   }
   protected endReveal() {
     const b = this.boss!,
@@ -799,10 +790,11 @@ export abstract class BattleFlow extends HomeFlow {
     }
   }
 
-  protected onPress() {
+  protected onPress(at: number) {
     audio.unlock();
     if (this.paused) return;
-    if (this.mode === 'encounter' && this.battle?.step === 'show' && this.modeT > 0.6) this.engage();
+    if (this.mode === 'play' && this.world.fight) this.world.fight.press(at);
+    else if (this.mode === 'encounter' && this.battle?.step === 'show' && this.modeT > 0.6) this.engage();
     else if (this.mode === 'intro' && this.modeT > 0.5) this.endIntro();
     else if (this.mode === 'reveal' && this.modeT > 0.9) this.endReveal();
     else if (this.mode === 'finisher') this.pushStamp();

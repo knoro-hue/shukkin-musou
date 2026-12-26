@@ -230,6 +230,7 @@ button {
     0 0 8px var(--void);
 }
 #boss .nm {
+  white-space: nowrap;
   font: 700 17px/1.3 var(--mincho);
   letter-spacing: 0.08em;
 }
@@ -385,23 +386,6 @@ button {
   color: var(--ice);
   font: 700 24px var(--mincho);
 }
-.arrow {
-  position: absolute;
-  z-index: 7;
-  width: 42px;
-  height: 42px;
-  margin: -21px;
-  pointer-events: none;
-}
-.arrow::before {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  background: #fff;
-  clip-path: polygon(100% 50%, 0 0, 28% 50%, 0 100%);
-  filter: drop-shadow(0 0 2px #000);
-  animation: blink 0.16s infinite alternate;
-}
 #way {
   position: absolute;
   left: 0;
@@ -530,7 +514,7 @@ button {
   background: radial-gradient(circle, var(--ice) 0 4px, #9cc4dc55 5px 60%, #9cc4dc99);
   border: 1px solid var(--ice);
 }
-/* 右手のボタン。親指の付け根を中心に弧で並べる */
+/* 右手の丸いボタン */
 .act {
   --cut: #0b1626;
   --fg: var(--ice);
@@ -580,90 +564,8 @@ button {
   font: 700 14px/1 var(--gothic);
   white-space: nowrap;
 }
-.act span {
-  position: absolute;
-  right: -4px;
-  top: -6px;
-  padding: 2px 7px;
-  background: var(--ice);
-  color: var(--void);
-  font: 700 14px/1.1 var(--gothic);
-  white-space: nowrap;
-}
-.act span:empty {
-  display: none;
-}
 .act.guard {
   pointer-events: none;
-}
-.pad.on {
-  transform: scale(0.93);
-  --fg: var(--void);
-  --cut: #c5e2f2;
-  background: radial-gradient(circle, #fff, #a9cfe4);
-}
-#p-light {
-  --x: 20px;
-  --y: 20px;
-  --d: 86px;
-}
-#p-light.empty .ic {
-  opacity: 0.35;
-}
-#p-heavy {
-  --x: 116px;
-  --y: 14px;
-  --d: 72px;
-}
-#p-skill {
-  --x: 97px;
-  --y: 97px;
-  --d: 66px;
-}
-#p-magic {
-  --x: 172px;
-  --y: 146px;
-  --d: 62px;
-}
-:is(#p-skill, #p-magic)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(#0a0b12d0 var(--cd, 0deg), transparent 0);
-  pointer-events: none;
-}
-:is(#p-skill, #p-magic).wait .ic {
-  opacity: 0.55;
-}
-#p-dodge {
-  --x: 17px;
-  --y: 121px;
-  --d: 66px;
-}
-/* 必殺だけ明るく塗り、使えることを知らせる */
-#special {
-  --x: 193px;
-  --y: 66px;
-  --d: 72px;
-  --fg: var(--void);
-  --cut: #cfe8f6;
-  background: radial-gradient(circle, #fff 30%, #a9cfe4 75%);
-  border-color: #fff;
-  animation: glow 0.6s infinite alternate;
-}
-#special .ic {
-  inset: 13% 13% 18%;
-}
-#special b {
-  color: var(--ice);
-}
-#special.arte {
-  --fg: #fff;
-  --cut: #123a58;
-  background: radial-gradient(circle, #4d9cc9 20%, #123a58 78%);
-  outline: 1px solid #fff;
-  outline-offset: 5px;
 }
 .bar.gauge.two::after {
   content: '';
@@ -675,73 +577,40 @@ button {
   margin-left: -1px;
   background: var(--void);
 }
-#grab {
-  --x: 88px;
-  --y: 174px;
-  --d: 62px;
-}
 #grab .ic {
   inset: 24% 24% 29%;
-}
-.pad.hint {
-  animation: hint 0.55s infinite alternate;
 }
 #chain {
   position: absolute;
   z-index: 7;
-  right: calc(var(--sr) + 266px);
-  bottom: calc(var(--sb) + 14px);
-  display: flex;
-  gap: 5px;
+  right: calc(var(--sr) + 26px);
+  bottom: calc(var(--sb) + 22px);
   pointer-events: none;
 }
 #chain span {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  align-items: baseline;
+  gap: 12px;
 }
 #chain i {
-  font: 700 15px/24px var(--mincho);
-  width: 34px;
-  height: 24px;
-  text-align: center;
-  background: var(--pane);
-  color: var(--ice);
-  border: 1px solid var(--hair);
-  box-sizing: content-box;
-}
-#chain .h i,
-#chain .c i,
-#chain .s i {
-  background: var(--ice);
-  color: var(--void);
+  font: 400 34px/1 var(--latin);
+  color: var(--line);
 }
 #chain b {
-  display: none;
-}
-#chain span:last-child {
-  flex-direction: row;
-  gap: 7px;
-}
-#chain span:last-child b {
-  display: block;
   white-space: nowrap;
-  font: 700 17px var(--mincho);
+  font: 700 25px var(--mincho);
+  letter-spacing: 0.08em;
   text-shadow:
-    0 0 4px #000,
-    0 2px 0 #000;
+    0 0 4px var(--void),
+    0 2px 10px var(--void);
 }
 .left .act {
   right: auto;
   left: calc(var(--sl) + var(--x));
 }
-.left #chain {
-  right: auto;
-  left: calc(var(--sl) + 266px);
-}
 
 /* 街や会社では、話す・殴るだけを親指の下に置く */
-.field #grab {
+#grab {
   --x: 22px;
   --y: 22px;
   --d: 84px;
@@ -771,6 +640,27 @@ button {
 }
 .foe .bar {
   height: 6px;
+}
+/* 体勢の残り。空になると崩れる */
+.foe .bar.poise,
+#boss .bar.poise {
+  height: 4px;
+  margin-top: 2px;
+}
+.foe .bar.poise i.main,
+#boss .bar.poise i.main {
+  background: var(--line);
+}
+/* 狙っている相手 */
+.foe.on::after {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 11px;
+  margin: 5px auto 0;
+  background: var(--ice);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  animation: thump 0.4s infinite alternate;
 }
 /* 敵の紹介 */
 #versus {
@@ -906,24 +796,6 @@ button {
   text-shadow:
     0 0 4px #000,
     0 1px 0 #000;
-}
-#hand {
-  position: absolute;
-  z-index: 6;
-  left: 20cqw;
-  top: 68cqh;
-  width: 54px;
-  height: 54px;
-  margin: -27px;
-  border-radius: 50%;
-  border: 4px solid #fff;
-  background: #ffffff50;
-  pointer-events: none;
-  box-shadow: 0 0 0 3px #0006;
-  animation: hmove 1.8s infinite;
-}
-.left #hand {
-  left: 80cqw;
 }
 #skip {
   position: absolute;
@@ -2194,28 +2066,6 @@ button {
 .arms.n4 {
   grid-template-columns: repeat(4, 1fr);
 }
-/* 照準：四隅のかぎと、中心の点 */
-#aim {
-  position: absolute;
-  z-index: 6;
-  left: 0;
-  top: 0;
-  pointer-events: none;
-}
-#aim i {
-  position: absolute;
-  left: -26px;
-  top: -26px;
-  width: 52px;
-  height: 52px;
-  background: var(--brace), radial-gradient(circle, var(--ice) 0 2.5px, transparent 3.5px);
-  filter: drop-shadow(0 0 3px var(--void));
-}
-/* 射程の外では、薄く広がる */
-#aim.far i {
-  opacity: 0.55;
-  scale: 1.35;
-}
 /* 魔晶石の穴。2つずつ線でつながる */
 .holes {
   display: flex;
@@ -2415,6 +2265,7 @@ button {
   white-space: nowrap;
 }
 #boss .nm em {
+  display: inline-block;
   margin-left: 10px;
   padding: 0 7px;
   border: 1px solid var(--line);
@@ -2613,22 +2464,6 @@ button {
     transform: scale(1.12);
   }
 }
-@keyframes hint {
-  to {
-    box-shadow: 0 0 0 9px #ffffffa0;
-    transform: scale(1.1);
-  }
-}
-@keyframes hmove {
-  0%,
-  15% {
-    transform: none;
-  }
-  60%,
-  100% {
-    transform: translate(20px, -44px);
-  }
-}
 
 /* 必殺技の間は操作の表示を隠し、上下に黒い帯を出す */
 #app::before,
@@ -2653,7 +2488,8 @@ button {
 #app:has(#layer.cinema)::after {
   height: 9cqh;
 }
-#app:has(#layer.cinema) :is(#hud, #combo, .act, #chain, #quest, #stick, #pause, #boss, #tag, #way, #toast, .arrow) {
+#app:has(#layer.cinema)
+  :is(#hud, #combo, .act, #chain, #quest, #stick, #pause, #boss, #tag, #way, #toast, #order, #act, #tap) {
   opacity: 0;
   pointer-events: none;
 }
@@ -2673,30 +2509,345 @@ button {
   font-size: min(8.4cqw, 19cqh, calc(50cqw / var(--n)));
 }
 
-/* 追撃の輪。外の輪が縮んで内の輪に重なる瞬間が押し時 */
-#just {
+/* ターン制の戦い：命令の一覧 */
+#cmd {
   position: absolute;
-  z-index: 7;
-  left: -38px;
-  top: -38px;
-  width: 76px;
-  height: 76px;
+  z-index: 10;
+  right: calc(var(--sr) + 14px);
+  bottom: calc(var(--sb) + 12px);
+  width: 286px;
+  display: grid;
+  gap: 6px;
+}
+#cmd button,
+#guard button {
+  --cut: var(--deep);
+  position: relative;
+  padding: 0;
+  color: var(--ice);
+  text-align: left;
+  background: var(--notch), linear-gradient(100deg, var(--pane), #10233ad9);
+  border: 1px solid var(--hair);
+}
+#cmd button:active {
+  background: var(--ice);
+  color: var(--void);
+  --cut: #d4eaf6;
+}
+#cmd .grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#cmd .grid2 button {
+  height: 60px;
+  display: grid;
+  grid-template: 1fr auto / 46px 1fr;
+  column-gap: 8px;
+  padding: 6px 8px 6px 7px;
+  align-items: center;
+}
+#cmd .grid2 i {
+  grid-row: 1 / 3;
+  height: 42px;
+}
+#cmd .grid2 svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#cmd .grid2 b {
+  font: 700 19px/1.2 var(--mincho);
+  letter-spacing: 0.1em;
+}
+#cmd small,
+#guard small {
+  font: 500 14px/1.25 var(--gothic);
+  color: var(--mid);
+  white-space: nowrap;
+}
+#cmd button:active small {
+  color: var(--deep);
+}
+#cmd .grid2 .main {
+  border-color: var(--line);
+  background: var(--brace), linear-gradient(100deg, #1b3f5ce8, #10233ae0);
+}
+#cmd .ready {
+  --cut: #cfe8f6;
+  color: var(--void);
+  background: radial-gradient(circle at 30% 50%, #fff, #a9cfe4 80%);
+  border-color: #fff;
+  animation: ready 0.6s infinite alternate;
+}
+#cmd .ready small {
+  color: var(--deep);
+}
+#cmd .off > * {
+  opacity: 0.5;
+}
+#cmd .aim {
+  height: 43px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  background: linear-gradient(90deg, var(--pane), #0a152480);
+  border-width: 0 0 0 2px;
+  border-color: var(--ice);
+}
+#cmd .aim.one {
   pointer-events: none;
 }
-#just > * {
+#cmd .aim b {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 700 16px var(--gothic);
+}
+#cmd .aim em {
+  font: 700 14px var(--gothic);
+  color: var(--line);
+}
+#cmd .rows {
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 5px;
+  max-height: calc(100cqh - var(--st) - var(--sb) - 184px);
+  overflow-y: auto;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+#cmd .row {
+  min-height: 52px;
+  display: grid;
+  grid-template: auto auto / 1fr auto;
+  align-content: center;
+  gap: 1px 8px;
+  padding: 5px 12px;
+}
+#cmd .row b {
+  font: 700 17px/1.25 var(--mincho);
+}
+#cmd .row em {
+  font: 500 18px/1.2 var(--latin);
+  color: var(--line);
+}
+#cmd .row small {
+  grid-column: 1 / 3;
+}
+#cmd .back {
+  height: 46px;
+  text-align: center;
+  font-size: 16px;
+}
+.left #cmd {
+  right: auto;
+  left: calc(var(--sl) + 14px);
+}
+
+/* この先の行動順。上が次 */
+#order {
+  position: absolute;
+  z-index: 7;
+  left: calc(var(--sl) + 14px);
+  top: calc(var(--st) + 84px);
+  display: grid;
+  gap: 3px;
+  pointer-events: none;
+}
+.left #order {
+  left: auto;
+  right: calc(var(--sr) + 14px);
+}
+#order span {
+  width: 104px;
+  padding: 3px 9px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 500 14px/1.3 var(--gothic);
+  color: var(--mid);
+  background: linear-gradient(90deg, var(--pane), #0a152440);
+  border-left: 2px solid var(--faint);
+}
+#order .me {
+  color: #fff;
+  border-color: var(--ice);
+}
+#order .now {
+  width: 124px;
+  padding-block: 5px;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--void);
+  background: linear-gradient(90deg, var(--ice), #a9cfe4);
+}
+
+/* 縮む輪。外の輪が内の輪に重なる瞬間が押し時 */
+.ring {
+  position: absolute;
+  z-index: 7;
+  left: -46px;
+  top: -46px;
+  width: 92px;
+  height: 92px;
+  pointer-events: none;
+}
+.ring > * {
   position: absolute;
   inset: 0;
   border-radius: 50%;
 }
-#just > u {
-  border: 2px solid var(--line);
-  box-shadow: inset 0 0 0 1px var(--void);
+.ring > u {
+  border: 5px solid #e8f4fb66;
+  box-shadow:
+    0 0 0 1px var(--void),
+    inset 0 0 0 1px var(--void),
+    inset 0 0 22px #9cc4dc55;
 }
-#just > i {
-  border: 4px solid var(--ice);
-  box-shadow: 0 0 0 1px var(--void);
+.ring > i {
+  border: 3px solid #fff;
+  box-shadow:
+    0 0 0 1px var(--void),
+    0 0 12px #bfe6ff;
 }
-#just.on > u {
+#grade {
+  position: absolute;
+  z-index: 8;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    0 0 4px var(--void),
+    0 0 12px var(--void);
+}
+#grade b {
+  display: block;
+  font: 400 34px/1 var(--latin);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+#grade small {
+  font: 700 18px var(--mincho);
+}
+#grade.perfect b {
+  color: #fff;
+  font-size: 44px;
+  text-shadow:
+    0 0 4px var(--void),
+    0 0 22px #6fc2ee;
+}
+#grade.miss b {
+  color: var(--mid);
+  font-size: 28px;
+}
+
+/* 敵の技の名前 */
+#act {
+  position: absolute;
+  z-index: 8;
+  left: 20cqw;
+  right: 20cqw;
+  bottom: calc(var(--sb) + 16px);
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 14px;
+  padding: 7px 20px 8px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #0a152400, var(--pane) 22% 78%, #0a152400);
+  border-block: 1px solid var(--hair);
+}
+#act small {
+  font: 500 14px var(--gothic);
+  color: var(--mid);
+}
+#act b {
+  font: 700 22px var(--mincho);
+  letter-spacing: 0.08em;
+}
+#act em {
+  font: 700 17px var(--gothic);
+  color: var(--void);
   background: var(--ice);
-  opacity: 0.55;
+  padding: 1px 10px;
+}
+#act em:empty {
+  display: none;
+}
+#tap {
+  position: absolute;
+  z-index: 7;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--sb) + 18px);
+  text-align: center;
+  font: 700 15px var(--gothic);
+  text-shadow:
+    0 0 4px var(--void),
+    0 0 8px var(--void);
+  pointer-events: none;
+}
+
+/* 守りの2つのボタン */
+#guard {
+  position: absolute;
+  z-index: 10;
+  right: calc(var(--sr) + 16px);
+  bottom: calc(var(--sb) + 68px);
+  display: grid;
+  gap: 10px;
+  width: 168px;
+}
+.left #guard {
+  right: auto;
+  left: calc(var(--sl) + 16px);
+}
+#guard button {
+  height: 78px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  background: var(--brace), linear-gradient(100deg, #1b3f5ce8, #10233ae0);
+}
+#guard b {
+  font: 700 23px/1.3 var(--mincho);
+  letter-spacing: 0.1em;
+}
+#guard button.on {
+  background: var(--ice);
+  color: var(--void);
+}
+#guard button.on small {
+  color: var(--deep);
+}
+#guard.heavy [data-g='parry'] {
+  opacity: 0.45;
+}
+#app:has(:is(#cmd, #guard):not(.hide)) :is(#combo, #chain) {
+  display: none;
+}
+@keyframes ready {
+  to {
+    box-shadow: 0 0 20px 5px #bfe6ffa0;
+  }
+}
+/* 判定の補正 */
+.nudge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nudge b {
+  min-width: 92px;
+  text-align: center;
+  font: 700 16px var(--gothic);
+}
+.nudge .btn {
+  width: 56px;
 }

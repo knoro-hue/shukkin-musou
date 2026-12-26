@@ -1,6 +1,5 @@
 import type { Grade } from './look';
 import type { StageDef } from './stages';
-import type { WeaponId } from './weapons';
 
 /** 戦いの場。どれも半径 ARENA_R の円で、街や18階とは切り離して描く */
 export type ArenaId = 'street' | 'office' | 'cafe' | 'top' | 'void';
@@ -24,7 +23,6 @@ export interface ArenaLook {
 export interface ArenaDef {
   stage: StageDef<'arena'>;
   look: ArenaLook;
-  /** 落ちている物。毎回この中から1つ */ arms: WeaponId[];
 }
 const stage = (arena: ArenaId, name: string, props: StageDef['props'] = [], vending: StageDef['vending'] = []) =>
     ({
@@ -81,7 +79,6 @@ export const ARENAS: Record<ArenaId, ArenaDef> = {
       drift: 1,
       grade: grade({}),
     },
-    arms: ['cone', 'chair'],
   },
   office: {
     stage: stage('office', '夜のオフィス', [
@@ -105,7 +102,6 @@ export const ARENAS: Record<ArenaId, ArenaDef> = {
       drift: -1,
       grade: grade({ bloom: 0.7 }),
     },
-    arms: ['keyboard', 'monitor', 'chair'],
   },
   cafe: {
     stage: stage('cafe', 'メイド喫茶の舞台', [
@@ -129,7 +125,6 @@ export const ARENAS: Record<ArenaId, ArenaDef> = {
       drift: 1,
       grade: grade({ sat: 1.08, vignette: 0.38 }),
     },
-    arms: ['chair'],
   },
   top: {
     stage: stage('top', '役員の間'),
@@ -148,7 +143,6 @@ export const ARENAS: Record<ArenaId, ArenaDef> = {
       drift: 1,
       grade: grade({ bloom: 0.85, high: [1.05, 0.99, 0.95], vignette: 0.5 }),
     },
-    arms: ['chair', 'monitor'],
   },
   void: {
     stage: stage('void', '切り札の舞台'),
@@ -167,6 +161,5 @@ export const ARENAS: Record<ArenaId, ArenaDef> = {
       drift: 1,
       grade: grade({ bloom: 0.95, vignette: 0.5 }),
     },
-    arms: [],
   },
 };

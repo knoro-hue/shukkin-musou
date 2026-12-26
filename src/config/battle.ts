@@ -73,7 +73,7 @@ export interface Rare {
   /** 必ず落とすカケラの追加と、魔晶石・★4の武器を落とす確率 */ shard: number;
   orb: number;
   arm: number;
-  /** この秒数で逃げる。0 は逃げない */ limit: number;
+  /** 主人公の番がこの回数を過ぎると逃げる。0 は逃げない */ limit: number;
   /** まとう光 */ color: number;
   line: string;
 }
@@ -88,7 +88,7 @@ export const RARES: Record<RareId, Rare> = {
     shard: 0,
     orb: 0.1,
     arm: 0,
-    limit: 25,
+    limit: 6,
     color: 0xffc22e,
     line: '逃げ足が速い。急いで倒せ！',
   },

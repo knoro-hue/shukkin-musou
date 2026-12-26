@@ -9,15 +9,15 @@ export const RANK_MAX = 30;
 export const STATS: Record<StatId, { name: string; note: string; base: number; grow: number; unit: '' | '%' | 'cm' }> =
   {
     atk: { name: '攻撃力', note: '全ての技の威力', base: 1, grow: 0.024, unit: '' },
-    speed: { name: '速さ', note: '技を振る速さ', base: 1, grow: 0.004, unit: '' },
-    reach: { name: '間合い', note: '届く距離の伸び', base: 0, grow: 0.008, unit: 'cm' },
+    speed: { name: '速さ', note: '番が早く回ってくる', base: 1, grow: 0.004, unit: '' },
+    reach: { name: '間合い', note: '届く距離とGoodの幅', base: 0, grow: 0.008, unit: 'cm' },
     crit: { name: '会心率', note: '会心の一撃が出る割合', base: 0.05, grow: 0.004, unit: '%' },
     burst: { name: '会心の威力', note: '会心の一撃の倍率', base: 1.5, grow: 0.012, unit: '%' },
-    stagger: { name: '崩し', note: '相手がよろける長さ', base: 1, grow: 0.01, unit: '' },
+    stagger: { name: '崩し', note: '相手の体勢を崩す力', base: 1, grow: 0.01, unit: '' },
     knock: { name: '吹き飛ばし', note: '相手が飛ぶ距離', base: 1, grow: 0.006, unit: '' },
     elem: { name: '属性の力', note: '炎や雷などの効き目', base: 1, grow: 0.016, unit: '' },
     gauge: { name: 'やる気', note: 'ゲージのたまりやすさ', base: 1, grow: 0.008, unit: '' },
-    skill: { name: '技の回転', note: '「技」が戻る速さ', base: 1, grow: 0.009, unit: '' },
+    skill: { name: '技の冴え', note: '「技」のやる気が減る', base: 1, grow: 0.009, unit: '' },
   };
 export const STAT_IDS = Object.keys(STATS) as StatId[];
 
@@ -73,23 +73,22 @@ export const NODE_IDS = Object.keys(NODES) as NodeId[];
 export type GiftId = 'flow' | 'opener' | 'thirst' | 'wave' | 'after' | 'execute' | 'aegis' | 'split';
 export const GIFT = {
   /** 連勤がこの数を超えると、速さと威力が上がる */ flow: { combo: 10, atk: 1.12, speed: 1.12 },
-  /** 回避してからこの秒数は、必ず会心 */ opener: 1.4,
   /** 会心で戻る体力と、たまるやる気 */ thirst: { hp: 1.5, gauge: 3 },
-  /** 強の締めで飛ぶ衝撃波。元の威力に対する割合 */ wave: 0.45,
+  /** 技の締めが、ほかの敵へ届く割合 */ wave: 0.35,
   /** 「技」の締めの爆発。割合と半径 */ after: { rate: 0.5, r: 3 },
   /** 体力がこの割合より低い相手への威力 */ execute: { at: 0.3, mul: 1.3 },
-  /** 技を出している間に受けるダメージ */ aegis: 0.7,
-  /** 弱の弾が1つ増えたときの、1発の威力 */ split: 0.7,
+  /** 防御中に受けるダメージに、さらに掛ける */ aegis: 0.7,
+  /** 増えた1発の威力 */ split: 0.7,
 };
 const NOTE: Record<GiftId, string> = {
-  flow: '10連勤を超えると、速さと威力が12%上がる',
-  opener: '回避した直後の一撃が、必ず会心になる',
+  flow: '10連勤を超えると、番の早さと威力が12%上がる',
+  opener: '見切り・受け流しの後の攻撃が、必ず会心になる',
   thirst: '会心のたびに、体力とやる気が戻る',
-  wave: '強の一撃から、衝撃波が飛ぶ',
+  wave: '「技」の締めが、ほかの敵にも35%の威力で届く',
   after: '「技」の締めに、周りを巻き込む爆発',
   execute: '体力が3割を切った相手に、威力3割増し',
-  aegis: '技を出している間、受けるダメージが3割減る',
-  split: '弱の弾が1つ増える',
+  aegis: '「防御」で受けるダメージが、さらに3割減る',
+  split: '「攻撃」の締めに、もう1発追加される',
 };
 const gift = (id: GiftId, name: string) => ({ id, name, note: NOTE[id] });
 /** 武器ごとの派生能力（gift1〜3） */

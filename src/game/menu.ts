@@ -7,7 +7,8 @@ import { dateOf, newLife, reviveLife, yen } from '../life/life';
 import type { Choice } from '../config/heroes';
 import { newStats, store } from '../save/save';
 import { opening } from '../story/script';
-import { clone, comboKeys, STATION_SHOT } from './common';
+import { chainOf, type MoveDef } from '../config/moves';
+import { clone, STATION_SHOT } from './common';
 import { BattleFlow } from './battle';
 
 /** 題名・主人公選び・再開・一時停止 */
@@ -50,7 +51,7 @@ export abstract class MenuFlow extends BattleFlow {
     p.reset(0, 6.5, p.maxHp, 0);
     p.dir = 0.35;
     p.draw();
-    this.demo = { t: 0.5, i: 0 };
+    this.demo = { t: 0 };
     this.world.salon(true, 0, this.ui.onCats ? 7.6 : 6.5);
     // 猫を選ぶ間は、足元の猫に寄る
     const cat = this.ui.onCats;
@@ -70,39 +71,12 @@ export abstract class MenuFlow extends BattleFlow {
   protected playDemo(real: number) {
     const d = this.demo!,
       p = this.player,
-      S = p.style,
-      seq: (string | null)[] = [
-        ...comboKeys(S, p.has),
-        null,
-        S.start.h,
-        S.moves[S.start.h].h ?? null,
-        null,
-        S.start.c,
-        null,
-      ];
-    let left = Math.min(real, 0.05);
-    this.world.time += left;
+      seq: (MoveDef | null)[] = [...chainOf(p.styleId, p.has), null, ...p.style.chase, null],
+      dt = Math.min(real, 0.05);
+    this.world.time += dt;
     p.dir = 0.35;
-    while (left > 0) {
-      const dt = Math.min(left, 1 / 60);
-      left -= dt;
-      d.t += dt;
-      p.preview(seq[d.i % seq.length], d.t, dt);
-      const m = seq[d.i % seq.length],
-        M = m ? S.moves[m] : null;
-      if (
-        d.t >
-        (M
-          ? (S.moves[m!].l === seq[(d.i + 1) % seq.length] || M.h === seq[(d.i + 1) % seq.length]
-              ? M.cancelAt
-              : M.total) +
-            ((M.hits ?? 1) - 1) * 0.02
-          : 0.7)
-      ) {
-        d.t = 0;
-        d.i++;
-      }
-    }
+    d.t += dt;
+    if (p.preview(seq, d.t, dt)) d.t = 0;
   }
 
   protected newRun(
@@ -193,9 +167,8 @@ export abstract class MenuFlow extends BattleFlow {
     if (this.paused || !this.inRun || this.mode === 'dead') return;
     this.paused = true;
     this.input.setEnabled(false);
-    this.player.setCharging(false, true);
     audio.suspend();
-    this.ui.pauseMenu(this.actions, store.data.settings, !!this.battle?.flee && this.mode === 'play');
+    this.ui.pauseMenu(this.actions, store.data.settings, !!this.battle, !!this.battle?.flee && this.mode === 'play');
   }
 
   protected resume() {

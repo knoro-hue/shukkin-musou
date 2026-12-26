@@ -95,33 +95,6 @@ export function louver(g: G, w: number, h: number, base: string, pitch: number, 
   }
   overlay(g, w, h, 'wall', 0.6, 512);
 }
-/** 縦筋の入った灰色の金属板 */
-export function metalPanel(g: G, w: number, h: number) {
-  const r = seeded(9),
-    gr = g.createLinearGradient(0, 0, 0, h);
-  gr.addColorStop(0, '#b4bcc8');
-  gr.addColorStop(1, '#9098a8');
-  g.fillStyle = gr;
-  g.fillRect(0, 0, w, h);
-  for (let x = 0; x < w; x += 5) {
-    g.fillStyle = 'rgba(0,0,0,.11)';
-    g.fillRect(x, 0, 2, h);
-    g.fillStyle = 'rgba(255,255,255,.07)';
-    g.fillRect(x + 2, 0, 1, h);
-  }
-  for (let i = 0; i <= 11; i++) {
-    const y = (i * h) / 11;
-    g.fillStyle = `rgba(255,255,255,${r() * 0.06})`;
-    g.fillRect(0, y, w, h / 11);
-    g.fillStyle = 'rgba(20,24,30,.55)';
-    g.fillRect(0, y, w, 2);
-  }
-  for (const x of [0.33, 0.67]) {
-    g.fillStyle = 'rgba(20,24,30,.4)';
-    g.fillRect(w * x, 0, 2, h);
-  }
-  overlay(g, w, h, 'wall', 0.8, 512);
-}
 /** 白い縦桟の青緑のガラス塔 */
 export function finTower(g: G, w: number, h: number, nx: number, ny: number, seed: number) {
   const r = seeded(seed),
@@ -152,33 +125,6 @@ export function finTower(g: G, w: number, h: number, nx: number, ny: number, see
     g.fillRect(i * cw - 1.5, 0, 3, h);
     g.fillStyle = 'rgba(20,40,50,.3)';
     g.fillRect(i * cw + 1.5, 0, 1.5, h);
-  }
-}
-/** 白い帯と青い連続窓の高層ビル。片側の角だけガラス */
-export function bandTower(g: G, w: number, h: number) {
-  const r = seeded(23),
-    n = 26,
-    ch = h / n;
-  g.fillStyle = '#dcdcd6';
-  g.fillRect(0, 0, w, h);
-  for (let j = 0; j < n; j++) {
-    const y = j * ch;
-    g.fillStyle = '#5f93b4';
-    g.fillRect(w * 0.24, y + ch * 0.62, w * 0.76, ch * 0.32);
-    for (let x = w * 0.24; x < w; x += w * 0.038) {
-      g.fillStyle = r() < 0.3 ? 'rgba(22,54,80,.5)' : 'rgba(200,226,236,.25)';
-      g.fillRect(x, y + ch * 0.62, w * 0.034, ch * 0.32);
-    }
-    g.fillStyle = 'rgba(0,0,0,.12)';
-    g.fillRect(w * 0.24, y + ch * 0.94, w * 0.76, 1.5);
-    for (let x = w * 0.24; x < w; x += w * 0.076) {
-      g.fillStyle = 'rgba(0,0,0,.09)';
-      g.fillRect(x, y, 1, ch * 0.6);
-    }
-    for (let i = 0; i < 6; i++) {
-      g.fillStyle = `hsl(${204 + r() * 10} ${40 + r() * 14}% ${28 + r() * 32}%)`;
-      g.fillRect((i * w * 0.24) / 6, y, (w * 0.24) / 6 - 1.5, ch - 2);
-    }
   }
 }
 /** 御影石の板張り */
@@ -256,48 +202,6 @@ export function creamWall(
       g.fillStyle = '#d8d6cc';
       g.fillRect(w / 2 - 2, y + 14 + j * ah * 0.31, 4, ah * 0.22);
     }
-}
-/** 各階に青い案内板が並ぶ、角の丸い雑居ビル */
-export function floorSigns(g: G, w: number, h: number) {
-  const T = [
-      '8F 基板・工具',
-      '7F ゲーム機修理',
-      '6F 自作PC',
-      '5F 中古パソコン',
-      '4F 映像機材',
-      '3F カメラ・時計',
-      '2F スマホ買取',
-    ],
-    top = h * 0.3;
-  g.fillStyle = '#dfe1df';
-  g.fillRect(0, 0, w, h);
-  g.fillStyle = '#1f6fc4';
-  g.fillRect(0, 0, w, top - 10);
-  g.fillStyle = '#fff';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  fitText(g, 'デンパ館', w / 2, top * 0.6, w * 0.8, top * 0.34);
-  g.beginPath();
-  g.arc(w / 2, top * 0.24, top * 0.14, 0, 7);
-  g.fill();
-  g.fillStyle = '#1f6fc4';
-  fitText(g, '電', w / 2, top * 0.25, 60, top * 0.17);
-  T.forEach((t, i) => {
-    const fh = (h - top) / 7,
-      y = top + i * fh,
-      gr = g.createLinearGradient(0, y, 0, y + fh * 0.45);
-    gr.addColorStop(0, '#8aa7b6');
-    gr.addColorStop(1, '#40545f');
-    g.fillStyle = gr;
-    g.fillRect(0, y, w, fh * 0.46);
-    g.fillStyle = '#2f8ad4';
-    g.fillRect(8, y + fh * 0.48, w * 0.62, fh * 0.4);
-    g.fillStyle = '#fff';
-    g.textAlign = 'left';
-    fitText(g, t, 18, y + fh * 0.69, w * 0.56, fh * 0.28);
-    g.fillStyle = 'rgba(0,0,0,.2)';
-    g.fillRect(0, y + fh - 3, w, 3);
-  });
 }
 
 /** 葉の絵を貼った小さな板をたくさん重ねる植え込み。光は玉の外向きに受けさせて丸く見せる */

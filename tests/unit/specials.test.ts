@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ELEMENTS } from '../../src/config/look';
 import { STYLES } from '../../src/config/moves';
 import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
+import { MOVES } from '../../src/render/motion';
 import { glyph } from '../../src/ui/glyphs';
 
 const all = Object.entries(SPECIALS).flatMap(([id, L]) => L.map((d) => [id, d] as const));
@@ -23,6 +24,10 @@ describe('必殺技', () => {
       }
       expect(d.time).toBeLessThanOrEqual(3.3);
     }
+  });
+  it('決めの一撃まで、知らない姿勢や逆戻りする姿勢がない', () => {
+    for (const [, d] of all)
+      for (const [, n] of d.pose) expect(MOVES.includes(n) || n.startsWith('swing:'), `${d.name} ${n}`).toBe(true);
   });
   it('強さの差は小さい', () => {
     for (const [, d] of all) {

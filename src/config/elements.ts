@@ -11,11 +11,11 @@ export interface ElementDef extends Element {
   note: string;
 }
 export const ELEMENT: Record<ElementId, ElementDef> = {
-  fire: { ...ELEMENTS.fists, mark: '炎', name: 'ファイア', note: '当てた相手が3秒燃え、体力が減り続ける' },
-  water: { ...ELEMENTS.umbrella, mark: '氷', name: 'ブリザード', note: '当てた相手の動きが3秒にぶる' },
+  fire: { ...ELEMENTS.fists, mark: '炎', name: 'ファイア', note: '当てた相手が燃え、2手番のあいだ体力が減る' },
+  water: { ...ELEMENTS.umbrella, mark: '氷', name: 'ブリザード', note: '当てた相手の番が、2手番のあいだ遅くなる' },
   bolt: { ...ELEMENTS.rulers, mark: '雷', name: 'サンダー', note: '近くのもう1人にも電気が走る' },
   wind: { ...ELEMENTS.harisen, mark: '風', name: 'エアロ', note: '遠くへ吹き飛ばし、やる気が3割多くたまる' },
-  earth: { ...ELEMENTS.hammer, mark: '地', name: 'ストーン', note: '威力が1割上がり、相手がよろけやすい' },
+  earth: { ...ELEMENTS.hammer, mark: '地', name: 'ストーン', note: '威力が1割上がり、相手の体勢を崩しやすい' },
   light: { ...ELEMENTS.cards, mark: '光', name: 'ホーリー', note: '当てるたびに体力が少し戻る' },
 };
 export const ELEMENT_IDS = Object.keys(ELEMENT) as ElementId[];
@@ -23,10 +23,7 @@ export const ELEMENT_IDS = Object.keys(ELEMENT) as ElementId[];
 /** 属性の強さ */
 export const INFUSE = {
   /** 弱点を突いたときの威力 */ weak: 1.35,
-  /** 燃える秒数と、当てた威力に対する合計の割合 */ burnSec: 3,
-  burn: 0.3,
-  /** にぶる秒数と、そのときの速さ */ chillSec: 3,
-  chill: 0.6,
+  /** 燃えて減る合計の、当てた威力に対する割合 */ burn: 0.3,
   /** 電気が走る距離と、当てた威力に対する割合 */ chainR: 4.5,
   chain: 0.35,
   knock: 1.6,
@@ -67,4 +64,3 @@ export const elementOf = (style: StyleId): ElementId => {
   const kind = ELEMENTS[style].kind;
   return kind === 'plasma' ? 'bolt' : kind;
 };
-export const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;

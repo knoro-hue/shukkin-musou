@@ -53,25 +53,6 @@ const WEAPON: Record<StyleId, string> = {
     at(CRYSTAL, 0, 0.38, -20, -10) +
     at(CRYSTAL, 0, 0.38, 20, 2) +
     line('M-15 11c-9 3 -13 7 -9 10 8 6 45 1 49 -7 1 -3 -3 -4 -9 -4', 2.6),
-  bulky:
-    '<path d="M-14 -25c0 -3 2 -4 5 -4h12c3 0 4 2 4 4l2 18c0 2 -1 3 -3 3h-15c-2 0 -4 -1 -4 -3zM-12 -1h24c4 0 5 7 1 7h-25c-4 0 -4 -7 0 -7z"/>' +
-    line('M0 7v10M-13 23l13 -7 13 7M0 17v7', 3.4) +
-    '<circle cx="-13" cy="25" r="3"/><circle cx="13" cy="25" r="3"/><circle cx="0" cy="26" r="3"/>',
-  bat: '<path d="M-3.500 -27h7l3 11h-13zM-7.400 -13h14.800l2.600 10h-20zM-10.800 0h21.600l3 12h-27.600z"/><rect x="-20" y="15" width="40" height="7" rx="2"/>',
-};
-/** 拾った物は、同じ振り方でも形が違う */
-const THING: Record<string, string> = {
-  monitor:
-    '<rect x="-24" y="-22" width="48" height="32" rx="3"/>' +
-    '<rect x="-19.500" y="-17.500" width="39" height="23" rx="1" fill="var(--cut)"/>' +
-    line('M-12 -3l6 -7M-3 -2l9 -10', 2.6, 0.8) +
-    '<path d="M-4 10h8l1.500 9h7a2 2 0 0 1 0 5h-25a2 2 0 0 1 0 -5h7z"/>',
-  keyboard:
-    '<rect x="-10.500" y="-27" width="21" height="54" rx="3"/>' +
-    cut(
-      'M-5.500 -21v0M0 -21v0M5.500 -21v0M-5.500 -14v0M0 -14v0M5.500 -14v0M-5.500 -7v0M0 -7v0M5.500 -7v0M-5.500 0v0M0 0v0M5.500 0v0M-5.500 7v0M0 7v0M5.500 7v0M-5.500 14v5M0 14v0M5.500 14v0M0 21v0M5.500 21v0',
-      3.6,
-    ),
 };
 /** 技のボタンの絵 */
 const SKILL: Record<StyleId, string> = {
@@ -105,8 +86,6 @@ const SKILL: Record<StyleId, string> = {
   psy:
     '<path d="M-6 -10 4 -13 12 -4 8 8 -5 9 -12 0z"/><path d="M-24 -18l8 -4 5 6 -5 6 -8 -1zM14 -25l8 1 2 8 -7 3 -6 -5zM-23 10l7 -3 6 6 -4 7 -8 -1zM15 11l8 -2 4 7 -6 6 -7 -4z"/>' +
     cut('M-5 -9l5 8 -5 9M0 -1l11 -3', 1.8),
-  bulky: line('M-27 18c6 -2 11 -6 14 -11M-20 26c7 -2 13 -6 17 -11', 3.4),
-  bat: line('M-27 16c6 -2 11 -6 14 -11M-20 25c7 -2 13 -6 17 -11', 3.4),
 };
 /** 魔晶石の絵。種類ごとの印 */
 export const ORB: Record<OrbId, string> = {
@@ -151,12 +130,13 @@ const DODGE =
   line('M-28 -14h12M-30 -4h9', 3, 0.7);
 const RANGED = new Set<StyleId>(['stapler', 'cards', 'psy']);
 
-export type PadIcon = 'light' | 'heavy' | 'skill' | 'dodge' | 'special';
-export function glyph(id: StyleId, k: PadIcon, thing = ''): string {
-  const w = THING[thing] ?? WEAPON[id];
+export type PadIcon = 'light' | 'heavy' | 'skill' | 'dodge' | 'guard' | 'special';
+export function glyph(id: StyleId, k: PadIcon): string {
+  const w = WEAPON[id];
   let s = '';
   if (k === 'dodge') s = DODGE;
-  else if (k === 'skill') s = (id === 'bulky' || id === 'bat' ? at(w, 28, 0.74, 7, -6) : '') + SKILL[id];
+  else if (k === 'guard') s = ORB.guard;
+  else if (k === 'skill') s = SKILL[id];
   else if (k === 'special')
     s =
       Array.from({ length: 12 }, (_, i) =>

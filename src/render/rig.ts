@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GeoBag, type PartOpt } from './geo';
 import { flatShadow, mirrorMaterial, outlineMaterial, toonMaterial } from './materials';
+/** 1秒に足が回る数の上限 */
+const CADENCE_MAX = 2.05;
 import { BONES, gait, mix, motion, MOVING, sample } from './motion';
 import { POSES, type Pose } from './poses';
 
@@ -16,8 +18,14 @@ const UP = new THREE.Vector3(0, 1, 0),
   LEGS = ['L', 'R'].map((s) => [`leg${s}1`, `leg${s}2`, `foot${s}`, `toe${s}`].map(B));
 export type BoneDefs = Record<string, { parent?: string; p: [number, number, number] }>;
 
-const WAS = BONES.map(() => new THREE.Quaternion()),
-  ARM = new Set(BONES.flatMap((b, i) => (/^(arm|hand)/.test(b) ? [i] : [])));
+const NEXT = sample(),
+  /** 切り替えのずれが消えるまでの速さの上限（rad/秒）。突飛な勢いは持ち越さない */ SPIN = 16;
+/** 向きの差を、軸×角度の3つの数にする */
+const log = (q: THREE.Quaternion, out: THREE.Vector3) => {
+  const s = q.w < 0 ? -1 : 1,
+    n = Math.hypot(q.x, q.y, q.z);
+  return n < 1e-6 ? out.set(0, 0, 0) : out.set(q.x, q.y, q.z).multiplyScalar((s * 2 * Math.atan2(n, q.w * s)) / n);
+};
 /** 関節ごとに形状を割り当て、最終的に1つの SkinnedMesh にする */
 export class RigBuilder {
   readonly bones: THREE.Bone[] = [];
@@ -225,11 +233,17 @@ export class CharModel {
   private leg = 1;
   private sole: number[] = [];
   private now = sample();
-  private from = sample();
+  /** 1つ前のコマ。いまの勢いを知るため */ private was = sample();
+  private wasDt = 0;
   private playing = '';
   private lastT = 0;
-  private fade = 1;
-  private fadeT = 1;
+  /** 動きを替えた瞬間の、新しい動きとのずれと、その勢い。時間とともに消える */
+  private gap = BONES.map(() => new THREE.Vector3());
+  private rush = BONES.map(() => new THREE.Vector3());
+  private slip = new THREE.Vector3();
+  private slipV = new THREE.Vector3();
+  private gapT = 9;
+  private ease = 14;
   private px = NaN;
   private pz = NaN;
   private speed = 0;
@@ -237,7 +251,10 @@ export class CharModel {
   private clock = Math.random() * 9;
   private twist = 0;
   private drop = 0;
-  /** 動きの切り替えは、その瞬間の姿勢から新しい動きへ短く重ねる。姿勢が飛ぶことも、遅れて溶けることもない */
+  /**
+   * 動きの切り替えは、いまの姿勢と勢いを保ったまま、新しい動きとのずれだけを減らしていく。
+   * 新しい動き自体は遅れずに進むので、当たる瞬間がずれず、つなぎ目で止まって見えることもない
+   */
   private play(dt: number) {
     const g = this.group.position,
       dx = g.x - this.px,
@@ -250,14 +267,12 @@ export class CharModel {
     const move = MOVING.has(this.poseName),
       again = !move && this.poseName === this.playing && this.poseT < this.lastT - 0.04 && this.poseT < 0.12,
       v = jumped || dt <= 0 ? 0 : d / dt / (this.leg * this.scale);
+    const step = this.poseT - this.lastT;
     this.lastT = this.poseT;
     this.speed += ((move ? v : 0) - this.speed) * (1 - Math.exp(-14 * dt));
-    if (this.poseName !== this.playing || again) {
-      mix(this.from, this.now, 1);
-      this.fade = Math.min(0.3, 2.4 / this.rate);
-      this.fadeT = this.rate > 90 ? this.fade : 0;
-      this.playing = this.poseName;
-    }
+    const fresh = this.poseName !== this.playing || again,
+      snap = this.rate > 90;
+    this.playing = this.poseName;
     let ground: string,
       turn = 0;
     if (move) {
@@ -271,24 +286,33 @@ export class CharModel {
         }
       }
       const go = gait(this.poseName, this.phase, this.speed, this.clock, TO);
-      if (!jumped) this.phase += (back * d) / (go * this.leg * this.scale);
+      // 足の回転は人の限界まで。それより速い踏み込みは、滑るように進む
+      if (!jumped) this.phase += back * Math.min(d / (go * this.leg * this.scale), CADENCE_MAX * dt);
       ground = this.speed > 2 ? 'air' : 'planted';
     } else ground = motion(this.poseName, this.poseT, TO);
     this.twist += (Math.max(-1.1, Math.min(1.1, turn)) * 0.85 - this.twist) * (1 - Math.exp(-9 * dt));
-    this.fadeT = Math.min(this.fade, this.fadeT + dt);
-    const u = this.fadeT / this.fade,
-      k = u * u * (3 - 2 * u);
-    for (let i = 0; i < BONES.length; i++) WAS[i].copy(this.now.q[i]);
-    mix(this.now, this.from, 1);
-    mix(this.now, TO, k);
-    // 1コマで動ける角度に上限を置く。逆向きの技へつないだときに、体がコマ落ちして見えるのを防ぐ
-    if (!jumped && dt > 0 && this.rate <= 90)
+    if (snap) this.gapT = 9;
+    else if (fresh) this.inherit(move, step, dt);
+    this.gapT += dt;
+    mix(this.was, this.now, 1);
+    this.wasDt = dt;
+    mix(this.now, TO, 1);
+    // ずれ x は、x'' + 2w x' + w² x = 0 に従って消える（行き過ぎずに最短で落ち着く）
+    const w = this.ease,
+      f = this.gapT * w < 9 ? Math.exp(-w * this.gapT) : 0;
+    if (f) {
       for (let i = 0; i < BONES.length; i++) {
-        const w = WAS[i],
-          lim = (ARM.has(i) ? 48 : 36) * dt,
-          g = w.angleTo(this.now.q[i]);
-        if (g > lim) this.now.q[i].slerpQuaternions(w, Q.copy(this.now.q[i]), lim / g);
+        const x = this.gap[i],
+          v = this.rush[i];
+        V.copy(v).addScaledVector(x, w).multiplyScalar(this.gapT).add(x).multiplyScalar(f);
+        const n = V.length();
+        if (n > 1e-5) this.now.q[i].premultiply(Q.setFromAxisAngle(V.multiplyScalar(1 / n), n));
       }
+      V.copy(this.slipV).addScaledVector(this.slip, w).multiplyScalar(this.gapT).add(this.slip).multiplyScalar(f);
+      this.now.root[0] += V.x;
+      this.now.root[1] += V.y;
+      this.now.root[2] += V.z;
+    }
     this.now.q.forEach((q, i) => {
       if (i) this.bones[i].quaternion.copy(q);
       else this.lean.copy(q);
@@ -308,8 +332,32 @@ export class CharModel {
     }
     this.drop +=
       (Math.max(-0.35, Math.min(0.35, want)) - this.drop) * (1 - Math.exp(-(want > this.drop ? 45 : 16) * dt));
-    if (this.fade === this.fadeT && this.rate > 90) this.drop = want;
+    if (snap) this.drop = want;
     this.at.y += this.drop;
+  }
+  /** 切り替わる瞬間に、いまの姿勢と勢いを引き継ぐ。TO には新しい動きの最初の姿勢が入っている */
+  private inherit(move: boolean, step: number, dt: number) {
+    this.ease = Math.max(9, Math.min(22, this.rate * 0.55));
+    this.gapT = 0;
+    const h = this.wasDt,
+      lim = (v: THREE.Vector3, m: number) => (v.length() > m ? v.setLength(m) : v);
+    // 新しい動きの勢いを引いておくと、つないだ直後の速さが、直前の速さと一致する
+    if (!move) motion(this.poseName, this.poseT + 1 / 60, NEXT);
+    const pace = step > 0 && dt > 0 && step < 0.1 ? step / dt : 1;
+    for (let i = 0; i < BONES.length; i++) {
+      const now = this.now.q[i];
+      log(Q.copy(TO.q[i]).invert().premultiply(now), this.gap[i]);
+      const v = this.rush[i];
+      if (h > 0) log(Q.copy(this.was.q[i]).invert().premultiply(now), v).multiplyScalar(1 / h);
+      else v.set(0, 0, 0);
+      if (!move) v.addScaledVector(log(Q.copy(TO.q[i]).invert().premultiply(NEXT.q[i]), V), -60 * pace);
+      lim(v, SPIN);
+    }
+    const n = this.now.root,
+      w = this.was.root;
+    this.slip.set(n[0] - TO.root[0], n[1] - TO.root[1], n[2] - TO.root[2]);
+    if (h > 0) lim(this.slipV.set(n[0] - w[0], n[1] - w[1], n[2] - w[2]).multiplyScalar(1 / h), 5);
+    else this.slipV.set(0, 0, 0);
   }
   /** 両足のかかととつま先のうち、最も低い点の高さ */
   private lowest() {

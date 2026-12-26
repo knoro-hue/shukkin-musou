@@ -4,7 +4,7 @@ import type { Element } from '../config/look';
 import { lastHit, type Beat, type SpecialDef } from '../config/specials';
 import { clamp, dirTo, lerp, rand } from '../core/math';
 import type { World } from '../combat/world';
-import type { Foe } from '../enemy/foe';
+import type { Foe } from '../battle/foe';
 import { outlineMaterial, toonMaterial } from '../render/materials';
 import { boulderBag, crystalBag, weaponGeometry } from '../render/arsenal';
 import type { Player } from './player';
@@ -86,10 +86,9 @@ export class Special {
             sx: last ? this.sx : p.x,
             sz: last ? this.sz : p.z,
             knock: last ? 13 : 0.4,
-            stagger: last ? 1.2 : 0.7,
+            crush: last ? 7 : 0.3,
             down: last,
             heavy: last,
-            breaks: true,
           }),
         ) !== 'hit'
       )

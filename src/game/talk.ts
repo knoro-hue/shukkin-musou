@@ -24,8 +24,6 @@ export abstract class TalkFlow extends Flow {
     this.setMode('talk');
     this.input.setEnabled(false);
     p.stick = { x: 0, y: 0, mag: 0 };
-    p.setCharging(false, true);
-    p.buffer.clear();
     this.ui.hud(false);
     this.ui.toast('', 0.01);
     audio.sfx('ui');

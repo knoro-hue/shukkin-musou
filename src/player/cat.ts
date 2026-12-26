@@ -2,7 +2,8 @@ import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
 import { CAT, CATS, PAWS, type CatId } from '../config/cats';
 import { clamp, dirTo, lerp, rand, turnTo } from '../core/math';
-import type { Foe } from '../enemy/foe';
+import type { Foe } from '../battle/foe';
+import { HOME } from '../config/turns';
 import { hasPerk, pawPower, pawWait, type CatState } from '../life/cats';
 import { STRIDE, CatModel } from '../render/cat';
 
@@ -21,7 +22,7 @@ export class Cat {
   private y = 0;
   dir = 0;
   private t = Math.random() * 9;
-  private wait = 3;
+  /** 次に手を貸すまでの、残りの手番 */ private wait = 1;
   private stray = 0;
   private job: { f: Foe; t: number; x: number; z: number; done: boolean; again: boolean } | null = null;
   private pose = 0;
@@ -53,7 +54,7 @@ export class Cat {
     this.y = this.stray = 0;
     this.job = null;
     this.stage = null;
-    this.wait = 3;
+    this.wait = 1;
     this.sync(0);
   }
   come() {
@@ -96,11 +97,7 @@ export class Cat {
     this.t += dt;
     if (this.stage) this.perform(dt);
     else if (this.job) this.help(dt);
-    else {
-      this.wait -= dt;
-      if (fighting && this.wait <= 0 && !this.w.player.isDown && !this.w.player.special) this.offer();
-      if (!this.job) this.follow(dt, fighting);
-    }
+    else this.follow(dt, fighting);
     this.sync(dt);
   }
   /** 会話や仕事の間は、近くで座って待つ */
@@ -117,10 +114,10 @@ export class Cat {
   private follow(dt: number, fighting: boolean) {
     const p = this.w.player,
       st = this.w.stage,
-      a = p.dir + (fighting ? 1.3 : 0.75),
-      far = fighting ? 1.9 : 1.45,
-      tx = p.x + Math.sin(a) * far,
-      tz = p.z + Math.cos(a) * far,
+      a = p.dir + 0.75,
+      // 戦いの間は、主人公の立ち位置のそばで待つ
+      tx = fighting ? HOME.x - 1.7 : p.x + Math.sin(a) * 1.45,
+      tz = fighting ? HOME.z + 0.7 : p.z + Math.cos(a) * 1.45,
       d = Math.hypot(tx - this.x, tz - this.z),
       m = this.model!;
     this.y = Math.max(0, this.y - 6 * dt);
@@ -154,25 +151,22 @@ export class Cat {
   }
 
   // --- 手を貸す ---
-  private offer() {
-    const w = this.w,
-      p = w.player,
+  /** 手を貸している最中 */
+  get busy() {
+    return !!this.job;
+  }
+  /** 主人公の手番の終わりに呼ぶ。手を貸すなら true */
+  offer(f: Foe): boolean {
+    const p = this.w.player,
       paw = this.s.paw,
       own = paw === 'heal' || paw === 'cheer';
-    if (paw === 'heal' && p.hp > p.maxHp * 0.85) return;
-    let best: Foe | null = null,
-      bd = 9;
-    for (const f of w.living) {
-      const d = Math.hypot(f.x - p.x, f.z - p.z);
-      if (f.solid && d < bd) {
-        bd = d;
-        best = f;
-      }
-    }
-    if (!best) return;
-    this.job = { f: best, t: 0, x: this.x, z: this.z, done: false, again: hasPerk(this.s, 'twice') };
+    if (p.cheerN) p.cheerN--;
+    if (!this.model || this.w.practice || --this.wait > 0) return false;
+    if (paw === 'heal' && p.hp > p.maxHp * 0.85) return false;
+    this.job = { f, t: 0, x: this.x, z: this.z, done: false, again: hasPerk(this.s, 'twice') };
     this.wait = pawWait(this.s);
     if (!own) this.meow();
+    return true;
   }
   private help(dt: number) {
     const j = this.job!,
@@ -231,10 +225,9 @@ export class Cat {
         sx: this.x,
         sz: this.z,
         knock: big ? 9 : 1.5,
-        stagger: big ? 0.9 : 0.35,
+        crush: big ? 3 : 0.6,
         down: big,
         heavy: big,
-        noGauge: true,
       }) !== 'hit'
     )
       return;
@@ -274,13 +267,11 @@ export class Cat {
       }
       case 'lure':
         f.chill();
-        if (!f.isBoss)
-          f.takeHit({ dmg: 1, sx: this.x, sz: this.z, knock: 0.5, stagger: Math.min(2.2, v * 0.25), noGauge: true });
         w.events.popup('じゃま！', f.x, 1.4, f.z, 'item');
         break;
       case 'cheer':
-        p.cheerT = v;
-        w.events.popup(`威力アップ ${Math.round(v)}秒`, p.x, 2.4, p.z, 'item');
+        p.cheerN = Math.round(v);
+        w.events.popup(`威力アップ ${Math.round(v)}手番`, p.x, 2.4, p.z, 'item');
         w.fx.ring(p.x, p.z, 1.8, PAWS.cheer.color, 0.5);
         audio.sfx('clear');
         break;

@@ -63,12 +63,11 @@ export class Held {
       this.parts[0].rotation.y = this.turn;
       return;
     }
-    const flat = this.id === 'keyboard',
-      gun = this.id === 'stapler',
-      tilt = gun ? Math.PI + 0.23 : flat ? 0 : lerp(Math.PI / 2 + 0.12, Math.PI - 0.06, grip);
+    const gun = this.id === 'stapler',
+      tilt = gun ? Math.PI + 0.23 : lerp(Math.PI / 2 + 0.12, Math.PI - 0.06, grip);
     for (const m of this.parts) {
-      m.position.set(0.01, flat ? -0.4 : -0.075, gun ? 0.03 : 0.02);
-      m.rotation.set(tilt, 0, flat ? Math.PI / 2 : 0);
+      m.position.set(0.01, -0.075, gun ? 0.03 : 0.02);
+      m.rotation.set(tilt, 0, 0);
     }
     if (this.ward) {
       this.ward.visible = guard;

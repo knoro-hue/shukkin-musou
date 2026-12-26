@@ -14,14 +14,14 @@ import {
   type StatId,
 } from '../config/arms';
 import { ARTES } from '../config/artes';
-import { STYLES } from '../config/moves';
+import { describe, STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { armOf, armState } from '../life/arms';
 import { yen, type Life } from '../life/life';
 import { KIND_NAME, ORB_IDS, ORBS, SOCKET, type OrbId } from '../config/orbs';
 import { orbLv, orbName, orbNext, setOrbs, socketsOf, wornOn, type Orb } from '../life/orbs';
 import { glyph, orbGlyph } from './glyphs';
-import { BattleUi } from './battleui';
+import { CommandUi } from './command';
 
 /** 武器を育てる操作。できたら空文字、できなければ理由が返る */
 export interface ForgeActions {
@@ -44,8 +44,8 @@ const show = (id: StatId, v: number) => {
 };
 
 /** 武器を鍛える画面：能力・派生・種類の3枚 */
-export abstract class ForgeUi extends BattleUi {
-  private page: Tab = 'stat';
+export abstract class ForgeUi extends CommandUi {
+  private sheetTab: Tab = 'stat';
 
   /** 値段。足りないものは赤くする */
   protected price(l: Life, p: Price) {
@@ -77,7 +77,7 @@ export abstract class ForgeUi extends BattleUi {
       };
     for (const t of ['stat', 'node', 'kind', 'orb'] as const)
       acts[`tab-${t}`] = () => {
-        this.page = t;
+        this.sheetTab = t;
         this.scroll = 0;
         this.forge(l, a, back);
       };
@@ -114,11 +114,11 @@ export abstract class ForgeUi extends BattleUi {
             })
             .join('')}</div>`,
         orb: () => this.sockets(l, g, a, act, acts, again),
-      }[this.page]();
+      }[this.sheetTab]();
     const tab = (id: Tab, t: string) =>
-      `<button class="btn tab${this.page === id ? ' on' : ''}" data-a="tab-${id}">${t}</button>`;
+      `<button class="btn tab${this.sheetTab === id ? ' on' : ''}" data-a="tab-${id}">${t}</button>`;
     this.open(
-      `<div class="arm-head">${glyph(w.style, 'light')}<div><b>${KINDS[g][s.kind].name}</b><u><s style="width:${(s.rank / RANK_MAX) * 100}%"></s></u></div><em>ランク<strong>${s.rank}</strong>/${RANK_MAX}</em></div>${body}<div class="to-side purse"><b>${yen(l.money)}</b><div>${SHARD_IDS.map((id) => `<span><i class="shard">${MARK[id]}</i>${l.shards[id] ?? 0}</span>`).join('')}</div></div><div class="to-side tabs">${tab('stat', '能力')}${tab('node', '派生')}${tab('kind', '種類')}${tab('orb', '魔晶')}</div><button class="btn main" data-a="${this.page === 'orb' ? 'shop' : 'rank'}">${this.page === 'orb' ? '魔晶石の店' : top ? '最高ランク' : `ランクを上げる<small>${this.price(l, rankPrice(s.rank))}</small>`}</button><button class="btn" data-a="where">カケラの集め方</button><button class="btn" data-a="back">もどる</button>`,
+      `<div class="arm-head">${glyph(w.style, 'light')}<div><b>${KINDS[g][s.kind].name}</b><u><s style="width:${(s.rank / RANK_MAX) * 100}%"></s></u></div><em>ランク<strong>${s.rank}</strong>/${RANK_MAX}</em></div>${body}<div class="to-side purse"><b>${yen(l.money)}</b><div>${SHARD_IDS.map((id) => `<span><i class="shard">${MARK[id]}</i>${l.shards[id] ?? 0}</span>`).join('')}</div></div><div class="to-side tabs">${tab('stat', '能力')}${tab('node', '派生')}${tab('kind', '種類')}${tab('orb', '魔晶')}</div><button class="btn main" data-a="${this.sheetTab === 'orb' ? 'shop' : 'rank'}">${this.sheetTab === 'orb' ? '魔晶石の店' : top ? '最高ランク' : `ランクを上げる<small>${this.price(l, rankPrice(s.rank))}</small>`}</button><button class="btn" data-a="where">カケラの集め方</button><button class="btn" data-a="back">もどる</button>`,
       'dark forge',
       {
         ...acts,
@@ -192,12 +192,12 @@ export abstract class ForgeUi extends BattleUi {
         all: `周りの敵にも、${p(v)}の威力で届く`,
         twin: `続けて${p(v)}の威力で放つ`,
         drain: `与えた分の${p(v)}を回復`,
-        swift: `待ち時間が${p(1 - v)}短くなる`,
+        swift: `待つ手番が${p(1 - v)}減る`,
         power: `攻撃力+${p(v)}`,
         keen: `会心率+${p(v)}`,
         life: `最大体力+${v}`,
         zeal: `やる気のたまり+${p(v)}`,
-        haste: `技と魔法の戻り+${p(v)}`,
+        haste: `技の消費と魔法の待ち−${p(v)}`,
         guard: `受けるダメージ−${p(v)}`,
       } as Partial<Record<OrbId, string>>
     )[o.id]!;
@@ -227,11 +227,12 @@ export abstract class ForgeUi extends BattleUi {
   }
   /** 派生の名前と説明 */
   private node(g: GearId, id: NodeId): [string, string] {
-    const M = STYLES[WEAPONS[g].style].moves;
+    const S = STYLES[WEAPONS[g].style],
+      of = (n: NodeId) => [...S.chain, ...S.techs].find((m) => m.need === n)!;
     if (id === 'arte') return [ARTES[g].name, 'やる気が2本分たまると、必殺が奥義になる'];
-    if (id === 'combo1') return [M.x1.name, 'コンボ追加 一：弱の連続技が1段増える'];
-    if (id === 'combo2') return [M.y1.name, 'コンボ追加 二：強の連続技が1段増える'];
-    if (id === 'combo3') return [M.x2.name, 'コンボ追加 三：弱の連続技がさらに1段増える'];
+    if (id === 'combo1') return [of(id).name, 'コンボ追加 一：「攻撃」が1撃増える'];
+    if (id === 'combo2') return [of(id).name, `コンボ追加 二：新しい技。${describe(of(id))}`];
+    if (id === 'combo3') return [of(id).name, 'コンボ追加 三：「攻撃」がさらに1撃増える'];
     const q = GIFTS[g][Number(id.at(-1)) - 1];
     return [q.name, q.note];
   }

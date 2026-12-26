@@ -8,38 +8,30 @@ const [out, ...only] = process.argv.slice(2),
   KEEP = +(process.env.KEEP ?? 4),
   W = +(process.env.W ?? 844),
   H = +(process.env.H ?? 390);
-// keys は [押し始め秒, 離す秒, キー]。j=弱 k=強 i=技 l=回避 u=必殺
+// keys は [押し始め秒, 離す秒, キー]。plan は自分の番が来るたびに選ぶ命令で、輪はすべて重なる瞬間に押す
 const foe = () => {
-  const g = window.__game,
-    a = g.story.actors.find((x) => x.def.foe === 'jerk'),
-    far = g.player.style.range > 6 || ['matoba', 'fumizuki'].includes(g.life.hero) ? 4.2 : 1.5;
-  window.duel(a, false);
-  g.player.x = -far * 0.4;
-  g.player.z = far;
-  g.world.cam.snap(0.4);
-  for (const f of g.world.living) {
-    f.maxHp *= 3;
-    f.hp = f.maxHp;
-  }
+  const g = window.__game;
+  window.duel(
+    g.story.actors.find((x) => x.def.foe === 'jerk'),
+    false,
+  );
+  g.player.gauge = 60;
+  g.world.cat.offer = () => false;
+  g.player.maxHp = g.player.hp = 1e5;
+  for (const f of g.world.living) f.maxHp = f.hp = 1e5;
+  window.AUTO = { hit: 0, guard: 0, by: (heavy) => (heavy ? 'dodge' : 'parry') };
+  window.until('command');
+  window.run(0.5);
 };
-/** 押す順を文字で書く。KEEP 秒おきに押す。大文字は長押し */
-const press = (text, gap, t = 0.5) =>
-  [...text].flatMap((c) => {
-    if (c === ' ') {
-      t += 0.55;
-      return [];
-    }
-    const hold = c !== c.toLowerCase(),
-      q = [[t, t + (hold ? 0.8 : 0.05), c.toLowerCase()]];
-    t += hold ? 1.5 : gap;
-    return q;
-  });
-const duel = (hero, gear, text, gap, sec) => ({
+const duel = (hero, gear, plan, sec) => ({
   run: runAt(0, [-6, -40, 0], { hero, gear, owned: ['fists', gear] }),
   sec,
   prep: foe,
-  keys: press(text, gap),
+  keys: [],
+  plan,
 });
+const HIT = { kind: 'attack' },
+  tech = (n) => ({ kind: 'tech', n });
 const CUTS = {
   walk: {
     run: runAt(0, [-6, -8, 0]),
@@ -50,27 +42,19 @@ const CUTS = {
       [2.0, 2.8, 'a'],
     ],
   },
-  umbrella: duel('taira', 'umbrella', 'jjk k jjjk', 0.3, 5),
-  rulers: duel('hayase', 'rulers', 'jjjjj jjkk', 0.24, 5),
-  hammer: duel('iwakura', 'hammer', 'jjj jkkk', 0.5, 6),
-  stapler: duel('matoba', 'stapler', 'jjj jkk i', 0.32, 5),
-  cards: duel('fumizuki', 'cards', 'jjj jkkk i', 0.33, 5.5),
-  legs: duel('taira', 'legs', 'jjk k jjjk i', 0.3, 5),
-  psy: duel('fumizuki', 'psy', 'jjj kk i jjk', 0.34, 5.5),
-  // 輪が重なる瞬間に自動で押し、追撃をつなぐ
-  chase: { ...duel('hayase', 'rulers', 'j', 0.3, 5.2), chase: true },
-  boss: {
-    run: runAt(2, [0, -12, 0], { phase: 'desk' }, { gauge: 100 }),
-    sec: 6,
-    prep: () => {
-      const g = window.__game;
-      window.duel(g.story.actor('C'));
-    },
-    wait: 3.9,
-    keys: [[0.2, 1.0, 'w'], ...press('jjjk', 0.3, 1.1), [2.6, 2.65, 'l'], [3.4, 3.44, 'u'], [5.2, 5.24, 'j']],
-  },
+  umbrella: duel('taira', 'umbrella', [HIT, HIT], 6),
+  rulers: duel('hayase', 'rulers', [HIT, HIT], 6),
+  hammer: duel('iwakura', 'hammer', [HIT, HIT], 6),
+  stapler: duel('matoba', 'stapler', [HIT, tech(1)], 6),
+  cards: duel('fumizuki', 'cards', [HIT, tech(1)], 6),
+  legs: duel('taira', 'legs', [HIT, HIT], 6),
+  psy: duel('fumizuki', 'psy', [tech(2), HIT], 6),
+  // 相手の番：受け流して切り返す
+  parry: { ...duel('hayase', 'rulers', [{ kind: 'guard' }], 6), wait: 0 },
+  // 必殺技
+  special: { ...duel('hayase', 'rulers', [{ kind: 'special' }], 7), gauge: 100 },
 };
-const s = await serve(4900 + Math.floor(Math.random() * 90)),
+const s = await serve(),
   seen = [];
 for (const [name, c] of Object.entries(CUTS)) {
   if (only.length && !only.includes(name)) continue;
@@ -116,12 +100,22 @@ for (const [name, c] of Object.entries(CUTS)) {
               window.dispatchEvent(new KeyboardEvent(type, { key: k, code: 'Key' + k.toUpperCase(), bubbles: true })),
             [type, k],
           );
-    if (c.chase)
-      await d.page.evaluate(() => {
-        const p = window.__game.player;
-        if (p.just && p.just.left <= 0.02) p.act({ type: 'light' });
-        else if (p.state === 'free' && !p.just) p.act({ type: 'light' });
-      });
+    if (c.plan)
+      await d.page.evaluate(
+        ([plan, gauge]) => {
+          const F = window.__game.world.fight;
+          window.autoPress();
+          if (F?.phase !== 'command') return (window.READY = 0);
+          // 命令の画面を少し見せてから選ぶ
+          window.READY = (window.READY ?? 0) + 1;
+          if (window.READY < 24) return;
+          window.TURN = (window.TURN ?? -1) + 1;
+          if (gauge) F.p.gauge = gauge;
+          const m = plan[window.TURN % plan.length];
+          F.choose(m.kind === 'tech' ? { kind: 'tech', m: F.techs[m.n] } : m);
+        },
+        [c.plan, c.gauge ?? 0],
+      );
     // 主人公の全関節が、1コマで何度動いたかも測る
     const jump = await d.page.evaluate((ms) => {
       const b = window.__game.player.model.bones,

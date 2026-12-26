@@ -102,7 +102,7 @@ export const OUTFITS: Record<OutfitId, OutfitDef> = {
     power: 1,
     taken: 1,
     skill: 'クールビズ',
-    note: '武器の「技」を、3割早くまた使える',
+    note: '「技」で使うやる気が3割減る',
     value: 0.7,
   },
   hoodie: {

@@ -1,5 +1,3 @@
-import type { NodeId } from '../config/arms';
-import type { Style } from '../config/moves';
 import type { Theme } from '../config/stages';
 
 export type Mode =
@@ -43,14 +41,4 @@ export interface GoalInfo {
 
 /** 分を時刻の文字にする */
 export const hm = (m: number) => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
-/** 弱だけを押し続けたときの技の並び */
-export const comboKeys = (s: Style, has: (n: NodeId) => boolean) => {
-  const out: string[] = [];
-  for (let k: string | undefined = s.start.l; k && !out.includes(k); k = s.moves[k].l) {
-    const { need } = s.moves[k];
-    if (need && !has(need)) break;
-    out.push(k);
-  }
-  return out;
-};
 export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;

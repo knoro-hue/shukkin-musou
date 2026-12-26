@@ -12,17 +12,17 @@ export type PawId = 'claw' | 'punch' | 'heal' | 'steal' | 'lure' | 'cheer';
 export interface PawDef {
   name: string;
   note: string;
-  /** 次に手を貸すまでの秒数 */ wait: number;
+  /** 次に手を貸すまでの、手番の数 */ wait: number;
   /** 効き目：威力、回復量、やる気、秒数など */ value: number;
   color: number;
 }
 export const PAWS: Record<PawId, PawDef> = {
-  claw: { name: 'ひっかく手', note: '跳びかかって、素早く3回ひっかく', wait: 6, value: 9, color: 0xe8502c },
-  punch: { name: 'ねこパンチ', note: '重い一発で、相手を吹き飛ばす', wait: 9, value: 30, color: 0xf0a020 },
-  heal: { name: '癒やしの手', note: '肉球で、体力を戻してくれる', wait: 13, value: 12, color: 0x58c070 },
-  steal: { name: 'くすねる手', note: '小銭とやる気を、相手から持ってくる', wait: 9, value: 14, color: 0x8060d0 },
-  lure: { name: 'じゃまする手', note: '足にまとわりつき、相手の動きを鈍らせる', wait: 10, value: 6, color: 0x3c98e0 },
-  cheer: { name: '応援の手', note: 'しばらくの間、威力を2割上げる', wait: 15, value: 6, color: 0xe86098 },
+  claw: { name: 'ひっかく手', note: '跳びかかって、素早く3回ひっかく', wait: 2, value: 9, color: 0xe8502c },
+  punch: { name: 'ねこパンチ', note: '重い一発で、相手を吹き飛ばす', wait: 3, value: 30, color: 0xf0a020 },
+  heal: { name: '癒やしの手', note: '肉球で、体力を戻してくれる', wait: 4, value: 12, color: 0x58c070 },
+  steal: { name: 'くすねる手', note: '小銭とやる気を、相手から持ってくる', wait: 3, value: 14, color: 0x8060d0 },
+  lure: { name: 'じゃまする手', note: '足にまとわりつき、相手の番を遅らせる', wait: 3, value: 6, color: 0x3c98e0 },
+  cheer: { name: '応援の手', note: '3手番の間、威力を2割上げる', wait: 5, value: 3, color: 0xe86098 },
 };
 export const PAW_IDS = Object.keys(PAWS) as PawId[];
 

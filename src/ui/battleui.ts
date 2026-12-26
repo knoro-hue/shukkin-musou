@@ -27,7 +27,6 @@ const RINGS = [0, 0.16, 0.42, 0.85, 1.5],
 export abstract class BattleUi extends SheetUi {
   onPunch = () => {};
   private bars5: HTMLElement[] = [];
-  private ringEl: HTMLElement;
   private pane: HTMLCanvasElement;
   private shards: Shard[] = [];
   private run = 0;
@@ -41,11 +40,14 @@ export abstract class BattleUi extends SheetUi {
       return e;
     };
     for (let i = 0; i < MAX_FOES; i++)
-      this.bars5.push(add('<div class="foe hide"><b></b><div class="bar"><i class="main"></i></div></div>'));
+      this.bars5.push(
+        add(
+          '<div class="foe hide"><b></b><div class="bar"><i class="main"></i></div><div class="bar poise"><i class="main"></i></div></div>',
+        ),
+      );
     add('<div id="versus" class="hide"><div class="band"></div><em></em><b></b><span class="lv"></span><p></p></div>');
-    this.ringEl = add('<div id="just" class="hide"><u></u><i></i></div>');
     const b = add('<button id="punch" class="act hide" aria-label="殴る"><i class="ic"></i><b>殴る</b></button>');
-    b.querySelector('.ic')!.innerHTML = glyph('fists', 'light', '');
+    b.querySelector('.ic')!.innerHTML = glyph('fists', 'light');
     b.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       e.preventDefault();
@@ -58,12 +60,10 @@ export abstract class BattleUi extends SheetUi {
   }
 
   // --- 場所による違い ---
-  /** 戦いの場にいるときだけ、技のボタンを出す */
+  /** 戦いの場にいるかで、表示の置き方を変える */
   arena(on: boolean) {
     this.set('arena', on, () => {
       this.root.classList.toggle('field', !on);
-      this.fighting = on;
-      this.pads5();
     });
   }
   hud(on: boolean) {
@@ -71,7 +71,6 @@ export abstract class BattleUi extends SheetUi {
     if (on) return;
     this.button('punch', false);
     this.foes([]);
-    this.just(null);
   }
   punch(on: boolean) {
     this.button('punch', on && this.hudOn);
@@ -232,7 +231,7 @@ export abstract class BattleUi extends SheetUi {
       );
   }
   /** 敵の頭の上の、レベルと名前と体力 */
-  foes(list: { x: number; y: number; behind: boolean; name: string; hp: number }[]) {
+  foes(list: { x: number; y: number; behind: boolean; name: string; hp: number; guard: number; on: boolean }[]) {
     const W = this.root.clientWidth,
       H = this.root.clientHeight;
     // 重なる名札は、上へずらして読めるようにする
@@ -253,17 +252,11 @@ export abstract class BattleUi extends SheetUi {
       this.set(`foeH${i}`, Math.round(p.hp * 100), () => {
         e.querySelector<HTMLElement>('i')!.style.transform = `scaleX(${p.hp})`;
       });
+      this.set(`foeG${i}`, Math.round(p.guard * 50), () => {
+        e.querySelector<HTMLElement>('.poise i')!.style.transform = `scaleX(${p.guard})`;
+      });
+      this.set(`foeO${i}`, p.on, () => e.classList.toggle('on', p.on));
     });
-  }
-
-  /** 追撃の輪。k は 1 から 0 へ縮み、0 で重なる */
-  just(p: { x: number; y: number; k: number; on: boolean; n: number } | null) {
-    const e = this.ringEl;
-    this.set('just', !!p, () => e.classList.toggle('hide', !p));
-    if (!p) return;
-    e.style.transform = `translate(${p.x * this.root.clientWidth}px, ${p.y * this.root.clientHeight}px)`;
-    this.set('justOn', p.on, () => e.classList.toggle('on', p.on));
-    e.querySelector<HTMLElement>('i')!.style.transform = `scale(${1 + p.k * 1.5})`;
   }
 
   // --- 戦績 ---

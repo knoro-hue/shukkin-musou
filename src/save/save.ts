@@ -27,7 +27,7 @@ export interface Settings {
   shake: boolean;
   vibrate: boolean;
   leftHand: boolean;
-  /** 遠距離の武器で、狙いを付け続ける */ aim: boolean;
+  /** タイミング判定の補正（ミリ秒）。押すのが遅れがちなら増やす */ shift: number;
   quality: Quality;
 }
 interface SaveData {
@@ -44,7 +44,7 @@ export const newStats = (): RunStats => ({ kills: 0, maxCombo: 0, damageCost: 0,
 const defaults = (): SaveData => ({
   version: 1,
   run: null,
-  settings: { volume: 0.7, shake: true, vibrate: true, leftHand: false, aim: true, quality: 'auto' },
+  settings: { volume: 0.7, shake: true, vibrate: true, leftHand: false, shift: 0, quality: 'auto' },
   tutorialDone: false,
   roster: {},
 });

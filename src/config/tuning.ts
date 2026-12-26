@@ -12,25 +12,10 @@ export const STICK = {
   area: 0.45,
 };
 
-/** 遠距離武器の照準サポート */
-export const AIM = {
-  /** 射程の何倍まで狙いを保つか */ keep: 1.25,
-  /** 選ぶとき、カメラの正面をどれだけ優先するか（m/rad） */ front: 2.5,
-  /** この距離まで寄られたら、自動で狙いを移す */ near: 2.4,
-  /** 先読みに使う速さの上限 */ leadMax: 5,
-  /** 誘導のない弾が曲がる速さ（rad/秒）と、群れで追う弾の境目 */ bend: 1.4,
-  swarm: 7,
-  /** カメラが付いて行き始める角度、速さ、手で見回した後に休む秒数 */ off: 0.7,
-  turn: 1.6,
-  rest: 1.5,
-  /** 触れた所からこの距離（px）までの敵を選ぶ */ touch: 90,
-};
 export const INPUT = {
   /** 短く触れたと見なす時間と動き */ tapMs: 220,
   tapPx: 12,
-  /** 先行入力の受付時間 */
-  bufferMs: 220,
-  /** 必殺・つかむボタンが現れてから有効になるまで（連打の誤爆防止） */
+  /** 話す・殴るボタンが現れてから有効になるまで（連打の誤爆防止） */
   buttonGuardMs: 260,
 };
 
@@ -40,27 +25,6 @@ export const PLAYER = {
   speed: 6.8,
   accel: 60,
   radius: 0.42,
-  targetRange: 5,
-  /** 何も書いていない技の踏み込み */
-  lungeMax: 2.6,
-  dodgeTime: 0.34,
-  dodgeDist: 3.6,
-  dodgeInvuln: 0.32,
-  dodgeCooldown: 0.05,
-  /** 攻撃が当たるこの秒数前までの回避を「見切り」とする */
-  perfectWindow: 0.34,
-  perfectSlowScale: 0.28,
-  perfectSlowMs: 900,
-  perfectBuffTime: 3,
-  perfectBuffMul: 1.8,
-  hurtInvuln: 0.75,
-  /** 強ボタンをこれより短く離すと、溜めずに打つ */
-  tapSec: 0.2,
-  /** 溜め最大までの秒数（溜め始めから） */
-  chargeFull: 0.75,
-  /** 技が終わったあとも、つながりが残る時間 */
-  chainKeep: 0.35,
-  grabRange: 1.7,
   interactRange: 2.0,
   /** 敵がいないとき、進行方向との角度がこれ以内なら吸い付く（rad） */
   assistAngle: 0.9,
@@ -78,26 +42,6 @@ export const DASH = {
   turn: 2,
   /** 広がる画角 */ fov: 5,
   /** カメラが寄る割合。追いかける遅れを打ち消す */ near: 0.3,
-};
-/** 回避の動き。角度は、相手への向きとの差（rad） */
-export const DODGE = {
-  eye: 9,
-  side: 0.8,
-  back: 2.3,
-  /** 見切ってのけぞる間の、移動の割合・無敵の秒数・カメラが回り込む実時間 */
-  lean: 0.18,
-  safe: 0.6,
-  swing: 1.2,
-};
-/** 追撃（タイミング入力）。秒は技の中の時間 */
-export const JUST = {
-  /** 次の技へつなげる時刻から、輪が重なるまで */ after: 0.12,
-  /** 早い・遅いの許される幅 */ wide: 0.085,
-  /** 輪が縮み始めてから重なるまで */ lead: 0.3,
-  /** 続けるごとに増す威力 */ grow: 0.25,
-  gauge: 5,
-  /** 決まった瞬間のスロー */ slow: 0.35,
-  sec: 0.16,
 };
 export const CAMERA = {
   fov: 50,
@@ -128,8 +72,8 @@ export const QUALITY = {
 };
 
 export const FEEL = {
-  hitStopLight: 0.045,
-  hitStopHeavy: 0.11,
+  hitStopLight: 0.03,
+  hitStopHeavy: 0.08,
   shakeLight: 0.1,
   shakeHeavy: 0.38,
 };

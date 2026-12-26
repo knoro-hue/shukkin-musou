@@ -98,7 +98,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       pose: [
         [0, 'charge', 0, 1],
         [0.35, 'lift', 0, 1],
-        [1.4, 'fists.h4', 0.1, 0.8],
+        [1.4, 'swing:dive', -0.304, 1],
       ],
       fly: [
         [0.3, 0],
@@ -130,7 +130,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       pose: [
         [0, 'chargeRush', 0, 1],
         [0.35, 'shout', 0, 1],
-        [2.05, 'umbrella.h1', 0.05, 1.1],
+        [2.05, 'swing:stabDeep', -0.266, 1],
       ],
       fly: [
         [0.3, 0],
@@ -160,7 +160,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
       pose: [
         [0, 'chargeRush', 0, 1],
-        [0.78, 'umbrella.c', 0.2, 1],
+        [0.78, 'swing:stabDeep', -0.143, 1],
         [1.05, 'sword', 0, 1],
       ],
       cam: [
@@ -187,8 +187,8 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
       pose: [
         [0, 'charge', 0, 1],
-        [0.45, 'rulers.l5', 0.2, 1.2],
-        [1.5, 'rulers.h4', 0.1, 0.7],
+        [0.45, 'swing:slashA', -0.119, 1],
+        [1.5, 'swing:big', -0.347, 1],
       ],
       fly: [
         [1.42, 0],
@@ -217,7 +217,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
       pose: [
         [0, 'shout', 0, 1],
-        [2.1, 'rulers.h1', 0.05, 0.9],
+        [2.1, 'swing:heavy', -0.326, 1],
       ],
       fly: [
         [0.6, 0],
@@ -249,9 +249,9 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
       pose: [
         [0, 'charge', 0, 1],
-        [0.45, 'harisen.h3', 0.15, 0.5],
+        [0.45, 'swing:big', -0.386, 1],
         [1.0, 'shout', 0, 1],
-        [1.85, 'harisen.c', 0.05, 1.1],
+        [1.85, 'swing:down', -0.266, 1],
       ],
       cam: [
         [0, 0.7, 3.2, 0.8, 1.2, 0],
@@ -274,7 +274,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
       pose: [
         [0, 'shout', 0, 1],
-        [1.2, 'harisen.l3', 0.05, 0.85],
+        [1.2, 'swing:flat', -0.345, 1],
       ],
       cam: [
         [0, 2.7, 2.6, 0.9, 1.3, 0],
@@ -300,7 +300,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
       pose: [
         [0, 'shout', 0, 1],
-        [1.7, 'hammer.h1', 0.02, 0.55],
+        [1.7, 'swing:down', -0.52, 0.89],
       ],
       cam: [
         [0, 2.6, 2.5, 0.9, 1.3, 0],
@@ -325,7 +325,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       pose: [
         [0, 'charge', 0, 1],
         [0.35, 'lift', 0, 1],
-        [1.25, 'hammer.h4', 0.08, 0.85],
+        [1.25, 'swing:somer+heavy', -0.309, 1],
       ],
       fly: [
         [0.3, 0],
@@ -356,8 +356,8 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
       pose: [
         [0, 'gun', 0, 1],
-        [0.35, 'stapler.h4', 0.3, 0.05],
-        [2.05, 'stapler.c', 0.2, 1],
+        [0.35, 'swing:push', -0.043, 0.05],
+        [2.05, 'swing:fire', -0.05, 0.35],
       ],
       fly: [
         [0.25, 0],
@@ -387,7 +387,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
       pose: [
         [0, 'gun', 0, 1],
-        [1.25, 'stapler.c', 0.3, 0.08],
+        [1.25, 'swing:fire', -0.043, 0.08],
       ],
       cam: [
         [0, 1.4, 2.6, 1.1, 1.2, 0],
@@ -415,7 +415,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
         [0, 'chargeCard', 0, 1],
         [0.35, 'shout', 0, 1],
         [0.85, 'cards', 0, 0.9],
-        [2.1, 'cards.c', 0.1, 1.1],
+        [2.1, 'swing:cast', -0.16, 0.72],
       ],
       fly: [
         [0.3, 0],
@@ -446,7 +446,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       pose: [
         [0, 'card', 0, 0.6],
         [0.5, 'shout', 0, 1],
-        [2.2, 'cards.h2', 0.1, 1],
+        [2.2, 'swing:toss', -0.243, 1],
       ],
       cam: [
         [0, 2.7, 2.3, 1.1, 1.3, 0],
@@ -472,10 +472,10 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
       pose: [
         [0, 'charge', 0, 1],
-        [0.5, 'legs.l3', 0.15, 0.9],
-        [0.85, 'legs.l2', 0.15, 0.9],
-        [1.2, 'legs.h2', 0.15, 0.9],
-        [1.5, 'legs.x2', 0.1, 0.8],
+        [0.5, 'swing:round', -0.214, 1],
+        [0.85, 'swing:side', -0.214, 1],
+        [1.2, 'swing:tornado', -0.214, 1],
+        [1.5, 'swing:flip', -0.27, 0.89],
       ],
       fly: [
         [1.42, 0],
@@ -503,8 +503,8 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
       pose: [
         [0, 'charge', 0, 1],
-        [0.35, 'legs.h1', 0.1, 0.4],
-        [1.35, 'legs.h2', 0.2, 0.35],
+        [0.35, 'swing:flyKick', -0.54, 0.89],
+        [1.35, 'swing:tornado', -0.409, 1],
       ],
       fly: [
         [0.3, 0],
@@ -536,7 +536,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
       pose: [
         [0, 'shout', 0, 1],
-        [1.95, 'psy.h4', 0.05, 0.9],
+        [1.95, 'swing:spell', -0.326, 1],
       ],
       fly: [
         [0.4, 0],
@@ -566,7 +566,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
       pose: [
         [0, 'shout', 0, 1],
-        [1.8, 'psy.h1', 0.05, 0.5],
+        [1.8, 'swing:push', -0.12, 0.2],
       ],
       cam: [
         [0, 2.6, 2.4, 1, 1.3, 0],
@@ -574,103 +574,6 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
         [0.6, 0.4, 12, 1.6, 5.4, 0.8, 1],
         [2.2, 0.2, 11, 1.2, 3.4, 1],
         [3.2, 0, 8.4, 3.8, 1.2, 1],
-      ],
-    },
-  ],
-  bulky: [
-    {
-      name: 'ギガントプレス',
-      line: 'つぶれろォォ！！',
-      time: 2.4,
-      word: 'ドッゴォン',
-      beats: [
-        { t: 0.05, do: 'circle', r: 2.6, sec: 1.2 },
-        { t: 0, do: 'aura', sec: 0.9 },
-        { t: 0.4, do: 'press', what: 'rock', fall: 1.05, size: 4.2 },
-        { t: 1.45, do: 'boom', r: 4, dmg: 106, last: true },
-      ],
-      pose: [
-        [0, 'lift', 0, 1],
-        [1.1, 'heavy', 0.05, 0.85],
-      ],
-      cam: [
-        [0, 2.6, 2.8, 0.8, 1.4, 0],
-        [0.4, 2.4, 2.6, 0.7, 1.7, 0],
-        [0.45, 0.6, 9.6, 1.0, 4.2, 0.7, 1],
-        [1.4, 0.4, 9, 1.2, 2.2, 0.8],
-        [2.4, 0, 7.8, 3.6, 1.2, 1],
-      ],
-    },
-    {
-      name: '流星群召喚',
-      line: '降ってこォい！！',
-      time: 2.7,
-      word: 'ドドドドォン',
-      beats: [
-        { t: 0.05, do: 'circle', r: 3, sec: 1.2 },
-        { t: 0, do: 'aura', sec: 0.9 },
-        { t: 0.7, do: 'rain', shape: 'meteor', n: 13, gap: 0.1, dmg: 65, size: 1.5 },
-        { t: 2.15, do: 'boom', r: 4, dmg: 40, last: true },
-      ],
-      pose: [
-        [0, 'shout', 0, 1],
-        [1.9, 'heavy', 0.05, 1],
-      ],
-      cam: [
-        [0, 2.5, 2.6, 0.9, 1.4, 0],
-        [0.55, 2.3, 2.6, 0.8, 1.8, 0],
-        [0.6, 0.4, 10.5, 2.2, 3.0, 0.6, 1],
-        [2.1, -0.3, 9.6, 1.8, 2.4, 0.8],
-        [2.7, 0, 7.8, 3.6, 1.2, 1],
-      ],
-    },
-  ],
-  bat: [
-    {
-      name: '豪打一閃砲',
-      line: 'かっ飛べェェ！！',
-      time: 2.5,
-      word: 'カキィィン',
-      beats: [
-        { t: 0.05, do: 'circle', r: 2.4, sec: 1.1 },
-        { t: 0, do: 'aura', sec: 0.9 },
-        { t: 0.1, do: 'orb', sec: 0.8, r: 1.2 },
-        { t: 1.0, do: 'beam', r: 1.2, sec: 0.95, n: 5, dmg: 70 },
-        { t: 1.95, do: 'boom', r: 3.4, dmg: 36, last: true },
-      ],
-      pose: [
-        [0, 'charge', 0, 1],
-        [0.75, 'bat.h1', 0.1, 0.95],
-      ],
-      cam: [
-        [0, 1.0, 2.8, 0.9, 1.2, 0],
-        [0.92, 0.8, 2.3, 1.0, 1.2, 0],
-        [0.97, 2.4, 7.4, 1.2, 1.4, 0.5, 1],
-        [1.9, 2.0, 8, 1.6, 1.4, 0.6],
-        [2.5, 0.4, 8, 3.4, 1.2, 0.5],
-      ],
-    },
-    {
-      name: '天雷召喚',
-      line: '雷よ、落ちろ！！',
-      time: 2.5,
-      word: 'バリバリドォン',
-      beats: [
-        { t: 0.05, do: 'circle', r: 3, sec: 1.2 },
-        { t: 0, do: 'aura', sec: 0.9 },
-        { t: 0.7, do: 'rain', shape: 'bolt', n: 13, gap: 0.08, dmg: 65, size: 1 },
-        { t: 1.95, do: 'boom', r: 3.8, dmg: 41, last: true },
-      ],
-      pose: [
-        [0, 'shout', 0, 1],
-        [1.7, 'bat.h1', 0.1, 1],
-      ],
-      cam: [
-        [0, 2.5, 2.6, 0.9, 1.3, 0],
-        [0.55, 2.3, 2.6, 0.8, 1.6, 0],
-        [0.6, 0.5, 9.4, 1.6, 2.6, 0.6, 1],
-        [1.9, -0.3, 8.6, 1.4, 2.2, 0.8],
-        [2.5, 0, 7.6, 3.4, 1.2, 1],
       ],
     },
   ],

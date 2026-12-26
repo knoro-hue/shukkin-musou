@@ -26,7 +26,6 @@ describe('登場人物の名前と強さ', () => {
       expect(jokerOut(1, d, true)).toBe(true);
       expect(jokerOut(1, d, false)).toBe(false);
     }
-    for (const a of [JOKER.ace, JOKER.jack, JOKER.queen, JOKER.king, JOKER.royal])
-      expect(a.windup).toBeGreaterThanOrEqual(0.6);
+    expect(JOKER.acts.king.dmg).toBeGreaterThan(JOKER.acts.ace.dmg);
   });
 });

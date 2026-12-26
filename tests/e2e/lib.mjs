@@ -9,7 +9,7 @@ mkdirSync(SHOTS, { recursive: true });
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** dist を配るだけの確認用サーバー。複数のテストを同時に走らせられる */
-export async function serve(port) {
+export async function serve() {
   const root = new URL('../../dist/', import.meta.url).pathname,
     types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
   const srv = createServer(async (q, r) => {
@@ -26,9 +26,9 @@ export async function serve(port) {
       r.writeHead(404).end();
     }
   });
-  await new Promise((ok, ng) => srv.once('error', ng).listen(port, '127.0.0.1', ok));
+  await new Promise((ok, ng) => srv.once('error', ng).listen(0, '127.0.0.1', ok));
   return {
-    url: `http://127.0.0.1:${port}/`,
+    url: `http://127.0.0.1:${srv.address().port}/`,
     stop: () => {
       srv.closeAllConnections();
       srv.close();
@@ -81,7 +81,74 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
     window.kill = () => {
       const w = window.__game.world,
         p = w.player;
-      for (const f of [...w.living]) f.takeHit({ dmg: 1e7, sx: p.x, sz: p.z, knock: 4, stagger: 1 });
+      for (const f of [...w.living]) f.takeHit({ dmg: 1e7, sx: p.x, sz: p.z, knock: 4, crush: 0 });
+    };
+    // --- ターン制の戦いを進める道具 ---
+    /** 自動で押す：hit は攻撃、guard は守り。ずれ（秒）か null（押さない） */
+    window.AUTO = null;
+    let now = 1e7;
+    const LAG = 0.018;
+    /** 押し時の近い輪を、狙ったずれで押す */
+    window.autoPress = () => {
+      const F = window.__game.world.fight,
+        A = window.AUTO;
+      if (!F || !A || F.dt <= 0) return;
+      for (const c of [...F.judge.cues]) {
+        const off = c.kind === 'hit' ? A.hit : A.guard;
+        if (c.grade || c.over || off === null || off === undefined || c.at + off - F.clock > 0.09) continue;
+        const heavy = !!F.move?.heavy,
+          by = typeof A.by === 'function' ? A.by(heavy) : (A.by ?? 'dodge');
+        F.press(
+          F.frameAt + ((c.at + off - F.clock) / Math.max(F.rate, 1e-3) + LAG + F.shift) * 1000,
+          c.kind === 'hit' ? 'tap' : by,
+        );
+      }
+    };
+    /** 画面を待たずに、時間だけを進める */
+    window.run = (sec, each, fps = 60) => {
+      const g = window.__game;
+      for (let i = 0; i < sec * fps; i++) {
+        now += 1000 / fps;
+        window.autoPress();
+        (g.rawTick ?? g.tick).call(g, 1 / fps, now);
+        if (each?.(i) === true) return true;
+      }
+      return false;
+    };
+    /** その段階になるまで進める */
+    window.until = (phase, sec = 40) =>
+      window.__game.world.fight?.phase === phase || run(sec, () => window.__game.world.fight?.phase === phase);
+    /** 命令を1つ選び、次の自分の番まで進める。選べなければ理由を返す */
+    window.turn = (c, sec = 40) => {
+      const F = window.__game.world.fight;
+      if (!until('command')) return '番が来ない';
+      const no = F.choose(c);
+      if (no) return no;
+      run(0.05);
+      return until('command', sec) ? '' : window.__game.world.fight ? '番が戻らない' : '';
+    };
+    /** 命令を選んで、自分の動きが終わるまで進める */
+    window.act = (c, sec = 30) => {
+      const F = window.__game.world.fight;
+      if (!until('command')) return '番が来ない';
+      const no = F.choose(c),
+        n = F.rounds;
+      if (no) return no;
+      run(0.05);
+      return run(sec, () => !F.over && (F.actor !== null || F.phase === 'command' || F.rounds > n)) ? '' : '終わらない';
+    };
+    /** 画面を出したまま、時間だけを止める */
+    window.freeze = (on) => {
+      const g = window.__game;
+      if (!g.rawTick) {
+        g.rawTick = g.tick;
+        g.tick = function (...q) {
+          if (window.FROZEN) return;
+          window.autoPress();
+          g.rawTick(...q);
+        };
+      }
+      window.FROZEN = on;
     };
   });
   await page.goto(`${url}?debug=1&ratio=${ratio}${extra}`);
@@ -130,19 +197,8 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
     return turned ? [y, w - x] : [x, y];
   };
   const button = async (sel) => {
-      const [x, y] = await center(sel);
-      await touch.tap(x, y, 9);
-    },
-    pads = {};
-  /** 右下のボタンを、移動とは別の指で押す */
-  const pad = async (k, ms = 25) => {
-    // 戦いが終わった直後は、押す前にボタンが消えることがある
-    const at = (pads[k] ??= await center(`#p-${k}`));
-    if (!at) return;
-    const [x, y] = at;
-    await touch.down(x, y, 2);
-    await sleep(ms);
-    await touch.up(2);
+    const [x, y] = await center(sel);
+    await touch.tap(x, y, 9);
   };
   const stick = {
     x: W * 0.2,
@@ -160,7 +216,7 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
       this.held = false;
     },
   };
-  return { browser, ctx, page, cdp, touch, errors, button, pad, pads, stick, w: W, h: H };
+  return { browser, ctx, page, cdp, touch, errors, button, stick, w: W, h: H };
 }
 export const freshSave = (run = null, tutorialDone = true) => ({
   version: 1,

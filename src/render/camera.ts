@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { AIM, CAMERA, DASH } from '../config/tuning';
-import { clamp, damp, rand, wrap } from '../core/math';
+import { CAMERA, DASH } from '../config/tuning';
+import { clamp, damp, rand } from '../core/math';
 import type { Box } from '../stage/collision';
 
 interface Pt {
@@ -16,6 +16,9 @@ export interface Focus {
   side?: number;
   /** 見る相手を画面の左へ寄せる割合 */ shift?: number;
   /** 0 で手前(+z)側から見る */ yaw?: number;
+  /** 画角と傾き */ fov?: number;
+  roll?: number;
+  /** なめらかに追わず、この位置へそのまま置く */ hard?: boolean;
 }
 
 /**
@@ -51,15 +54,6 @@ export class CameraRig {
     this.roll = this.side * (heavy ? 0.075 : 0.018);
     this.near = heavy ? 0.24 : 0.06;
   }
-  private arc = 0;
-  private arcT = 9;
-  private arcSec = 1;
-  /** 相手を中心に回り込み、元の向きへ戻る。amount は回る角度、sec は実時間 */
-  swing(amount: number, sec: number) {
-    this.arc = amount * -this.side;
-    this.arcT = 0;
-    this.arcSec = sec;
-  }
   half = 5;
   /** 戦いの間、主人公を画面の端へ寄せる向き。ボタンの反対側 */ hand = 1;
   /** 戦いの場にいる */ battle = false;
@@ -78,15 +72,11 @@ export class CameraRig {
     this.yaw = yaw;
   }
   private turnV = 0;
-  /** 狙っている相手。画面から外れそうなら、ゆっくりそちらへ向く */ mark: Pt | null = null;
   /** ダッシュの勢い（0〜1）。画角を広げる */ rush = 0;
-  private hands = 0;
-  private following = false;
   /** 指でなぞったぶんだけ見回す */
   drag(px: number) {
     if (this.focus) return;
     this.yaw -= px * CAMERA.look;
-    this.hands = AIM.rest;
   }
   /** 画面上の指の向き → 地面の向き */
   toWorld(x: number, y: number) {
@@ -119,14 +109,6 @@ export class CameraRig {
       this.snapNext || fight || this.focus
         ? 0
         : damp(this.turnV, clamp(stickX * 1.5, -1, 1) * CAMERA.turn, CAMERA.turnDamp, dt);
-    this.hands -= dt;
-    if (fight && this.mark && this.hands <= 0) {
-      const d = wrap(Math.atan2(p.x - this.mark.x, p.z - this.mark.z) - this.yaw),
-        a = Math.abs(d);
-      if (a > AIM.off) this.following = true;
-      else if (a < AIM.off * 0.35) this.following = false;
-      if (this.following) this.yaw += clamp(d, -AIM.turn * dt, AIM.turn * dt);
-    }
     if (fight) {
       // 今の向きのまま見下ろす。手前方向を (s,c) とする
       const s = Math.sin(this.yaw),
@@ -176,15 +158,21 @@ export class CameraRig {
       let d = f.dist;
       if (!fight || shot) while (d > 1.2 && this.blocked(f.x + Math.sin(y) * d, f.z + Math.cos(y) * d)) d -= 0.2;
       this.v.set(f.x + Math.sin(y) * d + Math.cos(y) * sd, f.height, f.z + Math.cos(y) * d - Math.sin(y) * sd);
-      const e = this.snapNext ? 1 : 1 - Math.exp(-(shot ? 22 : 9) * dt);
+      if (fight) {
+        // 戦いの場の壁の外へは出ない
+        const r = Math.hypot(this.v.x, this.v.z);
+        if (r > CAMERA.ring) {
+          this.v.x *= CAMERA.ring / r;
+          this.v.z *= CAMERA.ring / r;
+        }
+      }
+      const e = this.snapNext || f.hard ? 1 : 1 - Math.exp(-(shot ? 22 : 9) * dt);
       this.pos.lerp(this.v, e);
       this.look.lerp(this.v.set(f.x, f.y, f.z), e);
     } else {
-      this.arcT += dt / this.arcSec;
       const e = this.snapNext ? 1 : 1 - Math.exp(-(14 + this.rush * 14) * dt),
-        bend = fight && this.arcT < 1 ? this.arc * Math.sin(this.arcT * Math.PI) : 0,
-        s = Math.sin(this.yaw + bend),
-        c = Math.cos(this.yaw + bend);
+        s = Math.sin(this.yaw),
+        c = Math.cos(this.yaw);
       // 壁に入る手前まで寄せる
       let d = this.b;
       {
@@ -215,21 +203,23 @@ export class CameraRig {
     this.snapNext = false;
     this.cam.position.copy(this.pos);
     this.cam.lookAt(this.look);
-    const fov = CAMERA.fov - kick * 7 + (this.wasShot ? 6 : this.focus ? 0 : this.rush * DASH.fov);
+    const own = (shot ?? this.focus)?.fov,
+      fov = own ? own - kick * 7 : CAMERA.fov - kick * 7 + (this.wasShot ? 6 : this.focus ? 0 : this.rush * DASH.fov);
     if (Math.abs(fov - this.cam.fov) > 0.05) {
       this.cam.fov = fov;
       this.cam.updateProjectionMatrix();
     }
     this.roll *= Math.exp(-5 * dt);
     this.near *= Math.exp(-4.5 * dt);
-    if (Math.abs(this.roll) > 0.001) this.cam.rotateZ(this.roll);
+    const lean = this.roll + ((shot ?? this.focus)?.roll ?? 0);
+    if (Math.abs(lean) > 0.001) this.cam.rotateZ(lean);
     if (shake > 0) {
       this.cam.position.x += rand(-1, 1) * shake * 0.55;
       this.cam.position.y += rand(-1, 1) * shake * 0.55;
       this.cam.rotation.z += rand(-1, 1) * shake * 0.03;
     }
     // 主人公選びでは、右の一覧に重ならないよう左へ寄せて写す
-    const sh = this.focus?.shift ?? 0;
+    const sh = shot ? (shot.shift ?? 0) * this.hand : (this.focus?.shift ?? 0);
     if (sh !== this.shifted) {
       this.shifted = sh;
       // 渡した大きさの比がカメラの縦横比になるので、今の比をそのまま渡す

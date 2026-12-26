@@ -1,4 +1,6 @@
 import type { TrackId } from '../audio/tracks';
+import type { FoeAct } from './enemies';
+
 export type BossId = 'M' | 'C' | 'G' | 'H';
 export interface BossDef {
   letter: BossId;
@@ -10,9 +12,8 @@ export interface BossDef {
   realName: string;
   realTitle: string;
   hp: number;
-  speed: number;
+  /** 主人公を1としたときの、番の回る速さ */ pace: number;
   radius: number;
-  turn: number;
   /** ボス戦の環境光 */
   light: { sky: number; ground: number; key: number; bg: number };
   track: TrackId;
@@ -30,15 +31,14 @@ export const BOSSES: Record<BossId, BossDef> = {
     abilityEn: 'MEETING',
     realName: '長田 めぐる',
     realTitle: '無限会議部長',
-    hp: 740,
-    speed: 2.6,
+    hp: 1040,
+    pace: 0.82,
     radius: 0.62,
-    turn: 5,
     light: { sky: 0xffb0a0, ground: 0x5a2030, key: 0xffd0b0, bg: 0x3a1018 },
     track: 'boss',
     openLine: 'では、会議のための会議を始める',
     defeat: 'この件は……持ち帰ります……',
-    hint: '突進を避けると壁にぶつかる！',
+    hint: '突進を完璧にかわすと、壁にぶつかる！',
     accent: '#ff5a3c',
   },
   C: {
@@ -48,15 +48,14 @@ export const BOSSES: Record<BossId, BossDef> = {
     abilityEn: 'COST CUT',
     realName: '尾崎 せつ',
     realTitle: '経費削減の鬼',
-    hp: 690,
-    speed: 2.3,
+    hp: 970,
+    pace: 0.8,
     radius: 0.6,
-    turn: 1.5,
     light: { sky: 0xff7c98, ground: 0x641830, key: 0xffc4c8, bg: 0x3a081c },
     track: 'boss',
     openLine: 'その呼吸、経費で落ちません',
     defeat: 'この出費は……認めます……',
-    hint: '背後に回るか、長押しで盾を崩せ！',
+    hint: '盾はPERFECTか、崩し大の技で割れ！',
     accent: '#ff3c78',
   },
   G: {
@@ -66,15 +65,14 @@ export const BOSSES: Record<BossId, BossDef> = {
     abilityEn: 'GUTS',
     realName: '西村 熱斗',
     realTitle: '根性論の獅子',
-    hp: 650,
-    speed: 3.0,
+    hp: 910,
+    pace: 0.88,
     radius: 0.72,
-    turn: 4,
     light: { sky: 0xff7a48, ground: 0x6a1c08, key: 0xffb880, bg: 0x461004 },
     track: 'boss',
     openLine: '朝礼だァ！声が小さい！',
     defeat: '定時で……帰って……よし……',
-    hint: '息を吸う間が攻撃の好機！',
+    hint: '息を吸ったら、体勢を崩して止めろ！',
     accent: '#ff8a1e',
   },
   H: {
@@ -84,50 +82,52 @@ export const BOSSES: Record<BossId, BossDef> = {
     abilityEn: 'HANKO',
     realName: 'ハンコリオン',
     realTitle: '未承認書類の怨念',
-    hp: 1200,
-    speed: 1.1,
+    hp: 1680,
+    pace: 0.8,
     radius: 1.5,
-    turn: 1.6,
     light: { sky: 0xff6a5a, ground: 0x3a0810, key: 0xffc0a0, bg: 0x2a0408 },
     track: 'last',
     openLine: 'ショウニン……サレテ……イナイ……',
     defeat: 'ショウ……ニン……！',
-    hint: '腕を叩きつけた直後が好機！',
+    hint: '数え上げが終わる前に、体勢を崩せ！',
     accent: '#ff2020',
   },
 };
 export const BOSS_ORDER: BossId[] = ['M', 'C', 'G', 'H'];
 
-/** ボスの技の数値。windup は全て0.6秒以上 */
-export const BOSS_MOVES = {
+/** 幹部の技。使い分けの決まりは battle/bosses.ts */
+export const BOSS_ACTS = {
   M: {
-    papers: { windup: 0.8, dmg: 9, speed: 8.5, count: 3, spread: 0.36, recover: 0.8 },
-    charge: { windup: 1.0, dmg: 17, speed: 14, width: 1.5, stun: 3.0 },
-    meeting: { windup: 0.95, dmg: 5, r: 3.3, root: 1.3, recover: 0.9 },
+    papers: { name: '資料の山', kind: 'shot', dmg: 7, beats: [0.85, 0.42, 0.7] },
+    charge: { name: '議題の突進', kind: 'rush', dmg: 17, beats: [1.05], heavy: true },
+    meeting: { name: '緊急招集', kind: 'quake', dmg: 6, beats: [1, 0.6], root: true },
   },
   C: {
-    thrust: { windup: 0.85, gap: 0.38, count: 3, dmg: 9, len: 4.4, width: 0.9, recover: 1.1 },
-    tornado: { windup: 0.9, dmg: 9, speed: 3.4, life: 4.5, r: 0.85, count: 2, recover: 0.9 },
-    reject: { windup: 1.0, dmg: 5, r: 4.6, half: 0.6, gaugeLoss: 40, recover: 1.0 },
-    guardHalf: 1.15,
-    guardMul: 0.08,
-    breakStun: 2.8,
+    thrust: { name: '三段削減', kind: 'swing', dmg: 8, beats: [0.85, 0.45, 0.8], poses: ['stab', 'stabB', 'stabDeep'] },
+    tornado: { name: '経費の竜巻', kind: 'quake', dmg: 9, beats: [0.95, 0.75], heavy: true },
+    reject: { name: '却下', kind: 'beam', dmg: 6, beats: [1.15], drain: 40, heavy: true },
   },
   G: {
-    shout: { windup: 1.5, dmg: 15, speed: 9, range: 11, inhaleMul: 1.5, breakDmg: 48, breakStun: 2.2, recover: 1.0 },
-    tackle: { windup: 0.75, dmg: 12, speed: 12, len: 6.2, width: 1.4, count: 3, recover: 1.4 },
-    summonAt: [0.72, 0.38],
-    summonWindup: 0.9,
-    summonCount: 2,
+    breath: { name: '大きく息を吸った', kind: 'breath', dmg: 0, beats: [0.6] },
+    shout: { name: '朝礼の雄叫び', kind: 'shout', dmg: 34, beats: [1.2], heavy: true },
+    tackle: { name: '根性三連', kind: 'swing', dmg: 9, beats: [0.8, 0.55, 0.95], poses: ['lunge', 'chopL', 'dive'] },
+    call: { name: '全員集合', kind: 'call', dmg: 0, beats: [0.9] },
   },
   H: {
-    slam: { windup: 1.0, second: 0.65, dmg: 18, r: 2.0, stuck: 1.5 },
-    barrage: { windup: 0.9, waves: 3, perWave: 6, gap: 0.55, spread: 1.0, speed: 6.5, dmg: 8, recover: 0.9 },
-    zone: { windup: 1.0, r: 1.7, count: 3, life: 5, tick: 0.7, dmg: 5, recover: 0.6 },
-    phase2At: 0.5,
-    finalAt: 0.15,
-    final: { windup: 6.5, dmg: 42, stun: 4.5, armorMul: 0.25 },
+    slam: { name: '承認印', kind: 'slam', dmg: 18, beats: [1.1], heavy: true },
+    slam2: { name: '二重承認', kind: 'slam', dmg: 13, beats: [1, 0.75], heavy: true },
+    barrage: { name: '書類の嵐', kind: 'shot', dmg: 6, beats: [0.9, 0.4, 0.4, 0.75] },
+    zone: { name: '差し戻し', kind: 'quake', dmg: 9, beats: [1, 0.55], root: true, heavy: true },
+    count: { name: '最終承認まで', kind: 'count', dmg: 0, beats: [0.7] },
+    final: { name: '最終承認', kind: 'final', dmg: 62, beats: [1.6], heavy: true },
   },
+} satisfies Record<BossId, Record<string, FoeAct>>;
+export const BOSS_RULE = {
+  /** 尾崎の盾：防ぐ割合と、割れるまでのPERFECTの数 */ shield: { mul: 0.3, need: 4 },
+  /** 西村が仲間を呼ぶ体力と、その人数 */ call: { at: [0.72, 0.38], n: 2 },
+  /** ハンコリオンの段階が変わる体力と、最終承認までの手番 */ phase: 0.5,
+  last: 0.15,
+  count: 3,
 };
 
 /** とどめ：タップ連打の押し返し。1.0で成功、0で一度押し切られる */

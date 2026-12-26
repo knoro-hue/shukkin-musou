@@ -334,32 +334,7 @@ export function weaponGeometry(id: WeaponId, kind = 0, tier = 0, tip = false): T
         r: [PI / 2, 0, 0],
       });
   if (id === 'fists' || id === 'legs') worn[id](g, tier, tip);
-  else if (shapes[id]) shapes[id](g, tier);
-  else if (id === 'chair') {
-    g.box(0.5, 0.1, 0.5, 0x3060a0, { p: [0, 0.45, 0] })
-      .box(0.46, 0.5, 0.08, 0x3060a0, { p: [0, 0.8, -0.22] })
-      .add(cyl(0.04, 0.04, 0.4, 6), 0x606870, { p: [0, 0.24, 0] });
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * PI * 2;
-      g.box(0.06, 0.05, 0.3, 0x404850, { p: [Math.sin(a) * 0.15, 0.06, Math.cos(a) * 0.15], r: [0, a, 0] });
-    }
-  } else if (id === 'keyboard') {
-    g.box(0.8, 0.06, 0.28, 0x2a2e36, { p: [0, 0.05, 0] });
-    for (let r = 0; r < 3; r++)
-      for (let c = 0; c < 8; c++)
-        g.box(0.07, 0.05, 0.06, (r + c) % 5 === 0 ? 0xff6040 : 0xe8ecf0, {
-          p: [-0.33 + c * 0.094, 0.09, -0.08 + r * 0.08],
-        });
-  } else if (id === 'monitor') {
-    g.box(0.75, 0.48, 0.07, 0x20242c, { p: [0, 0.45, 0] })
-      .box(0.67, 0.4, 0.03, 0x60c8ff, { p: [0, 0.45, 0.04] })
-      .box(0.1, 0.2, 0.06, 0x404850, { p: [0, 0.13, 0] })
-      .box(0.34, 0.04, 0.22, 0x404850, { p: [0, 0.03, 0] });
-  } else {
-    g.add(new THREE.ConeGeometry(0.2, 0.7, 10), 0xff5a10, { p: [0, 0.4, 0] })
-      .add(cyl(0.135, 0.165, 0.11, 10), 0xffffff, { p: [0, 0.38, 0] })
-      .box(0.46, 0.06, 0.46, 0xd04808, { p: [0, 0.03, 0] });
-  }
+  else shapes[id]?.(g, tier);
   return g.build();
 }
 

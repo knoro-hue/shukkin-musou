@@ -1,0 +1,118 @@
+/**
+ * 技を組み立てる「ひと振り」。どれも実際の人の動きで、元の速さに近いまま再生する。
+ * 時刻は素材の中の秒。pre は当たる何秒前から始めるか、post は当たってから次の振りへ移るまで。
+ */
+export interface Swing {
+  clip: string;
+  hit: number;
+  pre: number;
+  post: number;
+  /** 再生の速さ。1 が元の速さ */ rate: number;
+  /** 宙を舞う動き。足を床に付けず、元の高さを使う */ air?: boolean;
+  /** 突き。武器を腕の延長に握る */ thrust?: boolean;
+  /** 蹴り。軌跡を足から出す */ foot?: boolean;
+  /** 左の手足を使う */ left?: boolean;
+  /** 大きく踏み込む・跳びかかる */ leap?: boolean;
+  /** 光の軌跡の傾き。0 が水平、1.57 が縦 */ tilt: number;
+  /** 飛び道具。光が届くまでの秒数を足す */ shot?: boolean;
+}
+const s = (clip: string, hit: number, pre: number, post: number, o: Partial<Swing> = {}): Swing => ({
+    clip,
+    hit,
+    pre,
+    post,
+    rate: 1.12,
+    tilt: 0,
+    ...o,
+  }),
+  acro = { air: true, rate: 1.05 } as const;
+
+export const SWINGS = {
+  // 剣・大剣・斧：両手で振る
+  down: s('cutDown', 0.77, 0.52, 0.3, { tilt: 1.35 }),
+  back: s('cutBack', 0.8, 0.5, 0.28, { tilt: -0.55 }),
+  cross: s('cutCross', 0.75, 0.48, 0.26, { tilt: 0.6 }),
+  flat: s('cutFlat', 0.9, 0.5, 0.26, { tilt: 0.08 }),
+  sweepA: s('sweepA', 0.7, 0.46, 0.26, { tilt: 0.3 }),
+  sweepB: s('sweepB', 0.9, 0.5, 0.28, { tilt: -0.3 }),
+  low: s('sweepLow', 1.04, 0.52, 0.28, { tilt: 0.15 }),
+  big: s('sweepBig', 1.08, 0.62, 0.42, { tilt: -0.2 }),
+  // 片手の剣・双剣
+  slashA: s('slashA', 0.233, 0.23, 0.17, { rate: 0.9, tilt: 0.5 }),
+  slashB: s('slashB', 0.233, 0.23, 0.2, { rate: 0.9, tilt: -0.5 }),
+  rise: s('slashC', 0.18, 0.18, 0.28, { rate: 0.75, tilt: -1.2 }),
+  heavy: s('heavy', 0.433, 0.4, 0.34, { tilt: 1.3 }),
+  // 突き
+  stab: s('stab', 0.7, 0.46, 0.26, { thrust: true }),
+  stabB: s('stabB', 0.52, 0.42, 0.24, { thrust: true }),
+  stabDeep: s('stabDeep', 1.08, 0.58, 0.4, { thrust: true, leap: true }),
+  // 拳
+  straight: s('straight', 0.53, 0.38, 0.2, { rate: 1.2 }),
+  punch: s('punch', 0.62, 0.42, 0.22, { rate: 1.2 }),
+  body: s('body', 0.52, 0.38, 0.2, { rate: 1.2 }),
+  upper: s('upper', 0.55, 0.4, 0.3, { tilt: -1.3 }),
+  lead: s('lead', 0.32, 0.28, 0.18, { left: true, rate: 1.15 }),
+  lunge: s('lunge', 0.62, 0.46, 0.28, { leap: true }),
+  chopL: s('chopL', 0.36, 0.32, 0.2, { left: true, tilt: 0.9 }),
+  palm: s('palm', 0.52, 0.44, 0.36, { leap: true }),
+  dive: s('dive', 0.49, 0.44, 0.44, { leap: true, tilt: 1.2 }),
+  // 蹴り
+  front: s('kickFront', 0.42, 0.36, 0.26, { foot: true, tilt: 1.3 }),
+  round: s('kickRound', 0.42, 0.36, 0.26, { foot: true }),
+  side: s('kickSide', 0.42, 0.36, 0.26, { foot: true, left: true }),
+  kick: s('kick', 0.42, 0.36, 0.26, { foot: true, tilt: 0.4 }),
+  // 体操と演武：宙返り、側宙、旋回、飛び蹴り
+  flip: s('kickFlip', 0.29, 0.27, 0.5, { ...acro, foot: true, tilt: -1.4 }),
+  somer: s('flipSide', 0.45, 0.42, 0.42, { ...acro, foot: true, tilt: 1.4, leap: true }),
+  over: s('kickOver', 0.37, 0.35, 0.44, { ...acro, foot: true, tilt: 1.4 }),
+  wheel: s('wheel', 0.52, 0.48, 0.42, { ...acro, foot: true, tilt: 1.2 }),
+  fly: s('kickFly', 0.73, 0.62, 0.38, { ...acro, foot: true, left: true, leap: true }),
+  whirl: s('kickSpin', 0.4, 0.36, 0.34, { ...acro, foot: true }),
+  twist: s('twist', 0.5, 0.46, 0.46, { ...acro, foot: true, tilt: 0.4 }),
+  scythe: s('kickSweep', 0.5, 0.46, 0.42, { ...acro, foot: true, tilt: 0.1 }),
+  butterfly: s('butterfly', 0.78, 0.66, 0.6, { ...acro, foot: true, tilt: 0.3 }),
+  flyKick: s('flyKick', 0.58, 0.54, 0.42, { ...acro, foot: true, leap: true }),
+  tornado: s('tornado', 0.85, 0.76, 0.5, { ...acro, foot: true, leap: true }),
+  crescent: s('crescent', 0.68, 0.56, 0.36, { ...acro, foot: true, tilt: 0.8 }),
+  // 銃・札・念
+  fire: s('gunShot', 0.05, 0.05, 0.3, { rate: 0.7, shot: true }),
+  toss: s('throw', 0.4, 0.34, 0.24, { shot: true, tilt: 0.3 }),
+  cast: s('shoot', 0.16, 0.16, 0.26, { rate: 0.55, shot: true }),
+  push: s('push', 0.12, 0.12, 0.34, { rate: 0.4, shot: true }),
+  spell: s('zombieHit', 0.6, 0.45, 0.4, { shot: true }),
+} satisfies Record<string, Swing>;
+export type SwingId = keyof typeof SWINGS;
+
+/** 「技の中の1撃」の指定。~ を付けると左右を入れ替え、+ の後ろは腕だけ重ねる動き */
+export type SwingRef = SwingId | `${SwingId}~` | `${SwingId}+${SwingId}` | `${SwingId}+${SwingId}~`;
+export interface Blade {
+  s: Swing;
+  /** 左右を入れ替える */ flip: boolean;
+  /** 宙返りなどの間、腕だけ別の技を重ねる */ arms: Swing | null;
+}
+export const bladeOf = (ref: SwingRef): Blade => {
+  const flip = ref.endsWith('~'),
+    [a, b] = ref.replace('~', '').split('+') as SwingId[],
+    arms = b ? SWINGS[b] : null,
+    q: Swing = SWINGS[a];
+  // 腕を重ねたときは、軌跡も飛び道具かどうかも、腕の技に従う
+  return {
+    s: arms
+      ? {
+          ...q,
+          foot: false,
+          left: (arms as Swing).left,
+          thrust: (arms as Swing).thrust,
+          shot: (arms as Swing).shot,
+          tilt: arms.tilt,
+        }
+      : q,
+    flip,
+    arms,
+  };
+};
+/** 始まりから当たるまでと、当たってから次へ移るまでの秒数。quick は技の速さの倍率 */
+export const timeOf = (b: Blade, quick = 1) => {
+  const r = b.s.rate * quick;
+  return { rate: r, lead: b.s.pre / r, tail: b.s.post / r };
+};

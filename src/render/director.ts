@@ -1,0 +1,221 @@
+import { dirTo, damp, wrap } from '../core/math';
+import type { Focus } from './camera';
+
+interface Who {
+  x: number;
+  z: number;
+  y: number;
+  model: { height: number };
+}
+type Pair = [number, number];
+/** 1カット。どの値も [始まり, 終わり]。yaw 0 は攻める側の真後ろ、π で真正面 */
+export interface Shot {
+  yaw: Pair;
+  dist: Pair;
+  height: Pair;
+  /** 見る高さ */ look: Pair;
+  /** 0 で攻める側、1 で相手を中心に写す */ on: Pair;
+  fov: Pair;
+  roll?: Pair;
+  /** ボタンの反対側へ寄せる割合 */ shift?: number;
+  sec: number;
+  /** 手持ちの揺れ */ hand?: number;
+}
+const s = (q: Partial<Shot> & Pick<Shot, 'yaw' | 'dist' | 'height'>): Shot => ({
+  look: [1.05, 1.05],
+  on: [0.5, 0.5],
+  fov: [50, 50],
+  sec: 1,
+  hand: 1,
+  ...q,
+});
+/** 構図の一覧 */
+export const SHOTS = {
+  /** 命令を選ぶ間。肩越しに、ゆっくり回り込む */
+  think: s({
+    yaw: [0.34, 0.52],
+    dist: [4.7, 4.4],
+    height: [1.8, 1.65],
+    on: [0.4, 0.4],
+    look: [0.98, 0.95],
+    fov: [47, 47],
+    shift: 0.11,
+    sec: 9,
+  }),
+  /** 走り込む。地面すれすれで追う */
+  dash: s({
+    yaw: [0.28, 0.75],
+    dist: [2.5, 3.1],
+    height: [0.42, 0.7],
+    on: [0.05, 0.5],
+    look: [0.95, 1.1],
+    fov: [68, 58],
+    roll: [0.1, 0],
+    sec: 0.4,
+  }),
+  /** 連続技。順に切り替える */
+  hits: [
+    s({ yaw: [1.15, 1.75], dist: [3.3, 2.9], height: [1.15, 1], fov: [52, 48], sec: 0.95 }),
+    s({ yaw: [2.55, 2.15], dist: [3.1, 2.8], height: [0.5, 0.62], fov: [58, 52], roll: [0.1, 0.03], sec: 0.95 }),
+    s({
+      yaw: [0.35, 0.85],
+      dist: [2.9, 2.7],
+      height: [1.7, 1.35],
+      on: [0.6, 0.6],
+      fov: [56, 50],
+      roll: [-0.07, 0],
+      sec: 0.95,
+    }),
+    s({ yaw: [1.9, 1.2], dist: [3.9, 3.1], height: [2.7, 1.9], fov: [50, 46], sec: 0.95 }),
+  ],
+  /** 離れて撃つ。銃口の側と、着弾の側 */
+  aim: [
+    s({
+      yaw: [0.38, 0.52],
+      dist: [2.5, 2.3],
+      height: [1.45, 1.35],
+      on: [0.12, 0.12],
+      look: [1.2, 1.2],
+      fov: [52, 48],
+      sec: 0.9,
+    }),
+    s({
+      yaw: [2.62, 2.45],
+      dist: [3, 2.8],
+      height: [0.75, 0.9],
+      on: [0.9, 0.9],
+      fov: [58, 52],
+      roll: [0.08, 0.02],
+      sec: 0.9,
+    }),
+    s({
+      yaw: [1.4, 1.1],
+      dist: [2.6, 2.4],
+      height: [0.8, 1],
+      on: [0.08, 0.08],
+      look: [1.1, 1.15],
+      fov: [54, 48],
+      sec: 0.9,
+    }),
+  ],
+  /** 締めの一撃。低い所から見上げ、寄りながら画角を詰める */
+  last: s({
+    yaw: [2.2, 1.55],
+    dist: [4.4, 2.8],
+    height: [0.38, 0.5],
+    look: [1.2, 1.15],
+    fov: [62, 46],
+    roll: [-0.13, 0.02],
+    sec: 0.75,
+  }),
+  /** 決まった後の余韻 */
+  after: s({ yaw: [1.5, 1.95], dist: [3, 3.7], height: [0.5, 0.8], look: [1.1, 1], fov: [46, 50], sec: 1.1 }),
+  /** 全体への技 */
+  wide: s({ yaw: [0.9, 1.5], dist: [6.4, 5.2], height: [2.5, 1.5], fov: [56, 50], sec: 1.6 }),
+  /** 敵の手番。主人公の肩越しに、迫る相手を正面から見る */
+  foe: s({
+    yaw: [0.62, 0.5],
+    dist: [4.3, 3.7],
+    height: [1.35, 1.25],
+    on: [0.34, 0.34],
+    look: [1.1, 1.1],
+    fov: [54, 50],
+    shift: 0.06,
+    sec: 1.4,
+  }),
+  /** 敵が大技をためる */
+  menace: s({
+    yaw: [2.7, 2.5],
+    dist: [2.7, 2.2],
+    height: [0.7, 0.8],
+    on: [0, 0],
+    look: [1.35, 1.4],
+    fov: [56, 50],
+    roll: [0.06, 0.02],
+    sec: 0.7,
+  }),
+  /** 見切った・受け流した */
+  parry: s({
+    yaw: [1.1, 1.75],
+    dist: [2.9, 2.6],
+    height: [0.9, 0.95],
+    look: [1.15, 1.15],
+    fov: [50, 42],
+    roll: [0.06, -0.02],
+    sec: 0.7,
+  }),
+};
+
+/** 戦いのカメラ。攻める側と相手を結ぶ線を基準に、カットを切り替えて動かす */
+export class Director {
+  private q: Shot | null = null;
+  private a!: Who;
+  private b!: Who;
+  private t = 0;
+  private axis = 0;
+  private x = 0;
+  private z = 0;
+  private side = 1;
+  private clock = 0;
+  readonly focus: Focus = { x: 0, y: 1, z: 0, dist: 4, height: 1.5, yaw: 0, hard: true };
+  get on() {
+    return !!this.q;
+  }
+  /** 切り替わった直後か */ fresh = false;
+  /** すれ違っても、向きの基準を変えない */ hold = false;
+  play(shot: Shot, a: Who, b: Who, side = this.side) {
+    this.q = shot;
+    this.a = a;
+    this.b = b;
+    this.side = side;
+    this.t = 0;
+    this.axis = dirTo(a.x, a.z, b.x, b.z);
+    [this.x, this.z] = this.mid(shot.on[0]);
+    this.fresh = true;
+    this.hold = false;
+  }
+  stop() {
+    this.q = null;
+  }
+  private mid(k: number): Pair {
+    return [this.a.x + (this.b.x - this.a.x) * k, this.a.z + (this.b.z - this.a.z) * k];
+  }
+  /** dt は実時間。遅い見せ場でも、カメラは止まらない */
+  update(dt: number): Focus | null {
+    const q = this.q;
+    if (!q) return null;
+    this.t += dt;
+    this.clock += dt;
+    const k = Math.min(1, this.t / q.sec),
+      e = 1 - (1 - k) ** 2.4,
+      v = (p: Pair) => p[0] + (p[1] - p[0]) * e,
+      f = this.focus,
+      d = Math.hypot(this.b.x - this.a.x, this.b.z - this.a.z);
+    if (d > 0.6 && !this.hold)
+      this.axis += wrap(dirTo(this.a.x, this.a.z, this.b.x, this.b.z) - this.axis) * (1 - Math.exp(-3 * dt));
+    const [mx, mz] = this.mid(v(q.on));
+    this.x = damp(this.x, mx, 11, dt);
+    this.z = damp(this.z, mz, 11, dt);
+    // 大きな相手や、離れた2人は、引いて写す
+    const tall = Math.max(this.a.model.height, this.b.model.height),
+      big = Math.max(1, tall / 2.05),
+      far =
+        Math.max(0, d - 2.2) *
+        0.42 *
+        (1 - Math.abs(Math.cos(v(q.yaw))) * 0.6) *
+        (q.on[1] > 0.15 && q.on[1] < 0.85 ? 1 : 0.15),
+      h = q.hand ?? 0,
+      c = this.clock,
+      up = Math.max(this.a.y, 0) * (1 - v(q.on)) * 0.6 + Math.max(this.b.y, 0) * v(q.on) * 0.6;
+    f.x = this.x + Math.sin(c * 1.7) * 0.025 * h;
+    f.z = this.z + Math.sin(c * 1.3 + 1) * 0.025 * h;
+    f.y = v(q.look) * (0.35 + big * 0.65) + up + Math.sin(c * 2.1) * 0.015 * h;
+    f.yaw = this.axis + Math.PI + v(q.yaw) * this.side;
+    f.dist = (v(q.dist) + far) * big;
+    f.height = v(q.height) * (0.5 + big * 0.5) + up * 0.5;
+    f.fov = v(q.fov);
+    f.shift = q.shift ?? 0;
+    f.roll = q.roll ? v(q.roll) * this.side : 0;
+    return f;
+  }
+}

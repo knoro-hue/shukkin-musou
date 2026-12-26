@@ -3,8 +3,6 @@ import { rand } from '../core/math';
 import { ELEMENTS } from '../config/look';
 import { Blaze } from './blaze';
 import { Realm } from './realm';
-import { makeCanvas } from './textures';
-import type { Shape } from '../combat/shapes';
 
 interface P {
   x: number;
@@ -23,52 +21,9 @@ interface P {
 
 const MAX = 260,
   SHADOWS = 14,
-  STARS = 18,
-  MARKS = 26;
+  STARS = 18;
 
-/** 予告範囲を描くシェーダー。1枚の四角形で円・直線・扇を描き分ける */
-function markMaterial() {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    depthTest: true,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-    uniforms: {
-      uKind: { value: 0 },
-      uP: { value: 0 },
-      uSize: { value: new THREE.Vector2(1, 1) },
-      uHalf: { value: 1 },
-      uColor: { value: new THREE.Color(0xff1808) },
-      uT: { value: 0 },
-    },
-    vertexShader:
-      'varying vec2 vP; uniform vec2 uSize; void main(){ vP = position.xz * uSize; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x*uSize.x, 0.0, position.z*uSize.y, 1.0); }',
-    fragmentShader: `varying vec2 vP; uniform float uKind,uP,uHalf,uT; uniform vec2 uSize; uniform vec3 uColor;
-      void main(){
-        float edge, prog; float w = 0.09;
-        if (uKind < 0.5) { float d = length(vP); edge = uSize.x*0.5 - d; prog = d/(uSize.x*0.5); }
-        else if (uKind < 1.5) { edge = min(uSize.x*0.5-abs(vP.x), uSize.y*0.5-abs(vP.y)); prog = vP.y/uSize.y+0.5; }
-        else { float d = length(vP); float a = abs(atan(vP.x, vP.y)); edge = min(uSize.x*0.5-d, (uHalf-a)*d); prog = d/(uSize.x*0.5); }
-        if (edge < 0.0) discard;
-        float fill = step(prog, uP);
-        float line = step(edge, w);
-        float stripe = step(0.5, fract((vP.x+vP.y)*1.6 - uT*1.5));
-        float a = 0.20 + 0.10*stripe + fill*0.38 + line*0.6;
-        gl_FragColor = vec4(mix(uColor, vec3(1.0,0.9,0.3), line*0.55 + step(0.93,uP)*0.5), min(a, 0.95));
-        #include <colorspace_fragment>
-      }`,
-  });
-}
-
-export interface Mark {
-  mesh: THREE.Mesh;
-  mat: THREE.ShaderMaterial;
-  used: boolean;
-}
-
-/** 粒子・予告・丸影・火花・画面揺れ・時間停止。全て使い回しで確保し直さない */
+/** 粒子・丸影・火花・画面揺れ・時間停止。全て使い回しで確保し直さない */
 export class Effects {
   readonly group = new THREE.Group();
   private parts: P[] = [];
@@ -81,13 +36,11 @@ export class Effects {
   private stars: THREE.InstancedMesh;
   private nShadow = 0;
   private nStar = 0;
-  private marks: Mark[] = [];
   /** 光る演出と、必殺技の結界 */ readonly blaze = new Blaze();
   readonly realm = new Realm();
   /** 白く飛ばす量と、画面が前へ跳ねる量（0〜1） */ flash = 0;
   kick = 0;
   private rings: { m: THREE.Mesh; t: number; max: number; r: number }[] = [];
-  private stamps: { m: THREE.Mesh; t: number }[] = [];
   /** 空気のゆがみが広がる輪。t は進み具合（0〜1） */ readonly wave = { x: 0, y: 0, z: 0, t: 1 };
   shock(x: number, y: number, z: number) {
     Object.assign(this.wave, { x, y, z, t: 0 });
@@ -123,16 +76,6 @@ export class Effects {
       m.frustumCulled = false;
       this.group.add(m);
     }
-    const quad = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    for (let i = 0; i < MARKS; i++) {
-      const mat = markMaterial(),
-        mesh = new THREE.Mesh(quad, mat);
-      mesh.visible = false;
-      mesh.frustumCulled = false;
-      mesh.renderOrder = 2;
-      this.group.add(mesh);
-      this.marks.push({ mesh, mat, used: false });
-    }
     this.group.add(this.blaze.group, this.realm.group);
     for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(
@@ -143,26 +86,6 @@ export class Effects {
       m.position.y = 0.06;
       this.group.add(m);
       this.rings.push({ m, t: 0, max: 0.4, r: 3 });
-    }
-    const [sc, sg] = makeCanvas(256, 256);
-    sg.strokeStyle = sg.fillStyle = '#e01010';
-    sg.lineWidth = 16;
-    sg.beginPath();
-    sg.arc(128, 128, 114, 0, 7);
-    sg.stroke();
-    sg.font = '900 88px "Hiragino Mincho ProN","Noto Serif CJK JP",serif';
-    sg.textAlign = 'center';
-    sg.textBaseline = 'middle';
-    sg.fillText('差戻', 128, 134);
-    const st = new THREE.CanvasTexture(sc);
-    st.colorSpace = THREE.SRGBColorSpace;
-    for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(quad, new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false }));
-      m.visible = false;
-      m.position.y = 0.025;
-      m.renderOrder = 1;
-      this.group.add(m);
-      this.stamps.push({ m, t: 0 });
     }
   }
 
@@ -312,47 +235,6 @@ export class Effects {
     (b.m.material as THREE.MeshBasicMaterial).color.set(color).multiplyScalar(1.9);
     b.m.visible = true;
   }
-  /** 床に「差戻」の印を life 秒残す */
-  floorStamp(x: number, z: number, r: number, life: number) {
-    const b = this.stamps.find((q) => q.t <= 0) ?? this.stamps[0];
-    b.t = life;
-    b.m.position.set(x, 0.025, z);
-    b.m.scale.setScalar(r * 2);
-    b.m.visible = true;
-  }
-
-  mark(): Mark | null {
-    const m = this.marks.find((q) => !q.used);
-    if (!m) return null;
-    m.used = true;
-    m.mesh.visible = true;
-    return m;
-  }
-  free(m: Mark) {
-    m.used = false;
-    m.mesh.visible = false;
-  }
-  setMark(m: Mark, s: Shape, progress: number, t: number, color = 0xff1808) {
-    const u = m.mat.uniforms;
-    u.uP.value = progress;
-    u.uT.value = t;
-    u.uColor.value.set(color);
-    if (s.kind === 'line') {
-      u.uKind.value = 1;
-      u.uSize.value.set(s.w, s.len);
-      m.mesh.position.set(s.x + (Math.sin(s.dir) * s.len) / 2, 0.04, s.z + (Math.cos(s.dir) * s.len) / 2);
-      m.mesh.rotation.y = s.dir;
-    } else {
-      u.uKind.value = s.kind === 'circle' ? 0 : 2;
-      u.uSize.value.set(s.r * 2, s.r * 2);
-      m.mesh.position.set(s.x, 0.04, s.z);
-      if (s.kind === 'cone') {
-        u.uHalf.value = s.half;
-        m.mesh.rotation.y = s.dir;
-      } else m.mesh.rotation.y = 0;
-    }
-  }
-
   beginFrame() {
     this.nShadow = this.nStar = 0;
   }
@@ -431,20 +313,9 @@ export class Effects {
         (r.m.material as THREE.MeshBasicMaterial).opacity = 1 - k;
         if (r.t <= 0) r.m.visible = false;
       }
-    for (const s of this.stamps)
-      if (s.t > 0) {
-        s.t -= dt;
-        (s.m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, s.t * 2) * 0.85;
-        if (s.t <= 0) s.m.visible = false;
-      }
   }
   clear() {
     for (const p of this.parts) if (p.life > 0) p.life = 0.0001;
-    for (const m of this.marks) this.free(m);
-    for (const s of this.stamps) {
-      s.t = 0;
-      s.m.visible = false;
-    }
     this.stop = this.slowT = this.shake = this.impact = this.flash = this.kick = 0;
     this.blaze.clear();
     this.realm.close();

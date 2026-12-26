@@ -284,18 +284,50 @@ for (const [n, f, side] of [
   put(n, F, { dur: b - a, hit: 0.42 });
   info.push([n, D.toFixed(1), best.map((x) => x.toFixed(2)).join()]);
 }
-// 宙返り・側転・飛び蹴り：[元の動き, 始まり, 終わり, 当たる瞬間, 正面の決め方]
-// front は始まりの胸の向き、L / R は当たる瞬間にその足が伸びている向きを正面とする
-for (const [n, f, a, b, hit, by] of [
-  ['kickFlip', '88_01', 0.34, 0.98, 0.49, 'front'],
-  ['flipSide', '90_08', 1.52, 2.2, 1.85, 'front'],
-  ['kickOver', '90_11', 0.06, 0.7, 0.43, 'front'],
-  ['wheel', '49_06', 1.7, 2.62, 2.12, 'front'],
-  ['kickFly', '90_05', 1.95, 2.8, 2.53, 'L'],
-  ['kickSpin', '88_06', 0.36, 0.95, 0.65, 'R'],
-  ['twist', '85_02', 4.08, 4.95, 4.45, 'front'],
-  ['kickSweep', '85_08', 5.02, 5.9, 5.4, 'R'],
-]) {
+// 戦いの動き：毎秒60コマで、元の速さのまま取り込む。[元の動き, 始まり, 終わり, 当たる瞬間, 正面の決め方]
+// 正面は front=始まりの胸の向き、LF/RF/LH/RH=当たる瞬間にその足・手が伸びている向き、H=両手の真ん中の向き
+const TURN = {
+  // 宙返り・側転・飛び蹴り・旋回
+  kickFlip: ['88_01', 0.2, 1.1, 0.49, 'front'],
+  flipSide: ['90_08', 1.4, 2.35, 1.85, 'front'],
+  kickOver: ['90_11', 0.06, 0.95, 0.43, 'front'],
+  wheel: ['49_06', 1.6, 2.7, 2.12, 'front'],
+  kickFly: ['90_05', 1.8, 3.0, 2.53, 'LF'],
+  kickSpin: ['88_06', 0.25, 1.15, 0.65, 'RF'],
+  twist: ['85_02', 3.95, 5.1, 4.45, 'front'],
+  kickSweep: ['85_08', 4.9, 6.05, 5.4, 'RF'],
+  butterfly: ['87_01', 1.3, 2.95, 2.08, 'RF'],
+  flyKick: ['75_16', 1.4, 2.5, 1.98, 'RF'],
+  tornado: ['90_06', 2.75, 4.3, 3.6, 'LF'],
+  crescent: ['135_01', 9.2, 10.4, 9.88, 'RF'],
+  // 拳
+  straight: ['13_17', 1.45, 2.45, 1.98, 'RH'],
+  punch: ['13_17', 8.4, 9.5, 9.02, 'RH'],
+  body: ['13_17', 4.7, 5.65, 5.22, 'RH'],
+  upper: ['13_17', 10.45, 11.45, 11.0, 'RH'],
+  lead: ['13_18', 3.0, 3.75, 3.32, 'LH'],
+  lunge: ['02_05', 9.5, 10.7, 10.12, 'RH'],
+  chopL: ['135_02', 8.0, 8.75, 8.36, 'LH'],
+  palm: ['135_02', 8.3, 9.4, 8.82, 'RH'],
+  dive: ['135_02', 4.35, 5.5, 4.84, 'LH'],
+  // 両手の剣・大剣・斧
+  cutDown: ['02_07', 0.75, 2.3, 1.52, 'H'],
+  cutBack: ['02_07', 2.7, 4.3, 3.5, 'H'],
+  cutCross: ['02_07', 6.75, 8.3, 7.5, 'H'],
+  cutFlat: ['02_07', 10.1, 11.5, 11.0, 'H'],
+  sweepA: ['02_08', 1.3, 2.75, 2.0, 'H'],
+  sweepB: ['02_08', 3.6, 5.2, 4.5, 'H'],
+  sweepLow: ['02_08', 6.0, 7.7, 7.04, 'H'],
+  sweepBig: ['02_08', 8.6, 10.6, 9.68, 'H'],
+  // 突き
+  stab: ['02_09', 1.5, 3.0, 2.2, 'RH'],
+  stabB: ['02_09', 3.9, 5.1, 4.42, 'RH'],
+  stabDeep: ['02_09', 5.5, 7.3, 6.58, 'RH'],
+  // かわす・受ける
+  duck: ['76_03', 6.35, 8.2, 6.95, 'front'],
+  hop: ['76_03', 2.9, 4.4, 3.4, 'front'],
+};
+for (const [n, [f, a, b, hit, by]] of Object.entries(TURN)) {
   const r = new BVHLoader().parse(fs.readFileSync(path.join(cmu, f + '.bvh'), 'utf8')),
     root = new THREE.Group();
   root.add(r.skeleton.bones[0]);
@@ -314,17 +346,21 @@ for (const [n, f, a, b, hit, by] of [
   }
   R.rest.y = low + R.rest.up;
   go(by === 'front' ? a : hit);
-  const d =
+  const to = (x) => R.wp(x).sub(R.wp('Hips')),
+    d =
       by === 'front'
         ? R.wp('LeftArm')
             .sub(R.wp('RightArm'))
             .cross(new THREE.Vector3(0, 1, 0))
-        : R.wp(by === 'R' ? 'RightFoot' : 'LeftFoot').sub(R.wp('Hips')),
-    h = R.wp('Hips');
+        : by === 'H'
+          ? to('LeftHand').add(to('RightHand'))
+          : to({ LF: 'LeftFoot', RF: 'RightFoot', LH: 'LeftHand', RH: 'RightHand' }[by]);
   d.y = 0;
   const yaw = new THREE.Quaternion().setFromUnitVectors(d.normalize(), new THREE.Vector3(0, 0, 1)),
-    N = Math.round((b - a) * FPS),
+    N = Math.round((b - a) * 60),
     F = [];
+  go(a);
+  const h = R.wp('Hips');
   for (let i = 0; i <= N; i++) {
     go(a + ((b - a) * i) / N);
     F.push(R.sample(yaw, h));
@@ -340,11 +376,11 @@ for (const [n, f, a, b, hit, by] of [
   // 1コマで大きくねじれる所は、前後のコマの間でならす
   for (const [k, g] of GB.entries()) {
     if (g === 'hips') continue;
-    for (let pass = 0; pass < 12; pass++) {
+    for (let pass = 0; pass < 24; pass++) {
       const jump = F.map((f, i) => (i ? f.q[k].angleTo(F[i - 1].q[k]) : 0)),
         was = F.map((f) => f.q[k].clone());
       for (let i = 1; i < N; i++)
-        if (Math.max(jump[i], jump[i + 1]) > 0.85)
+        if (Math.max(jump[i], jump[i + 1]) > 0.42)
           F[i].q[k]
             .copy(was[i - 1])
             .slerp(was[i + 1], 0.5)
@@ -413,7 +449,7 @@ for (const c of Object.values(clips))
       if (p.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
       for (const v of [q.x, q.y, q.z, q.w]) o = buf.writeInt16LE(Math.round(v * 32767), o);
     });
-    for (const v of f.p) o = buf.writeInt16LE(Math.round(Math.max(-3, Math.min(3, v)) * 10000), o);
+    for (const v of f.p) o = buf.writeInt16LE(Math.round(Math.max(-3.2, Math.min(3.2, v)) * 10000), o);
   });
 fs.writeFileSync(out, buf);
 console.log(Math.round(buf.length / 1024), 'KB', off, 'コマ', JSON.stringify(info));

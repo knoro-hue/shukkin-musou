@@ -1,5 +1,5 @@
 import { audio, vibrate } from '../audio/audio';
-import { Boss } from '../boss/boss';
+import { Boss } from '../battle/bosses';
 import { World } from '../combat/world';
 import { LEVEL } from '../config/battle';
 import { LIFE, type Outcome } from '../config/life';
@@ -115,7 +115,7 @@ export abstract class Flow {
   readonly cinema = new Cinema();
 
   // --- 主人公選び ---
-  protected demo: { t: number; i: number } | null = null;
+  protected demo: { t: number } | null = null;
 
   /** ビルの中にいる */
   protected inside = false;
@@ -259,7 +259,7 @@ export abstract class Flow {
   protected travel(to: Theme, title: string, sub: string, after?: () => void) {
     this.setMode('lift');
     this.input.setEnabled(false);
-    this.world.clearHazards();
+    this.world.endFight();
     this.ui.quest(null);
     this.ui.way(null);
     this.ui.tag(null);
@@ -298,7 +298,9 @@ export abstract class Flow {
     p.power *= o.power;
     p.speed = h.speed * o.speed;
     p.taken = o.taken;
-    p.cdMul = l.outfit === 'shirt' ? o.value : 1;
+    p.thrift = l.outfit === 'shirt' ? o.value : 1;
+    // 足の速さは、番の早さにも効く
+    p.nimble = 1 + (p.speed - 1) * 0.6;
     p.element = ELEMENT[l.element];
     this.dress();
     const arm = armOf(armState(l, l.gear), l.gear);
@@ -313,7 +315,7 @@ export abstract class Flow {
     p.hp = Math.min(p.hp, p.maxHp);
     p.power *= 1 + t.power;
     p.taken *= 1 - t.guard;
-    p.cdMul /= 1 + t.haste;
+    p.thrift /= 1 + t.haste;
     arm.crit += t.keen;
     arm.gauge += t.zeal;
     p.magic.haste = 1 / (1 + t.haste);
