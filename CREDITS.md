@@ -9,6 +9,7 @@
 
 The motion data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
-- PLATEAU のデータは、公開リポジトリ [OK-1234/akihabara-mini-city-plateau](https://github.com/OK-1234/akihabara-mini-city-plateau) の `assets/plateau` から取得しました。配布元（G空間情報センター）の原本との照合と、利用規約の最新版の確認は済んでいません（要確認）
-- VRoid のモデルは、公開リポジトリ madjin/vrm-samples から取得しました。利用条件はファイル内の表記で確認しています。VRoid の公式規約の最新版は確認できていません（要確認）
+- PLATEAU のデータは、公開リポジトリ [OK-1234/akihabara-mini-city-plateau](https://github.com/OK-1234/akihabara-mini-city-plateau) の `assets/plateau` から取得し、必要な範囲を切り出して軽くしています。配布元（G空間情報センター）の原本とは照合していません。再利用するときは PLATEAU Site Policy の最新版を確認してください
+- VRoid のモデルは、公開リポジトリ madjin/vrm-samples から取得しました。使ったファイルはすべて、内部の表記が「CC0・商用利用可・利用者の制限なし」です。元の .vrm は同梱していません
+- 同じ出典を、ゲームの「設定 → 素材の出典」にも表示しています
 - 壁・石畳・空・看板の絵、効果音、BGM は、すべてプログラムで描画・合成しています

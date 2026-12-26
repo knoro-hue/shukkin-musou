@@ -336,9 +336,13 @@ export class Ui {
   }
   settings(a: MenuActions, s: Settings, back: () => void) {
     const sw = (k: 'shake' | 'vibrate' | 'leftHand', label: string, on = 'オン', off = 'オフ') => `<div class="set">${label}<button class="btn sw ${s[k] ? 'on' : ''}" data-a="${k}">${s[k] ? on : off}</button></div>`;
-    const lv = Math.round(s.volume * 5), draw = () => { a.settings(s); this.settings(a, s, back); }, acts: Record<string, () => void> = { back, full: () => { void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).then(draw, () => this.toast('この環境では全画面にできません', 1.8)); }, shake: () => { s.shake = !s.shake; draw(); }, vibrate: () => { s.vibrate = !s.vibrate; draw(); }, leftHand: () => { s.leftHand = !s.leftHand; draw(); } };
+    const lv = Math.round(s.volume * 5), draw = () => { a.settings(s); this.settings(a, s, back); }, acts: Record<string, () => void> = { back, cred: () => this.credits(() => this.settings(a, s, back)), full: () => { void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).then(draw, () => this.toast('この環境では全画面にできません', 1.8)); }, shake: () => { s.shake = !s.shake; draw(); }, vibrate: () => { s.vibrate = !s.vibrate; draw(); }, leftHand: () => { s.leftHand = !s.leftHand; draw(); } };
     for (let i = 0; i <= 5; i++) acts[`v${i}`] = () => { s.volume = i / 5; draw(); };
-    this.open(`<h2>設定</h2><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div>${sw('shake', '画面揺れ')}${sw('vibrate', '振動（対応端末のみ）')}${sw('leftHand', 'ボタン配置', '左にボタン', '右にボタン')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}<button class="btn main" data-a="back">もどる</button>`, 'dark', acts);
+    this.open(`<h2>設定</h2><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div>${sw('shake', '画面揺れ')}${sw('vibrate', '振動（対応端末のみ）')}${sw('leftHand', 'ボタン配置', '左にボタン', '右にボタン')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="cred">素材の出典</button><button class="btn main" data-a="back">もどる</button></div>`, 'dark', acts);
+  }
+  /** 素材の出典。README を見ない人にも伝わるように、ゲームの中にも出す */
+  private credits(back: () => void) {
+    this.open(`<h2>素材の出典</h2><div class="help">${TEXT.credits.map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`, 'dark help-sheet', { back });
   }
   gameOver(a: MenuActions, label: string) {
     this.open(`<h2>本日は体調不良</h2><p>目が回った…。少し休めば大丈夫。<br>${label}から再開します</p><button class="btn main" data-a="r">すぐに復帰する</button><button class="btn" data-a="t">タイトルへ</button>`, 'dim', { r: () => a.retry(), t: () => a.title() });

@@ -1,5 +1,12 @@
 /** 台詞と画面の文言。短く、すぐ読めること */
 export const TEXT = {
+  /** 素材の出典。CREDITS.md と内容をそろえる */
+  credits: [
+    ['街', '国土交通省 Project PLATEAU の3D都市モデル（東京都千代田区 2025年度）を加工して作成<br>https://www.mlit.go.jp/plateau/'],
+    ['人物', 'VRoid Studio のサンプルモデル（CC0）を加工'],
+    ['動き', 'Quaternius Universal Animation Library 1・2（CC0）<br>CMU Graphics Lab Motion Capture Database（BVH変換 Bruce Hahne）<br>The motion data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.'],
+    ['その他', '会社・人物・店名はすべて架空です'],
+  ] as [string, string][],
   tutorial: {
     move: '左側に触れて倒すと歩く。右側をなぞると見回す',
     attack: '「弱」を連打。押すたびに違う技がつながる',
