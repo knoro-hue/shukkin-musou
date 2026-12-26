@@ -30,17 +30,6 @@ function decide() {
   if (g.mode !== 'play') return { ...base, act: 'none' };
   if (g.battle) {
     const F = w.fight;
-    // タイミングは、人なみのばらつきで自動で押す
-    window.AUTO ??= {
-      hit: 0,
-      guard: 0,
-      by: (h) => (g.tutorial.step === 'parry' || (!h && Math.random() < 0.4) ? 'parry' : 'dodge'),
-    };
-    if (g.modeT !== window.lastT) {
-      window.lastT = g.modeT;
-      const r = () => (g.tutorial.active ? 0 : (Math.random() + Math.random() - 1) * 0.12);
-      Object.assign(window.AUTO, { hit: r(), guard: r() });
-    }
     freeze(false);
     if (!F || F.phase !== 'command') return { ...base, act: 'watch' };
     const s = g.tutorial.step,
@@ -48,7 +37,7 @@ function decide() {
       cost = Math.min(...F.techs.map((m) => F.cost(m)));
     if (open('back')) return { ...base, tut: s, act: 'cmd', k: open('t0') ? 't0' : 's0' };
     if (s === 'skill') return { ...base, tut: s, act: 'cmd', k: 'tech' };
-    if (s) return { ...base, tut: s, act: 'cmd', k: 'attack' };
+    if (s) return { ...base, tut: s, act: 'cmd', k: s === 'guard' ? 'guard' : 'attack' };
     if (!F.blocked({ kind: 'special' })) return { ...base, act: 'cmd', k: 'special' };
     if (p.hp < p.maxHp * 0.3 && F.rounds % 2) return { ...base, act: 'cmd', k: 'guard' };
     return { ...base, act: 'cmd', k: p.gauge >= cost + 30 && !F.techs[0].buff ? 'tech' : 'attack' };

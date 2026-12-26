@@ -1,5 +1,3 @@
-import { TEXT } from '../config/dialogue';
-import type { Cue, Grade } from '../battle/judge';
 import type { Command, Phase } from '../battle/fight';
 import type { MoveDef, StyleId } from '../config/moves';
 import type { Spell } from '../life/orbs';
@@ -20,23 +18,16 @@ export interface FightView {
   /** 0 使えない、1 必殺、2 奥義 */ special: 0 | 1 | 2;
   flee: boolean;
   /** この先の順番 */ order: { name: string; me: boolean }[];
-  rings: { x: number; y: number; k: number; cue: Cue }[];
-  /** 受け流せない技 */ heavy: boolean;
 }
 type Page = 'main' | 'tech' | 'magic';
-const WORDS: Record<Grade, string> = { perfect: 'Perfect', good: 'Good', miss: 'Miss' };
-const ring = '<div class="ring hide"><u></u><i></i></div>';
 
-/** ターン制の操作：命令の一覧、行動順、縮む輪、かわす・受け流す */
+/** ターン制の操作：命令の一覧、行動順 */
 export abstract class CommandUi extends BattleUi {
   /** 命令。できなければ理由が返る */
   onCommand: (c: Command) => string = () => '';
   /** 狙う相手を替える */ onTarget = () => {};
-  /** 守りのボタン。at は触れた時刻 */
-  onGuard: (k: 'dodge' | 'parry', at: number) => void = () => {};
   private page: Page = 'main';
   private view: FightView | null = null;
-  private rings: HTMLElement[];
   private acts: Record<string, () => void> = {};
 
   constructor(root: HTMLElement, cam: CameraRig, screen: Screen) {
@@ -48,8 +39,6 @@ export abstract class CommandUi extends BattleUi {
       return e;
     };
     add('<div id="order" class="hide"></div>');
-    this.rings = [0, 1, 2].map(() => add(ring));
-    add('<div id="grade"><b></b><small></small></div>');
     add('<div id="act" class="hide"><small></small><b></b><em></em></div>');
     let held: { id: number; x: number; y: number; k: string } | null = null;
     const c = add('<div id="cmd" class="hide"></div>');
@@ -68,21 +57,6 @@ export abstract class CommandUi extends BattleUi {
       if (h?.id === e.pointerId && Math.hypot(e.clientX - h.x, e.clientY - h.y) < 12) this.acts[h.k]?.();
     });
     c.addEventListener('pointercancel', () => (held = null));
-    const g = add(
-      '<div id="guard" class="hide"><button data-g="parry"><b>受け流す</b><small></small></button><button data-g="dodge"><b>かわす</b><small>画面のどこでも</small></button></div>',
-    );
-    for (const b of g.querySelectorAll<HTMLElement>('button')) {
-      b.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        b.classList.add('on');
-        this.onGuard(b.dataset.g as 'dodge' | 'parry', e.timeStamp);
-      });
-      for (const n of ['pointerup', 'pointercancel', 'pointerleave'] as const)
-        b.addEventListener(n, () => b.classList.remove('on'));
-    }
-    add('<div id="tap" class="hide">輪が重なる瞬間に、画面をタップ</div>');
   }
 
   hud(on: boolean) {
@@ -95,21 +69,6 @@ export abstract class CommandUi extends BattleUi {
     this.view = v;
     this.show('cmd', v?.phase === 'command');
     this.show('order', v?.phase === 'command' || v?.phase === 'watch');
-    this.show('guard', v?.phase === 'defend');
-    this.show('tap', v?.phase === 'attack' && v.rings.length > 0);
-    const W = this.root.clientWidth,
-      H = this.root.clientHeight;
-    this.rings.forEach((e, i) => {
-      const r = v?.rings[i];
-      this.set(`ring${i}`, !!r, () => e.classList.toggle('hide', !r));
-      if (!r) return;
-      const [u, s] = e.children as unknown as [HTMLElement, HTMLElement];
-      e.style.transform = `translate(${r.x * W}px, ${r.y * H}px)`;
-      // 縮む速さを一定にして、重なる瞬間を読みやすくする
-      s.style.transform = `scale(${1 + r.k * 2.1})`;
-      s.style.opacity = String(Math.min(1, (1 - r.k) * 3) * (i ? 0.55 : 1));
-      u.style.opacity = i ? '0' : '1';
-    });
     if (!v) {
       this.page = 'main';
       this.act(null);
@@ -121,10 +80,6 @@ export abstract class CommandUi extends BattleUi {
       this.el.order.innerHTML = v.order
         .map((o, i) => `<span class="${o.me ? 'me' : ''}${i ? '' : ' now'}">${o.name}</span>`)
         .join('');
-    });
-    this.set('heavy', v.heavy, () => {
-      this.el.guard.classList.toggle('heavy', v.heavy);
-      this.el.guard.querySelector('[data-g=parry] small')!.textContent = v.heavy ? '受け流せない' : '成功で反撃';
     });
     if (v.phase === 'command') this.commands(v);
   }
@@ -211,40 +166,13 @@ export abstract class CommandUi extends BattleUi {
     const e = this.el.act;
     e.querySelector('small')!.textContent = a.who;
     e.querySelector('b')!.textContent = a.name;
-    e.querySelector('em')!.textContent = a.heavy ? 'かわせ！' : '';
+    e.querySelector('em')!.textContent = a.heavy ? '大技' : '';
     e.animate(
       [
         { transform: 'translateX(-40px)', opacity: 0 },
         { transform: 'none', opacity: 1 },
       ],
       { duration: 160, easing: 'ease-out' },
-    );
-  }
-  /** 押したタイミングの判定を、輪の位置に出す */
-  grade(c: Cue, x: number, y: number) {
-    const e = this.el.grade,
-      g = c.grade!;
-    e.className = g;
-    e.querySelector('b')!.textContent = WORDS[g];
-    e.querySelector('small')!.textContent =
-      g === 'perfect'
-        ? c.kind === 'hit'
-          ? ''
-          : c.press === 'parry'
-            ? TEXT.parry
-            : TEXT.perfect
-        : c.off < 0
-          ? '早い'
-          : '遅い';
-    const at = `translate(${x * this.root.clientWidth}px, ${y * this.root.clientHeight - 62}px) translate(-50%, -50%)`;
-    e.animate(
-      [
-        { transform: `${at} scale(1.7)`, opacity: 0 },
-        { transform: `${at} scale(1)`, opacity: 1, offset: 0.16 },
-        { transform: `${at} scale(1)`, opacity: 1, offset: 0.7 },
-        { transform: `${at} translateY(-14px)`, opacity: 0 },
-      ],
-      { duration: 620, easing: 'ease-out', fill: 'both' },
     );
   }
 }

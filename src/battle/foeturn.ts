@@ -4,17 +4,15 @@ import type { FoeAct } from '../config/enemies';
 import { ELEMENTS, type Element } from '../config/look';
 import { BUFFS, STYLES } from '../config/moves';
 import { bladeOf, timeOf, type SwingRef } from '../config/swings';
-import { AILMENT, COUNTER, GUARD, HOME, STEP, ZEAL } from '../config/turns';
+import { AILMENT, COUNTER, GUARD, HOME, REACT, STEP, ZEAL } from '../config/turns';
 import { clamp, dirTo, lerp, pick, rand } from '../core/math';
 import { SHOTS } from '../render/director';
-import type { Fight, Script } from './fight';
+import type { Fight, React, Script } from './fight';
 import { Mob, type Foe } from './foe';
-import type { Cue } from './judge';
 
 const LOVE: Element = { kind: 'light', a: 0xff5fae, b: 0xffc4e2 },
   /** 敵の衝撃や光線の色 */ glow = (f: Foe): Element =>
     f.id === 'maid' ? LOVE : f.id === 'joker' ? ELEMENTS.rulers : ELEMENTS.fists,
-  /** 判定を確かめるのは、重なった瞬間よりわずかに後 */ SETTLE = 0.062,
   ease = (k: number) => k * k * (3 - 2 * k);
 
 /** 主人公の守りの動き */
@@ -31,14 +29,14 @@ class Defence {
     private f: Foe,
     private a: FoeAct,
   ) {}
-  /** 押した瞬間に動き出す */
-  begin(c: Cue) {
+  /** 自動でかわす・受け流す動きを始める */
+  begin(r: 'parry' | 'dodge') {
     const { p, w } = this.F,
       near = this.a.kind === 'swing',
       out = this.a.kind === 'quake' || this.a.kind === 'shout' || this.a.kind === 'slam' || this.a.kind === 'final';
     this.at = this.F.clock;
     this.n++;
-    if (c.press === 'parry') {
+    if (r === 'parry') {
       this.pose = 'parry';
       this.len = 0.45;
       this.sx = this.sz = this.back = 0;
@@ -47,7 +45,7 @@ class Defence {
     }
     // 見切ると、弾をかわすように大きくのけぞる。広がる攻撃は跳んでよける
     this.pose =
-      c.grade === 'perfect' && !out && this.a.kind !== 'rush'
+      !out && this.n % 3 !== 0 && this.a.kind !== 'rush'
         ? 'lean'
         : out
           ? 'dodgeBack'
@@ -96,7 +94,7 @@ class Defence {
   }
 }
 
-/** 敵の手番：近づき、振りかぶり、打つ。1撃ごとに、かわすか受け流す */
+/** 敵の手番：近づき、振りかぶり、打つ。1撃ごとに、主人公が自動でかわすか受け流す */
 export function* foeTurn(F: Fight, f: Foe): Script {
   const { p, w } = F,
     a = f.choose(),
@@ -138,24 +136,26 @@ export function* foeTurn(F: Fight, f: Foe): Script {
     });
 
   // 打つ
-  const wide = (F.guarding ? GUARD.wide : 1) * (F.buffs.ward ? 1.25 : 1),
-    t0 = F.clock,
-    cues = a.beats.map((_, i) => F.judge.add(t0 + a.beats.slice(0, i + 1).reduce((n, v) => n + v, 0), 'guard', wide));
+  const t0 = F.clock,
+    hits = a.beats.map((_, i) => ({
+      at: t0 + a.beats.slice(0, i + 1).reduce((n, v) => n + v, 0),
+      react: F.react(a),
+    }));
   F.phase = 'defend';
-  F.onGuard = (c) => D.begin(c);
   audio.sfx('warn');
   F.director.hold = a.kind === 'rush';
   const fx = p.x,
     fz = p.z;
   let parried = 0,
     clean = true;
-  for (let i = 0; i < cues.length; i++) {
-    const c = cues[i],
+  for (let i = 0; i < hits.length; i++) {
+    const c = hits[i],
       from = F.clock,
       wind = c.at - from,
       ref = a.poses?.[Math.min(i, a.poses.length - 1)] ?? 'toss',
       pose = attackPose(f, a, ref, i);
-    let shot = false;
+    let shot = false,
+      moved = c.react === 'hurt';
     while (F.clock < c.at) {
       const k = clamp((F.clock - from) / wind, 0, 1);
       if (k < 0.6 && a.kind !== 'rush') f.dir = f.dirToPlayer;
@@ -165,26 +165,24 @@ export function* foeTurn(F: Fight, f: Foe): Script {
         shot = true;
         throwPaper(F, f, c.at - F.clock);
       }
+      if (!moved && c.at - F.clock < REACT.lead) {
+        moved = true;
+        D.begin(c.react as 'parry' | 'dodge');
+      }
       D.step();
       yield;
     }
     strikeFx(F, f, a, el, i);
-    while (F.clock < c.at + SETTLE) {
-      pose(1, F.clock - c.at, wind);
-      if (a.kind === 'rush') run(F, f, F.clock - c.at, x0, z0, fx, fz);
-      D.step();
-      yield;
-    }
-    const r = settle(F, f, a, c);
+    const r = settle(F, f, a, c.react);
     if (r === 'parry') parried++;
     if (r === 'hurt') D.hurt();
-    clean &&= r === 'parry' || (r === 'dodge' && c.grade === 'perfect');
+    clean &&= r !== 'hurt';
     if (p.isDown) {
       f.acting = false;
       return;
     }
     // 次の1撃までの短い振り抜き
-    const next = cues[i + 1]?.at ?? c.at + 0.5,
+    const next = hits[i + 1]?.at ?? c.at + 0.5,
       until = Math.min(c.at + 0.2, next - 0.24);
     while (F.clock < until) {
       pose(1, F.clock - c.at, wind);
@@ -195,7 +193,7 @@ export function* foeTurn(F: Fight, f: Foe): Script {
   }
   if (a.kind === 'rush')
     yield* F.wait(0.26, () => {
-      run(F, f, F.clock - cues[0].at, x0, z0, fx, fz);
+      run(F, f, F.clock - hits[0].at, x0, z0, fx, fz);
       f.model.pose('rush', f.t, 20);
       D.step();
     });
@@ -300,44 +298,35 @@ function strikeFx(F: Fight, f: Foe, a: FoeAct, el: Element, i: number) {
   }
 }
 
-/** 押したタイミングで、受けるダメージが決まる */
-function settle(F: Fight, f: Foe, a: FoeAct, c: Cue): 'parry' | 'dodge' | 'hurt' {
-  const { p, w } = F,
-    g = c.grade,
-    dmg = a.dmg * f.power * GUARD.might;
-  if (g && g !== 'miss' && c.press === 'parry' && !a.heavy) {
-    if (g === 'perfect') {
-      w.fx.blaze.flare(p.x + Math.sin(p.dir) * 0.6, 1.3, p.z + Math.cos(p.dir) * 0.6, 1.8, p.element, 0.25);
-      w.fx.blaze.sparks(p.x + Math.sin(p.dir) * 0.6, 1.3, p.z + Math.cos(p.dir) * 0.6, 22, p.element, 9);
-      w.fx.hitStop(0.07);
-      w.fx.slow(0.35, 0.16);
-      w.fx.punch(0.4);
-      audio.sfx('guard');
-      audio.sfx('perfect');
-      vibrate(25);
-      p.addGauge(ZEAL.parry * p.arm.gauge);
-      F.opened = true;
-      w.events.tutorial('parry');
-      return 'parry';
-    }
+/** 1撃の結果。返り値は、気絶していなければ受けた反応そのまま */
+function settle(F: Fight, f: Foe, a: FoeAct, r: React): React {
+  const { p, w } = F;
+  if (r === 'parry') {
+    const x = p.x + Math.sin(p.dir) * 0.6,
+      z = p.z + Math.cos(p.dir) * 0.6;
+    w.fx.blaze.flare(x, 1.3, z, 1.8, p.element, 0.25);
+    w.fx.blaze.sparks(x, 1.3, z, 22, p.element, 9);
+    w.fx.hitStop(0.07);
+    w.fx.slow(0.35, 0.16);
+    w.fx.punch(0.4);
+    w.events.popup(TEXT.parry, p.x, 2.6, p.z, 'perfect');
     audio.sfx('guard');
-    w.fx.spark(p.x, 1.3, p.z, 8, 0xffffff);
-    p.receive(dmg * GUARD.chip, f.x, f.z, F.guarding);
-    return 'dodge';
+    audio.sfx('perfect');
+    vibrate(25);
+    p.addGauge(ZEAL.parry * p.arm.gauge);
+    F.opened = true;
+    return r;
   }
-  if (g && g !== 'miss' && c.press !== 'parry') {
-    p.addGauge((g === 'perfect' ? ZEAL.dodge : ZEAL.dodge * 0.4) * p.arm.gauge);
-    w.events.tutorial('dodge');
-    if (g === 'perfect') {
-      w.fx.ring(p.x, p.z, 2.6, 0x60f0ff, 0.45);
-      w.fx.slow(0.3, 0.16);
-      audio.sfx('perfect');
-      F.opened = true;
-    } else p.receive(dmg * GUARD.brush, f.x, f.z, F.guarding);
-    return 'dodge';
+  if (r === 'dodge') {
+    p.addGauge(ZEAL.dodge * p.arm.gauge);
+    w.fx.ring(p.x, p.z, 2.6, 0x60f0ff, 0.45);
+    w.fx.slow(0.3, 0.16);
+    w.events.popup(TEXT.perfect, p.x, 2.6, p.z, 'perfect');
+    audio.sfx('perfect');
+    F.opened = true;
+    return r;
   }
-  if (g && a.heavy && c.press === 'parry') w.events.popup(TEXT.noParry, p.x, 2.8, p.z, 'bad');
-  p.receive(dmg * (!g ? 1 : c.press === 'parry' ? GUARD.foul : GUARD.graze), f.x, f.z, F.guarding);
+  p.receive(a.dmg * f.power * GUARD.might, f.x, f.z, F.guarding);
   if (a.root && !p.isDown) {
     F.delay(AILMENT.root);
     w.events.toast(TEXT.rootedTip, 1.4);

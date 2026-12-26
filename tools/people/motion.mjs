@@ -424,6 +424,21 @@ for (const n of ['walk', 'run', 'sprint', 'zombie', 'carry']) {
     ph: +(l.indexOf(Math.max(...l)) / N).toFixed(3),
   };
 }
+// 走りの元データには、膝が1コマだけ大きく跳ねる所がある。前後のコマとならす（1周がつながったまま）
+for (const n of ['run', 'sprint'])
+  for (let pass = 0; pass < 3; pass++) {
+    const F = clips[n].frames,
+      N = F.length - 1,
+      was = F.map((f) => f.q.map((q) => q.clone()));
+    F.forEach((f, i) =>
+      f.q.forEach((q, k) =>
+        q
+          .copy(was[(i + N - 1) % N][k])
+          .slerp(was[(i + 1) % N][k], 0.5)
+          .slerp(was[i][k], 0.5),
+      ),
+    );
+  }
 const head = { fps: FPS, clips: {} };
 let off = 0;
 for (const [n, c] of Object.entries(clips)) {

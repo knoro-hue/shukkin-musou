@@ -96,10 +96,7 @@ export class Game extends MenuFlow {
   // --- 組み立て ---
   private createInput() {
     return new Input(this.ui.layer, this.screen, {
-      press: (at) => this.onPress(at),
-      guard: (k, at) => {
-        if (this.mode === 'play' && !this.paused) this.world.fight?.press(at, k);
-      },
+      press: () => this.onPress(),
       command: (n) => {
         if (this.mode === 'play' && !this.paused) this.ui.commandKey(n);
       },
@@ -134,9 +131,6 @@ export class Game extends MenuFlow {
   private connectUi() {
     this.ui.onCommand = (c) => (this.mode === 'play' && !this.paused && this.world.fight?.choose(c)) || '';
     this.ui.onTarget = () => this.world.fight?.aim(null);
-    this.ui.onGuard = (k, at) => {
-      if (this.mode === 'play' && !this.paused) this.world.fight?.press(at, k);
-    };
     this.ui.onPunch = () => this.punch();
     this.ui.onGrab = () => {
       const t = this.talkTarget;
@@ -307,18 +301,6 @@ export class Game extends MenuFlow {
         audio.sfx('pickup');
       },
       act: (who, name, heavy) => this.ui.act({ who, name, heavy }),
-      graded: (c) => {
-        const F = this.world.fight!,
-          at = c.kind === 'guard' ? this.player : F.target,
-          q = this.world.cam.project(
-            at.x,
-            c.kind === 'guard' ? 1.15 : Math.min(2.4, F.target.model.height * 0.58),
-            at.z,
-          );
-        this.ui.grade(c, q.behind ? 0.5 : clamp(q.x, 0.15, 0.85), q.behind ? 0.5 : clamp(q.y, 0.25, 0.8));
-        audio.sfx(c.grade === 'perfect' ? 'perfect' : c.grade === 'good' ? 'push' : 'guard');
-        vibrate(c.grade === 'perfect' ? 18 : 8);
-      },
       foeDown: (f) => this.onFoeDown(f),
       playerDown: () => this.onPlayerDown(),
       rescue: () => {
@@ -361,7 +343,6 @@ export class Game extends MenuFlow {
     this.ui.mirror(s.leftHand);
     this.world.cam.hand = s.leftHand ? -1 : 1;
     this.input.mirrored = s.leftHand;
-    if (this.world.fight) this.world.fight.shift = s.shift / 1000;
     this.display.setQuality(s.quality);
   }
 
@@ -464,7 +445,7 @@ export class Game extends MenuFlow {
     const real = clamp(ms / 1000, 0, 0.1);
     if (!this.paused) {
       if (this.world.time > 1.5) this.display.watch(ms);
-      this.tick(real, now);
+      this.tick(real);
       this.ui.update(real);
     }
     this.draw();
@@ -508,7 +489,7 @@ export class Game extends MenuFlow {
     w.shade();
   }
 
-  private tick(real: number, now: number) {
+  private tick(real: number) {
     this.modeT += real;
     if (this.cinema.on) {
       this.playCinema(real);
@@ -527,7 +508,6 @@ export class Game extends MenuFlow {
     if (this.mode !== 'dead') audio.duck(false);
     if (LIVE.includes(this.mode) && !this.seated) this.simulate(dt);
     else this.pose(real);
-    w.fight?.mark(now, real > 0 ? dt / real : 1);
     w.fx.updateReal(real);
 
     const goal = this.mode === 'play' && !this.fighting ? this.goal : null;
@@ -736,11 +716,6 @@ export class Game extends MenuFlow {
       special: F.blocked({ kind: 'special' }) ? 0 : p.arteReady ? 2 : 1,
       flee: F.canFlee,
       order: F.order(6).map((f) => ({ name: f ? f.name : '自分', me: !f })),
-      rings: F.rings().flatMap((r) => {
-        const q = w.cam.project(r.x, r.y, r.z);
-        return q.behind ? [] : [{ x: clamp(q.x, 0.14, 0.86), y: clamp(q.y, 0.24, 0.8), k: r.k, cue: r.cue }];
-      }),
-      heavy: !!F.move?.heavy,
     };
   }
   /** 殴りかかれる相手。話せる人か、すぐそばを歩く人 */

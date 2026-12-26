@@ -523,7 +523,7 @@ export abstract class Hud {
     if (!step) return;
     this.toast('', 0.01);
     this.el.tut.querySelector('b')!.textContent = TEXT.tutorial[step];
-    this.el.tut.querySelector('em')!.textContent = step === 'done' ? '' : `練習 ${n}/5　時計は止まっています`;
+    this.el.tut.querySelector('em')!.textContent = step === 'done' ? '' : `練習 ${n}/3　時計は止まっています`;
   }
   /** 必殺技のカットイン。顔の帯が走り、技名が叩きつけられる */
   cutin(title: string, line: string, face: string | null, long = 1150) {

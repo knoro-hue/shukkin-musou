@@ -16,7 +16,7 @@ export interface Hit {
   /** 体勢を崩す強さ */ crush: number;
   /** 吹き飛ばして倒す */ down?: boolean;
   heavy?: boolean;
-  /** ぴったりのタイミングで打った */ sharp?: boolean;
+  /** 連続技の、1つの技を締める1撃 */ close?: boolean;
 }
 export type HitResult = 'hit' | 'guard' | 'none';
 /** 元は街や会社の人だった敵。見た目と名前を引き継ぐ */

@@ -44,7 +44,7 @@ export class Magic {
     this.bursts = [];
     this.cures = [];
   }
-  /** mul はタイミングによる倍率 */
+  /** mul は威力の倍率 */
   cast(s: Spell, f: Foe | null, mul: number) {
     const p = this.p;
     if (!s.el) {

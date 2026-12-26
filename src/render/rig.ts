@@ -3,6 +3,8 @@ import { GeoBag, type PartOpt } from './geo';
 import { flatShadow, mirrorMaterial, outlineMaterial, toonMaterial } from './materials';
 /** 1秒に足が回る数の上限 */
 const CADENCE_MAX = 2.05;
+/** 走る姿勢へ移る速さの上限（脚の長さ/秒²）。立ち姿から離れる所がいちばん遅い */
+const ACCEL_MAX = (v: number) => 12 + 9 * v;
 import { BONES, gait, mix, motion, MOVING, sample } from './motion';
 import { POSES, type Pose } from './poses';
 
@@ -269,7 +271,8 @@ export class CharModel {
       v = jumped || dt <= 0 ? 0 : d / dt / (this.leg * this.scale);
     const step = this.poseT - this.lastT;
     this.lastT = this.poseT;
-    this.speed += ((move ? v : 0) - this.speed) * (1 - Math.exp(-14 * dt));
+    // 走り出しは、立ち姿から全力の走りまで一気に変わらないよう、姿勢の変わる速さを抑える
+    this.speed += Math.min(((move ? v : 0) - this.speed) * (1 - Math.exp(-14 * dt)), ACCEL_MAX(this.speed) * dt);
     const fresh = this.poseName !== this.playing || again,
       snap = this.rate > 90;
     this.playing = this.poseName;

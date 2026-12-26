@@ -14,10 +14,10 @@ export interface RivalDef {
 export const VILLAINS: RivalDef[] = [
   { id: 'hiruma', name: '蛭間', post: '社長', hp: 530, power: 1, speed: 1.05, poise: 2 },
   { id: 'hiruma2', name: '蛭間', post: '社長', hp: 1010, power: 1.25, speed: 1.15, poise: 3 },
-  { id: 'mido', name: '御堂', post: '専務', hp: 1820, power: 1.45, speed: 1.2, poise: 5 },
+  { id: 'mido', name: '御堂', post: '専務', hp: 1820, power: 1.25, speed: 1.2, poise: 5 },
 ];
 export const RIVALS: RivalDef[] = [
-  { id: 'president', name: '永井', post: '社長', hp: 1370, power: 1.6, speed: 1.2, poise: 5 },
+  { id: 'president', name: '永井', post: '社長', hp: 1370, power: 1.1, speed: 1.2, poise: 5 },
   { id: 'M', name: '長田', post: '幹部', power: 1, speed: 1, poise: 0 },
   { id: 'C', name: '尾崎', post: '幹部', power: 1, speed: 1, poise: 0 },
   { id: 'G', name: '西村', post: '幹部', power: 1, speed: 1, poise: 0 },
@@ -30,6 +30,7 @@ export const JOKER = {
   id: 'joker',
   name: 'ジョーカー 西尾',
   hp: 2100,
+  power: 0.45,
   radius: 0.46,
   chance: 0.25,
   /** 体力がこの割合を切ると切り札を使う */ phase2At: 0.5,

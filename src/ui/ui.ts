@@ -19,7 +19,6 @@ import {
 import { ELEMENT, ELEMENT_IDS, type ElementId } from '../config/elements';
 import { chainOf, comboList, STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
-import { JUDGE } from '../config/turns';
 import { LIFE } from '../config/life';
 import { REST_IDS, restNeed, RESTS, type RestId } from '../config/rest';
 import { dateOf, isHoliday, signed, titleOf, yen, type Life } from '../life/life';
@@ -183,7 +182,7 @@ export class Ui extends GachaUi {
         .map(([k, n]) => `<span>${k}</span><b>${n}</b>`)
         .join(
           '',
-        )}</div><p>「攻撃」は、上から順に全部つながる。輪に合わせて押すほど強い${more ? `　／　武器を鍛えると、あと${more}つ増える` : ''}</p><button class="btn main" data-a="back">もどる</button>`,
+        )}</div><p>「攻撃」は、上から順に全部つながる。締めの後に追撃が続くこともある${more ? `　／　武器を鍛えると、あと${more}つ増える` : ''}</p><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       { back },
     );
@@ -426,14 +425,6 @@ export class Ui extends GachaUi {
             document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
           ).then(draw, () => this.toast('この環境では全画面にできません', 1.8));
         },
-        early: () => {
-          s.shift = Math.max(-JUDGE.shift, s.shift - 10);
-          draw();
-        },
-        late: () => {
-          s.shift = Math.min(JUDGE.shift, s.shift + 10);
-          draw();
-        },
         shake: () => {
           s.shake = !s.shake;
           draw();
@@ -457,7 +448,7 @@ export class Ui extends GachaUi {
         draw();
       };
     this.open(
-      `<h2>設定</h2><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div><div class="set">画質<button class="btn sw on" data-a="quality">${{ auto: '自動', smooth: 'なめらか優先', high: 'きれい優先' }[s.quality]}</button></div><div class="set">判定の補正<div class="nudge"><button class="btn" data-a="early" aria-label="早める">−</button><b>${s.shift > 0 ? '+' : ''}${s.shift}ミリ秒</b><button class="btn" data-a="late" aria-label="遅らせる">＋</button></div></div>${sw('shake', '画面揺れ')}${sw('vibrate', '振動（対応端末のみ）')}${sw('leftHand', 'ボタン配置', '左にボタン', '右にボタン')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="cred">素材の出典</button><button class="btn main" data-a="back">もどる</button></div>`,
+      `<h2>設定</h2><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div><div class="set">画質<button class="btn sw on" data-a="quality">${{ auto: '自動', smooth: 'なめらか優先', high: 'きれい優先' }[s.quality]}</button></div>${sw('shake', '画面揺れ')}${sw('vibrate', '振動（対応端末のみ）')}${sw('leftHand', 'ボタン配置', '左にボタン', '右にボタン')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="cred">素材の出典</button><button class="btn main" data-a="back">もどる</button></div>`,
       'dark',
       acts,
     );

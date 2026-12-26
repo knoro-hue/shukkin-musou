@@ -4,14 +4,13 @@ import { TEXT } from '../config/dialogue';
 import { STYLES, type MoveDef } from '../config/moves';
 import { CASTING } from '../config/orbs';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
-import { GAP, GRADE, HOME, STEP, ZEAL } from '../config/turns';
+import { GAP, HOME, POWER, STEP, ZEAL } from '../config/turns';
 import { dirTo, lerp, rand } from '../core/math';
 import type { Spell } from '../life/orbs';
 import { SHOTS } from '../render/director';
 import { stride } from '../render/motion';
 import type { Fight, Script } from './fight';
 import type { Foe } from './foe';
-import type { Cue } from './judge';
 
 /** 技の中の1撃 */
 interface Beat {
@@ -22,12 +21,10 @@ interface Beat {
   lead: number;
   tail: number;
   rate: number;
-  cue: Cue;
   /** その技の最後の1撃 */ close: boolean;
   /** 追撃の番号。0 は追撃ではない */ chase: number;
 }
-const ease = (k: number) => k * k * (3 - 2 * k),
-  mulOf = (c: Cue) => (c.grade ? GRADE[c.grade] : GRADE.none);
+const ease = (k: number) => k * k * (3 - 2 * k);
 
 const dashTime = (m: number) => (m < 0.5 ? 0 : Math.min(STEP.dash.max, STEP.dash.base + m * STEP.dash.perM));
 /** 走り込む。相手の手前 gap で止まる */
@@ -77,7 +74,7 @@ export function* goHome(F: Fight): Script {
   p.y = 0;
 }
 
-/** 攻撃と技。振りの並びに沿って動き、当たる瞬間ごとにタイミングを判定する */
+/** 攻撃と技。振りの並びに沿って動き、締めの後は、運がよければ追撃が続く */
 export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean): Script {
   const { p, w } = F,
     S = STYLES[p.styleId],
@@ -86,7 +83,6 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
     gap = GAP[p.styleId] + Math.min(1.1, f.radius) + (S.far ? 0 : p.arm.reach * 0.3),
     foes = () => w.living,
     all = moves.some((m) => m.area === 'all'),
-    wide = 1 + p.arm.reach * 0.6,
     beats: Beat[] = [],
     put = (m: MoveDef, chase = 0) =>
       m.hits.forEach((ref, i) => {
@@ -96,7 +92,7 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
           at = last
             ? last.at + last.tail + t.lead
             : F.clock + dashTime(Math.hypot(f.x - p.x, f.z - p.z) - gap) + 0.12 + t.lead;
-        beats.push({ m, ref, b, at, ...t, close: i === m.hits.length - 1, chase, cue: F.judge.add(at, 'hit', wide) });
+        beats.push({ m, ref, b, at, ...t, close: i === m.hits.length - 1, chase });
       });
   F.phase = 'attack';
   F.engage(all ? foes() : [f]);
@@ -107,7 +103,7 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
   F.director.play(S.far ? SHOTS.aim[0] : SHOTS.dash, p, f, side);
   yield* dashTo(F, f, gap);
 
-  let clean = true;
+  let asked = -1;
   for (let i = 0; i < beats.length; i++) {
     const q = beats[i],
       { s } = q.b,
@@ -159,17 +155,17 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
       p.model.pose(`swing:${q.ref}`, (F.clock - q.at) * q.rate, 26);
       if (S.far) p.face(dirTo(p.x, p.z, f.x, f.z), 6 * F.dt);
       yield;
-      // 全て PERFECT なら、追撃が続く
       if (i === beats.length - 1 && F.clock > q.at + q.tail * 0.45 && q.chase < 3) {
-        clean &&= beats.every((r) => r.cue.grade === 'perfect');
-        if (!clean || !w.living.length) continue;
+        // 続くかどうかを決めるのは1回だけ
+        if (asked === i) continue;
+        asked = i;
+        if (!w.living.length || !F.follows(q.chase, f)) continue;
         const n = q.chase + 1;
         put(S.chase[n - 1], n);
         f.juggle(true);
         w.events.popup(`${TEXT.just} ${n}`, p.x, 2.8, p.z, 'perfect');
         audio.sfx('perfect');
         w.fx.ring(p.x, p.z, 2 + n * 0.5, p.element.b, 0.4);
-        w.events.tutorial('chase');
         break;
       }
     }
@@ -204,7 +200,7 @@ function blow(F: Fight, q: Beat, f: Foe, final: boolean, tech: boolean) {
     for (const o of others) if (!targets.some((t) => t[0] === o)) targets.push([o, GIFT.wave]);
   // 相手が多いほど、全体への技の1人あたりは軽くする
   const share = m.area === 'all' && targets.length > 1 ? 0.8 : 1;
-  const strike = (mul: number, part: number, last: boolean, extra = false) => {
+  const strike = (mul: number, part: number, last: boolean) => {
     for (const [o, k] of targets) {
       if (!o.alive) continue;
       p.land(o, o, {
@@ -212,17 +208,16 @@ function blow(F: Fight, q: Beat, f: Foe, final: boolean, tech: boolean) {
         sx: p.x,
         sz: p.z,
         knock: last ? (final ? 9 : big ? 5.5 : 3.2) : 0.8,
-        crush: extra ? 0 : ((m.crush * (q.cue.grade === 'perfect' ? 1.5 : 1)) / n) * k,
+        crush: ((m.crush * POWER.crush) / n) * k,
         heavy: big && last,
         down: last && ((final && (tech || !!m.word)) || q.chase === 3),
-        sharp: q.cue.grade === 'perfect' && !extra && last,
+        close: q.close && last,
         word: last && o === f && q.close ? m.word : undefined,
         stop: last ? undefined : 0,
-        quiet: extra,
         sure: F.opened && p.gift('opener'),
       });
     }
-    if (part === n - 1 && last && !extra) finish();
+    if (part === n - 1 && last) finish();
   };
   const finish = () => {
     if (m.field) pressField(F, m, f);
@@ -238,22 +233,10 @@ function blow(F: Fight, q: Beat, f: Foe, final: boolean, tech: boolean) {
   };
   for (let i = 0; i < n + split; i++)
     F.later(fly + i * (n > 3 ? 0.05 : 0.07), () => {
-      strike(mulOf(q.cue) * (split ? GIFT.split + 0.3 / (n + 1) : 1), Math.min(i, n - 1), i >= n - 1);
+      strike(POWER.dmg * (split ? GIFT.split + 0.3 / (n + 1) : 1), Math.min(i, n - 1), i >= n - 1);
       if (i) p.arc(b, false, i);
     });
-  p.addGauge((q.cue.grade ? ZEAL[q.cue.grade] : ZEAL.none) * p.arm.gauge * (tech ? 0.5 : 1));
-  // 当たった直後に押したときも、その分の威力を足す
-  if (!q.cue.grade)
-    F.when(q.cue, (c) => {
-      const more = mulOf(c) - GRADE.none;
-      if (more > 0 && c.grade !== 'miss') {
-        F.later(Math.max(0, fly - 0.05), () => strike(more * n, 0, false, true));
-        w.fx.punch(0.25);
-        p.addGauge(ZEAL[c.grade!] * p.arm.gauge * 0.6);
-      }
-    });
-  else if (q.cue.grade === 'perfect') w.fx.punch(0.22);
-  if (q.cue.grade !== 'miss' && q.cue.grade) w.events.tutorial('timing');
+  p.addGauge(ZEAL.hit * p.arm.gauge * (tech ? 0.5 : 1));
 }
 /** 弾や札を、当たる時刻に届くように撃つ */
 function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
@@ -319,14 +302,13 @@ function burst(F: Fight, f: Foe, m: MoveDef) {
   });
 }
 
-/** 魔法。詠唱の終わりに合わせて押すと、威力が上がる */
+/** 魔法。詠唱し、放つ */
 export function* castMagic(F: Fight, s: Spell, f: Foe): Script {
   const { p, w } = F,
     at = F.clock + 0.95;
   F.cools.set(s.uid, w.practice ? 0 : p.magic.waitOf(s) + 1);
   F.phase = 'attack';
   F.engage(w.living);
-  const c = F.judge.add(at, 'hit', 1.1);
   w.events.move(s.name, true);
   F.director.play(SHOTS.parry, p, f);
   audio.sfx('charge');
@@ -336,22 +318,11 @@ export function* castMagic(F: Fight, s: Spell, f: Foe): Script {
     p.model.pose(k < 0.78 ? 'cheer' : 'cast', k < 0.78 ? w.time : ((k - 0.78) / 0.22) * CASTING.at, 20);
     yield;
   }
-  let sent = false;
-  const send = () => {
-    if (sent) return;
-    sent = true;
-    p.magic.cast(s, f.alive ? f : null, mulOf(c) / GRADE.good);
-    w.fx.punch(c.grade === 'perfect' ? 0.5 : 0.25);
-    p.addGauge((c.grade ? ZEAL[c.grade] : 1) * p.arm.gauge);
-  };
-  if (c.grade) send();
-  else F.when(c, send);
+  p.magic.cast(s, f.alive ? f : null, 1.1);
+  w.fx.punch(0.4);
+  p.addGauge(ZEAL.hit * p.arm.gauge);
   if (s.el) F.director.play(SHOTS.wide, p, f);
-  yield* F.wait(0.42, (k) => {
-    p.model.pose('cast', CASTING.at + k * 0.3, 20);
-    if (F.clock > at + 0.13) send();
-  });
-  send();
+  yield* F.wait(0.42, (k) => p.model.pose('cast', CASTING.at + k * 0.3, 20));
   F.phase = 'watch';
   while (p.magic.busy) {
     p.model.pose(p.style.stance, w.time, 12);

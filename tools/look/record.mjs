@@ -8,7 +8,7 @@ const [out, ...only] = process.argv.slice(2),
   KEEP = +(process.env.KEEP ?? 4),
   W = +(process.env.W ?? 844),
   H = +(process.env.H ?? 390);
-// keys は [押し始め秒, 離す秒, キー]。plan は自分の番が来るたびに選ぶ命令で、輪はすべて重なる瞬間に押す
+// keys は [押し始め秒, 離す秒, キー]。plan は自分の番が来るたびに選ぶ命令で。受け流しと追撃は、必ず出るようにして撮る
 const foe = () => {
   const g = window.__game;
   window.duel(
@@ -19,7 +19,7 @@ const foe = () => {
   g.world.cat.offer = () => false;
   g.player.maxHp = g.player.hp = 1e5;
   for (const f of g.world.living) f.maxHp = f.hp = 1e5;
-  window.AUTO = { hit: 0, guard: 0, by: (heavy) => (heavy ? 'dodge' : 'parry') };
+  window.AUTO = { react: 'parry', chase: true };
   window.until('command');
   window.run(0.5);
 };
@@ -104,7 +104,6 @@ for (const [name, c] of Object.entries(CUTS)) {
       await d.page.evaluate(
         ([plan, gauge]) => {
           const F = window.__game.world.fight;
-          window.autoPress();
           if (F?.phase !== 'command') return (window.READY = 0);
           // 命令の画面を少し見せてから選ぶ
           window.READY = (window.READY ?? 0) + 1;

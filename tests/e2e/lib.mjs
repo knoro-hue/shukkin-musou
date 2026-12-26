@@ -84,32 +84,27 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
       for (const f of [...w.living]) f.takeHit({ dmg: 1e7, sx: p.x, sz: p.z, knock: 4, crush: 0 });
     };
     // --- ターン制の戦いを進める道具 ---
-    /** 自動で押す：hit は攻撃、guard は守り。ずれ（秒）か null（押さない） */
+    /** 運で決まる所を固定する：react は敵の攻撃への反応、chase は追撃が続くか。null なら本来の確率のまま */
     window.AUTO = null;
     let now = 1e7;
-    const LAG = 0.018;
-    /** 押し時の近い輪を、狙ったずれで押す */
-    window.autoPress = () => {
-      const F = window.__game.world.fight,
-        A = window.AUTO;
-      if (!F || !A || F.dt <= 0) return;
-      for (const c of [...F.judge.cues]) {
-        const off = c.kind === 'hit' ? A.hit : A.guard;
-        if (c.grade || c.over || off === null || off === undefined || c.at + off - F.clock > 0.09) continue;
-        const heavy = !!F.move?.heavy,
-          by = typeof A.by === 'function' ? A.by(heavy) : (A.by ?? 'dodge');
-        F.press(
-          F.frameAt + ((c.at + off - F.clock) / Math.max(F.rate, 1e-3) + LAG + F.shift) * 1000,
-          c.kind === 'hit' ? 'tap' : by,
-        );
-      }
+    const steer = () => {
+      const F = window.__game.world.fight;
+      if (!F || F.steered) return;
+      F.steered = true;
+      const react = F.react.bind(F),
+        follows = F.follows.bind(F);
+      F.react = (a) => {
+        const r = window.AUTO?.react;
+        return !r ? react(a) : r === 'parry' && a.heavy ? 'dodge' : r;
+      };
+      F.follows = (...q) => window.AUTO?.chase ?? follows(...q);
     };
     /** 画面を待たずに、時間だけを進める */
     window.run = (sec, each, fps = 60) => {
       const g = window.__game;
       for (let i = 0; i < sec * fps; i++) {
         now += 1000 / fps;
-        window.autoPress();
+        steer();
         (g.rawTick ?? g.tick).call(g, 1 / fps, now);
         if (each?.(i) === true) return true;
       }
@@ -144,7 +139,7 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
         g.rawTick = g.tick;
         g.tick = function (...q) {
           if (window.FROZEN) return;
-          window.autoPress();
+          steer();
           g.rawTick(...q);
         };
       }

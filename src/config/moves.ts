@@ -1,6 +1,6 @@
 /**
  * 武器ごとの技。ここだけを変えれば、動き・威力・判定の回数・技表の全てに反映される。
- * 技は「ひと振り」（swings.ts）の並びで、1つの振りにつき、タイミングの判定が1回ある。
+ * 技は「ひと振り」（swings.ts）の並び。命令を選ぶと、並びの順に全部つながる。
  */
 import type { NodeId } from './arms';
 import type { SwingRef } from './swings';
@@ -31,14 +31,14 @@ export interface MoveDef {
 /** 攻撃の代わりに使う構え。turns は続く手番の数 */
 export type BuffId = 'ward' | 'haste' | 'orbit';
 export const BUFFS: Record<BuffId, { name: string; note: string; turns: number; value: number }> = {
-  /** 受け流しの幅の倍率 */ ward: {
+  /** 切り返しの威力の倍率 */ ward: {
     name: '竜鱗の構え',
-    note: '3手番、守りの判定が広がり、返しも強い',
+    note: '3手番、受け流しやすくなり、返しも強い',
     turns: 3,
     value: 1.5,
   },
   /** 待ち時間の倍率 */ haste: { name: '月光の印', note: '4手番、番が早く回ってくる', turns: 4, value: 0.62 },
-  /** 切り返しの威力 */ orbit: {
+  /** 切る威力 */ orbit: {
     name: '天球儀の陣',
     note: '3手番、襲ってきた相手を星札が切る',
     turns: 3,
@@ -53,7 +53,7 @@ export interface Style {
   /** 振りの速さの倍率 */ quick: number;
   /** 基本の攻撃。前から順につながる */ chain: MoveDef[];
   techs: MoveDef[];
-  /** 全ての判定が PERFECT のときだけ続く、追撃 */ chase: [MoveDef, MoveDef, MoveDef];
+  /** 連続技の後に続くことがある、追撃 */ chase: [MoveDef, MoveDef, MoveDef];
 }
 type Opt = Partial<MoveDef>;
 const hit = (name: string, dmg: number, ref: SwingRef, o: Opt = {}): MoveDef => ({
@@ -407,6 +407,6 @@ export function comboList(id: StyleId, has: Has = () => true): [string, string][
         .join('→'),
     ],
     ...techsOf(id, has).map((m): [string, string] => [`やる気 ${m.cost}`, `${m.name}　${describe(m)}`]),
-    ['全てPERFECT', STYLES[id].chase.map((m) => m.name).join('→')],
+    ['追撃', STYLES[id].chase.map((m) => m.name).join('→')],
   ];
 }

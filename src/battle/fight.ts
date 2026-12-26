@@ -5,7 +5,7 @@ import type { Spell } from '../life/orbs';
 import { BUFFS, chainOf, techsOf, type BuffId, type MoveDef } from '../config/moves';
 import { TEXT } from '../config/dialogue';
 import { PLAYER } from '../config/tuning';
-import { AILMENT, BREAK, CROWD, GUARD, JUDGE, WEIGHT, ZEAL } from '../config/turns';
+import { AILMENT, BREAK, CHASE, CROWD, GUARD, REACT, WEIGHT, ZEAL } from '../config/turns';
 import { dirTo } from '../core/math';
 import type { Player } from '../player/player';
 import { Director, SHOTS } from '../render/director';
@@ -13,29 +13,19 @@ import { Bolts } from './bolts';
 import type { Foe } from './foe';
 import { foeTurn } from './foeturn';
 import { castMagic, performMoves, performSpecial } from './heroturn';
-import { Judge, type Cue, type Press } from './judge';
 import { forecast, nextTurn, spend, type Turn } from './order';
 
 /** 手番の進行。1回進むごとに、戦いの時計が1コマ進む */
 export type Script = Generator<void, void, void>;
 export type Command =
   { kind: 'attack' | 'guard' | 'special' | 'flee' } | { kind: 'tech'; m: MoveDef } | { kind: 'magic'; s: Spell };
-/** command 命令待ち、attack 攻撃のタイミング、defend 防御のタイミング、watch 見ているだけ */
+/** command 命令待ち、attack 主人公が攻撃中、defend 敵が攻撃中、watch その間 */
 export type Phase = 'command' | 'attack' | 'defend' | 'watch';
-/** 画面に出す輪 */
-export interface Ring {
-  x: number;
-  y: number;
-  z: number;
-  /** 1 から 0 へ縮み、0 で重なる */ k: number;
-  cue: Cue;
-}
-/** 画面が映るまでの遅れ。見えた輪に合わせて押した時刻から引く */
-const LAG = 0.018;
+/** 敵の1撃への反応 */
+export type React = 'parry' | 'dodge' | 'hurt';
 
-/** ターン制の戦い：行動順、命令、タイミングの判定、カメラをまとめて進める */
+/** ターン制の戦い：行動順、命令、カメラをまとめて進める */
 export class Fight {
-  readonly judge = new Judge();
   readonly director = new Director();
   readonly bolts = new Bolts();
   readonly p: Player;
@@ -49,7 +39,6 @@ export class Fight {
   /** 防御を選んだ */ guarding = false;
   /** 見切り・受け流しの後で、次の攻撃が必ず会心になる */ opened = false;
   /** 魔法の石ごとの、残りの手番 */ readonly cools = new Map<number, number>();
-  /** 1戦の PERFECT の数 */ perfects = 0;
   /** 経過した主人公の手番 */ rounds = 0;
   /** 逃げられる戦いか */ canFlee = false;
   private turns: Turn[] = [];
@@ -58,10 +47,6 @@ export class Fight {
   private script: Script | null = null;
   private jobs: { at: number; run: () => void }[] = [];
   private cmd: Command | null = null;
-  private late = new Map<Cue, (c: Cue) => void>();
-  private frameAt = 0;
-  private rate = 1;
-  /** タイミングの補正（秒）。設定で変える */ shift = 0;
   onFlee = () => {};
 
   constructor(readonly w: World) {
@@ -123,32 +108,6 @@ export class Fight {
   }
 
   // --- 入力 ---
-  /** 画面のコマと戦いの時計を結び付ける。now は画面の時刻（ミリ秒）、rate は進む速さ */
-  mark(now: number, rate: number) {
-    this.frameAt = now;
-    this.rate = rate;
-  }
-  /** 押した。at は触れた瞬間の時刻（ミリ秒） */
-  press(at: number, kind: Press = 'tap'): Cue | null {
-    if (this.phase !== 'attack' && this.phase !== 'defend') return null;
-    const off = Math.max(-0.12, Math.min(0.12, (at - this.frameAt) / 1000)) * this.rate,
-      c = this.judge.press(
-        this.clock + off - (LAG + this.shift) * this.rate,
-        this.phase === 'defend' && kind === 'tap' ? 'dodge' : kind,
-      );
-    if (!c) return null;
-    if (c.grade === 'perfect') this.perfects++;
-    this.w.events.graded(c);
-    this.late.get(c)?.(c);
-    this.late.delete(c);
-    if (c.kind === 'guard') this.onGuard(c);
-    return c;
-  }
-  onGuard: (c: Cue) => void = () => {};
-  /** この輪が押されたら run を呼ぶ（命中より遅く押した分の上乗せに使う） */
-  when(c: Cue, run: (c: Cue) => void) {
-    this.late.set(c, run);
-  }
   /** 命令を選んだ。できないことなら理由を返す */
   choose(c: Command): string {
     if (this.phase !== 'command' || this.cmd) return 'いまは選べない';
@@ -194,7 +153,6 @@ export class Fight {
     if (dt <= 0) return;
     this.dt = dt;
     this.clock += dt;
-    this.judge.update(this.clock);
     const now = this.jobs.filter((j) => j.at <= this.clock);
     if (now.length) {
       this.jobs = this.jobs.filter((j) => j.at > this.clock);
@@ -256,8 +214,6 @@ export class Fight {
     }
     this.phase = 'watch';
     this.actor = this.move = null;
-    this.judge.clear();
-    this.onGuard = () => {};
   }
 
   private *heroTurn(turn: Turn): Script {
@@ -284,10 +240,11 @@ export class Fight {
     const c = this.cmd as Command,
       f = this.target;
     this.phase = 'watch';
-    w.events.tutorial('command');
     let weight: number = WEIGHT.attack;
-    if (c.kind === 'attack') yield* performMoves(this, this.chain, f, false);
-    else if (c.kind === 'tech') {
+    if (c.kind === 'attack') {
+      w.events.tutorial('command');
+      yield* performMoves(this, this.chain, f, false);
+    } else if (c.kind === 'tech') {
       weight = WEIGHT.tech;
       if (!w.practice) p.gauge = Math.max(0, p.gauge - this.cost(c.m));
       w.events.tutorial('skill');
@@ -302,6 +259,7 @@ export class Fight {
     } else if (c.kind === 'guard') {
       weight = WEIGHT.guard;
       this.guarding = true;
+      w.events.tutorial('guard');
       p.addGauge(ZEAL.guard * p.arm.gauge);
       p.heal(p.maxHp * GUARD.heal);
       w.fx.ring(p.x, p.z, 2, 0x9ad0ff, 0.5);
@@ -313,7 +271,6 @@ export class Fight {
       yield* this.wait(9);
       return;
     }
-    this.judge.clear();
     this.phase = 'watch';
     this.engage([]);
     if (w.living.length && w.cat.offer(this.target.alive ? this.target : this.nearest())) {
@@ -361,15 +318,17 @@ export class Fight {
     this.w.events.act(f.name, a.name, !!a.heavy);
   }
 
-  /** いま縮んでいる輪。近い順に3つまで */
-  rings(): Ring[] {
-    const at = this.phase === 'defend' ? this.p : this.target,
-      y = at === this.p ? 1.15 : Math.min(2.4, this.target.model.height * 0.58) + this.target.y;
-    return this.judge.cues
-      .filter((c) => !c.over && !c.grade && c.at - this.clock < JUDGE.lead)
-      .sort((a, b) => a.at - b.at)
-      .slice(0, 3)
-      .map((cue) => ({ x: at.x, y, z: at.z, k: Math.max(0, (cue.at - this.clock) / JUDGE.lead), cue }));
+  /** 連続技の後に、追撃が続くか。n はこれまでに続いた数 */
+  follows(n: number, f: Foe): boolean {
+    return f.broken || Math.random() < CHASE[n] + this.p.arm.reach * 0.4;
+  }
+  /** 敵の1撃に、自動でどう反応するか。大技は受け流せない */
+  react(a: FoeAct): React {
+    const of = (q: { base: number; guard: number; ward: number }) =>
+        q.base * this.p.nimble + (this.guarding ? q.guard : 0) + (this.buffs.ward ? q.ward : 0),
+      r = Math.random(),
+      parry = a.heavy ? 0 : of(REACT.parry);
+    return r < parry ? 'parry' : r < parry + of(REACT.dodge) ? 'dodge' : 'hurt';
   }
   /** カメラのすぐ前に割り込んだ、関係のない相手を隠す */
   clearView(x: number, z: number) {
@@ -384,7 +343,6 @@ export class Fight {
     this.director.stop();
     this.bolts.clear();
     this.bolts.group.removeFromParent();
-    this.judge.clear();
     this.jobs = [];
     this.script = null;
     for (const f of this.w.foes) f.model.group.visible = true;

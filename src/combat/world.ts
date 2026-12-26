@@ -14,12 +14,11 @@ import type { Foe } from '../battle/foe';
 import type { Player } from '../player/player';
 import type { Stage, Prop } from '../stage/stage';
 import { Fight } from '../battle/fight';
-import type { Cue } from '../battle/judge';
 import type { RunStats } from '../save/save';
 
 const DARK = new THREE.Color(0x0a0818);
 /** 練習で数える操作 */
-export type Practice = 'command' | 'timing' | 'chase' | 'dodge' | 'parry' | 'skill';
+export type Practice = 'command' | 'skill' | 'guard';
 /** 戦闘側から画面表示へ伝えること */
 export interface WorldEvents {
   popup(text: string, x: number, y: number, z: number, cls?: string): void;
@@ -34,8 +33,6 @@ export interface WorldEvents {
   myTurn(): void;
   /** 敵が出す技 */
   act(who: string, name: string, heavy: boolean): void;
-  /** 押したタイミングの判定 */
-  graded(c: Cue): void;
   foeDown(f: Foe): void;
   playerDown(): void;
   /** 倒れる直前に回復できたら true */
@@ -56,7 +53,7 @@ export class World {
   stats!: RunStats;
   time = 0;
   /** 練習中：双方ダメージなし。calm の間は、敵が攻めない */
-  practice: null | 'calm' | 'guard' = null;
+  practice: null | 'calm' = null;
   /** ターン制の戦い。戦っていない間は null */ fight: Fight | null = null;
   /** 結界の中。街や部屋を隠す */ realm = false;
   /** 主人公選びの部屋 */ private room = new Salon();

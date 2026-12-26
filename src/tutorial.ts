@@ -2,12 +2,11 @@ import type { Practice, World } from './combat/world';
 import type { Ui } from './ui/ui';
 import { audio } from './audio/audio';
 
-const STEPS = ['command', 'timing', 'dodge', 'parry', 'skill'] as const;
+const STEPS = ['command', 'skill', 'guard'] as const;
 
 /** 実際に操作させる練習。時計は止まり、双方ダメージを受けない */
 export class Tutorial {
   private i = -1;
-  private taps = 0;
   private doneT = 0;
   constructor(
     private w: World,
@@ -23,12 +22,12 @@ export class Tutorial {
 
   start() {
     this.i = 0;
-    this.taps = this.doneT = 0;
+    this.doneT = 0;
     this.show();
   }
   private show() {
     const s = STEPS[this.i];
-    this.w.practice = s === 'dodge' || s === 'parry' ? 'guard' : 'calm';
+    this.w.practice = 'calm';
     // 技の番には、やる気を満たしておく
     if (s === 'skill') this.w.player.gauge = 100;
     this.ui.tutorial(s, this.i + 1);
@@ -36,7 +35,6 @@ export class Tutorial {
   private next() {
     audio.sfx('pickup');
     this.i++;
-    this.taps = 0;
     if (this.i >= STEPS.length) {
       this.doneT = 0.9;
       this.ui.tutorial('done');
@@ -45,8 +43,7 @@ export class Tutorial {
   /** 操作が決まったときの通知 */
   notify(kind: Practice) {
     if (!this.active || this.doneT > 0) return;
-    const s = this.step;
-    if (s === kind && (s !== 'timing' || ++this.taps >= 3)) this.next();
+    if (this.step === kind) this.next();
   }
   update(dt: number) {
     if (!this.active) return;

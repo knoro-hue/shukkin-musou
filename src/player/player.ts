@@ -2,7 +2,7 @@ import type { HeroId, OutfitId } from '../config/heroes';
 import { STYLES, type MoveDef, type Style, type StyleId } from '../config/moves';
 import { TEXT } from '../config/dialogue';
 import { DASH, FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
-import { GUARD, JUDGE } from '../config/turns';
+import { GUARD } from '../config/turns';
 import { bladeOf, timeOf, type Blade } from '../config/swings';
 import { WEAPONS, type GearId, type WeaponId } from '../config/weapons';
 import { audio, vibrate } from '../audio/audio';
@@ -540,7 +540,7 @@ export class Player {
       end += q.lead + q.tail;
     }
     this.sync(dt);
-    return t >= end + JUDGE.good;
+    return t >= end + 0.1;
   }
   cheer() {
     this.model.pose('cheer', this.w.time, 12);

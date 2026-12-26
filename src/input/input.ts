@@ -3,10 +3,9 @@ import type { Screen } from '../ui/screen';
 import { Stick } from './stick';
 
 export interface InputSink {
-  /** 画面に触れた瞬間（タイミングの判定・とどめの連打・演出スキップ用）。at は触れた時刻 */
-  press(at: number): void;
+  /** 画面に触れた瞬間（机仕事の光る帯・とどめの連打・演出スキップ用）。at は触れた時刻 */
+  press(): void;
   /** キーボードで守る */
-  guard(k: 'dodge' | 'parry', at: number): void;
   /** キーボードで命令を選ぶ（0 から） */
   command(n: number): void;
   /** 街や会社で、殴る・話す */
@@ -33,7 +32,7 @@ export class Input {
     layer.addEventListener('pointerdown', (e) => {
       if (!this.enabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
       const [x, y] = screen.at(e.clientX, e.clientY);
-      sink.press(e.timeStamp);
+      sink.press();
       const move = this.walking && (this.mirrored ? x > screen.w * (1 - STICK.area) : x < screen.w * STICK.area);
       if (move) {
         if (!this.stick.active) this.stick.down(e.pointerId, x, y);
@@ -73,11 +72,9 @@ export class Input {
       this.keys.add(k);
       if (k === 'j' || k === ' ') {
         e.preventDefault();
-        sink.press(e.timeStamp);
+        sink.press();
         if (this.walking) sink.act('punch');
       }
-      if (k === 'k') sink.guard('parry', e.timeStamp);
-      if (k === 'l' || k === 'shift') sink.guard('dodge', e.timeStamp);
       if (k >= '1' && k <= '9') sink.command(Number(k) - 1);
       if (k === 'q') sink.tap(null);
       if (k === 'e') sink.act('talk');

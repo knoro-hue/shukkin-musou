@@ -104,7 +104,7 @@ class CostCutBoss extends Boss {
   }
   protected modify(h: Hit) {
     if (this.shield <= 0 || this.broken) return { mul: 1 };
-    this.shield -= h.crush >= 5 ? R.shield.need : h.sharp ? 1 : 0;
+    this.shield -= h.close && h.crush >= 5 ? R.shield.heavy : h.close ? 1 : 0;
     if (this.shield > 0) return { mul: R.shield.mul, guard: true };
     this.shield = 0;
     this.w.events.popup('盾が割れた！', this.x, 3.2, this.z, 'perfect');

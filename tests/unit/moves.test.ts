@@ -3,7 +3,7 @@ import { KINDS } from '../../src/config/arms';
 import { HEROES, HERO_IDS } from '../../src/config/heroes';
 import { chainOf, comboList, STYLES, techsOf, type MoveDef, type StyleId } from '../../src/config/moves';
 import { bladeOf, SWINGS, timeOf } from '../../src/config/swings';
-import { GAP, JUDGE } from '../../src/config/turns';
+import { GAP } from '../../src/config/turns';
 import { WEAPONS } from '../../src/config/weapons';
 import { CLIP_INFO } from '../../src/render/motion';
 
@@ -19,13 +19,13 @@ describe('武器ごとの技', () => {
       expect(s.hit, `${id} 当たる時刻`).toBeLessThan(c.dur);
     }
   });
-  it('輪が見えてから押すまでに、前の1撃から十分な間がある', () => {
+  it('1撃ごとに、動きが見える間がある', () => {
     for (const [id, s] of all)
       for (const m of every(id))
         for (let i = 1; i < m.hits.length; i++) {
           const a = timeOf(bladeOf(m.hits[i - 1]), s.quick),
             b = timeOf(bladeOf(m.hits[i]), s.quick);
-          expect(a.tail + b.lead, `${id} ${m.name} ${i}`).toBeGreaterThan(JUDGE.early);
+          expect(a.tail + b.lead, `${id} ${m.name} ${i}`).toBeGreaterThan(0.3);
         }
   });
   it('攻撃か、自分を強める構えのどちらかになっている', () => {

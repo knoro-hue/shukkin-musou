@@ -10,7 +10,7 @@ export const STATS: Record<StatId, { name: string; note: string; base: number; g
   {
     atk: { name: '攻撃力', note: '全ての技の威力', base: 1, grow: 0.024, unit: '' },
     speed: { name: '速さ', note: '番が早く回ってくる', base: 1, grow: 0.004, unit: '' },
-    reach: { name: '間合い', note: '届く距離とGoodの幅', base: 0, grow: 0.008, unit: 'cm' },
+    reach: { name: '間合い', note: '連続技で踏み込む距離と、追撃の出やすさ', base: 0, grow: 0.008, unit: 'cm' },
     crit: { name: '会心率', note: '会心の一撃が出る割合', base: 0.05, grow: 0.004, unit: '%' },
     burst: { name: '会心の威力', note: '会心の一撃の倍率', base: 1.5, grow: 0.012, unit: '%' },
     stagger: { name: '崩し', note: '相手の体勢を崩す力', base: 1, grow: 0.01, unit: '' },
@@ -82,7 +82,7 @@ export const GIFT = {
 };
 const NOTE: Record<GiftId, string> = {
   flow: '10連勤を超えると、番の早さと威力が12%上がる',
-  opener: '見切り・受け流しの後の攻撃が、必ず会心になる',
+  opener: '見切りか受け流しの後の攻撃が、必ず会心になる',
   thirst: '会心のたびに、体力とやる気が戻る',
   wave: '「技」の締めが、ほかの敵にも35%の威力で届く',
   after: '「技」の締めに、周りを巻き込む爆発',

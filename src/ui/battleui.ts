@@ -245,7 +245,7 @@ export abstract class BattleUi extends SheetUi {
         on = !!p && !p.behind && p.x > -0.05 && p.x < 1.05 && p.y > 0.02 && p.y < 0.95;
       this.set(`foe${i}`, on, () => e.classList.toggle('hide', !on));
       if (!on) return;
-      e.style.transform = `translate(${p.x * W}px, ${Math.max(0.2, p.y) * H}px) translate(-50%, -100%)`;
+      e.style.transform = `translate(${Math.max(74, Math.min(W - 74, p.x * W))}px, ${Math.max(0.2, p.y) * H}px) translate(-50%, -100%)`;
       this.set(`foeN${i}`, p.name, () => {
         e.firstElementChild!.textContent = p.name;
       });

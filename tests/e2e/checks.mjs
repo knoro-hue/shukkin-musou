@@ -77,8 +77,9 @@ const LAYOUT = () => {
         r.top = Math.max(r.top, q.top);
         r.bottom = Math.max(r.top, Math.min(r.bottom, q.bottom));
       }
-      return { b, r };
-    });
+      return { b, r, seen: r.bottom - r.top > 1 };
+    })
+    .filter((q) => q.seen || !q.b.closest('.rows'));
   for (const { b, r } of use) {
     const n = b.textContent.trim() || b.id;
     if (r.left < -0.5 || r.right > root.width + 0.5 || (!scroll(b) && (r.top < -0.5 || r.bottom > root.height + 0.5)))
@@ -243,21 +244,17 @@ const groups = {
         }
         await d.button('#cmd [data-k=attack]');
         ok(
-          `${n} 攻撃を選ぶと、輪が出る`,
-          await d.page.evaluate(() =>
-            run(3, () => __game.world.fight.phase === 'attack' && __game.world.fight.rings().length > 1),
+          `${n} 攻撃を選ぶと、命令が消えて技が出る`,
+          await d.page.evaluate(
+            () =>
+              run(3, () => __game.world.fight.phase === 'attack') &&
+              document.getElementById('cmd').classList.contains('hide'),
           ),
         );
-        await look('battle-ring');
-        ok(
-          `${n} 敵の番に、守りのボタンと輪が出る`,
-          await d.page.evaluate(() => until('defend') && run(2, () => __game.world.fight.rings().length > 0)),
-        );
-        await look('battle-guard');
-        const q = await d.page.evaluate(() =>
-          [...document.querySelectorAll('#guard button')].map((e) => [e.offsetWidth, e.offsetHeight]),
-        );
-        ok(`${n} 守りのボタン寸法`, q.length === 2 && q.every(([w, h]) => w >= 120 && h >= 60), JSON.stringify(q));
+        await d.page.evaluate(() => run(0.6));
+        await look('battle-attack');
+        ok(`${n} 敵の番が来る`, await d.page.evaluate(() => until('defend')));
+        await look('battle-defend');
         await d.page.evaluate(() => {
           freeze(false);
           kill();
@@ -471,7 +468,7 @@ const groups = {
         await sleep(60);
         ok(`${n} 指の取り上げで残らない`, await get(() => !__game.input.stick.active));
 
-        // 戦い：命令を選び、輪に合わせて画面を押す
+        // 戦い：命令を選ぶ
         await get(() => {
           const g = __game,
             f = duel(
@@ -481,42 +478,8 @@ const groups = {
           for (const q of g.world.living) q.hp = q.maxHp = 1e6;
           g.player.maxHp = g.player.hp = 1e6;
           g.world.cat.offer = () => false;
-          void f;
-          const F = g.world.fight,
-            press = F.press.bind(F);
-          window.__p = [];
-          F.press = (t, k) => {
-            const c = press(t, k);
-            window.__p.push({
-              late: performance.now() - t,
-              k: k ?? 'tap',
-              by: c?.press,
-              grade: c?.grade,
-              off: c?.off,
-              kind: c?.kind,
-            });
-            return c;
-          };
         });
-        const phase = (p) => d.page.waitForFunction((p) => __game.world.fight.phase === p, p, { timeout: 30000 }),
-          log = () =>
-            get(() => {
-              const q = window.__p;
-              window.__p = [];
-              return q;
-            }),
-          /** 輪が重なる少し前まで待つ */
-          due = (kind) =>
-            d.page.waitForFunction(
-              (kind) => {
-                const F = __game.world.fight;
-                return F.judge.cues.some(
-                  (c) => c.kind === kind && !c.grade && !c.over && c.at - F.clock < (kind === 'hit' ? 0.1 : 0.32),
-                );
-              },
-              kind,
-              { timeout: 30000, polling: 'raf' },
-            );
+        const phase = (p) => d.page.waitForFunction((p) => __game.world.fight.phase === p, p, { timeout: 30000 });
         await phase('command');
         const t0 = await get(
           () => __game.world.fight.target.name + __game.world.foes.indexOf(__game.world.fight.target),
@@ -528,43 +491,12 @@ const groups = {
         );
         ok(`${n} 狙う相手を替えられる`, t0 !== t1, t0 + t1);
         await d.button('#cmd [data-k=attack]');
-        await due('hit');
-        await T.tap(W * 0.5, H * 0.4);
-        await sleep(60);
-        let q = (await log()).filter((x) => x.kind);
-        ok(`${n} 攻撃中は、画面のどこを押しても判定される`, q.length === 1 && !!q[0].grade, JSON.stringify(q));
-        // 押す所を先に調べておく（調べる間に、押し時が過ぎてしまう）
+        // 選んだ後は、画面を連打しても威力も流れも変わらない
+        await phase('attack');
+        const before = await get(() => __game.world.fight.rounds);
+        for (let i = 0; i < 6; i++) await T.tap(W * 0.5, H * 0.4);
         await phase('defend');
-        await sleep(80);
-        const spot = await get(() => {
-          const s = __game.screen;
-          return Object.fromEntries(
-            ['parry', 'dodge'].map((k) => {
-              const r = document.querySelector(`#guard [data-g=${k}]`).getBoundingClientRect();
-              return [k, s.at(r.left + r.width / 2, r.top + r.height / 2)];
-            }),
-          );
-        });
-        for (const [k, by] of [
-          ['parry', 'parry'],
-          ['dodge', 'dodge'],
-          ['', 'dodge'],
-        ]) {
-          await phase('defend');
-          await due('guard');
-          if (k) await T.tap(...spot[k]);
-          else await T.tap(W * 0.35, H * 0.45);
-          await sleep(60);
-          q = (await log()).filter((x) => x.kind === 'guard');
-          ok(`${n} 守り：${k || '画面'}を押すと${by}になる`, q.length >= 1 && q[0].by === by, JSON.stringify(q));
-          // 次の敵の番まで進める
-          for (let i = 0; i < 60; i++) {
-            const p = await get(() => __game.world.fight.phase);
-            if (p === 'command') await d.button('#cmd [data-k=guard]').catch(() => {});
-            if (p === 'watch' && i) break;
-            await sleep(200);
-          }
-        }
+        ok(`${n} 命令の後は、押さなくても手番が進む`, (await get(() => __game.world.fight.rounds)) === before);
         // 技の一覧はなぞって送れ、離した所で選ぶ
         await phase('command');
         await get(() => (__game.player.gauge = 100));
@@ -589,74 +521,6 @@ const groups = {
       },
     ]),
   ),
-
-  判定の精度: async (n) => {
-    const d = await open(runAt(0, [-6, -40, 0]));
-    const r = await d.page.evaluate(() => {
-      const g = __game,
-        f = duel(g.story.actors.find((q) => q.def.foe === 'jerk'))[0],
-        F = g.world.fight,
-        out = [],
-        grades = {};
-      g.frame = () => {};
-      f.maxHp = f.hp = 1e9;
-      g.world.practice = 'calm';
-      g.world.cat.offer = () => false;
-      let now = 5e7;
-      // 1秒のコマ数が違っても、同じずれで押せば同じ結果になるか
-      for (const fps of [60, 45, 30, 20, 12])
-        for (const off of [-0.16, -0.1, -0.045, 0, 0.045, 0.1]) {
-          const go = (c) => {
-            for (let i = 0; i < 20 * fps; i++) {
-              now += 1000 / fps + (i % 3) - 1;
-              g.tick(1 / fps, now);
-              if (c()) return true;
-            }
-          };
-          go(() => F.phase === 'command');
-          F.choose({ kind: 'attack' });
-          let hit = null;
-          go(() => {
-            const c = F.judge.cues.find((q) => q.kind === 'hit' && !q.grade && !q.over);
-            // 次のコマまでの間に指が触れたとして、その時刻で送る
-            if (c && c.at + off - F.clock < 1 / fps + 0.004 && F.rate > 0.99) {
-              hit = F.press(F.frameAt + (c.at + off - F.clock + 0.018) * 1000);
-              return true;
-            }
-          });
-          if (!hit) out.push(`${fps} ${off} 押せない`);
-          else if (Math.abs(hit.off - off) > 0.002) out.push(`${fps}コマ ${off} → ${hit.off.toFixed(3)}`);
-          (grades[off] ??= new Set()).add(hit?.grade);
-          go(() => F.phase !== 'attack');
-        }
-      return { out, grades: Object.fromEntries(Object.entries(grades).map(([k, v]) => [k, [...v].join()])) };
-    });
-    ok(`${n} 毎秒60〜12コマのどれでも、押したずれを2ミリ秒以内で測れる`, !r.out.length, r.out.join(' / '));
-    ok(
-      `${n} 同じずれなら、いつも同じ判定になる`,
-      JSON.stringify(
-        Object.entries(r.grades)
-          .sort((a, b) => a[0] - b[0])
-          .map((q) => q[1]),
-      ) === JSON.stringify(['miss', 'good', 'perfect', 'perfect', 'perfect', 'good']),
-      JSON.stringify(r.grades),
-    );
-    const s = await d.page.evaluate(() => {
-      // 設定の補正：30ミリ秒遅らせると、30ミリ秒遅い押しが真ん中になる
-      const F = __game.world.fight;
-      F.shift = 0.03;
-      until('command');
-      F.choose({ kind: 'attack' });
-      run(3, () => F.judge.cues.some((c) => c.kind === 'hit' && c.at - F.clock < 0.05));
-      const c = F.judge.cues[0],
-        q = F.press(F.frameAt + (c.at - F.clock + 0.018 + 0.03) * 1000);
-      F.shift = 0;
-      return Math.abs(q.off);
-    });
-    ok(`${n} 補正の設定が効く`, s < 0.002, s);
-    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
-    await d.browser.close();
-  },
 
   武器の技: async (n) => {
     const d = await open(runAt(0, [-6, -40, 0]));
@@ -687,8 +551,8 @@ const groups = {
         p.draw(true);
         p.has = () => true;
         p.element = { ...p.element, kind: 'earth' }; // 炎の燃え残りや風の後押しを混ぜない
-        const count = (c, hit) => {
-          AUTO = { hit, guard: 0, by: 'dodge' };
+        const count = (c, chase) => {
+          AUTO = { react: 'dodge', chase };
           until('command');
           p.gauge = 100;
           const f = F.target,
@@ -703,16 +567,14 @@ const groups = {
           return { no, dmg: h0 - f.hp, far, moves };
         };
         const S = p.style,
-          good = count({ kind: 'attack' }, 0),
-          none = count({ kind: 'attack' }, null),
-          late = count({ kind: 'attack' }, 0.09);
+          good = count({ kind: 'attack' }, true),
+          none = count({ kind: 'attack' }, false);
         if (good.no || none.no) out.push(`${id} 攻撃 ${good.no}${none.no}`);
         if (good.moves.length !== S.chain.length + 3) out.push(`${id} 追撃 ${good.moves.join('→')}`);
-        if (late.moves.length !== S.chain.length) out.push(`${id} GOODで追撃 ${late.moves.length}`);
-        if (!(good.dmg > late.dmg && late.dmg > none.dmg && none.dmg > 0))
-          out.push(`${id} 威力 ${[good, late, none].map((q) => q.dmg | 0)}`);
+        if (none.moves.length !== S.chain.length) out.push(`${id} 追撃なし ${none.moves.length}`);
+        if (!(good.dmg > none.dmg && none.dmg > 0)) out.push(`${id} 威力 ${[good, none].map((q) => q.dmg | 0)}`);
         for (const [i, m] of S.techs.entries()) {
-          const t = count({ kind: 'tech', m }, 0);
+          const t = count({ kind: 'tech', m }, false);
           if (t.no || (m.buff ? !F.buffs[m.buff] : t.dmg < m.dmg * m.hits.length * 0.8) || t.far > 0.3)
             out.push(`${id}.${i} ${m.name} ${JSON.stringify(t)}`);
           delete F.buffs[m.buff];
@@ -722,7 +584,7 @@ const groups = {
       p.has = has;
       return { out, slow };
     });
-    ok(`${n} 全武器の攻撃・追撃・技が当たり、押し方で威力が変わり、元の位置へ戻る`, !r.out.length, r.out.join(' / '));
+    ok(`${n} 全武器の攻撃・追撃・技が当たり、元の位置へ戻る`, !r.out.length, r.out.join(' / '));
     ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
   },
@@ -747,7 +609,7 @@ const groups = {
     const o = await get(() => {
       const w = __game.world,
         out = [];
-      AUTO = { hit: null, guard: 0, by: 'dodge' };
+      AUTO = { react: 'dodge', chase: false };
       until('command');
       // 予告した順番どおりに番が回る
       const want = F.order(6).map((f) => (f ? w.foes.indexOf(f) : -1)),
@@ -775,8 +637,8 @@ const groups = {
     ok(`${n} 左の行動順どおりに番が回る`, o[0] === o[1] && o[0].includes('1'), o.join(' | '));
     const g = await get(() => {
       const p = __game.player,
-        one = (guard, by, heavy, command = 'attack') => {
-          AUTO = { hit: null, guard, by };
+        one = (react, heavy = false, command = 'attack') => {
+          AUTO = { react, chase: false };
           until('command');
           for (const f of __game.world.living)
             (f.steady(1e9),
@@ -802,29 +664,47 @@ const groups = {
           return r;
         };
       return {
-        none: one(null, 'dodge'),
-        dodge: one(0, 'dodge'),
-        good: one(0.12, 'dodge'),
-        parry: one(0, 'parry'),
-        foul: one(0, 'parry', true),
-        lateParry: one(0.16, 'parry'),
-        guard: one(null, 'dodge', false, 'guard'),
+        none: one('hurt'),
+        dodge: one('dodge'),
+        parry: one('parry'),
+        guard: one('hurt', false, 'guard'),
       };
     });
     ok(
       `${n} かわせば無傷、受け流せば反撃、何もしなければ痛手`,
-      g.none.lost > 10 && g.dodge.lost === 0 && g.good.lost < g.none.lost && g.parry.lost === 0 && g.parry.back > 10,
+      g.none.lost > 10 && g.dodge.lost === 0 && g.parry.lost === 0 && g.parry.back > 10,
       JSON.stringify(g),
     );
+    ok(`${n} 防御で半減`, g.guard.lost > 0 && g.guard.lost < g.none.lost * 0.6, JSON.stringify(g));
+    const odds = await get(() => {
+      // 防御・構え・大技で、反応の割合が変わる
+      AUTO = null;
+      const count = (heavy) => {
+        const n = { parry: 0, dodge: 0, hurt: 0 };
+        for (let i = 0; i < 4000; i++) {
+          Math.random = () => (i + 0.5) / 4000;
+          n[F.react({ heavy })]++;
+        }
+        return n;
+      };
+      F.guarding = false;
+      const a = count(false),
+        b = count(true);
+      F.guarding = true;
+      const c = count(false);
+      F.guarding = false;
+      Math.random = () => 0.5;
+      return { a, b, c };
+    });
     ok(
-      `${n} 受け流せない技と、遅れた受け流しは失敗。防御で半減`,
-      g.foul.lost > 10 && g.lateParry.lost > 0 && g.guard.lost < g.none.lost * 0.6,
-      JSON.stringify(g),
+      `${n} 防御すると、かわす・受け流すが出やすい。大技は受け流せない`,
+      odds.b.parry === 0 && odds.c.hurt < odds.a.hurt * 0.4 && odds.a.hurt > 2000,
+      JSON.stringify(odds),
     );
     const b = await get(() => {
       const w = __game.world,
         out = [];
-      AUTO = { hit: 0, guard: 0, by: 'dodge' };
+      AUTO = { react: 'dodge', chase: true };
       until('command');
       const f = F.target;
       f.steady(1);
@@ -912,7 +792,7 @@ const groups = {
       for (const f of w.living) f.maxHp = f.hp = 1e6;
       p.maxHp = p.hp = 1e6;
       w.cat.offer = () => false;
-      AUTO = { hit: 0, guard: 0, by: 'dodge' };
+      AUTO = { react: 'dodge', chase: true };
       const bones = () => Object.entries(p.model.bone).filter(([, b]) => b.isObject3D && b.quaternion);
       for (const id of ['fists', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'legs', 'psy']) {
         p.dropWeapon();
@@ -944,15 +824,7 @@ const groups = {
             }
           was = B.map(([, b]) => b.quaternion.clone());
           const go = Math.hypot(p.x - px, p.z - pz);
-          if (go > 0.6 || max > 62)
-            log.push([
-              F.phase,
-              p.blade?.s.clip,
-              F.judge.cues.map((c) => +(c.at - F.clock).toFixed(2)).join('/'),
-              go.toFixed(2),
-              max.toFixed(0),
-              name,
-            ]);
+          if (go > 0.6 || max > 55) log.push([F.phase, p.blade?.s.clip, go.toFixed(2), max.toFixed(0), name]);
           leap = Math.max(leap, go);
           [px, pz] = [p.x, p.z];
           if (F.director.fresh) cuts++;
@@ -963,7 +835,7 @@ const groups = {
           return F.actor !== null || (F.phase === 'command' && F.dt > 0);
         });
         cams[id] = [cuts, out / n];
-        if (max > 66) bad.push(`${id} ${name} 1コマで${max.toFixed(0)}度`);
+        if (max > 50) bad.push(`${id} ${name} 1コマで${max.toFixed(0)}度`);
         if (leap > 0.75) bad.push(`${id} 1コマで${leap.toFixed(2)}m`);
         if (out / n > 0.04) bad.push(`${id} 画面の外 ${(out / n).toFixed(2)}`);
         if (window.DEBUG) console.log(id, JSON.stringify(log.slice(0, 40)));
@@ -991,21 +863,17 @@ const groups = {
         seen = [];
       g.frame = () => {};
       const hp = g.player.hp;
-      AUTO = { hit: 0, guard: 0, by: () => (g.tutorial.step === 'parry' ? 'parry' : 'dodge') };
       run(150, () => {
         const F = g.world.fight,
           s = g.tutorial.step;
         if (s && seen.at(-1) !== s) seen.push(s);
-        if (s && F?.phase === 'command') F.choose(s === 'skill' ? { kind: 'tech', m: F.techs[0] } : { kind: 'attack' });
+        if (s && F?.phase === 'command')
+          F.choose(s === 'skill' ? { kind: 'tech', m: F.techs[0] } : { kind: s === 'guard' ? 'guard' : 'attack' });
         return !g.tutorial.active;
       });
       return [seen.join(), g.tutorial.active, g.player.hp === hp].join('|');
     });
-    ok(
-      `${n} 命令→タイミング→かわす→受け流す→技の順に進み、終わる`,
-      r === 'command,timing,dodge,parry,skill|false|true',
-      r,
-    );
+    ok(`${n} 攻撃→技→防御の順に進み、終わる`, r === 'command,skill,guard|false|true', r);
     ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
   },
@@ -1021,7 +889,7 @@ const groups = {
         F = w.fight;
       g.frame = () => {};
       w.cat.offer = () => false;
-      AUTO = { hit: 0, guard: 0, by: 'dodge' };
+      AUTO = { react: 'dodge', chase: true };
       const I = g.renderer.info.render;
       let calls = 0,
         tri = 0;
@@ -1096,7 +964,7 @@ const groups = {
   },
 
   強敵の手番: async (n) => {
-    // 幹部4人とジョーカーが、持っている技を全て使い、どの技も「かわす」で切り抜けられるか
+    // 幹部4人とジョーカーが、持っている技を全て使い、どの技もかわせるか
     const d = await open(runAt(2, [0, -5, 0], { phase: 'desk', day: 5 }, { hp: 100 }));
     const r = await d.page.evaluate(() => {
       const g = __game,
@@ -1115,7 +983,7 @@ const groups = {
         w.cat.offer = () => false;
         p.maxHp = p.hp = 1e6;
         f.steady(1e9);
-        AUTO = { hit: null, guard: 0, by: 'dodge' };
+        AUTO = { react: 'dodge', chase: false };
         const scene = (rounds) => {
           const end = F.rounds + rounds;
           return run(200, () => {
@@ -1144,7 +1012,7 @@ const groups = {
       JSON.stringify(r),
     );
     ok(
-      `${n} ぴったりかわせば、どの技でも無傷`,
+      `${n} かわせば、どの技でも無傷`,
       Object.values(r).every((q) => q.lost <= 0),
       JSON.stringify(r),
     );
@@ -1165,9 +1033,9 @@ const groups = {
         f.maxHp = f.hp = 1e6;
         return f;
       };
-      // 長田：突進をぴったりかわすと崩れる
+      // 長田：突進をかわすと崩れる
       const M = on('M');
-      AUTO = { hit: null, guard: 0, by: 'dodge' };
+      AUTO = { react: 'dodge', chase: false };
       const pick = M.choose.bind(M);
       M.choose = () => {
         for (;;) {
@@ -1180,20 +1048,19 @@ const groups = {
         return M.broken;
       });
       out.push(M.broken);
-      // 尾崎：盾の間は通りにくく、PERFECT を重ねると割れる
+      // 尾崎：盾の間は通りにくく、連続技の締めを重ねると割れる
       const C = on('C');
       C.steady(1e9);
-      AUTO = { hit: null, guard: 0, by: 'dodge' };
+      AUTO = { react: 'dodge', chase: false };
       until('command');
       const h = C.hp;
       act({ kind: 'attack' });
       const weak = h - C.hp;
-      AUTO.hit = 0;
-      act({ kind: 'attack' });
+      for (let i = 0; i < 3 && !C.broken; i++) act({ kind: 'attack' });
       out.push(C.shield <= 0 || C.broken, weak > 0);
       // 西村：息を吸った後に崩すと、大声が止まる
       const G = on('G');
-      AUTO = { hit: null, guard: 0, by: 'dodge' };
+      AUTO = { react: 'dodge', chase: false };
       run(80, () => {
         if (w.fight.phase === 'command') w.fight.choose({ kind: 'guard' });
         return G.full;
@@ -1229,7 +1096,7 @@ const groups = {
       p.maxHp = p.hp = 1e6;
       w.cat.offer = () => false;
       f.steady(1e9);
-      AUTO = { hit: null, guard: null };
+      AUTO = { react: 'hurt', chase: false };
       let calls = 0,
         hurt = 0,
         last = p.hp;
@@ -1688,7 +1555,7 @@ const groups = {
       g.world.cat.offer = () => false;
       p.maxHp = p.hp = 1e6;
       p.heal = () => {};
-      AUTO = { hit: null, guard: null };
+      AUTO = { react: 'hurt', chase: false };
       b.phase = 2;
       b.hp = b.maxHp * 0.12;
       const wait = (k) =>
@@ -1705,7 +1572,6 @@ const groups = {
       out.push(b.count === 3 && b.broken);
       b.hp = 5;
       p.gauge = 0;
-      AUTO.hit = 0;
       until('command');
       F.choose({ kind: 'attack' });
       freeze(false);
@@ -1858,47 +1724,16 @@ Object.assign(groups, {
       duel(() => g.punchWalker({ look: 'tamura', x: 0, z: 0 }), false);
       for (const f of g.world.living) f.maxHp = f.hp = 1e6;
       g.player.maxHp = g.player.hp = 1e6;
-      const F = g.world.fight,
-        press = F.press.bind(F);
-      window.__p = [];
-      F.press = (t, k) => {
-        const c = press(t, k);
-        if (c) window.__p.push(`${c.kind}:${c.press}`);
-        return c;
-      };
     });
-    const phase = (p) => d.page.waitForFunction((p) => __game.world.fight.phase === p, p, { timeout: 30000 }),
-      due = () =>
-        d.page.waitForFunction(
-          () => {
-            const F = __game.world.fight;
-            return F.judge.cues.some((c) => !c.grade && !c.over && c.at - F.clock < 0.1);
-          },
-          null,
-          { polling: 'raf' },
-        ),
-      got = async () => {
-        await sleep(60);
-        return d.page.evaluate(() => window.__p.splice(0).join());
-      };
+    const phase = (p) => d.page.waitForFunction((p) => __game.world.fight.phase === p, p, { timeout: 30000 });
     await phase('command');
     await d.page.keyboard.press('1');
     await phase('attack');
-    await due();
-    await d.page.keyboard.press('j');
-    ok(`${n} 数字で命令、Jで攻撃のタイミング`, (await got()).startsWith('hit:'));
-    await phase('defend');
-    await due();
-    await d.page.keyboard.press('k');
-    const k = await got();
-    ok(`${n} Kで受け流す`, k.startsWith('guard:parry'), k);
+    ok(`${n} 数字で命令を選べる`, true);
     await phase('command');
     await d.page.click('#cmd [data-k=attack]');
     await phase('attack');
-    await due();
-    await d.page.mouse.click(500, 300);
-    const m = await got();
-    ok(`${n} マウスで命令とタイミング`, m.startsWith('hit:'), m);
+    ok(`${n} マウスで命令を選べる`, true);
     const load = await d.page.evaluate(async (base) => {
       const g = __game,
         wait = (ms) => new Promise((q) => setTimeout(q, ms)),
@@ -2115,7 +1950,7 @@ groups['狙いと魔法'] = async (n) => {
       out = {};
     for (const id of ['fire', 'ice', 'bolt', 'wind', 'earth', 'light', 'cure'])
       for (const lv of [0, 2]) {
-        AUTO = { hit: 0, guard: 0, by: 'dodge' };
+        AUTO = { react: 'dodge', chase: true };
         until('command');
         g.life.orbs = [
           { uid: 1, id, xp: lv * 45 },

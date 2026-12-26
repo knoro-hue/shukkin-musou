@@ -295,7 +295,8 @@ export abstract class BattleFlow extends HomeFlow {
       m.pace *= rv.speed;
       m.poise = rv.poise;
     } else if (f.id === 'maid') m.poise = 3;
-    if (f.id !== 'joker') m.steady(BREAK.mob + m.poise * BREAK.poise);
+    if (f.id === 'joker') m.power = JOKER.power;
+    else m.steady(BREAK.mob + m.poise * BREAK.poise);
     m.maxHp = m.hp = Math.round((rv?.hp ?? m.hp) * k.hp * (f.hp ?? 1) * (rare?.hp ?? 1));
     m.power *= k.power * (rare?.power ?? 1);
     if (rare) {
@@ -352,7 +353,6 @@ export abstract class BattleFlow extends HomeFlow {
     this.quiet = 0;
     const f = this.world.startFight();
     f.canFlee = b.flee;
-    f.shift = store.data.settings.shift / 1000;
     f.onFlee = () => this.flee();
     this.world.fx.ring(this.player.x, this.player.z, 3, 0xffffff, 0.4);
     if (b.practice) this.tutorial.start();
@@ -790,11 +790,10 @@ export abstract class BattleFlow extends HomeFlow {
     }
   }
 
-  protected onPress(at: number) {
+  protected onPress() {
     audio.unlock();
     if (this.paused) return;
-    if (this.mode === 'play' && this.world.fight) this.world.fight.press(at);
-    else if (this.mode === 'encounter' && this.battle?.step === 'show' && this.modeT > 0.6) this.engage();
+    if (this.mode === 'encounter' && this.battle?.step === 'show' && this.modeT > 0.6) this.engage();
     else if (this.mode === 'intro' && this.modeT > 0.5) this.endIntro();
     else if (this.mode === 'reveal' && this.modeT > 0.9) this.endReveal();
     else if (this.mode === 'finisher') this.pushStamp();

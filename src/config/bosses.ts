@@ -38,7 +38,7 @@ export const BOSSES: Record<BossId, BossDef> = {
     track: 'boss',
     openLine: 'では、会議のための会議を始める',
     defeat: 'この件は……持ち帰ります……',
-    hint: '突進を完璧にかわすと、壁にぶつかる！',
+    hint: '突進をかわせば、壁にぶつかる！防御が有効だ',
     accent: '#ff5a3c',
   },
   C: {
@@ -55,7 +55,7 @@ export const BOSSES: Record<BossId, BossDef> = {
     track: 'boss',
     openLine: 'その呼吸、経費で落ちません',
     defeat: 'この出費は……認めます……',
-    hint: '盾はPERFECTか、崩し大の技で割れ！',
+    hint: '盾は連続技で削るか、崩し大の技で割れ！',
     accent: '#ff3c78',
   },
   G: {
@@ -123,7 +123,11 @@ export const BOSS_ACTS = {
   },
 } satisfies Record<BossId, Record<string, FoeAct>>;
 export const BOSS_RULE = {
-  /** 尾崎の盾：防ぐ割合と、割れるまでのPERFECTの数 */ shield: { mul: 0.3, need: 4 },
+  /** 尾崎の盾：防ぐ割合と、割れるまでに締めの1撃を受ける数。崩し大の技は heavy 回分 */ shield: {
+    mul: 0.3,
+    need: 7,
+    heavy: 3,
+  },
   /** 西村が仲間を呼ぶ体力と、その人数 */ call: { at: [0.72, 0.38], n: 2 },
   /** ハンコリオンの段階が変わる体力と、最終承認までの手番 */ phase: 0.5,
   last: 0.15,
