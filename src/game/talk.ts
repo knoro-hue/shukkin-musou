@@ -174,7 +174,7 @@ export abstract class TalkFlow extends Flow {
       // 決め台詞は、映像が終わると自分で次へ進む
       const tk = this.token;
       this.ui.talk(null);
-      this.ui.cutin(s.title, s.text, this.player.element, this.face(), 2100);
+      this.ui.cutin(s.title, s.text, this.face(), 2100);
       audio.sfx('special');
       const on = () => {
         if (tk !== this.token || this.mode !== 'talk' || this.story.step !== s) return;

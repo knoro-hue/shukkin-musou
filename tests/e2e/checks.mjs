@@ -191,6 +191,9 @@ const groups = {
         await d.button('[data-a=hoodie]');
         await d.page.waitForFunction(() => __game.player.outfit === 'hoodie');
         await look('hero-mix');
+        await d.button('[data-a=tab-cat]');
+        await sleep(200);
+        await look('hero-mix-cat');
         await d.button('[data-a=go]');
         await mode(d, 'talk');
         ok(

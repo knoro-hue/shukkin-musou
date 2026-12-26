@@ -50,8 +50,8 @@ export abstract class GachaUi extends RoomUi {
         q.gear
           ? glyph(WEAPONS[q.gear].style, 'light')
           : q.goods!.shard
-            ? `<i class="shard" style="background:${SHARDS[q.goods!.shard].color}">${MARK[q.goods!.shard]}</i>`
-            : '<i class="shard" style="background:#c89a2c">円</i>',
+            ? `<i class="shard">${MARK[q.goods!.shard]}</i>`
+            : '<i class="shard">円</i>',
       el = this.open(
         `<div class="stand roll s${top}"><div class="drum"><u></u></div><i class="ball"></i></div><div class="prizes n${n}">${got
           .map(

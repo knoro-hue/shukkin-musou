@@ -6,6 +6,7 @@ export type HeroId = 'taira' | 'hayase' | 'iwakura' | 'matoba' | 'fumizuki';
 export interface HeroDef {
   name: string;
   job: string;
+  /** 部署の欧文。名札に添える */ en: string;
   line: string;
   /** はじめに薦める武器。選ぶ画面で替えられる */
   weapon: GearId;
@@ -19,6 +20,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
   taira: {
     name: '吉田 つむぎ',
     job: '営業・三年目',
+    en: 'Sales',
     line: '傘は、降らなくても役に立つ。',
     weapon: 'umbrella',
     hp: 0,
@@ -28,6 +30,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
   hayase: {
     name: '情野 進一',
     job: '設計・二年目',
+    en: 'Design',
     line: '1ミリも、ずらしません。',
     weapon: 'rulers',
     hp: -10,
@@ -37,6 +40,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
   iwakura: {
     name: '藤原 大吾',
     job: '総務・五年目',
+    en: 'General affairs',
     line: '備品は、だいたい武器になる。',
     weapon: 'hammer',
     hp: 30,
@@ -46,6 +50,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
   matoba: {
     name: '野呂 レイ',
     job: '経理・四年目',
+    en: 'Accounting',
     line: '書類も敵も、角をそろえて留める。',
     weapon: 'stapler',
     hp: -10,
@@ -55,6 +60,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
   fumizuki: {
     name: '上間 つかさ',
     job: '広報・新人',
+    en: 'Public relations',
     line: '名刺なら、一万枚あります！',
     weapon: 'cards',
     hp: 0,

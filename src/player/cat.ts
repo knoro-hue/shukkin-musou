@@ -4,7 +4,7 @@ import { CAT, CATS, PAWS, type CatId } from '../config/cats';
 import { clamp, dirTo, lerp, rand, turnTo } from '../core/math';
 import type { Foe } from '../enemy/foe';
 import { hasPerk, pawPower, pawWait, type CatState } from '../life/cats';
-import { CatModel } from '../render/cat';
+import { STRIDE, CatModel } from '../render/cat';
 
 /** 奥義での動き。ride は並んで飛ぶ、orbit は相手の周りを駆ける、sky は先に空へ上がる */
 export type CatRole = 'ride' | 'orbit' | 'sky';
@@ -26,6 +26,7 @@ export class Cat {
   private job: { f: Foe; t: number; x: number; z: number; done: boolean; again: boolean } | null = null;
   private pose = 0;
   private phase = 0;
+  private fast = false;
   private stage: { role: CatRole; f: Foe; last: number; end: number } | null = null;
   private spin = 0;
   /** 盗んだ小銭を財布へ入れる */ earn: (yen: number) => void = () => {};
@@ -138,8 +139,11 @@ export class Cat {
       this.x += ((tx - this.x) / d) * go;
       this.z += ((tz - this.z) / d) * go;
       st.move(this, 0.16);
-      this.phase += v * dt * (v > 3.4 ? 5.2 : 9);
-      m.pose(v > 3.4 ? 'run' : 'walk', this.phase);
+      this.fast = v > (this.fast ? 1.3 : 1.8);
+      const gait = this.fast ? 'run' : 'walk';
+      // 進んだ距離に足運びを合わせる。小さな足が目で追えなくなる速さは超えない
+      this.phase += Math.min(v / STRIDE[gait], this.fast ? 4 : 3) * dt;
+      m.pose(gait, this.phase);
       this.spin = 0;
       return;
     }
@@ -319,7 +323,7 @@ export class Cat {
       this.z = lerp(this.z, z, k);
       this.y = lerp(this.y, y, k);
       this.dir = s.role === 'orbit' ? dirTo(was[0], was[1], this.x, this.z) : dirTo(this.x, this.z, T.x, T.z);
-      m.pose(s.role === 'orbit' ? 'run' : 'leap', this.t * (s.role === 'orbit' ? 18 : 1));
+      m.pose(s.role === 'orbit' ? 'run' : 'leap', this.t * (s.role === 'orbit' ? 3.2 : 1));
       w.fx.blaze.aura(this.x, this.y, this.z, p.element, 0.5, 1);
       if (s.role === 'orbit' && Math.floor(t * 8) !== Math.floor((t - dt) * 8)) {
         w.fx.blaze.slash(T.x, rand(0.7, 1.7), T.z, q, 2, 1.4, rand(-1, 1), p.element, 0.26, 0.7);

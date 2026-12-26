@@ -6,6 +6,8 @@
 | 人物の体・顔・髪・服 | [VRoid Studio のCC0サンプルモデル](https://opengameart.org/content/vroid-studio-cc0-models)8種を加工 | CC0（各ファイル内の表記による） |
 | 歩く・殴る・倒れるなどの動き | [Quaternius](https://quaternius.com) Universal Animation Library 1・2 | CC0 |
 | 一部の動き | CMU Graphics Lab Motion Capture Database（mocap.cs.cmu.edu）、BVH変換 Bruce Hahne | 自由に利用可。下記の謝辞 |
+| 猫の歩き・走りの動き | Khronos [glTF Sample Assets の Fox](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox)。動きは tomkranis、glTF への変換は @AsoboStudio と @scurest。関節の角度だけを取り出し、猫の体に合わせて加工（元の3Dモデルは不使用） | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 書体 | [Zen Kaku Gothic New](https://github.com/googlefonts/zen-kakugothic)、[Zen Old Mincho](https://github.com/googlefonts/zen-oldmincho)、[Rajdhani](https://github.com/itfoundry/rajdhani) から使う文字だけを抜き出し（`src/font`） | SIL Open Font License 1.1（`src/font/OFL-*.txt`） |
 | 路面・壁・空の写真 | [Poly Haven](https://polyhaven.com) の pavement_03、concrete_pavement、worn_asphalt、concrete_wall_008、kloofendal_48d_partly_cloudy_puresky、belfast_sunset_puresky を縮小・加工 | CC0 |
 | BGM（題名・街・会社） | MintoDog の [Cool City](https://opengameart.org/content/cool-city)、[Urban Theme](https://opengameart.org/content/urban-theme)、[Urban Shop](https://opengameart.org/content/urban-shop) | CC0 |
 | BGM（喧嘩・幹部・最終戦2曲・結果） | MintoDog の [Hard Battle 2](https://opengameart.org/content/hard-battle-2)、[Hard Boss Battle 1](https://opengameart.org/content/hard-boss-battle-1)、[Heavy Boss Battle 1](https://opengameart.org/content/heavy-boss-battle-1)、[Hard Boss Battle 2](https://opengameart.org/content/hard-boss-battle-2)、[Joyfully](https://opengameart.org/content/joyfully) | CC0 |

@@ -1,6 +1,29 @@
 import { audio } from '../audio/audio';
 import { Hud } from './hud';
 
+/** 見出しに添える欧文 */
+const HEADS: Record<string, string> = {
+  小休憩: 'Pause',
+  技表: 'Arts',
+  持ち替え: 'Arms',
+  着替え: 'Attire',
+  属性: 'Element',
+  押していない判: 'Chronicle',
+  おつかれさま: 'Day end',
+  休日の夜: 'Day end',
+  '急な出費！': 'Notice',
+  '鍛える・学ぶ': 'Training',
+  '買い物・返済': 'Trade',
+  操作説明: 'Manual',
+  設定: 'System',
+  素材の出典: 'Credits',
+  本日は体調不良: 'Down',
+  幹部名簿: 'Archive',
+  カケラの集め方: 'Shards',
+  福引所: 'Lottery',
+  福引の確率: 'Odds',
+  ジェム: 'Gems',
+};
 interface Sheet {
   el: HTMLElement;
   back?: () => void;
@@ -29,6 +52,9 @@ export abstract class SheetUi extends Hud {
     const el = document.createElement('div');
     el.className = `sheet ${cls}`;
     el.innerHTML = html;
+    const head = el.querySelector('h2');
+    if (head && HEADS[head.textContent!])
+      head.insertAdjacentHTML('beforeend', `<i class="en">${HEADS[head.textContent!]}</i>`);
     // 横画面では、左に内容、右にボタンを並べる
     const main = document.createElement('div'),
       side = document.createElement('div');

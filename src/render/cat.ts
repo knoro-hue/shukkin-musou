@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import GAIT from '../motion/gait.json';
 import { CATS, type BreedId, type CatId } from '../config/cats';
 import { GeoBag, type V3 } from './geo';
 import { outlineMaterial, toonMaterial } from './materials';
@@ -10,20 +11,15 @@ import { outlineMaterial, toonMaterial } from './materials';
 const B = {
   hip: 0,
   chest: 1,
-  head: 2,
-  fl: 3,
-  fr: 4,
-  bl: 5,
-  br: 6,
-  fl2: 7,
-  fr2: 8,
-  bl2: 9,
-  br2: 10,
-  t0: 11,
-  t1: 12,
-  t2: 13,
-  t3: 14,
-  eyes: 15,
+  neck: 2,
+  head: 3,
+  eyes: 4,
+  t0: 5,
+  // 脚は付け根から先へ4本ずつ（前脚は3本）
+  fl: 9,
+  fr: 13,
+  bl: 17,
+  br: 21,
 };
 type Rod = [a: V3, b: V3, ra: number, rb: number, bone: number];
 const pair = (r: Rod, bone: number): Rod[] => [
@@ -37,6 +33,38 @@ const TAIL: V3[] = [
   [0, 0.44, -0.32],
   [0, 0.525, -0.285],
 ];
+/** 脚の節の長さと、立っているときの向き（度。真下が0で前が正） */
+const LEG = {
+  front: {
+    at: [0.046, 0.185, 0.1] as V3,
+    len: [0.1, 0.115, 0.04],
+    rest: [-20, 6, 62],
+    r: [0.036, 0.028, 0.024, 0.023],
+  },
+  back: {
+    at: [0.052, 0.18, -0.115] as V3,
+    len: [0.09, 0.095, 0.07, 0.035],
+    rest: [30, -42, 4, 78],
+    r: [0.056, 0.036, 0.022, 0.024, 0.023],
+  },
+};
+const RAD = Math.PI / 180;
+/** 付け根から先までの節の位置 */
+const chain = (l: (typeof LEG)['front' | 'back']): V3[] => {
+  const out: V3[] = [l.at];
+  l.len.forEach((n, i) => {
+    const [x, y, z] = out[i],
+      a = l.rest[i] * RAD;
+    out.push([x, y - Math.cos(a) * n, z + Math.sin(a) * n]);
+  });
+  return out;
+};
+const legRods = (l: (typeof LEG)['front' | 'back'], left: number, right: number) => {
+  const c = chain(l);
+  return l.len.flatMap((_, i) => pair([c[i], c[i + 1], l.r[i], l.r[i + 1], left + i], right + i));
+};
+/** 脚の高さを、足先0から付け根0.15までの割合に直す。毛の色と長さを決めるのに使う */
+const tall = (y: number) => (y < 0.15 ? 0.15 - (0.15 - y) * 0.7 : y);
 /** 品種ごとの体つき。長い毛のかたまりも、太さとして含める */
 interface Build {
   /** 胴・頭・ほお・口元・襟毛・尻尾の太さ */ trunk: number;
@@ -100,17 +128,13 @@ const BUILD: Record<Shape, Build> = {
 const rods = (b: Build): Rod[] => [
   [[0, 0.205, -0.12], [0, 0.215, -0.02], b.trunk + 0.004, b.trunk, B.hip],
   [[0, 0.215, -0.02], [0, 0.215, 0.09], b.trunk, b.trunk, B.chest],
-  [[0, 0.185, 0.115], [0, 0.245, 0.135], b.ruff, b.ruff * 0.86, B.chest],
+  [[0, 0.19, 0.115], [0, 0.245, 0.135], b.ruff * 0.94, b.ruff * 0.86, B.neck],
   [[-0.02, 0.33, 0.185], [0.02, 0.33, 0.185], b.head, b.head, B.head],
   ...pair([[0.036, 0.302, 0.215], [0.032, 0.302, 0.228], b.cheek, b.cheek * 0.9, B.head], B.head),
-  [[0, 0.297, 0.25], [0, 0.297, 0.262], b.muzzle, b.muzzle * 0.92, B.head],
+  [[0, 0.297, 0.25], [0, 0.297, 0.273], b.muzzle, b.muzzle * 0.92, B.head],
   ...pair([[0.05, 0.385, 0.175], [0.05 + b.ear[2], 0.385 + b.ear[1] + 0.018, 0.168], b.ear[0], 0.004, B.head], B.head),
-  ...pair([[0.046, 0.19, 0.095], [0.047, 0.1, 0.1], 0.038, 0.029, B.fl], B.fr),
-  ...pair([[0.047, 0.1, 0.1], [0.047, 0.03, 0.108], 0.029, 0.026, B.fl2], B.fr2),
-  ...pair([[0.047, 0.023, 0.11], [0.047, 0.021, 0.13], 0.029, 0.027, B.fl2], B.fr2),
-  ...pair([[0.052, 0.18, -0.12], [0.058, 0.108, -0.105], 0.06, 0.044, B.bl], B.br),
-  ...pair([[0.058, 0.1, -0.1], [0.057, 0.03, -0.135], 0.031, 0.026, B.bl2], B.br2),
-  ...pair([[0.057, 0.023, -0.13], [0.057, 0.021, -0.105], 0.029, 0.027, B.bl2], B.br2),
+  ...legRods(LEG.front, B.fl, B.fr),
+  ...legRods(LEG.back, B.bl, B.br),
   ...TAIL.slice(0, 4).map((p, i): Rod => {
     const w = [0.56, 0.84, 1, 0.9, 0.42];
     return [p, TAIL[i + 1], b.tail * w[i], b.tail * w[i + 1], B.t0 + i];
@@ -150,8 +174,8 @@ function surface(breed: Shape): Skin {
   const made = skins[breed];
   if (made) return made;
   const H = 0.0145,
-    lo = [-0.166, -0.05, -0.42],
-    N = [24, 46, 55],
+    lo = [-0.166, -0.095, -0.42],
+    N = [24, 49, 55],
     at = (i: number, j: number, k: number) => i + N[0] * (j + N[1] * k),
     v = new Float32Array(N[0] * N[1] * N[2]),
     cell = new Int32Array(v.length).fill(-1),
@@ -233,7 +257,8 @@ function comb(s: Skin, b: Build) {
     const i = Math.floor(rnd() * n);
     P.fromArray(s.pos, i * 3);
     N.fromArray(s.nor, i * 3);
-    const { x, y, z } = P,
+    const { x, z } = P,
+      y = tall(P.y),
       side = Math.sign(x) || 1;
     let len = 0,
       keep = 1;
@@ -428,9 +453,9 @@ function details(id: CatId, collar: number) {
     collar,
     { p: [0, 0.255, 0.142], r: [Math.PI / 2 + 0.5, 0, 0], s: [1, 1, 1], line: 0.4 },
     undefined,
-    B.chest,
+    B.neck,
   );
-  g.add(ball(0.0155), 0xf0c840, { p: [0, 0.217, 0.142 + BUILD[shape(id)].ruff], line: 0.4 }, undefined, B.chest);
+  g.add(ball(0.0155), 0xf0c840, { p: [0, 0.217, 0.142 + BUILD[shape(id)].ruff], line: 0.4 }, undefined, B.neck);
   return g.build(true);
 }
 function coat(id: CatId, collar: number) {
@@ -439,7 +464,7 @@ function coat(id: CatId, collar: number) {
     col = new Float32Array(s.pos.length),
     c = new THREE.Color();
   for (let i = 0; i < s.pos.length; i += 3)
-    c.set(COAT[id](s.pos[i], s.pos[i + 1], s.pos[i + 2]))
+    c.set(COAT[id](s.pos[i], tall(s.pos[i + 1]), s.pos[i + 2]))
       .multiplyScalar(s.tone[i / 3])
       .toArray(col, i);
   g.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3));
@@ -453,34 +478,151 @@ function coat(id: CatId, collar: number) {
 }
 
 export type CatPose = 'stand' | 'walk' | 'run' | 'sit' | 'leap' | 'swipe' | 'cheer' | 'sleep';
+const FRONT = chain(LEG.front),
+  BACK = chain(LEG.back),
+  flip = ([x, y, z]: V3): V3 => [-x, y, z];
+const limb = (c: V3[], root: number, first: number, right: boolean): [number, V3][] =>
+  [0, 1, 2, 3].map((i) => [i ? first + i - 1 : root, right ? flip(c[Math.min(i, 3)]) : c[Math.min(i, 3)]]);
 const JOINT: [number, V3][] = [
   [-1, [0, 0.21, -0.11]],
-  [0, [0, 0.215, -0.01]],
-  [1, [0, 0.275, 0.14]],
-  [1, [0.043, 0.19, 0.095]],
-  [1, [-0.043, 0.19, 0.095]],
-  [0, [0.05, 0.185, -0.12]],
-  [0, [-0.05, 0.185, -0.12]],
-  [3, [0.045, 0.1, 0.1]],
-  [4, [-0.045, 0.1, 0.1]],
-  [5, [0.056, 0.103, -0.098]],
-  [6, [-0.056, 0.103, -0.098]],
-  [0, TAIL[0]],
-  [11, TAIL[1]],
-  [12, TAIL[2]],
-  [13, TAIL[3]],
-  [2, [0, 0.337, 0.26]],
+  [B.hip, [0, 0.215, -0.01]],
+  [B.chest, [0, 0.235, 0.085]],
+  [B.neck, [0, 0.275, 0.14]],
+  [B.head, [0, 0.337, 0.26]],
+  [B.hip, TAIL[0]],
+  [B.t0, TAIL[1]],
+  [B.t0 + 1, TAIL[2]],
+  [B.t0 + 2, TAIL[3]],
+  ...limb(FRONT, B.chest, B.fl, false),
+  ...limb(FRONT, B.chest, B.fr, true),
+  ...limb(BACK, B.hip, B.bl, false),
+  ...limb(BACK, B.hip, B.br, true),
 ];
+/** 節の先（足先） */
+const TIP: [bone: number, y: number, z: number][] = [
+  ...[B.fl, B.fr].map((b): [number, number, number] => [b + 2, FRONT[3][1] - FRONT[2][1], FRONT[3][2] - FRONT[2][2]]),
+  ...[B.bl, B.br].map((b): [number, number, number] => [b + 3, BACK[4][1] - BACK[3][1], BACK[4][2] - BACK[3][2]]),
+];
+const SOLE = 0.022;
+
+type Angles = [front: number[][], back: number[][]];
+type GaitId = 'walk' | 'run';
+const LEGS = ['fl', 'fr', 'bl', 'br'] as const;
+const frame = (rows: number[][], t: number) => {
+  const f = (((t % 1) + 1) % 1) * rows.length,
+    i = Math.floor(f),
+    a = rows[i % rows.length],
+    b = rows[(i + 1) % rows.length];
+  return a.map((v, k) => {
+    const d = ((b[k] - v + 540) % 360) - 180;
+    return v + d * (f - i);
+  });
+};
+const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+const REST = {
+  walk: { body: GAIT.walk.body[0].map((_, k) => mean(GAIT.walk.body.map((r) => r[k]))), up: mean(GAIT.walk.up) },
+  run: { body: GAIT.run.body[0].map((_, k) => mean(GAIT.run.body.map((r) => r[k]))), up: mean(GAIT.run.up) },
+};
+/** 体の節の、横から見た傾き（上向きが正の度）と脚の向きを、骨の回転に直す */
+class Rig {
+  /** 骨ごとの、世界から見た x まわりの回転 */ readonly x = new Float32Array(JOINT.length);
+  readonly y = new Float32Array(JOINT.length);
+  readonly z = new Float32Array(JOINT.length);
+  clear() {
+    this.x.fill(0);
+    this.y.fill(0);
+    this.z.fill(0);
+  }
+  body(hip: number, chest: number, neck: number, head: number) {
+    [hip, chest, neck, head].forEach((a, i) => (this.x[i] = -a * RAD));
+  }
+  legs(...[front, back]: Angles) {
+    const put = (b: number, a: number[], rest: number[]) => a.forEach((v, i) => (this.x[b + i] = -(v - rest[i]) * RAD));
+    put(B.fl, front[0], LEG.front.rest);
+    put(B.fr, front[1] ?? front[0], LEG.front.rest);
+    put(B.bl, back[0], LEG.back.rest);
+    put(B.br, back[1] ?? back[0], LEG.back.rest);
+  }
+  gait(id: GaitId, t: number) {
+    const G = GAIT[id],
+      b = frame(G.body, t).map((v, k) => v - REST[id].body[k]);
+    // 頭は揺らさず、獲物を見すえたまま進む
+    this.body(b[0] * 0.9, b[1] * 0.8, b[2] * 0.35, b[3] * 0.25);
+    const [fl, fr, bl, br] = LEGS.map((k) => frame(G.legs[k], t));
+    this.legs([fl, fr], [bl, br]);
+    return b;
+  }
+  /** 足先と腹のうち、いちばん低い所の高さ。腰の骨を0とする */
+  lowest(belly = true) {
+    let low = belly ? Math.min(-0.075, this.point(B.neck, 0, 0)[0] - 0.07) : 0;
+    for (const [b, y, z] of TIP) low = Math.min(low, this.point(b, y, z)[0] - SOLE);
+    return low;
+  }
+  /** 骨 b の先にある点の [高さ, 前後] */
+  point(b: number, y: number, z: number): [number, number] {
+    let h = 0,
+      f = 0;
+    const add = (a: number, y: number, z: number) => {
+      h += y * Math.cos(a) - z * Math.sin(a);
+      f += y * Math.sin(a) + z * Math.cos(a);
+    };
+    add(this.x[b], y, z);
+    for (let i = b; i > 0; i = JOINT[i][0]) {
+      const o = JOINT[JOINT[i][0]][1],
+        q = JOINT[i][1];
+      add(this.x[JOINT[i][0]], q[1] - o[1], q[2] - o[2]);
+    }
+    return [h, f];
+  }
+}
+/** 1周で進む距離。地面に着いている足が後ろへ流れる速さから求める */
+const pace = (id: GaitId) => {
+  const N = 48,
+    r = new Rig(),
+    at = Array.from({ length: N }, (_, i) => {
+      r.clear();
+      r.gait(id, i / N);
+      const up =
+        (frame(
+          GAIT[id].up.map((v) => [v]),
+          i / N,
+        )[0] -
+          REST[id].up) *
+        LIFT;
+      return TIP.map(([b, y, z]) => r.point(b, y, z)).map(([h, f]) => [h + up, f]);
+    });
+  const v: number[] = [];
+  TIP.forEach((_, k) => {
+    const floor = Math.min(...at.map((p) => p[k][0]));
+    at.forEach((p, i) => {
+      const q = at[(i + 1) % N];
+      if (p[k][0] < floor + 0.014 && q[k][0] < floor + 0.014 && q[k][1] < p[k][1]) v.push(p[k][1] - q[k][1]);
+    });
+  });
+  return { stride: mean(v) * N * SIZE, floor: Math.min(...at.flat().map((p) => p[0])) - SOLE };
+};
+/** 元の動きの腰の上下を、猫の大きさへ直す倍率 */
+const LIFT = 0.0056;
+/** 画面での大きさ */
+const SIZE = 1.18;
+const PACE = { walk: pace('walk'), run: pace('run') };
+/** 歩き・走りの1周で進む距離（m）。走りは、着地した足が画面で滑らないよう実測で0.72倍に直す */
+export const STRIDE = { walk: PACE.walk.stride, run: PACE.run.stride * 0.72 };
+
 export class CatModel {
   readonly group = new THREE.Group();
   private bones: THREE.Bone[];
-  private now = new Float32Array(JOINT.length * 3);
-  private want = new Float32Array(JOINT.length * 3);
-  private low = 0;
-  private lowWant = 0;
+  private rig = new Rig();
+  /** 姿勢を変えた瞬間のずれ。だんだん消えるので、足の振りは小さくならない */
+  private off = new Float32Array(JOINT.length * 3 + 1);
+  private now = new Float32Array(JOINT.length * 3 + 1);
+  private last: CatPose | null = null;
+  private height = 0.21;
   private parts: THREE.SkinnedMesh[] = [];
   private asleep = false;
   private blink = 0;
+  private yaw = 0;
+  private bend = 0;
   constructor(
     readonly id: CatId,
     readonly collar: number,
@@ -493,7 +635,7 @@ export class CatModel {
     });
     const { body, face } = coat(id, collar),
       root = new THREE.Group();
-    root.scale.setScalar(1.18);
+    root.scale.setScalar(SIZE);
     root.add(this.bones[0]);
     root.updateMatrixWorld(true);
     const sk = new THREE.Skeleton(
@@ -513,108 +655,145 @@ export class CatModel {
     add(body, outlineMaterial(0.0045));
     this.group.add(root);
     this.pose('stand', 0);
-    this.now.set(this.want);
+    this.update(0);
   }
-  /** 目標の姿勢を決める。実際の体は update で追いつく */
+  /** 姿勢を決める。t は秒。歩きと走りだけは、足運びの回数（1で1周） */
   pose(p: CatPose, t: number) {
-    const w = this.want.fill(0),
-      r = (b: number, x: number, y = 0, z = 0) => {
-        w[b * 3] += x;
-        w[b * 3 + 1] += y;
-        w[b * 3 + 2] += z;
-      },
+    const r = this.rig,
       s = Math.sin,
-      sway = (k: number, sp: number) => {
-        for (let i = 0; i < 4; i++) r(B.t0 + i, 0, 0, s(t * sp - i * 0.7) * k);
+      T = B.t0,
+      tail = (x: number, k: number, sp: number) => {
+        for (let i = 0; i < 4; i++) {
+          r.x[T + i] = x * (i ? 0.55 : 1);
+          r.z[T + i] = s(t * sp - i * 0.7) * k;
+        }
       };
-    this.lowWant = 0;
+    r.clear();
     this.asleep = p === 'sleep';
-    if (p === 'stand') {
-      r(B.chest, s(t * 2) * 0.015);
-      r(B.head, s(t * 0.9) * 0.05, s(t * 0.6) * 0.35);
-      sway(0.16, 1.8);
-    } else if (p === 'walk' || p === 'run') {
-      const k = p === 'run' ? 0.85 : 0.5;
-      [
-        [B.fl, 0],
-        [B.br, p === 'run' ? 2.6 : 0.5],
-        [B.fr, p === 'run' ? 0.5 : Math.PI],
-        [B.bl, p === 'run' ? 3.1 : Math.PI + 0.5],
-      ].forEach(([b, o]) => {
-        r(b, s(t + o) * k);
-        r(b + 4, Math.max(0, Math.cos(t + o)) * (b < B.bl ? -0.9 : 0.8) * k);
-      });
-      if (p === 'run') {
-        r(B.hip, s(t + 0.6) * 0.16);
-        r(B.chest, -s(t + 0.6) * 0.26);
+    let free = true;
+    if (p === 'walk' || p === 'run') {
+      const b = r.gait(p, t),
+        q = t * Math.PI * 2;
+      for (let i = 0; i < 4; i++) {
+        r.x[T + i] =
+          (p === 'run' ? [-0.75, -0.42, -0.5, -0.4][i] : [-0.1, 0, 0, 0][i]) + (b[4 + Math.min(i, 2)] / 57) * 0.12;
+        r.z[T + i] = s(q * (p === 'run' ? 1 : 0.5) - i * 0.8) * (p === 'run' ? 0.1 : 0.17);
       }
-      this.lowWant = Math.abs(s(t)) * -0.012;
-      r(B.head, 0.05);
-      r(B.t0, p === 'run' ? 0.7 : 0.1);
-      sway(0.1, 1);
-    } else if (p === 'sit' || p === 'cheer') {
-      const up = p === 'cheer' ? 0.42 : 0;
-      this.lowWant = p === 'cheer' ? 0.075 : 0.112;
-      r(B.hip, -0.72 - up);
-      r(B.chest, 0.08);
-      r(B.bl, -0.62 + up, 0, 0.12);
-      r(B.br, -0.62 + up, 0, -0.12);
-      r(B.bl2, 1.34);
-      r(B.br2, 1.34);
-      r(B.head, 0.6 + up * 0.7 + s(t * 0.8) * 0.05, p === 'sit' ? s(t * 0.5) * 0.4 : 0);
-      if (p === 'sit') {
-        r(B.fl, 0.62);
-        r(B.fr, 0.62);
-      } else {
-        r(B.fl, -0.9 + s(t * 11) * 0.45);
-        r(B.fr, -0.9 - s(t * 11) * 0.45);
-        r(B.fl2, -0.5);
-        r(B.fr2, -0.5);
-      }
-      r(B.t0, 0.3);
-      sway(0.2, p === 'sit' ? 1.6 : 6);
+      // 肩と腰は、出した足の側へ振れる
+      const w = p === 'run' ? 0.03 : 0.1;
+      r.y[B.hip] = s(q + 0.4) * w;
+      r.y[B.chest] = -s(q + 0.4) * w * 1.8;
+      r.y[B.head] = s(q + 0.4) * w * 0.8;
+      r.z[B.hip] = s(q) * w * 0.5;
+      const up =
+        (frame(
+          GAIT[p].up.map((v) => [v]),
+          t,
+        )[0] -
+          REST[p].up) *
+        LIFT;
+      this.height = p === 'run' ? up - PACE.run.floor : -r.lowest(false);
+      free = false;
+    } else if (p === 'stand') {
+      r.body(0, s(t * 2) * 1.2, 0, s(t * 0.9) * 4);
+      r.y[B.head] = s(t * 0.6) * 0.4;
+      r.y[B.neck] = s(t * 0.6 - 0.3) * 0.15;
+      tail(0, 0.17, 1.8);
+    } else if (p === 'sit') {
+      r.body(46, 40 + s(t * 1.7) * 0.8, 14, s(t * 0.8) * 3 - 2);
+      r.legs([[-14, 2, 74]], [[84, -76, 84, 88]]);
+      r.z[B.bl] = 0.2;
+      r.z[B.br] = -0.2;
+      r.y[B.head] = s(t * 0.5) * 0.45;
+      tail(-0.5, 0.24, 1.6);
+    } else if (p === 'cheer') {
+      const a = s(t * 11) * 26;
+      r.body(66, 62, 30, 2);
+      r.legs(
+        [
+          [62 + a, 112 + a, 140],
+          [62 - a, 112 - a, 140],
+        ],
+        [[72, -58, 76, 86]],
+      );
+      tail(-0.6, 0.26, 6);
     } else if (p === 'leap') {
-      r(B.hip, -0.25);
-      r(B.fl, -1.25);
-      r(B.fr, -1.1);
-      r(B.bl, 0.95);
-      r(B.br, 0.8);
-      r(B.head, 0.2);
-      r(B.t0, 0.7);
+      r.body(14, 6, 4, -2);
+      r.legs(
+        [
+          [58, 78, 92],
+          [44, 66, 82],
+        ],
+        [
+          [-34, -66, -34, 12],
+          [-22, -56, -26, 18],
+        ],
+      );
+      tail(-0.55, 0.1, 5);
+      free = false;
     } else if (p === 'swipe') {
       const a = s(t * 24);
-      r(B.hip, -0.75);
-      this.lowWant = 0.03;
-      r(B.bl, 0.5);
-      r(B.br, 0.5);
-      r(B.fl, -0.8 + a * 0.9, 0, 0.2);
-      r(B.fr, -0.8 - a * 0.9, 0, -0.2);
-      r(B.head, 0.65);
-      r(B.t0, 0.4);
+      r.body(48, 50, 26, 4);
+      r.legs(
+        [
+          [40 + a * 46, 84 + a * 52, 110 + a * 40],
+          [40 - a * 46, 84 - a * 52, 110 - a * 40],
+        ],
+        [[46, -44, 20, 82]],
+      );
+      r.y[B.chest] = a * 0.2;
+      tail(-0.3, 0.2, 9);
     } else {
-      this.lowWant = 0.135;
-      r(B.hip, 0, 0.2);
-      r(B.chest, 0.1 + s(t * 1.6) * 0.03, 0.3);
-      r(B.head, 0.42, 0.2, 0.12);
-      for (const b of [B.fl, B.fr]) {
-        r(b, -1.35);
-        r(b + 4, 1.9);
+      r.body(0, s(t * 1.6) * 1.6, -14, -22);
+      r.legs([[-48, 82, 90]], [[84, -78, 84, 88]]);
+      r.y[B.hip] = 0.2;
+      r.y[B.chest] = 0.35;
+      r.y[B.head] = 0.3;
+      r.z[B.head] = 0.12;
+      for (let i = 0; i < 4; i++) {
+        r.x[T + i] = i ? -0.1 : -0.75;
+        r.y[T + i] = -0.55;
       }
-      for (const b of [B.bl, B.br]) {
-        r(b, -1.25);
-        r(b + 4, 1.5);
-      }
-      for (let i = 0; i < 4; i++) r(B.t0 + i, i ? 0.1 : 1.1, 0, 0.5);
+    }
+    if (free) this.height = -r.lowest();
+    else if (p === 'leap') this.height = 0.2;
+    if (p !== this.last) {
+      this.solve();
+      if (this.last) this.goal.forEach((v, i) => (this.off[i] = this.now[i] - v));
+      this.last = p;
     }
   }
-  update(dt: number, rate = 16) {
-    const k = 1 - Math.exp(-rate * dt);
-    for (let i = 0; i < this.now.length; i++) this.now[i] += (this.want[i] - this.now[i]) * k;
-    this.low += (this.lowWant - this.low) * k;
-    this.bones.forEach((b, i) => b.rotation.set(this.now[i * 3], this.now[i * 3 + 1], this.now[i * 3 + 2]));
+  private goal = new Float32Array(JOINT.length * 3 + 1);
+  /** 世界から見た向きを、親の骨から見た回転に直す */
+  private solve() {
+    const g = this.goal,
+      r = this.rig;
+    JOINT.forEach(([p], i) => {
+      // 尻尾と目は、親から見た向きのまま
+      const own = i >= B.eyes && i < B.fl;
+      g[i * 3] = r.x[i] - (p < 0 || own ? 0 : r.x[p]);
+      g[i * 3 + 1] = r.y[i];
+      g[i * 3 + 2] = r.z[i];
+    });
+    g[g.length - 1] = this.height;
+  }
+  update(dt: number, rate = 11) {
+    this.solve();
+    const k = Math.exp(-rate * dt),
+      n = this.now;
+    for (let i = 0; i < n.length; i++) n[i] = this.goal[i] + (this.off[i] *= k);
+    // 曲がるときは、頭から先に体をひねる
+    const y = this.group.rotation.y,
+      d = Math.atan2(Math.sin(y - this.yaw), Math.cos(y - this.yaw));
+    this.yaw = y;
+    if (dt > 0) this.bend += (Math.max(-0.45, Math.min(0.45, (d / dt) * 0.07)) - this.bend) * (1 - Math.exp(-9 * dt));
+    this.bones.forEach((b, i) => b.rotation.set(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]));
+    this.bones[B.chest].rotation.y += this.bend * 0.5;
+    this.bones[B.head].rotation.y += this.bend * 0.8;
+    this.bones[B.t0].rotation.y += this.bend * 0.7;
     this.blink = (this.blink + dt) % 3.7;
     this.bones[B.eyes].scale.y = this.asleep ? 0.1 : this.blink < 0.13 ? 0.12 : 1;
-    this.bones[0].position.y = JOINT[0][1][1] - this.low + 0.012;
+    this.bones[0].position.y = n[n.length - 1] + 0.004;
   }
   dispose() {
     this.group.removeFromParent();

@@ -1,4 +1,5 @@
 import { Cat } from '../player/cat';
+import { Salon } from '../render/salon';
 import * as THREE from 'three';
 import { MAX_FOES, PLAYER } from '../config/tuning';
 import { inShape, type Shape } from './shapes';
@@ -79,6 +80,7 @@ export class World {
   practice: null | 'calm' | 'dodge' = null;
   maxAttackers = 1;
   /** 結界の中。街や部屋を隠す */ realm = false;
+  /** 主人公選びの部屋 */ private room = new Salon();
   private base = { sky: 1, sun: 1, fog: new THREE.Color(), near: 24, far: 80 };
   private attackers = new Set<Foe>();
   private attackGap = 0;
@@ -93,7 +95,7 @@ export class World {
 
   constructor() {
     this.sun.position.set(4, 9, 6);
-    this.scene.add(this.hemi, this.sun, this.fx.group, this.shots.group, this.mine.group);
+    this.scene.add(this.hemi, this.sun, this.fx.group, this.shots.group, this.mine.group, this.room.group);
     this.scene.background = new THREE.Color(0x88c8f0);
     this.scene.fog = new THREE.Fog(0x88c8f0, 30, 90);
   }
@@ -295,8 +297,14 @@ export class World {
     this.shots.clear();
     this.mine.clear();
   }
+  /** 街を隠し、主人公選びの部屋にする */
+  salon(on: boolean, x = 0, z = 0) {
+    if (on || this.room.group.visible) this.realm = on;
+    this.room.show(on, x, z);
+  }
   /** 必殺技の間、周りを暗くして光を引き立てる */
   mood(real = 0) {
+    this.room.update(real);
     // 戦いの間は景色を少し沈ませ、光と人物を目立たせる
     this.tense += ((this.living.length ? 1 : 0) - this.tense) * (1 - Math.exp(-2.5 * real));
     const k = this.realm ? 0.35 : Math.max(this.fx.blaze.dim, Math.min(0.75, this.fx.kick * 1.8), this.tense * 0.42),

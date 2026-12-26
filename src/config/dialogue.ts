@@ -11,6 +11,14 @@ export const TEXT = {
       '動き',
       'Quaternius Universal Animation Library 1・2（CC0）<br>CMU Graphics Lab Motion Capture Database（BVH変換 Bruce Hahne）<br>The motion data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.',
     ],
+    [
+      '猫の歩き',
+      'Khronos glTF Sample Assets「Fox」の動き（tomkranis、glTF変換 @AsoboStudio・@scurest、CC BY 4.0）を加工<br>https://creativecommons.org/licenses/by/4.0/',
+    ],
+    [
+      '書体',
+      'Zen角ゴシック New・Zenオールド明朝（The Zen Kaku Gothic・Zen Old Mincho Project Authors）、Rajdhani（Indian Type Foundry）。SIL Open Font License 1.1',
+    ],
     ['路面・壁・空', 'Poly Haven の写真素材（CC0）を加工<br>https://polyhaven.com'],
     [
       '音楽',

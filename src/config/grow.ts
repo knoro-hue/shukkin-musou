@@ -4,7 +4,7 @@ import type { GearId } from './weapons';
 export type SkillId = 'work' | 'talk' | 'power' | 'tough';
 export const SKILL_MAX = 10;
 export const SKILLS: Record<SkillId, { name: string; lesson: string; effect: string; done: string }> = {
-  work: { name: '仕事力', lesson: '資格の勉強', effect: '集中ゲージの緑が広がる', done: '参考書を1冊、読み切った' },
+  work: { name: '仕事力', lesson: '資格の勉強', effect: '集中ゲージの光る帯が広がる', done: '参考書を1冊、読み切った' },
   talk: {
     name: '交渉力',
     lesson: '話し方講座',

@@ -15,6 +15,7 @@ export abstract class MenuFlow extends FightFlow {
   protected toTitle() {
     this.demo = null;
     this.token++;
+    this.world.salon(false);
     this.paused = false;
     audio.resume();
     this.endCinematic();
@@ -22,6 +23,7 @@ export abstract class MenuFlow extends FightFlow {
     this.life = store.data.run ? reviveLife(clone(store.data.run.life)) : newLife(1);
     this.grown();
     this.evening = false;
+    this.world.salon(false);
     this.loadStage('akiba');
     this.ui.hud(false);
     this.input.setEnabled(false);
@@ -48,6 +50,7 @@ export abstract class MenuFlow extends FightFlow {
     p.dir = 0.35;
     p.draw();
     this.demo = { t: 0.5, i: 0 };
+    this.world.salon(true, 0, this.ui.onCats ? 7.6 : 6.5);
     // 猫を選ぶ間は、足元の猫に寄る
     const cat = this.ui.onCats;
     this.world.cat.settle(cat ? 0 : -0.75, cat ? 7.6 : 6.95, cat ? 0.5 : 0.35);
@@ -111,6 +114,7 @@ export abstract class MenuFlow extends FightFlow {
     },
   ) {
     this.demo = null;
+    this.world.salon(false);
     this.world.stats = newStats();
     this.life = newLife(undefined, c.hero, c.weapon, c.outfit, c.element, c.cat);
     this.grown();

@@ -5,5 +5,5 @@ export default defineConfig({
   base: './',
   assetsInclude: ['**/*.bin'],
   build: { target: 'es2021', chunkSizeWarningLimit: 9000 },
-  test: { include: ['tests/unit/**/*.test.ts'] },
+  test: { css: true, include: ['tests/unit/**/*.test.ts'] },
 });

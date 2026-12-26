@@ -23,13 +23,13 @@ export const STAT_IDS = Object.keys(STATS) as StatId[];
 
 /** 倒すと落とすカケラ */
 export type ShardId = 'post' | 'meet' | 'cost' | 'guts' | 'top' | 'trump';
-export const SHARDS: Record<ShardId, { name: string; from: string; color: string }> = {
-  post: { name: '役職のカケラ', from: '木村・飯干・松浦', color: '#8a8f9c' },
-  meet: { name: '会議のカケラ', from: '幹部 長田', color: '#d8553a' },
-  cost: { name: '経費のカケラ', from: '幹部 尾崎', color: '#c8386e' },
-  guts: { name: '根性のカケラ', from: '幹部 西村', color: '#dc8a1c' },
-  top: { name: '社長のカケラ', from: '社長 永井', color: '#b8932c' },
-  trump: { name: '切り札のカケラ', from: 'ジョーカー 西尾', color: '#7a38c8' },
+export const SHARDS: Record<ShardId, { name: string; from: string }> = {
+  post: { name: '役職のカケラ', from: '木村・飯干・松浦' },
+  meet: { name: '会議のカケラ', from: '幹部 長田' },
+  cost: { name: '経費のカケラ', from: '幹部 尾崎' },
+  guts: { name: '根性のカケラ', from: '幹部 西村' },
+  top: { name: '社長のカケラ', from: '社長 永井' },
+  trump: { name: '切り札のカケラ', from: 'ジョーカー 西尾' },
 };
 export const SHARD_IDS = Object.keys(SHARDS) as ShardId[];
 export type Price = { money?: number } & Partial<Record<ShardId, number>>;

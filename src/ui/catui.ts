@@ -11,7 +11,6 @@ import {
   type PawId,
   type PerkId,
 } from '../config/cats';
-import { hex } from '../config/elements';
 import { hasPerk, myCat, pawAt, pawPower, pawsOf, pawWait } from '../life/cats';
 import { yen, type Life } from '../life/life';
 import { ForgeUi } from './forge';
@@ -26,8 +25,8 @@ export interface CatActions {
 type Tab = 'cat' | 'paw' | 'care';
 
 /** 肉球の絵 */
-export const pawMark = (color: number) =>
-  `<svg class="paw" viewBox="0 0 24 24" fill="${hex(color)}"><ellipse cx="12" cy="16" rx="6.4" ry="5.2"/><ellipse cx="4.6" cy="10.4" rx="2.3" ry="3"/><ellipse cx="9.4" cy="6" rx="2.4" ry="3.2"/><ellipse cx="14.8" cy="6" rx="2.4" ry="3.2"/><ellipse cx="19.5" cy="10.4" rx="2.3" ry="3"/></svg>`;
+export const pawMark = () =>
+  `<svg class="paw" viewBox="0 0 24 24" fill="currentColor"><ellipse cx="12" cy="16" rx="6.4" ry="5.2"/><ellipse cx="4.6" cy="10.4" rx="2.3" ry="3"/><ellipse cx="9.4" cy="6" rx="2.4" ry="3.2"/><ellipse cx="14.8" cy="6" rx="2.4" ry="3.2"/><ellipse cx="19.5" cy="10.4" rx="2.3" ry="3"/></svg>`;
 
 /** 猫の画面：猫・手・世話の3枚 */
 export abstract class CatUi extends ForgeUi {
@@ -58,13 +57,13 @@ export abstract class CatUi extends ForgeUi {
           `<div class="grid">${CAT_IDS.map((id) => {
             const q = l.cats[id];
             act(id, () => a.pick(id));
-            return `<button class="btn item${!q && l.money < CAT.adopt ? ' off' : ''}" data-a="${id}"><b>${CATS[id].name}</b><em>${id === l.cat ? '同行中' : q ? `Lv${q.lv}` : yen(CAT.adopt)}</em><small>${BREEDS[CATS[id].breed]}・${CATS[id].coat}</small><small>${CATS[id].nature}</small><small>${pawMark(PAWS[CATS[id].best].color)}得意は${PAWS[CATS[id].best].name}</small></button>`;
+            return `<button class="btn item${!q && l.money < CAT.adopt ? ' off' : ''}" data-a="${id}"><b>${CATS[id].name}</b><em>${id === l.cat ? '同行中' : q ? `Lv${q.lv}` : yen(CAT.adopt)}</em><small>${BREEDS[CATS[id].breed]}・${CATS[id].coat}</small><small>${CATS[id].nature}</small><small>${pawMark()}得意は${PAWS[CATS[id].best].name}</small></button>`;
           }).join('')}</div>`,
         paw: () =>
           `<div class="grid">${PAW_IDS.map((p) => {
             const has = known.includes(p);
             act(p, () => a.paw(p));
-            return `<button class="btn item${has ? '' : ' off'}" data-a="${p}"><b>${pawMark(PAWS[p].color)}${PAWS[p].name}</b><em>${s.paw === p ? '使用中' : has ? (p === c.best ? '得意' : '') : `Lv${pawAt(l.cat, p)}`}</em><small>${PAWS[p].note}</small></button>`;
+            return `<button class="btn item${has ? '' : ' off'}" data-a="${p}"><b>${pawMark()}${PAWS[p].name}</b><em>${s.paw === p ? '使用中' : has ? (p === c.best ? '得意' : '') : `Lv${pawAt(l.cat, p)}`}</em><small>${PAWS[p].note}</small></button>`;
           }).join('')}</div>`,
         care: () => {
           const ate = l.fed === l.day,
@@ -90,7 +89,7 @@ export abstract class CatUi extends ForgeUi {
       v = pawPower(l.cat, s),
       hearts = Math.round(s.bond / 20);
     this.open(
-      `<div class="arm-head">${pawMark(PAWS[s.paw].color)}<div><b>${c.name}</b><u><s style="width:${s.lv >= CAT.max ? 100 : (s.xp / CAT.need(s.lv)) * 100}%"></s></u></div><em>Lv<strong>${s.lv}</strong>/${CAT.max}</em></div>${body}<div class="to-side purse"><b>${yen(l.money)}</b><p>なつき度 <span class="hearts">${'♥'.repeat(hearts)}${'♡'.repeat(5 - hearts)}</span></p><p>${PAWS[s.paw].name}　効き目${Math.round(v)}・${pawWait(s).toFixed(1)}秒ごと</p><p>奥義の威力 +${s.lv * 2}%</p></div><div class="to-side tabs">${tab('cat', '猫')}${tab('paw', '手')}${tab('care', '世話')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<div class="arm-head">${pawMark()}<div><b>${c.name}</b><u><s style="width:${s.lv >= CAT.max ? 100 : (s.xp / CAT.need(s.lv)) * 100}%"></s></u></div><em>Lv<strong>${s.lv}</strong>/${CAT.max}</em></div>${body}<div class="to-side purse"><b>${yen(l.money)}</b><p>なつき度 <span class="hearts">${'♥'.repeat(hearts)}${'♡'.repeat(5 - hearts)}</span></p><p>${PAWS[s.paw].name}　効き目${Math.round(v)}・${pawWait(s).toFixed(1)}秒ごと</p><p>奥義の威力 +${s.lv * 2}%</p></div><div class="to-side tabs">${tab('cat', '猫')}${tab('paw', '手')}${tab('care', '世話')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark forge',
       acts,
     );

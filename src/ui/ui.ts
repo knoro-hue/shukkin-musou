@@ -14,7 +14,7 @@ import {
   type OutfitDef,
   type OutfitId,
 } from '../config/heroes';
-import { ELEMENT, ELEMENT_IDS, hex, type ElementId } from '../config/elements';
+import { ELEMENT, ELEMENT_IDS, type ElementId } from '../config/elements';
 import { comboList, STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { LIFE } from '../config/life';
@@ -73,7 +73,7 @@ export class Ui extends GachaUi {
     const again = () => this.title(a, saved, s);
     let armed = false;
     const el = this.open(
-      `<div id="logo"><b>${WORLD.title}</b><i>${WORLD.titleNote}</i><br><span>平社員、本日も出勤。</span></div>
+      `<div id="logo"><em class="en">Punch in, fight on</em><b>${WORLD.title}</b><i>${WORLD.titleNote}</i><br><span>平社員、本日も出勤。</span></div>
       ${saved ? `<button class="btn main" data-a="cont">つづきから<small>${saved}</small></button><button class="btn" data-a="new">はじめから</button>` : '<button class="btn main" data-a="new">出勤する</button>'}
       <div class="row"><button class="btn" data-a="roster">幹部名簿</button><button class="btn" data-a="set">設定</button></div>`,
       '',
@@ -127,14 +127,7 @@ export class Ui extends GachaUi {
         `<h3>${st.name}</h3><p class="say">${st.note}</p><div class="meters">${meter('連打', fast)}${meter('間合い', st.range > 6 ? st.range / 12 : 0.25)}${meter('重さ', weight)}</div>`,
       ],
       mark: [
-        ELEMENT_IDS.map((k) =>
-          cell(
-            k,
-            k === c.element,
-            ELEMENT[k].name,
-            `<i style="background:${hex(ELEMENT[k].a)}">${ELEMENT[k].mark}</i>`,
-          ),
-        ),
+        ELEMENT_IDS.map((k) => cell(k, k === c.element, ELEMENT[k].name, `<i>${ELEMENT[k].mark}</i>`)),
         `<h3>${el.name}</h3><p class="say">${el.note}</p><p class="say">敵の弱点に合わせると、威力が1.35倍</p>`,
       ],
       wear: [
@@ -148,14 +141,14 @@ export class Ui extends GachaUi {
       ],
       cat: [
         CAT_IDS.map((k) => cell(`cat-${k}`, k === c.cat, CATS[k].name, CATS[k].name)),
-        `<h3>${CATS[c.cat].name}</h3><p class="say">${BREEDS[CATS[c.cat].breed]}・${CATS[c.cat].coat}</p><p class="say">${CATS[c.cat].nature}</p><p class="say">${pawMark(PAWS[CATS[c.cat].best].color)}${PAWS[CATS[c.cat].best].name}：${PAWS[CATS[c.cat].best].note}</p>`,
+        `<h3>${CATS[c.cat].name}</h3><p class="say">${BREEDS[CATS[c.cat].breed]}・${CATS[c.cat].coat}</p><p class="say">${CATS[c.cat].nature}</p><p class="say">${pawMark()}${PAWS[CATS[c.cat].best].name}：${PAWS[CATS[c.cat].best].note}</p>`,
       ],
     }[this.tab] as [string[], string];
     this.open(
-      `<div class="to-side who">${HERO_IDS.map((k) => `<button class="btn face${k === c.hero ? ' on' : ''}" data-a="${k}" aria-label="${HEROES[k].name}"><img src="${im[k]}" alt=""></button>`).join('')}</div>
-      <div class="to-side tabs">${tab('arms', '武器', glyph(WEAPONS[c.weapon].style, 'light'))}${tab('mark', '属性', `<i style="background:${hex(el.a)}">${el.mark}</i>`)}${tab('wear', '服装', '')}${tab('cat', '猫', '')}</div>
+      `<div class="plate"><em class="en">${h.en}</em><b>${h.name}</b><span>${h.job}</span></div><div class="to-side who">${HERO_IDS.map((k) => `<button class="btn face${k === c.hero ? ' on' : ''}" data-a="${k}" aria-label="${HEROES[k].name}"><img src="${im[k]}" alt=""></button>`).join('')}</div>
+      <div class="to-side tabs">${tab('arms', '武器', glyph(WEAPONS[c.weapon].style, 'light'))}${tab('mark', '属性', `<i>${el.mark}</i>`)}${tab('wear', '服装', '')}${tab('cat', '猫', '')}</div>
       <div class="to-side arms n${list.length}">${list.join('')}</div>
-      <div class="to-side about"><b>${h.name}</b><em>${h.job}</em>${about}</div>
+      <div class="to-side about">${about}</div>
       <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main" data-a="go">この人で出勤</button></div>`,
       'pick',
       acts,
@@ -232,7 +225,7 @@ export class Ui extends GachaUi {
         this.imbue(a, back);
       };
     this.open(
-      `<h2>属性</h2><p>どの武器にも乗る。強敵の弱点は、体力の上に出る</p><div class="grid three">${ELEMENT_IDS.map((id) => `<button class="btn item" data-a="${id}"><b><i class="mark" style="background:${hex(ELEMENT[id].a)}">${ELEMENT[id].mark}</i>${ELEMENT[id].name}</b><em>${now === id ? '使用中' : ''}</em><small>${ELEMENT[id].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>属性</h2><p>どの武器にも乗る。強敵の弱点は、体力の上に出る</p><div class="grid three">${ELEMENT_IDS.map((id) => `<button class="btn item" data-a="${id}"><b><i class="mark">${ELEMENT[id].mark}</i>${ELEMENT[id].name}</b><em>${now === id ? '使用中' : ''}</em><small>${ELEMENT[id].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       acts,
     );

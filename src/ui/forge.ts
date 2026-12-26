@@ -47,7 +47,7 @@ export abstract class ForgeUi extends SheetUi {
   protected price(l: Life, p: Price) {
     const L = SHARD_IDS.filter((id) => p[id]).map(
       (id) =>
-        `<span class="${(l.shards[id] ?? 0) < p[id]! ? 'no' : ''}"><i class="shard" style="background:${SHARDS[id].color}">${MARK[id]}</i>${p[id]}</span>`,
+        `<span class="${(l.shards[id] ?? 0) < p[id]! ? 'no' : ''}"><i class="shard">${MARK[id]}</i>${p[id]}</span>`,
     );
     if (p.money) L.unshift(`<span class="${l.money < p.money ? 'no' : ''}">${yen(p.money)}</span>`);
     return `<span class="price">${L.join('')}</span>`;
@@ -113,7 +113,7 @@ export abstract class ForgeUi extends SheetUi {
     const tab = (id: Tab, t: string) =>
       `<button class="btn tab${this.page === id ? ' on' : ''}" data-a="tab-${id}">${t}</button>`;
     this.open(
-      `<div class="arm-head">${glyph(w.style, 'light')}<div><b>${KINDS[g][s.kind].name}</b><u><s style="width:${(s.rank / RANK_MAX) * 100}%"></s></u></div><em>ランク<strong>${s.rank}</strong>/${RANK_MAX}</em></div>${body}<div class="to-side purse"><b>${yen(l.money)}</b><div>${SHARD_IDS.map((id) => `<span><i class="shard" style="background:${SHARDS[id].color}">${MARK[id]}</i>${l.shards[id] ?? 0}</span>`).join('')}</div></div><div class="to-side tabs">${tab('stat', '能力')}${tab('node', '派生')}${tab('kind', '種類')}</div><button class="btn main" data-a="rank">${top ? '最高ランク' : `ランクを上げる<small>${this.price(l, rankPrice(s.rank))}</small>`}</button><button class="btn" data-a="where">カケラの集め方</button><button class="btn" data-a="back">もどる</button>`,
+      `<div class="arm-head">${glyph(w.style, 'light')}<div><b>${KINDS[g][s.kind].name}</b><u><s style="width:${(s.rank / RANK_MAX) * 100}%"></s></u></div><em>ランク<strong>${s.rank}</strong>/${RANK_MAX}</em></div>${body}<div class="to-side purse"><b>${yen(l.money)}</b><div>${SHARD_IDS.map((id) => `<span><i class="shard">${MARK[id]}</i>${l.shards[id] ?? 0}</span>`).join('')}</div></div><div class="to-side tabs">${tab('stat', '能力')}${tab('node', '派生')}${tab('kind', '種類')}</div><button class="btn main" data-a="rank">${top ? '最高ランク' : `ランクを上げる<small>${this.price(l, rankPrice(s.rank))}</small>`}</button><button class="btn" data-a="where">カケラの集め方</button><button class="btn" data-a="back">もどる</button>`,
       'dark forge',
       {
         ...acts,
@@ -133,7 +133,7 @@ export abstract class ForgeUi extends SheetUi {
   }
   private where(l: Life, back: () => void) {
     this.open(
-      `<h2>カケラの集め方</h2><p>強敵を殴り倒すと手に入る。倒すたびに相手も強くなり、落とす数も増えていく</p><div class="help">${SHARD_IDS.map((id) => `<b><i class="shard" style="background:${SHARDS[id].color}">${MARK[id]}</i>${SHARDS[id].name}</b><span>${SHARDS[id].from}　<b class="rk">${l.shards[id] ?? 0}個</b></span>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>カケラの集め方</h2><p>強敵を殴り倒すと手に入る。倒すたびに相手も強くなり、落とす数も増えていく</p><div class="help">${SHARD_IDS.map((id) => `<b><i class="shard">${MARK[id]}</i>${SHARDS[id].name}</b><span>${SHARDS[id].from}　<b class="rk">${l.shards[id] ?? 0}個</b></span>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark help-sheet',
       { back },
     );

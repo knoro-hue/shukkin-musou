@@ -254,7 +254,7 @@ export class Game extends MenuFlow {
     this.world.events = {
       popup: (t, x, y, z, c) => this.ui.popup(t, x, y, z, c),
       toast: (t, s) => this.ui.toast(t, s),
-      cutin: (a, b, el) => this.ui.cutin(a, b, el, this.face()),
+      cutin: (a, b) => this.ui.cutin(a, b, this.face()),
       arte: (a, b, el) => {
         this.cinema.play(
           this.player.hero,
@@ -264,7 +264,7 @@ export class Game extends MenuFlow {
           this.player.arm,
           this.player.special?.d.cat ? this.world.cat.model : null,
         );
-        this.ui.cutin(a, b, el, null);
+        this.ui.cutin(a, b, null);
       },
       combo: (n) => this.ui.combo(n),
       move: (n, k, first) => this.ui.chain(n, k, first),

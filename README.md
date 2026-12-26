@@ -81,7 +81,7 @@ npm run preview         # ビルド結果の確認
 
 ### 仕事
 
-仕事は3種類です。**机仕事**は往復する針を緑で3回止める。**お使い**は相手の席まで歩き、性格に合う一言を選ぶ。**会議**は会議室で受け答えを選ぶ。
+仕事は3種類です。**机仕事**は往復する針を光る帯で3回止める。**お使い**は相手の席まで歩き、性格に合う一言を選ぶ。**会議**は会議室で受け答えを選ぶ。
 
 365日目（3月31日）は定時のエレベーターが最上階へ行き、幹部 H と対決して一年の総決算になります。
 
@@ -103,7 +103,7 @@ npm run preview         # ビルド結果の確認
 ### 成長と借金
 
 - 月給の21分の1を、出勤した日に受け取ります
-- 能力は出勤した日の夜に1つだけ、10段階まで。休日の過ごし方でも上がります。料金は6,000円から段階ごとに上がります。**仕事力**＝集中ゲージの緑が広がる、**交渉力**＝減給と評価ダウンが最大45%軽くなり断りやすい、**腕力**＝威力が1段階8%上がる、**体力**＝最大体力が1段階10増える
+- 能力は出勤した日の夜に1つだけ、10段階まで。休日の過ごし方でも上がります。料金は6,000円から段階ごとに上がります。**仕事力**＝集中ゲージの光る帯が広がる、**交渉力**＝減給と評価ダウンが最大45%軽くなり断りやすい、**腕力**＝威力が1段階8%上がる、**体力**＝最大体力が1段階10増える
 - 武器は買い足せます（12,000〜98,000円）。喧嘩になると自動で構え、壊れません
 - 3日目以降、出勤した日の夜に16%で急な出費（15,000〜120,000円）が来ます。足りない分は借金になり、利息は出勤日ごとに2%
 - 借金があると次の出勤日から取り立て屋が待ち伏せします。返す・待ってもらう（1割増し、会社に電話されて評価が下がる）・殴って追い払う（4日来ないが、次から子分が増える）
@@ -262,6 +262,9 @@ PC の確認用キー：WASD/矢印 = 移動、J/Space = 弱、K = 強（長押�
 | ステージの広さ・配置・道順 | `src/config/stages.ts` |
 | 画面の文言 | `src/config/dialogue.ts` |
 | 備品の強度と損壊額 | `src/stage/props.ts` |
+| 画面の色・枠・書体の割り当て | `src/style.css` の先頭（`:root` の変数）。見出しに添える欧文は `src/ui/sheet.ts` の `HEADS` |
+| 主人公選びの部屋（時計の文字盤） | `src/render/salon.ts` |
+| 猫の歩き・走りの関節の動き | `src/motion/gait.json`（取り出しは `tools/cat/gait.py`）。脚の節の長さは `src/render/cat.ts` の `LEG`、歩幅は `STRIDE` |
 | BGM の割り当て・長さ | `src/audio/tracks.ts`（音源は `public/bgm`、変換は `tools/bgm/convert.py`） |
 | 画質の段階 | `src/render/tier.ts`（切り替えの条件は `src/game/display.ts`） |
 
@@ -363,5 +366,7 @@ README の動画は `node tools/look/record.mjs <出力フォルダ> walk umbrel
 
 - 人物：`python3 -I tools/people/bake.py <VRMのフォルダ> <作業フォルダ> [名前...]` → `node tools/people/pack.mjs <作業フォルダ> src/people <meshoptimizer を入れた node_modules>`。服の色や髪は `tools/people/cast.py`。主人公（`taira-vest` など20組）だけは出力先を `public/people` にする。作り直したら `node tools/people/crowd.mjs` で遠くの社員の形も作り直す
 - 動き：`node tools/people/motion.mjs <UALのフォルダ> <CMUのフォルダ> src/motion/clips.bin`
+- 猫の歩き・走り：`python3 -I tools/cat/gait.py <Fox.glb> src/motion/gait.json`（Khronos glTF Sample Assets の Fox から関節の角度だけを取り出す）
+- 書体：`python3 tools/font/subset.py <元の書体のフォルダ>`（要 fonttools・brotli）。画面の文章に新しい漢字を足したら作り直す。足りないと単体テスト「見た目」が落ちる
 - 路面・壁・空：`tools/photo/bake.py`（Poly Haven の元画像から `src/photo` を作る）
 - 街：`node tools/city/bake.mjs <PLATEAUのデータ> src/city/akiba.bin`

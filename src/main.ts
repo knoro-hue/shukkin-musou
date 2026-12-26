@@ -3,6 +3,7 @@ import { audio } from './audio/audio';
 import { Game } from './game/game';
 import { HERO_IDS, lookName } from './config/heroes';
 import { loadLook, loadPeople } from './render/people';
+import { loadFonts } from './render/fonts';
 import { loadPhotos } from './render/photo';
 
 const root = document.getElementById('app')!;
@@ -36,7 +37,7 @@ try {
       if (text) text.textContent = `準備中　${what}`;
     };
   show(0.02, '人物');
-  await Promise.all([loadPeople(), loadPhotos(), ...HERO_IDS.map((h) => loadLook(lookName(h, 'vest')))]);
+  await Promise.all([loadFonts(), loadPeople(), loadPhotos(), ...HERO_IDS.map((h) => loadLook(lookName(h, 'vest')))]);
   await new Game(root).start((k, what) => show(0.1 + k * 0.9, what));
   boot?.remove();
 } catch (err) {

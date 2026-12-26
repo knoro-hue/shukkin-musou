@@ -4,14 +4,13 @@ import { INPUT } from '../config/tuning';
 import { WORLD } from '../config/world';
 import type { CameraRig } from '../render/camera';
 import { brushLetter } from '../render/textures';
-import { ELEMENT, hex, type ElementId } from '../config/elements';
+import { ELEMENT, type ElementId } from '../config/elements';
 import { type HeroId } from '../config/heroes';
 import { type Key, type StyleId } from '../config/moves';
 import type { Pad } from '../input/input';
 import type { Stick } from '../input/stick';
 import type { Screen } from './screen';
 import { glyph } from './glyphs';
-import type { Element as Hue } from '../config/look';
 import { FOCUS } from '../config/life';
 import { dateOf, signed, yen, type Focus, type Life, type LogRow } from '../life/life';
 import type { Step } from '../story/types';
@@ -121,7 +120,7 @@ export abstract class Hud {
     add(
       '<button id="grab" class="act hide" aria-label="つかむ"><i class="ic"><svg viewBox="0 0 32 32" fill="currentColor"></svg></i><b></b></button>',
     );
-    this.pauseBtn = add('<button id="pause" class="hide" aria-label="一時停止">❚❚</button>') as HTMLButtonElement;
+    this.pauseBtn = add('<button id="pause" class="hide" aria-label="一時停止"></button>') as HTMLButtonElement;
     add('<button id="skip" class="hide">練習をスキップ</button>');
     add(
       '<div id="cut" class="hide"><div class="band"><u></u><img alt=""><div class="tx"><b></b><span></span></div></div></div>',
@@ -263,7 +262,7 @@ export abstract class Hud {
       q = (s: string) => e.querySelector<HTMLElement>(s)!;
     if (title) {
       q('.ti').textContent = title;
-      q('.msg').textContent = '緑で止めろ！ 画面をタップ（3回）';
+      q('.msg').textContent = '光る帯で止めろ！ 画面をタップ（3回）';
     }
     q('.track i').style.left = `${f.pos * 100}%`;
     if (!f.done) {
@@ -296,7 +295,6 @@ export abstract class Hud {
       if (!weak) return;
       const tag = document.createElement('em');
       tag.textContent = `弱点 ${ELEMENT[weak].mark}`;
-      tag.style.background = hex(ELEMENT[weak].a);
       nm.append(tag);
     });
     this.set('bossHp', h, () =>
@@ -310,7 +308,7 @@ export abstract class Hud {
     if (n < 2) return;
     const c = this.el.combo;
     c.innerHTML = `${n}<small>連勤</small>`;
-    c.animate([{ transform: 'rotate(-7deg) scale(1.5)' }, { transform: 'rotate(-7deg) scale(1)' }], { duration: 130 });
+    c.animate([{ transform: 'skewX(-8deg) scale(1.5)' }, { transform: 'skewX(-8deg) scale(1)' }], { duration: 130 });
   }
   /** 右下のボタンと左のスティック */
   pads(style: StyleId, thing: string, skill: string, wait: number, ammo: number | null, loading: boolean, st: Stick) {
@@ -549,8 +547,8 @@ export abstract class Hud {
     this.el.toast.append(s);
     s.animate(
       [
-        { opacity: 0, transform: 'skewX(-6deg) translateX(-30px)' },
-        { opacity: 1, transform: 'skewX(-6deg)' },
+        { opacity: 0, transform: 'translateX(-30px)' },
+        { opacity: 1, transform: 'none' },
       ],
       { duration: 120 },
     );
@@ -592,12 +590,9 @@ export abstract class Hud {
     this.el.tut.querySelector('em')!.textContent = step === 'done' ? '' : `練習 ${n}/5　時計は止まっています`;
   }
   /** 必殺技のカットイン。顔の帯が走り、技名が叩きつけられる */
-  cutin(title: string, line: string, el: Hue, face: string | null, long = 1150) {
+  cutin(title: string, line: string, face: string | null, long = 1150) {
     const c = this.el.cut,
-      q = <T extends HTMLElement>(k: string) => c.querySelector<T>(k)!,
-      hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
-    c.style.setProperty('--a', hex(el.a));
-    c.style.setProperty('--b', hex(el.b));
+      q = <T extends HTMLElement>(k: string) => c.querySelector<T>(k)!;
     c.style.setProperty('--n', String(title.length));
     if (face) q<HTMLImageElement>('img').src = face;
     c.classList.toggle('arte', !face);
@@ -663,7 +658,7 @@ export abstract class Hud {
     q('.v').innerHTML = [...b.ability].map((c) => `<span>${c}</span>`).join('');
     q('.e').textContent = b.abilityEn;
     q('.l').textContent = `「${b.openLine}」`;
-    const cv = brushLetter(id, 480, '#ff2030');
+    const cv = brushLetter(id, 480, '#e8f4fb');
     e.append(cv);
     const o = (fill: FillMode = 'both') => ({ duration: 170, fill, easing: 'cubic-bezier(.2,1.4,.4,1)' });
     cv.animate(
