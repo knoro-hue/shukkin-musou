@@ -22,7 +22,7 @@ export class Story {
   /** 印を付ける相手と、使える場所 */
   goalId: string | null = null; open: SpotDef['id'] | null = null;
   private mark = badge('!', '#ffc81e', '#4a3426');
-  constructor(private scene: THREE.Scene, private boxes: () => Box[], private ctx: () => Omit<Ctx, 'after'>) {}
+  constructor(private scene: THREE.Scene, /** 床の高さ */ private lift: (x: number, z: number) => number, private boxes: () => Box[], private ctx: () => Omit<Ctx, 'after'>) {}
 
   clear() {
     for (const a of this.actors) { a.model.dispose(); a.mark.removeFromParent(); a.box.off = true; }
@@ -71,8 +71,8 @@ export class Story {
   update(dt: number, t: number, p: { x: number; z: number }, cam: { x: number; z: number }, seated = false) {
     for (const a of this.actors) {
       if (!a.shown) continue; const d = Math.hypot(a.x - p.x, a.z - p.z), g = a.model.group, me = this.with === a, talking = this.step !== null;
-      const far = Math.hypot(a.x - cam.x, a.z - cam.z), back = !talking && !seated && (a.x - cam.x) * (p.x - cam.x) + (a.z - cam.z) * (p.z - cam.z) < 0; g.visible = far < 36 && !back && (far > 1.1 || me); a.model.detail(far < 5.5);
-      a.mark.visible = this.goalId === a.def.id && !talking && g.visible; if (a.mark.visible) { const s = 0.42 + Math.min(0.9, far * 0.018); a.mark.scale.setScalar(s); a.mark.position.set(a.x, a.model.height + 0.3 + s / 2 + Math.sin(t * 4) * 0.06, a.z); }
+      const far = Math.hypot(a.x - cam.x, a.z - cam.z), back = !talking && !seated && (a.x - cam.x) * (p.x - cam.x) + (a.z - cam.z) * (p.z - cam.z) < 0; const up = this.lift(a.x, a.z); g.position.y = up; g.visible = far < 36 && Math.abs(up) < 4 && !back && (far > 1.1 || me); a.model.detail(far < 5.5);
+      a.mark.visible = this.goalId === a.def.id && !talking && g.visible; if (a.mark.visible) { const s = 0.42 + Math.min(0.9, far * 0.018); a.mark.scale.setScalar(s); a.mark.position.set(a.x, up + a.model.height + 0.3 + s / 2 + Math.sin(t * 4) * 0.06, a.z); }
       if (!g.visible) continue;
       // 近づくとこちらを向き、話している間は身振りと口を付ける
       const sit = a.pose === 'sitWork' || a.pose === 'sit', want = me || (d < 2.6 && !sit) ? dirTo(a.x, a.z, p.x, p.z) : a.home; if (angDiff(a.dir, want) > 0.02) a.dir = turnTo(a.dir, want, 5 * dt); g.rotation.y = a.dir;

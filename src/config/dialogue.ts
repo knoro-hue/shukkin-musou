@@ -5,6 +5,7 @@ export const TEXT = {
     ['街', '国土交通省 Project PLATEAU の3D都市モデル（東京都千代田区 2025年度）を加工して作成<br>https://www.mlit.go.jp/plateau/'],
     ['人物', 'VRoid Studio のサンプルモデル（CC0）を加工'],
     ['動き', 'Quaternius Universal Animation Library 1・2（CC0）<br>CMU Graphics Lab Motion Capture Database（BVH変換 Bruce Hahne）<br>The motion data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.'],
+    ['路面・壁・空', 'Poly Haven の写真素材（CC0）を加工<br>https://polyhaven.com'],
     ['その他', '会社・人物・店名はすべて架空です'],
   ] as [string, string][],
   tutorial: {

@@ -5,10 +5,16 @@ const band = (v: number[]) => { const t = new THREE.DataTexture(new Uint8Array(v
 /** 人物は影の境目をくっきり1本、物は少しやわらかく */
 const CEL = band([120, 120, 120, 120, 120, 126, 250, 255, 255, 255, 255, 255]), SOFT = band([128, 140, 205, 250, 255]);
 
+/** 人物の縁に回り込む光と、肌・布・髪のやわらかい照り返し */
+const RIM = ` vec3 rn = normalize(normal), re = normalize(vViewPosition); float rf = 1. - abs(dot(rn, re)), side = clamp(rn.x * .55 + rn.y * .75 + .35, 0., 1.);
+      outgoingLight += (diffuseColor.rgb * .75 + .12) * vec3(1.05, 1., .92) * smoothstep(.55, .92, rf) * side * .55;
+      float gl = pow(max(dot(rn, normalize(re + vec3(.35, .8, .45))), 0.), 38.); outgoingLight += (diffuseColor.rgb + .06) * gl * .55;
+      outgoingLight += uRim * (pow(rf, 2.2) * 1.5 + smoothstep(.6, .8, rf) * .5) * (.35 + .65 * clamp(rn.y * .6 + .55, 0., 1.)); outgoingLight = mix(outgoingLight, uHot.rgb * (.3 + pow(rf, 1.5) * 2.2), uHot.a * (.12 + .88 * smoothstep(.15, .8, rf)));
+      float edge = smoothstep(.45, .62, lit) * smoothstep(.95, .7, lit); outgoingLight *= 1. + vec3(.16, .02, -.05) * edge;`;
 /** 影の部分を青紫に寄せ、日なたとの色の差で立体を見せる（セル画の塗り） */
-const tintShade = (sh: { fragmentShader: string }, k: number) => {
+const tintShade = (sh: { fragmentShader: string }, k: number, rim = false) => {
   sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
-    { float lit = clamp(dot(outgoingLight, vec3(.34)) / max(dot(diffuseColor.rgb, vec3(.34)), .02), 0., 1.2); outgoingLight = mix(outgoingLight * vec3(.86, .9, 1.16), outgoingLight * vec3(1.03, 1.0, .96), smoothstep(.45, .95, lit) ); outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, ${k.toFixed(2)}); }
+    { float lit = clamp(dot(outgoingLight, vec3(.34)) / max(dot(diffuseColor.rgb, vec3(.34)), .02), 0., 1.2); outgoingLight = mix(outgoingLight * vec3(.86, .9, 1.16), outgoingLight * vec3(1.03, 1.0, .96), smoothstep(.45, .95, lit) ); outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, ${k.toFixed(2)});${rim ? RIM : ''} }
     #include <opaque_fragment>`);
 };
 
@@ -18,8 +24,8 @@ export function toonMaterial(_hatch = true, side: THREE.Side = THREE.FrontSide):
 }
 /** 人物のセル塗り。userData.face は (まばたき, 口開き) の量 */
 export function characterMaterial(map: THREE.Texture): THREE.MeshToonMaterial {
-  const m = new THREE.MeshToonMaterial({ map, vertexColors: true, gradientMap: CEL, side: THREE.DoubleSide, alphaTest: 0.5 }), face = { value: new THREE.Vector2() }; m.userData.face = face.value;
-  m.onBeforeCompile = (sh) => { sh.uniforms.uFace = face; sh.vertexShader = 'uniform vec2 uFace; attribute vec3 aBlink; attribute vec3 aTalk;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += aBlink * uFace.x + aTalk * uFace.y;'); tintShade(sh, 1.06); };
+  const m = new THREE.MeshToonMaterial({ map, vertexColors: true, gradientMap: CEL, side: THREE.DoubleSide, alphaTest: 0.5 }), face = { value: new THREE.Vector2() }, rim = { value: new THREE.Color(0) }, hot = { value: new THREE.Vector4(0, 0, 0, 0) }; m.userData.face = face.value; m.userData.rim = rim.value; m.userData.hot = hot.value;
+  m.onBeforeCompile = (sh) => { sh.uniforms.uFace = face; sh.uniforms.uRim = rim; sh.uniforms.uHot = hot; sh.fragmentShader = 'uniform vec3 uRim; uniform vec4 uHot;\n' + sh.fragmentShader; sh.vertexShader = 'uniform vec2 uFace; attribute vec3 aBlink; attribute vec3 aTalk;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += aBlink * uFace.x + aTalk * uFace.y;'); tintShade(sh, 1.06, true); };
   m.customProgramCacheKey = () => 'character'; return m;
 }
 
@@ -36,6 +42,12 @@ mat4 wb = mat4(0.); for (int i = 0; i < 4; i++) if (skinWeight[i] > 0.01) wb += 
   };
   m.customProgramCacheKey = () => 'walker' + rows; return m;
 }
+
+/** 床に落ちる影の向き（高さ1mあたりのずれ） */
+export const SUN = { value: new THREE.Vector2(0.3, 0.4) };
+/** 人物の形を床へ押しつぶして描く影。重なっても濃くならないよう、同じ画素は1度だけ塗る */
+export const flatShadow = (() => { let m: THREE.MeshBasicMaterial | null = null; return () => { if (m) return m; m = new THREE.MeshBasicMaterial({ color: 0x141024, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilZPass: THREE.IncrementStencilOp });
+  m.onBeforeCompile = (sh) => { sh.uniforms.uSun = SUN; sh.vertexShader = 'uniform vec2 uSun;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vec4 sw = modelMatrix * vec4(transformed, 1.); float sh = max(sw.y, 0.); sw.xz -= uSun * sh; sw.y = .03; vec4 mvPosition = viewMatrix * sw; gl_Position = projectionMatrix * mvPosition;'); }; m.customProgramCacheKey = () => 'flat-shadow'; return m; }; })();
 
 /** 裏面を膨らませて描く輪郭線 */
 export function outlineMaterial(width = 0.03, color = 0x2e1c22, map?: THREE.Texture): THREE.MeshBasicMaterial {

@@ -21,7 +21,7 @@ export class Trail {
       // 前後の点も使ってなめらかな弧にする
       const mix = (key: 'base' | 'tip', out: THREE.Vector3) => { const p0 = at(i - 1)[key], p1 = at(i)[key], p2 = at(i + 1)[key], p3 = at(i + 2)[key], k2 = k * k, k3 = k2 * k; for (const x of ['x', 'y', 'z'] as const) out[x] = 0.5 * (2 * p1[x] + (p2[x] - p0[x]) * k + (2 * p0[x] - 5 * p1[x] + 4 * p2[x] - p3[x]) * k2 + (3 * p1[x] - p0[x] - 3 * p2[x] + p3[x]) * k3); };
       mix('base', a); mix('tip', b); this.pos.setXYZ(r * 2, a.x, a.y, a.z); this.pos.setXYZ(r * 2 + 1, b.x, b.y, b.z);
-      const v = Math.max(0, 1 - (at(i).age * (1 - k) + at(i + 1).age * k) / 0.13); this.col.setXYZ(r * 2, c.r * v * 0.08, c.g * v * 0.08, c.b * v * 0.08); this.col.setXYZ(r * 2 + 1, c.r * v * 0.85, c.g * v * 0.85, c.b * v * 0.85);
+      const v = Math.max(0, 1 - (at(i).age * (1 - k) + at(i + 1).age * k) / 0.13); this.col.setXYZ(r * 2, c.r * v * 0.15, c.g * v * 0.15, c.b * v * 0.15); this.col.setXYZ(r * 2 + 1, c.r * v * 2.1, c.g * v * 2.1, c.b * v * 2.1);
     }
     this.pos.needsUpdate = this.col.needsUpdate = true;
   }

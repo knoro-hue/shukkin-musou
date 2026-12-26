@@ -2,6 +2,7 @@ import './style.css';
 import { audio } from './audio/audio';
 import { Game } from './game';
 import { loadPeople } from './render/people';
+import { loadPhotos } from './render/photo';
 
 const root = document.getElementById('app')!;
 
@@ -16,7 +17,7 @@ document.addEventListener('touchstart', (e) => { if (!(e.target as Element).clos
 for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(t, () => audio.unlock(), { passive: true });
 
 try {
-  await loadPeople();
+  await Promise.all([loadPeople(), loadPhotos()]);
   new Game(root);
 } catch (err) {
   console.error(err);

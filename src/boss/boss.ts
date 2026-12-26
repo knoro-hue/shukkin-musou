@@ -12,7 +12,7 @@ export abstract class Boss extends Foe {
 
   constructor(w: World, readonly id: BossId, x: number, z: number) {
     super(w, bossModel(id));
-    this.def = BOSSES[id]; this.name = `幹部 ${id}`; this.isBoss = true;
+    this.def = BOSSES[id]; this.name = this.def.callName; this.isBoss = true;
     this.hp = this.maxHp = this.def.hp; this.radius = this.def.radius; this.x = x; this.z = z; this.dir = 0;
     this.starsY = this.model.height + 0.35;
     this.model.pose('bossStand', 0, 99);

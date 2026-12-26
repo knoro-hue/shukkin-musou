@@ -13,9 +13,11 @@ const brief = (r) => JSON.stringify({ sec: r.sec && +r.sec.toFixed(0), deaths: r
 const pass = (r) => r.ok && !r.oob && !r.over && r.maxFoes <= 5;
 const sum = (d) => d.page.evaluate(() => JSON.stringify({ day: __game.life.day, pay: __game.life.pay, rating: __game.life.rating, sum: __game.life.sum }));
 
+// GPU の無い検査機では後処理が重く、自動操縦の反応が遅れて負ける。実機でコマ落ちしたときに切り替わる「軽い画質」で遊ぶ（最高画質は checks.mjs で確認）
+const light = (d) => d.page.evaluate(() => { __game.post.level = 'lite'; __game.post.reset(); });
 if (full) {
   const go = async (name, how) => {
-    const d = await phone(s.url, { save: null }); await sleep(400); await d.button('[data-a=new]'); await sleep(500); await d.button('[data-a=go]');
+    const d = await phone(s.url, { save: null }); await light(d); await sleep(400); await d.button('[data-a=new]'); await sleep(500); await d.button('[data-a=go]');
     const r = await play(d, { until: () => __game.life.day === 2 && __game.mode === 'play', maxSec: 560, how, log: (t) => console.log('  ', name, t) }); await d.page.screenshot({ path: `${SHOTS}full-${how}.png` });
     report(name, pass(r) && !d.errors.length, brief(r) + (await sum(d)) + d.errors.join()); await d.browser.close();
   };
@@ -25,12 +27,12 @@ if (full) {
   const calm = () => __game.mode === 'play' && !__game.fighting;
   // [名前, 保存, 終わりの条件, 選び方, 最初にすること]
   const seg = [
-    ['通勤・駅から会社まで', runAt(0, [0, 6.5, 0]), () => __game.def.id === 'lobby' && __game.mode === 'play'], ['1階から自席へ', runAt(1, [0, 1.2, 0], { phase: 'arrive' }), () => __game.life.phase === 'job'],
+    ['通勤・駅から会社まで', runAt(0, [0, 6.5, 0]), () => __game.def.id === 'office' && __game.mode === 'play'], ['2階から自席へ', runAt(0, [-178, -132.7, 1.57]), () => __game.life.phase === 'job'],
     ['一日の仕事・引き受ける', runAt(2, D, desk), () => __game.life.phase === 'leave' && __game.mode === 'play' && __game.life.sum.jobs + __game.life.sum.fail >= 3], ['一日の仕事・断る', runAt(2, D, { ...desk, seed: 8 }), () => __game.life.sum.refuse === 3 && __game.life.phase === 'leave', 'refuse'],
     ['依頼に来た上司を殴る', runAt(2, D, { ...desk, seed: 12, absent: ['M', 'C', 'G'] }), () => __game.life.sum.punch >= 1 && __game.life.slot >= 1 && __game.mode === 'play', 'punch'],
     ['同僚を殴る', runAt(2, D, desk), () => __game.life.sum.mate >= 1 && __game.mode === 'play' && !__game.fighting, 'work', anger('tamura')],
-    ['幹部M戦・早瀬', runAt(2, D, as('hayase', trained), B), () => __game.life.absent.includes('M') && __game.mode === 'play', 'work', anger('M')], ['幹部C戦・的場', runAt(2, D, as('matoba', trained), B), () => __game.life.absent.includes('C') && __game.mode === 'play', 'work', anger('C')], ['幹部G戦・岩倉', runAt(2, D, as('iwakura', trained), B), () => __game.life.absent.includes('G') && __game.mode === 'play', 'work', anger('G')],
-    ['街の困った人を殴る・文月', runAt(0, [-6, -40, 0], { hero: 'fumizuki' }), () => __game.life.sum.street >= 1 && __game.mode === 'play', 'work', "(()=>{const a=__game.story.actors.find((q)=>q.def.foe==='jerk');__game.player.x=a.x+1.3;__game.player.z=a.z+1;__game.enrage(a);})()"],
+    ['幹部 長田戦・情野', runAt(2, D, as('hayase', trained), B), () => __game.life.absent.includes('M') && __game.mode === 'play', 'work', anger('M')], ['幹部 尾崎戦・野呂', runAt(2, D, as('matoba', trained), B), () => __game.life.absent.includes('C') && __game.mode === 'play', 'work', anger('C')], ['幹部 西村戦・藤原', runAt(2, D, as('iwakura', trained), B), () => __game.life.absent.includes('G') && __game.mode === 'play', 'work', anger('G')],
+    ['街の困った人を殴る・上間', runAt(0, [-6, -40, 0], { hero: 'fumizuki' }), () => __game.life.sum.street >= 1 && __game.mode === 'play', 'work', "(()=>{const a=__game.story.actors.find((q)=>q.def.foe==='jerk');__game.player.x=a.x+1.3;__game.player.z=a.z+1;__game.enrage(a);})()"],
     ['取り立て屋を追い払う', runAt(0, [0, 6, 0], { debt: 90000, dueDay: 2, repelled: 2 }), () => __game.life.repelled === 3 && __game.mode === 'play' && !__game.fighting, 'punch'], ['取り立て屋に返済', runAt(0, [0, 6, 0], { debt: 30000, dueDay: 2 }), () => __game.life.debt === 0 && __game.life.money === 20000 && __game.mode === 'play', 'pay'],
     ['社長室へ届ける', runAt(2, D, desk), () => __game.life.sum.jobs + __game.life.sum.fail >= 1 && __game.mode === 'play', 'work', "(()=>{const g=__game;g.life.phase='job';g.job={id:'approve',by:'morishita',to:'president',kind:'errand',title:'決裁書',great:'a',ok:'b',fail:'c'}})()"], ['名前の無い社員を殴る', runAt(2, [9.1, -9, 0], desk), () => __game.life.sum.mate >= 1 && !__game.fighting && __game.mode === 'play', 'punch', "(()=>{const g=__game;g.provoke(9.1,-9,Math.PI/2,2.4)})()"],
     ['残業を頼む上司を殴り倒して帰る', runAt(2, [0, -4, 3.14], leave, eve), () => __game.life.day === 4 && __game.mode === 'play' && __game.life.sum.punch === 1 && __game.life.sum.overtime === 0, 'punch', "(()=>{const g=__game;g.life.ask='kawabe';g.askOvertime('kawabe')})()"], ['残業を頼む幹部Mを殴り倒す', runAt(2, [0, -4, 3.14], { ...leave, skill: trained.skill }, { ...eve, ...B }), () => __game.life.absent.includes('M') && __game.life.ask === null && __game.mode === 'play' && __game.door !== null, 'punch', "(()=>{const g=__game;g.life.ask='M';g.askOvertime('M')})()"],
@@ -41,7 +43,7 @@ if (full) {
     for (let q; (q = seg.shift());) {
       const [name, save, until, how, first] = q, d = await phone(s.url, { save: freshSave(save) });
       try {
-        await sleep(400); await d.button('[data-a=cont]'); await d.page.waitForFunction(() => __game.mode === 'play'); if (first) { await sleep(500); await d.page.evaluate(first); } const r = await play(d, { until, how, maxSec: 200, again: name.startsWith('幹部') ? first : null }); report(name, pass(r) && !d.errors.length, brief(r) + d.errors.slice(0, 3).join());
+        await light(d); await sleep(400); await d.button('[data-a=cont]'); await d.page.waitForFunction(() => __game.mode === 'play'); if (first) { await sleep(500); await d.page.evaluate(first); } const r = await play(d, { until, how, maxSec: 200, again: name.startsWith('幹部') ? first : null }); report(name, pass(r) && !d.errors.length, brief(r) + d.errors.slice(0, 3).join());
         if (!r.ok) await d.page.screenshot({ path: `${SHOTS}seg-${name}.png` });
       } catch (e) { report(name, false, e.message.split('\n')[0]); }
       await d.browser.close();

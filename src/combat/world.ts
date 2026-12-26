@@ -5,6 +5,8 @@ import { HeroShots } from './heroshots';
 import { Projectiles } from './projectiles';
 import { Effects, type Mark } from '../render/effects';
 import { CameraRig } from '../render/camera';
+import type { Element } from '../config/look';
+import { SUN } from '../render/materials';
 import { audio, vibrate } from '../audio/audio';
 import type { Foe } from '../enemy/foe';
 import type { Player } from '../player/player';
@@ -12,6 +14,7 @@ import type { Stage, Prop } from '../stage/stage';
 import type { Key } from '../config/moves';
 import type { RunStats } from '../save/save';
 
+const DARK = new THREE.Color(0x0a0818);
 /** 予告中の攻撃。表示・見切り判定・画面外の矢印に使う */
 export interface Threat { shape: Shape; t: number; total: number; owner: Foe | null; mark: Mark | null; alive: boolean; color: number }
 export interface Zone { x: number; z: number; r: number; life: number; tick: number; dmg: number; every: number; mark: Mark | null }
@@ -22,7 +25,9 @@ export type Practice = 'light' | 'chain' | 'dodge' | 'skill';
 export interface WorldEvents {
   popup(text: string, x: number, y: number, z: number, cls?: string): void;
   toast(text: string, sec?: number): void;
-  cutin(title: string, line: string): void;
+  cutin(title: string, line: string, el: Element): void;
+  /** 必殺技の前の映像 */
+  arte(title: string, line: string, el: Element): void;
   combo(n: number): void;
   /** 出した技。k は押したボタン、first は連続の最初 */
   move(name: string, k: Key, first: boolean): void;
@@ -55,6 +60,7 @@ export class World {
   /** 練習中：敵は攻めず、双方ダメージなし */
   practice: null | 'calm' | 'dodge' = null;
   maxAttackers = 1;
+  /** 結界の中。街や部屋を隠す */ realm = false; private base = { sky: 1, sun: 1, fog: new THREE.Color(), near: 24, far: 80 };
   private attackers = new Set<Foe>();
   private attackGap = 0;
   private comboT = 0; combo = 0;
@@ -123,9 +129,9 @@ export class World {
   addCombo() { this.combo++; this.comboT = 2.4; this.stats.maxCombo = Math.max(this.stats.maxCombo, this.combo); this.events.combo(this.combo); }
   breakCombo() { if (this.combo) { this.combo = 0; this.events.combo(0); } }
   impact(x: number, y: number, z: number, heavy: boolean, stop: number, shake: number) {
-    this.fx.burst(x, y, z, heavy ? 1.9 : 1.05); this.fx.spark(x, y, z, heavy ? 18 : 8);
-    this.fx.hitStop(stop); this.fx.addShake(shake);
-    if (heavy) { this.fx.ring(x, z, 2.6, 0xffe060); vibrate(35); } else vibrate(12);
+    this.fx.blaze.hit(x, y, z, heavy, this.player.element); if (heavy) this.fx.punch(0.35);
+    this.fx.hitStop(stop); this.fx.addShake(shake); if (this.fx.shakeOn) this.cam.hit(heavy);
+    if (heavy) { this.fx.ring(x, z, 2.6, this.player.element.b); vibrate(35); } else vibrate(12);
     audio.sfx(heavy ? 'heavy' : 'hit');
   }
 
@@ -137,12 +143,13 @@ export class World {
 
     // 見切り成功直後は、主人公だけ少し速く動ける
     this.player.update(this.fx.slowing && this.player.perfectT > 0 ? dt * 2.1 : dt);
-    for (const f of this.foes) f.update(dt);
+    // 必殺技の間、相手と相手の攻撃はゆっくり進む
+    const slow = this.player.special?.pending ? dt * 0.3 : dt; for (const f of this.foes) f.update(slow);
     this.separate();
     for (const f of this.foes) if (f.gone) { this.scene.remove(f.model.group); f.dispose(); }
     this.foes = this.foes.filter((f) => !f.gone);
 
-    for (const t of this.threats) { t.t += dt; if (t.t >= t.total + 0.06) t.alive = false; if (t.mark) { if (t.alive) this.fx.setMark(t.mark, t.shape, Math.min(1, t.t / t.total), this.time, t.color); else this.fx.free(t.mark); } }
+    for (const t of this.threats) { t.t += slow; if (t.t >= t.total + 0.06) t.alive = false; if (t.mark) { if (t.alive) this.fx.setMark(t.mark, t.shape, Math.min(1, t.t / t.total), this.time, t.color); else this.fx.free(t.mark); } }
     this.threats = this.threats.filter((t) => t.alive);
     for (const z of this.zones) {
       z.life -= dt; z.tick -= dt;
@@ -188,13 +195,31 @@ export class World {
     this.threats = []; this.zones = [];
     this.shots.clear(); this.mine.clear();
   }
+  /** 必殺技の間、周りを暗くして光を引き立てる */
+  mood(real = 0) {
+    // 戦いの間は景色を少し沈ませ、光と人物を目立たせる
+    this.tense += ((this.living.length ? 1 : 0) - this.tense) * (1 - Math.exp(-2.5 * real)); const k = this.realm ? 0.35 : Math.max(this.fx.blaze.dim, Math.min(0.75, this.fx.kick * 1.8), this.tense * 0.42), b = this.base, f = this.scene.fog as THREE.Fog; this.hemi.intensity = b.sky * (1 - 0.8 * k); this.sun.intensity = b.sun * (1 - 0.72 * k); f.color.copy(b.fog).lerp(DARK, k); f.near = b.near + (6 - b.near) * k; f.far = b.far + (55 - b.far) * k * (b.far > 90 ? 0.8 : 1);
+    (this.scene.background as THREE.Color).copy(f.color); if (this.stage) this.stage.hide(this.realm, this.fx.blaze.dim > 0.02); this.fx.blaze.follow(this.cam.cam.position.x, this.cam.cam.position.z);
+  }
   /** 屋外だけ、動かない街の影を1回だけ描いて使い回す */
+  tense = 0; private shadowAt = 0; private shadowM = new THREE.Matrix4(); private shadowNew = true; private drop = new THREE.Matrix4();
+  /** 街の影だけを、画面に出す前に描いておく。最初の1コマに影と景色が重なって重くなるのを防ぐ */
+  bake(r: THREE.WebGLRenderer) {
+    const t = new THREE.WebGLRenderTarget(1, 1), c = new THREE.PerspectiveCamera(1, 1, 0.01, 0.02), old = r.getRenderTarget(); c.position.set(0, -500, 0); c.lookAt(0, -900, 1); c.updateMatrixWorld();
+    r.shadowMap.needsUpdate = true; r.setRenderTarget(t); r.render(this.scene, c); r.setRenderTarget(old); t.dispose(); this.shade();
+  }
+  /** 街の影は最初に1回だけ描く。階を上がって景色を下げた分、影の参照もずらす。描画のあとに呼ぶ */
+  shade() {
+    if (!this.sun.castShadow || !this.stage) return; if (this.shadowNew) { this.shadowNew = false; this.shadowM.copy(this.sun.shadow.matrix); this.shadowAt = this.stage.base; }
+    this.sun.shadow.matrix.copy(this.shadowM).multiply(this.drop.makeTranslation(0, this.stage.base - this.shadowAt, 0));
+  }
   outdoor(on: boolean) {
-    const s = this.sun; s.castShadow = on; s.intensity = on ? 2.5 : 1.9; this.hemi.intensity = on ? 2.5 : 2.2; if (!on) { s.position.set(4, 9, 6); s.target.position.set(0, 0, 0); s.target.updateMatrixWorld(); return; }
+    this.shadowNew = true;
+    const s = this.sun; s.castShadow = on; this.base.sun = s.intensity = on ? 2.5 : 1.9; this.base.sky = this.hemi.intensity = on ? 2.5 : 2.2; SUN.value.set(on ? 0.34 : 0.3, on ? 0.29 : 0.42); if (!on) { s.position.set(4, 9, 6); s.target.position.set(0, 0, 0); s.target.updateMatrixWorld(); return; }
     s.position.set(-60 + 62, 180, -86 + 52); s.target.position.set(-60, 0, -86); s.target.updateMatrixWorld(); const c = s.shadow.camera; c.left = -112; c.right = 112; c.top = 118; c.bottom = -118; c.near = 1; c.far = 330; c.updateProjectionMatrix(); s.shadow.mapSize.set(4096, 4096); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.12;
   }
   setLight(sky: number, ground: number, key: number, bg: number, near = 24, far = 80) {
-    this.hemi.color.set(sky); this.hemi.groundColor.set(ground); this.sun.color.set(key);
+    this.base.fog.set(bg); this.base.near = near; this.base.far = far; this.hemi.color.set(sky); this.hemi.groundColor.set(ground); this.sun.color.set(key);
     (this.scene.background as THREE.Color).set(bg); const f = this.scene.fog as THREE.Fog; f.color.set(bg); f.near = near; f.far = far;
   }
 }

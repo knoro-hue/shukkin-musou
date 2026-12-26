@@ -8,21 +8,24 @@ import { audio } from '../audio/audio';
 import type { RunStats, Settings } from '../save/save';
 import { DEBT, lessonFee, SHOP, SKILL_MAX, SKILLS, type SkillId } from '../config/grow';
 import { HERO_IDS, HEROES, type HeroId } from '../config/heroes';
-import { comboList, STYLES, type Key } from '../config/moves';
+import { comboList, STYLES, type Key, type StyleId } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import type { Pad } from '../input/input';
 import type { Stick } from '../input/stick';
 import type { Screen } from './screen';
+import { glyph } from './glyphs';
+import type { Element as Hue } from '../config/look';
 import { FOCUS, LIFE } from '../config/life';
 import { REST_IDS, restNeed, RESTS, type RestId } from '../config/rest';
 import { dateOf, isHoliday, signed, titleOf, yen, type Focus, type Life, type LogRow } from '../life/life';
 import type { Step } from '../story/types';
 
+/** 状況で変わるボタンの絵 */
 const ICONS: Record<string, string> = {
   grab: '<path d="M8 15V7a2 2 0 0 1 4 0v5V4a2 2 0 0 1 4 0v8V5a2 2 0 0 1 4 0v8V8a2 2 0 0 1 4 0v10c0 6-3 10-9 10-5 0-7-3-9-7l-3-6c-1-2 2-4 4-1z"/>',
-  pickup: '<path d="M16 4v14m-6-6 6 7 6-7" fill="none" stroke-width="4" stroke="#fff"/><path d="M5 22h22v5H5z"/>',
-  talk: '<path d="M4 5h24v16H15l-7 7v-7H4z"/><path d="M9 11h14M9 15.5h9" stroke="#1a78c8" stroke-width="2.4"/>',
-  look: '<circle cx="13" cy="13" r="8" fill="none" stroke-width="4" stroke="#fff"/><path d="m19 19 8 8" stroke-width="5" stroke="#fff"/>',
+  pickup: '<path d="M16 4v14m-6-6 6 7 6-7" fill="none" stroke-width="4" stroke="currentColor"/><path d="M5 22h22v5H5z"/>',
+  talk: '<path d="M4 5h24v16H15l-7 7v-7H4z"/><path d="M9 11h14M9 15.5h9" stroke="var(--cut)" stroke-width="2.4"/>',
+  look: '<circle cx="13" cy="13" r="8" fill="none" stroke-width="4" stroke="currentColor"/><path d="m19 19 8 8" stroke-width="5" stroke="currentColor"/>',
 };
 export const clockText = (m: number) => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
 const secText = (s: number) => (s < 60 ? `${s.toFixed(1)}秒` : `${Math.floor(s / 60)}分${String(Math.floor(s % 60)).padStart(2, '0')}秒`);
@@ -48,7 +51,7 @@ export class Ui {
   today: () => { life: Life; goal: string } = () => { throw new Error('未設定'); };
   private typing = 0; private talkStep: Step | null = null; private talkBorn = 0;
   onSpecial = () => {}; onGrab = () => {}; onSkip = () => {}; onPause = () => {};
-  onPad: (b: Pad, finger: number) => void = () => {};
+  onPad: (b: Pad, finger: number, at: number) => void = () => {};
 
   constructor(readonly root: HTMLElement, private cam: CameraRig, private screen: Screen) {
     const mk = (html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as HTMLElement; };
@@ -65,12 +68,12 @@ export class Ui {
     add('<div id="talk" class="hide"><div class="panel"><div class="nm"></div><div class="tx"></div><div class="op"></div><div class="nx">▼</div></div></div>');
     add('<div id="tut" class="hide"><b></b><em></em></div>'); add('<div id="hand" class="hide"></div>'); add('<div id="stick" class="hide"><i></i></div>'); add('<div id="chain"></div>');
     const PADS: [Pad, string][] = [['light', '弱'], ['heavy', '強'], ['skill', '技'], ['dodge', '回避']];
-    for (const [k, t] of PADS) { const b = add(`<button id="p-${k}" class="act pad hide" aria-label="${t}"><b>${t}</b><span></span></button>`); b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.pointerType === 'mouse' && e.button !== 0) return; b.classList.add('on'); this.onPad(k, e.pointerId); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave'] as const) b.addEventListener(n, () => b.classList.remove('on')); }
-    add('<button id="special" class="act hide" aria-label="必殺"><svg viewBox="0 0 32 32" fill="#fff"><path d="M18 2 5 18h9l-3 12 16-18h-10z"/></svg><span>必殺</span></button>');
-    add('<button id="grab" class="act hide" aria-label="つかむ"><svg viewBox="0 0 32 32" fill="#fff"></svg><span></span></button>');
+    for (const [k, t] of PADS) { const b = add(`<button id="p-${k}" class="act pad hide" aria-label="${t}"><i class="ic"></i><b>${t}</b><span></span></button>`); b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.pointerType === 'mouse' && e.button !== 0) return; b.classList.add('on'); this.onPad(k, e.pointerId, e.timeStamp); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave'] as const) b.addEventListener(n, () => b.classList.remove('on')); }
+    add('<button id="special" class="act hide" aria-label="必殺"><i class="ic"></i><b>必殺</b></button>');
+    add('<button id="grab" class="act hide" aria-label="つかむ"><i class="ic"><svg viewBox="0 0 32 32" fill="currentColor"></svg></i><b></b></button>');
     this.pauseBtn = add('<button id="pause" class="hide" aria-label="一時停止">❚❚</button>') as HTMLButtonElement;
     add('<button id="skip" class="hide">練習をスキップ</button>');
-    add('<div id="cut" class="hide"><b></b><span></span></div>');
+    add('<div id="cut" class="hide"><div class="band"><u></u><img alt=""><div class="tx"><b></b><span></span></div></div></div>');
     add('<div id="intro" class="hide"><div class="vig"></div><div class="e"></div><div class="v"></div><div class="l"></div></div>');
     add('<div id="reveal" class="hide"><div class="p"><div class="t"></div><div class="n"></div><div class="q"></div></div></div>');
     add(`<div id="fin" class="hide"><div class="st">承認</div><div class="bar"><i class="main"></i></div><div class="msg">${TEXT.finisher}</div></div>`);
@@ -123,7 +126,9 @@ export class Ui {
     c.animate([{ transform: 'rotate(-7deg) scale(1.5)' }, { transform: 'rotate(-7deg) scale(1)' }], { duration: 130 });
   }
   /** 右下のボタンと左のスティック */
-  pads(skill: string, wait: number, ammo: number | null, loading: boolean, st: Stick) {
+  pads(style: StyleId, thing: string, skill: string, wait: number, ammo: number | null, loading: boolean, st: Stick) {
+    // 持っている武器の影絵に差し替える
+    this.set('style', style + thing, () => { for (const k of ['light', 'heavy', 'skill', 'dodge'] as const) this.el[`p-${k}`].querySelector('.ic')!.innerHTML = glyph(style, k, thing); this.el.special.querySelector('.ic')!.innerHTML = glyph(style, 'special', thing); });
     this.set('skill', skill, () => { this.el['p-skill'].setAttribute('aria-label', `技：${skill}`); });
     const w = Math.ceil(wait * 40) / 40; this.set('skillW', w, () => { this.el['p-skill'].style.setProperty('--cd', `${w * 360}deg`); this.el['p-skill'].classList.toggle('wait', w > 0); });
     const a = ammo === null ? '' : loading ? '装填' : `${ammo}発`; this.set('ammo', a, () => { this.el['p-light'].querySelector('span')!.textContent = a; this.el['p-light'].classList.toggle('empty', ammo === 0 || loading); });
@@ -138,7 +143,7 @@ export class Ui {
   action(special: boolean, ctx: { icon: string; label: string } | null) {
     this.button('special', special);
     this.button('grab', !!ctx);
-    if (ctx) this.set('ctx', ctx.icon + ctx.label, () => { this.el.grab.querySelector('svg')!.innerHTML = ICONS[ctx.icon]; this.el.grab.querySelector('span')!.textContent = ctx.label; });
+    if (ctx) this.set('ctx', ctx.icon + ctx.label, () => { this.el.grab.querySelector('svg')!.innerHTML = ICONS[ctx.icon]; this.el.grab.querySelector('b')!.textContent = ctx.label; this.el.grab.setAttribute('aria-label', ctx.label); });
   }
   /** 出た直後の一瞬は触れても下の操作領域へ通す */
   private button(id: string, on: boolean) {
@@ -201,9 +206,17 @@ export class Ui {
     this.toast('', 0.01);
     this.el.tut.querySelector('b')!.textContent = TEXT.tutorial[step]; this.el.tut.querySelector('em')!.textContent = step === 'done' ? '' : `練習 ${n}/5　時計は止まっています`;
   }
-  cutin(title: string, line: string) {
-    const c = this.el.cut; c.querySelector('b')!.textContent = title; c.querySelector('span')!.textContent = line; c.classList.remove('hide');
-    c.animate([{ transform: 'rotate(-7deg) translateX(-110%)' }, { transform: 'rotate(-7deg)', offset: 0.2 }, { transform: 'rotate(-7deg) translateX(2%)', offset: 0.75 }, { transform: 'rotate(-7deg) translateX(110%)' }], { duration: 850, easing: 'ease-out' }).onfinish = () => c.classList.add('hide');
+  /** 必殺技のカットイン。顔の帯が走り、技名が叩きつけられる */
+  cutin(title: string, line: string, el: Hue, face: string | null) {
+    const c = this.el.cut, q = <T extends HTMLElement>(k: string) => c.querySelector<T>(k)!, hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`; c.style.setProperty('--a', hex(el.a)); c.style.setProperty('--b', hex(el.b)); c.style.setProperty('--n', String(title.length)); if (face) q<HTMLImageElement>('img').src = face; c.classList.toggle('arte', !face);
+    q('b').innerHTML = [...title].map((t, i) => `<i style="--i:${i}">${t}</i>`).join(''); q('span').textContent = line; c.classList.remove('hide');
+    // 顔が無いときは、背後で流れる3Dの映像に技名だけを重ねる
+    const wait = face ? 0 : 520, ms = face ? 1150 : 1950, o = { duration: ms, easing: 'cubic-bezier(.15,.9,.25,1)', fill: 'both' as const };
+    c.animate([{ opacity: 1 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], { duration: ms, fill: 'both' }).onfinish = () => c.classList.add('hide');
+    if (face) q('.band').animate([{ clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)' }, { clipPath: 'polygon(0 22%, 100% 0, 100% 78%, 0 100%)', offset: 0.14 }, { clipPath: 'polygon(0 22%, 100% 0, 100% 78%, 0 100%)', offset: 0.84 }, { clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)' }], { ...o, easing: 'linear' });
+    if (face) q('img').animate([{ transform: 'translateX(60%) scale(1.25)' }, { transform: 'translateX(3%) scale(1.06)', offset: 0.16 }, { transform: 'translateX(-3%) scale(1)', offset: 0.86 }, { transform: 'translateX(-70%)' }], { ...o, easing: 'linear' });
+    q('.tx').animate([{ transform: 'translateX(-30%)', opacity: 0 }, { transform: 'none', opacity: 1, offset: face ? 0.28 : 0.2 }, { transform: 'translateX(2%)', opacity: 1 }], { ...o, duration: ms - wait, delay: wait });
+    for (const e of c.querySelectorAll<HTMLElement>('b i')) e.animate([{ transform: 'scale(3.4) rotate(-12deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 150, delay: wait + 130 + Number(e.style.getPropertyValue('--i')) * 38, easing: 'cubic-bezier(.2,1.5,.4,1)', fill: 'both' });
   }
 
   // --- 登場・撃破・とどめ ---
@@ -220,7 +233,7 @@ export class Ui {
   introOff() { this.el.intro.classList.add('hide'); }
   reveal(id: BossId) {
     const b = BOSSES[id], e = this.el.reveal; e.classList.remove('hide');
-    e.querySelector('.t')!.textContent = `幹部「${id}」の正体 ── ${b.realTitle}`; e.querySelector('.n')!.textContent = b.realName; e.querySelector('.q')!.textContent = `「${b.defeat}」`;
+    e.querySelector('.t')!.textContent = `${b.callName} ── ${b.realTitle}`; e.querySelector('.n')!.textContent = b.realName; e.querySelector('.q')!.textContent = `「${b.defeat}」`;
     e.querySelector('.p')!.animate([{ transform: 'translateX(-100%)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
   }
   revealOff() { this.el.reveal.classList.add('hide'); }
@@ -233,6 +246,8 @@ export class Ui {
   elevator(on: boolean, text = '', sub = '') { this.el.lift.classList.toggle('shut', on); if (on) this.el.lift.querySelector('div')!.innerHTML = `${text}<small>${sub}</small>`; }
   fade(on: boolean, text = '') { this.el.fade.style.opacity = on ? '1' : '0'; if (on) this.el.fade.firstElementChild!.textContent = text; }
   mirror(on: boolean) { this.root.classList.toggle('left', on); }
+  /** 必殺技の間は、操作の表示を隠して上下に帯を出す */
+  cinema(on: boolean) { this.set('cinema', on, () => this.layer.classList.toggle('cinema', on)); }
   screenFx(lines: number, flash: boolean) { this.set('lines', Math.round(lines * 10), () => { this.el.lines.style.opacity = String(lines); }); this.set('flash', flash, () => { this.el.flash.style.opacity = flash ? '1' : '0'; }); }
   update(dt: number) { if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.el.toast.innerHTML = ''; if (this.chainT > 0 && (this.chainT -= dt) <= 0) this.el.chain.innerHTML = ''; }
 
@@ -349,7 +364,7 @@ export class Ui {
   }
   private cards(times: Partial<Record<BossId, number>>) {
     const im = this.portraits();
-    return `<div class="cards">${BOSS_ORDER.map((id) => { const t = times[id], b = BOSSES[id]; return t === undefined ? `<div class="card un"><span class="pic"><img src="${im[id]}" alt=""></span><div><span class="no">？</span></div></div>` : `<div class="card"><span class="pic"><img src="${im[id]}" alt=""></span><div>幹部 ${id}<br>${b.realName}<br><em>${secText(t)}</em></div></div>`; }).join('')}</div>`;
+    return `<div class="cards">${BOSS_ORDER.map((id) => { const t = times[id], b = BOSSES[id]; return t === undefined ? `<div class="card un"><span class="pic"><img src="${im[id]}" alt=""></span><div><span class="no">？</span></div></div>` : `<div class="card"><span class="pic"><img src="${im[id]}" alt=""></span><div>${b.callName}<br>${b.realName}<br><em>${secText(t)}</em></div></div>`; }).join('')}</div>`;
   }
   private roster(back: () => void) { this.open(`<h2>幹部名簿</h2><p>殴り倒すと正体が明らかになる（最短記録）</p>${this.cards(this.rosterTimes())}<button class="btn main" data-a="back">もどる</button>`, 'dark wide', { back }); }
   rosterTimes: () => Partial<Record<BossId, number>> = () => ({});

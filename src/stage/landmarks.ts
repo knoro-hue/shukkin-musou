@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { fitText, makeCanvas } from '../render/textures';
-import { overlay, painted, paintTexture } from '../render/paint';
+import { overlay, painted } from '../render/paint';
+import { photoTexture } from '../render/photo';
 import { seeded } from './facade';
 
 type G = CanvasRenderingContext2D;
@@ -21,14 +22,14 @@ export function mirrorGlass(g: G, w: number, h: number, nx = 16, ny = 17) {
 export function louver(g: G, w: number, h: number, base: string, pitch: number, seam: number) {
   g.fillStyle = base; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += pitch) { g.fillStyle = 'rgba(255,255,255,.075)'; g.fillRect(0, y, w, 1); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, y + pitch * 0.55, w, pitch * 0.4); }
   for (let x = 0; x <= w; x += seam) { g.fillStyle = 'rgba(0,0,0,.32)'; g.fillRect(x, 0, 2, h); } for (let y = 0; y < h; y += h / 6) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, y, w, 4); g.fillStyle = 'rgba(190,196,206,.3)'; g.fillRect(0, y + 4, w, 1.5); }
-  overlay(g, w, h, 'weather', 0.6, 512);
+  overlay(g, w, h, 'wall', 0.6, 512);
 }
 /** 縦筋の入った灰色の金属板 */
 export function metalPanel(g: G, w: number, h: number) {
   const r = seeded(9), gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#b4bcc8'); gr.addColorStop(1, '#9098a8'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   for (let x = 0; x < w; x += 5) { g.fillStyle = 'rgba(0,0,0,.11)'; g.fillRect(x, 0, 2, h); g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(x + 2, 0, 1, h); }
   for (let i = 0; i <= 11; i++) { const y = (i * h) / 11; g.fillStyle = `rgba(255,255,255,${r() * 0.06})`; g.fillRect(0, y, w, h / 11); g.fillStyle = 'rgba(20,24,30,.55)'; g.fillRect(0, y, w, 2); } for (const x of [0.33, 0.67]) { g.fillStyle = 'rgba(20,24,30,.4)'; g.fillRect(w * x, 0, 2, h); }
-  overlay(g, w, h, 'weather', 0.8, 512);
+  overlay(g, w, h, 'wall', 0.8, 512);
 }
 /** 白い縦桟の青緑のガラス塔 */
 export function finTower(g: G, w: number, h: number, nx: number, ny: number, seed: number) {
@@ -46,7 +47,7 @@ export function bandTower(g: G, w: number, h: number) {
 /** 御影石の板張り */
 export function granite(g: G, w: number, h: number, base: string, tw: number, th: number, seed: number, name?: [string, string]) {
   const r = seeded(seed); g.fillStyle = base; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += th) for (let x = 0; x < w; x += tw) { g.fillStyle = r() < 0.5 ? `rgba(60,30,20,${r() * 0.1})` : `rgba(255,240,230,${r() * 0.12})`; g.fillRect(x, y, tw, th); }
-  overlay(g, w, h, 'granite', 0.9, 200); g.fillStyle = 'rgba(50,34,30,.5)'; for (let y = 0; y <= h; y += th) g.fillRect(0, y, w, 1.5); for (let x = 0; x <= w; x += tw) g.fillRect(x, 0, 1.5, h);
+  overlay(g, w, h, 'wall', 0.9, 200); g.fillStyle = 'rgba(50,34,30,.5)'; for (let y = 0; y <= h; y += th) g.fillRect(0, y, w, 1.5); for (let x = 0; x <= w; x += tw) g.fillRect(x, 0, 1.5, h);
   if (name) for (const [d, c] of [[4, 'rgba(40,24,20,.55)'], [2, '#6e6c6c'], [0, '#f1f3f4']] as [number, string][]) { g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'middle'; fitText(g, [...name[0]].join(' '), w / 2 + d, h * 0.37 + d, w * 0.84, h * 0.44); fitText(g, name[1], w / 2 + d, h * 0.75 + d, w * 0.8, h * 0.2); }
 }
 /** 駅ビルの2階から上：クリーム色の壁板とアーチの広告枠 */
@@ -89,10 +90,10 @@ export class Leaves {
 /** 石畳。1枚の模様を実寸で繰り返し、区画ごとに色を掛ける */
 export class Paving {
   private pos: number[] = []; private uv: number[] = []; private col: number[] = []; private idx: number[] = []; private c = new THREE.Color();
-  poly(p: [number, number][], y: number, color: number) { const n = this.pos.length / 3; this.c.set(color); for (const [x, z] of p) { this.pos.push(x, y, z); this.uv.push(x / 3.6, z / 3.6); this.col.push(this.c.r, this.c.g, this.c.b); } for (let i = 1; i < p.length - 1; i++) this.idx.push(n, n + i, n + i + 1); return this; }
+  poly(p: [number, number][], y: number, color: number) { const n = this.pos.length / 3; this.c.set(color); for (const [x, z] of p) { this.pos.push(x, y, z); this.uv.push(x / 2.4, z / 2.4); this.col.push(this.c.r, this.c.g, this.c.b); } for (let i = 1; i < p.length - 1; i++) this.idx.push(n, n + i, n + i + 1); return this; }
   rect(x0: number, x1: number, z0: number, z1: number, y: number, color: number) { return this.poly([[x0, z1], [x1, z1], [x1, z0], [x0, z0]], y, color); }
   mesh() {
-    const t = paintTexture('pavers'), b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); b.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); b.setIndex(this.idx); b.computeVertexNormals();
-    const m = new THREE.Mesh(b, painted(new THREE.MeshLambertMaterial({ map: t, vertexColors: true }), 0.8)); m.receiveShadow = true; return m;
+    const t = photoTexture('pavers'), b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); b.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); b.setIndex(this.idx); b.computeVertexNormals();
+    const m = new THREE.Mesh(b, painted(new THREE.MeshLambertMaterial({ map: t, vertexColors: true }), 0.9, { relief: 'pavers' })); m.receiveShadow = true; return m;
   }
 }

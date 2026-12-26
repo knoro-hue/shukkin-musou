@@ -1,17 +1,21 @@
 import * as THREE from 'three';
 import type { StageDef } from '../config/stages';
+import { floorAt, HALL, inHall } from '../config/hall';
 import { WORLD } from '../config/world';
 import { walkerGeometry } from '../render/figure';
 import { GeoBag } from '../render/geo';
 import { splitByArea, walkerMaterial } from '../render/materials';
-import { painted, paintSky } from '../render/paint';
+import { painted } from '../render/paint';
+import { skyTexture } from '../render/photo';
 import { Atlas, fitText, makeCanvas } from '../render/textures';
 import { cityMeshes, FRONTS, Ground } from './city';
 import type { Box } from './collision';
 import { billboard, seeded, shopfront, shutter, vsign } from './facade';
-import { creamWall, granite, Leaves, louver, Paving } from './landmarks';
+import { buildHall } from './hall';
+import { creamWall, granite, Leaves, Paving } from './landmarks';
 import { disposeGroup, Panels } from './panels';
 import type { Scenery } from './scenery';
+import { storefronts } from './storefronts';
 
 /**
  * 秋葉原駅の電気街口から、中央通りの向こうのビルまで。1単位 = 1m。
@@ -31,7 +35,7 @@ const ADS: [string, string, [string, string, string, string]][] = [
 ];
 
 export function akiba(def: StageDef, evening = false): Scenery {
-  const group = new THREE.Group(), boxes: Box[] = [], bag = new GeoBag(), R = seeded(7), ground = new Ground(), city = cityMeshes();
+  const group = new THREE.Group(), boxes: Box[] = [], bag = new GeoBag(), R = seeded(7), ground = new Ground(HALL.rooms, [...HALL.rails, ...HALL.stands]), city = cityMeshes({ x0: -196, x1: -143, z0: -143, z1: -106.5, y: 15 }), marks = storefronts(bag, boxes), hall = buildHall(group, boxes, bag);
   const signs = new Atlas(2048, 3072), sp = new Panels(), ao = new Panels(), hero = new Atlas(2048, 2048), hp = new Panels(), leaf = new Leaves(R), pv = new Paving(), PI = Math.PI;
   group.add(city.group);
 
@@ -43,28 +47,26 @@ export function akiba(def: StageDef, evening = false): Scenery {
   const exit = signs.add(620, 110, (g, w, h) => { g.fillStyle = '#ffd400'; g.fillRect(0, 0, w, h); g.fillStyle = '#1b1b1b'; g.textAlign = 'left'; g.textBaseline = 'middle'; fitText(g, WORLD.exit, 112, h * 0.38, w - 130, 56); fitText(g, 'Electric Town Exit', 112, h * 0.79, w - 130, 26); g.fillRect(16, 16, 78, 78); g.fillStyle = '#ffd400'; g.beginPath(); g.moveTo(55, 26); g.lineTo(82, 56); g.lineTo(64, 56); g.lineTo(64, 84); g.lineTo(46, 84); g.lineTo(46, 56); g.lineTo(28, 56); g.fill(); });
   const road = signs.add(300, 130, (g, w, h) => { flat('#1551a8', '#fff', '中央通り', 'Chuo-dori Ave.')(g, w, h); g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(6, 6, w - 12, h - 12); });
   const ban = signs.add(300, 180, (g, w, h) => { flat('#fff', '#c81420', '客引き禁止', '条例により指導の対象です')(g, w, h); g.strokeStyle = '#c81420'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12); });
-  const door = signs.add(420, 230, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#fff4d8'); gr.addColorStop(0.5, '#a9b6bc'); gr.addColorStop(1, '#56636b'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#6b4a30'; g.fillRect(w * 0.3, h * 0.6, w * 0.4, h * 0.2); g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.moveTo(0, h); g.lineTo(w * 0.4, 0); g.lineTo(w * 0.6, 0); g.lineTo(w * 0.2, h); g.fill(); g.strokeStyle = '#2c3238'; g.lineWidth = 9; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo((i * w) / 4, 0); g.lineTo((i * w) / 4, h); g.stroke(); } });
   const gates = signs.add(820, 230, (g, w, h) => { // 改札の奥
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f4f2ea'); gr.addColorStop(1, '#8f8f8a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#20262c'; g.fillRect(w * 0.32, 26, w * 0.36, 50); g.font = '700 17px monospace'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffb030'; g.fillText('8:32 各駅停車  4番線', w * 0.34, 42); g.fillStyle = '#7dff9a'; g.fillText('8:35 各駅停車  2番線', w * 0.34, 62);
     for (const x of [0.03, 0.14, 0.76, 0.87]) { g.fillStyle = '#3a6f52'; g.fillRect(w * x, h * 0.38, w * 0.09, h * 0.52); g.fillStyle = '#9fd4ff'; g.fillRect(w * x + 10, h * 0.45, w * 0.09 - 20, h * 0.16); }
     g.fillStyle = '#55595c'; for (let i = 0; i < 9; i++) g.fillRect(w * (0.27 + i * 0.054), h * 0.62, w * 0.017, h * 0.38);
   });
   const H = {
-    louver: hero.add(700, 300, (g, w, h) => louver(g, w, h, '#5a6484', 10, w / 7)),
     cream: [0, 3, null].map((a, i) => hero.add(300, 640, (g, w, h) => creamWall(g, w, h, a === null ? null : (q, x, y) => billboard(q, x, y, ADS[a][0], ADS[a][1], ADS[a][2], 60 + i), i + 2))),
     name: hero.add(820, 270, (g, w, h) => granite(g, w, h, '#b98a78', w / 7, h / 3, 13, [WORLD.station, 'Akihabara Station'])),
     pink: hero.add(640, 190, (g, w, h) => granite(g, w, h, '#b98a78', w / 8, h / 3, 12)),
     mall: hero.add(560, 190, (g, w, h) => { granite(g, w, h, '#b98a78', w / 7, h / 3, 14); g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [d, c] of [[4, 'rgba(40,24,20,.5)'], [0, '#f6f6f2']] as [number, string][]) { g.fillStyle = c; g.font = `500 ${h * 0.62}px "Times New Roman",serif`; g.fillText('ekima', w / 2 + d, h * 0.44 + d); } }),
     hall: hero.add(1000, 210, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#2c3a66'); q.addColorStop(1, '#1c2546'); g.fillStyle = q; g.fillRect(0, 0, w, h); g.strokeStyle = '#e8c878'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; fitText(g, WORLD.building, w / 2, h * 0.54, w * 0.86, h * 0.6); }),
-    guide: hero.add(420, 520, (g, w, h) => { g.fillStyle = '#26345c'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8c878'; g.fillRect(0, 0, w, 86); g.fillStyle = '#1c2546'; g.textAlign = 'center'; g.textBaseline = 'middle'; fitText(g, WORLD.building, w / 2, 45, w * 0.9, 46); g.fillStyle = '#fff'; fitText(g, '18階', w / 2, 170, w * 0.8, 70); fitText(g, WORLD.company, w / 2, 260, w * 0.86, 58); fitText(g, '1階　受付・エレベーター', w / 2, 400, w * 0.86, 36); }),
+    guide: hero.add(420, 520, (g, w, h) => { g.fillStyle = '#26345c'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8c878'; g.fillRect(0, 0, w, 86); g.fillStyle = '#1c2546'; g.textAlign = 'center'; g.textBaseline = 'middle'; fitText(g, WORLD.building, w / 2, 45, w * 0.9, 46); g.fillStyle = '#fff'; fitText(g, '18階', w / 2, 170, w * 0.8, 70); fitText(g, WORLD.company, w / 2, 260, w * 0.86, 58); fitText(g, '1階から3階へ上がり、エレベーターへ', w / 2, 400, w * 0.86, 36); }),
   };
 
   // --- 道に面した1階：店先・庇・袖看板・広告 ---
-  let shopI = 0, vsI = 0; const HALL = '90b6767c', PLAIN = new Set([HALL, '49919967', '740ee143', 'b4a14de9', 'fd8bcf9b']);
+  let shopI = 0, vsI = 0; const PLAIN = new Set(['90b6767c', '49919967', '740ee143', 'b4a14de9', 'fd8bcf9b']);
   for (const f of FRONTS) {
     const nx = Math.sin(f.ry), nz = Math.cos(f.ry), tx = Math.cos(f.ry), tz = -Math.sin(f.ry), at = (u: number, o: number): [number, number] => [f.x + tx * u + nx * o, f.z + tz * u + nz * o], p3 = (u: number, y: number, o: number): [number, number, number] => { const [x, z] = at(u, o); return [x, y, z]; }, low = (u: number): [number, number, number] => p3(u, 0.05, 0);
     ao.quad(p3(-f.w / 2, 0.05, 1.6), p3(f.w / 2, 0.05, 1.6), low(f.w / 2), low(-f.w / 2), [0, 0, 1, 1]);
-    if (PLAIN.has(f.id)) continue;
+    if (marks.put(f) || PLAIN.has(f.id)) continue;
     const n = Math.max(1, Math.round(f.w / 10)), w = f.w / n, chuo = f.x < -95;
     for (let k = 0; k < n; k++) {
       const u = -f.w / 2 + w * (k + 0.5); sp.add(...p3(u, 2.05, 0.07), w - 0.1, 4.1, shopI % 7 === 5 ? shut : shops[shopI % shops.length], f.ry); shopI++;
@@ -79,7 +81,6 @@ export function akiba(def: StageDef, evening = false): Scenery {
   const DX = -145.4, DZ = -122; {
     bag.box(1.4, 0.5, 20, 0x3a4670, { p: [DX + 0.9, 5.0, DZ] }).box(5.4, 0.22, 13, 0xe8e2d2, { p: [DX + 2.9, 4.62, DZ] }).box(5.5, 0.3, 13.1, 0x3a4670, { p: [DX + 2.9, 4.86, DZ] }); hp.add(DX + 5.72, 6.0, DZ, 12.4, 2.6, H.hall, PI / 2); bag.box(0.3, 2.8, 12.7, 0x1c2546, { p: [DX + 5.54, 6.0, DZ] });
     for (const z of [-5.8, 5.8]) { bag.add(new THREE.CylinderGeometry(0.28, 0.32, 4.6, 14), 0xe8e2d2, { p: [DX + 5.0, 2.3, DZ + z] }); boxes.push({ minX: DX + 4.7, maxX: DX + 5.3, minZ: DZ + z - 0.3, maxZ: DZ + z + 0.3 }); }
-    sp.add(DX + 0.12, 2.2, DZ, 9, 4.4, door, PI / 2); for (const s of [-1, 1]) hp.add(DX + 0.1, 2.3, DZ + s * 9.3, 9.4, 4.6, H.louver, PI / 2);
     bag.box(0.4, 2.6, 2.1, 0x1c2546, { p: [DX + 7.4, 1.3, DZ + 8.4] }); hp.add(DX + 7.62, 1.35, DZ + 8.4, 1.95, 2.4, H.guide, PI / 2); hp.add(DX + 7.18, 1.35, DZ + 8.4, 1.95, 2.4, H.guide, -PI / 2); boxes.push({ minX: DX + 7.1, maxX: DX + 7.7, minZ: DZ + 7.3, maxZ: DZ + 9.5 });
     pv.rect(DX, DX + 16, -146, -104, 0.034, 0xffe6bc).rect(DX, DX + 16, DZ - 3.4, DZ + 3.4, 0.038, 0xe0a890);
     for (const z of [-138, -132, -110.5]) { bag.box(2.2, 0.5, 2.2, 0xe8e0d0, { p: [DX + 9, 0.25, z] }); leaf.ball(DX + 9, 0.8, z, 1.15, 0.55, 60, 0.26); boxes.push({ minX: DX + 7.9, maxX: DX + 10.1, minZ: z - 1.1, maxZ: z + 1.1 }); }
@@ -148,9 +149,9 @@ export function akiba(def: StageDef, evening = false): Scenery {
   // --- 壁際の暗がり ---
   const [ac, ag] = makeCanvas(4, 64), gr = ag.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(40,32,80,.42)'); gr.addColorStop(1, 'rgba(40,32,80,0)'); ag.fillStyle = gr; ag.fillRect(0, 0, 4, 64);
   const am = ao.mesh(new THREE.CanvasTexture(ac), true); am.renderOrder = 3.5; group.add(am);
-  const st = paintSky(evening); const dome = new THREE.Mesh(new THREE.SphereGeometry(235, 32, 16), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, fog: false, depthWrite: false })); dome.position.set(-60, -8, -60); dome.renderOrder = 4; group.add(dome);
+  const st = skyTexture(evening); const dome = new THREE.Mesh(new THREE.SphereGeometry(235, 32, 16), new THREE.MeshBasicMaterial({ map: st, color: new THREE.Color(1.35, 1.38, 1.42), side: THREE.BackSide, fog: false, depthWrite: false })); dome.position.set(-60, -8, -60); dome.renderOrder = 4; group.add(dome);
 
-  const cut = (g: THREE.BufferGeometry, m: THREE.Material, order: number) => splitByArea(g, 45).map((q) => { const o = new THREE.Mesh(q, m); o.castShadow = o.receiveShadow = true; o.renderOrder = order; return o; }), lf = leaf.mesh(), pics = [sp.mesh(signs.texture(), false, true), hp.mesh(hero.texture(), false, true)];
+  const cut = (g: THREE.BufferGeometry, m: THREE.Material, order: number) => splitByArea(g, 45).map((q) => { const o = new THREE.Mesh(q, m); o.castShadow = o.receiveShadow = true; o.renderOrder = order; return o; }), lf = leaf.mesh(), pics = [sp.mesh(signs.texture(), false, true), hp.mesh(hero.texture(), false, true), marks.panels.mesh(marks.texture(), false, true)];
   for (const q of pics) q.renderOrder = 1;
   group.add(...cut(bag.build(), painted(new THREE.MeshLambertMaterial({ vertexColors: true })), 2), ...cut(lf.geometry, lf.material as THREE.Material, 2), ...pics);
 
@@ -164,13 +165,13 @@ export function akiba(def: StageDef, evening = false): Scenery {
   const taxi = new THREE.InstancedMesh(carGeometry(false), carMat, 3); [[26, -20], [27, -32], [24, -66]].forEach(([x, z], i) => { o.position.set(x, 0, z); o.rotation.set(0, 0.1, 0); o.updateMatrix(); taxi.setMatrixAt(i, o.matrix); taxi.setColorAt(i, c3.set([0xf0b820, 0x3a4666, 0xf0b820][i])); boxes.push({ minX: x - 1, maxX: x + 1, minZ: z - 2.3, maxZ: z + 2.3 }); }); taxi.castShadow = true; group.add(taxi);
 
   // --- 通行人。1人ずつ歩みの位相を持ち、進んだ距離に合わせて足を運ぶ ---
-  const N = 40, LOOK = ['walk1', 'walk2', 'walk3', 'walk1'];
+  const N = 48, LOOK = ['walk1', 'walk2', 'walk3', 'walk1'];
   const people = ['walk1', 'walk2', 'walk3'].flatMap((k) => { const { near, far, map, bones, go } = walkerGeometry(k), mat = walkerMaterial(map, bones); return [near, far].map((q) => { const g = q.clone(), step = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2); step.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aWalk', step); g.userData = {}; const a = new THREE.InstancedMesh(g, mat, N); a.userData = { step, go }; a.receiveShadow = true; a.frustumCulled = false; group.add(a); return a; }); });
   // 同じ服でも少しずつ明るさと色味を変える
   const TINT = [0xffffff, 0xeee4f0, 0xf4e8dc, 0xdce4ec, 0xf0e6dc, 0xffffff, 0xe4ecec];
   type Walk = { ax: number; az: number; dx: number; dz: number; len: number; s: number; v: number; ph: number; cross?: boolean; off: number; /** 立ち止まり具合 */ still: number };
   /** [x0, z0, x1, z1, 道幅, 信号で渡る] */
-  const WAY: [number, number, number, number, number, boolean?][] = [[-6, 12, -6, -80, 7], [4, 12, 4, -28, 6], [16, -84.6, -98, -82.6, 3], [16, -98.6, -60, -98.6, 2.4], [-103, 8, -103, -78, 4], [-133, -30, -133, -80, 3], [-103, -106, -103, -180, 4], [-134, -104, -134, -180, 4], [-106, -103, -130.5, -103, 3.4, true], [-106, -80, -130.5, -80, 3.4, true], [-71, 8, -71, -78, 3]];
+  const WAY: [number, number, number, number, number, boolean?][] = [[-6, 12, -6, -80, 7], [4, 12, 4, -28, 6], [16, -84.6, -98, -82.6, 3], [16, -98.6, -60, -98.6, 2.4], [-103, 8, -103, -78, 4], [-133, -30, -133, -80, 3], [-103, -106, -103, -180, 4], [-134, -104, -134, -180, 4], [-106, -103, -130.5, -103, 3.4, true], [-106, -80, -130.5, -80, 3.4, true], [-71, 8, -71, -78, 3], [-148.5, -136, -148.5, -112.5, 1], [-150, -125, -163, -125, 2], [-163, -117.6, -150, -117.6, 1.4]];
   const walkers: Walk[] = Array.from({ length: N }, (_, i) => { const [x0, z0, x1, z1, w, cross] = WAY[i % WAY.length], back = R() < 0.5, l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l, q = (R() - 0.5) * w; return { ax: (back ? x1 : x0) + dz * q, az: (back ? z1 : z0) - dx * q, dx: back ? -dx : dx, dz: back ? -dz : dz, len: l, s: R() * l, v: 1.0 + R() * 0.6, ph: R() * 9, cross, off: 0, still: 0 }; });
   const CYCLE = 26, RED = 14; let clock = 3;
   return {
@@ -192,10 +193,10 @@ export function akiba(def: StageDef, evening = false): Scenery {
       }
       carMesh.forEach((m) => { m.instanceMatrix.needsUpdate = true; });
       const run = (m: THREE.Mesh, s: number, z: number) => { m.position.set(s, 7.1, z); m.visible = s > -300 && s < 60; }; run(yellow, ((t * 13) % 520) - 300, RZ - 2); run(green, 160 - ((t * 11 + 200) % 520), RZ + 2);
-      const n = people.map(() => 0), { fx, fz } = p, fl = 1; walkers.forEach((w, i) => {
+      hall.update(t, p.px); const floor = floorAt(p.px, p.pz), n = people.map(() => 0), { fx, fz } = p, fl = 1; walkers.forEach((w, i) => {
         if (w.off > 0) { w.off -= dt; return; }
         const wait = w.cross && !ped && w.s < 1.6; if (!wait) w.s += w.v * (w.cross && !ped ? 1.8 : 1) * dt; if (w.s > w.len) w.s = 0; w.still += ((wait ? 1 : 0) - w.still) * (1 - Math.exp(-7 * dt));
-        const x = w.ax + w.dx * w.s, z = w.az + w.dz * w.s; if (Math.hypot(x - p.x, z - p.z) > 40 || Math.hypot(x - p.px, z - p.pz) < 0.7 || (p.calm && Math.hypot(x - p.px, z - p.pz) < 7)) return;
+        const x = w.ax + w.dx * w.s, z = w.az + w.dz * w.s; if (inHall(p.px, p.pz) ? floor > 3 && inHall(x, z) : false) return; if (Math.hypot(x - p.x, z - p.z) > 40 || Math.hypot(x - p.px, z - p.pz) < 0.7 || (p.calm && Math.hypot(x - p.px, z - p.pz) < 7)) return;
         const ahead = ((x - p.x) * fx + (z - p.z) * fz) / fl; if (cam && (ahead < -1 || Math.abs((x - p.x) * fz - (z - p.z) * fx) / fl > ahead * p.wide + 1.6)) return; // 画面の外は描かない
         
         o.position.set(x, 0, z); o.rotation.set(0, Math.atan2(w.dx, w.dz), 0); o.scale.setScalar(0.94 + (i % 5) * 0.035); o.updateMatrix(); const size = 0.94 + (i % 5) * 0.035, j = ['walk1', 'walk2', 'walk3'].indexOf(LOOK[i % 4]) * 2 + (ahead < 7.5 ? 0 : 1), a = people[j]; (a.userData.step as THREE.InstancedBufferAttribute).setXY(n[j], (w.s / (a.userData.go * size) + w.ph) % 1, w.still); a.setMatrixAt(n[j], o.matrix); a.setColorAt(n[j]++, c3.set(TINT[i % TINT.length]));

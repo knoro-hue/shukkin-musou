@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GeoBag, type PartOpt } from './geo';
-import { outlineMaterial, toonMaterial } from './materials';
+import { flatShadow, outlineMaterial, toonMaterial } from './materials';
 import { BONES, gait, mix, motion, MOVING, sample } from './motion';
 import { POSES, type Pose } from './poses';
 
@@ -62,15 +62,17 @@ export class CharModel {
     mesh.bind(sk, id); edge.bind(sk, id);
     // 武器や飛び上がりも収まる大きめの球で、画面外かどうかを判定する
     mesh.boundingSphere = edge.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, height / scale / 2, 0), height / scale * 1.1); this.edge = edge; mesh.receiveShadow = true;
-    this.group.add(mesh, edge); this.near = geo;
+    const cast = new THREE.SkinnedMesh(far ?? geo, flatShadow()); cast.bind(sk, id); cast.boundingSphere = mesh.boundingSphere; cast.renderOrder = 1;
+    this.group.add(mesh, edge, cast); this.near = geo;
     this.group.scale.setScalar(scale);
     bones.forEach((b, i) => { this.bone[names[i]] = b; });
     this.rest = bones.map((b) => b.position.clone());
     this.human = names.length === BONES.length; if (this.human) { const y = (n: number) => { let s = 0; for (let b: THREE.Object3D | null = bones[n]; b && b !== mesh; b = b.parent) s += b.position.y; return s; }; this.sole = LEGS[0].slice(2).map(y); this.leg = y(LEGS[0][0]) - this.sole[0]; }
   }
 
+  /** 残像に使う粗い形 */ get shape() { return this.far ?? this.near; }
   /** 遠くの人物は粗い形で描く */
-  detail(near: boolean) { if (!this.far) return; const g = near ? this.near : this.far; for (const m of this.group.children.slice(0, 2)) (m as THREE.SkinnedMesh).geometry = g; this.edge.visible = near; }
+  detail(near: boolean) { if (!this.far) return; const g = near ? this.near : this.far; for (const m of this.group.children.slice(0, 2)) (m as THREE.SkinnedMesh).geometry = g; this.edge.visible = near; this.group.children[2].visible = near; }
   /** 話している間は口を動かす */
   talking = false; private blink = Math.random() * 4;
   private face(dt: number) {
@@ -83,6 +85,8 @@ export class CharModel {
   shut = false;
   pose(name: string, t = 0, rate = 20) { this.poseName = name; this.poseT = t; this.rate = rate; }
   flash(color = 0xffffff, t = 0.09) { this.flashT = t; this.flashColor.set(color); }
+  /** 背後からの光を縁に回す */
+  rim(color: number, k: number) { (this.toon.userData.rim as THREE.Color | undefined)?.set(color).multiplyScalar(k); }
   /** 逆光のシルエット表示 */
   silhouette(on: boolean, rim = 0xff2020) {
     if (on) this.toon.color.setScalar(0); else this.toon.color.copy(WHITE);
@@ -93,7 +97,7 @@ export class CharModel {
     this.face(dt); const root = this.bones[0];
     if (this.human) this.play(dt); else { const k = 1 - Math.exp(-this.rate * dt); this.hand(k); this.at.set(this.off[0], this.off[1], this.off[2]); }
     root.position.set(this.at.x, this.rest[0].y + this.at.y, this.rest[0].z + this.at.z); root.quaternion.copy(this.lean);
-    if (this.flashT > 0) { this.flashT -= dt; this.toon.emissive.copy(this.flashColor).multiplyScalar(0.75); } else this.toon.emissive.copy(this.glow);
+    const hot = this.toon.userData.hot as THREE.Vector4 | undefined; if (hot) { this.flashT = Math.max(0, this.flashT - dt); const c = this.flashColor, k = Math.min(1, this.flashT / 0.07); hot.set(c.r, c.g, c.b, k); this.toon.emissive.copy(this.glow); } else if (this.flashT > 0) { this.flashT -= dt; this.toon.emissive.copy(this.flashColor).multiplyScalar(0.75); } else this.toon.emissive.copy(this.glow);
   }
   private lean = new THREE.Quaternion(); private at = new THREE.Vector3(); private off: number[] = [0, 0, 0];
 

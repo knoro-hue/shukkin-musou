@@ -166,6 +166,11 @@ export function shotGeometry(kind: 'staple' | 'nail' | 'card' | 'bigcard'): THRE
   const k = kind === 'card' ? 1.45 : 3.4; return g.box(0.32 * k, 0.02, 0.2 * k, 0xffffff).box(0.2 * k, 0.026, 0.03 * k, 0xc81e28, { p: [0, 0, -0.03 * k] }).box(0.14 * k, 0.026, 0.016 * k, 0x505860, { p: [0, 0, 0.04 * k] }).build();
 }
 
+/** 必殺「最終決裁」で落とす巨大な印鑑 */
+export function hankoBag(): GeoBag {
+  return new GeoBag().add(new THREE.CylinderGeometry(2.6, 2.6, 5, 30), 0xb8322a, { p: [0, 2.9, 0] }).add(new THREE.CylinderGeometry(2.75, 2.75, 0.5, 30), 0xf0c040, { p: [0, 0.6, 0] }).add(new THREE.CylinderGeometry(2.4, 2.4, 0.4, 30), 0xff4030, { p: [0, 0.2, 0] })
+    .add(new THREE.SphereGeometry(2.6, 26, 12, 0, PI * 2, 0, PI / 2), 0xc83c30, { p: [0, 5.4, 0], s: [1, 0.6, 1] }).box(0.7, 1.4, 0.3, 0xf0c040, { p: [0, 3.6, 2.55] });
+}
 /** 必殺「複合機プレス」で落とす複合機。備品の複合機と共用 */
 export function copierBag(): GeoBag {
   return new GeoBag().box(0.95, 0.75, 0.75, 0xe4e6ea, { p: [0, 0.42, 0] }).box(1.0, 0.12, 0.8, 0x3a4450, { p: [0, 0.86, 0] })

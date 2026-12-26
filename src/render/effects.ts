@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { rand } from '../core/math';
+import { ELEMENTS } from '../config/look';
+import { Blaze } from './blaze';
+import { Realm } from './realm';
 import { makeCanvas } from './textures';
 import type { Shape } from '../combat/shapes';
 
@@ -25,6 +28,7 @@ function markMaterial() {
         float stripe = step(0.5, fract((vP.x+vP.y)*1.6 - uT*1.5));
         float a = 0.20 + 0.10*stripe + fill*0.38 + line*0.6;
         gl_FragColor = vec4(mix(uColor, vec3(1.0,0.9,0.3), line*0.55 + step(0.93,uP)*0.5), min(a, 0.95));
+        #include <colorspace_fragment>
       }`,
   });
 }
@@ -39,7 +43,8 @@ export class Effects {
   private shadows: THREE.InstancedMesh; private stars: THREE.InstancedMesh;
   private nShadow = 0; private nStar = 0;
   private marks: Mark[] = [];
-  private bursts: { m: THREE.Sprite; t: number; max: number; s: number }[] = [];
+  /** 光る演出と、必殺技の結界 */ readonly blaze = new Blaze(); readonly realm = new Realm();
+  /** 白く飛ばす量と、画面が前へ跳ねる量（0〜1） */ flash = 0; kick = 0;
   private rings: { m: THREE.Mesh; t: number; max: number; r: number }[] = [];
   private stamps: { m: THREE.Mesh; t: number }[] = [];
   shake = 0; shakeOn = true;
@@ -57,14 +62,7 @@ export class Effects {
     for (const m of [this.pm, this.shadows, this.stars]) { m.frustumCulled = false; this.group.add(m); }
     const quad = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     for (let i = 0; i < MARKS; i++) { const mat = markMaterial(), mesh = new THREE.Mesh(quad, mat); mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 2; this.group.add(mesh); this.marks.push({ mesh, mat, used: false }); }
-    const [cv, g] = makeCanvas(128, 128);
-    for (const [r, f] of [[62, '#ff3000'], [52, '#ffd820'], [34, '#fff']] as [number, string][]) {
-      g.fillStyle = f; g.beginPath();
-      for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.283, k = i % 2 ? r * 0.52 : r * (0.78 + ((i * 7) % 5) * 0.05); g.lineTo(64 + Math.cos(a) * k, 64 + Math.sin(a) * k); }
-      g.fill();
-    }
-    const bt = new THREE.CanvasTexture(cv); bt.colorSpace = THREE.SRGBColorSpace;
-    for (let i = 0; i < 8; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: bt, transparent: true, depthTest: false })); m.visible = false; m.renderOrder = 5; this.group.add(m); this.bursts.push({ m, t: 0, max: 0.16, s: 1 }); }
+    this.group.add(this.blaze.group, this.realm.group);
     for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false })); m.visible = false; m.position.y = 0.06; this.group.add(m); this.rings.push({ m, t: 0, max: 0.4, r: 3 }); }
     const [sc, sg] = makeCanvas(256, 256);
     sg.strokeStyle = sg.fillStyle = '#e01010'; sg.lineWidth = 16; sg.beginPath(); sg.arc(128, 128, 114, 0, 7); sg.stroke(); sg.font = '900 88px "Hiragino Mincho ProN","Noto Serif CJK JP",serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText('差戻', 128, 134);
@@ -80,6 +78,8 @@ export class Effects {
     const w = Math.min(this.slowT, real); this.slowT -= w;
     return w * this.slowS + (real - w);
   }
+  /** 画面を前へ跳ねさせる */
+  punch(v: number) { if (this.shakeOn) this.kick = Math.max(this.kick, v); }
   hitStop(s: number) { this.stop = Math.max(this.stop, s); }
   slow(scale: number, sec: number) { this.slowS = scale; this.slowT = sec; }
   get slowing() { return this.slowT > 0; }
@@ -94,8 +94,8 @@ export class Effects {
   debris(x: number, z: number, h: number, n: number, color: number) { for (let i = 0; i < n; i++) this.emit(x + rand(-0.4, 0.4), rand(0.2, h), z + rand(-0.4, 0.4), [rand(-4, 4), rand(2, 7), rand(-4, 4)], rand(0.5, 0.9), rand(0.1, 0.28), i % 4 ? color : 0x282c34); }
   papers(x: number, y: number, z: number, n: number, color = 0xffffff, power = 5) { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), s = rand(1, power); this.emit(x, y, z, [Math.cos(a) * s, rand(1, power), Math.sin(a) * s], rand(0.8, 1.6), rand(0.2, 0.32), color, true, 4); } }
   confetti(x: number, z: number) { this.emit(x + rand(-5, 5), rand(7, 10), z + rand(-6, 6), [rand(-1, 1), rand(-1, 0), rand(-1, 1)], rand(2, 3.2), rand(0.2, 0.36), [0xffffff, 0xfff2c0, 0xffb0b0, 0xc0e8ff][Math.floor(rand(0, 4))], true, 0.9); }
-  burst(x: number, y: number, z: number, s = 1.6) { const b = this.bursts.find((q) => q.t <= 0) ?? this.bursts[0]; b.t = b.max; b.s = s; b.m.position.set(x, y, z); b.m.material.rotation = rand(0, 6); b.m.visible = true; }
-  ring(x: number, z: number, r: number, color = 0xffffff, t = 0.4) { const b = this.rings.find((q) => q.t <= 0) ?? this.rings[0]; b.t = b.max = t; b.r = r; b.m.position.set(x, 0.06, z); (b.m.material as THREE.MeshBasicMaterial).color.set(color); b.m.visible = true; }
+burst(x: number, y: number, z: number, s = 1.6) { this.blaze.flare(x, y, z, s * 1.3, ELEMENTS.fists); this.blaze.sparks(x, y, z, 14, ELEMENTS.fists, 9); }
+  ring(x: number, z: number, r: number, color = 0xffffff, t = 0.4) { const b = this.rings.find((q) => q.t <= 0) ?? this.rings[0]; b.t = b.max = t; b.r = r; b.m.position.set(x, 0.06, z); (b.m.material as THREE.MeshBasicMaterial).color.set(color).multiplyScalar(1.9); b.m.visible = true; }
   /** 床に「差戻」の印を life 秒残す */
   floorStamp(x: number, z: number, r: number, life: number) { const b = this.stamps.find((q) => q.t <= 0) ?? this.stamps[0]; b.t = life; b.m.position.set(x, 0.025, z); b.m.scale.setScalar(r * 2); b.m.visible = true; }
 
@@ -121,7 +121,7 @@ export class Effects {
   }
 
   update(dt: number) {
-    const o = this.o;
+    this.blaze.update(dt); const o = this.o;
     for (let i = 0; i < MAX; i++) {
       const p = this.parts[i];
       if (p.life <= 0) continue;
@@ -140,7 +140,7 @@ export class Effects {
   }
   /** ヒットストップ中も動かす分 */
   updateReal(dt: number) {
-    for (const b of this.bursts) if (b.t > 0) { b.t -= dt; b.m.scale.setScalar(b.s * (1.25 - (b.t / b.max) * 0.6)); if (b.t <= 0) b.m.visible = false; }
+    this.blaze.updateReal(dt); this.realm.update(dt); this.flash = Math.max(0, this.flash - dt * 3.2); this.kick *= Math.exp(-7 * dt);
     for (const r of this.rings) if (r.t > 0) { r.t -= dt; const k = 1 - Math.max(0, r.t) / r.max; r.m.scale.setScalar(0.3 + r.r * (1 - (1 - k) ** 2)); (r.m.material as THREE.MeshBasicMaterial).opacity = 1 - k; if (r.t <= 0) r.m.visible = false; }
     for (const s of this.stamps) if (s.t > 0) { s.t -= dt; (s.m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, s.t * 2) * 0.85; if (s.t <= 0) s.m.visible = false; }
   }
@@ -148,6 +148,6 @@ export class Effects {
     for (const p of this.parts) if (p.life > 0) p.life = 0.0001;
     for (const m of this.marks) this.free(m);
     for (const s of this.stamps) { s.t = 0; s.m.visible = false; }
-    this.stop = this.slowT = this.shake = this.impact = 0;
+    this.stop = this.slowT = this.shake = this.impact = this.flash = this.kick = 0; this.blaze.clear(); this.realm.close();
   }
 }

@@ -238,13 +238,6 @@ export const HASTE = 1.35;
 
 export const THROW = { name: '巴投げ', dmg: 26, splash: 14, splashR: 2.4, time: 0.62, invuln: 0.9 };
 
-export const SPECIALS = {
-  /** 敵が複数 */
-  cards: { name: '名刺乱舞', line: '名刺、切らしてません！', radius: 6, dmg: 52, time: 1.25, hits: 4 },
-  /** 敵が1人 */
-  copier: { name: '複合機プレス', line: '両面！集約！ステープル！', dmg: 95, time: 1.25, hitAt: 0.78 },
-};
-
 const CALL: Record<Key, string> = { l: '弱', h: '強', s: '技', d: '回避', c: '長押し強' };
 /** 技表。つながりをたどって [押す順, 技の名前] を作る */
 export function comboList(id: StyleId): [string, string][] {

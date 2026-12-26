@@ -19,6 +19,7 @@ const DOWN = 1.05;
 
 export class Mob extends Foe {
   readonly def: EnemyDef; readonly name: string;
+  /** 威力・速さの倍率と、よろけずに耐える回数 */ power = 1; quick = 1; poise = 0; private soak = 0;
   private leaveT = 0; private hits = 0; private dashing = false; private cool = rand(0.3, 1.2);
 
   constructor(w: World, readonly id: EnemyId, x: number, z: number, readonly slot: number, readonly civil?: Civil) {
@@ -48,7 +49,7 @@ export class Mob extends Foe {
       }
       const a = this.w.cam.yaw + SLOTS[this.slot % SLOTS.length] + Math.sin(this.t * 0.5 + this.slot) * 0.25, k = this.def.keep;
       const tx = p.x + Math.sin(a) * k, tz = p.z + Math.cos(a) * k, gap = Math.hypot(tx - this.x, tz - this.z);
-      if (gap > 0.35) { this.walk(dirTo(this.x, this.z, tx, tz), this.def.speed * (gap > 2 ? 1 : 0.55)); this.model.pose(this.walkPose, this.t * 8, 14); } else this.model.pose(this.id === 'phone' ? 'phone' : 'idle', this.t, 10);
+      if (gap > 0.35) { this.walk(dirTo(this.x, this.z, tx, tz), this.def.speed * this.quick * (gap > 2 ? 1 : 0.55)); this.model.pose(this.walkPose, this.t * 8, 14); } else this.model.pose(this.id === 'phone' ? 'phone' : 'idle', this.t, 10);
       this.face(this.dirToPlayer, 7);
     }
   }
@@ -62,7 +63,7 @@ export class Mob extends Foe {
     // 届く距離まで近づく。長引いたら諦めて攻撃権を返す
     for (let t = 0; this.distToPlayer > at.useDist * 0.9; t += this.dt) {
       if (t > 2.2) return;
-      this.walk(this.dirToPlayer, this.def.speed * 1.35); this.face(this.dirToPlayer, 8); this.model.pose(this.walkPose, this.t * 11, 14);
+      this.walk(this.dirToPlayer, this.def.speed * this.quick * 1.35); this.face(this.dirToPlayer, 8); this.model.pose(this.walkPose, this.t * 11, 14);
       yield;
     }
     this.dir = this.dirToPlayer;
@@ -80,17 +81,17 @@ export class Mob extends Foe {
       let hit = false; const sx = this.x, sz = this.z;
       for (let t = 0; t < at.range / at.dash; t += this.dt) {
         this.walk(this.dir, at.dash); this.model.pose('rush', this.t, 26);
-        if (!hit && this.distToPlayer < this.radius + 0.55) hit = this.w.player.receive(at.dmg, this.x, this.z, { knock: 7 }) !== 'ignored';
+        if (!hit && this.distToPlayer < this.radius + 0.55) hit = this.w.player.receive(at.dmg * this.power, this.x, this.z, { knock: 7 }) !== 'ignored';
         yield;
         if (Math.hypot(this.x - sx, this.z - sz) > at.range) break;
       }
       this.dashing = false;
     } else if (at.shot) {
       this.model.pose('throw', HIT, 34); audio.sfx('paper');
-      this.w.shots.throwPaper(this.x + Math.sin(this.dir) * 0.6, this.z + Math.cos(this.dir) * 0.6, this.dir, at.shot, at.dmg);
+      this.w.shots.throwPaper(this.x + Math.sin(this.dir) * 0.6, this.z + Math.cos(this.dir) * 0.6, this.dir, at.shot, at.dmg * this.power);
     } else {
       this.model.pose('heavy', HIT, 34); audio.sfx('swing');
-      this.w.strike(s, at.dmg, this.x, this.z, { knock: 6 });
+      this.w.strike(s, at.dmg * this.power, this.x, this.z, { knock: 6 });
     }
     this.w.releaseAttack(this);
     let f = HIT; yield* this.wait(at.recover, () => { f += this.dt; if (!at.dash && f < 1) this.model.pose(at.shot ? 'throw' : 'heavy', f, 34); else this.model.pose('idle', this.t, 6); });
@@ -98,7 +99,9 @@ export class Mob extends Foe {
 
   takeHit(h: Hit): HitResult {
     if (!this.alive || this.state === 'held') return 'none';
-    this.dashing = false; this.hits++;
+    // 強敵は、続けて何発か当てるまでよろけない
+    if (this.poise && this.state === 'active' && !this.w.practice && this.hp > h.dmg && (this.soak += h.heavy ? 2 : 1) <= this.poise) { this.hp -= h.dmg; this.model.flash(); return 'hit'; }
+    this.soak = 0; this.dashing = false; this.hits++;
     if (!this.w.practice) this.hp -= h.dmg;
     this.model.flash();
     this.dir = angDiff(dirTo(this.x, this.z, h.sx, h.sz), this.dir) > 0.2 ? dirTo(this.x, this.z, h.sx, h.sz) : this.dir;
@@ -127,5 +130,6 @@ export class Mob extends Foe {
     if (this.state === 'down') { if (this.since < DOWN - 0.65) this.model.pose('knock', this.since, 26); else this.model.pose('getUp', this.since - DOWN + 0.65, 12); } else this.model.pose(this.hits % 2 ? 'hurt' : 'hurt2', this.since, 34);
     super.offScript(dt);
   }
+  protected talk(s: string) { this.say(s); }
   private say(s: string) { this.w.events.popup(s, this.x, 2.4, this.z, 'say'); }
 }

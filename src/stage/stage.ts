@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { floorAt } from '../config/hall';
 import type { PropKind, StageDef } from '../config/stages';
 import { WEAPONS, type WeaponId } from '../config/weapons';
 import { GeoBag } from '../render/geo';
@@ -65,7 +66,7 @@ export class Stage {
       const mesh = new THREE.Group(), geo = g.build(), glow = new THREE.MeshBasicMaterial({ color: 0x80ffd0, transparent: true, opacity: 0.35, depthWrite: false });
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 24).rotateX(-Math.PI / 2), glow); ring.position.set(0, 0.03, 0.7);
       mesh.add(new THREE.Mesh(geo, this.toon), new THREE.Mesh(geo, this.line), ring);
-      mesh.position.set(v.x, 0, v.z); mesh.rotation.y = s; this.group.add(mesh);
+      mesh.position.set(v.x, this.level(v.x, v.z), v.z); mesh.rotation.y = s; this.group.add(mesh);
       this.boxes.push({ minX: v.x - 0.38, maxX: v.x + 0.38, minZ: v.z - 0.55, maxZ: v.z + 0.55 });
       this.vendings.push({ x: v.x, z: v.z, used: false, mesh, glow });
     }
@@ -79,11 +80,22 @@ export class Stage {
     if (def.crestDoorZ !== undefined) this.doorState = 'closed';
   }
 
+  /** 床の高さ。街のビルの中だけ 0 以外になる */
+  level(x: number, z: number) { return this.def.theme === 'akiba' ? floorAt(x, z) : 0; }
+  /**
+   * 主人公のいる階。人・技・カメラは常に高さ0を床として動かし、代わりに景色を下げる。
+   * こうすると、戦いや演出の側は階を知らなくてよい
+   */
+  base = 0;
+  rise(x: number, z: number) { this.base = this.level(x, z); this.group.position.y = -this.base; }
+  /** 主人公の床から見た、その場所の床の高さ */
+  lift(x: number, z: number) { return this.level(x, z) - this.base; }
+
   private place(p: Prop) {
     const [a, b] = this.inst.get(p.kind)!;
     if (!p.alive) { a.setMatrixAt(p.index, ZERO); b.setMatrixAt(p.index, ZERO); }
     else {
-      this.o.position.set(p.x, 0, p.z); this.o.rotation.set(Math.sin(p.wobble * 40) * p.wobble * 0.25, p.rot, Math.cos(p.wobble * 34) * p.wobble * 0.2); this.o.updateMatrix();
+      this.o.position.set(p.x, this.level(p.x, p.z), p.z); this.o.rotation.set(Math.sin(p.wobble * 40) * p.wobble * 0.25, p.rot, Math.cos(p.wobble * 34) * p.wobble * 0.2); this.o.updateMatrix();
       a.setMatrixAt(p.index, this.o.matrix); b.setMatrixAt(p.index, this.o.matrix);
     }
     a.instanceMatrix.needsUpdate = b.instanceMatrix.needsUpdate = true;
@@ -103,6 +115,9 @@ export class Stage {
     this.gates.forEach((g, i) => { g.visible = !!range; if (!range) return; if (i < 2) { g.position.set((x0 + x1) / 2, 0.75, range[i]); g.scale.x = (x1 - x0) / (this.def.half * 2); } else { g.visible = !!x; g.rotation.y = Math.PI / 2; g.position.set(i === 2 ? x0 : x1, 0.75, (range[0] + range[1]) / 2); g.scale.x = (range[1] - range[0]) / (this.def.half * 2); } });
   }
   /** 今動ける範囲 */
+  /** all は結界の中で全部、roof は必殺技の間だけ天井を隠す */
+  hide(all: boolean, roof: boolean) { this.group.visible = !all; if (roof === this.roofOff) return; this.roofOff = roof; this.group.traverse((o) => { if (o.userData.roof) o.visible = !roof; }); }
+  private roofOff = false;
   area(): Box {
     const b = this.bounds;
     let minZ = b.minZ;
@@ -121,7 +136,7 @@ export class Stage {
     ring.position.y = 0.02;
     mesh.add(new THREE.Mesh(g, this.toon), new THREE.Mesh(g, this.line), ring);
     const p = { x, z }; resolve(p, 0.45, this.boxes, this.bounds);
-    mesh.position.set(p.x, 0, p.z); this.group.add(mesh);
+    mesh.position.set(p.x, this.level(p.x, p.z), p.z); this.group.add(mesh);
     this.pickups.push({ id, x: p.x, z: p.z, mesh, durability, vy: 0, y: 0 });
   }
   removePickup(p: Pickup) {
@@ -132,7 +147,7 @@ export class Stage {
   }
 
   /** 今使える出入口に輪を出す */
-  showExit(d: { x: number; z: number } | null) { this.exitPad.visible = !!d; if (d) { this.exitPad.position.x = d.x; this.exitPad.position.z = d.z; } }
+  showExit(d: { x: number; z: number } | null) { this.exitPad.visible = !!d; if (d) { this.exitPad.position.set(d.x, this.level(d.x, d.z) + 0.06, d.z); } }
 
   /** 紋章を灯して扉を開ける */
   lightCrests(n: number): number {

@@ -18,6 +18,7 @@ export interface Life {
   /** 今日殴られて早退した社員 */
   absent: string[];
   log: LogRow[]; start: { pay: number; rating: number; money: number };
+  /** ジョーカーに勝った回数 */ jokers?: number;
   sum: { jobs: number; great: number; fail: number; refuse: number; punch: number; mate: number; street: number; late: number; overtime: number; earned: number };
   /** 能力の段階（0〜10）と、今夜もう伸ばしたか */
   skill: Record<SkillId, number>; trained: boolean;

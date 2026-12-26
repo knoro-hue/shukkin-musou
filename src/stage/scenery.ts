@@ -23,23 +23,23 @@ function floorMesh(w: number, d: number, x: number, z: number, tex: THREE.Textur
 }
 function interior(def: StageDef): Scenery {
   const group = new THREE.Group(), boxes: Box[] = [], bag = new GeoBag(), atlas = new Atlas(1024, 1024), panels = new Panels();
-  const H = def.half, len = def.zMax - def.zMin, mid = (def.zMax + def.zMin) / 2, top = def.theme === 'top', lobby = def.theme === 'lobby';
+  const H = def.half, len = def.zMax - def.zMin, mid = (def.zMax + def.zMin) / 2, top = def.theme === 'top';
   const tile = repeatTexture((g, s) => {
-    g.fillStyle = top ? '#6a2430' : lobby ? '#ece2cc' : '#b8a68c'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#6a2430'; g.fillRect(0, 0, s, s);
     if (top) { g.strokeStyle = '#8c3a40'; g.lineWidth = 5; g.beginPath(); g.moveTo(s / 2, 6); g.lineTo(s - 6, s / 2); g.lineTo(s / 2, s - 6); g.lineTo(6, s / 2); g.closePath(); g.stroke(); }
-    else { g.fillStyle = lobby ? '#dccdb0' : '#ae9b80'; g.fillRect(0, 0, s / 2, s / 2); g.fillRect(s / 2, s / 2, s / 2, s / 2); }
+    else { g.fillStyle = '#ae9b80'; g.fillRect(0, 0, s / 2, s / 2); g.fillRect(s / 2, s / 2, s / 2, s / 2); }
   }, H, len / 2 + 7);
   // 入口より手前にも床を延ばし、画面下に空白を出さない
   group.add(floorMesh(H * 2, len + 14, 0, mid + 7, tile));
 
-  const wlen = len + 14, wmid = mid + 7, wall = top ? 0x4a2c2c : lobby ? 0xf4ead6 : 0xf0e4cc, trim = top ? 0xc89a40 : lobby ? 0xb8553c : 0x7a8a5c, wh = top ? 7 : 3.4;
+  const wlen = len + 14, wmid = mid + 7, wall = top ? 0x4a2c2c : 0xf0e4cc, trim = top ? 0xc89a40 : 0x7a8a5c, wh = top ? 7 : 3.4;
   for (const s of [1, -1]) {
     bag.box(0.4, wh, wlen, wall, { p: [s * (H + 0.2), wh / 2, wmid] }).box(0.46, 0.18, wlen, trim, { p: [s * (H + 0.2), wh, wmid] }).box(0.46, 0.25, wlen, trim, { p: [s * (H + 0.18), 0.12, wmid] });
     for (let z = def.zMax - 3; z > def.zMin; z -= 6) bag.box(0.55, wh, 0.35, trim, { p: [s * (H + 0.14), wh / 2, z] });
   }
   // 天井と入口側の壁は片面だけにして、戦闘中に上や外から見下ろすカメラを遮らない
   const lid = repeatTexture((g, s) => { g.fillStyle = top ? '#3a2226' : '#f4ecdc'; g.fillRect(0, 0, s, s); g.strokeStyle = top ? '#5c363a' : '#d4c8b0'; g.lineWidth = 3; g.strokeRect(0, 0, s, s); if (!top) for (let i = 0; i < 260; i++) { g.fillStyle = 'rgba(90,100,106,.22)'; g.fillRect(Math.random() * s, Math.random() * s, 2, 2); } }, H * 1.2, wlen * 0.6);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, wlen).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ map: lid, color: 0xf0e8dc })); ceil.position.set(0, wh, wmid); group.add(ceil);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, wlen).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ map: lid, color: 0xf0e8dc })); ceil.position.set(0, wh, wmid); ceil.userData.roof = true; group.add(ceil);
   const lights = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: top ? 0xffc070 : 0xffffff })), rows: [number, number][] = [];
   for (let z = def.zMax - 2; z > def.zMin + 1; z -= 5) for (const s of [1, -1]) rows.push([s * 2.1, z]);
   const li = new THREE.InstancedMesh(lights.geometry, lights.material, rows.length); rows.forEach(([x, z], i) => li.setMatrixAt(i, new THREE.Matrix4().makeScale(0.62, 1, 2.4).setPosition(x, wh - 0.02, z))); li.frustumCulled = false; group.add(li);
@@ -67,12 +67,6 @@ function interior(def: StageDef): Scenery {
   const crestMats: THREE.MeshBasicMaterial[] = [];
   let doorPanels: THREE.Mesh | null = null;
   const extra = new THREE.Group(); group.add(extra);
-  if (lobby) {
-    // エレベーター
-    const uv = atlas.add(400, 90, (g, w, h) => { g.fillStyle = '#10141c'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffb020'; g.textAlign = 'center'; g.textBaseline = 'middle'; fitText(g, '▲ エレベーター', w / 2, h / 2, w - 20, 52); });
-    panels.add(0, 3.9, def.zMin + 0.05, 3.4, 0.76, uv);
-    bag.box(3.6, 3.3, 0.2, 0x606a76, { p: [0, 1.65, def.zMin + 0.05] }).box(1.45, 2.9, 0.1, 0xb8c2cc, { p: [0.76, 1.45, def.zMin + 0.17] }).box(1.45, 2.9, 0.1, 0xc8d0d8, { p: [-0.76, 1.45, def.zMin + 0.17] }).box(0.2, 0.34, 0.1, 0xffb020, { p: [2.2, 1.3, def.zMin + 0.1] });
-  }
   if (def.crestDoorZ !== undefined) {
     const z = def.crestDoorZ;
     for (const s of [1, -1]) {

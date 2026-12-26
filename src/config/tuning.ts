@@ -57,7 +57,7 @@ export const CAMERA = {
   fov: 50,
   /** height/back: カメラの高さと後退距離、ahead/lookY: 注視点 */
   walk: { height: 2.35, back: 4.4, ahead: 5.5, lookY: 1.25 },
-  fight: { height: 4.4, back: 5.9, ahead: 1.5, lookY: 0.75 },
+  fight: { height: 2.9, back: 5.0, ahead: 1.9, lookY: 0.95 },
   robot: { height: 6.8, back: 9.6, ahead: 2.4, lookY: 1.7 },
   /** 歩行中、横へ倒したときに回り込む速さ（rad/秒） */
   turn: 2.4,

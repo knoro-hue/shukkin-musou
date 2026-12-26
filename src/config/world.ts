@@ -7,6 +7,6 @@ export const WORLD = {
   station: '秋葉原駅',
   exit: '電気街口',
   street: '電気街',
-  hero: '平 進一',
+  hero: '吉田 進一',
   heroJob: '入社三年目・平社員',
 };

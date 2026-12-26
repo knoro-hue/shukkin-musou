@@ -11,8 +11,14 @@ import { TEXT } from './config/dialogue';
 import type { EnemyId } from './config/enemies';
 import { DELTA, LIFE, type Outcome } from './config/life';
 import type { Style } from './config/moves';
+import { carry, floorName, HALL, inHall } from './config/hall';
 import { HOME, MEET, MY_SEAT, ROUTE, STAGES, stageIndex, type StageDef, type Theme } from './config/stages';
+import { ELEMENTS, GRADES, CINEMA_GRADE, MENACE } from './config/look';
+import { Cinema } from './render/cinema';
+import { JOKER, RIVALS } from './config/rivals';
+import { Joker } from './enemy/joker';
 import { PLAYER, QUALITY, RETRY_MIN_HP } from './config/tuning';
+import { Post } from './render/post';
 import { WORLD } from './config/world';
 import { clamp, dirTo } from './core/math';
 import type { Foe } from './enemy/foe';
@@ -29,11 +35,11 @@ import { Player } from './player/player';
 import { figure } from './render/figure';
 import { cheapShadows } from './render/materials';
 import { enemyModel } from './render/models';
-import { renderPortraits } from './render/portraits';
+import { renderCutin, renderPortraits } from './render/portraits';
 import type { CharModel } from './render/rig';
 import { newStats, store } from './save/save';
 import { Stage } from './stage/stage';
-import { COLLECTOR, deliver, leaving, meeting, MONTHLY, nameOf, offer, opening, overtime, reaction, refused } from './story/script';
+import { COLLECTOR, jokerOut, deliver, leaving, meeting, MONTHLY, nameOf, offer, opening, overtime, reaction, refused } from './story/script';
 import { Story, type Actor, type Target } from './story/story';
 import type { After, Ctx, Talk } from './story/types';
 import { Screen } from './ui/screen';
@@ -49,7 +55,6 @@ const STATION_SHOT = { x: 0, y: 2.75, z: 7, dist: 6.4, height: 1.25, yaw: Math.P
 const LIGHTS: Record<Theme | 'evening', { sky: number; ground: number; key: number; bg: number; near: number; far: number }> = {
   akiba: { sky: 0xdcecff, ground: 0xb8a890, key: 0xfff0d0, bg: 0xb4dcf0, near: 60, far: 330 },
   evening: { sky: 0xe0b8d8, ground: 0xa07880, key: 0xffb070, bg: 0xf0b89c, near: 50, far: 300 },
-  lobby: { sky: 0xfff6e8, ground: 0xb09a80, key: 0xffecd0, bg: 0xe8d8bc, near: 30, far: 80 },
   office: { sky: 0xfff2e0, ground: 0xa89078, key: 0xffe8cc, bg: 0xe0ceb0, near: 30, far: 80 },
   home: { sky: 0xffffff, ground: 0xe4d8c4, key: 0xffe4b8, bg: 0xf2e6cc, near: 30, far: 80 },
   top: { sky: 0xd8b0a0, ground: 0x4a2830, key: 0xffd8b0, bg: 0x1e0c12, near: 22, far: 60 },
@@ -59,7 +64,7 @@ export interface GoalInfo { title: string; text: string; x: number; z: number; y
 /** 進行管理：一日の流れ・戦闘・演出・保存・メニュー */
 export class Game {
   readonly world = new World();
-  readonly renderer: THREE.WebGLRenderer;
+  readonly renderer: THREE.WebGLRenderer; readonly post: Post;
   readonly screen: Screen; readonly ui: Ui; readonly input: Input; readonly player: Player; readonly story: Story;
   private tutorial: Tutorial;
   mode: Mode = 'title'; paused = false;
@@ -70,30 +75,32 @@ export class Game {
   private then: ((a: After) => void) | null = null;
   private modeT = 0; private talkCd = 0; private blockT = 0; private wayT = 0; private wayAt = 0; private fight: BossId | null = null;
   private boss: Boss | null = null; private fin = 0; private finRate = 1; private crestT = 0; private crestN = 0;
-  private crowd: CharModel[] = []; private token = 0;
+  private jokerTold = false; private crowd: CharModel[] = []; private token = 0;
   private last = 0; private ratio = 1; private slowFrames = 0; private frameAvg = 16;
-  private actions: MenuActions; private portraits: Record<BossId | HeroId, string> | null = null;
-  private fixedRatio: number | null = null;
+  private actions: MenuActions; private portraits: Record<BossId | HeroId, string> | null = null; private faces: Partial<Record<HeroId, string>> = {};
+  /** カットインの顔。その人で遊び始めるときに1度だけ描く */
+  private face(id: HeroId) { return (this.faces[id] ??= renderCutin(this.renderer, id)); }
+  private fixedRatio: number | null = null; readonly cinema = new Cinema();
 
   constructor(root: HTMLElement) {
     const canvas = document.createElement('canvas'); canvas.className = 'view'; root.append(canvas);
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: window.devicePixelRatio < 2, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
     cheapShadows(); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false;
-    this.screen = new Screen(root); this.screen.fit(); this.ui = new Ui(root, this.world.cam, this.screen);
+    this.post = new Post(this.renderer); this.post.grade = GRADES.akiba; this.screen = new Screen(root); this.screen.fit(); this.ui = new Ui(root, this.world.cam, this.screen);
     this.player = this.world.player = new Player(this.world);
     this.tutorial = new Tutorial(this.world, this.ui, () => { store.data.tutorialDone = true; store.flush(); });
-    this.story = new Story(this.world.scene, () => this.world.stage.boxes, () => this.ctx());
+    this.story = new Story(this.world.scene, (x, z) => this.world.stage.lift(x, z), () => this.world.stage.boxes, () => this.ctx());
     this.input = new Input(this.ui.layer, this.screen, {
       action: (a) => {
         if (this.mode !== 'play' || this.paused) return;
         if (a.type === 'dodge') { const d = this.world.cam.toWorld(a.dx, a.dy); this.player.act({ ...a, dx: d.x, dy: d.y }); } else this.player.act(a);
       },
-      charge: (on, cancel) => { if (this.mode === 'play' || !on) this.player.setCharging(on, cancel); },
+      charge: (on, cancel, held) => { if (this.mode === 'play' || !on) this.player.setCharging(on, cancel, held); },
       press: () => this.onPress(),
       look: (px) => { if (this.mode === 'play' && !this.paused) this.world.cam.drag(px); },
       pause: () => (this.paused ? this.actions.resume() : this.pause()),
     });
-    this.ui.onPad = (b, id) => { if (this.mode === 'play' && !this.paused) this.input.pad(b, id); };
+    this.ui.onPad = (b, id, at) => { if (this.mode === 'play' && !this.paused) this.input.pad(b, id, at); };
     this.ui.onSpecial = () => this.player.act({ type: 'special' }); this.ui.onGrab = () => { const t = this.talkTarget; if (!t) this.player.act({ type: 'grab' }); else if (t.kind === 'npc') this.talkTo(t.a); else if (t.s.def.id === 'seat') this.sit(); else this.startMeeting(); }; this.ui.onTalk = (c) => this.advance(c);
     this.ui.today = () => ({ life: this.life, goal: this.goal?.text ?? '' });
     this.ui.onPause = () => this.pause(); this.ui.onSkip = () => this.tutorial.stop(true);
@@ -105,7 +112,7 @@ export class Game {
       settings: (s) => { store.data.settings = s; store.flush(); this.applySettings(); },
     };
     this.world.events = {
-      popup: (t, x, y, z, c) => this.ui.popup(t, x, y, z, c), toast: (t, s) => this.ui.toast(t, s), cutin: (a, b) => this.ui.cutin(a, b), combo: (n) => this.ui.combo(n), move: (n, k, first) => this.ui.chain(n, k, first),
+      popup: (t, x, y, z, c) => this.ui.popup(t, x, y, z, c), toast: (t, s) => this.ui.toast(t, s), cutin: (a, b, el) => this.ui.cutin(a, b, el, this.face(this.life.hero)), arte: (a, b, el) => { this.cinema.play(this.life.hero, this.player.armed, el); this.ui.cutin(a, b, el, null); }, combo: (n) => this.ui.combo(n), move: (n, k, first) => this.ui.chain(n, k, first),
       foeDown: (f) => this.onFoeDown(f), playerDown: () => this.onPlayerDown(), rescue: () => false, finisher: () => this.startFinisher(), tutorial: (k) => this.tutorial.notify(k),
       provoke: (x, z, d, r) => this.provoke(x, z, d, r), bystander: (x, z, d) => (this.world.practice || this.fight ? null : this.story.inReach(x, z, d, 2.4) ?? this.world.stage.takeWalker(x, z, 2.4, true)),
     };
@@ -129,7 +136,7 @@ export class Game {
   /** いま話しかけたり座ったりできる相手 */
   private get talkTarget(): Target | null { return this.mode === 'play' && !this.fighting && !this.tutorial.active && this.talkCd <= 0 && this.player.state === 'free' ? this.story.near(this.player.x, this.player.z) : null; }
   private get inRun() { return !['title', 'result', 'home'].includes(this.mode); }
-  private setMode(m: Mode) { this.mode = m; this.modeT = 0; }
+  private setMode(m: Mode) { if (m !== 'play') { this.player.stopSpecial(); this.cinema.stop(); } this.mode = m; this.modeT = 0; }
   private applySettings() { const s = store.data.settings; audio.setVolume(s.volume); this.world.fx.shakeOn = s.shake; setVibrate(s.vibrate); this.ui.mirror(s.leftHand); this.input.mirrored = s.leftHand; }
 
   // --- 画面の向き・解像度 ---
@@ -137,14 +144,15 @@ export class Game {
   private resize() {
     const q = this.screen; q.fit(); const { w, h } = q, key = `${w}x${h}`; if (key !== this.sized && this.input) this.input.release(); this.sized = key;
     if (this.slowFrames === 0) this.ratio = this.fixedRatio ?? Math.min(QUALITY.maxPixelRatio, window.devicePixelRatio || 1);
-    this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.world.cam.resize(w, h);
+    this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.world.cam.resize(w, h); this.post.reset();
   }
   /** 重い状態が続いたら描画解像度だけを下げる */
   private watchLoad(ms: number) {
     if (this.fixedRatio !== null || ms > 250) return;
     this.frameAvg += (ms - this.frameAvg) * 0.04;
     if (this.frameAvg <= QUALITY.downMs || this.world.time < 1.5) { return; }
-    if (this.ratio > QUALITY.minPixelRatio) { this.slowFrames++; this.ratio = Math.max(QUALITY.minPixelRatio, this.ratio * QUALITY.step); this.resize(); }
+    // まず光のにじみを軽くし、次に解像度、それでも重ければ後処理をやめる
+    if (this.post.level === 'full') { this.post.level = 'lite'; this.post.reset(); } else if (this.ratio <= QUALITY.minPixelRatio && this.post.level === 'lite') { this.post.level = 'off'; this.post.reset(); } else if (this.ratio > QUALITY.minPixelRatio) { this.slowFrames++; this.ratio = Math.max(QUALITY.minPixelRatio, this.ratio * QUALITY.step); this.resize(); }
     this.frameAvg = 16;
   }
 
@@ -174,10 +182,10 @@ export class Game {
     this.world.stats = clone(run.stats); this.life = reviveLife(clone(run.life)); this.grown(); this.clock = run.clock; this.evening = run.evening; this.job = null; this.used = [];
     const l = this.life; if (l.phase === 'job') l.phase = 'desk'; l.job = null;
     if (l.phase === 'home') { this.goHome(); return; }
-    this.loadStage(STAGES[run.stage]?.id ?? 'akiba'); this.enter(run.pos ?? this.spawn(this.def.id), Math.max(run.hp, 1), run.gauge); if (l.ask) { this.begin(); this.askOvertime(l.ask); return; }
-    this.begin(); if (l.day === 1 && l.phase === 'commute' && !run.pos) { this.world.cam.focus = { ...STATION_SHOT, y: 1.25, dist: 3.9, height: 1.7, z: this.player.z }; this.world.cam.snap(); this.say(opening, null, (a) => { this.save(); if (a.practice) this.tutorial.start(); }); } else this.ui.toast(`${dateOf(l.day).text}　${this.def.name}`, 2);
+    const old = run.stage === 1; this.loadStage(STAGES[run.stage]?.id ?? 'akiba'); this.enter((!old && run.pos) || this.spawn(this.def.id), Math.max(run.hp, 1), run.gauge); if (l.ask) { this.begin(); this.askOvertime(l.ask); return; }
+    this.begin(); if (l.day === 1 && l.phase === 'commute' && !run.pos && !old) { this.world.cam.focus = { ...STATION_SHOT, y: 1.25, dist: 3.9, height: 1.7, z: this.player.z }; this.world.cam.snap(); this.say(opening, null, (a) => { this.save(); if (a.practice) this.tutorial.start(); }); } else this.ui.toast(`${dateOf(l.day).text}　${this.def.name}`, 2);
   }
-  private begin() { this.setMode('play'); this.ui.closeSheet(); this.ui.hud(true); this.input.setEnabled(true); this.talkCd = 0.4; }
+  private begin() { this.cinema.prepare(this.life.hero, this.life.gear === 'fists' ? null : this.life.gear); this.setMode('play'); this.ui.closeSheet(); this.ui.hud(true); this.input.setEnabled(true); this.talkCd = 0.4; }
   private retry() {
     const run = store.data.run; if (!run) { this.newRun(); return; }
     run.hp = Math.max(run.hp, RETRY_MIN_HP); run.stats.deaths = this.world.stats.deaths; run.stats.time = this.world.stats.time; store.flush(); this.load();
@@ -199,16 +207,15 @@ export class Game {
   // --- 場所の移動 ---
   private loadStage(id: Theme) {
     const w = this.world; w.clearCombat(); w.fx.clear(); this.story.clear(); if (w.stage) w.stage.dispose();
-    this.stageI = stageIndex(id); this.fight = null; this.crestT = this.crestN = 0; this.seated = false;
-    const d = this.def, out = d.theme === 'akiba'; w.stage = new Stage(d, this.evening); w.scene.add(w.stage.group); w.outdoor(out); this.renderer.shadowMap.needsUpdate = true; w.practice = null; w.maxAttackers = 1; w.stats ??= newStats();
-    w.cam.half = d.half; w.cam.boxes = w.stage.boxes; w.cam.ground = w.stage.ground ?? null; w.cam.room = out ? null : { minX: -d.half + 0.35, maxX: d.half - 0.35, minZ: d.zMin + 0.4, maxZ: d.zMax + 1 };
-    this.story.load(d.id); this.stageLight(); audio.play(d.track);
+    this.stageI = stageIndex(id); this.fight = null; this.jokerTold = false; this.crestT = this.crestN = 0; this.seated = false;
+    const d = this.def, out = d.theme === 'akiba'; w.stage = new Stage(d, this.evening); w.scene.add(w.stage.group); w.outdoor(out); this.inside = out && inHall(this.player.x, this.player.z); w.practice = null; w.maxAttackers = 1; w.stats ??= newStats();
+    w.cam.half = d.half; w.cam.boxes = w.stage.boxes; w.cam.ground = w.stage.ground ?? null; w.cam.lift = (x, z) => w.stage.lift(x, z); w.cam.room = out ? null : { minX: -d.half + 0.35, maxX: d.half - 0.35, minZ: d.zMin + 0.4, maxZ: d.zMax + 1 };
+    this.story.load(d.id); this.stageLight(); if (out) w.bake(this.renderer); audio.play(d.track);
   }
-  private stageLight() { const l = LIGHTS[this.def.theme === 'akiba' && this.evening ? 'evening' : this.def.theme]; this.world.setLight(l.sky, l.ground, l.key, l.bg, l.near, l.far); }
+  private stageLight() { this.post.grade = GRADES[this.def.theme === 'akiba' && this.evening ? 'evening' : this.def.theme]; const l = LIGHTS[this.def.theme === 'akiba' && this.evening ? 'evening' : this.def.theme]; this.world.setLight(l.sky, l.ground, l.key, l.bg, l.near, l.far); }
   /** その場所に入ったときの立ち位置 [x, z, カメラの向き]。向き 0 は奥(-z)を見る */
   private spawn(id: Theme): [number, number, number] {
-    if (id === 'akiba') return this.evening ? [-138, -122, -Math.PI / 2] : [0, 6.5, 0];
-    if (id === 'lobby') return this.evening ? [0, -19, Math.PI] : [0, 1.2, 0];
+    if (id === 'akiba') return this.evening ? [HALL.lift.x, HALL.lift.z + 2.4, Math.PI / 2] : [0, 6.5, 0];
     return id === 'office' ? [0, 10.4, 0] : [0, 2.5, 0];
   }
   private enter(at: [number, number, number], hp: number, gauge: number) { this.player.reset(at[0], at[1], hp, gauge); this.player.dir = at[2] + Math.PI; this.world.cam.snap(at[2]); }
@@ -227,12 +234,11 @@ export class Game {
   // --- 今やること ---
   /** 使える出入口。行き先が無いときは null */
   private get door(): { x: number; z: number; r: number } | null {
-    const d = this.def, l = this.life; if (d.theme === 'akiba') return d.doors[this.evening ? 1 : 0]; if (d.theme === 'lobby') return d.doors[this.evening ? 1 : 0]; return d.theme === 'office' && l.phase === 'leave' ? d.doors[0] : null;
+    const d = this.def, l = this.life; if (d.theme === 'akiba') return d.doors[this.evening ? 1 : 0]; return d.theme === 'office' && l.phase === 'leave' ? d.doors[0] : null;
   }
   get goal(): GoalInfo | null {
     const l = this.life, d = this.def, at = (title: string, text: string, id: string): GoalInfo => { const q = this.story.point(id)!; return { title, text, ...q, id }; }, dr = this.door, go = (title: string, text: string): GoalInfo => ({ title, text, x: dr!.x, z: dr!.z, y: 1.8, id: 'door' });
-    if (d.theme === 'akiba') return this.evening ? go('退勤', `${WORLD.station}へ帰る`) : go('出勤', `${WORLD.building}へ向かう`);
-    if (d.theme === 'lobby') return this.evening ? go('退勤', '外へ出る') : go('出勤', 'エレベーターで18階へ');
+    if (d.theme === 'akiba') return this.evening ? go('退勤', `${WORLD.station}へ帰る`) : go('出勤', inHall(this.player.x, this.player.z) ? '3階のエレベーターで18階へ' : `${WORLD.building}へ向かう`);
     if (d.theme !== 'office') return null;
     const t = this.job; if (l.phase === 'leave') return go('退勤', 'エレベーターへ');
     if (t?.kind === 'errand') return at(t.title, `${nameOf(t.to!)}に渡す`, t.to!); if (t?.kind === 'meeting') return at(t.title, '会議室で着席する', 'meet');
@@ -370,9 +376,8 @@ export class Game {
   }
   private onDoor() {
     const l = this.life, t = this.def.theme;
-    if (t === 'akiba') { if (this.evening) this.goHome(); else { l.phase = 'arrive'; this.travel('lobby', '出 社', `${WORLD.building}　${hm(this.clock)}`); } }
-    else if (t === 'lobby') { if (this.evening) this.travel('akiba', '退 社', '今日もお疲れさまでした'); else this.travel('office', '▲ 18F', WORLD.company, () => { l.phase = 'desk'; }); }
-    else if (t === 'office') { if (l.day >= LIFE.days) { this.travel('top', '▲ 最上階', '……ボタンは押していない'); return; } this.say(leaving, null, (a) => { if (a.home) this.goHome(); else this.travel('lobby', '▼ 1F', '退 勤'); }); }
+    if (t === 'akiba') { if (this.evening) this.goHome(); else this.travel('office', '▲ 18F', `${WORLD.company}　${hm(this.clock)}`, () => { l.phase = 'desk'; }); }
+    else if (t === 'office') { if (l.day >= LIFE.days) { this.travel('top', '▲ 最上階', '……ボタンは押していない'); return; } this.say(leaving, null, (a) => { if (a.home) this.goHome(); else this.travel('akiba', '▼ 3F', '退 勤'); }); }
   }
 
   // --- 殴る ---
@@ -383,16 +388,18 @@ export class Game {
     if (w.living.length) return; const q = w.stage.takeWalker(x + Math.sin(dir) * 0.9, z + Math.cos(dir) * 0.9, reach * 0.8); if (!q) return;
     this.addFoe('walker', q.x, q.z, { model: figure({ key: q.look, scale: 1.1 }), name: this.def.id === 'office' ? '社員' : '通行人', flee: Math.random() < 0.4 }); this.player.draw();
   }
-  private addFoe(id: EnemyId, x: number, z: number, c: { model: CharModel; name: string; who?: string; flee?: boolean }) { const w = this.world, m = new Mob(w, id, x, z, w.living.length, c); m.dir = m.dirToPlayer; w.stage.move(m, m.radius); m.sync(0); w.foes.push(m); w.fx.ring(x, z, 1.4, 0xffffff, 0.4); audio.sfx('warn'); }
+  private addFoe(id: EnemyId, x: number, z: number, c: { model: CharModel; name: string; who?: string; flee?: boolean }) { const w = this.world, m = id === 'joker' ? new Joker(w, x, z, c) : new Mob(w, id, x, z, w.living.length, c), rv = RIVALS.find((q) => q.id === c.who); if (rv) { m.maxHp = m.hp = rv.hp ?? m.hp; m.power = rv.power; m.quick = rv.speed; m.poise = rv.poise; } m.dir = m.dirToPlayer; w.stage.move(m, m.radius); m.sync(0); w.foes.push(m); w.fx.ring(x, z, 1.4, 0xffffff, 0.4); audio.sfx('warn'); }
   private enrage(a: Actor) {
-    const d = a.def; a.out = true; this.story.refresh(null); if (this.seated) this.stand();
+    const d = a.def, w0 = this.world; a.out = true; this.story.refresh(null); if (this.seated) this.stand();
     if (d.boss) { this.startBoss(d.boss); return; }
     this.addFoe(d.foe, a.x, a.z, { model: d.model(), name: d.name, who: d.id }); this.player.draw();
+    if (d.id === JOKER.id) { audio.play('bossG'); w0.fx.blaze.boom(a.x, a.z, 2, ELEMENTS.rulers); }
     if (d.id === COLLECTOR) { const w = this.world, n = this.life.repelled, m = w.foes[w.foes.length - 1]; m.maxHp = m.hp = Math.round(m.maxHp * (1 + Math.min(10, n) * DEBT.tougher)); for (let i = 0; i < Math.min(n, DEBT.helpers); i++) this.addFoe('thug', a.x + (i - 1) * 1.6, a.z - 1.6, { model: [LOOKS.oda, LOOKS.student, LOOKS.guard][i](), name: '取り立て屋の子分' }); } this.ui.toast(`${d.name}が怒った！`, 1.6);
   }
   /** 倒した相手に応じた後始末 */
   private beaten(who: string | undefined, foe: EnemyId) {
-    const l = this.life, w = this.world, office = this.def.theme === 'office' || this.def.theme === 'lobby'; if (who) l.absent.push(who); if (foe === 'thug') return;
+    const l = this.life, w = this.world, office = this.def.theme === 'office' || who === 'reception' || who === 'guard'; if (who) l.absent.push(who); if (foe === 'thug') return;
+    if (foe === 'joker') { l.jokers = (l.jokers ?? 0) + 1; l.money += JOKER.prize; this.player.addGauge(100); this.ui.report({ label: `${JOKER.name}に勝った！ 賞金${yen(JOKER.prize)}`, pay: 0, rating: 0 }); audio.play(this.def.track); audio.sfx('clear'); w.fx.slow(0.2, 0.8); this.save(); return; }
     if (foe === 'collector') { l.repelled++; l.dueDay = l.day + DEBT.beatDays; this.ui.report({ label: `取り立てを追い払った！ ${DEBT.beatDays}日は来ない`, pay: 0, rating: 0 }); this.save(); return; }
     if (!office) { l.sum.street++; this.player.addGauge(foe === 'jerk' ? 25 : 8); this.ui.report({ label: foe === 'jerk' ? 'スッキリした！ やる気アップ' : '通行人を殴った', pay: 0, rating: 0 }); this.save(); return; }
     const j = this.job, by = j?.by === who, to = j?.to === who, chief = foe === 'chief' && who !== 'guard';
@@ -418,7 +425,7 @@ export class Game {
     this.world.setLight(l.sky, l.ground, l.key, l.bg, 22, 60); audio.play(b.def.track); this.setMode('play'); this.input.setEnabled(true); this.player.draw(); this.player.buffer.clear(); this.ui.toast(b.def.hint, 2.4);
   }
   private onFoeDown(f: Foe) {
-    this.ui.popup('早退！', f.x, 2.5, f.z, 'leave'); if (f instanceof Mob) { this.beaten(f.civil?.who, f.id); return; } if (!(f instanceof Boss)) return;
+    this.ui.popup('早退！', f.x, 2.5, f.z, 'leave'); if (f instanceof Mob) { if (!this.world.living.length && !this.player.special) { this.world.fx.slow(0.25, 0.4); this.world.fx.punch(0.6); } this.beaten(f.civil?.who, f.id); return; } if (!(f instanceof Boss)) return;
     const w = this.world; w.stats.bossTimes[f.id] = f.fightTime; store.recordBoss(f.id, f.fightTime);
     // 残った部下も一緒に早退する
     for (const o of w.living) if (o !== f) o.takeHit({ dmg: 9999, sx: f.x, sz: f.z, knock: 4, stagger: 1 });
@@ -449,7 +456,7 @@ export class Game {
   private pushStamp() {
     if (this.modeT < 0.5) return;
     this.fin += FINISHER.perTap; audio.sfx('push'); vibrate(10); this.world.fx.addShake(0.12); this.ui.finisher(Math.min(1, this.fin), true);
-    if (this.fin >= 1) { this.ui.finisher(null); const b = this.boss!; audio.sfx('stamp'); this.world.fx.burst(b.x, 2.4, b.z + 1, 6); this.world.fx.ring(b.x, b.z, 8, 0xff3020, 0.6); this.ui.cutin('承認！！', '返却いたします'); b.defeat(); }
+    if (this.fin >= 1) { this.ui.finisher(null); const b = this.boss!; audio.sfx('stamp'); this.world.fx.burst(b.x, 2.4, b.z + 1, 6); this.world.fx.ring(b.x, b.z, 8, 0xff3020, 0.6); this.ui.cutin('承認！！', '返却いたします', ELEMENTS.hammer, this.face(this.life.hero)); b.defeat(); }
   }
 
   private startEnding() {
@@ -483,11 +490,18 @@ export class Game {
     if (document.hidden) return;
     const real = clamp(ms / 1000, 0, 0.1);
     if (!this.paused) { this.watchLoad(ms); this.tick(real); this.ui.update(real); }
-    this.renderer.render(this.world.scene, this.world.cam.cam);
+    this.draw();
   };
+  private draw() {
+    const w = this.world, P = this.post, f = w.fx, s = this.player.special, C = this.cinema;
+    if (C.on) { const g = P.grade; P.grade = CINEMA_GRADE; P.blur = C.flash * 0.6; P.split = 0.12 + C.flash * 0.6; P.flash = C.flash * (store.data.settings.shake ? 0.8 : 0.3); P.center.set(0.5, 0.5); P.dof = 1; P.near = C.focus + 0.25; P.far = C.focus + 2.6; P.render(C.scene, C.cam); P.grade = g; return; }
+    const q = w.cam.focus, talk = this.mode === 'talk' && q; P.dof = talk ? 0.95 : w.tense > 0.1 || s ? 0.75 : 0.5; P.near = talk ? q.dist + 0.9 : w.tense > 0.1 || s ? 11 : 26; P.far = talk ? q.dist + 9 : w.tense > 0.1 || s ? 40 : 130; P.blur = Math.min(1, f.kick * 0.9 + (this.player.state === 'dodge' ? 0.25 : 0)); P.split = Math.min(1, f.kick * 0.45 + (f.slowing ? 0.2 : 0)); P.flash = store.data.settings.shake ? f.flash : f.flash * 0.35;
+    const c = s ? w.cam.project(this.player.x, 1.2 + s.y, this.player.z) : null; P.center.set(c && !c.behind ? clamp(c.x, 0.2, 0.8) : 0.5, c && !c.behind ? clamp(1 - c.y, 0.2, 0.8) : 0.5); P.render(w.scene, w.cam.cam); w.shade();
+  }
 
   private tick(real: number) {
     const w = this.world, p = this.player, live = ['play', 'dead', 'reveal', 'ending', 'lift']; this.modeT += real;
+    if (this.cinema.on) { this.ui.cinema(true); if (this.cinema.update(real, w.cam.cam.aspect)) { w.fx.flash = 0.9; w.fx.slow(0.4, 0.3); } return; }
     let dt = w.fx.tickTime(real); const spent = dt;
     const mv = this.input.move, mw = w.cam.toWorld(mv.x, mv.y); p.stick = this.mode === 'play' ? { ...mw, mag: mv.mag } : { x: 0, y: 0, mag: 0 }; this.talkCd = Math.max(0, this.talkCd - real); this.blockT = Math.max(0, this.blockT - real);
     w.fx.beginFrame(); if (this.mode !== 'dead') audio.duck(false);
@@ -501,9 +515,9 @@ export class Game {
       w.stage.update(w.time, real, this.view); w.fx.update(real);
     }
     w.fx.updateReal(real);
-    for (const o of [p, ...w.foes]) w.fx.shadow(o.x, o.z, o.radius);
+    for (const o of [p, ...w.foes]) if (Math.abs(w.stage.lift(o.x, o.z)) < 0.2) w.fx.shadow(o.x, o.z, o.radius);
     const st = this.story, g = this.mode === 'play' && !this.fighting && !this.tutorial.active ? this.goal : null; st.goalId = g?.id ?? null; st.open = g && (g.id === 'seat' || g.id === 'meet') ? g.id : null;
-    st.update(real, w.time, p, w.cam.cam.position, this.seated); for (const a of st.actors) if (a.shown && Math.hypot(a.x - p.x, a.z - p.z) < 26) w.fx.shadow(a.x, a.z, a.def.boss ? 0.7 : 0.4);
+    w.stage.rise(p.x, p.z); st.update(real, w.time, p, w.cam.cam.position, this.seated); for (const a of st.actors) if (a.shown && Math.hypot(a.x - p.x, a.z - p.z) < 26 && Math.abs(w.stage.lift(a.x, a.z)) < 0.2) w.fx.shadow(a.x, a.z, a.def.boss ? 0.7 : 0.4);
 
     if (this.mode === 'intro' && this.modeT >= INTRO_SEC) this.endIntro();
     if (this.mode === 'reveal' && this.modeT >= 3.6) this.endReveal();
@@ -512,30 +526,39 @@ export class Game {
     if (this.mode === 'dead' && this.modeT > 1.5 && !this.ui.menuOpen) { this.ui.hud(false); this.ui.gameOver(this.actions, `${dateOf(this.life.day).text} ${this.def.name}`); }
     if (this.mode === 'ending') { for (let i = 0; i < 2; i++) w.fx.confetti(0, p.z - 2); this.crowd.forEach((m, i) => { m.pose('leave', w.time * 9 + i, 12); m.group.position.z += real * 1.9; m.update(real); w.fx.shadow(m.group.position.x, m.group.position.z, 0.4); }); if (this.modeT > 6) this.yearEnd(); }
     if (this.inRun && this.mode !== 'dead') w.stats.time += real;
-    if (this.mode === 'play') this.progress(real, g);
+    // 必殺技で最後の相手を倒したときは、演出が終わってから話を進める
+    if (this.mode === 'play' && !p.special) this.progress(real, g);
 
-    w.cam.update(real, p, this.mode === 'play' ? w.living : [], w.fx.shake, this.mode === 'play' && mv.mag > 0 ? mv.x * mv.mag : 0);
+    w.cam.update(real, p, this.mode === 'play' ? w.living : [], w.fx.shake, this.mode === 'play' && mv.mag > 0 ? mv.x * mv.mag : 0, w.fx.kick); w.mood(real); this.menace(); if (w.realm) for (const a of st.actors) a.model.group.visible = false; this.ui.cinema(!!p.special);
     if (this.mode === 'play') {
-      const special = p.gauge >= PLAYER.gaugeMax && w.living.length > 0 && !w.practice, tt = this.talkTarget, c = tt ? null : p.context(), l = this.life;
-      this.ui.bars(p.hp / p.maxHp, p.gauge / PLAYER.gaugeMax, this.clock, this.def.floor, l.phase === 'commute' || l.phase === 'arrive' || (l.phase === 'desk' && l.slot === 0) ? LIFE.workMin : 0); this.ui.status(l);
+      const d0 = this.def.theme === 'akiba', special = p.gauge >= PLAYER.gaugeMax && w.living.length > 0 && !w.practice, tt = this.talkTarget, c = tt ? null : p.context(), l = this.life;
+      this.ui.bars(p.hp / p.maxHp, p.gauge / PLAYER.gaugeMax, this.clock, (d0 && floorName(p.x, p.z)) || this.def.floor, l.phase === 'commute' || l.phase === 'arrive' || (l.phase === 'desk' && l.slot === 0) ? LIFE.workMin : 0); this.ui.status(l);
       const top = this.boss?.alive ? this.boss : w.living.find((f) => f instanceof Mob && f.civil?.who); this.ui.boss(top ? top.name : null, top ? top.hp / top.maxHp : 0);
-      this.ui.pads(p.style.skill.name, p.skillWait, p.style.mag ? p.ammo : null, p.state === 'reload', this.input.stick); this.ui.action(special, tt ? { icon: tt.kind === 'npc' ? 'talk' : 'look', label: tt.kind === 'npc' ? '話す' : tt.s.def.label } : c && { icon: c.kind === 'grab' ? 'grab' : c.kind === 'pickup' ? 'pickup' : 'look', label: c.kind === 'grab' ? 'つかむ' : c.kind === 'pickup' ? '拾う' : '調べる' });
+      this.ui.pads(p.styleId, p.weapon?.id ?? '', p.style.skill.name, p.skillWait, p.style.mag ? p.ammo : null, p.state === 'reload', this.input.stick); this.ui.action(special, tt ? { icon: tt.kind === 'npc' ? 'talk' : 'look', label: tt.kind === 'npc' ? '話す' : tt.s.def.label } : c && { icon: c.kind === 'grab' ? 'grab' : c.kind === 'pickup' ? 'pickup' : 'look', label: c.kind === 'grab' ? 'つかむ' : c.kind === 'pickup' ? '拾う' : '調べる' });
       this.ui.quest(g ? { title: g.title, goal: g.text, main: true } : null);
       const v = g && this.wayPoint(g); this.ui.way(v && !(tt && g.id !== 'door') ? { ...w.cam.project(v.x, v.y, v.z), dist: v.dist } : null);
       const near = tt?.kind === 'npc' ? tt.a : null, np = near && w.cam.project(near.x, near.model.height * (near.pose === 'sitWork' ? 0.8 : 1) + 0.12, near.z); this.ui.tag(near && np && !np.behind ? { name: near.def.name, ...np } : null);
       this.ui.arrow(w.threats.filter((t) => t.owner).map((t) => w.cam.project(t.owner!.x, 1, t.owner!.z)).filter((q) => q.behind || q.x < 0 || q.x > 1 || q.y < 0.05 || q.y > 0.95).slice(0, 5));
     }
-    this.ui.screenFx(w.fx.slowing || p.state === 'charge' || this.mode === 'finisher' ? 0.5 : this.mode === 'intro' ? 0.25 : 0, w.fx.impact > 0);
+    this.ui.screenFx((w.fx.slowing && !p.special) || p.state === 'charge' || this.mode === 'finisher' ? 0.5 : this.mode === 'intro' ? 0.25 : 0, w.fx.impact > 0);
   }
+  /** 強敵は赤い気配を、主人公は武器の色の光を背負う */
+  private menace() {
+    const w = this.world, p = this.player, c = w.cam.cam.position; p.model.rim(p.element.b, w.tense * 0.5 + (p.special ? 0.6 : 0)); if (this.mode !== 'play') return;
+    for (const f of w.living) { const big = f.isBoss || (f instanceof Mob && !!f.civil?.who); if (!big) continue; const h = f.model.height, d = Math.hypot(f.x - c.x, f.z - c.z) || 1; f.model.rim(MENACE.a, 0.75); w.fx.blaze.halo(f.x + ((f.x - c.x) / d) * 0.6, h * 0.66, f.z + ((f.z - c.z) / d) * 0.6, h * 0.78, MENACE); break; }
+  }
+  /** ビルの中にいる */ private inside = false;
   private get view() { const c = this.world.cam.cam.position, e = this.world.cam.cam.matrixWorld.elements, k = Math.hypot(e[8], e[10]) || 1, p = this.player; return { fx: -e[8] / k, fz: -e[10] / k, x: c.x, z: c.z, px: p.x, pz: p.z, calm: this.fighting || !!this.demo, lock: this.fight !== null, wide: this.world.cam.wide }; }
-  private step(dt: number) { this.world.update(dt); this.world.stage.update(this.world.time, dt, this.view); if (this.mode === 'ending') this.player.cheer(); }
+  private step(dt: number) {
+    const p = this.player, c = this.def.theme === 'akiba' && this.mode === 'play' && p.state === 'free' ? carry(p.x, p.z) : null; if (c) { p.x += c.x * dt; p.z += c.z * dt; } // エスカレーター
+    this.world.update(dt); this.world.stage.rise(p.x, p.z); this.world.stage.update(this.world.time, dt, this.view); if (this.mode === 'ending') this.player.cheer(); }
 
   /** 街では、見通せる一番先の曲がり角を指す。距離は道のり */
   wayPoint(g: GoalInfo): { x: number; y: number; z: number; dist: number } {
-    const p = this.player, gr = this.world.stage.ground, direct = { x: g.x, y: g.y, z: g.z, dist: Math.hypot(g.x - p.x, g.z - p.z) }; if (!gr || g.id !== 'door') return direct;
-    const R = this.evening ? [...ROUTE].reverse() : ROUTE, clear = ([x, z]: [number, number]) => { const d = Math.hypot(x - p.x, z - p.z), n = Math.ceil(d); for (let i = 1; i < n; i++) if (gr.dist(p.x + ((x - p.x) * i) / n, p.z + ((z - p.z) * i) / n) < 0.7) return false; return d < 60; };
+    const p = this.player, gr = this.world.stage.ground, direct = { x: g.x, y: g.y + this.world.stage.lift(g.x, g.z), z: g.z, dist: Math.hypot(g.x - p.x, g.z - p.z) }; if (!gr || g.id !== 'door') return direct;
+    const R = this.evening ? [...ROUTE.out].reverse() : ROUTE.in, st = this.world.stage, up = (y: number, x: number, z: number) => y + st.lift(x, z), clear = ([x, z]: [number, number]) => { const d = Math.hypot(x - p.x, z - p.z), n = Math.ceil(d); for (let i = 1; i < n; i++) if (gr.clear(p.x + ((x - p.x) * i) / n, p.z + ((z - p.z) * i) / n) < 0.6) return false; return d < 60; };
     if ((this.wayT -= 1) <= 0) { this.wayT = 12; let k = -1; for (let i = R.length - 1; i >= 0; i--) if (clear(R[i])) { k = i; break; } if (k < 0) { let bd = Infinity; R.forEach(([x, z], i) => { const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; k = i; } }); } this.wayAt = k; }
-    const k = Math.min(this.wayAt, R.length - 1), [x, z] = R[k]; let dist = Math.hypot(x - p.x, z - p.z); for (let i = k; i < R.length - 1; i++) dist += Math.hypot(R[i + 1][0] - R[i][0], R[i + 1][1] - R[i][1]); return { x, y: 1.8, z, dist };
+    const k = Math.min(this.wayAt, R.length - 1), [x, z] = R[k]; let dist = Math.hypot(x - p.x, z - p.z); for (let i = k; i < R.length - 1; i++) dist += Math.hypot(R[i + 1][0] - R[i][0], R[i + 1][1] - R[i][1]); return { x, y: up(1.8, x, z), z, dist };
   }
 
   private progress(real: number, g: GoalInfo | null) {
@@ -543,7 +566,8 @@ export class Game {
     if (!this.tutorial.active) { const l = this.life, cap = l.phase === 'leave' ? 23 * 60 : l.phase === 'desk' && l.slot > 0 ? LIFE.slots[l.slot] - 5 : l.phase === 'job' ? LIFE.endMin - 10 : LIFE.slots[0] - 5; if (this.clock < cap) this.clock += real * LIFE.minPerSec; }
     w.stage.showExit(g?.id === 'door' ? g : null); p.guide = g && d.theme === 'akiba' ? this.wayPoint(g) : null;
     // 遠くへ離れた喧嘩相手は追ってこない
-    if (d.theme === 'akiba') for (const f of w.foes) if (f.alive && f.distToPlayer > 24) f.gone = true;
+    if (d.theme === 'akiba') for (const f of w.foes) if (f.alive && f.distToPlayer > 24) { f.gone = true; if (f instanceof Joker) audio.play(d.track); }
+    if (d.theme === 'akiba' && !this.jokerTold && jokerOut(this.life.seed, this.life.day, this.evening) && !this.life.absent.includes(JOKER.id)) { this.jokerTold = true; this.ui.toast('帰り道に、ただならぬ気配がする……', 2.6); }
     if (this.fighting) return; p.stow(); if (this.mode === 'play') this.checkDun(); if (this.mode !== 'play') return;
     if (d.theme === 'top') { // 最上階の扉：近づくと印が順に灯って開く
       if (w.stage.doorState === 'closed' && p.z < -4) {
@@ -554,8 +578,9 @@ export class Game {
     }
     const dr = this.door; if (dr && this.modeT > 0.8 && p.state === 'free' && Math.hypot(p.x - dr.x, p.z - dr.z) < dr.r) { this.onDoor(); return; }
     // 歩ける範囲の端と、会社や駅に用がないとき
-    const b = w.stage.bounds, edge = p.x < b.minX + 1 || p.x > b.maxX - 1 || p.z < b.minZ + 1 || (d.theme === 'akiba' && p.z > b.maxZ - 1.4 && !this.evening);
+    const b = w.stage.bounds, inn = d.theme === 'akiba' && inHall(p.x, p.z), edge = (d.theme === 'akiba' ? p.x < -163.5 && !inn : p.x < b.minX + 1) || p.x > b.maxX - 1 || p.z < b.minZ + 1 || (d.theme === 'akiba' && p.z > b.maxZ - 1.4 && !this.evening);
     if (d.theme === 'akiba' && edge && this.blockT <= 0) { this.blockT = 5; this.ui.toast(this.evening ? '家は反対方向だ' : p.z > 8 ? 'このまま電車に乗ったら無断欠勤だ' : '会社は反対方向だ', 2); }
+    if (inn && !this.inside) this.ui.toast(`1階 イベントフロア`, 2); this.inside = inn;
     if (d.theme === 'office' && !dr && p.z > this.def.zMax - 2 && Math.abs(p.x) < 1.4 && this.blockT <= 0) { this.blockT = 5; this.ui.toast('まだ帰れない。定時は18時だ', 2); }
   }
 }

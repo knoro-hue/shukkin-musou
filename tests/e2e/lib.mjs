@@ -44,6 +44,6 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
   return { browser, ctx, page, cdp, touch, errors, button, pad, pads, stick, w: W, h: H };
 }
 export const freshSave = (run = null, tutorialDone = true) => ({ version: 1, run, settings: { volume: 0, shake: true, vibrate: true, leftHand: false }, tutorialDone, roster: {} });
-export const life = (o = {}) => ({ day: 3, seed: 5, phase: 'commute', pay: 250000, money: 50000, rating: 50, slot: 0, job: null, absent: [], log: [], start: { pay: 250000, rating: 50, money: 50000 }, sum: { jobs: 0, great: 0, fail: 0, refuse: 0, punch: 0, mate: 0, street: 0, late: 0, overtime: 0, earned: 0 }, ...o });
-/** 場所(0:街 1:ロビー 2:18階 3:最上階)と [x, z, カメラの向き] から始まる保存 */
+export const life = (o = {}) => ({ hero: 'taira', day: 3, seed: 5, phase: 'commute', pay: 250000, money: 50000, rating: 50, slot: 0, job: null, absent: [], log: [], start: { pay: 250000, rating: 50, money: 50000 }, sum: { jobs: 0, great: 0, fail: 0, refuse: 0, punch: 0, mate: 0, street: 0, late: 0, overtime: 0, earned: 0 }, ...o });
+/** 場所(0:街とビルの1〜3階 1:旧版のロビー 2:18階 3:最上階)と [x, z, カメラの向き] から始まる保存 */
 export const runAt = (stage, pos, l = {}, o = {}) => ({ life: life(l), stage, evening: false, hp: 100, gauge: 0, clock: 515, stats: { kills: 0, maxCombo: 0, damageCost: 0, deaths: 0, time: 0, bossTimes: {} }, pos, ...o });

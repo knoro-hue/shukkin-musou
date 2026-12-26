@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS_MOVES } from '../../src/config/bosses';
 import { ENEMIES } from '../../src/config/enemies';
+import { carry, floorAt, HALL, HALL_IN, HALL_OUT } from '../../src/config/hall';
 import { MEET, MY_SEAT, ROUTE, STAGES } from '../../src/config/stages';
 import { BENCHES, crowdSeats, HEADCOUNT, STROLL } from '../../src/config/office';
 import { NPCS } from '../../src/story/script';
@@ -20,8 +21,15 @@ describe('公平さの決まり', () => {
 
 describe('場所', () => {
   it('戦闘範囲・出入口・席・道順はステージの中に収まる', () => {
-    for (const st of STAGES) { const x0 = st.minX ?? -st.half, inside = (x: number, z: number) => x > x0 && x < st.half && z > st.zMin && z < st.zMax; for (const d of st.doors) expect(inside(d.x, d.z), st.id).toBe(true); if (st.arena) { expect(st.arena[0]).toBeGreaterThanOrEqual(st.zMin); expect(st.arena[1]).toBeLessThanOrEqual(st.zMax); expect(st.arena[1] - st.arena[0]).toBeGreaterThan(14); } if (st.id === 'office') for (const p of [MY_SEAT, MEET.me, MEET.chair]) expect(inside(p.x, p.z)).toBe(true); if (st.id === 'akiba') for (const [x, z] of ROUTE) expect(inside(x, z)).toBe(true); }
+    for (const st of STAGES) { const x0 = st.minX ?? -st.half, inside = (x: number, z: number) => x > x0 && x < st.half && z > st.zMin && z < st.zMax; for (const d of st.doors) expect(inside(d.x, d.z), st.id).toBe(true); if (st.arena) { expect(st.arena[0]).toBeGreaterThanOrEqual(st.zMin); expect(st.arena[1]).toBeLessThanOrEqual(st.zMax); expect(st.arena[1] - st.arena[0]).toBeGreaterThan(14); } if (st.id === 'office') for (const p of [MY_SEAT, MEET.me, MEET.chair]) expect(inside(p.x, p.z)).toBe(true); if (st.id === 'akiba') for (const [x, z] of [...ROUTE.in, ...ROUTE.out]) expect(inside(x, z)).toBe(true); }
   });
+});
+
+describe('ビルの1〜3階', () => {
+  const walk = (L: [number, number][], f: (x: number, z: number) => void) => { for (let i = 1; i < L.length; i++) { const [a, b] = L[i - 1], [c, d] = L[i], n = Math.ceil(Math.hypot(c - a, d - b) / 0.1); for (let k = 0; k <= n; k++) f(a + ((c - a) * k) / n, b + ((d - b) * k) / n); } };
+  const room = (x: number, z: number) => HALL.rooms.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1), bar = (x: number, z: number) => [...HALL.rails, ...HALL.stands].some(([x0, x1, z0, z1]) => x > x0 - 0.35 && x < x1 + 0.35 && z > z0 - 0.35 && z < z1 + 0.35);
+  it('道順は部屋の中だけを通り、仕切りに当たらず、床に段差がない', () => { for (const L of [HALL_IN, HALL_OUT]) { let y = NaN; walk(L, (x, z) => { expect(room(x, z), `${x},${z}`).toBe(true); expect(bar(x, z), `${x},${z}`).toBe(false); const h = floorAt(x, z); if (!Number.isNaN(y)) expect(Math.abs(h - y), `${x},${z}`).toBeLessThan(0.12); y = h; }); } });
+  it('上りは上り、下りは下りの列に乗り、1階から3階まで届く', () => { let up = 0, down = 0; for (const [L, sign] of [[HALL_IN, 1], [[...HALL_OUT].reverse(), -1]] as [[number, number][], number][]) { let px = L[0][0], pz = L[0][1]; walk(L, (x, z) => { const c = carry(x, z); if (c && Math.hypot(x - px, z - pz) > 0.01) { expect(c.x * (x - px) + c.z * (z - pz), `${x},${z}`).toBeGreaterThan(0); if (sign > 0) up++; else down++; } px = x; pz = z; }); } expect(up).toBeGreaterThan(100); expect(down).toBeGreaterThan(100); expect(floorAt(...HALL_IN[0])).toBe(0); expect(floorAt(HALL.lift.x, HALL.lift.z)).toBe(10); });
 });
 
 describe('18階', () => {

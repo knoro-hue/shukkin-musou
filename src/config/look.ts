@@ -1,0 +1,31 @@
+import type { StyleId } from './moves';
+
+/** 画面全体の色調。場所ごとに変える */
+export interface Grade { /** にじむ光の強さ */ bloom: number; /** 明るさ */ expo: number; contrast: number; sat: number; /** 暗部と明部に足す色 */ low: [number, number, number]; high: [number, number, number]; vignette: number }
+export const GRADES: Record<string, Grade> = {
+  akiba: { bloom: 0.5, expo: 0.92, contrast: 1.2, sat: 1.0, low: [-0.004, -0.002, 0.035], high: [1.03, 0.99, 0.965], vignette: 0.36 },
+  evening: { bloom: 0.5, expo: 0.88, contrast: 1.2, sat: 0.98, low: [-0.012, 0.0, 0.05], high: [1.02, 1.0, 0.96], vignette: 0.42 },
+  office: { bloom: 0.42, expo: 0.94, contrast: 1.16, sat: 1.08, low: [-0.008, 0.0, 0.03], high: [1.02, 1.0, 0.97], vignette: 0.36 },
+  home: { bloom: 0.45, expo: 0.95, contrast: 1.1, sat: 1.04, low: [0.0, 0.0, 0.015], high: [1.03, 1.0, 0.95], vignette: 0.3 },
+  top: { bloom: 0.9, expo: 1, contrast: 1.16, sat: 1.1, low: [0.01, -0.005, 0.03], high: [1.06, 0.98, 0.94], vignette: 0.5 },
+};
+
+/** 強敵の気配 */
+export const MENACE = { kind: 'fire', a: 0xff1420, b: 0xff8a6a } as const;
+/** 必殺技の前の映像 */
+export const CINEMA_GRADE: Grade = { bloom: 0.85, expo: 1, contrast: 1.14, sat: 1.08, low: [0, 0, 0.03], high: [1, 1, 1.02], vignette: 0.5 };
+
+/** 技の属性。色と、当たったときに散るもの */
+export type ElementKind = 'fire' | 'water' | 'bolt' | 'wind' | 'earth' | 'plasma' | 'light';
+export interface Element { kind: ElementKind; /** 主の色と、芯の色 */ a: number; b: number }
+export const ELEMENTS: Record<StyleId, Element> = {
+  fists: { kind: 'fire', a: 0xff5a14, b: 0xffd060 },
+  umbrella: { kind: 'water', a: 0x1e8cff, b: 0xa8f0ff },
+  rulers: { kind: 'bolt', a: 0x8a4cff, b: 0xe8d8ff },
+  harisen: { kind: 'wind', a: 0x24d890, b: 0xe0ffd0 },
+  hammer: { kind: 'earth', a: 0xffa010, b: 0xfff0a0 },
+  stapler: { kind: 'plasma', a: 0x10d0e8, b: 0xd8ffff },
+  cards: { kind: 'light', a: 0xff4c9c, b: 0xffe8c0 },
+  bulky: { kind: 'fire', a: 0xff7a20, b: 0xffe090 },
+  bat: { kind: 'plasma', a: 0x70e020, b: 0xf0ffb0 },
+};

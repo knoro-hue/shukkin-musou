@@ -1,4 +1,6 @@
-export type EnemyId = 'tout' | 'phone' | 'ghost' | 'ghostPaper' | 'walker' | 'jerk' | 'mate' | 'chief' | 'collector' | 'thug';
+import { JOKER } from './rivals';
+
+export type EnemyId = 'tout' | 'phone' | 'ghost' | 'ghostPaper' | 'walker' | 'jerk' | 'mate' | 'chief' | 'collector' | 'thug' | 'joker';
 export type AttackShape = 'cone' | 'line' | 'circle';
 
 export interface EnemyAttack {
@@ -89,6 +91,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     ],
     lines: ['利息は待ってくれねえぞ！', '期限は昨日だ！', 'きっちり払ってもらう！'], leave: '……今日のところは帰る',
   },
+  joker: { name: JOKER.name, hp: JOKER.hp, speed: 4.4, radius: JOKER.radius, gauge: 100, keep: 3, attacks: [], lines: JOKER.lines, leave: JOKER.leave },
   thug: {
     name: '取り立て屋の子分', hp: 60, speed: 3.2, radius: 0.42, gauge: 9, keep: 2.7,
     attacks: [{ name: '平手', anim: 'swing', shape: 'cone', windup: 0.85, recover: 0.9, dmg: 8, range: 2.1, width: 0.9, useDist: 2.0 }],

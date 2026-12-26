@@ -1,4 +1,5 @@
 import { MEET, MY_SEAT } from '../config/stages';
+import { JOKER } from '../config/rivals';
 import { WORLD } from '../config/world';
 import type { Job } from '../life/jobs';
 import { dateOf, dunning, roll, yen } from '../life/life';
@@ -34,6 +35,8 @@ const jerkNpc = (id: string, name: string, x: number, z: number, dir: number, mo
 });
 
 export const COLLECTOR = 'collector';
+/** ジョーカーがいる夜か。金曜は必ず */
+export const jokerOut = (seed: number, day: number, evening: boolean) => evening && (dateOf(day).week === '金' || roll(seed, day, 77) < JOKER.chance);
 export const NPCS: NpcDef[] = [
   // --- 借金があると待ち伏せている ---
   {
@@ -44,6 +47,14 @@ export const NPCS: NpcDef[] = [
       const all = l.money >= l.debt, a = yield ask(`借金は${yen(l.debt)}。どうする？`, [all ? '全額返す' : `手持ちの${yen(l.money)}を渡す`, '待ってもらう（1割増し）', '殴って追い払う'], n);
       if (a === 2) { c.after.hit = true; return; } c.after.debt = a === 0 ? 'pay' : 'wait';
       yield say(n, a === 0 ? (all ? '確かに。……あんた、律儀だな。' : '今日はこれで我慢してやる。続きはまた来る。') : '待ってやる。会社には、もう電話しておいた。');
+    },
+  },
+  // --- 帰り道の隠し強敵 ---
+  {
+    id: JOKER.id, stage: 'akiba', name: JOKER.name, x: -131.5, z: -113.5, dir: -P * 0.7, pose: 'fold', model: LOOKS.joker, foe: 'joker', when: (l, e) => jokerOut(l.seed, l.day, e),
+    *talk(c) {
+      const n = JOKER.name, w = c.life.jokers ?? 0; yield say(n, w ? `また会ったね。${w}敗では、まだ足りないらしい。` : 'こんばんは。社内の誰よりも強い人間が、なぜ外にいると思う？');
+      if ((yield ask(`勝てば賞金${yen(JOKER.prize)}。勝負するかい？`, ['勝負する', '今日はやめておく'], n)) === 0) c.after.hit = true; else yield say(n, '賢明だ。金曜の夜は、いつもここにいるよ。');
     },
   },
   // --- 通勤路 ---
@@ -64,21 +75,21 @@ export const NPCS: NpcDef[] = [
   jerkNpc('bump', 'ぶつかってくる男', -44, -82.6, P / 2, LOOKS.uncle, 'チッ。どこ見て歩いてんだ。（わざとぶつかってきた）', [['無視する', '腰抜けめ。'], ['今、わざとですよね', '……さあ？ 道が狭いんでね。']], 'ぶつかり返す'),
   jerkNpc('loud', '大声で電話する男', -88, -84.4, -P * 0.3, LOOKS.oda, 'だから！ その件は！ 極秘だって！ 言ってるだろう！！', [['静かに通り過ぎる', '極秘だからな！！ 誰にも言うなよ！！'], ['全部聞こえてます', '聞くな！！ 極秘だ！！']], '電話ごと黙らせる', 'call'),
   jerkNpc('cutin', '割り込みの若者', -133.4, -98.6, P * 0.1, LOOKS.student, '信号待ちの列？ 知らない。先、行くね。', [['譲る', 'どーも。ちょろいね。'], ['並んでください', '並ぶとか、昭和？']], '列の最後尾まで飛ばす'),
-  // --- 1階 ---
-  { id: 'reception', stage: 'lobby', name: '受付 水沢', x: -3.6, z: -10.6, dir: 0, model: LOOKS.reception, foe: 'mate', *talk(c) { yield say('受付 水沢', c.evening ? 'お疲れさまでした。……お怪我はありませんか？' : [`おはようございます。${WORLD.company}は18階です。`, 'エレベーターは奥です。上司の方々は、もう上に。', '今日も18階から怒鳴り声が聞こえました。いつもどおりです。'][today(c, 3, 2)]); } },
-  { id: 'guard', stage: 'lobby', name: '警備 岩本', x: 3.4, z: -19.4, dir: 0, model: LOOKS.guard, foe: 'chief', *talk(c) { yield say('警備 岩本', c.evening ? '定時退社、確認。よい夜を。' : '社員証、よし。……拳の傷も、よし。通れ。'); } },
+  // --- ビルの1階と3階 ---
+  { id: 'reception', stage: 'akiba', name: '受付 水沢', x: -152, z: -113.4, dir: P, model: LOOKS.reception, foe: 'mate', *talk(c) { yield say('受付 水沢', c.evening ? 'お疲れさまでした。……お怪我はありませんか？' : [`おはようございます。${WORLD.company}は18階です。`, 'エスカレーターで3階へ上がって、エレベーターにお乗り換えください。', '今日も18階から怒鳴り声が聞こえました。いつもどおりです。'][today(c, 3, 2)]); } },
+  { id: 'guard', stage: 'akiba', name: '警備 岩本', x: -167.6, z: -116.4, dir: -P / 2, model: LOOKS.guard, foe: 'chief', *talk(c) { yield say('警備 岩本', c.evening ? '定時退社、確認。よい夜を。' : '社員証、よし。……拳の傷も、よし。通れ。'); } },
   // --- 18階 ---
-  { id: 'sakura', stage: 'office', name: '佐倉', x: -5.25, z: -10, dir: -P / 2, pose: 'sitWork', model: LOOKS.sakura, foe: 'mate', talk: chat('佐倉', 3, ['おはようございます。Mさんの会議は、結論を先に言うと早く終わりますよ。', '断るなら、早いほうが傷は浅いです。経験上。', '昨日の議事録、まだ昨日が終わっていません。', '席、代わりましょうか？ ……冗談です。']) },
-  { id: 'kuroki', stage: 'office', name: '黒木', x: -5.25, z: -13.5, dir: -P / 2, pose: 'sitWork', model: LOOKS.kuroki, foe: 'mate', talk: chat('黒木', 4, ['……サーバーは生きている。私は、どうだろう。', '……Cさんは、数字の根拠だけは聞いてくれる。', '……Gさんの声で、監視装置が鳴った。', '……殴ると、評価が下がる。たまに、上がる。']) },
-  { id: 'noguchi', stage: 'office', name: '野口係長', x: -5.25, z: -17, dir: -P / 2, pose: 'sitWork', model: LOOKS.noguchi, foe: 'chief', talk: chat('野口係長', 5, ['私は何も見ていない。君も見ていない。いいね？', '仕事？ 席にいれば、向こうからやって来るよ。', '係長とは、謝る係の長のことだ。']) },
+  { id: 'sakura', stage: 'office', name: '佐倉', x: -5.25, z: -10, dir: -P / 2, pose: 'sitWork', model: LOOKS.sakura, foe: 'mate', talk: chat('佐倉', 3, ['おはようございます。長田さんの会議は、結論を先に言うと早く終わりますよ。', '断るなら、早いほうが傷は浅いです。経験上。', '昨日の議事録、まだ昨日が終わっていません。', '席、代わりましょうか？ ……冗談です。']) },
+  { id: 'kuroki', stage: 'office', name: '黒木', x: -5.25, z: -13.5, dir: -P / 2, pose: 'sitWork', model: LOOKS.kuroki, foe: 'mate', talk: chat('黒木', 4, ['……サーバーは生きている。私は、どうだろう。', '……尾崎さんは、数字の根拠だけは聞いてくれる。', '……西村さんの声で、監視装置が鳴った。', '……殴ると、評価が下がる。たまに、上がる。']) },
+  { id: 'noguchi', stage: 'office', name: '飯干係長', x: -5.25, z: -17, dir: -P / 2, pose: 'sitWork', model: LOOKS.noguchi, foe: 'chief', talk: chat('飯干係長', 5, ['私は何も見ていない。君も見ていない。いいね？', '仕事？ 席にいれば、向こうからやって来るよ。', '係長とは、謝る係の長のことだ。']) },
   { id: 'tamura', stage: 'office', name: '営業 田村', x: 5.25, z: -6.5, dir: P / 2, pose: 'sitWork', model: LOOKS.tamura, foe: 'mate', talk: chat('営業 田村', 6, ['領収書って、なくすために存在するんですかね。', '集中ゲージは、やる気があると緑が広がるんですよ。', '通勤中に暴れてきた日は、仕事がはかどるらしいです。']) },
   { id: 'ichinose', stage: 'office', name: '新人 一ノ瀬', x: 5.25, z: -10, dir: P / 2, pose: 'sitWork', model: LOOKS.ichinose, foe: 'mate', talk: chat('新人 一ノ瀬', 7, ['先輩、定時って都市伝説ですか？', '先輩みたいに断れる大人になりたいです。', '昨日、寝言で「承知しました」と言ってたそうです。']) },
-  { id: 'kawabe', stage: 'office', name: '川辺課長', x: 5.25, z: -13.5, dir: P / 2, pose: 'sitWork', model: LOOKS.kawabe, foe: 'chief', talk: chat('川辺課長', 8, ['胃薬を切らしてね。君、持ってない？', '頼み事は、まとめて席に持っていくよ。', '評価？ 気分だよ。いや、総合的な判断だよ。']) },
-  { id: 'morishita', stage: 'office', name: '森下主任', x: 5.25, z: -17, dir: P / 2, pose: 'sitWork', model: LOOKS.morishita, foe: 'chief', talk: chat('森下主任', 9, ['締切は昨日よ。何の、とは言ってないけど。', '相手の性格に合わせた一言が、お使いのコツよ。', '給料は毎日その日の分が出るわ。勉強に使うか、武器に使うかよ。']) },
-  { id: 'president', stage: 'office', name: '社長 獅子堂', x: 14.5, z: -36.75, dir: 0, pose: 'sit', model: LOOKS.president, foe: 'chief', talk: chat('社長 獅子堂', 13, ['うむ。……で、君は誰だったかな。', '最上階？ あそこは、私もまだ入れてもらえない。', '「早く帰れ」と額に入れたら、誰も帰らなくなってね。', 'うちは150人いるそうだ。私が顔を知っているのは3人だ。']) },
-  { id: 'M', stage: 'office', name: '幹部 M', x: -4.4, z: -23.2, dir: 0, pose: 'fold', boss: 'M', model: () => bossModel('M'), foe: 'chief', talk: chat('幹部 M', 10, ['今、立ち話をしたね。これは会議だ。議事録を頼む。', '会議室は空いているかね。いや、常に私が使っている。']) },
-  { id: 'C', stage: 'office', name: '幹部 C', x: 0, z: -23.2, dir: 0, boss: 'C', model: () => bossModel('C'), foe: 'chief', talk: chat('幹部 C', 11, ['その靴、床を減らしています。静かに歩きなさい。', '私に話しかけると、時給から引きます。']) },
-  { id: 'G', stage: 'office', name: '幹部 G', x: 4.4, z: -23.2, dir: 0, pose: 'bossStand', boss: 'G', model: () => bossModel('G'), foe: 'chief', talk: chat('幹部 G', 12, ['声が小さァい！！ もう一度！！', '熱があるだと？ それは情熱だァ！！']) },
+  { id: 'kawabe', stage: 'office', name: '木村課長', x: 5.25, z: -13.5, dir: P / 2, pose: 'sitWork', model: LOOKS.kawabe, foe: 'chief', talk: chat('木村課長', 8, ['胃薬を切らしてね。君、持ってない？', '頼み事は、まとめて席に持っていくよ。', '評価？ 気分だよ。いや、総合的な判断だよ。']) },
+  { id: 'morishita', stage: 'office', name: '松浦主任', x: 5.25, z: -17, dir: P / 2, pose: 'sitWork', model: LOOKS.morishita, foe: 'chief', talk: chat('松浦主任', 9, ['締切は昨日よ。何の、とは言ってないけど。', '相手の性格に合わせた一言が、お使いのコツよ。', '給料は毎日その日の分が出るわ。勉強に使うか、武器に使うかよ。']) },
+  { id: 'president', stage: 'office', name: '社長 永井', x: 14.5, z: -36.75, dir: 0, pose: 'sit', model: LOOKS.president, foe: 'chief', talk: chat('社長 永井', 13, ['うむ。……で、君は誰だったかな。', '最上階？ あそこは、私もまだ入れてもらえない。', '「早く帰れ」と額に入れたら、誰も帰らなくなってね。', 'うちは150人いるそうだ。私が顔を知っているのは3人だ。']) },
+  { id: 'M', stage: 'office', name: '幹部 長田', x: -4.4, z: -23.2, dir: 0, pose: 'fold', boss: 'M', model: () => bossModel('M'), foe: 'chief', talk: chat('幹部 長田', 10, ['今、立ち話をしたね。これは会議だ。議事録を頼む。', '会議室は空いているかね。いや、常に私が使っている。']) },
+  { id: 'C', stage: 'office', name: '幹部 尾崎', x: 0, z: -23.2, dir: 0, boss: 'C', model: () => bossModel('C'), foe: 'chief', talk: chat('幹部 尾崎', 11, ['その靴、床を減らしています。静かに歩きなさい。', '私に話しかけると、時給から引きます。']) },
+  { id: 'G', stage: 'office', name: '幹部 西村', x: 4.4, z: -23.2, dir: 0, pose: 'bossStand', boss: 'G', model: () => bossModel('G'), foe: 'chief', talk: chat('幹部 西村', 12, ['声が小さァい！！ もう一度！！', '熱があるだと？ それは情熱だァ！！']) },
 ];
 export const nameOf = (id: string) => NPCS.find((n) => n.id === id)!.name;
 

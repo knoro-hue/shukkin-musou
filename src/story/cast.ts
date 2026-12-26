@@ -1,4 +1,5 @@
 
+import * as THREE from 'three';
 import { figure, type FigureOpt } from '../render/figure';
 import type { Props } from '../render/figure';
 
@@ -23,6 +24,13 @@ export const LOOKS = {
   sakura: make('sakura', { scale: 1.05, glasses: true, extra: lanyard }),
   noguchi: make('noguchi', { extra: lanyard }),
   president: make('kawabe', { variant: 'president', scale: 1.18, glasses: true, mustache: 0xe8e4e0, extra: (b) => { b.box('torso', 0.07, 0.07, 0.012, 0xe8c040, { line: 0.3, p: [0.09, 0.32, 0.155] }); } }),
+  // 燕尾の上着と、鈴の付いた三つ角の帽子
+  joker: make('kuroki', { variant: 'joker', scale: 1.2, extra: (b) => {
+    const h = b.rig.origin('head'), y = b.mark.top[1] - h[1] - 0.035, z = 0.012;
+    for (const [q, r, c] of [[0, 0, 0x7a28c8], [-1, 0.95, 0xc81e3a], [1, -0.95, 0x18181f]] as const) b.add('head', new THREE.ConeGeometry(0.085, 0.27, 14), c, { p: [q * 0.1, y + (q ? 0.07 : 0.13), z], r: [q ? 0 : -0.25, 0, r] }).add('head', new THREE.SphereGeometry(0.024, 10, 8), 0xf0c84a, { p: [q * 0.215, y + (q ? 0.145 : 0.27), z - (q ? 0 : 0.035)] });
+    b.add('head', new THREE.CylinderGeometry(b.mark.wide + 0.02, b.mark.wide + 0.012, 0.035, 26), 0xf0c84a, { p: [0, y + 0.005, z] });
+    b.box('torso', 0.34, 0.62, 0.02, 0x3a1060, { p: [0, -0.02, -0.17], r: [0.12, 0, 0] }).box('torso', 0.05, 0.05, 0.02, 0xc81e3a, { p: [0, 0.36, 0.155], r: [0, 0, 0.78] });
+  } }),
   tamura: make('tamura', { extra: lanyard }),
   ichinose: make('ichinose', { scale: 1.1, extra: lanyard }),
 };

@@ -60,7 +60,7 @@ export abstract class Foe {
     if (this.stateT <= 0 && this.state !== 'leave') { this.state = 'active'; }
   }
   sync(dt: number) {
-    const g = this.model.group; g.position.set(this.x, this.y, this.z); g.rotation.y = this.dir;
+    const g = this.model.group; g.position.set(this.x, this.y + this.w.stage.lift(this.x, this.z), this.z); g.rotation.y = this.dir;
     this.model.update(dt);
   }
   protected hurtSound() { audio.sfx('hit'); }

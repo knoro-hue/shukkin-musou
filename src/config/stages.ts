@@ -1,6 +1,7 @@
+import { HALL, HALL_IN, HALL_OUT } from './hall';
 import type { WeaponId } from './weapons';
 
-export type Theme = 'akiba' | 'lobby' | 'office' | 'top' | 'home';
+export type Theme = 'akiba' | 'office' | 'top' | 'home';
 export type PropKind = 'desk' | 'shelf' | 'monitor' | 'plant' | 'copier' | 'counter' | 'cone' | 'crate' | 'chair' | 'table';
 
 export interface PosterDef { x: number; z: number; text: string }
@@ -28,25 +29,23 @@ const seat = (s: 1 | -1, z: number): StageDef['props'] => [{ kind: 'desk', x: 6.
 export const MY_SEAT = { x: -5.25, z: -6.5, dir: -P / 2 };
 /** 会議室の席 */
 export const MEET = { me: { x: 0, z: -30.2 }, chair: { x: 0, z: -35.4 }, mates: [[-2.1, -32.8], [2.1, -32.8]] as [number, number][] };
-/** 駅から会社までの道順。帰りは逆にたどる */
-export const ROUTE: [number, number][] = [[0, 11], [-1, 0], [-5, -30], [-9, -60], [-14, -82], [-40, -83.6], [-72, -83.4], [-103, -84], [-103.6, -103], [-132.5, -103], [-135, -112], [-138, -122], [-141.4, -122]];
+const STREET: [number, number][] = [[0, 11], [-1, 0], [-5, -30], [-9, -60], [-14, -82], [-40, -83.6], [-72, -83.4], [-103, -84], [-103.6, -103], [-132.5, -103], [-135, -112], [-138, -122], [-142, -122]];
+/** 駅から3階のエレベーターまでの道順。帰りは逆にたどり、エスカレーターは下りの列を通る */
+export const ROUTE = { in: [...STREET, ...HALL_IN], out: [...STREET, ...HALL_OUT] };
 
+const AKIBA: StageDef = {
+  id: 'akiba', theme: 'akiba', name: '秋葉原', floor: '通勤路', minX: -192.5, half: 34, zMin: -196, zMax: 14.4,
+  doors: [{ x: HALL.lift.x, z: HALL.lift.z, r: 1.5 }, { x: 0, z: 12.6, r: 2.4 }],
+  props: [{ kind: 'crate', x: -16.2, z: -26 }, { kind: 'crate', x: 11.5, z: -41 }, { kind: 'cone', x: 21, z: -52 }, { kind: 'cone', x: 21.6, z: -54 },
+    { kind: 'counter', x: -152, z: -114.6, rot: P }, ...([[-147.4, -128], [-147.4, -116], [-189, -140], [-189, -131], [-177, -140], [-191, -109.8], [-191, -117.8], [-166.2, -109.8]] as const).map(([x, z]) => ({ kind: 'plant' as const, x, z }))],
+  weapons: [{ id: 'cone', x: 17, z: -36 }, { id: 'cone', x: -101.6, z: -70 }],
+  vending: [{ x: -191.4, z: -113.8 }, { x: -20.4, z: -14 }, { x: -20.4, z: -44 }],
+  posters: [], track: 'akiba',
+};
+
+/** 保存データは番号で場所を覚える。1 は以前のロビーで、いまは街とひと続き */
 export const STAGES: StageDef[] = [
-  {
-    id: 'akiba', theme: 'akiba', name: '秋葉原', floor: '通勤路', minX: -165, half: 34, zMin: -196, zMax: 14.4,
-    doors: [{ x: -141.6, z: -122, r: 2.6 }, { x: 0, z: 12.6, r: 2.4 }],
-    props: [{ kind: 'crate', x: -16.2, z: -26 }, { kind: 'crate', x: 11.5, z: -41 }, { kind: 'cone', x: 21, z: -52 }, { kind: 'cone', x: 21.6, z: -54 }],
-    weapons: [{ id: 'cone', x: 17, z: -36 }, { id: 'cone', x: -101.6, z: -70 }],
-    vending: [{ x: -20.4, z: -14 }, { x: -20.4, z: -44 }],
-    posters: [], track: 'akiba',
-  },
-  {
-    id: 'lobby', theme: 'lobby', name: '1階 ロビー', floor: '1F', half: 6, zMin: -25, zMax: 5,
-    doors: [{ x: 0, z: -22.6, r: 1.6 }, { x: 0, z: 3.8, r: 1.3 }],
-    props: [{ kind: 'counter', x: -3.6, z: -9.5, rot: 0 }, { kind: 'plant', x: 5.2, z: -3 }, { kind: 'plant', x: -5.2, z: -3 }, { kind: 'plant', x: 5.2, z: -18 }, { kind: 'plant', x: -5.2, z: -18 }, { kind: 'shelf', x: 5.4, z: -13, rot: -P / 2 }],
-    weapons: [{ id: 'chair', x: 3.9, z: -8 }], vending: [{ x: 5.5, z: -6 }],
-    posters: [{ x: -1, z: -5.5, text: '挨拶は\n元気よく' }, { x: 1, z: -10, text: '会議の前に\n会議を' }], track: 'office',
-  },
+  AKIBA, AKIBA,
   {
     id: 'office', theme: 'office', name: '18階 オフィス', floor: '18F', half: 20, zMin: -39, zMax: 13.5,
     doors: [{ x: 0, z: 12.4, r: 1.3 }], arena: [-20.2, -3.6], arenaX: [-6.4, 6.4],
