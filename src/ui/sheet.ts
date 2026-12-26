@@ -33,7 +33,7 @@ interface Sheet {
 
 /** 上に重ねる1枚の画面：左に内容、右にボタン */
 export abstract class SheetUi extends Hud {
-  private sheet: Sheet | null = null;
+  protected sheet: Sheet | null = null;
 
   get menuOpen() {
     return this.sheet !== null;

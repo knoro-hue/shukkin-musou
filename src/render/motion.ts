@@ -188,9 +188,27 @@ const MAP: Record<string, (t: number) => Play> = {
  * 技のひと振り。名前は「swing:」＋ swings.ts の指定で、t は当たる瞬間を 0 とした素材の秒。
  * 引きつけから振り抜きまで、元の速さの流れを変えずに読む
  */
+/** 引きつけでためて、当たる瞬間へ一気に加速する。振り抜きは速く出て、最後に決めの形で残る */
+const snap = (t: number, pre: number) =>
+  t < 0 ? (t < -pre ? t : -pre * (-t / pre) ** 0.98) : t < 0.5 ? 0.5 * (1 - (1 - t / 0.5) ** 1.06) : t;
+/** 胴のひねりを元の動きより大きくして、絵の決めポーズに近づける */
+const COIL = ['hips', 'spine', 'torso'].map(id),
+  coil = (out: Sample) => {
+    for (const i of COIL) {
+      const q = out.q[i];
+      if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+      const n = Math.hypot(q.x, q.y, q.z),
+        half = Math.atan2(n, q.w) * 1.1;
+      if (n > 1e-5 && half < 1.4) {
+        const k = S(half) / n;
+        q.set(q.x * k, q.y * k, q.z * k, Math.cos(half));
+      }
+    }
+  };
 const swing = (ref: SwingRef): ((t: number) => Play) => {
   const { s, flip, arms } = bladeOf(ref);
-  return (t) => {
+  return (raw) => {
+    const t = s.shot ? raw : snap(raw, s.pre);
     // 撃った瞬間に跳ね上がり、すぐ戻る
     const gun = (arms ?? s).clip === 'gunShot',
       r = gun && t >= 0 ? 1.2 * Math.exp(-t * 9) : 0;
@@ -213,7 +231,8 @@ const find = (name: string) => {
   return f;
 };
 /** ひと振りの間に進む割合。at から当たる瞬間までの、元の動きの進み方をそのまま使う */
-export function stride(ref: SwingRef, t: number, pre: number): number {
+export function stride(ref: SwingRef, raw: number, pre: number): number {
+  const t = snap(raw, bladeOf(ref).s.pre);
   const c = CLIPS[bladeOf(ref).s.clip],
     hit = bladeOf(ref).s.hit,
     z = (q: number) => read1(c, hit + q),
@@ -313,6 +332,7 @@ export function motion(name: string, t: number, out: Sample): NonNullable<Play['
     out.root[0] = 0;
     out.root[2] = -0.04;
   }
+  if (name.startsWith('swing:')) coil(out);
   if (p.flip) mirror(out);
   if (p.twin) mirror(out, ARM_L);
   if (p.over) read(p.over.clip, p.over.t, !!p.over.loop, out, p.over.bones);

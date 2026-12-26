@@ -4,7 +4,7 @@ import { overlay, painted } from '../render/paint';
 import { photoTexture } from '../render/photo';
 import { splitByArea } from '../render/materials';
 import { makeCanvas } from '../render/textures';
-import { facade } from './facade';
+import { facade, HOLES } from './facade';
 import { finTower, louver, mirrorGlass } from './landmarks';
 import type { Rect } from '../config/hall';
 import type { Point } from './collision';
@@ -181,6 +181,25 @@ function wallTextures(): THREE.DataArrayTexture {
         q.fillRect(0, (i * S) / 4, S, 5);
         q.fillStyle = 'rgba(255,250,235,.5)';
         q.fillRect(0, (i * S) / 4 + 5, S, 4);
+        // 縦長の窓と、通気口を互い違いに
+        for (let k = 0; k < 4; k++) {
+          const x = (k * S) / 4 + 34,
+            y = (i * S) / 4 + 30;
+          if ((k + i) % 2) {
+            q.fillStyle = k % 3 ? '#5f7c98' : '#3e566e';
+            q.fillRect(x, y, 60, 74);
+            q.fillStyle = 'rgba(255,255,255,.2)';
+            q.fillRect(x, y, 60, 26);
+            q.fillStyle = '#e6e2da';
+            q.fillRect(x - 5, y + 76, 70, 7);
+            HOLES.push([x, y, 28, 74], [x + 32, y, 28, 74]);
+          } else {
+            q.fillStyle = '#7c7884';
+            q.fillRect(x + 6, y + 14, 48, 40);
+            q.fillStyle = '#4c4a58';
+            for (let n = 0; n < 5; n++) q.fillRect(x + 8, y + 17 + n * 8, 44, 4);
+          }
+        }
       }
     },
     (q) => {
@@ -190,10 +209,15 @@ function wallTextures(): THREE.DataArrayTexture {
   ];
   draw.forEach((f, i) => {
     g.save();
+    HOLES.length = 0;
     f(g);
     overlay(g, S, S, 'wall', 0.55);
     g.restore();
     const d = g.getImageData(0, 0, S, S).data;
+    // 窓の所は不透明度を 0 にして、奥まった面の印にする
+    for (const [x, y, w, h] of HOLES)
+      for (let v = Math.max(0, Math.round(y)); v < Math.min(S, y + h); v++)
+        for (let u = Math.max(0, Math.round(x)); u < Math.min(S, x + w); u++) d[(v * S + u) * 4 + 3] = 0;
     for (let y = 0; y < S; y++) out.set(d.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), (i * S + y) * S * 4);
   });
   const t = new THREE.DataArrayTexture(out, S, S, N);
@@ -263,7 +287,18 @@ export function cityMeshes(cut: Lift): { group: THREE.Group; dispose(): void } {
       'precision highp sampler2DArray; uniform sampler2DArray uWall; varying vec3 vWall;\n' +
       s.fragmentShader.replace(
         '#include <map_fragment>',
-        'diffuseColor *= texture(uWall, vec3(vWall.xy, floor(vWall.z + .5)));',
+        `{ float layer = floor(vWall.z + .5); vec2 gx = dFdx(vWall.xy), gy = dFdy(vWall.xy), w0 = vWall.xy; vec4 c = textureGrad(uWall, vec3(w0, layer), gx, gy);
+        // 窓を壁から 0.34m 奥まらせる。視線を奥へ進め、途中で壁に当たれば窓の側面、奥まで届けばガラス
+        vec3 wn = normalize(vWn), ray = normalize(vWp - cameraPosition); if (dot(wn, ray) > 0.) wn = -wn; float away = length(vWp - cameraPosition), into = -dot(ray, wn);
+        if (abs(wn.y) < .5 && away < 70.) { vec3 tn = normalize(cross(vec3(0., 1., 0.), wn)); float sg = dot(dFdx(vWp), tn) * gx.x + dot(dFdy(vWp), tn) * gy.x < 0. ? -1. : 1., k = smoothstep(70., 45., away);
+          vec2 step1 = vec2(dot(ray, tn) * sg, ray.y) / max(into, .22) * .34 / 16. * k / 5.;
+          if (c.a < .5) { float side = 0.; vec2 w1 = w0; for (int i = 0; i < 5; i++) { w1 += step1; if (textureGrad(uWall, vec3(w1, layer), gx, gy).a > .5) { side = 1.; break; } }
+            vec4 e = textureGrad(uWall, vec3(w1, layer), gx, gy);
+            if (side > .5) { c.rgb = e.rgb * mix(.5, .8, step(abs(step1.x), abs(step1.y)) * step(0., -step1.y)); }
+            else { c.rgb = e.rgb; vec3 sd = vec3(.32, .88, .27); float facing = dot(sd, wn); vec2 up = vec2(dot(sd, tn) * sg, sd.y) / max(facing, .3) * .34 / 16. * k * .55; if (facing < .02 || textureGrad(uWall, vec3(w1 + up, layer), gx, gy).a > .5) c.rgb *= vec3(.5, .54, .7); } }
+          else { // 壁の、窓のふちに入る明るい角と、庇の下の影
+            float below = textureGrad(uWall, vec3(w0 + vec2(0., .0045), layer), gx, gy).a, above = textureGrad(uWall, vec3(w0 - vec2(0., .0045), layer), gx, gy).a; c.rgb *= 1. + k * ((1. - below) * .22 - (1. - above) * .2); } }
+        diffuseColor.rgb *= c.rgb; }`,
       );
   };
   painted(mat, 0.7, { glass: true });

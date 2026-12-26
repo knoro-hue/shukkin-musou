@@ -5,7 +5,8 @@ import { lastHit, type Beat, type SpecialDef } from '../config/specials';
 import { clamp, dirTo, lerp, rand } from '../core/math';
 import type { World } from '../combat/world';
 import type { Foe } from '../battle/foe';
-import { outlineMaterial, toonMaterial } from '../render/materials';
+import { outlineMaterial, metalMaterial } from '../render/materials';
+import { caster } from '../render/shade';
 import { boulderBag, crystalBag, weaponGeometry } from '../render/arsenal';
 import type { Player } from './player';
 
@@ -302,7 +303,11 @@ export class Special {
               ? weaponGeometry(this.p.weapon.id, this.p.arm.kind, this.p.arm.tier)
               : weaponGeometry('harisen'),
       g = new THREE.Group();
-    g.add(new THREE.Mesh(geo, toonMaterial()), new THREE.Mesh(geo, outlineMaterial(0.02)));
+    g.add(
+      new THREE.Mesh(geo, metalMaterial()),
+      new THREE.Mesh(geo, outlineMaterial(0.012)),
+      caster(new THREE.Mesh(geo)),
+    );
     g.scale.setScalar(b.size);
     g.traverse((o) => {
       o.frustumCulled = false;

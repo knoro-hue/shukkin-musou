@@ -10,6 +10,8 @@ const ok = (name, v, info = '') => {
 const open = async (run, o = {}) => {
   const d = await phone(s.url, { save: freshSave(run, o.tut ?? true), ...o });
   if (run) {
+    // 描画チップの無い検査機では、起動に10秒以上かかることがある
+    await d.page.waitForSelector('[data-a=cont]', { timeout: 40000 });
     await sleep(350);
     await d.button('[data-a=cont]');
     await d.page.waitForFunction(() => __game.mode !== 'title');
@@ -2190,6 +2192,163 @@ groups['物語'] = async (n) => {
   );
   ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
   await d.browser.close();
+};
+groups['選択画面と画質'] = async (n) => {
+  const d = await open(null, { w: 844, h: 390, ratio: 1, tut: false });
+  await d.page.waitForSelector('[data-a=new]', { timeout: 40000 });
+  await d.button('[data-a=new]');
+  await sleep(600);
+  // どの武器でも、連続技の見本が最初から最後まで流れるか。右手の先が動いた範囲と、出た振りの数を見る
+  const moved = await d.page.evaluate(() => {
+    const g = __game,
+      hold = g.frame,
+      out = {};
+    g.frame = () => {};
+    const p = g.player;
+    let refs = new Set();
+    const pose = p.model.pose.bind(p.model);
+    p.model.pose = (k, ...a) => (refs.add(k), pose(k, ...a));
+    refs = new Set();
+    g.demo.t = 0;
+    let lo = Infinity,
+      hi = -Infinity;
+    for (let i = 0; i < 60 * 7; i++) {
+      g.playDemo(1 / 60);
+      const q = p.model.bone.handR.matrixWorld;
+      p.model.group.updateMatrixWorld(true);
+      lo = Math.min(lo, q.elements[12]);
+      hi = Math.max(hi, q.elements[12]);
+    }
+    out.span = +(hi - lo).toFixed(2);
+    out.swings = [...refs].filter((k) => k.startsWith('swing:')).length;
+    delete p.model.pose;
+    g.frame = hold;
+    return out;
+  });
+  ok(`${n} 見本の連続技が最後まで流れる`, moved.span > 0.4 && moved.swings >= 4, JSON.stringify(moved));
+  await d.browser.close();
+  const e = await open(runAt(0, [-6, -40, 0]), { w: 844, h: 390, ratio: 1 });
+  await e.page.waitForFunction(() => __game.mode === 'play');
+  await e.page.evaluate(() => __game.pause());
+  // 画面の外の行は、送ってから押す
+  const press = async (sel) => {
+    await e.page.waitForSelector(sel, { timeout: 30000 });
+    await e.page.evaluate((q) => document.querySelector(q).scrollIntoView({ block: 'center' }), sel);
+    await sleep(320);
+    await e.button(sel);
+    await sleep(120);
+  };
+  await press('[data-a=set]');
+  await press('[data-a=fxaa]');
+  const off = await e.page.evaluate(() => __game.post.smooth);
+  await press('[data-a=fxaa]');
+  const on = await e.page.evaluate(() => __game.post.smooth);
+  ok(`${n} FXAAを切り替えられる`, off === false && on === true);
+  for (const i of [0, 1, 2]) await press(`[data-a=g${i}]`);
+  const gloss = await e.page.evaluate(() => JSON.parse(localStorage.getItem('shukkin-musou-save')).settings.gloss);
+  ok(`${n} 肌・髪・服のツヤを変えて保存できる`, gloss.join() === '3,3,3', gloss.join());
+  // 揺れもの：止まっていれば静まり、走って急に止まると毛先が前へ流れ、やがて戻る
+  const sway = await e.page.evaluate(() => {
+    const g = __game,
+      hold = g.frame,
+      m = g.player.model;
+    g.frame = () => {};
+    const tip = () => {
+      const u = m.springs.s.hair.value.slice(4).map((v) => Math.hypot(v.x, v.y, v.z));
+      return Math.max(...u);
+    };
+    const go = (sec, v) => {
+      let top = 0;
+      for (let i = 0; i < sec * 60; i++) {
+        m.group.position.z -= v / 60;
+        m.pose(v ? 'run' : 'idle', i / 60);
+        m.update(1 / 60);
+        m.group.updateMatrixWorld(true);
+        top = Math.max(top, tip());
+      }
+      return top;
+    };
+    const z = m.group.position.z;
+    go(3, 0);
+    const calm = tip(),
+      run = go(1.2, 6);
+    go(0.05, 0);
+    const stop = go(0.4, 0);
+    go(3, 0);
+    const rest = tip();
+    m.group.position.z = z;
+    g.frame = hold;
+    return [calm, run, stop, rest].map((v) => +v.toFixed(3));
+  });
+  ok(
+    `${n} 髪が動きに遅れて揺れ、止まると戻る`,
+    sway[0] < 0.05 && sway[1] > 0.06 && sway[1] < 0.3 && sway[2] > 0.03 && sway[3] < 0.05,
+    sway.join(),
+  );
+  for (const q of ['smooth', 'high', 'auto']) {
+    await press('[data-a=quality]');
+    await press('[data-a=again]');
+    await sleep(500);
+    const r = await e.page.evaluate(() => {
+      __game.draw();
+      const gl = __game.renderer.getContext(),
+        px = new Uint8Array(4 * 64),
+        seen = new Set();
+      for (let i = 1; i < 8; i++) {
+        gl.readPixels(
+          (gl.drawingBufferWidth * i) >> 3,
+          gl.drawingBufferHeight >> 1,
+          8,
+          8,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          px,
+        );
+        seen.add(px.slice(0, 3).join());
+      }
+      return { colors: seen.size, paused: __game.paused, err: gl.getError() };
+    });
+    ok(`${n} 画質を変えて読み込み直しても描ける ${q}`, r.colors > 2 && r.paused && !r.err, JSON.stringify(r));
+  }
+  // 画面の細かい端末では、戦いだけ画面そのままの細かさ・細かい人物・4096画素の影にし、重ければ元の段へ戻す
+  const fine = await e.page.evaluate(() => {
+    const g = __game,
+      D = g.display,
+      hold = g.frame,
+      m = g.player.model,
+      faces = () => m.group.children[0].geometry.index.count;
+    g.frame = () => {};
+    Object.defineProperty(window, 'devicePixelRatio', { value: 3, configurable: true });
+    D.fixedRatio = null;
+    D.enter('akiba');
+    const out = { walk: D.ratio, few: faces() };
+    D.enter('fight');
+    m.mirror(true);
+    g.draw();
+    Object.assign(out, { fight: D.ratio, shade: D.shade.size, many: faces(), err: g.renderer.getContext().getError() });
+    D.watch(40, 'fight');
+    for (let i = 0; i < 400 && D.ratio > 2; i++) D.watch(D.probing ? 8 : 40, 'fight');
+    m.update(0.016);
+    Object.assign(out, { heavy: D.ratio, back: faces() });
+    m.mirror(false);
+    D.fixedRatio = 1;
+    D.resize();
+    g.frame = hold;
+    return out;
+  });
+  ok(
+    `${n} 戦いの最高段と、重いときの戻り`,
+    fine.walk === 2 &&
+      fine.fight === 3 &&
+      fine.shade === 4096 &&
+      fine.many === fine.few * 4 &&
+      fine.heavy === 2 &&
+      fine.back === fine.few &&
+      !fine.err,
+    JSON.stringify(fine),
+  );
+  ok(`${n} エラーなし`, !d.errors.length && !e.errors.length, [...d.errors, ...e.errors].join());
+  await e.browser.close();
 };
 const only = process.argv.slice(2),
   q = Object.entries(groups).filter(([k]) => !only.length || only.some((o) => k.includes(o)));

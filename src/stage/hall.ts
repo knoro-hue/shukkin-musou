@@ -49,7 +49,7 @@ class Slab {
 
 /** ビルの1〜3階。out は街の側の部品（影を落とす外壁）で、館内の物は別に描く */
 export function buildHall(group: THREE.Group, boxes: Box[], out: GeoBag) {
-  const bag = new GeoBag(),
+  const bag = new GeoBag(false, false),
     sign = new Atlas(2048, 1536),
     pn = new Panels(),
     glass = new Panels();
@@ -290,7 +290,7 @@ export function buildHall(group: THREE.Group, boxes: Box[], out: GeoBag) {
   // 動く段
   const STEP = 0.435,
     N = Math.round(run / STEP),
-    sg = new GeoBag()
+    sg = new GeoBag(false, false)
       .box(1, 1, 1, 0x5a626c)
       .box(1.002, 0.12, 0.1, 0xf0c020, { p: [0, 0.46, 0.46] })
       .box(1.002, 0.12, 0.1, 0xf0c020, { p: [0, 0.46, -0.46] })

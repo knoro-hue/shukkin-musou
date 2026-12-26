@@ -64,12 +64,17 @@ export const CAMERA = {
 
 export const QUALITY = {
   minPixelRatio: 0.75,
+  /** 戦いの最高段の、描画倍率の上限 */ fineRatio: 3,
   /** 平均フレーム時間がこれを超えたら軽くする（ms） */
   downMs: 19,
   /** 平均を取るコマ数 */
   frames: 45,
   step: 0.8,
+  /** 落ち着いた区切りがこの数だけ続いたら、1段戻してみる */ calm: 20,
 };
+
+/** 肌・髪・服のツヤの段（なし・控えめ・標準・強め）の強さ */
+export const GLOSS_STEPS = [0, 0.5, 1, 1.7];
 
 export const FEEL = {
   hitStopLight: 0.03,

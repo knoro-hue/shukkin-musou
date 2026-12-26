@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { WeaponId } from '../config/weapons';
 import { lerp } from '../core/math';
 import { wardGeometry, weaponGeometry } from './arsenal';
-import { outlineMaterial, toonMaterial } from './materials';
+import { metalMaterial, outlineMaterial } from './materials';
+import { caster } from './shade';
 import type { CharModel } from './rig';
 
 /** 左右の手や足に着ける武器の、着ける骨 [根元側, 先側] */
@@ -22,7 +23,7 @@ export class Held {
   ) {
     const hang = (to: THREE.Object3D, g: THREE.BufferGeometry) => {
       const m = new THREE.Group();
-      m.add(new THREE.Mesh(g, toonMaterial()), new THREE.Mesh(g, outlineMaterial(0.01)));
+      m.add(new THREE.Mesh(g, metalMaterial()), new THREE.Mesh(g, outlineMaterial(0.007)), caster(new THREE.Mesh(g)));
       to.add(m);
       this.parts.push(m);
       return m;
@@ -45,7 +46,7 @@ export class Held {
     if (id === 'umbrella') {
       const w = wardGeometry(kind);
       this.ward = new THREE.Group();
-      this.ward.add(new THREE.Mesh(w, toonMaterial(THREE.DoubleSide)), new THREE.Mesh(w, outlineMaterial(0.01)));
+      this.ward.add(new THREE.Mesh(w, metalMaterial(THREE.DoubleSide)), new THREE.Mesh(w, outlineMaterial(0.01)));
       this.ward.visible = false;
       main.add(this.ward);
     }
@@ -81,7 +82,7 @@ export class Held {
         const m = c as THREE.Mesh;
         if (!m.isMesh) return;
         m.geometry.dispose();
-        (m.material as THREE.Material).dispose();
+        if (m.layers.isEnabled(0)) (m.material as THREE.Material).dispose();
       });
     }
     this.parts.length = 0;

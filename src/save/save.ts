@@ -28,6 +28,8 @@ export interface Settings {
   vibrate: boolean;
   leftHand: boolean;
   quality: Quality;
+  /** 輪郭のギザギザをならす */ fxaa: boolean;
+  /** 肌・髪・服のツヤ。0 なし、1 控えめ、2 標準、3 強め */ gloss: [number, number, number];
 }
 interface SaveData {
   version: 1;
@@ -43,7 +45,7 @@ export const newStats = (): RunStats => ({ kills: 0, maxCombo: 0, damageCost: 0,
 const defaults = (): SaveData => ({
   version: 1,
   run: null,
-  settings: { volume: 0.7, shake: true, vibrate: true, leftHand: false, quality: 'auto' },
+  settings: { volume: 0.7, shake: true, vibrate: true, leftHand: false, quality: 'auto', fxaa: true, gloss: [2, 2, 2] },
   tutorialDone: false,
   roster: {},
 });

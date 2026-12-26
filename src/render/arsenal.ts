@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { KINDS } from '../config/arms';
 import type { ShotDef } from '../config/moves';
 import type { GearId, WeaponId } from '../config/weapons';
@@ -6,21 +7,67 @@ import { GeoBag, type PartOpt } from './geo';
 
 /** 武器・弾・必殺で落とす物の形。刃先は +y、握りは原点 */
 const PI = Math.PI,
-  cyl = (a: number, b: number, h: number, n = 12) => new THREE.CylinderGeometry(a, b, h, n),
-  gem = (r: number, x = 1, y = 1, z = 1) => new THREE.OctahedronGeometry(r, 0).scale(x, y, z);
+  cyl = (a: number, b: number, h: number) => new THREE.CylinderGeometry(a, b, h, 24),
+  /** 両端のとがった、丸い玉 */
+  gem = (r: number, x = 1, y = 1, z = 1) =>
+    new THREE.LatheGeometry(
+      Array.from({ length: 9 }, (_, i) => {
+        const t = PI * (1 - i / 8);
+        return new THREE.Vector2(Math.max(0, r * Math.sin(t) ** 1.3), r * Math.cos(t));
+      }),
+      18,
+    ).scale(x, y, z);
 
 /** 種類の色に置き換えながら組み立てる */
 class Tinted extends GeoBag {
   constructor(private tint: Record<number, number>) {
-    super();
+    super(true);
   }
   add(g: THREE.BufferGeometry, color: number, o?: PartOpt, parent?: THREE.Matrix4, bone?: number) {
     return super.add(g, this.tint[color] ?? color, o, parent, bone);
   }
 }
+/** 輪郭の点を曲線でつなぐ。鋭い角（切っ先や刃元）は残し、ゆるい折れだけを丸める */
+function curve(pts: [number, number][]): THREE.Vector2[] {
+  const P = pts.map(([x, y]) => new THREE.Vector2(x, y)).filter((p, i, a) => i === 0 || p.distanceTo(a[i - 1]) > 1e-4);
+  if (P.length > 2 && P[0].distanceTo(P[P.length - 1]) < 1e-4) P.pop();
+  const n = P.length,
+    at = (i: number) => P[(i + n) % n],
+    slope = P.map((p, i) => {
+      const a = p.clone().sub(at(i - 1)),
+        b = at(i + 1)
+          .clone()
+          .sub(p),
+        sharp = a.clone().normalize().dot(b.clone().normalize()) < 0.55;
+      return sharp ? null : a.normalize().add(b.normalize()).normalize();
+    }),
+    out: THREE.Vector2[] = [];
+  P.forEach((p, i) => {
+    const q = at(i + 1),
+      len = p.distanceTo(q),
+      d = q.clone().sub(p).normalize(),
+      m0 = (slope[i] ?? d).clone().multiplyScalar(len),
+      m1 = (slope[(i + 1) % n] ?? d).clone().multiplyScalar(len),
+      N = slope[i] || slope[(i + 1) % n] ? 7 : 1;
+    for (let j = 0; j < N; j++) {
+      const t = j / N,
+        t2 = t * t,
+        t3 = t2 * t;
+      out.push(
+        p
+          .clone()
+          .multiplyScalar(2 * t3 - 3 * t2 + 1)
+          .addScaledVector(m0, t3 - 2 * t2 + t)
+          .addScaledVector(q, 3 * t2 - 2 * t3)
+          .addScaledVector(m1, t3 - t2),
+      );
+    }
+  });
+  return out;
+}
 /** 平たい刃。輪郭の点 [x, y] を順に与える。ふちは薄い */
 function blade(pts: [number, number][], d: number): THREE.BufferGeometry {
-  const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))),
+  const s = new THREE.Shape(curve(pts)),
     g = new THREE.ExtrudeGeometry(s, {
       depth: d * 0.3,
       bevelEnabled: true,
@@ -29,7 +76,8 @@ function blade(pts: [number, number][], d: number): THREE.BufferGeometry {
       bevelSegments: 1,
       curveSegments: 6,
     });
-  return g.translate(0, 0, -d * 0.15);
+  // 曲がった縁はなめらかに、刃の稜線はくっきり見せる
+  return toCreasedNormals(g, 0.45).translate(0, 0, -d * 0.15);
 }
 /** 左右対称の刃。右半分だけを根元から先へ書く */
 const even = (pts: [number, number][], d: number) =>
@@ -53,11 +101,11 @@ const worn: Record<'fists' | 'legs', (g: GeoBag, tier: number, tip: boolean) => 
       for (let i = 0; i < 3; i++) g.add(gem(0.022, 1, 1.9, 1), 0xffd060, { p: [(i - 1) * 0.034, -0.135, 0.008] });
       return;
     }
-    g.add(cyl(0.056, 0.048, 0.17, 12), 0x8a3420, { p: [0, -0.17, 0] })
-      .add(cyl(0.062, 0.06, 0.028, 12), 0xd8dee8, { p: [0, -0.095, 0] })
-      .add(cyl(0.055, 0.053, 0.022, 12), 0xd8dee8, { p: [0, -0.245, 0] })
+    g.add(cyl(0.056, 0.048, 0.17), 0x8a3420, { p: [0, -0.17, 0] })
+      .add(cyl(0.062, 0.06, 0.028), 0xd8dee8, { p: [0, -0.095, 0] })
+      .add(cyl(0.055, 0.053, 0.022), 0xd8dee8, { p: [0, -0.245, 0] })
       .add(gem(0.026, 1, 1.4, 0.8), 0xffd060, { p: [0, -0.17, 0.058] });
-    for (let i = 0; i < tier; i++) g.add(cyl(0.061, 0.06, 0.01, 12), 0xf0c040, { p: [0, -0.135 - i * 0.03, 0] });
+    for (let i = 0; i < tier; i++) g.add(cyl(0.061, 0.06, 0.01), 0xf0c040, { p: [0, -0.135 - i * 0.03, 0] });
   },
   /** 脚甲：すね当てと、靴の甲 */
   legs: (g, tier, tip) => {
@@ -67,9 +115,9 @@ const worn: Record<'fists' | 'legs', (g: GeoBag, tier: number, tip: boolean) => 
         .add(gem(0.03, 1, 0.8, 1.8), 0xffe08a, { p: [0, -0.02, 0.17], r: [0.3, 0, 0] });
       return;
     }
-    g.add(cyl(0.076, 0.062, 0.25, 12), 0x3c7a68, { p: [0, -0.2, 0.005] })
-      .add(cyl(0.083, 0.08, 0.03, 12), 0x9adcc0, { p: [0, -0.08, 0.005] })
-      .add(cyl(0.068, 0.068, 0.026, 12), 0x9adcc0, { p: [0, -0.325, 0.005] })
+    g.add(cyl(0.076, 0.062, 0.25), 0x3c7a68, { p: [0, -0.2, 0.005] })
+      .add(cyl(0.083, 0.08, 0.03), 0x9adcc0, { p: [0, -0.08, 0.005] })
+      .add(cyl(0.068, 0.068, 0.026), 0x9adcc0, { p: [0, -0.325, 0.005] })
       .add(gem(0.05, 0.75, 2, 0.6), 0x9adcc0, { p: [0, -0.19, 0.07] });
     // かかとの羽
     for (const s of [1, -1])
@@ -85,15 +133,15 @@ const worn: Record<'fists' | 'legs', (g: GeoBag, tier: number, tip: boolean) => 
         0xffe08a,
         { p: [0.055 * s, -0.27, -0.05], r: [-0.65, 0, -0.35 * s] },
       );
-    for (let i = 0; i < tier; i++) g.add(cyl(0.08, 0.078, 0.01, 12), 0xf0c040, { p: [0, -0.115 - i * 0.03, 0.005] });
+    for (let i = 0; i < tier; i++) g.add(cyl(0.08, 0.078, 0.01), 0xf0c040, { p: [0, -0.115 - i * 0.03, 0.005] });
   },
 };
 const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
   /** 槍 */
   umbrella: (g) => {
-    g.add(cyl(0.017, 0.017, 1.5, 10), 0x2c4a78, { p: [0, 0.18, 0] })
-      .add(cyl(0.023, 0.023, 0.34, 10), 0x8a5a34, { p: [0, 0.02, 0] })
-      .add(cyl(0.032, 0.022, 0.07, 10), 0xe8c040, { p: [0, 0.92, 0] })
+    g.add(cyl(0.017, 0.017, 1.5), 0x2c4a78, { p: [0, 0.18, 0] })
+      .add(cyl(0.023, 0.023, 0.34), 0x8a5a34, { p: [0, 0.02, 0] })
+      .add(cyl(0.032, 0.022, 0.07), 0xe8c040, { p: [0, 0.92, 0] })
       .add(gem(0.04), 0x3a62a0, { p: [0, 0.965, 0] })
       .add(gem(0.03, 1, 2.6, 1), 0xe8c040, { p: [0, -0.62, 0] })
       .add(
@@ -128,7 +176,7 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
   },
   /** 双剣 */
   rulers: (g) => {
-    g.add(cyl(0.021, 0.021, 0.18, 10), 0x2a3a4a, { p: [0, 0, 0] })
+    g.add(cyl(0.021, 0.021, 0.18), 0x2a3a4a, { p: [0, 0, 0] })
       .add(gem(0.032), 0xe8c040, { p: [0, -0.115, 0] })
       .add(
         blade(
@@ -176,7 +224,7 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
   },
   /** 大剣 */
   harisen: (g) => {
-    g.add(cyl(0.026, 0.026, 0.34, 10), 0x4a3a30, { p: [0, 0.03, 0] })
+    g.add(cyl(0.026, 0.026, 0.34), 0x4a3a30, { p: [0, 0.03, 0] })
       .add(gem(0.05), 0xd8304a, { p: [0, -0.17, 0] })
       .add(
         even(
@@ -235,9 +283,9 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
   },
   /** 両刃の戦斧 */
   hammer: (g) => {
-    g.add(cyl(0.024, 0.027, 1.16, 10), 0x6a4a30, { p: [0, 0.38, 0] })
-      .add(cyl(0.034, 0.034, 0.06, 10), 0xe0a030, { p: [0, -0.19, 0] })
-      .add(cyl(0.045, 0.045, 0.3, 10), 0xe0a030, { p: [0, 0.88, 0] })
+    g.add(cyl(0.024, 0.027, 1.16), 0x6a4a30, { p: [0, 0.38, 0] })
+      .add(cyl(0.034, 0.034, 0.06), 0xe0a030, { p: [0, -0.19, 0] })
+      .add(cyl(0.045, 0.045, 0.3), 0xe0a030, { p: [0, 0.88, 0] })
       .add(gem(0.055, 1, 2.4, 1), 0x8a94a2, { p: [0, 1.1, 0] })
       .add(gem(0.075, 1, 1.2, 0.9), 0xc04020, { p: [0, 0.89, 0] });
     for (const s of [1, -1]) {
@@ -276,8 +324,8 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
   /** 魔銃。銃口は +y、上は -z */
   stapler: (g) => {
     g.box(0.052, 0.3, 0.075, 0x2c3a58, { p: [0, 0.06, -0.055] })
-      .add(cyl(0.024, 0.027, 0.4, 10), 0xa8b4c4, { p: [0, 0.34, -0.07] })
-      .add(cyl(0.034, 0.03, 0.05, 10), 0xd8a030, { p: [0, 0.55, -0.07] })
+      .add(cyl(0.024, 0.027, 0.4), 0xa8b4c4, { p: [0, 0.34, -0.07] })
+      .add(cyl(0.034, 0.03, 0.05), 0xd8a030, { p: [0, 0.55, -0.07] })
       .box(0.046, 0.07, 0.17, 0x2c3a58, { p: [0, -0.03, 0.05], r: [-0.25, 0, 0] })
       .box(0.05, 0.03, 0.05, 0xd8a030, { p: [0, -0.01, 0.13], r: [-0.25, 0, 0] })
       .add(gem(0.04, 1, 2, 1), 0x30d8f0, { p: [0, 0.1, -0.11] })

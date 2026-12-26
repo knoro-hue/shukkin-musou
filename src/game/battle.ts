@@ -259,6 +259,7 @@ export abstract class BattleFlow extends HomeFlow {
     b.fallen = [];
     b.limit = 0;
     p.reset(0, 3.4, p.hp, p.gauge);
+    this.display.enter('fight');
     p.model.mirror(true);
     p.draw();
     if (b.boss) this.summon(b.boss);

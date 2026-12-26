@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CAST, castUniforms } from './shade';
 import { photo, photoTexture, SKY, SKY_AT } from './photo';
 import { makeCanvas } from './textures';
 import { TIER } from './tier';
@@ -33,6 +34,7 @@ export function overlay(g: G, w: number, h: number, name: Paint, k: number, size
 const SUN_DIR = 'normalize(vec3(.32, .88, .27))';
 export interface Finish {
   /** 模様なし */ flat?: boolean;
+  /** セル塗りの材質。動く影は塗りの側で受ける */ cel?: boolean;
   /** 凹凸を付ける路面 */ relief?: 'pavers' | 'slabs' | 'asphalt';
   /** 窓ガラスに空を映す */ glass?: boolean;
 }
@@ -49,6 +51,7 @@ export function painted<M extends THREE.MeshLambertMaterial | THREE.MeshToonMate
     before?.call(m, s, r);
     s.uniforms.uBrush = { value: photoTexture('wall') };
     s.uniforms.uSkyTint = SKY.tint;
+    if (!o.cel) castUniforms(s.uniforms);
     if (relief) s.uniforms.uRelief = { value: photoTexture(`${relief}-n`) };
     if (o.glass) s.uniforms.uSky = SKY.map;
     s.vertexShader =
@@ -63,12 +66,13 @@ export function painted<M extends THREE.MeshLambertMaterial | THREE.MeshToonMate
       vWp = (modelMatrix * wq).xyz; vWn = mat3(modelMatrix) * wn; }`,
       );
     s.fragmentShader =
-      `uniform sampler2D uBrush; uniform vec3 uSkyTint; varying vec3 vWp; varying vec3 vWn;\n${relief ? 'uniform sampler2D uRelief;\n' : ''}${o.glass ? `uniform sampler2D uSky;\n${SKY_AT}\n` : ''}` +
+      `uniform sampler2D uBrush; uniform vec3 uSkyTint; varying vec3 vWp; varying vec3 vWn;\n${o.cel ? '' : CAST}${relief ? 'uniform sampler2D uRelief;\n' : ''}${o.glass ? `uniform sampler2D uSky;\n${SKY_AT}\n` : ''}` +
       s.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
       { vec3 an = abs(vWn), pv = normalize(cameraPosition - vWp); vec2 bu = an.y > .6 ? vWp.xz : an.x > an.z ? vWp.zy : vWp.xy; float b = ${o.flat || (low && o.relief) ? '.8' : low ? 'texture2D(uBrush, bu * .11).r' : 'texture2D(uBrush, bu * .31).r * .5 + texture2D(uBrush, bu * .057 + .37).r * .5'};
         outgoingLight *= 1. + (b - .8) * ${(1.3 * amount).toFixed(2)};
+        ${o.cel ? '' : 'float cs = castAt(vWp, normalize(vWn)); outgoingLight -= reflectedLight.directDiffuse * (1. - cs); reflectedLight.directDiffuse *= cs; outgoingLight *= mix(vec3(.74, .76, .92), vec3(1.), cs);'}
         float lit = clamp(dot(reflectedLight.directDiffuse, vec3(.33)) / max(dot(diffuseColor.rgb, vec3(.33)), .03) * 1.7, 0., 1.);
         outgoingLight *= mix(vec3(.84, .93, 1.12), vec3(1.05, 1.01, .94), smoothstep(.08, .55, lit));
         ${

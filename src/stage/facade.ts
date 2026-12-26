@@ -27,7 +27,10 @@ function weather(g: G, w: number, h: number, r: () => number, k = 1) {
     g.fillRect(r() * w, r() * h, 2, 2);
   }
 }
+/** 描いた窓の場所 [x, y, 幅, 高さ]。壁を奥まらせる所として city.ts が読む */
+export const HOLES: [number, number, number, number][] = [];
 function windowPane(g: G, x: number, y: number, w: number, h: number, r: () => number) {
+  HOLES.push([x, y, w, h]);
   const lit = r() < 0.2,
     gr = g.createLinearGradient(x, y, x + w * 0.4, y + h);
   if (lit) {
@@ -100,6 +103,7 @@ export function facade(g: G, w: number, h: number, base: string, style: FacadeSt
       gr.addColorStop(1, '#5f8197');
       g.fillStyle = gr;
       g.fillRect(4, y + 3, w - 8, fh - 9);
+      for (let i = 0; i < 9; i++) HOLES.push([5.5 + (i * (w - 8)) / 9, y + 3, (w - 8) / 9 - 2.5, fh - 10]);
       for (let i = 0; i < 9; i++) {
         if (r() < 0.32) {
           g.fillStyle = r() < 0.5 ? 'rgba(255,240,200,.65)' : 'rgba(30,50,64,.45)';

@@ -8,7 +8,7 @@ import { CameraRig } from '../render/camera';
 import { TEXT } from '../config/dialogue';
 import type { ArenaLook } from '../config/arenas';
 import type { Element } from '../config/look';
-import { SUN } from '../render/materials';
+import { CASTER, type Shade } from '../render/shade';
 import { audio, vibrate } from '../audio/audio';
 import type { Foe } from '../battle/foe';
 import type { Player } from '../player/player';
@@ -67,6 +67,9 @@ export class World {
 
   constructor() {
     this.sun.position.set(4, 9, 6);
+    // 影を描くときも同じ明かりを数えさせ、材質の作り直しを防ぐ
+    this.sun.layers.enable(CASTER);
+    this.hemi.layers.enable(CASTER);
     this.scene.add(this.hemi, this.sun, this.fx.group, this.loot.group, this.room.group);
     this.fx.blaze.light = (x, z, r, c, k) => this.stage?.lit?.glow(x, z, r, c, k);
     this.scene.background = new THREE.Color(0x88c8f0);
@@ -244,7 +247,24 @@ export class World {
       .copy(this.shadowM)
       .multiply(this.drop.makeTranslation(this.indoor ? 9999 : 0, this.stage.base - this.shadowAt, 0));
   }
-  private indoor: { sun: THREE.Vector3; aim: THREE.Vector3; base: World['base']; tilt: THREE.Vector2 } | null = null;
+  private ray = new THREE.Vector3();
+  private spot = new THREE.Vector3();
+  /** 動く物の影を、主人公のまわりだけ描く。屋外は日が高いので、影が足元で潰れないよう少し傾ける */
+  cast(shade: Shade) {
+    const p = this.player.model.group.position,
+      c = this.cam.cam;
+    this.ray.copy(this.sun.position).sub(this.sun.target.position).normalize();
+    if (this.indoor) this.spot.set(0, 0.6, 0);
+    else {
+      if (this.sun.castShadow) this.ray.set(this.ray.x * 1.9, 0.8, this.ray.z * 1.9);
+      this.spot
+        .set(p.x - c.position.x, 0, p.z - c.position.z)
+        .setLength(2.6)
+        .add(p);
+    }
+    shade.render(this.scene, this.spot, this.indoor ? 8 : 7, this.ray);
+  }
+  private indoor: { sun: THREE.Vector3; aim: THREE.Vector3; base: World['base'] } | null = null;
   /** 戦いの場の光に替える。null で元の場所の光へ戻す */
   arena(L: ArenaLook | null) {
     const s = this.sun,
@@ -255,19 +275,16 @@ export class World {
       s.position.copy(was.sun);
       s.target.position.copy(was.aim);
       this.base = was.base;
-      SUN.value.copy(was.tilt);
     } else {
       this.indoor ??= {
         sun: s.position.clone(),
         aim: s.target.position.clone(),
         base: { ...this.base, fog: this.base.fog.clone() },
-        tilt: SUN.value.clone(),
       };
       s.position.set(-4, 9, 6);
       s.target.position.set(0, 0, 0);
       this.base.sun = 2.5;
       this.base.sky = 1.75;
-      SUN.value.set(-0.3, 0.42);
       this.setLight(
         L.sky,
         L.ground,
@@ -286,7 +303,6 @@ export class World {
     s.castShadow = on;
     this.base.sun = s.intensity = on ? 2.5 : 1.9;
     this.base.sky = this.hemi.intensity = on ? 2.5 : 2.2;
-    SUN.value.set(on ? 0.34 : 0.3, on ? 0.29 : 0.42);
     if (!on) {
       s.position.set(4, 9, 6);
       s.target.position.set(0, 0, 0);

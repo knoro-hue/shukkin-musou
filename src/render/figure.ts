@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PartOpt } from './geo';
-import { farShape, lineShape, lowShape, person, personBones, personMaterial, type Mark } from './people';
+import { farShape, lineShape, lowShape, person, personBones, type Mark } from './people';
+import { characterMaterial } from './materials';
+import { still } from './spring';
 import { CharModel, RigBuilder } from './rig';
 
 /** 人物。体・顔・服は素材（src/people）、眼鏡や名札などの小物はここで足す */
@@ -149,16 +151,25 @@ export function figure(o: FigureOpt): CharModel {
   const p = person(o.key),
     g = shape(o),
     b = new RigBuilder(personBones(p)),
-    s = o.scale ?? 1;
+    s = o.scale ?? 1,
+    sway = still(),
+    hip = p.bones.legR1[1];
+  sway.span.value.set(
+    p.mark.top[1],
+    hip + 0.06,
+    p.skirt ? hip - (hip - p.bones.legR2[1]) * 0.62 : 0,
+    p.bones.torso[1] + 0.12,
+  );
   return new CharModel(
     g.near,
     b.bones,
     b.names,
     s,
-    0.0042 / Math.sqrt(s),
+    0.0062 / Math.sqrt(s),
     (p.mark.top[1] + 0.1) * s,
-    personMaterial(p.map),
+    characterMaterial(p.map, sway),
     g.far,
+    sway,
   );
 }
 
@@ -175,7 +186,7 @@ function bake(key: string, run: (m: CharModel, put: (row: number, i: number, e: 
   const p = person(key),
     src = shape({ key }),
     b = new RigBuilder(personBones(p)),
-    m = new CharModel(src.near, b.bones, b.names, 1, 0, 1, personMaterial(p.map)),
+    m = new CharModel(src.near, b.bones, b.names, 1, 0, 1, characterMaterial(p.map)),
     N = b.bones.length,
     D = new Float32Array((WALK + 1) * N * 12);
   const go = run(m, (row, i, e) => {

@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { GeoBag, type PartOpt } from './geo';
-import { flatShadow, mirrorMaterial, outlineMaterial, toonMaterial } from './materials';
+import { mirrorMaterial, outlineMaterial, toonMaterial } from './materials';
+import { caster } from './shade';
+import { Springs, type Sway } from './spring';
+import { smoothShape } from './smooth';
+import { FINE } from './tier';
 /** 1秒に足が回る数の上限 */
 const CADENCE_MAX = 2.05;
 /** 走る姿勢へ移る速さの上限（脚の長さ/秒²）。立ち姿から離れる所がいちばん遅い */
@@ -94,8 +98,9 @@ export class CharModel {
     readonly height: number,
     private toon: THREE.MeshToonMaterial = toonMaterial(),
     private far?: THREE.BufferGeometry,
+    sway?: Sway,
   ) {
-    this.line = outlineMaterial(outline, undefined, toon.map ?? undefined);
+    this.line = outlineMaterial(outline, toon.map ?? undefined, sway);
     const mesh = new THREE.SkinnedMesh(geo, this.toon),
       edge = new THREE.SkinnedMesh((geo.userData.line as THREE.BufferGeometry | undefined) ?? geo, this.line);
     mesh.add(bones[0]);
@@ -111,10 +116,9 @@ export class CharModel {
     );
     this.edge = edge;
     mesh.receiveShadow = true;
-    const cast = new THREE.SkinnedMesh(far ?? geo, flatShadow());
+    const cast = caster(new THREE.SkinnedMesh(far ?? geo));
     cast.bind(sk, id);
     cast.boundingSphere = mesh.boundingSphere;
-    cast.renderOrder = 1;
     this.group.add(mesh, edge, cast);
     this.near = geo;
     this.group.scale.setScalar(scale);
@@ -123,6 +127,7 @@ export class CharModel {
     });
     this.rest = bones.map((b) => b.position.clone());
     this.human = names.length === BONES.length;
+    if (sway) this.springs = new Springs(sway, this.bone, scale);
     if (this.human) {
       const y = (n: number) => {
         let s = 0;
@@ -145,6 +150,7 @@ export class CharModel {
       this.glass!.removeFromParent();
       (this.glass!.material as THREE.Material).dispose();
       this.glass = null;
+      this.refine();
       return;
     }
     const src = this.group.children[0] as THREE.SkinnedMesh,
@@ -153,14 +159,26 @@ export class CharModel {
     m.frustumCulled = false;
     this.glass = m;
     this.group.add(m);
+    this.refine();
   }
 
+  /** 戦いの最高段では、面を細かくした形に差し替える */
+  private refine() {
+    const on = FINE.on && !!this.glass && !!this.far;
+    if (on === this.fine) return;
+    this.fine = on;
+    const g = on ? smoothShape(this.near) : this.near;
+    (this.group.children[0] as THREE.SkinnedMesh).geometry = g;
+    (this.edge as THREE.SkinnedMesh).geometry = (g.userData.line as THREE.BufferGeometry | undefined) ?? g;
+  }
+  private fine = false;
   /** 残像に使う粗い形 */ get shape() {
     return this.far ?? this.near;
   }
   /** 遠くの人物は粗い形で描く */
   detail(near: boolean) {
     if (!this.far) return;
+    if (this.fine) return;
     const g = near ? this.near : this.far;
     (this.group.children[0] as THREE.SkinnedMesh).geometry = g;
     this.edge.visible = near;
@@ -199,11 +217,12 @@ export class CharModel {
   silhouette(on: boolean, rim = 0xff2020) {
     if (on) this.toon.color.setScalar(0);
     else this.toon.color.copy(WHITE);
-    this.line.color.set(on ? rim : 0x2e1c22);
+    this.line.color.set(on ? rim : 0xffffff);
     this.edge.visible = true;
   }
 
   update(dt: number) {
+    this.refine();
     this.face(dt);
     const root = this.bones[0];
     if (this.human) this.play(dt);
@@ -214,6 +233,7 @@ export class CharModel {
     }
     root.position.set(this.at.x, this.rest[0].y + this.at.y, this.rest[0].z + this.at.z);
     root.quaternion.copy(this.lean);
+    this.springs?.update(dt);
     const hot = this.toon.userData.hot as THREE.Vector4 | undefined;
     if (hot) {
       this.flashT = Math.max(0, this.flashT - dt);
@@ -232,6 +252,7 @@ export class CharModel {
 
   // --- 人物の動き ---
   private human = false;
+  private springs: Springs | null = null;
   private leg = 1;
   private sole: number[] = [];
   private now = sample();

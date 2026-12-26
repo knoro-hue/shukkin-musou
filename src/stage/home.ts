@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { caster } from '../render/shade';
 import type { StageDef } from '../config/stages';
 import { GeoBag } from '../render/geo';
 import { painted } from '../render/paint';
@@ -145,7 +146,7 @@ const DECOR: Draw[] = [
 /** 自宅の一間。手前(+z)の壁を抜いて、カメラが中を見られるようにする */
 export function home(def: StageDef, night: boolean, room: Room = freshRoom()): Scenery {
   const group = new THREE.Group(),
-    b = new GeoBag(),
+    b = new GeoBag(true),
     atlas = new Atlas(1024, 512),
     panels = new Panels(),
     H = def.half,
@@ -282,8 +283,10 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
   panels.add(1.68, 1.78, back + 0.045, dw, dh, atlas.add(aw, ah, DECOR[room.decor]));
   if (room.decor)
     b.box(dw + 0.08, dh + 0.08, 0.04, [0, 0x8a5a34, 0xd8a83a, 0x20242c][room.decor], { p: [1.68, 1.78, back + 0.02] });
+  const things = b.build();
   group.add(
-    new THREE.Mesh(b.build(), painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.7)),
+    new THREE.Mesh(things, painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.7)),
+    caster(new THREE.Mesh(things)),
     panels.mesh(atlas.texture()),
   );
   return {

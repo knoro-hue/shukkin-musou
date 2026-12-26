@@ -3,8 +3,10 @@ import { ARENA_R, ARENAS, type ArenaId, type ArenaLook } from '../config/arenas'
 import { GeoBag } from '../render/geo';
 import { toonMaterial } from '../render/materials';
 import { photoTexture } from '../render/photo';
+import { overlay } from '../render/paint';
 import { Atlas, fitText, makeCanvas, verticalText } from '../render/textures';
 import { disposeGroup, Panels } from './panels';
+import { CAST, caster, castUniforms } from '../render/shade';
 import type { Scenery } from './scenery';
 
 const PI = Math.PI,
@@ -53,6 +55,8 @@ function sky(L: ArenaLook) {
 
 /** 濡れた床。下に置いた景色と人物の逆さの姿が透けて、映り込みに見える */
 function floor(L: ArenaLook, decal: THREE.Texture, tile: THREE.Texture | null, glows: Glow[]) {
+  const cast: Record<string, THREE.IUniform> = {};
+  castUniforms(cast);
   const m = new THREE.Mesh(
     new THREE.CircleGeometry(60, 48).rotateX(-PI / 2),
     new THREE.ShaderMaterial({
@@ -69,21 +73,22 @@ function floor(L: ArenaLook, decal: THREE.Texture, tile: THREE.Texture | null, g
         uWet: { value: L.wet },
         uGlow: { value: glows.map((g) => g.at) },
         uGlowC: { value: glows.map((g) => g.color) },
+        ...cast,
       },
       vertexShader:
         'varying vec3 p; void main(){ vec4 w = modelMatrix * vec4(position, 1.); p = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `varying vec3 p; uniform float uT, uWet, uTiled; uniform sampler2D uMap, uTile; uniform vec3 uTint, uPool, uEdge, uFog; uniform vec4 uGlow[${GLOWS}]; uniform vec3 uGlowC[${GLOWS}]; ${NOISE}
+      fragmentShader: `varying vec3 p; uniform float uT, uWet, uTiled; uniform sampler2D uMap, uTile; uniform vec3 uTint, uPool, uEdge, uFog; uniform vec4 uGlow[${GLOWS}]; uniform vec3 uGlowC[${GLOWS}]; ${NOISE} ${CAST}
       void main(){
-        float r = length(p.xz); vec3 base = uTint * mix(vec3(1.), texture2D(uTile, p.xz * .22).rgb * 1.9, uTiled);
+        float r = length(p.xz), sun = castAt(p, vec3(0., 1., 0.)); vec3 base = uTint * mix(vec3(1.), texture2D(uTile, p.xz * .22).rgb * 1.9, uTiled);
         vec2 u = p.xz / 26. + .5; vec4 dec = texture2D(uMap, vec2(u.x, 1. - u.y)) * step(abs(u.x - .5), .5) * step(abs(u.y - .5), .5);
         base = mix(base, dec.rgb, dec.a);
         float puddle = smoothstep(.34, .66, n(p.xz * .42) * .65 + n(p.xz * 1.3 + 7.) * .35);
-        vec3 col = base * (.12 + uPool * (.95 * exp(-r * r / 95.)));
+        vec3 col = base * (.12 + uPool * ((.95 * exp(-r * r / 95.) + .5 * exp(-r * r / 40.)) * mix(.16, 1., sun)));
         for (int i = 0; i < ${GLOWS}; i++) { vec2 q = p.xz - uGlow[i].xy; col += uGlowC[i] * uGlow[i].w * exp(-dot(q, q) / (uGlow[i].z * uGlow[i].z)) * (base * 1.6 + .1); }
         float edge = exp(-abs(r - ${(ARENA_R + 0.25).toFixed(2)}) * 7.), run = .55 + .45 * sin(atan(p.x, p.z) * 6. - uT * 2.4);
         col += uEdge * edge * run * 1.5 + uEdge * exp(-max(r - ${ARENA_R.toFixed(1)}, 0.) * .5) * step(${ARENA_R.toFixed(1)}, r) * .07;
         vec3 v = normalize(cameraPosition - p); float f = pow(1. - clamp(v.y, 0., 1.), 2.);
-        float a = 1. - uWet * (.3 + .7 * puddle) * (.3 + .7 * f) * .85, fog = smoothstep(16., 46., r);
+        float a = 1. - uWet * (.3 + .7 * puddle) * (.3 + .7 * f) * .85 * mix(.35, 1., sun), fog = smoothstep(16., 46., r);
         gl_FragColor = vec4(mix(col, uFog, fog), mix(a, 1., fog));
         ${HAZE}}`,
     }),
@@ -121,34 +126,130 @@ function motes(L: ArenaLook) {
 }
 
 type G = CanvasRenderingContext2D;
-/** 明かりのともった窓が並ぶ外壁 */
+/** 明かりのともった窓が並ぶ外壁。階ごとの帯、窓枠、室内の明かり、1階の店先まで描く */
 const facade = (wall: string, seed: number, warm: number) => (g: G, w: number, h: number) => {
-  g.fillStyle = wall;
-  g.fillRect(0, 0, w, h);
   const R = (i: number) => {
       const s = Math.sin((i + 1) * 127.1 + seed * 311.7) * 43758.5453;
       return s - Math.floor(s);
     },
-    nx = 5 + (seed % 3),
-    ny = 13;
-  for (let y = 0; y < ny; y++)
+    fall = (c: [number, string][], y0: number, y1: number) => {
+      const f = g.createLinearGradient(0, y0, 0, y1);
+      for (const [k, q] of c) f.addColorStop(k, q);
+      return f;
+    };
+  g.fillStyle = wall;
+  g.fillRect(0, 0, w, h);
+  overlay(g, w, h, 'wall', 0.7, 150);
+  const nx = 4 + (seed % 2),
+    ny = 12,
+    fh = (h * 0.86) / ny,
+    fw = w / nx;
+  for (let y = 0; y < ny; y++) {
+    g.fillStyle = 'rgba(160,180,240,.14)';
+    g.fillRect(0, y * fh, w, 3);
+    g.fillStyle = 'rgba(0,0,0,.4)';
+    g.fillRect(0, y * fh + 3, w, 4);
+    // 同じ階の明かりは、まとまってつく
+    const busy = R(y * 31 + 5);
     for (let x = 0; x < nx; x++) {
       const q = R(y * nx + x),
-        lit = q < 0.42;
-      g.fillStyle = lit
-        ? R(q * 99) < warm
-          ? ['#ffd890', '#ffbe68', '#fff0c8'][Math.floor(q * 30) % 3]
-          : ['#9ad4ff', '#c8e8ff', '#7ab0f0'][Math.floor(q * 30) % 3]
-        : 'rgba(120,150,210,.13)';
-      g.globalAlpha = lit ? 0.45 + R(q * 7) * 0.55 : 1;
-      g.fillRect(((x + 0.16) * w) / nx, ((y + 0.22) * h) / ny, (w / nx) * 0.68, (h / ny) * 0.52);
+        lit = q < busy * 0.75,
+        x0 = x * fw + fw * 0.09,
+        y0 = y * fh + fh * 0.28,
+        ww = fw * 0.82,
+        hh = fh * 0.56;
+      if (lit) {
+        const hot = R(y * 7 + 3) < warm;
+        g.globalAlpha = 0.55 + R(q * 7) * 0.45;
+        g.fillStyle = hot
+          ? fall(
+              [
+                [0, '#fff0cc'],
+                [0.35, '#ffcb80'],
+                [1, '#8a5030'],
+              ],
+              y0,
+              y0 + hh,
+            )
+          : fall(
+              [
+                [0, '#e8f6ff'],
+                [0.35, '#94c4f0'],
+                [1, '#33507e'],
+              ],
+              y0,
+              y0 + hh,
+            );
+        g.fillRect(x0, y0, ww, hh);
+        g.fillStyle = 'rgba(16,14,34,.5)';
+        // 棚・人影・ブラインド
+        if (q * 50 - Math.floor(q * 50) < 0.35) for (let j = 0; j < 4; j++) g.fillRect(x0, y0 + (hh * j) / 7, ww, 1.6);
+        else {
+          g.fillRect(x0 + ww * R(q * 13) * 0.7, y0 + hh * 0.5, ww * 0.24, hh * 0.5);
+          g.fillRect(x0, y0 + hh * 0.8, ww, hh * 0.2);
+        }
+      } else {
+        g.globalAlpha = 1;
+        g.fillStyle = fall(
+          [
+            [0, 'rgba(120,140,220,.42)'],
+            [1, 'rgba(24,26,56,.75)'],
+          ],
+          y0,
+          y0 + hh,
+        );
+        g.fillRect(x0, y0, ww, hh);
+      }
+      g.globalAlpha = 1;
+      g.fillStyle = '#0a0c1a';
+      g.fillRect(x0 + ww / 2 - 1.2, y0, 2.4, hh);
+      g.strokeStyle = '#0a0c1a';
+      g.lineWidth = 2.4;
+      g.strokeRect(x0, y0, ww, hh);
+      g.fillStyle = 'rgba(170,185,240,.25)';
+      g.fillRect(x0 - 2, y0 + hh + 1, ww + 4, 2);
     }
-  g.globalAlpha = 1;
-  const f = g.createLinearGradient(0, h * 0.8, 0, h);
-  f.addColorStop(0, 'rgba(255,190,120,0)');
-  f.addColorStop(1, 'rgba(255,190,120,.55)');
-  g.fillStyle = f;
-  g.fillRect(0, h * 0.8, w, h * 0.2);
+  }
+  // 1階の店先
+  const y0 = h * 0.87,
+    col = ['#ffd9a0', '#bfe6ff', '#ffc0dc', '#fff0c0'][seed % 4];
+  g.fillStyle = '#0b0a16';
+  g.fillRect(0, y0, w, h - y0);
+  g.fillStyle = fall(
+    [
+      [0, col],
+      [1, 'rgba(120,70,60,.9)'],
+    ],
+    y0 + 8,
+    h,
+  );
+  g.fillRect(w * 0.05, y0 + 9, w * 0.9, h - y0 - 10);
+  // 棚に並ぶ品物と、店内の人影
+  const top = y0 + 14,
+    row = (h - top) / 4;
+  for (let j = 0; j < 4; j++) {
+    for (let i = 0; i < 26; i++) {
+      const q = R(i + j * 40 + 60);
+      g.fillStyle = ['#7a3b52', '#2f5a86', '#d9824a', '#3f7d6a', '#efe3c8', '#4a3a6e'][Math.floor(q * 6)];
+      g.globalAlpha = 0.75;
+      const ph = row * (0.35 + q * 0.35);
+      g.fillRect(w * (0.065 + i * 0.0335), top + row * (j + 0.85) - ph, w * 0.026, ph);
+    }
+    g.globalAlpha = 1;
+    g.fillStyle = 'rgba(50,26,34,.8)';
+    g.fillRect(w * 0.05, top + row * (j + 0.85), w * 0.9, 2);
+  }
+  g.fillStyle = 'rgba(18,12,28,.85)';
+  for (const k of [0.2 + R(3) * 0.1, 0.72 + R(4) * 0.12]) {
+    g.beginPath();
+    g.arc(w * k, y0 + (h - y0) * 0.36, w * 0.024, 0, 7);
+    g.fill();
+    g.beginPath();
+    g.ellipse(w * k, h, w * 0.05, (h - y0) * 0.54, 0, Math.PI, 0);
+    g.fill();
+  }
+  g.fillStyle = '#0b0a16';
+  for (const k of [0.05, 0.35, 0.65, 0.94]) g.fillRect(w * k - 2, y0, 4, h - y0);
 };
 /** 光る看板。縦書きと横書き */
 const neon =
@@ -171,7 +272,7 @@ const neon =
 
 /** 組み立ての道具：塗りの物、光る板、薄い光 */
 class Kit {
-  readonly solid = new GeoBag();
+  readonly solid = new GeoBag(false, false);
   readonly lit = new Panels();
   readonly soft = new Panels();
   constructor(readonly atlas: Atlas) {}
@@ -641,7 +742,10 @@ function heart(g: G, x: number, y: number, r: number) {
 }
 
 /** 絵は作るのに時間がかかるので、場ごとに1度だけ描いて使い回す */
-const ART = new Map<ArenaId, { atlas: THREE.Texture; decal: THREE.Texture; meshes: THREE.Mesh[] }>();
+const ART = new Map<
+  ArenaId,
+  { atlas: THREE.Texture; decal: THREE.Texture; meshes: THREE.Mesh[]; cast: THREE.Mesh; blur: THREE.Material }
+>();
 function art(id: ArenaId) {
   const old = ART.get(id);
   if (old) return old;
@@ -663,7 +767,16 @@ function art(id: ArenaId) {
   m.side = THREE.DoubleSide;
   m.fog = false;
   soft.renderOrder = 4;
-  const a = { atlas, decal, meshes: [lit, solid, soft] };
+  // 床に映る看板と窓は、濡れた路面らしくにじませる
+  const blur = (lit.material as THREE.MeshBasicMaterial).clone();
+  blur.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <map_fragment>',
+      'diffuseColor *= (texture2D(map, vMapUv, 3.6) + texture2D(map, vMapUv + vec2(0., .012), 3.) + texture2D(map, vMapUv - vec2(0., .012), 3.)) / 3.;',
+    );
+  };
+  blur.customProgramCacheKey = () => 'wet-mirror';
+  const a = { blur, atlas, decal, meshes: [lit, solid, soft], cast: caster(new THREE.Mesh(solid.geometry)) };
   ART.set(id, a);
   return a;
 }
@@ -685,10 +798,10 @@ export function arena(id: ArenaId): Scenery & { lit: Lit } {
     own = new THREE.Group();
   let next = 0;
   // 逆さの景色を床の下に置き、床を透かして見せる
-  for (const m of a.meshes.slice(0, 2)) under.add(new THREE.Mesh(m.geometry, m.material));
+  under.add(new THREE.Mesh(a.meshes[0].geometry, a.blur), new THREE.Mesh(a.meshes[1].geometry, a.meshes[1].material));
   under.scale.y = -1;
   own.add(back, base, dust);
-  group.add(own, under, ...a.meshes);
+  group.add(own, under, ...a.meshes, a.cast);
   for (const m of under.children) m.frustumCulled = false;
   return {
     group,
@@ -706,7 +819,7 @@ export function arena(id: ArenaId): Scenery & { lit: Lit } {
     },
     dispose() {
       // 使い回す景色は残す
-      group.remove(under, ...a.meshes);
+      group.remove(under, ...a.meshes, a.cast);
       disposeGroup(own);
     },
   };

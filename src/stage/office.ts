@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { caster } from '../render/shade';
 import {
   BENCHES,
   crowdSeats,
@@ -14,8 +15,9 @@ import {
 } from '../config/office';
 import type { StageDef } from '../config/stages';
 import { crowdGeometry, walkerGeometry } from '../render/figure';
+import { chairModel, stationModel } from './models';
 import { GeoBag } from '../render/geo';
-import { walkerMaterial } from '../render/materials';
+import { walkerCaster, walkerMaterial } from '../render/materials';
 import { painted } from '../render/paint';
 import { Atlas, fitText, repeatTexture } from '../render/textures';
 import type { Box } from './collision';
@@ -26,34 +28,26 @@ const P = Math.PI,
   WALL = 3.2,
   NAMED = 11;
 const BLACK = 0x2a2d34,
-  CHROME = 0xb8bec6,
   WOOD = 0xd8c2a0,
   PALE = 0xf2eee4,
   BLUE = 0x2f569c;
-/** 黒い背もたれの事務椅子。座面は尻の高さ、背もたれは背中の後ろに置く */
-export function officeChair(b = new GeoBag(), at?: THREE.Matrix4): GeoBag {
-  b.box(0.48, 0.07, 0.46, BLACK, { p: [0, 0.45, 0.02] }, at)
-    .box(0.44, 0.6, 0.05, 0x3a3e48, { p: [0, 0.82, -0.27], r: [-0.12, 0, 0] }, at)
-    .box(0.06, 0.34, 0.05, CHROME, { p: [0, 0.52, -0.29], r: [-0.1, 0, 0] }, at)
-    .box(0.06, 0.38, 0.06, CHROME, { p: [0, 0.25, 0] }, at);
-  for (const a of [0.3, 0.3 + P / 3, 0.3 - P / 3])
-    b.box(0.05, 0.05, 0.58, CHROME, { p: [0, 0.06, 0], r: [0, a, 0] }, at);
-  for (const s of [1, -1]) b.box(0.05, 0.04, 0.28, BLACK, { p: [s * 0.29, 0.66, 0] }, at);
-  return b;
-}
-/** 机・画面・椅子の1席分。人は原点で +z を向いて座る */
-function station(desk: boolean): THREE.BufferGeometry {
-  const b = officeChair();
+/** 遠くの席。少ない面で、同じ配色に見せる */
+function plainStation(desk: boolean) {
+  const b = new GeoBag(false, false)
+    .box(0.48, 0.09, 0.46, 0x3c465c, { p: [0, 0.46, 0.02] })
+    .box(0.44, 0.5, 0.05, 0x3c465c, { p: [0, 0.83, -0.265], r: [-0.12, 0, 0] })
+    .box(0.05, 0.4, 0.05, 0x8b94a4, { p: [0, 0.25, 0] })
+    .box(0.5, 0.04, 0.05, 0xc4cad4, { p: [0, 0.07, 0] });
   if (!desk) return b.build();
-  b.box(1.7, 0.05, 0.82, WOOD, { p: [0, 0.73, 0.86] })
-    .box(1.7, 0.5, 0.03, 0x3c4048, { p: [0, 0.46, 1.24] })
-    .box(0.05, 0.72, 0.72, 0x4a4e56, { p: [0.82, 0.36, 0.86] });
-  b.box(0.66, 0.4, 0.04, BLACK, { p: [0, 1.1, 1.0] })
-    .box(0.6, 0.34, 0.01, 0x9adcf0, { p: [0, 1.1, 0.975] })
-    .box(0.05, 0.3, 0.05, CHROME, { p: [0, 0.88, 1.06] })
-    .box(0.42, 0.02, 0.15, 0xe8eaec, { p: [0, 0.765, 0.62] })
-    .box(0.2, 0.09, 0.26, 0xf4e8c8, { p: [0.6, 0.8, 0.9] });
-  return b.build();
+  return b
+    .box(1.7, 0.05, 0.82, 0xdcb88c, { p: [0, 0.73, 0.86] })
+    .box(1.7, 1.02, 0.03, 0x7488a8, { p: [0, 0.75, 1.24] })
+    .box(0.04, 0.7, 0.7, 0xc4cad4, { p: [-0.82, 0.36, 0.86] })
+    .box(0.4, 0.64, 0.62, 0x8b94a4, { p: [0.58, 0.34, 0.86] })
+    .box(0.7, 0.43, 0.04, 0x20242e, { p: [0, 1.15, 1.04] })
+    .box(0.655, 0.375, 0.01, 0x2f5f9a, { p: [0, 1.155, 1.015] })
+    .box(0.36, 0.28, 0.24, 0x5a7ab0, { p: [0.62, 0.9, 1.08] })
+    .build();
 }
 /** 葉の束。幹のまわりに薄い葉を放射状に出す */
 export function bush(b: GeoBag, x: number, y: number, z: number, h: number, r: number, n: number, seed: number) {
@@ -79,7 +73,7 @@ export function bush(b: GeoBag, x: number, y: number, z: number, h: number, r: n
 export function office(def: StageDef, night: boolean): Scenery {
   const group = new THREE.Group(),
     boxes: Box[] = [],
-    b = new GeoBag(),
+    b = new GeoBag(false, false),
     atlas = new Atlas(2048, 1024),
     panels = new Panels(),
     H = def.half,
@@ -242,7 +236,7 @@ export function office(def: StageDef, night: boolean): Scenery {
       g.textBaseline = 'middle';
       fitText(g, '▼ エレベーター', w / 2, h / 2, w - 20, 52);
     });
-  const face = new GeoBag()
+  const face = new GeoBag(false, false)
     .box(H * 2, WALL, 0.1, PALE, { p: [0, WALL / 2, zE + 0.1] })
     .box(3.6, 2.7, 0.12, 0x8a9098, { p: [0, 1.35, zE + 0.02] })
     .box(1.45, 2.5, 0.1, 0xd4d8dc, { p: [0.75, 1.25, zE - 0.08] })
@@ -291,7 +285,7 @@ export function office(def: StageDef, night: boolean): Scenery {
   }
 
   // --- 会議室：低い腰壁とガラス ---
-  const glass = new GeoBag(),
+  const glass = new GeoBag(false, false),
     pane = (x: number, z: number, w: number, d: number) => {
       glass.box(Math.max(w, 0.04), 1.5, Math.max(d, 0.04), 0xbfe0ee, { p: [x, 1.75, z] });
       b.box(Math.max(w, 0.12), 1, Math.max(d, 0.12), PALE, { p: [x, 0.5, z] })
@@ -354,7 +348,7 @@ export function office(def: StageDef, night: boolean): Scenery {
       seat.position.set(x, 0, z);
       seat.rotation.y = dir;
       seat.updateMatrix();
-      officeChair(b, seat.matrix);
+      chairModel(b, seat.matrix);
     }
   }
 
@@ -483,9 +477,11 @@ export function office(def: StageDef, night: boolean): Scenery {
     });
     panels.add(p.x < 0 ? -H + 0.2 : p.x * (H - 0.82), 1.75, p.z, 0.95, 1.24, u, (-p.x * P) / 2);
   }
-  const tex = atlas.texture();
+  const tex = atlas.texture(),
+    room = b.build();
   group.add(
-    new THREE.Mesh(b.build(), painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.4)),
+    new THREE.Mesh(room, painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.4)),
+    caster(new THREE.Mesh(room)),
     panels.mesh(tex),
   );
   const nearSign = signs.mesh(tex);
@@ -501,26 +497,43 @@ export function office(def: StageDef, night: boolean): Scenery {
   const seats = crowdSeats(NAMED, STROLL.length),
     o = new THREE.Object3D(),
     wood = painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.4),
-    geo = [station(true), station(false)],
+    // 影に写す席。大きな板だけの軽い形
+    rough = new GeoBag(false, false)
+      .box(1.7, 0.05, 0.82, 0, { p: [0, 0.73, 0.86] })
+      .box(1.7, 0.5, 0.03, 0, { p: [0, 0.46, 1.24] })
+      .box(0.66, 0.4, 0.04, 0, { p: [0, 1.1, 1.0] })
+      .box(0.48, 0.07, 0.46, 0, { p: [0, 0.45, 0.02] })
+      .box(0.44, 0.6, 0.05, 0, { p: [0, 0.82, -0.27] })
+      .build(),
     blocks = new Map<string, typeof seats>();
   for (const q of seats) {
-    const k = `${q.bare ? 1 : 0},${Math.sign(q.x)},${q.z > -3 ? 0 : q.z > -22 ? 1 : 2}`;
+    if (q.bare) continue;
+    const k = `${Math.sign(q.x)},${q.z > -3 ? 0 : q.z > -22 ? 1 : 2}`;
     let l = blocks.get(k);
     if (!l) blocks.set(k, (l = []));
     l.push(q);
   }
-  for (const [k, l] of blocks) {
-    const m = new THREE.InstancedMesh(geo[+k[0]], wood, l.length);
+  for (const l of blocks.values()) {
+    const c = caster(new THREE.InstancedMesh(rough, undefined, l.length));
     l.forEach((q, i) => {
       o.position.set(q.x, 0, q.z);
       o.rotation.set(0, q.dir, 0);
       o.scale.setScalar(1);
       o.updateMatrix();
-      m.setMatrixAt(i, o.matrix);
+      c.setMatrixAt(i, o.matrix);
     });
-    m.computeBoundingSphere();
-    group.add(m);
+    c.computeBoundingSphere();
+    group.add(c);
   }
+  // 近くの席だけ、引き出しや画面の中身まで作った形にする [席だけか][遠いか]
+  const desks = [true, false].map((k) =>
+    [stationModel(k), plainStation(k)].map((g) => {
+      const m = new THREE.InstancedMesh(g, wood, seats.length);
+      m.frustumCulled = false;
+      group.add(m);
+      return m;
+    }),
+  );
   const LOOK = ['ichinose', 'reception', 'tamura', 'sakura', 'oda', 'morishita', 'kuroki', 'noguchi'],
     N = seats.length,
     tint = [0xffffff, 0xeae4f4, 0xf6e8dc, 0xdce6f0, 0xf0ecdc, 0xe4f0ea],
@@ -538,6 +551,7 @@ export function office(def: StageDef, night: boolean): Scenery {
       a.userData = { step };
       a.frustumCulled = false;
       group.add(a);
+      if (q === src.near) group.add(walkerCaster(a, src.bones, src.low));
       return a;
     });
   };
@@ -545,7 +559,7 @@ export function office(def: StageDef, night: boolean): Scenery {
     WALKS = ['walk1', 'walk2', 'walk3'],
     walkSrc = WALKS.map((k) => walkerGeometry(k)),
     strollers = walkSrc.map((s) => lods(s, STROLL.length)),
-    all = [...crowd, ...strollers].flat();
+    all = [...desks, ...crowd, ...strollers].flat();
   const people = seats.map((q, i) => ({
       ...q,
       look: i % LOOK.length,
@@ -629,6 +643,19 @@ export function office(def: StageDef, night: boolean): Scenery {
         if (v && (ahead < 0.2 || side > ahead * p.wide + 0.9 || (side < 0.55 && ahead < reach))) return -1;
         return ahead < 2.6 ? 0 : ahead < 8 ? 1 : 2;
       };
+      for (const q of seats) {
+        const ahead = (q.x - p.x) * fx + (q.z - p.z) * fz,
+          side = Math.abs((q.x - p.x) * fz - (q.z - p.z) * fx);
+        if (v && (ahead < -1.8 || side > Math.max(0, ahead) * p.wide + 2.2)) continue;
+        const m = desks[q.bare ? 1 : 0][Math.hypot(ahead, side) < 5.5 ? 0 : 1],
+          k = n.get(m) ?? 0;
+        o.position.set(q.x, 0, q.z);
+        o.rotation.set(0, q.dir, 0);
+        o.scale.setScalar(1);
+        o.updateMatrix();
+        m.setMatrixAt(k, o.matrix);
+        n.set(m, k + 1);
+      }
       people.forEach((q, i) => {
         if (q.off) return;
         const k = level(q.x, q.z);
@@ -671,7 +698,7 @@ export function office(def: StageDef, night: boolean): Scenery {
         m.visible = k > 0;
         if (!k) continue;
         m.instanceMatrix.needsUpdate = true;
-        m.userData.step.needsUpdate = true;
+        if (m.userData.step) m.userData.step.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
       }
     },

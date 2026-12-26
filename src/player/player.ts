@@ -3,7 +3,7 @@ import { STYLES, type MoveDef, type Style, type StyleId } from '../config/moves'
 import { TEXT } from '../config/dialogue';
 import { DASH, FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
 import { GUARD } from '../config/turns';
-import { bladeOf, timeOf, type Blade } from '../config/swings';
+import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
 import { WEAPONS, type GearId, type WeaponId } from '../config/weapons';
 import { audio, vibrate } from '../audio/audio';
 import type { World } from '../combat/world';
@@ -516,31 +516,37 @@ export class Player {
     if (dt > 0) this.model.update(dt);
     this.streak(dt);
   }
-  /** 主人公選びの見本。連続技の動きだけを、続けて見せる */
+  /** 主人公選びの見本。連続技を最後まで続けて見せる。終わったら true */
   preview(moves: (MoveDef | null)[], t: number, dt: number): boolean {
-    let end = 0;
-    for (const m of moves) {
-      if (!m) {
-        end += 0.7;
-        if (t < end) {
-          this.blade = null;
-          this.model.pose(this.style.stance, this.w.time, 14);
-          break;
-        }
+    type Shown = { m: MoveDef | null; ref: SwingRef | null; b: Blade | null; last: boolean };
+    const beats = moves.flatMap<Shown>((m) =>
+      m
+        ? m.hits.map((ref, i) => ({ m, ref, b: bladeOf(ref), last: i === m.hits.length - 1 }))
+        : [{ m, ref: null, b: null, last: true }],
+    );
+    let end = 0,
+      done = true;
+    for (const { m, ref, b, last } of beats) {
+      const q = b && timeOf(b, this.style.quick),
+        len = q ? q.lead + q.tail : 0.9;
+      if (t >= end + len) {
+        end += len;
         continue;
       }
-      const ref = m.hits[0],
-        b = bladeOf(ref),
-        q = timeOf(b, this.style.quick);
-      if (t < end + q.lead + q.tail) {
-        if (this.blade?.s !== b.s) this.blade = b;
-        this.model.pose(`swing:${ref}`, (t - end - q.lead) * q.rate, 26);
+      done = false;
+      if (!m || !q) {
+        this.blade = null;
+        this.model.pose(this.style.stance, this.w.time, 14);
         break;
       }
-      end += q.lead + q.tail;
+      const at = end + q.lead;
+      this.blade = b;
+      this.model.pose(`swing:${ref}`, (t - at) * q.rate, 26);
+      if (t >= at && t - dt < at) this.arc(b, last && m.crush >= 3);
+      break;
     }
     this.sync(dt);
-    return t >= end + 0.1;
+    return done;
   }
   cheer() {
     this.model.pose('cheer', this.w.time, 12);

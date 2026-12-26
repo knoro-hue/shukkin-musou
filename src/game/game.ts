@@ -15,7 +15,7 @@ import { LIFE } from '../config/life';
 import { CINEMA_GRADE, MENACE } from '../config/look';
 import { JOKER } from '../config/rivals';
 import type { Theme } from '../config/stages';
-import { PLAYER } from '../config/tuning';
+import { GLOSS_STEPS, PLAYER } from '../config/tuning';
 import { WEAPONS } from '../config/weapons';
 import { clamp } from '../core/math';
 import { Mob, type Foe } from '../battle/foe';
@@ -24,7 +24,7 @@ import type { FightView } from '../ui/command';
 import { Input } from '../input/input';
 import { equip } from '../life/life';
 import { Player } from '../player/player';
-import { outlineMaterial, toonMaterial } from '../render/materials';
+import { GLOSS, outlineMaterial, metalMaterial, toonMaterial } from '../render/materials';
 import { photoTexture } from '../render/photo';
 import { renderPortraits } from '../render/portraits';
 import { TIER } from '../render/tier';
@@ -252,6 +252,11 @@ export class Game extends MenuFlow {
         store.flush();
         this.applySettings();
       },
+      renew: () => {
+        this.applySettings();
+        this.display.renew();
+        this.draw();
+      },
     };
   }
 
@@ -344,6 +349,8 @@ export class Game extends MenuFlow {
     this.world.cam.hand = s.leftHand ? -1 : 1;
     this.input.mirrored = s.leftHand;
     this.display.setQuality(s.quality);
+    this.post.smooth = s.fxaa;
+    GLOSS.value.set(...(s.gloss.map((k) => GLOSS_STEPS[k] ?? 1) as [number, number, number]));
   }
 
   private sized = '';
@@ -367,7 +374,13 @@ export class Game extends MenuFlow {
     many.setColorAt(0, new THREE.Color(1, 1, 1));
     many.receiveShadow = true;
     group.add(many);
-    for (const m of [toonMaterial(), toonMaterial(THREE.DoubleSide), outlineMaterial(0.012)])
+    for (const m of [
+      toonMaterial(),
+      toonMaterial(THREE.DoubleSide),
+      metalMaterial(),
+      metalMaterial(THREE.DoubleSide),
+      outlineMaterial(0.012),
+    ])
       for (const shadow of [true, false]) {
         const mesh = new THREE.Mesh(box, m);
         mesh.receiveShadow = shadow;
@@ -444,11 +457,11 @@ export class Game extends MenuFlow {
     if (document.hidden) return;
     const real = clamp(ms / 1000, 0, 0.1);
     if (!this.paused) {
-      if (this.world.time > 1.5) this.display.watch(ms);
+      if (this.world.time > 1.5) this.display.watch(ms, this.battle ? 'fight' : this.def.theme);
       this.tick(real);
       this.ui.update(real);
     }
-    this.draw();
+    if (!this.display.probing) this.draw();
   };
 
   private draw() {
@@ -485,7 +498,9 @@ export class Game extends MenuFlow {
       o = v.t < 1 ? w.cam.project(v.x, v.y, v.z) : null;
     if (o && !o.behind && store.data.settings.shake) P.wave.set(o.x, 1 - o.y, v.t * 0.85, (1 - v.t) ** 2 * 0.045);
     else P.wave.w = 0;
+    w.cast(this.display.shade);
     P.render(w.scene, w.cam.cam);
+    this.display.shade.off();
     w.shade();
   }
 

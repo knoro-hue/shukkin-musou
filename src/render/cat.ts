@@ -3,6 +3,7 @@ import GAIT from '../motion/gait.json';
 import { CATS, type BreedId, type CatId } from '../config/cats';
 import { GeoBag, type V3 } from './geo';
 import { outlineMaterial, toonMaterial } from './materials';
+import { caster } from './shade';
 
 /**
  * 猫の体。太さの違う棒をなめらかに溶け合わせた形を式で決め、その表面を網目にする。継ぎ目や角が出ない。
@@ -652,7 +653,9 @@ export class CatModel {
       m = toonMaterial();
     add(body, m);
     add(face, m);
-    add(body, outlineMaterial(0.0045));
+    add(body, outlineMaterial(0.005));
+    add(body, m);
+    caster(this.parts.pop()!);
     this.group.add(root);
     this.pose('stand', 0);
     this.update(0);

@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import type { BossId } from '../config/bosses';
 import type { EnemyId } from '../config/enemies';
 import { lookName, type HeroId, type OutfitId } from '../config/heroes';
-import { GeoBag } from './geo';
 import { figure } from './figure';
 import { RigBuilder, type BoneDefs, type CharModel } from './rig';
 
@@ -289,16 +288,4 @@ export function bossModel(id: BossId, armed = true): CharModel {
       },
     });
   return robot();
-}
-
-/** 備品の複合機 */
-export function copierBag(): GeoBag {
-  return new GeoBag()
-    .box(0.95, 0.75, 0.75, 0xe4e6ea, { p: [0, 0.42, 0] })
-    .box(1.0, 0.12, 0.8, 0x3a4450, { p: [0, 0.86, 0] })
-    .box(0.9, 0.08, 0.7, 0xf4f4f0, { p: [0, 0.98, 0], r: [0.12, 0, 0] })
-    .box(0.3, 0.05, 0.2, 0x40d0ff, { p: [0.28, 0.95, 0.42], r: [0.5, 0, 0] })
-    .box(0.8, 0.14, 0.05, 0x9aa2ac, { p: [0, 0.2, 0.38] })
-    .box(0.8, 0.14, 0.05, 0x9aa2ac, { p: [0, 0.4, 0.38] })
-    .box(0.35, 0.06, 0.5, 0x3a4450, { p: [-0.62, 0.62, 0] });
 }

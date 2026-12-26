@@ -2,9 +2,10 @@ import type { Room } from '../life/room';
 import * as THREE from 'three';
 import { floorAt } from '../config/hall';
 import type { PropKind, AnyStage } from '../config/stages';
-import { GeoBag } from '../render/geo';
 import { outlineMaterial, toonMaterial } from '../render/materials';
+import { caster } from '../render/shade';
 import { resolve, type Box, type Point } from './collision';
+import { vendingModel } from './models';
 import { PROPS, type PropSpec } from './props';
 import { ARENA_R } from '../config/arenas';
 import { buildScenery, type View } from './scenery';
@@ -18,7 +19,6 @@ export interface Prop {
   hp: number;
   alive: boolean;
   box: Box | null;
-  index: number;
   wobble: number;
   child?: Prop;
 }
@@ -30,8 +30,6 @@ export interface Vending {
   glow: THREE.MeshBasicMaterial;
 }
 
-const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-
 /** 1ステージ分の見た目・当たり・置物を持つ */
 export class Stage {
   readonly group = new THREE.Group();
@@ -40,13 +38,13 @@ export class Stage {
   props: Prop[] = [];
   vendings: Vending[] = [];
   private scenery: ReturnType<typeof buildScenery>;
-  private inst = new Map<PropKind, [THREE.InstancedMesh, THREE.InstancedMesh]>();
+  private inst = new Map<PropKind, [THREE.InstancedMesh, THREE.InstancedMesh, THREE.InstancedMesh]>();
   private exitPad: THREE.Mesh;
   private doorOpen = 0;
   private litCount = 0;
   doorState: 'none' | 'closed' | 'opening' | 'open' = 'none';
   private toon = toonMaterial();
-  private line = outlineMaterial(0.022);
+  private line = outlineMaterial(0.012);
   private o = new THREE.Object3D();
 
   constructor(
@@ -81,7 +79,6 @@ export class Stage {
         hp: spec.hp,
         alive: true,
         box,
-        index: this.props.filter((q) => q.kind === p.kind).length,
         wobble: 0,
       };
       if (p.kind === 'monitor') this.props[this.props.length - 1].child = prop;
@@ -93,27 +90,23 @@ export class Stage {
       const a = new THREE.InstancedMesh(g, this.toon, n),
         b = new THREE.InstancedMesh(g, this.line, n);
       a.frustumCulled = b.frustumCulled = false;
-      this.group.add(a, b);
-      this.inst.set(kind, [a, b]);
+      const c = caster(new THREE.InstancedMesh(g, undefined, n));
+      b.instanceMatrix = c.instanceMatrix = a.instanceMatrix;
+      c.frustumCulled = false;
+      this.group.add(a, b, c);
+      this.inst.set(kind, [a, b, c]);
     }
-    this.props.forEach((p) => this.place(p));
+    this.fill();
 
+    const vending = def.vending.length ? vendingModel() : null!;
     for (const v of def.vending) {
-      const s = v.x > 0 ? -Math.PI / 2 : Math.PI / 2,
-        g = new GeoBag()
-          .box(1.1, 2.0, 0.75, 0xd82838, { p: [0, 1, 0] })
-          .box(0.95, 0.9, 0.05, 0x18202c, { p: [0, 1.4, 0.37] })
-          .box(0.7, 0.2, 0.05, 0x18202c, { p: [0, 0.35, 0.37] });
-      for (let i = 0; i < 8; i++)
-        g.box(0.13, 0.26, 0.06, [0x40e060, 0x40a0ff, 0xffd020, 0xff70a0][i % 4], {
-          p: [-0.33 + (i % 4) * 0.22, 1.6 - Math.floor(i / 4) * 0.42, 0.4],
-        });
+      const s = v.x > 0 ? -Math.PI / 2 : Math.PI / 2;
       const mesh = new THREE.Group(),
-        geo = g.build(),
+        geo = vending,
         glow = new THREE.MeshBasicMaterial({ color: 0x80ffd0, transparent: true, opacity: 0.35, depthWrite: false });
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 24).rotateX(-Math.PI / 2), glow);
       ring.position.set(0, 0.03, 0.7);
-      mesh.add(new THREE.Mesh(geo, this.toon), new THREE.Mesh(geo, this.line), ring);
+      mesh.add(new THREE.Mesh(geo, this.toon), new THREE.Mesh(geo, this.line), caster(new THREE.Mesh(geo)), ring);
       mesh.position.set(v.x, this.level(v.x, v.z), v.z);
       mesh.rotation.y = s;
       this.group.add(mesh);
@@ -149,19 +142,34 @@ export class Stage {
     return this.level(x, z) - this.base;
   }
 
-  private place(p: Prop) {
-    const [a, b] = this.inst.get(p.kind)!;
-    if (!p.alive) {
-      a.setMatrixAt(p.index, ZERO);
-      b.setMatrixAt(p.index, ZERO);
-    } else {
-      this.o.position.set(p.x, this.level(p.x, p.z), p.z);
-      this.o.rotation.set(Math.sin(p.wobble * 40) * p.wobble * 0.25, p.rot, Math.cos(p.wobble * 34) * p.wobble * 0.2);
-      this.o.updateMatrix();
-      a.setMatrixAt(p.index, this.o.matrix);
-      b.setMatrixAt(p.index, this.o.matrix);
+  /** カメラに映る備品だけを並べる。view が無ければ全部 */
+  private fill(v?: View) {
+    // 近い順に並べ、輪郭線の形は 7m まで、影の形は 10m までの分だけ描く。遠くの線は画面全体の線描きが受け持つ
+    const far = (p: Prop) => (v ? Math.hypot(p.x - v.x, p.z - v.z) : 0),
+      list = this.props.filter((p) => p.alive).sort((p, q) => far(p) - far(q));
+    for (const [kind, [a, b, c]] of this.inst) {
+      let n = 0,
+        line = 0,
+        cast = 0;
+      for (const p of list) {
+        if (p.kind !== kind) continue;
+        if (v) {
+          const dx = p.x - v.x,
+            dz = p.z - v.z,
+            ahead = dx * v.fx + dz * v.fz;
+          if (ahead < -3 || ahead > 60 || Math.abs(dx * v.fz - dz * v.fx) > Math.max(0, ahead) * v.wide + 3) continue;
+        }
+        this.o.position.set(p.x, this.level(p.x, p.z), p.z);
+        this.o.rotation.set(Math.sin(p.wobble * 40) * p.wobble * 0.25, p.rot, Math.cos(p.wobble * 34) * p.wobble * 0.2);
+        this.o.updateMatrix();
+        a.setMatrixAt(n++, this.o.matrix);
+        if (far(p) < 7) line = n;
+        if (far(p) < 10) cast = n;
+      }
+      [a.count, b.count, c.count] = [n, line, cast];
+      for (const m of [a, b, c]) m.visible = m.count > 0;
+      a.instanceMatrix.needsUpdate = true;
     }
-    a.instanceMatrix.needsUpdate = b.instanceMatrix.needsUpdate = true;
   }
 
   /** 壊れたら true */
@@ -173,7 +181,6 @@ export class Stage {
       p.alive = false;
       if (p.box) p.box.off = true;
     }
-    this.place(p);
     return !p.alive;
   }
 
@@ -246,11 +253,8 @@ export class Stage {
 
   update(t: number, dt: number, view?: View) {
     this.scenery.update(t, dt, view);
-    for (const p of this.props)
-      if (p.wobble > 0) {
-        p.wobble = Math.max(0, p.wobble - dt);
-        if (p.alive) this.place(p);
-      }
+    for (const p of this.props) if (p.wobble > 0) p.wobble = Math.max(0, p.wobble - dt);
+    this.fill(view);
     for (const v of this.vendings) v.glow.opacity = v.used ? 0 : 0.35 + Math.sin(t * 4) * 0.2;
     if (this.exitPad.visible) this.exitPad.scale.setScalar(1 + Math.sin(t * 5) * 0.12);
     if (this.doorState === 'opening') {

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { characterMaterial } from './materials';
 import LOW from '../people/crowd.json';
 import { PARENT } from './motion';
 import type { BoneDefs } from './rig';
@@ -21,6 +20,7 @@ export interface Mark {
   white: [number, number];
 }
 export interface Person {
+  /** スカートの人物か */ skirt: boolean;
   geo: THREE.BufferGeometry;
   bones: Record<string, V3>;
   mark: Mark;
@@ -41,7 +41,7 @@ async function picture(name: string, src: string) {
   const t = new THREE.Texture(im);
   t.flipY = false;
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   t.needsUpdate = true;
   maps.set(name, t);
 }
@@ -91,6 +91,12 @@ function bytes(name: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), (c) => c.charCodeAt(0));
 }
 
+/** 貼り絵の中で、顔の肌と、目や口などの部品が置いてある所か */
+const isSkin = (u: number, v: number) => u > 0.4375 && u < 0.75 && v < 0.3125,
+  isPart = (u: number, v: number) =>
+    v > 0.5 && !(u > 0.4375 && u < 0.75 && v < 0.6875) && !(u < 0.4375 && v < 0.625) && !(u < 0.25 && v < 0.6875);
+export const isFace = (u: number, v: number) => isSkin(u, v) || isPart(u, v);
+
 export function person(name: string): Person {
   const old = people.get(name);
   if (old) return old;
@@ -134,8 +140,24 @@ export function person(name: string): Person {
     nor[i] = N[i] / 127;
   }
   for (let i = 0; i < V * 2; i++) uv[i] = T[i] / 65535;
+  // 顔の面の向きを、頭を包む丸みに寄せる。鼻や頬の細かい起伏で影がまだらにならず、絵の顔の塗りになる
+  const [, hy, hz] = h.bones.head;
+  for (let i = 0; i < V; i++) {
+    const u = uv[i * 2],
+      v = uv[i * 2 + 1],
+      skin = isSkin(u, v);
+    if (!skin && !isPart(u, v)) continue;
+    const x = pos[i * 3],
+      y = (pos[i * 3 + 1] - hy - 0.07) * 0.55,
+      z = Math.max(0, pos[i * 3 + 2] - hz + 0.02),
+      l = Math.hypot(x, y, z) || 1,
+      k = skin ? 0.85 : 1,
+      n = [x / l, y / l, z / l].map((q, j) => q * k + nor[i * 3 + j] * (1 - k)),
+      m = Math.hypot(n[0], n[1], n[2]) || 1;
+    for (let j = 0; j < 3; j++) nor[i * 3 + j] = n[j] / m;
+  }
   // 顔の細かい部品には輪郭線を付けない。まばたきと口開きは差分で持つ
-  const out3 = nor.slice(),
+  const out3 = Float32Array.from(N, (q) => q / 127),
     blink = new Float32Array(V * 3),
     talk = new Float32Array(V * 3);
   for (let i = 0; i < V; i++) if (flat[i]) out3.fill(0, i * 3, i * 3 + 3);
@@ -165,13 +187,14 @@ export function person(name: string): Person {
     const hip = h.bones.legR1[1];
     maps.get(name)!.userData.shorts = [hip - (hip - h.bones.legR2[1]) * 0.45, hip + 0.08];
   }
-  const out = { geo, bones: h.bones, mark: h.mark, map: maps.get(name)! };
+  maps.get(name)!.userData.top = h.mark.top[1];
+  const out = { skirt: SKIRTS.has(name), geo, bones: h.bones, mark: h.mark, map: maps.get(name)! };
   people.set(name, out);
   return out;
 }
 
 /** 頂点を共有し、遠くで使う粗い面だけを差し替えた形 */
-export function farShape(geo: THREE.BufferGeometry, idx: Uint16Array) {
+export function farShape(geo: THREE.BufferGeometry, idx: Uint16Array | Uint32Array) {
   const g = new THREE.BufferGeometry();
   for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
   g.setIndex(new THREE.BufferAttribute(idx, 1));
@@ -188,7 +211,7 @@ export function lineShape(geo: THREE.BufferGeometry) {
     has = (i: number) => o.getX(i) !== 0 || o.getY(i) !== 0 || o.getZ(i) !== 0;
   for (let i = 0; i < all.length; i += 3)
     if (has(all[i]) || has(all[i + 1]) || has(all[i + 2])) idx.push(all[i], all[i + 1], all[i + 2]);
-  return farShape(geo, Uint16Array.from(idx));
+  return farShape(geo, all instanceof Uint32Array ? Uint32Array.from(idx) : Uint16Array.from(idx));
 }
 
 /** 大勢を遠くに描くときの、いちばん粗い形。無い人物は遠くの形を使う */
@@ -210,5 +233,3 @@ export function personBones(p: Person): BoneDefs {
   }
   return d;
 }
-
-export const personMaterial = (map: THREE.Texture) => characterMaterial(map);

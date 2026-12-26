@@ -1,43 +1,112 @@
 import * as THREE from 'three';
 import { painted } from './paint';
+import { CAST, caster, castUniforms } from './shade';
+import { HEMS, LOCKS, type Sway } from './spring';
 
-const band = (v: number[]) => {
-  const t = new THREE.DataTexture(new Uint8Array(v), v.length, 1, THREE.RedFormat);
-  t.minFilter = t.magFilter = THREE.LinearFilter;
-  t.needsUpdate = true;
-  return t;
+/**
+ * セル画の塗り。日なたと影の2色を、くっきりした1本の境目で分ける。
+ * 落ちる影（shade.ts）も同じ境目に合流させるので、二重に暗くならない
+ */
+const cel = (lo: number, hi: number, dark: number) => /* glsl */ `
+float gCast = 1., gLit = 0.;
+vec3 getGradientIrradiance(vec3 normal, vec3 lightDirection) {
+  float k = min(smoothstep(${lo.toFixed(3)}, ${hi.toFixed(3)}, dot(normal, lightDirection)), gCast);
+  gLit = max(gLit, k);
+  return vec3(mix(${dark.toFixed(3)}, 1., k));
+}
+`;
+const WORLD = `
+#include <project_vertex>
+{ vec4 wq = vec4(transformed, 1.);
+#ifdef USE_INSTANCING
+  wq = instanceMatrix * wq;
+#endif
+vCast = (modelMatrix * wq).xyz; }`;
+type Shader = { vertexShader: string; fragmentShader: string; uniforms: Record<string, THREE.IUniform> };
+/** 塗りの境目と、動く影を組み込む */
+const celled = (sh: Shader, lo: number, hi: number, dark: number) => {
+  castUniforms(sh.uniforms);
+  sh.vertexShader = 'varying vec3 vCast;\n' + sh.vertexShader.replace('#include <project_vertex>', WORLD);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <gradientmap_pars_fragment>', `varying vec3 vCast;\n${CAST}${cel(lo, hi, dark)}`)
+    .replace(
+      '#include <lights_fragment_begin>',
+      'gCast = castAt(vCast, inverseTransformDirection(normal, viewMatrix));\n#include <lights_fragment_begin>',
+    );
 };
-/** 人物は影の境目をくっきり1本、物は少しやわらかく */
-const CEL = band([120, 120, 120, 120, 120, 126, 250, 255, 255, 255, 255, 255]),
-  SOFT = band([128, 140, 205, 250, 255]);
 
-/** 人物の縁に回り込む光と、肌・布・髪のやわらかい照り返し */
-const RIM = ` vec3 rn = normalize(normal), re = normalize(vViewPosition); float rf = 1. - abs(dot(rn, re)), side = clamp(rn.x * .55 + rn.y * .75 + .35, 0., 1.);
-      outgoingLight += (diffuseColor.rgb * .75 + .12) * vec3(1.05, 1., .92) * smoothstep(.55, .92, rf) * side * .55;
-      float gl = pow(max(dot(rn, normalize(re + vec3(.35, .8, .45))), 0.), 38.); outgoingLight += (diffuseColor.rgb + .06) * gl * .55;
-      outgoingLight += uRim * (pow(rf, 2.2) * 1.5 + smoothstep(.6, .8, rf) * .5) * (.35 + .65 * clamp(rn.y * .6 + .55, 0., 1.)); outgoingLight = mix(outgoingLight, uHot.rgb * (.3 + pow(rf, 1.5) * 2.2), uHot.a * (.12 + .88 * smoothstep(.15, .8, rf)));
-      float edge = smoothstep(.45, .62, lit) * smoothstep(.95, .7, lit); outgoingLight *= 1. + vec3(.16, .02, -.05) * edge;`;
-/** 影の部分を青紫に寄せ、日なたとの色の差で立体を見せる（セル画の塗り） */
-const tintShade = (sh: { fragmentShader: string }, k: number, rim = false) => {
-  sh.fragmentShader = sh.fragmentShader.replace(
-    '#include <opaque_fragment>',
-    `
-    { float lit = clamp(dot(outgoingLight, vec3(.34)) / max(dot(diffuseColor.rgb, vec3(.34)), .02), 0., 1.2); outgoingLight = mix(outgoingLight * vec3(.86, .9, 1.16), outgoingLight * vec3(1.03, 1.0, .96), smoothstep(.45, .95, lit) ); outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, ${k.toFixed(2)});${rim ? RIM : ''} }
-    #include <opaque_fragment>`,
-  );
+/** 肌・髪・服のツヤの強さ（設定）。1 が標準、0 で消える */
+export const GLOSS = { value: new THREE.Vector3(1, 1, 1) };
+
+/** 人物の仕上げ。影は肌なら赤み、布と髪なら青紫へ寄せ、縁に光を回す */
+const FINISH = `
+{ vec2 cu = vMapUv; float skin = max(step(.4375, cu.x) * step(cu.x, .75) * step(cu.y, .3125), step(cu.x, .25) * step(.4375, cu.y) * step(cu.y, .6875));
+  outgoingLight *= mix(mix(vec3(.80, .78, 1.02), vec3(1.04, .80, .82), skin), vec3(1.04, 1.01, .97), gLit);
+  outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, 1.1);
+  vec3 rn = normalize(normal), re = normalize(vViewPosition); float rf = 1. - abs(dot(rn, re)), side = clamp(rn.x * .55 + rn.y * .75 + .35, 0., 1.);
+  float rl = smoothstep(.66, .72, rf) * side * (.35 + .65 * gLit);
+  outgoingLight += (diffuseColor.rgb * .8 + .08) * vec3(1.05, 1., .92) * rl * .5;
+  // 肌は頬や腕にやわらかく、服は折り目に沿って広めに、光を乗せる
+  float hair = step(.75, cu.x) * step(cu.y, .5), hv = max(dot(rn, normalize(re + vec3(.35, .8, .45))), 0.);
+  float gs = smoothstep(.45, .9, pow(hv, 22.)) * .22 * uGloss.x * skin, gc = (smoothstep(.5, .6, pow(hv, 34.)) * .3 + smoothstep(.55, .95, pow(hv, 9.)) * .1) * uGloss.z * (1. - skin) * (1. - hair);
+  outgoingLight += ((diffuseColor.rgb + .05) * gc + (diffuseColor.rgb * .6 + .4) * gs) * (.25 + .75 * gLit);
+  outgoingLight += uRim * (pow(rf, 2.2) * 1.5 + smoothstep(.6, .8, rf) * .5) * (.35 + .65 * clamp(rn.y * .6 + .55, 0., 1.)); outgoingLight = mix(outgoingLight, uHot.rgb * (.3 + pow(rf, 1.5) * 2.2), uHot.a * (.12 + .88 * smoothstep(.15, .8, rf))); }
+#include <opaque_fragment>`;
+
+/** 揺れもの（spring.ts）のずれを頂点に掛ける。輪郭線にも同じ揺れを掛ける */
+const swayed = (sh: Shader, s: Sway) => {
+  sh.uniforms.uHair = s.hair;
+  sh.uniforms.uHem = s.hem;
+  sh.uniforms.uBust = s.bust;
+  sh.uniforms.uSpan = s.span;
+  sh.vertexShader =
+    `uniform vec4 uHair[${LOCKS * 2}], uHem[${HEMS}], uBust, uSpan;\n` +
+    sh.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+{ float lk = position.x * 23. + position.z * 17.; vec2 dir = normalize(position.xz + vec2(1e-4)); float wind = uBust.w;
+if (uv.x > .75 && uv.y < .5) {
+  float k = clamp((uSpan.x - .07 - position.y) / .3, 0., 1.6), far = smoothstep(.35, 1.1, k); vec4 w = vec4(max(dir.y, 0.), max(dir.x, 0.), max(-dir.y, 0.), max(-dir.x, 0.)); w *= w; vec3 d = vec3(0.);
+  for (int i = 0; i < ${LOCKS}; i++) d += mix(uHair[i].xyz, uHair[i + ${LOCKS}].xyz, far) * w[i];
+  transformed += (d * (.8 + .35 * sin(lk)) + vec3(sin(wind + lk), 0., cos(wind * .8 + lk)) * .006) * k * min(k, 1.); }
+else {
+  if (uSpan.z > 0. && uv.x > .4375 && uv.x < .75 && uv.y > .3125 && uv.y < .5625) { float k = clamp((uSpan.y - position.y) / (uSpan.y - uSpan.z), 0., 1.2); k *= k;
+    float a = fract(atan(dir.x, dir.y) / 6.28319 + 1.) * ${HEMS}., f = fract(a); int i = int(a) % ${HEMS}; vec3 d = mix(uHem[i].xyz, uHem[(i + 1) % ${HEMS}].xyz, f * f * (3. - 2. * f));
+    transformed += (d + vec3(sin(wind + lk), 0., cos(wind + lk)) * .007 + vec3(dir.x, 0., dir.y) * min(length(d) * .4, .05)) * k; }
+  float b = (position.y - uSpan.w) / .09; transformed += uBust.xyz * exp(-b * b) * smoothstep(.03, .1, position.z) * smoothstep(.17, .1, abs(position.x)); } }`,
+    );
 };
+
+/** 金属の照り。見る角度で動く明暗の帯と、刃を走る細い光 */
+const METAL = `
+{ vec3 mn = normalize(normal), mv = normalize(vViewPosition), mr = reflect(-mv, mn); float hi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), w = smoothstep(.1, .34, hi);
+  float f = mr.y * .5 + .5 + mr.x * .14, m = smoothstep(.56, .6, f) + smoothstep(.36, .3, f) * .45;
+  outgoingLight *= mix(1., .52 + .95 * m, w); float st = fract(dot(vCast, vec3(.9, 1.3, .7)) + f * 1.7); outgoingLight += (diffuseColor.rgb * .8 + .2) * w * smoothstep(.42, .45, st) * smoothstep(.53, .5, st) * .55;
+  float ed = 1. - abs(dot(mn, mv)); outgoingLight += (diffuseColor.rgb + .15) * smoothstep(.6, .75, ed) * w * .5; }
+#include <opaque_fragment>`;
 
 /** 物・備品のセル塗り */
 export function toonMaterial(side: THREE.Side = THREE.FrontSide): THREE.MeshToonMaterial {
-  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: SOFT, side });
-  return painted(m, 0.8);
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, side });
+  m.onBeforeCompile = (sh) => celled(sh, -0.06, 0.16, 0.5);
+  m.userData.key = 'cel';
+  return painted(m, 0.5, { flat: true, cel: true });
+}
+/** 武器の塗り。刃や金具は、角度で動く帯の光で金属に見せる */
+export function metalMaterial(side: THREE.Side = THREE.FrontSide): THREE.MeshToonMaterial {
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, side });
+  m.onBeforeCompile = (sh) => {
+    celled(sh, -0.02, 0.06, 0.55);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', METAL);
+  };
+  m.customProgramCacheKey = () => 'metal';
+  return m;
 }
 /** 人物のセル塗り。userData.face は (まばたき, 口開き) の量 */
-export function characterMaterial(map: THREE.Texture): THREE.MeshToonMaterial {
+export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({
       map,
       vertexColors: true,
-      gradientMap: CEL,
       side: THREE.DoubleSide,
       alphaTest: 0.5,
     }),
@@ -54,38 +123,69 @@ export function characterMaterial(map: THREE.Texture): THREE.MeshToonMaterial {
     sh.uniforms.uRim = rim;
     sh.uniforms.uHot = hot;
     sh.uniforms.uShorts = shorts;
+    sh.uniforms.uTop = { value: (map.userData.top as number) ?? 1.63 };
     sh.fragmentShader =
-      'uniform vec3 uRim; uniform vec4 uHot; uniform vec2 uShorts; varying vec2 vRest;\n' +
+      'uniform vec3 uRim; uniform vec4 uHot; uniform vec2 uShorts; varying vec2 vRest; varying vec3 vCrown;\n' +
       sh.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
         if (vRest.x > .5 && vRest.y > uShorts.x && vRest.y < uShorts.y && vMapUv.x < .25 && vMapUv.y > .437 && vMapUv.y < .688) diffuseColor.rgb = vec3(.014, .016, .032);`,
       );
     sh.vertexShader =
-      'uniform vec2 uFace; attribute vec3 aBlink; attribute vec3 aTalk; varying vec2 vRest;\n' +
+      'uniform vec2 uFace; attribute vec3 aBlink; attribute vec3 aTalk; uniform float uTop; varying vec2 vRest; varying vec3 vCrown;\n' +
       sh.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvRest = vec2(0., position.y);\n#if defined(USE_SKINNING) || defined(WALKER)\nvRest.x = 1. - step(4.5, skinIndex.x) * step(skinIndex.x, 16.5);\n#endif\ntransformed += aBlink * uFace.x + aTalk * uFace.y;',
+        '#include <begin_vertex>\nvRest = vec2(0., position.y); vCrown = position - vec3(0., uTop - .125, -.005);\n#if defined(USE_SKINNING) || defined(WALKER)\nvRest.x = 1. - step(4.5, skinIndex.x) * step(skinIndex.x, 16.5);\n#endif\ntransformed += aBlink * uFace.x + aTalk * uFace.y;',
       );
-    // 髪のつや。頭の丸みに沿った光の輪を、毛束ごとに少しずつずらす。髪の絵は貼り絵の右上に置いてある
-    sh.fragmentShader = sh.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `if (vMapUv.x > .75 && vMapUv.y < .5) {
-        vec2 lock = vec2(floor(vMapUv.x * 150.), floor(vMapUv.x * 420.));
-        vec2 rnd = fract(sin(lock * vec2(12.9898, 78.233)) * 43758.5453);
-        float up = normalize(vNormal).y + (rnd.x - .5) * .2 + (rnd.y - .5) * .12;
-        float ring = smoothstep(.3, .4, up) * (1. - smoothstep(.46, .62, up));
-        outgoingLight += (outgoingLight * .75 + .035) * ring * (.45 + .55 * rnd.y);
+    // 天使の輪。頭の丸みに沿った光の帯を、毛束ごとに上下へぎざぎざにずらす。見る向きに付いて動く
+    sh.uniforms.uGloss = GLOSS;
+    sh.fragmentShader =
+      'uniform vec3 uGloss;\n' +
+      sh.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `if (vMapUv.x > .75 && vMapUv.y < .5) {
+        vec2 rnd = fract(sin(vec2(floor(vMapUv.x * 90.), floor(vMapUv.x * 300.)) * vec2(12.9898, 78.233)) * 43758.5453);
+        vec3 hd = normalize(vCrown); float saw = (rnd.x - .5) * .15 + (rnd.y - .5) * .05, el = hd.y;
+        float ring = smoothstep(.4, .425, el + saw) * (1. - smoothstep(.6, .625, el - saw * .5)), soft = smoothstep(.2, .45, el) * (1. - smoothstep(.55, .85, el));
+        float seen = smoothstep(.05, .35, abs(dot(normalize(normal), normalize(vViewPosition)))), g = uGloss.y * (.55 + .45 * gLit) * seen;
+        vec3 tint = diffuseColor.rgb / max(.02, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
+        outgoingLight += outgoingLight * soft * g * .3 + mix(tint, vec3(1.), .45) * ring * g * (.42 + .16 * rnd.y);
       }
       #include <opaque_fragment>`,
-    );
-    tintShade(sh, 1.06, true);
+      );
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', FINISH);
+    if (sway) swayed(sh, sway);
+    celled(sh, -0.01, 0.035, 0.42);
   };
-  m.customProgramCacheKey = () => 'character';
+  m.customProgramCacheKey = () => (sway ? 'character-sway' : 'character');
   return m;
 }
 
-/** 大勢の通行人用。骨の行列の画像を頂点側で読み、1人ずつ違う歩みの位相で動かす。aWalk は (位相 0〜1, 立ち止まり 0〜1) */
+/** 骨の行列の画像を頂点側で読み、1人ずつ違う歩みの位相で動かす。aWalk は (位相 0〜1, 立ち止まり 0〜1) */
+const walking = (sh: Shader, bones: THREE.DataTexture) => {
+  const rows = bones.image.height - 1;
+  sh.uniforms.uBones = { value: bones };
+  const at =
+    'mat4 wb = mat4(0.); for (int i = 0; i < 4; i++) if (skinWeight[i] > 0.01) wb += walkBone(int(skinIndex[i])) * skinWeight[i]; wb /= wb[3][3];';
+  const lit = sh.vertexShader.includes('#include <beginnormal_vertex>') && sh.vertexShader.includes('vNormal');
+  sh.vertexShader =
+    `uniform highp sampler2D uBones; attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec2 aWalk;
+mat4 rowAt(int b, int y) { return mat4(texelFetch(uBones, ivec2(b, y), 0), texelFetch(uBones, ivec2(b + 1, y), 0), texelFetch(uBones, ivec2(b + 2, y), 0), vec4(0., 0., 0., 1.)); }
+mat4 walkBone(int i) { int b = i * 3; float f = fract(aWalk.x) * ${rows}.; int y = int(f); mat4 w = rowAt(b, y) * (1. - fract(f)) + rowAt(b, (y + 1) % ${rows}) * fract(f); return aWalk.y > 0. ? w * (1. - aWalk.y) + rowAt(b, ${rows}) * aWalk.y : w; }
+` +
+    sh.vertexShader
+      .replace(
+        '#include <beginnormal_vertex>',
+        lit
+          ? `#include <beginnormal_vertex>\n${at} objectNormal = (vec4(objectNormal, 0.) * wb).xyz;`
+          : '#include <beginnormal_vertex>',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>\n${lit ? '' : at} transformed = (vec4(transformed, 1.) * wb).xyz;`,
+      );
+};
+/** 大勢の通行人用の塗り */
 export function walkerMaterial(map: THREE.Texture, bones: THREE.DataTexture): THREE.MeshToonMaterial {
   const m = characterMaterial(map),
     base = m.onBeforeCompile,
@@ -94,57 +194,35 @@ export function walkerMaterial(map: THREE.Texture, bones: THREE.DataTexture): TH
   m.defines = { ...m.defines, WALKER: 1 };
   m.onBeforeCompile = (sh, r) => {
     base.call(m, sh, r);
-    sh.uniforms.uBones = { value: bones };
-    sh.vertexShader =
-      `uniform highp sampler2D uBones; attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec2 aWalk;
-mat4 rowAt(int b, int y) { return mat4(texelFetch(uBones, ivec2(b, y), 0), texelFetch(uBones, ivec2(b + 1, y), 0), texelFetch(uBones, ivec2(b + 2, y), 0), vec4(0., 0., 0., 1.)); }
-mat4 walkBone(int i) { int b = i * 3; float f = fract(aWalk.x) * ${rows}.; int y = int(f); mat4 w = rowAt(b, y) * (1. - fract(f)) + rowAt(b, (y + 1) % ${rows}) * fract(f); return aWalk.y > 0. ? w * (1. - aWalk.y) + rowAt(b, ${rows}) * aWalk.y : w; }
-` +
-      sh.vertexShader
-        .replace(
-          '#include <beginnormal_vertex>',
-          `#include <beginnormal_vertex>
-mat4 wb = mat4(0.); for (int i = 0; i < 4; i++) if (skinWeight[i] > 0.01) wb += walkBone(int(skinIndex[i])) * skinWeight[i]; wb /= wb[3][3]; objectNormal = (vec4(objectNormal, 0.) * wb).xyz;`,
-        )
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = (vec4(transformed, 1.) * wb).xyz;');
+    walking(sh, bones);
   };
   m.customProgramCacheKey = () => 'walker' + rows;
   return m;
 }
 
-/** 床に落ちる影の向き（高さ1mあたりのずれ） */
-export const SUN = { value: new THREE.Vector2(0.3, 0.4) };
-/** 人物の形を床へ押しつぶして描く影。重なっても濃くならないよう、同じ画素は1度だけ塗る */
-export const flatShadow = (() => {
-  let m: THREE.MeshBasicMaterial | null = null;
-  return () => {
-    if (m) return m;
-    m = new THREE.MeshBasicMaterial({
-      color: 0x141024,
-      transparent: true,
-      opacity: 0.34,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-      stencilWrite: true,
-      stencilFunc: THREE.EqualStencilFunc,
-      stencilRef: 0,
-      stencilZPass: THREE.IncrementStencilOp,
-    });
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.uSun = SUN;
-      sh.vertexShader =
-        'uniform vec2 uSun;\n' +
-        sh.vertexShader.replace(
-          '#include <project_vertex>',
-          'vec4 sw = modelMatrix * vec4(transformed, 1.); float sh = max(sw.y, 0.); sw.xz -= uSun * sh; sw.y = .03; vec4 mvPosition = viewMatrix * sw; gl_Position = projectionMatrix * mvPosition;',
-        );
-    };
-    m.customProgramCacheKey = () => 'flat-shadow';
-    return m;
+/** 大勢の通行人の、影に写す形 */
+export function walkerCaster(
+  a: THREE.InstancedMesh,
+  bones: THREE.DataTexture,
+  rough: THREE.BufferGeometry,
+): THREE.InstancedMesh {
+  const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false }),
+    rows = bones.image.height - 1,
+    g = new THREE.BufferGeometry(),
+    c = caster(new THREE.InstancedMesh(g, m, 0));
+  // 頂点と歩みの位相は元の形と共有し、面だけを粗くする
+  for (const k in a.geometry.attributes) g.setAttribute(k, a.geometry.attributes[k]);
+  g.setIndex(rough.index);
+  m.onBeforeCompile = (sh) => walking(sh, bones);
+  m.customProgramCacheKey = () => 'walker-cast' + rows;
+  c.material = m;
+  c.instanceMatrix = a.instanceMatrix;
+  c.frustumCulled = false;
+  c.onBeforeRender = () => {
+    c.count = a.count;
   };
-})();
+  return c;
+}
 
 /** 床に映る逆さの姿。戦いの場の、半透明の床の下に描く */
 export function mirrorMaterial(map: THREE.Texture | null): THREE.MeshBasicMaterial {
@@ -165,26 +243,30 @@ export function mirrorMaterial(map: THREE.Texture | null): THREE.MeshBasicMateri
   return m;
 }
 
-/** 裏面を膨らませて描く輪郭線 */
-export function outlineMaterial(width = 0.03, color = 0x2e1c22, map?: THREE.Texture): THREE.MeshBasicMaterial {
-  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
+/** 裏面を膨らませて描く輪郭線。線の色は塗りの色を濃くしたもので、太さは画面上でほぼ一定に保つ */
+export function outlineMaterial(width = 0.03, map?: THREE.Texture, sway?: Sway): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true });
   const w = { value: width };
   // 透けた飾り（レースなど）には線を出さない
   if (map) {
     m.map = map;
     m.alphaTest = 0.5;
-    m.customProgramCacheKey = () => 'outline-map';
   }
+  m.customProgramCacheKey = () => `outline${map ? '-map' : ''}${sway ? '-sway' : ''}`;
   m.onBeforeCompile = (sh) => {
-    if (map)
-      sh.fragmentShader = sh.fragmentShader.replace(
-        '#include <map_fragment>',
-        'diffuseColor.a *= texture2D(map, vMapUv).a;',
-      );
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `{ vec3 k = diffuseColor.rgb; float top = max(k.r, max(k.g, k.b)); outgoingLight = mix(k * k * .42 + k * .05, diffuse, step(diffuse.r + diffuse.g + diffuse.b, 2.9)) + vec3(.012, .006, .014) * step(top, 1.); }
+      #include <opaque_fragment>`,
+    );
     sh.uniforms.uOutline = w;
+    if (sway) swayed(sh, sway);
     sh.vertexShader =
       'attribute vec3 aOut;\nuniform float uOutline;\n' +
-      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += aOut * uOutline;');
+      sh.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\ntransformed += aOut * uOutline * clamp(length((modelViewMatrix * vec4(position, 1.)).xyz) * .28, .5, 3.);',
+      );
   };
   return m;
 }

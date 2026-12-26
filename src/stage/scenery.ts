@@ -1,5 +1,6 @@
 import type { Room } from '../life/room';
 import * as THREE from 'three';
+import { caster } from '../render/shade';
 import { akiba } from './akiba';
 import { arena, type Lit } from './arena';
 import { BOSSES } from '../config/bosses';
@@ -45,7 +46,7 @@ function floorMesh(w: number, d: number, x: number, z: number, tex: THREE.Textur
 function interior(def: AnyStage): Scenery {
   const group = new THREE.Group(),
     boxes: Box[] = [],
-    bag = new GeoBag(),
+    bag = new GeoBag(false, false),
     atlas = new Atlas(1024, 1024),
     panels = new Panels();
   const H = def.half,
@@ -194,7 +195,7 @@ function interior(def: AnyStage): Scenery {
         .box(0.45, 4.4, 0.45, trim, { p: [s * 2.65, 2.2, z] });
       boxes.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - 0.2, maxZ: z + 0.2 });
     }
-    const db = new GeoBag()
+    const db = new GeoBag(false, false)
       .box(2.55, 4.1, 0.24, 0x7a2a22, { p: [-1.28, 2.05, 0] })
       .box(2.55, 4.1, 0.24, 0x7a2a22, { p: [1.28, 2.05, 0] })
       .box(0.05, 4.1, 0.27, 0x100808)
@@ -242,7 +243,11 @@ function interior(def: AnyStage): Scenery {
     });
     panels.add(0, 3.2, def.zMin + 0.05, 4.2, 4.2, uv);
   }
-  group.add(new THREE.Mesh(bag.build(), painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.7)));
+  const things = bag.build();
+  group.add(
+    new THREE.Mesh(things, painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.7)),
+    caster(new THREE.Mesh(things)),
+  );
   group.add(panels.mesh(atlas.texture()));
   const sc: Scenery & { crests: THREE.MeshBasicMaterial[]; door: THREE.Mesh | null } = {
     group,

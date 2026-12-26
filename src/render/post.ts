@@ -60,13 +60,16 @@ export class Post {
     { t: null, px: new THREE.Vector2(), clip: new THREE.Vector2(), tan2: new THREE.Vector2() },
   );
   private mix = quad(
-    `varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave; uniform float aspect;
+    `varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx, dpx; uniform float ink; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave; uniform float aspect;
     // 明るすぎる色は、色味を残したまま抑え、ごく強い光の芯だけ白くする
     vec3 shoulder(vec3 c){ float m = max(c.r, max(c.g, c.b)); if (m < .78) return c; float n = .78 + .22 * (1. - exp(-(m - .78) / .7)); return mix(c * n / m, vec3(n), smoothstep(2.2, 11., m) * .85); }
+    // 奥行きの逆数は、平らな面の上では画面に沿ってまっすぐ変わる。折れや段差の所だけに線が出る
+    float iz(vec2 u){ float z = texture2D(deep, u).r; return (clip.y - z * (clip.y - clip.x)) / (clip.x * clip.y); }
+    float line(vec2 u, float z){ vec2 e = dpx; float o = iz(u), a = iz(u + vec2(e.x, 0.)) + iz(u - vec2(e.x, 0.)) - 2. * o, b = iz(u + vec2(0., e.y)) + iz(u - vec2(0., e.y)) - 2. * o; float k = max(max(a, 0.), max(b, 0.)) / o, c = max(max(-a, 0.), max(-b, 0.)) / o; return max(smoothstep(.012, .045, k), smoothstep(.006, .02, c) * .8) * smoothstep(130., 25., z); }
     void main(){
       vec2 d = v - mid, at = v; if (wave.w > .001) { vec2 q = (v - wave.xy) * vec2(aspect, 1.); float l = length(q), k = (l - wave.z) * 11.; at -= q / max(l, .001) * exp(-k * k) * wave.w / vec2(aspect, 1.); }
       vec3 c = texture2D(t, at).rgb;
-      if (dof.w > 0.) { float z = texture2D(deep, v).r, solid = step(z, .999999); z = clip.x * clip.y / (clip.y - z * (clip.y - clip.x)); float o = (texture2D(ao, v + apx * vec2(.5, 1.5)).r + texture2D(ao, v + apx * vec2(-1.5, .5)).r + texture2D(ao, v + apx * vec2(-.5, -1.5)).r + texture2D(ao, v + apx * vec2(1.5, -.5)).r) * .25; c *= mix(vec3(.2, .22, .36), vec3(1.), o);
+      if (dof.w > 0.) { float z = texture2D(deep, v).r, solid = step(z, .999999); z = clip.x * clip.y / (clip.y - z * (clip.y - clip.x)); float o = (texture2D(ao, v + apx * vec2(.5, 1.5)).r + texture2D(ao, v + apx * vec2(-1.5, .5)).r + texture2D(ao, v + apx * vec2(-.5, -1.5)).r + texture2D(ao, v + apx * vec2(1.5, -.5)).r) * .25; c *= mix(vec3(.2, .22, .36), vec3(1.), o); if (solid > .5) c *= mix(vec3(1.), vec3(.2, .17, .3), line(at, z) * ink);
         c = mix(c, texture2D(soft, v).rgb, smoothstep(dof.x, dof.y, z) * dof.z * solid); }
       if (blur > .01) { float e = blur * smoothstep(.08, .6, length(d)); for (int i = 1; i < 7; i++) c += texture2D(t, v - d * e * float(i) * .035).rgb; c /= 7.; }
       if (split > .01) { vec2 o = d * split * .03; c.r = texture2D(t, v - o).r; c.b = texture2D(t, v + o).b; }
@@ -84,6 +87,8 @@ export class Post {
       deep: null,
       clip: new THREE.Vector2(),
       apx: new THREE.Vector2(),
+      dpx: new THREE.Vector2(),
+      ink: 0.75,
       dof: new THREE.Vector4(),
       bloom: 0.5,
       expo: 1,
@@ -101,6 +106,24 @@ export class Post {
     },
   );
 
+  /** 仕上げの絵から、明るさの段差に沿ってギザギザをならす（FXAA） */
+  private fxaa = quad(
+    `varying vec2 v; uniform sampler2D t; uniform vec2 px;
+    float y(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
+    void main(){
+      vec3 m = texture2D(t, v).rgb; float a = y(texture2D(t, v + px * vec2(-1., -1.)).rgb), b = y(texture2D(t, v + px * vec2(1., -1.)).rgb), c = y(texture2D(t, v + px * vec2(-1., 1.)).rgb), d = y(texture2D(t, v + px).rgb), e = y(m);
+      float lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
+      if (hi - lo < max(.035, hi * .11)) { gl_FragColor = vec4(m, 1.); return; }
+      vec2 q = vec2((c + d) - (a + b), (a + c) - (b + d)); float k = 1. / (min(abs(q.x), abs(q.y)) + max((a + b + c + d) * .03125, .0078)); q = clamp(q * k, -8., 8.) * px;
+      vec3 s = .5 * (texture2D(t, v - q / 6.).rgb + texture2D(t, v + q / 6.).rgb), w = s * .5 + .25 * (texture2D(t, v - q * .5).rgb + texture2D(t, v + q * .5).rgb); float l = y(w);
+      gl_FragColor = vec4(l < lo || l > hi ? s : w, 1.);
+    }`,
+    { t: null, px: new THREE.Vector2() },
+  );
+  /** 輪郭のギザギザをならすか（設定） */
+  smooth = true;
+  private last: THREE.WebGLRenderTarget | null = null;
+
   constructor(private r: THREE.WebGLRenderer) {
     this.up.blending = THREE.AdditiveBlending;
     this.up.transparent = true;
@@ -112,6 +135,8 @@ export class Post {
     this.main?.depthTexture?.dispose();
     this.main?.dispose();
     this.main = null;
+    this.last?.dispose();
+    this.last = null;
     for (const c of [...this.chain, ...this.shade, ...this.soft]) c.dispose();
     this.chain = [];
     this.shade = [];
@@ -163,7 +188,7 @@ export class Post {
   /** 後処理のプログラムを先に作っておく */
   warm() {
     this.target(() => {
-      for (const m of [this.down, this.up, this.ao, this.mix]) {
+      for (const m of [this.down, this.up, this.ao, this.mix, this.fxaa]) {
         this.mesh.material = m;
         this.r.compile(this.scene, this.cam);
       }
@@ -175,7 +200,9 @@ export class Post {
     const s = this.r.getDrawingBufferSize(new THREE.Vector2()),
       lite = this.level !== 'full',
       c = (this.color ??= this.pick()),
-      o = { ...c, depthBuffer: false } as const;
+      o = { ...c, depthBuffer: false } as const,
+      // 解像度を上げても、にじみとぼけの広がりは画面の見た目で同じにする
+      wide = Math.max(1, this.r.getPixelRatio() / 2);
     this.main = new THREE.WebGLRenderTarget(s.x, s.y, {
       ...c,
       stencilBuffer: true,
@@ -188,10 +215,10 @@ export class Post {
       const at = (k: number, f: object) =>
         new THREE.WebGLRenderTarget(Math.max(2, Math.round(s.x / k)), Math.max(2, Math.round(s.y / k)), f);
       this.shade = [at(2, { depthBuffer: false })];
-      this.soft = [at(4, o), at(8, o)];
+      this.soft = [at(4 * wide, o), at(8 * wide, o)];
     }
     for (let i = 0, w = s.x, h = s.y; i < (lite ? LEVELS - 1 : LEVELS); i++) {
-      const k = i ? 2 : lite ? 6 : 4;
+      const k = i ? 2 : (lite ? 6 : 4) * wide;
       w = Math.max(2, Math.round(w / k));
       h = Math.max(2, Math.round(h / k));
       this.chain.push(new THREE.WebGLRenderTarget(w, h, o));
@@ -231,6 +258,9 @@ export class Post {
         th = Math.tan((cam.fov * Math.PI) / 360);
       a.t.value = q.deep.value = D;
       a.px.value.set(1 / this.main!.width, 1 / this.main!.height);
+      // 線の太さは、画面の見た目でおよそ1ピクセル
+      const px = Math.max(1, this.r.getPixelRatio() * 0.6);
+      q.dpx.value.set(px / this.main!.width, px / this.main!.height);
       a.clip.value.set(cam.near, cam.far);
       q.clip.value.set(cam.near, cam.far);
       a.tan2.value.set(th * cam.aspect, th);
@@ -266,7 +296,11 @@ export class Post {
     u.split.value = this.split;
     u.flash.value = this.flash;
     u.aspect.value = cam.aspect;
-    this.pass(this.mix, this.main, null);
+    if (this.smooth) {
+      this.last ??= new THREE.WebGLRenderTarget(this.main!.width, this.main!.height, { depthBuffer: false });
+      this.pass(this.mix, this.main, this.last);
+      this.pass(this.fxaa, this.last, null);
+    } else this.pass(this.mix, this.main, null);
     r.autoClear = auto;
   }
 }
