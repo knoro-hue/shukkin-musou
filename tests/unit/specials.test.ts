@@ -3,7 +3,6 @@ import { SWINGS } from '../../src/config/swings';
 import { ARTES } from '../../src/config/artes';
 import { ELEMENTS } from '../../src/config/look';
 import { STYLES } from '../../src/config/moves';
-import { FINALES } from '../../src/config/finales';
 import { EsperCastController } from '../../src/battle/esper';
 import { CASTS, type CastKey, type CastLine } from '../../src/config/esper';
 import { RITES, riteOf } from '../../src/config/rites';
@@ -28,7 +27,8 @@ describe('必殺技', () => {
         if (b.do === 'rain') expect(b.t + b.n * b.gap + 0.3, d.name).toBeLessThan(lastHit(d) + 0.35);
         if (b.do === 'realm') expect(b.t + b.sec, d.name).toBeLessThan(d.time);
       }
-      expect(d.time).toBeLessThanOrEqual(5);
+      // 長く唱える技だけは、放つまでの詠唱の分だけ長い
+      expect(d.time).toBeLessThanOrEqual(d.cry ? 7 : 5);
     }
   });
   it('決めの一撃まで、知らない姿勢や逆戻りする姿勢がない', () => {
@@ -55,15 +55,17 @@ describe('必殺技', () => {
         for (let i = 1; i < L.length; i++) expect(L[i][0], d.name).toBeGreaterThan(L[i - 1][0]);
   });
   it('光は1つずつ専用で、共通の爆発を使わない', () => {
-    const arts = all
-      .map(([, d]) => d.beats.find((b) => 'last' in b && b.last)!)
-      .map((b) => (b.do === 'art' ? b.id : ''));
-    expect(arts).not.toContain('');
-    expect(new Set(arts).size).toBe(all.length);
-    expect(new Set(Object.values(FINALES).map((f) => f.kind)).size).toBe(Object.keys(STYLES).length);
+    const arts = all.map(([, d]) => d.beats.filter((b) => b.do === 'finish')).flat();
+    expect(arts.length).toBe(all.length);
+    // 重ねる細い光は、使い回さない。中心へ縮んで消える虚空と、黒い龍には重ねない
+    const ids = arts.map((b) => b.id).filter(Boolean);
+    expect(new Set(ids).size).toBe(ids.length);
     const src = import.meta.glob('/src/**/*.ts', { query: '?raw', import: 'default', eager: true });
     for (const [k, t] of Object.entries(src)) {
       expect(t as string, k).not.toMatch(/spawnExplosion|\.boom\(|do: 'boom'/);
+      // 技の光は、足し算の合成と紙吹雪に頼らない
+      if (/render\/(blaze|arts|finish\w+|dragon|trail|cinema|realm)\.ts$|heroturn\.ts$|special\.ts$/.test(k))
+        expect(t as string, k).not.toMatch(/AdditiveBlending|\.papers\(|\.confetti\(/);
       if (/arts\.ts$/.test(k)) expect(t as string, k).not.toMatch(/\.dome\(|\.smoke\(/);
     }
   });
@@ -85,7 +87,7 @@ describe('必殺技', () => {
       expect(Math.cos(b.a)).toBeLessThan(0);
     }
     // 敵が崩れるのは、0.15秒遅れ
-    expect(SPECIALS.rulers.beats.find((b) => b.do === 'art' && b.last)).toMatchObject({ late: 0.15 });
+    expect(SPECIALS.rulers.beats.find((b) => b.do === 'finish')).toMatchObject({ late: 0.15 });
   });
 });
 describe('魔導書の術', () => {

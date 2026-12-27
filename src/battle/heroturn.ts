@@ -1,3 +1,5 @@
+import { FINISH_FEEL } from '../config/finish';
+import type { FinishPlan } from '../render/finishvfx';
 import { Vector3 } from 'three';
 import { audio } from '../audio/audio';
 import { GIFT } from '../config/arms';
@@ -241,6 +243,38 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
   F.opened = false;
 }
 
+/** 締めの光を仕掛ける。hit は当たるまでの秒、strike は放ってから届くまでの秒。以後は FinishVFXRunner が進める */
+function arm(F: Fight, m: MoveDef, f: () => Foe, hit: number, strike: number, on: FinishPlan['on']) {
+  const { p, w } = F,
+    spec = m.finishVfxPreset;
+  if (!spec) return;
+  const mid = (o: Foe): P3 => ({ x: o.x, y: o.y + Math.min(1.5, o.model.height * 0.55), z: o.z });
+  w.fx.finish.arm(
+    {
+      spec,
+      hit,
+      antic: 0.55,
+      strike: Math.max(0.01, strike - FINISH_FEEL.squeeze),
+      impact: FINISH_FEEL.impact,
+      rest: FINISH_FEEL.rest,
+      duck: FINISH_FEEL.duck.tech,
+      on,
+    },
+    {
+      el: p.element,
+      hand: () => source(F, p.blade),
+      foes: () => (m.area === 'all' ? [f(), ...w.living.filter((o) => o !== f())] : [f()]).map(mid),
+    },
+  );
+}
+/** 締めが当たるまでの、手元を離れてからの秒数 */
+const travel = (m: MoveDef, psy: boolean, shoot: boolean) =>
+  (psy ? PUNCH.tech.fly : shoot ? m.shot!.fly : m.way === 'cross' ? (m.late ?? 0) : 0) + spanOf(m);
+/** 締めの、技ごとの細い光。体で打つ技は当たる瞬間に、飛ばす技は放つ瞬間に出す */
+const accent = (F: Fight, m: MoveDef, f: () => Foe, fly: number) => () => {
+  if (m.art) art(F, m.art, f(), m.hits.length - 1, fly);
+};
+
 /** 振りの並び。1撃ごとに、溜め → 振り抜き → 当たり → 余韻 → 構え直し を1本の時計で進める */
 function* swings(
   F: Fight,
@@ -282,6 +316,18 @@ function* swings(
     base = dirTo(hx, hz, f.x, f.z),
     // 宙の相手を続けて打つ間は、自分も浮いている
     aloft = m.float && !far && beats.length > 1 ? m.float * 0.6 : 0;
+  if (tech) {
+    const shoot = !!m.shot,
+      late = travel(m, false, shoot),
+      look = accent(F, m, () => f, 0);
+    arm(F, m, () => f, lastAt - first + late, (shoot ? 0 : beats[beats.length - 1].whip) + late, {
+      STRIKE: () => {
+        decree(F);
+        if (shoot) look();
+      },
+      BURST: shoot ? undefined : look,
+    });
+  }
   let ghost = 0;
   for (const [i, q] of beats.entries()) {
     const { s } = q.b,
@@ -309,8 +355,8 @@ function* swings(
       pass = 0;
     p.line.begin({
       STRIKE: () => {
-        if (final && tech) decree(F);
-        else if (final) audio.say(p.hero, 'atk');
+        // 技の決め台詞は、締めの光の STRIKE が言わせる
+        if (final && !tech) audio.say(p.hero, 'atk');
         if (!s.shot) audio.sfx(q.hold || m.crush >= 3 ? 'swingHeavy' : 'swing');
         if (!q.hold) return;
         if (all) F.director.play(SHOTS.wide, p, foe, -side);
@@ -432,6 +478,15 @@ function* castMove(F: Fight, m: MoveDef, f: Foe, tech: boolean, side: number): S
     span = spanOf(m),
     // 反射の術は、読んでいる間に相手が踏み込んでくる
     go = m.way === 'counter' ? lure(f, f.x, f.z, p.x, p.z, 2.3) : null;
+  if (tech) {
+    const fly = travel(m, true, false);
+    arm(F, m, () => f, line.keys.find((k) => k.cue === 'ON_SPECIAL_RELEASE')!.at + fly, fly, {
+      STRIKE: () => {
+        decree(F);
+        accent(F, m, () => f, fist.fly)();
+      },
+    });
+  }
   yield* esperCast(F, m.name, f, line, {
     each: (t) => {
       const k = (t - 2.5) / (line.sec - 0.12 - 2.5);
@@ -503,8 +558,7 @@ function* esperCast(
         if (full) audio.hush(hit - still);
         B.flare(...handOf(F, 'handL'), full ? 0.34 : 0.2, p.hue, hit - still);
       } else if (q.cue === 'ON_SPECIAL_RELEASE') {
-        if (full) decree(F);
-        else audio.say(p.hero, 'atk');
+        if (!full) audio.say(p.hero, 'atk');
         w.fx.release(...handOf(F, 'handL'), fist.kick, fist.drama);
         w.fx.hitStop(fist.stop);
         w.fx.addShake(fist.shake);
@@ -628,7 +682,8 @@ function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: number)
   p.arc(b, big && !tech);
   if (fist) sigil(F);
   // 術と銃の光は、手元から出て相手へ走る。斬撃は、当たる時刻に出す
-  if (look) F.later(fist || shoot ? 0 : fly, () => art(F, look, f, i, fist ? fly : 0));
+  // 技の締めの光は、FinishVFXRunner だけが出す
+  if (look && !(tech && final)) F.later(fist || shoot ? 0 : fly, () => art(F, look, f, i, fist ? fly : 0));
   if (shoot && !tech) volley(F, m, f, fly);
   else if (shoot) {
     w.fx.addShake(m.shot!.kind === 'slug' ? 0.22 : 0.06);
@@ -650,6 +705,7 @@ function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: number)
       p.graze(o, { x: p.x, z: p.z }, behind ? 0.2 : undefined, behind ? 0.035 : undefined, behind);
   };
   const strike = () => {
+    if (tech && final) w.fx.finish.land();
     const sum = m.hits.length * POWER.dmg * (split ? 1 + GIFT.split / n : 1);
     for (const [o, k] of targets) {
       if (!o.alive) continue;
@@ -670,7 +726,7 @@ function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: number)
         behind,
         // 相手の反応が始まる時刻。省いた技は、当たったその歩から動き始める
         delay: m.way === 'cross' ? undefined : m.late,
-        stop: behind ? GRAND.slip.stop : m.stop,
+        stop: tech && final ? m.finishVfxPreset!.hitStopMs / 1000 : undefined,
       });
       if (hit && m.slam) o.plunge();
       if (hit && m.stun && o.alive) {
@@ -678,13 +734,12 @@ function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: number)
         w.events.popup('硬直', o.x, o.model.height + 0.7, o.z, 'perfect');
       }
     }
-    if (behind) w.fx.addShake(GRAND.slip.shake);
-    if (fist) {
+    if (fist && !tech) {
       w.fx.hitStop(fist.hit);
       w.fx.addShake(fist.quake);
       w.fx.punch(fist.kick);
-      if (tech) w.fx.shock(f.x, y, f.z);
     }
+    if (fist && tech) w.fx.shock(f.x, y, f.z);
     w.hitProps(f.x, f.z, 1.2, 30);
     if (tech && final && p.gift('after')) echo(F, f, m);
     // 背後からの一撃は、止め絵の直後に崩れるところを等速で見せる

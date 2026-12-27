@@ -14,11 +14,14 @@ def lines(root):
     # 必殺技と奥義
     for file, key in (('specials', 'special'), ('artes', 'arte'), ('units', 'unit')):
         arm = ''
-        for m in re.finditer(r"^  (\w+): \{|^ +name: '[^']*',\n(?: +read: '[^']*',\n)? +line: '([^']*)'", read(file), re.M):
+        for m in re.finditer(r"^  (\w+): \{|^ +name: '[^']*',\n(?: +read: '[^']*',\n)? +line: '([^']*)',(?:\n +cry: '([^']*)')?", read(file), re.M):
             if m[1]:
                 arm = m[1]
             else:
-                out.append((f'{key}-{arm}', [m[2]], 'special'))
+                # 放つ瞬間の決め台詞を別に持つ技は、先の1句を詠唱の声で読む
+                out.append((f'{key}-{arm}', [m[2]], 'incant' if m[3] else 'special'))
+                if m[3]:
+                    out.append((f'{key}-{arm}-cry', [m[3]], 'special'))
     return out
 
 

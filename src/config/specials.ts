@@ -23,8 +23,8 @@ export type Beat =
   | { t: number; do: 'stow' | 'take' }
   /** 残像を引いて、相手の周りを回り込む。a は最初の立ち位置を 0 とした角度、r は相手の中心からの距離。pass なら抜けた向きのまま */
   | { t: number; do: 'step'; a: number; r: number; sec: number; pass?: boolean }
-  /** 技ごとの光（render/arts.ts）。dmg があれば当てる。late は、当たってから相手が崩れるまでの秒数 */
-  | { t: number; do: 'art'; id: ArtId; n?: number; dmg?: number; last?: boolean; late?: number }
+  /** 途中の光（render/arts.ts）。dmg があれば当てる */
+  | { t: number; do: 'art'; id: ArtId; n?: number; dmg?: number }
   /** 敵の横をすり抜けて斬る */
   | { t: number; do: 'dash'; dmg: number }
   /** 手元から n 発を gap 秒おきに撃つ。dmg は合計 */
@@ -32,8 +32,8 @@ export type Beat =
   | { t: number; do: 'twister'; r: number; sec: number; n: number; dmg: number }
   /** 密着して急所を打つ */
   | { t: number; do: 'jab'; dmg: number }
-  /** 締め。形は武器ごとに config/finales.ts で決まる */
-  | { t: number; do: 'end'; r: number; dmg: number; last?: boolean }
+  /** 締め。形・止め・画角は config/finish.ts で決まり、FinishVFXRunner が出す。id は重ねる細い光、late は相手が崩れるまでの秒数 */
+  | { t: number; do: 'finish'; dmg: number; last: true; id?: ArtId; late?: number }
   /** 周りの世界を塗り替える */
   | { t: number; do: 'realm'; kind: RealmKind; sec: number };
 export interface SpecialDef {
@@ -41,6 +41,7 @@ export interface SpecialDef {
   name: string;
   /** 名前の読み */ read?: string;
   line: string;
+  /** 放つ瞬間に叫ぶ決め台詞。声の鍵は、技の鍵に -cry を付けたもの */ cry?: string;
   time: number;
   /** 決めの擬音 */ word: string;
   /** 締めの飛ばし方。省いた所は、武器の決まり（finales.ts）に従う */ fling?: Partial<Finale>;
@@ -90,7 +91,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
       { t: 0.35, do: 'gather', sec: 1.05 },
       { t: 1.2, do: 'focus', sec: 0.5 },
       { t: 1.58, do: 'hush', sec: 0.12 },
-      { t: 1.75, do: 'art', id: 'overlord', dmg: 106, last: true },
+      { t: 1.75, do: 'finish', id: 'overlord', dmg: 106, last: true },
     ],
     // 腰を落として右拳を引き、踏み込みと同時に正拳を突く
     pose: [[0, 'chargeRush', 0, 1], ...wind('straight', 1.75, 0.34), still('straight', 1.75, 0.16)],
@@ -123,7 +124,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
       { t: 1.44, do: 'step', a: Math.PI, r: 2, sec: 0.18, pass: true },
       { t: 1.55, do: 'art', id: 'sever', dmg: 40 },
       { t: 2.0, do: 'stow' },
-      { t: 2.3, do: 'art', id: 'verdict', dmg: 66, last: true },
+      { t: 2.3, do: 'finish', id: 'verdict', dmg: 66, last: true },
     ],
     pose: [[0, 'stand', 0, 0.3], ...wind('flat', 1.55, 0.5, 0.2), still('flat', 1.55, 0.22), [1.98, 'stand', 0, 0.3]],
     low: [0.55, 1.42],
@@ -153,7 +154,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
       { t: 1.5, do: 'art', id: 'scissor', dmg: 18 },
       { t: 1.62, do: 'step', a: 2.75, r: 1.1, sec: 0.16 },
       { t: 1.8, do: 'focus', sec: 0.25 },
-      { t: 2.1, do: 'art', id: 'crucifix', dmg: 72, last: true, late: 0.15 },
+      { t: 2.1, do: 'finish', id: 'crucifix', dmg: 72, last: true, late: 0.15 },
     ],
     pose: [
       [0, 'dual', 0, 1],
@@ -187,7 +188,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
       { t: 1.52, do: 'art', id: 'double', n: 1, dmg: 14 },
       { t: 1.75, do: 'focus', sec: 0.35 },
       { t: 1.98, do: 'hush', sec: 0.14 },
-      { t: 2.15, do: 'art', id: 'execute', dmg: 62, last: true },
+      { t: 2.15, do: 'finish', id: 'execute', dmg: 62, last: true },
     ],
     pose: [
       [0, 'gun', 0, 1],
@@ -221,7 +222,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
       { t: 0.5, do: 'gather', sec: 1.35 },
       { t: 1.88, do: 'hush', sec: 0.12 },
       { t: 2, do: 'art', id: 'burial', dmg: 50 },
-      { t: 3, do: 'art', id: 'implode', dmg: 56, last: true },
+      { t: 3, do: 'finish', dmg: 56, last: true },
     ],
     pose: PALMS(2),
     cam: [

@@ -1,3 +1,4 @@
+import { FINISH_PHASES } from '../config/finish';
 import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
 import type { FoeAct } from '../config/enemies';
@@ -202,6 +203,8 @@ export class Fight {
   }
   /** 骨が動いた後に呼ぶ。段階に入った合図と、時刻の来た予定を出す */
   emit() {
+    const eye = this.w.cam.cam.position;
+    if (this.p.special) this.thin(eye.x, eye.z);
     this.p.line.emit();
     const now = this.jobs.filter((j) => j.at <= this.clock + 1e-6);
     if (now.length) {
@@ -476,11 +479,21 @@ export class Fight {
     this.w.stage.clear = 2.8;
     for (const f of this.w.foes)
       f.model.group.visible = f === star || f.state === 'leave' || this.engaged.has(f) || far(f) > SIGHT + f.radius;
-    // 大人数のときは、手前の数人と動いている相手だけを細かい形で描く
-    if (this.w.foes.length <= CROWD_FINE) return;
+    this.thin(x, z);
+  }
+  /** 大人数のときは、手前の数人と動いている相手だけを細かい形で描く */
+  private thin(x: number, z: number) {
+    const far = (f: Foe) => Math.hypot(f.x - x, f.z - z),
+      star = this.actor ?? this.target;
+    const V = this.w.fx.finish,
+      // 締めの光が出ている間は、狙った相手と手前の人だけを細かく描き、その分を光へ回す
+      most = V.on && V.progress > FINISH_PHASES.STRIKE[0] ? 0 : CROWD_FINE;
+    if (this.w.foes.length <= most) return;
     [...this.w.foes]
       .sort((a, b) => far(a) - far(b))
-      .forEach((f, i) => f.model.detail(i < CROWD_FINE || this.engaged.has(f) || far(f) < 4));
+      .forEach((f, i) =>
+        f.model.detail(f === star || (most ? i < most || this.engaged.has(f) || far(f) < 4 : far(f) < 2.4)),
+      );
   }
   end() {
     this.director.stop();

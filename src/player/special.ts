@@ -7,10 +7,13 @@ import { clamp, dirTo, lerp, rand, turnTo } from '../core/math';
 import { ARTS, type ArtId } from '../render/arts';
 import type { World } from '../combat/world';
 import type { Foe } from '../battle/foe';
-import { finale, type Spot } from '../render/finale';
+import type { P3 as Spot } from '../render/blaze';
+import { reachOf } from '../render/finishvfx';
+import { FINISH_FEEL, lightOf, paletteOf, type FinishVfx } from '../config/finish';
 import { Vector3 } from 'three';
 import type { Player } from './player';
 
+const mid = (f: Foe): Spot => ({ x: f.x, y: f.y + Math.min(1.5, f.model.height * 0.55), z: f.z });
 const ease = (k: number) => k * k * (3 - 2 * k),
   HAND = new Vector3(),
   OTHER = new Vector3(),
@@ -52,8 +55,11 @@ export class Special {
     private w: World,
     readonly d: SpecialDef,
     private target: Foe,
+    /** 締めの光と、声の鍵 */ private vfx: FinishVfx,
+    private key: string,
   ) {
-    this.el = p.element;
+    // 途中の光も、締めの色の組に合わせる
+    this.el = lightOf(paletteOf(vfx.palette, p.element), p.element);
     this.fin = { ...FINALES[p.styleId], ...d.fling };
     // 術は、本をしまって両手を空ける
     if (p.styleId === 'psy') p.weapon?.held.stow();
@@ -68,6 +74,7 @@ export class Special {
     // 猫と一緒に出す技は、猫が育つほど強い
     if (d.cat) this.share *= 1 + w.cat.s.lv * 0.02;
     w.fx.blaze.mood(true, this.fin.dark);
+    this.arm();
     // カットインの後のためと、決めの直前をゆっくり見せる
     this.at(0.07, () => w.fx.slow(0.5, 0.45));
     this.at(lastHit(this.d) - 0.13, () => {
@@ -75,6 +82,36 @@ export class Special {
       audio.sfx('inhale');
       audio.say(p.hero, 'end');
     });
+  }
+  /** 締めの光を仕掛ける。台本と同じ時計で進み、声・細い光・止めまでを同じ進み具合から出す */
+  private arm() {
+    const { d, w, p, vfx } = this,
+      b = d.beats.find((q) => q.do === 'finish')!,
+      far = vfx.strike ?? reachOf(vfx);
+    w.fx.finish.arm(
+      {
+        spec: vfx,
+        hit: this.last,
+        antic: Math.max(0.4, this.last - far - FINISH_FEEL.hold - FINISH_FEEL.squeeze - 0.1),
+        strike: far,
+        impact: FINISH_FEEL.impact,
+        rest: Math.max(FINISH_FEEL.rest, Math.min(0.8, d.time - this.last - FINISH_FEEL.impact)),
+        duck: FINISH_FEEL.duck.big,
+        on: {
+          STRIKE: () => {
+            if (!d.cry) return;
+            audio.say(p.hero, `${this.key}-cry`);
+            w.events.verse(d.cry, true);
+          },
+          BURST: () => b.id && this.art(b.id, 0, this.t),
+        },
+      },
+      {
+        el: this.p.element,
+        hand: () => this.hand(),
+        foes: () => [this.target, ...w.living.filter((f) => f !== this.target)].map(mid),
+      },
+    );
   }
   get foe() {
     return this.target;
@@ -109,8 +146,7 @@ export class Special {
   }
   /** 技ごとの光を1つ出す */
   private art(id: ArtId, n: number, t: number) {
-    const { p, w, target: T } = this,
-      mid = (f: Foe): Spot => ({ x: f.x, y: f.y + Math.min(1.5, f.model.height * 0.55), z: f.z });
+    const { p, w, target: T } = this;
     ARTS[id]({
       fx: w.fx,
       el: this.el,
@@ -154,7 +190,7 @@ export class Special {
         continue;
       any = true;
       f.model.flash(0xffffff, last ? 0.3 : 0.1);
-      // 締めの光は武器ごとの finale が受け持つ。ここでは小さな火花だけ
+      // 締めの光は FinishVFXRunner が受け持つ。ここでは小さな火花だけ
       this.w.fx.blaze.hit(f.x, 1.2 + f.y, f.z, false, this.el);
       if (!last) continue;
       p.afterglow(f, total, this.count);
@@ -164,10 +200,10 @@ export class Special {
       this.w.events.popup(String(Math.max(1, Math.round(f.taken))), f.x, f.isBoss ? 2.8 : 2.2, f.z, 'dmg big sum');
     }
     if (any) {
-      this.w.fx.hitStop(last ? F.stop : small ? 0 : 0.025);
+      if (!last && !small) this.w.fx.hitStop(0.025);
       audio.sfx(last ? 'heavy' : 'hit');
     }
-    this.w.fx.addShake(last ? 0.7 : 0.16);
+    if (!last) this.w.fx.addShake(0.16);
   }
 
   /** 打ち上げた相手を、宙から床へ叩きつける */
@@ -235,7 +271,6 @@ export class Special {
           this.at(b.t + 0.1 + (i / b.n) * b.sec * 0.9, () => {
             this.hurt(b.dmg / b.n, false, true);
             B.smoke(T.x, 0.3, T.z, 5, el, b.r * 0.6, 1.4, 4);
-            w.fx.papers(T.x, 0.6, T.z, 4, 0xffffff, 9);
             const a = i * 1.7;
             B.slash(T.x, 0.7 + i * 0.35, T.z, a, 2.6, 2.8, 0.2, el, 0.4, 0.75);
           });
@@ -271,15 +306,14 @@ export class Special {
         break;
       case 'art':
         this.art(b.id, b.n ?? 0, b.t);
-        if (b.last) this.finish(b.t, b.dmg!, 4, b.late);
-        else if (b.dmg) {
+        if (b.dmg) {
           audio.sfx('swing');
           this.hurt(b.dmg, false);
         }
         break;
-      case 'end':
-        finale(this.fin.kind, w.fx, this.palm(), { x: T.x, y: mid, z: T.z }, b.r, el, (s, f) => this.at(b.t + s, f));
-        this.finish(b.t, b.dmg, b.r);
+      case 'finish':
+        this.w.fx.finish.land();
+        this.finish(b.t, b.dmg, 4, b.late);
         break;
       case 'realm':
         w.fx.realm.open(b.kind, T.x, T.z, el);
@@ -298,8 +332,6 @@ export class Special {
     this.hurt(dmg, true, false, late);
     w.hitProps(T.x, T.z, r * 0.6, 60);
     vibrate([40, 30, 120]);
-    w.fx.flash = 0.4;
-    w.fx.punch(1);
     w.fx.shock(T.x, 1.2, T.z);
     this.ended = true;
     w.fx.slow(0.22, this.fin.slow);
@@ -493,6 +525,7 @@ export class Special {
     this.p.line.end();
     this.p.model.brace.low = 0;
     this.closeRealm();
+    this.w.fx.finish.cancel();
     this.w.fx.blaze.mood(false);
     if (this.d.cat) this.w.cat.leave();
     this.w.cam.shot = null;

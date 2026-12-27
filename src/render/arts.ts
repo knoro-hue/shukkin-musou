@@ -146,19 +146,6 @@ const LIST = {
     const p = up(s.to, y);
     s.fx.blaze.ring(p.x, p.y, p.z, s.dir, 0.6, s.el, 0.2);
   },
-  /** 多重に重なる衝撃の輪 */
-  oblivion: (s) => {
-    const B = s.fx.blaze;
-    B.trace(s.hand, go(s.to, s.dir, 8), s.el, 0.5, 0.12);
-    for (let i = 0; i < 6; i++)
-      s.later(i * 0.07, () => {
-        const p = go(s.to, s.dir, 0.3 + i * 0.8);
-        B.ring(p.x, p.y + i * 0.08, p.z, s.dir, 0.9 + i * 0.5, i % 2 ? PLAIN_LIGHT : s.el, 0.6);
-      });
-    for (const r of [1.6, 2.8]) hoop(s, floor(s.to, 0.12), r, 0, 0.6);
-    B.crack(s.to.x, s.to.z, 2.4, s.el, 1.6);
-  },
-
   // --- 刀 ---
   /** 真一文字。細い三日月 */
   crescent: (s) => {
@@ -576,13 +563,6 @@ const LIST = {
       B.converge(s.to.x, s.to.y, s.to.z, 30, 2.4, s.el);
     });
   },
-  /** 球体が1点へつぶれ、線だけが残る */
-  implode: (s) => {
-    const B = s.fx.blaze;
-    for (let i = 0; i < 4; i++) rift(s, s.to, 7, i * 0.785 + 0.2, 0.5, 0.01);
-    B.sign(s.to, 1.3, 6, s.dir + Math.PI, s.el, 0.5, 0, [0.2, 1.2]);
-    hoop(s, floor(s.to, 0.1), 2.6, 0, 0.5);
-  },
   /** 多重の術式の輪が、回りながら閉じていく */
   orbits: (s) => {
     const B = s.fx.blaze;
@@ -590,27 +570,6 @@ const LIST = {
       s.later(i * 0.1, () =>
         B.wheel(s.to, 3.6 - i * 0.5, i * 0.8, [0, 1.1, -0.7, HALF][i], s.el, 1.5 - i * 0.1, i % 2 ? 3 : -3, [1.2, 0.3]),
       );
-  },
-  /** 静寂の後、全ての輪が割れて散る */
-  collapse: (s) => {
-    const B = s.fx.blaze;
-    for (let i = 0; i < 9; i++)
-      s.later((i % 3) * 0.03, () => {
-        const a = i * 0.7;
-        B.sign(
-          go(s.to, a, 1.6, 0, (i % 3) * 0.7 - 0.6),
-          0.6 + (i % 3) * 0.25,
-          3 + (i % 4),
-          a,
-          s.el,
-          0.7,
-          i,
-          [0.7, 1.3],
-        );
-      });
-    for (let i = 0; i < 5; i++) rift(s, s.to, 15, i * 0.63, 0.7, 0.005);
-    B.shards(s.to.x, s.to.y, s.to.z, 40, s.el, 9);
-    for (const r of [2.2, 3.8]) hoop(s, floor(s.to, 0.1), r, 0, 0.7);
   },
 } satisfies Record<string, Art>;
 /** 金属の火花の色 */

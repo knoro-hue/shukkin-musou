@@ -1,3 +1,4 @@
+import { BLEND } from './blaze';
 import { CatModel } from './cat';
 import * as THREE from 'three';
 import { lookName, type HeroId, type OutfitId } from '../config/heroes';
@@ -64,10 +65,8 @@ export class Cinema {
     const dome = new THREE.Mesh(new THREE.SphereGeometry(40, 32, 20), this.sky);
     dome.renderOrder = -9;
     this.scene.add(dome);
-    // 舞う紙片。光を受けて輝く
-    const g = new THREE.PlaneGeometry(0.075, 0.12, 1, 3),
-      p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, (p.getY(i) * 5) ** 2 * 0.05);
+    // 舞い上がる、角張った光の粒
+    const g = new THREE.OctahedronGeometry(0.02, 0).scale(1, 1.8, 1);
     this.bits = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), NP);
     this.bits.frustumCulled = false;
     this.seeds = Array.from({ length: NP }, () => [
@@ -81,10 +80,8 @@ export class Cinema {
     this.scene.add(this.bits);
     // 手元や瞳の輝き
     this.glow = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
+      ...BLEND,
       depthTest: false,
-      blending: THREE.AdditiveBlending,
       uniforms: {
         uA: { value: new THREE.Color() },
         uB: { value: new THREE.Color() },
@@ -94,7 +91,8 @@ export class Cinema {
       vertexShader:
         'varying vec2 v; void main(){ v = uv * 2. - 1.; vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); float s = length(modelMatrix[0].xyz); gl_Position = projectionMatrix * (c + vec4(position.xy * s, 0., 0.)); }',
       fragmentShader:
-        'varying vec2 v; uniform vec3 uA, uB; uniform float uK, uT; void main(){ float r = length(v), a = atan(v.y, v.x), e = smoothstep(1., .3, r); float ray = pow(abs(sin(a * 3. + uT)), 30.) + .6 * pow(abs(cos(a * 5. - uT * .7)), 44.); float l = (exp(-r * r * 30.) * 3. + exp(-abs(v.y) * 60.) * exp(-abs(v.x) * 2.4) * 1.8 + ray * max(0., 1. - r) * .8) * e * uK; gl_FragColor = vec4(mix(uA, uB, clamp(l * .5, 0., 1.)) * l, l);\n#include <colorspace_fragment>\n}',
+        // 足し算せず、芯・主・縁の3段で塗った、鋭い十字の光
+        'varying vec2 v; uniform vec3 uA, uB; uniform float uK, uT; void main(){ vec2 p = abs(v); float k = min(uK, 1.2), s = max(max(0., 1. - p.x / .9) * .05 - p.y, max(0., 1. - p.y / .5) * .035 - p.x) * 14. * k, l = max(s, k * .3 - length(v) * 1.6); float a = step(.02, l); gl_FragColor = vec4(mix(mix(uA, uB, step(.12, l)), vec3(1.), step(.26, l)), 1.) * a;\n#include <colorspace_fragment>\n}',
     });
     this.spark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.glow);
     this.spark.frustumCulled = false;

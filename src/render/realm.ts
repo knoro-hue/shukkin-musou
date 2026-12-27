@@ -17,6 +17,7 @@ export class Realm {
   private kind: RealmKind = 'moon';
   private tex = new Map<RealmKind, THREE.Texture>();
   constructor() {
+    this.plates();
     const u = (this.u = {
         uT: { value: 0 },
         uK: { value: 0 },
@@ -162,38 +163,38 @@ export class Realm {
       .set(kind === 'star' ? 0xffffff : el.a)
       .multiplyScalar(kind === 'earth' ? 0.28 : kind === 'moon' ? 1.6 : 1.2);
     this.fu.uM.value = this.make(kind);
-    for (const d of this.dials) {
-      (d.material as THREE.Material).dispose();
-      d.removeFromParent();
+    const color = new THREE.Color(el.b).lerp(new THREE.Color(el.a), 0.5).multiplyScalar(1.15);
+    for (const m of this.dials) {
+      const q = m.material as THREE.MeshBasicMaterial;
+      q.map = this.make(kind);
+      q.color.copy(color);
     }
-    this.dials = [];
-    const mat = () =>
-        new THREE.MeshBasicMaterial({
-          map: this.make(kind),
-          color: new THREE.Color(el.b).lerp(new THREE.Color(el.a), 0.5).multiplyScalar(1.15),
-          blending: THREE.AdditiveBlending,
-          transparent: true,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-          fog: false,
-        }),
-      g = (this.plate ??= new THREE.PlaneGeometry(1, 1));
-    // 地平に浮かぶ巨大な盤
+    this.update(0);
+  }
+  /** 地平に浮かぶ巨大な盤。1度だけ作り、絵と色を差し替えて使い回す */
+  private plates() {
+    const g = new THREE.PlaneGeometry(1, 1);
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2,
         r = 24 + (i % 3) * 7,
-        s = 13 + (i % 4) * 4,
-        m = new THREE.Mesh(g, mat());
+        m = new THREE.Mesh(
+          g,
+          new THREE.MeshBasicMaterial({
+            map: this.make('void'),
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            fog: false,
+          }),
+        );
       m.position.set(Math.sin(a) * r, 5 + (i % 3) * 5, Math.cos(a) * r);
-      m.scale.setScalar(s);
-      m.lookAt(x, 4, z);
+      m.scale.setScalar(13 + (i % 4) * 4);
+      m.rotation.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(0, 4, 0), m.position, m.up));
       m.userData.r = m.rotation.clone();
       this.dials.push(m);
       this.group.add(m);
     }
-    this.update(0);
   }
-  private plate: THREE.PlaneGeometry | null = null;
   close() {
     this.on = false;
     this.group.visible = false;

@@ -72,7 +72,7 @@ const pack = (...keys: string[]) => ({
 
 describe('声', () => {
   it('主人公は全員、全ての武器の詠唱・決め台詞・必殺技・奥義と、掛け声・勝利の声がある', () => {
-    const keys = [...NAMED.values(), 'atk', 'end', 'hurt', 'win'];
+    const keys = [...NAMED.values(), 'arte-psy-cry', 'atk', 'end', 'hurt', 'win'];
     for (const [arm, L] of Object.entries(VERSES)) {
       expect(L).toHaveLength(3);
       L.forEach((_, i) => keys.push(`chant-${arm}-${i + 1}`, `release-${arm}-${i + 1}`));
@@ -85,7 +85,7 @@ describe('声', () => {
   });
   it('置いてある音源は、どれも知っている人物と鍵の名前で、武器ごとの束に分かれている', () => {
     const who = new Set<string>([...HERO_IDS, ...FOES]),
-      keys = new Set(NAMED.values());
+      keys = new Set([...NAMED.values(), 'arte-psy-cry']);
     for (const [arm, L] of Object.entries(VERSES))
       L.forEach((_, i) => keys.add(`chant-${arm}-${i + 1}`).add(`release-${arm}-${i + 1}`));
     for (const [id, packs] of Object.entries(FILES)) {

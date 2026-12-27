@@ -4,6 +4,7 @@
  * 9番目の必殺は specials.ts、10番目の奥義は artes.ts。光の形は render/arts.ts。
  */
 import type { ArtId } from '../render/arts';
+import { WEAPON_SKILLS_50, type FinishVfx } from './finish';
 import { NODES } from './arms';
 import { ARTES } from './artes';
 import { SPECIALS } from './specials';
@@ -51,7 +52,7 @@ export interface MoveDef {
   art?: ArtId;
   /** 振りの速さの倍率 */ tempo?: number;
   /** 締めの前に止まる秒数。跳ぶ技では、頂点で浮いている長さ */ hold?: number;
-  /** 締めで止まる時間（秒） */ stop?: number;
+  /** 締めの光（config/finish.ts）。技だけが持つ */ finishVfxPreset?: FinishVfx;
   /** 締めで跳び上がる高さ（m） */ high?: number;
   /** 宙の相手を打つ。相手を浮かせる高さ（m） */ float?: number;
   /** 締めで真上へ打ち上げる */ launch?: boolean;
@@ -141,7 +142,7 @@ export const STYLES: Record<StyleId, Style> = {
         tempo: 1.1,
         word: 'ゴガッ',
       }),
-      tech('断罪の鉄槌', 'だんざいのてっつい', ['dive'], 9, 'hammer', { hold: 0.15, stop: 0.12, word: 'ズドン' }),
+      tech('断罪の鉄槌', 'だんざいのてっつい', ['dive'], 9, 'hammer', { hold: 0.15, word: 'ズドン' }),
       tech('蒼天昇撃', 'そうてんしょうげき', ['upper'], 6, 'soar', { launch: true, word: 'ドッゴォ' }),
       tech('隕星・肘壊', 'いんせい・ちゅうかい', ['elbow'], 8, 'spike', {
         float: 1.5,
@@ -224,7 +225,7 @@ export const STYLES: Record<StyleId, Style> = {
         tempo: 1.2,
         word: 'ズバッ',
       }),
-      tech('黒棺・縦断', 'くろひつぎ・じゅうだん', ['down'], 10, 'coffin', { hold: 0.2, stop: 0.18, word: 'ガァンッ' }),
+      tech('黒棺・縦断', 'くろひつぎ・じゅうだん', ['down'], 10, 'coffin', { hold: 0.2, word: 'ガァンッ' }),
       tech('逆鱗・昇竜斬', 'げきりん・しょうりゅうざん', ['low'], 6, 'dragon', { launch: true, word: 'ズバァン' }),
       tech('天翔兜割', 'てんしょうかぶとわり', ['down'], 9, 'kabuto', {
         high: 2.6,
@@ -267,7 +268,6 @@ export const STYLES: Record<StyleId, Style> = {
       tech('穿骨・膝崩', 'せんこつ・ひざくずし', ['fire'], 11, 'knee', {
         shot: SLUG,
         hold: 0.2,
-        stop: 0.12,
         word: 'ドガッ',
       }),
       tech('跳弾・昇撃', 'ちょうだん・しょうげき', ['fire'], 6, 'ricochet', {
@@ -331,6 +331,13 @@ export const STYLES: Record<StyleId, Style> = {
     counter: 'invoke',
   },
 };
+// 締めの光は、定義書の Slot の並び（config/finish.ts）から付ける
+for (const [id, s] of Object.entries(STYLES))
+  s.techs.forEach((m, i) => {
+    m.finishVfxPreset = WEAPON_SKILLS_50[id as StyleId][i];
+    // 技の弾は、放つ段階が見える長さで飛ぶ。矢になるものは、さらに長く
+    if (m.shot) m.shot = { ...m.shot, fly: m.finishVfxPreset.preset === 'light_arrows' ? 0.2 : 0.14 };
+  });
 
 /** その武器のランクで使える技 */
 export const techsOf = (id: StyleId, rank: number) => STYLES[id].techs.filter((m) => m.rank <= rank);

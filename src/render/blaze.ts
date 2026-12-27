@@ -10,8 +10,8 @@ import { makeCanvas } from './textures';
 const N = 900,
   T = CELFX.tone,
   A = CELFX.alpha,
-  f2 = (n: number) => n.toFixed(3),
-  NOISE = `${SPARE_GLSL}float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+  f2 = (n: number) => n.toFixed(3);
+export const NOISE = `${SPARE_GLSL}float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + vec2(1., 1.)), f.x), f.y); }
 float fbm(vec2 p){ return ns(p) * .55 + ns(p * 2.1) * .3 + ns(p * 4.3) * .15; }
 // 境目を1画素の幅だけならした段差
@@ -23,7 +23,7 @@ vec4 ink(float x, float a, vec3 lo, vec3 hi){ vec3 m = hue(lo), c = mix(m * ${f2
 // k が 0→1 で、模様のしきい値に沿って欠けていく
 float gone(float n, float k){ return k <= 0. ? 1. : 1. - ed(n * .98 + .01, k); }`;
 /** 重ね塗り。色×濃さを先に掛けておく */
-const BLEND = {
+export const BLEND = {
   transparent: true,
   depthWrite: false,
   side: THREE.DoubleSide,
@@ -33,8 +33,8 @@ const BLEND = {
   blendEquation: THREE.AddEquation,
 } as const;
 /** 影の層。下の絵に色を掛けて沈ませる */
-const UNDER = { ...BLEND, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor } as const;
-const END = '\ngl_FragColor *= spareAt(gl_FragCoord.xy / uFrame);\n#include <colorspace_fragment>\n';
+export const UNDER = { ...BLEND, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor } as const;
+export const END = '\ngl_FragColor *= spareAt(gl_FragCoord.xy / uFrame);\n#include <colorspace_fragment>\n';
 type Kind =
   | 'slash'
   | 'flare'

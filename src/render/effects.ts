@@ -3,6 +3,7 @@ import { rand } from '../core/math';
 import { CELFX } from '../config/celfx';
 import { ELEMENTS } from '../config/look';
 import { Blaze } from './blaze';
+import { FinishVFXRunner } from './finishvfx';
 import { Realm } from './realm';
 
 interface P {
@@ -56,6 +57,9 @@ export class Effects {
   private nStar = 0;
   /** 光る演出と、必殺技の結界 */ readonly blaze = new Blaze();
   readonly realm = new Realm();
+  /** 技の締めの光。進み具合1つで、形・画角・暗転・止めを動かす */ readonly finish: FinishVFXRunner;
+  /** 締めの光が決める、背景を沈める量（0〜1）と、画角を広げる角度（度） */ duck = 0;
+  fov = 0;
   /** 白く飛ばす量と、画面が前へ跳ねる量（0〜1） */ flash = 0;
   /** 必殺技の映像から戻る所だけは、白く飛ばしきってつなぐ */ white = false;
   kick = 0;
@@ -111,7 +115,8 @@ export class Effects {
       m.frustumCulled = false;
       this.group.add(m);
     }
-    this.group.add(this.blaze.group, this.realm.group);
+    this.finish = new FinishVFXRunner(this);
+    this.group.add(this.blaze.group, this.realm.group, this.finish.group);
     for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(
         new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2),
@@ -376,6 +381,7 @@ export class Effects {
       this.neg =
       this.rush =
         0;
+    this.finish.clear();
     this.blaze.clear();
     this.realm.close();
   }

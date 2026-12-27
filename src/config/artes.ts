@@ -19,7 +19,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
     time: 4.3,
     word: 'ゴガァァァン',
     // 全ての技の中で、いちばん長い止め
-    fling: { stop: 0.32, slow: 0.9, knock: 20 },
+    fling: { slow: 0.9, knock: 20 },
     beats: [
       { t: 0.05, do: 'aura', sec: 0.9 },
       { t: 0.35, do: 'invert', sec: 0.45 },
@@ -27,7 +27,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
       ...[1.35, 1.49, 1.63, 1.77, 1.91].map((t, n): Beat => ({ t, do: 'art', id: 'flurry', n, dmg: 22 })),
       { t: 2.05, do: 'hush', sec: 0.75 },
       { t: 2.35, do: 'focus', sec: 0.45 },
-      { t: 2.85, do: 'art', id: 'oblivion', dmg: 134, last: true },
+      { t: 2.85, do: 'finish', dmg: 134, last: true },
     ],
     pose: [
       // 両拳を、体の前で交差させる
@@ -68,7 +68,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
     line: '天魔も、無常の内',
     time: 4.7,
     word: 'ザンッ',
-    fling: { knock: 1.4, lift: 1.6, stop: 0.26, slow: 1.1 },
+    fling: { knock: 1.4, lift: 1.6, slow: 1.1 },
     beats: [
       { t: 0.1, do: 'aura', sec: 0.6 },
       { t: 0.45, do: 'realm', kind: 'moon', sec: 3.6 },
@@ -80,7 +80,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
       { t: 2.05, do: 'art', id: 'triad', n: 2, dmg: 30 },
       { t: 2.8, do: 'hush', sec: 0.2 },
       { t: 3.1, do: 'invert', sec: 0.22 },
-      { t: 3.1, do: 'art', id: 'extinction', dmg: 154, last: true },
+      { t: 3.1, do: 'finish', id: 'extinction', dmg: 154, last: true },
     ],
     pose: [
       [0, 'great', 0, 1],
@@ -126,7 +126,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
       ...swarm(0.75, 9, 0.2, 14),
       { t: 2.62, do: 'step', a: 0, r: 2.3, sec: 0.18 },
       { t: 3.12, do: 'step', a: Math.PI, r: 1.7, sec: 0.16, pass: true },
-      { t: 3.22, do: 'art', id: 'severance', dmg: 116, last: true, late: 0.12 },
+      { t: 3.22, do: 'finish', id: 'severance', dmg: 116, last: true, late: 0.12 },
     ],
     pose: [
       [0, 'dual', 0, 1],
@@ -155,7 +155,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
     line: '判決を、言い渡す',
     time: 4.2,
     word: 'ドォォォン',
-    fling: { knock: 20, lift: 5, stop: 0.18, slow: 0.8 },
+    fling: { knock: 20, lift: 5, slow: 0.8 },
     beats: [
       { t: 0.45, do: 'realm', kind: 'void', sec: 3.2 },
       { t: 0.6, do: 'gather', sec: 1.2 },
@@ -163,7 +163,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
       { t: 1.6, do: 'focus', sec: 0.75 },
       // 引き金の前の、音の無い 0.2 秒
       { t: 2.2, do: 'hush', sec: 0.2 },
-      { t: 2.4, do: 'art', id: 'judgement', dmg: 244, last: true },
+      { t: 2.4, do: 'finish', id: 'judgement', dmg: 244, last: true },
     ],
     pose: [
       [0, 'gun', 0, 1],
@@ -183,34 +183,32 @@ export const ARTES: Record<GearId, SpecialDef> = {
       [4.2, 0.4, 9, 2.6, 1.2, 0.8],
     ],
   },
+  // 本をしまって手を合わせ、長く唱えてから、両手を解き放つ。黒い炎の龍が、うねりながら相手を呑む
   psy: {
-    name: '創世剥奪・絶対零界',
-    read: 'そうせいはくだつ・ぜったいれいかい',
-    line: '創世の頁を、白紙に還す',
-    time: 4.9,
-    word: 'パリィィン',
-    fling: { stop: 0.24, slow: 0.9 },
+    name: '邪王炎殺黒龍殺',
+    read: 'じゃおうえんさつこくりゅうさつ',
+    line: '暗黒の理を束ね、終焉の顎を呼び覚ませ。——開け、深淵の門……',
+    cry: '焼き尽くせ——邪王炎殺黒龍殺！',
+    time: 6.8,
+    word: 'ゴォォォッ',
+    fling: { slow: 0.9, knock: 14 },
     beats: [
-      { t: 0.05, do: 'circle', r: 2.2, sec: 2.2 },
-      { t: 0.5, do: 'realm', kind: 'star', sec: 3.9 },
-      { t: 0.7, do: 'gather', sec: 1.4 },
-      { t: 1.2, do: 'focus', sec: 1.05 },
-      { t: 2.12, do: 'hush', sec: 0.18 },
-      { t: 2.3, do: 'invert', sec: 0.32 },
-      { t: 2.3, do: 'art', id: 'orbits', dmg: 94 },
-      // 輪が閉じ切った後の、静けさ
-      { t: 3.3, do: 'hush', sec: 0.4 },
-      { t: 3.75, do: 'art', id: 'collapse', dmg: 150, last: true },
+      { t: 1.0, do: 'gather', sec: 2.3 },
+      { t: 5.1, do: 'finish', dmg: 244, last: true },
     ],
-    pose: PALMS(2.3),
+    // 放つのは、当たる 1.58 秒前（config/finish.ts の strike と縮む長さの和）
+    pose: PALMS(3.52),
     cam: [
-      [0, 2.6, 2.4, 1, 1.3, 0],
-      [1.9, 2.75, 1.8, 1.1, 1.35, 0],
-      [1.96, 0.4, 4.8, 1.2, 1.4, 0.3, 1],
-      [2.3, 0.35, 5.6, 1.1, 1.5, 0.4],
-      [2.42, 0.9, 9, 1.6, 1.4, 1, 1],
-      [3.7, 0.6, 7.4, 1.5, 1.35, 1],
-      [4.9, 0.3, 9.4, 3, 1.2, 1],
+      [0, 2.6, 2.6, 1, 1.3, 0],
+      [1.5, 2.45, 2.1, 1.05, 1.35, 0],
+      [1.55, 3.0, 2.0, 0.75, 1.4, 0, 1],
+      [3.4, 2.85, 1.5, 0.85, 1.42, 0],
+      // 放つ瞬間は、低い所から見上げて、引きながら龍を追う
+      [3.45, 0.5, 4.2, 0.55, 1.6, 0.35, 1],
+      [4.1, 0.75, 6.6, 0.6, 1.8, 0.75],
+      [5.0, 1.0, 7.4, 0.7, 1.7, 1],
+      [5.35, 1.05, 8, 0.9, 1.6, 1],
+      [6.8, 0.8, 9.2, 2.2, 1.3, 1],
     ],
   },
 };

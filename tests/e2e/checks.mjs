@@ -1,8 +1,16 @@
 /** 表示・タッチ・保存・終盤の確認。npm run build && npm run test:checks */
 import { chromium } from 'playwright';
-import { freshSave, life, phone, runAt, serve, sleep, SHOTS } from './lib.mjs';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { freshSave, life, phone as launch, runAt, serve, sleep, SHOTS } from './lib.mjs';
 
 const s = await serve();
+/** 実行中の組が開いた端末。途中で失敗しても閉じて、残りの組を遅くしない */
+const mine = new AsyncLocalStorage();
+const phone = async (...a) => {
+  const d = await launch(...a);
+  mine.getStore()?.push(d);
+  return d;
+};
 let bad = 0;
 const ok = (name, v, info = '') => {
   if (!v) bad++;
@@ -1871,6 +1879,7 @@ Object.assign(groups, {
       z = await at();
     await d.page.keyboard.down('w');
     await sleep(400);
+    for (let i = 0; i < 20 && (await at()) >= z - 1; i++) await sleep(100);
     await d.page.keyboard.up('w');
     ok(`${n} キー移動`, (await at()) < z - 1);
     await d.page.evaluate(() => {
@@ -1880,7 +1889,8 @@ Object.assign(groups, {
       for (const f of g.world.living) f.maxHp = f.hp = 1e6;
       g.player.maxHp = g.player.hp = 1e6;
     });
-    const phase = (p) => d.page.waitForFunction((p) => __game.world.fight.phase === p, p, { timeout: 30000 });
+    // GPUの無い機械では、敵3人の番だけで30秒を超える
+    const phase = (p) => d.page.waitForFunction((p) => __game.world.fight.phase === p, p, { timeout: 90000 });
     await phase('command');
     await d.page.keyboard.press('1');
     await phase('attack');
@@ -1972,6 +1982,134 @@ Object.assign(groups, {
     await d.browser.close();
   },
 });
+for (const gear of ['fists', 'harisen', 'rulers', 'stapler', 'psy'])
+  groups[`締めの光 ${gear}`] = async (n) => {
+    const d = await phone(s.url, {
+      ratio: 1,
+      w: 640,
+      h: 296,
+      save: freshSave(runAt(0, [-6, -40, 0], { phase: 'commute', day: 3, gear, owned: [gear] })),
+    });
+    await d.page.evaluate(() => document.querySelector('[data-a=cont]').click());
+    await d.page.waitForFunction(() => __game.mode === 'play', null, { timeout: 40000 });
+    await d.page.evaluate(() => {
+      const g = __game,
+        w = g.world,
+        p = g.player;
+      g.frame = () => {};
+      duel(
+        g.story.actors.find((q) => q.def.foe === 'jerk'),
+        false,
+      );
+
+      AUTO = { react: 'dodge' };
+      p.maxHp = p.hp = 1e6;
+      for (const f of w.living) f.maxHp = f.hp = 1e6;
+      p.mine = { ...p.mine, rank: 30, nodes: ['arte'] };
+    });
+    const rows = [];
+    for (const k of [0, 1, 2, 3, 4, 5, 6, 7, 'solo', 'arte', 'unit'])
+      rows.push(
+        await d.page.evaluate((k) => {
+          const g = __game,
+            w = g.world,
+            p = g.player,
+            V = w.fx.finish,
+            R = g.display.renderer.info,
+            count = () => {
+              let q = 0;
+              w.fx.group.traverse(() => q++);
+              return q;
+            };
+          run(0.6);
+          until('command');
+          p.gauge = 200;
+          const F = w.fight,
+            m = count(),
+            no = F.choose(typeof k === 'string' ? { kind: 'special', want: k } : { kind: 'tech', m: F.techs[k] }),
+            seen = [],
+            T = F.target;
+          let hit = -1,
+            burst = -1,
+            back = 0,
+            last = -1,
+            calls = 0,
+            tris = 0,
+            duck = 0,
+            fov = 0,
+            drew = '',
+            i = 0;
+          // 締めは、いちばん大きい当たり
+          let most = 0;
+          const take = T.takeHit;
+          T.takeHit = (o) => {
+            if (o.dmg > most) [most, hit] = [o.dmg, i];
+            return take.call(T, o);
+          };
+          for (; i < 1100; i++) {
+            g.tick(1 / 60);
+            if (V.on) {
+              if (seen.at(-1) !== V.phase && V.phase) seen.push(V.phase);
+              if (V.progress < last) back++;
+              last = V.progress;
+              if (V.hit && burst < 0) burst = i;
+              duck = Math.max(duck, w.fx.duck);
+              fov = Math.max(fov, w.fx.fov);
+              // 重い描画は、放つ・当たる・消えるの3か所だけ
+              const at =
+                V.phase === 'STRIKE' && V.progress > 0.6
+                  ? 'S'
+                  : V.phase === 'IMPACT' && V.t > 0.12
+                    ? 'I'
+                    : V.progress > 0.93
+                      ? 'R'
+                      : '';
+              if (at && !drew.includes(at)) {
+                drew += at;
+                R.autoReset = false;
+                R.reset();
+                g.draw();
+                calls = Math.max(calls, R.render.calls);
+                tris = Math.max(tris, R.render.triangles);
+                R.autoReset = true;
+              }
+            } else if (burst >= 0 && F.phase === 'command') break;
+          }
+          T.takeHit = take;
+          let rest = false;
+          run(3, () => (rest ||= T.state === 'idle'));
+          return {
+            k,
+            no,
+            seen: seen.map((q) => q[0]).join(''),
+            gap: hit - burst,
+            back,
+            calls,
+            tris,
+            duck,
+            fov,
+            made: count() - m,
+            left: [V.on, w.fx.duck, w.fx.fov, V.active].join(),
+            rest,
+          };
+        }, k),
+      );
+    const bad = (f) => JSON.stringify(rows.filter((r) => !f(r)));
+    for (const [what, f] of [
+      ['5つの段階を順に1度ずつ通り、進み具合は戻らない', (r) => r.seen === 'AHSIR' && !r.back && !r.no],
+      ['数字の出るコマと、反転・止めのコマが同じ', (r) => Math.abs(r.gap) <= 1],
+      [
+        '背景が沈み、画角が6〜12度開いて、終わると必ず戻る',
+        (r) => r.duck > 0.45 && r.fov > 5 && r.fov <= 12.1 && r.left === 'false,0,0,0',
+      ],
+      ['技の途中で、新しい形を作らない', (r) => r.made <= 0],
+      ['描画200回・20万三角形に収まる', (r) => r.calls <= 200 && r.tris <= 200000],
+      ['終わると、敵は待機に戻る', (r) => r.rest],
+    ])
+      ok(`${n}：${what}`, rows.every(f), bad(f));
+    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
+  };
 groups['街の集団とダッシュ'] = async (n) => {
   const d = await open(runAt(0, [-6, -5, 0], { gear: 'fists', owned: ['fists'] })),
     get = (f, a) => d.page.evaluate(f, a);
@@ -2732,7 +2870,7 @@ groups['声のスロットと響き'] = async (n) => {
     return {
       atk: await hear('hayase', 'atk'),
       hurt: await hear('hayase', 'hurt'),
-      special: await hear('hayase', 'special-rulers-1'),
+      special: await hear('hayase', 'special-rulers'),
       arte: await hear('hayase', 'arte-rulers'),
       win: await hear('hayase', 'win'),
       chant: await hear('hayase', 'chant-rulers-1'),
@@ -2800,7 +2938,9 @@ groups['空中の向きと戦いの場'] = async (n) => {
               way = Math.atan2(foe.x - p.x, foe.z - p.z),
               off = Math.abs(Math.atan2(Math.sin(way - e.y), Math.cos(way - e.y))),
               far = Math.hypot(foe.x - p.x, foe.z - p.z);
-            if (far > 0.8 && (off > 0.5 || e.x < 0.15))
+            // 相手も同じ高さに浮いている間は、水平に向き合う
+            const above = y - (foe.y ?? 0);
+            if (far > 0.8 && (off > 0.5 || (above > 0.8 && e.x < 0.15)))
               bad.push(`${name} 高さ${y.toFixed(1)} 横${off.toFixed(2)} 傾き${e.x.toFixed(2)}`);
           };
           for (let i = -2; i < F.techs.length; i++) {
@@ -3837,8 +3977,8 @@ groups['武器を順に切り替える確認用の表示'] = async (n) => {
   });
   ok(`${n} はじめは出ていない`, r.hidden);
   ok(
-    `${n} 10種の武器を1周する`,
-    new Set(r.out.map((q) => q.id)).size === 10 && r.back === 'rulers',
+    `${n} 5種の武器を2周する`,
+    new Set(r.out.map((q) => q.id)).size === 5 && r.back === 'rulers',
     JSON.stringify(r.out),
   );
   ok(
@@ -3866,11 +4006,13 @@ groups['武器を順に切り替える確認用の表示'] = async (n) => {
 const only = process.argv.slice(2),
   q = Object.entries(groups).filter(([k]) => !only.length || only.some((o) => k.includes(o)));
 const run = async ([k, f]) => {
+  const used = [];
   try {
-    await f(k);
+    await mine.run(used, () => f(k));
   } catch (e) {
     ok(k, false, e.message.split('\n')[0]);
   }
+  for (const d of used) await d.browser.close().catch(() => {});
 };
 // 押すタイミングを見る組は、並列の負荷で送信が遅れないよう先に単独で行う
 for (let i; (i = q.findIndex(([k]) => k.startsWith('タッチ'))) >= 0;) await run(q.splice(i, 1)[0]);

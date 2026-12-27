@@ -572,7 +572,7 @@ export class Game extends MenuFlow {
     if (w.fight && !p.special)
       w.cam.shot = this.mode === 'play' || this.mode === 'dead' ? w.fight.director.update(real) : null;
     w.cam.rush = p.rush;
-    w.cam.update(real, p, w.living, w.fx.shake, turn, w.fx.kick - w.fx.out * 1.7);
+    w.cam.update(real, p, w.living, w.fx.shake, turn, w.fx.kick - w.fx.out * 1.7, w.fx.fov);
     w.fight?.clearView(w.cam.cam.position.x, w.cam.cam.position.z);
     w.mood(real);
     this.menace();
@@ -690,7 +690,10 @@ export class Game extends MenuFlow {
     return [
       `phase=${p.line.phase ?? F?.phase ?? '-'}`,
       `blend=${p.model.blend.toFixed(2)}`,
-      `vfxActive=${w.fx.blaze.active}${p.line.stray ? `(+${p.line.stray})` : ''}`,
+      `vfxActive=${w.fx.blaze.active + w.fx.finish.active}${p.line.stray ? `(+${p.line.stray})` : ''}`,
+      ...(w.fx.finish.on
+        ? [`finish=${w.fx.finish.preset}:${w.fx.finish.phase}@${w.fx.finish.progress.toFixed(2)}`]
+        : []),
       `enemyState=${w.foes.map((f) => f.state + (f.reactIn ? `@${f.reactIn.toFixed(2)}` : '')).join(',') || '-'}`,
       `dtMax=${(this.dtMax * 1000).toFixed(1)}ms`,
     ].join(' ');

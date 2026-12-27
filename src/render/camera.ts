@@ -96,7 +96,15 @@ export class CameraRig {
     );
   }
 
-  update(dt: number, p: Pt, foes: (Pt & { isBoss: boolean; radius: number })[], shake: number, stickX = 0, kick = 0) {
+  update(
+    dt: number,
+    p: Pt,
+    foes: (Pt & { isBoss: boolean; radius: number })[],
+    shake: number,
+    stickX = 0,
+    kick = 0,
+    wide = 0,
+  ) {
     const shot = this.shot;
     this.wasShot = !!shot;
     const fight = this.battle,
@@ -204,7 +212,9 @@ export class CameraRig {
     this.cam.position.copy(this.pos);
     this.cam.lookAt(this.look);
     const own = (shot ?? this.focus)?.fov,
-      fov = own ? own - kick * 7 : CAMERA.fov - kick * 7 + (this.wasShot ? 6 : this.focus ? 0 : this.rush * DASH.fov);
+      fov =
+        wide +
+        (own ? own - kick * 7 : CAMERA.fov - kick * 7 + (this.wasShot ? 6 : this.focus ? 0 : this.rush * DASH.fov));
     if (Math.abs(fov - this.cam.fov) > 0.05) {
       this.cam.fov = fov;
       this.cam.updateProjectionMatrix();

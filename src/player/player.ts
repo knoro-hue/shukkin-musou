@@ -1,3 +1,4 @@
+import { UNIT_FINISH, WEAPON_SKILLS_50, type FinishVfx } from '../config/finish';
 import { Timeline, WINDOWS } from '../battle/timeline';
 import type { HeroId, OutfitId } from '../config/heroes';
 import { STYLES, type MoveDef, type Style, type StyleId } from '../config/moves';
@@ -38,6 +39,8 @@ export interface Blow extends Hit {
 const CHEER = 1.2;
 /** 必殺技の選び方 */
 export type Finisher = 'solo' | 'unit' | 'arte';
+/** 声の鍵の始まり */
+const KEYS: Record<Finisher, string> = { solo: 'special', unit: 'unit', arte: 'arte' };
 /** free は街や会社を歩ける、fight は戦い（動きは battle/ が付ける） */
 type State = 'free' | 'fight' | 'special' | 'down';
 
@@ -67,7 +70,7 @@ export class Player {
   /** 技に乗せる属性（色と効果） */ element: ElementDef = ELEMENT.fire;
   /** 技・必殺の間だけ、光に属性の色を付ける。体そのものには付けない */ vivid = false;
   get hue(): Element {
-    return this.vivid || this.special ? this.element : PLAIN_LIGHT;
+    return this.vivid || this.special ? (this.w.fx.finish.light ?? this.element) : PLAIN_LIGHT;
   }
   speed = 1;
   /** 自分の武器の育ち具合 */ mine: Arm = PLAIN;
@@ -352,7 +355,7 @@ export class Player {
     this.dir = dirTo(this.x, this.z, f.x, f.z);
     this.state = 'special';
     this.t = 0;
-    this.special = new Special(this, w, this.finisher(want), f);
+    this.special = new Special(this, w, this.finisher(want), f, this.vfxOf(want), `${KEYS[want]}-${this.own}`);
     const { cat, time } = this.special.d;
     if (cat) w.cat.join(cat, f, lastHit(this.special.d), time);
     w.events.arte(this.special.d.name, this.special.d.line, this.special.el);
@@ -368,6 +371,10 @@ export class Player {
     this.special = null;
     this.y = 0;
     this.state = 'fight';
+  }
+  /** 必殺・奥義・ユニット必殺の締めの光。定義書の Slot 9・10 */
+  vfxOf(want: Finisher): FinishVfx {
+    return want === 'unit' ? UNIT_FINISH[this.styleId] : WEAPON_SKILLS_50[this.styleId][want === 'arte' ? 9 : 8];
   }
   /** 必殺技の台本。solo は1人で、unit は猫と、arte は奥義 */
   finisher(want: Finisher): SpecialDef {

@@ -178,6 +178,7 @@ export class World {
    *   1 台本：時計を進め、主人公と敵の位置と姿勢を決める
    *   2 主人公の骨・武器・軌跡
    *   3 段階に入った合図：当たり、斬撃、弾、カットイン（2 の刃先や手のひらから出る）
+   *     同じ歩の終わりに、締めの光（FinishVFXRunner）を同じ時計で進める
    *   4 敵：当たりを受けた反応を、同じ歩のうちに始める
    *   5 猫、光、落とし物
    */
@@ -187,6 +188,7 @@ export class World {
     this.fight?.update(dt);
     this.player.update(dt);
     this.fight?.emit();
+    this.fx.finish.update(dt);
     // 必殺技の間、相手はゆっくり動く
     const slow = this.player.special?.pending ? dt * 0.3 : dt;
     for (const f of this.foes) f.update(slow);
@@ -207,6 +209,7 @@ export class World {
   }
   endFight() {
     this.fight?.end();
+    this.fx.finish.cancel();
     this.fight = null;
     this.cam.shot = null;
     this.player.blade = null;
@@ -229,7 +232,7 @@ export class World {
   /** 必殺技の間、周りを暗くして光を引き立てる */
   mood(real = 0) {
     this.room.update(real);
-    const k = this.realm ? 0.35 : Math.max(this.fx.blaze.dim, Math.min(0.5, this.fx.kick * 1.2)),
+    const k = this.realm ? 0.35 : Math.max(this.fx.blaze.dim, this.fx.duck, Math.min(0.5, this.fx.kick * 1.2)),
       b = this.base,
       f = this.scene.fog as THREE.Fog;
     this.hemi.intensity = b.sky * (1 - 0.8 * k);

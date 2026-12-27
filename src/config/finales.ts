@@ -1,26 +1,19 @@
 import type { StyleId } from './moves';
 
-/**
- * 必殺技と大技の締め。武器の系統ごとに違う形を持ち、共通の爆発は使わない。
- *   fist 拳圧の波紋 / iai 一直線の断絶線 / lattice 格子の斬り跡
- *   shell 弾道と薬莢 / seal 手のひらの魔方陣と収束光
- */
-export type FinaleKind = 'fist' | 'iai' | 'lattice' | 'shell' | 'seal';
+/** 必殺・奥義で、相手がどう飛ぶか。光の形と止める長さは config/finish.ts */
 export interface Finale {
-  kind: FinaleKind;
   /** 必殺技の間の、空の色 */ dark: number;
   /** 相手の飛び方：押し出す勢いと打ち上げる勢い（m/秒） */ knock: number;
   lift: number;
   /** 自分から見て真横へ飛ばす */ side?: boolean;
   /** 打ち上げた後、床へ叩きつける */ slam?: boolean;
   /** 痺れて、次の番が遅れる */ numb?: boolean;
-  /** 締めで時間が止まる長さと、その後のゆっくりの長さ（秒） */ stop: number;
-  slow: number;
+  /** 締めの後の、ゆっくりの長さ（秒） */ slow: number;
 }
 export const FINALES: Record<StyleId, Finale> = {
-  fists: { kind: 'fist', dark: 0x5a1a08, knock: 17, lift: 3.4, side: true, stop: 0.16, slow: 0.6 },
-  harisen: { kind: 'iai', dark: 0x20242c, knock: 7, lift: 4, stop: 0.24, slow: 0.95 },
-  rulers: { kind: 'lattice', dark: 0x2c1460, knock: 8, lift: 5.4, stop: 0.14, slow: 0.7 },
-  stapler: { kind: 'shell', dark: 0x083c48, knock: 9, lift: 3, stop: 0.11, slow: 0.5 },
-  psy: { kind: 'seal', dark: 0x2a1a5c, knock: 10, lift: 6.4, stop: 0.15, slow: 0.7 },
+  fists: { dark: 0x5a1a08, knock: 17, lift: 3.4, side: true, slow: 0.6 },
+  harisen: { dark: 0x20242c, knock: 7, lift: 4, slow: 0.95 },
+  rulers: { dark: 0x2c1460, knock: 8, lift: 5.4, slow: 0.7 },
+  stapler: { dark: 0x083c48, knock: 9, lift: 3, slow: 0.5 },
+  psy: { dark: 0x2a1a5c, knock: 10, lift: 6.4, slow: 0.7 },
 };

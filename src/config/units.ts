@@ -24,7 +24,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
     beats: [
       ...open,
       ...jabs([0.85, 1.05, 1.25, 1.45, 1.65, 1.85, 2.02], 11),
-      { t: 2.45, do: 'end', r: 3.6, dmg: 64, last: true },
+      { t: 2.45, do: 'finish', dmg: 64, last: true },
     ],
     pose: [
       [0, 'chargeRush', 0, 1],
@@ -61,7 +61,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
     beats: [
       ...open,
       ...[0.8, 1.04, 1.28, 1.52, 1.76, 2].map((t): Beat => ({ t, do: 'dash', dmg: 13 })),
-      { t: 2.45, do: 'end', r: 4, dmg: 64, last: true },
+      { t: 2.45, do: 'finish', dmg: 64, last: true },
     ],
     pose: [
       [0, 'dual', 0, 1],
@@ -86,7 +86,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
     cat: 'shot',
     time: 3.1,
     word: 'ドゴォンッ',
-    beats: [...open, ...jabs([1.72, 1.92, 2.1], 22), { t: 2.45, do: 'end', r: 4.4, dmg: 78, last: true }],
+    beats: [...open, ...jabs([1.72, 1.92, 2.1], 22), { t: 2.45, do: 'finish', dmg: 78, last: true }],
     pose: [
       [0, 'charge', 0, 1],
       [1.0, 'swing:sweepB', -0.5, 1],
@@ -116,7 +116,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
       ...open,
       { t: 0.75, do: 'rain', n: 14, gap: 0.045, dmg: 34, size: 0.9 },
       ...jabs([1.72, 1.92, 2.1], 14),
-      { t: 2.45, do: 'end', r: 4.4, dmg: 70, last: true },
+      { t: 2.45, do: 'finish', dmg: 70, last: true },
     ],
     pose: [
       [0, 'gun', 0, 1],
@@ -142,7 +142,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
       ...open,
       { t: 0.7, do: 'orb', sec: 1.2, r: 1.3 },
       { t: 1.2, do: 'twister', r: 1.5, sec: 0.9, n: 5, dmg: 64 },
-      { t: 2.5, do: 'end', r: 4.8, dmg: 82, last: true },
+      { t: 2.5, do: 'finish', dmg: 82, last: true },
     ],
     pose: PALMS(2.3),
     cam: [
