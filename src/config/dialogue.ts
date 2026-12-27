@@ -24,7 +24,7 @@ export const TEXT = {
     ['効果音', 'OpenGameArt.org の CC0 の録音素材を重ねて加工（一覧は CREDITS.md）'],
     [
       '声',
-      'HaelDB、cici fyre（CC0）、SkyRae「Female Warrior Grunts」（CC BY 3.0）の録音を切り出して加工<br>https://opengameart.org　https://creativecommons.org/licenses/by/3.0/<br>VOICEVOX:中部つるぎ、VOICEVOX:玄野武宏、VOICEVOX:†聖騎士 紅桜†、VOICEVOX:黒沢冴白、VOICEVOX:白上虎太郎',
+      'HaelDB、cici fyre（CC0）、SkyRae「Female Warrior Grunts」（CC BY 3.0）の録音を切り出して加工<br>https://opengameart.org　https://creativecommons.org/licenses/by/3.0/<br>VOICEVOX:春歌ナナ、VOICEVOX:玄野武宏、VOICEVOX:†聖騎士 紅桜†、VOICEVOX:黒沢冴白、VOICEVOX:白上虎太郎',
     ],
     [
       '音楽',

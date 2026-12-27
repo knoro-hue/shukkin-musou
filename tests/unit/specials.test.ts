@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { UNITS } from '../../src/config/units';
 import { SWINGS } from '../../src/config/swings';
 import { ARTES } from '../../src/config/artes';
 import { ELEMENTS } from '../../src/config/look';
@@ -97,8 +98,8 @@ describe('魔導書の術', () => {
       const kinds = new Set<string>(m.hits);
       expect([...kinds], m.name).toEqual(['invoke']);
     }
-    for (const d of [SPECIALS.psy, ARTES.psy])
-      expect(new Set(d.pose.map(([, n]) => n)), d.name).toEqual(new Set(['pray', 'swing:invokeBoth']));
+    for (const d of [SPECIALS.psy, ARTES.psy, UNITS.psy])
+      expect(new Set(d.pose.map(([, n]) => n)), d.name).toEqual(new Set(['seal', 'pray', 'well', 'unleash']));
   });
   it('ふつうの術は、右を向いて読み、体だけを20〜35度回して、左手だけを伸ばす', () => {
     const { chant, aim, release } = RITES,
@@ -117,6 +118,13 @@ describe('魔導書の術', () => {
     // 左手は、相手の方角（体から見て左）へ伸びる
     const [x, , z] = release.L.at;
     expect(Math.abs(Math.atan2(x, z) + release.veer!) * deg).toBeLessThan(5);
+  });
+  it('必殺・奥義の形は、どれも正面を向く。横を向く角度は、ふつうの術だけが持つ', () => {
+    for (const k of ['book', 'seal', 'pray', 'well', 'unleash'] as const) {
+      const r = RITES[k];
+      expect([r.square, r.veer, r.coil, r.look], k).toEqual([true, undefined, undefined, undefined]);
+    }
+    for (const k of ['chant', 'aim', 'release'] as const) expect(RITES[k].square, k).toBeUndefined();
   });
   it('時間割の合図は、詠唱 → カットイン → 回頭 → 左手 → 収束 → 溜め → 発動の順に、1度ずつ出る', () => {
     const run = (line: CastLine, step: number) => {
@@ -163,18 +171,14 @@ describe('魔導書の術', () => {
     for (const d of [SPECIALS.psy, ARTES.psy])
       for (const b of d.beats) expect(['press', 'rain', 'swarm'], d.name).not.toContain(b.do);
   });
-  it('腕の形は、読む → 詠唱 → 片手、合掌 → 両手の順に移る', () => {
+  it('腕の形は、読む → 詠唱 → 片手の順に移る。必殺の形は、姿勢の名前がそのまま形になる', () => {
     expect([riteOf('mind', 0), riteOf('chant', 0), riteOf('swing:invoke', -0.25), riteOf('swing:invoke', 0)]).toEqual([
       'book',
       'chant',
       'chant',
       'release',
     ]);
-    expect([riteOf('pray', 0), riteOf('swing:invokeBoth', -0.4), riteOf('swing:invokeBoth', 0)]).toEqual([
-      'pray',
-      'pray',
-      'both',
-    ]);
+    for (const k of ['seal', 'pray', 'well', 'unleash']) expect(riteOf(k, 0)).toBe(k);
   });
 });
 describe('台本の動き', () => {

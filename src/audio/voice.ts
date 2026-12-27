@@ -1,11 +1,13 @@
 import FILES, { type Pack } from 'virtual:voices';
-import { CROWD, lineOf, NAMED, REVERB, SLOTS, type Bus, type Slot } from '../config/voice';
+import { castOf, CROWD, FEELS, lineOf, NAMED, REVERB, RING, SLOTS, SWAY, type Bus, type Slot } from '../config/voice';
 
 /** 展開するときの音の細かさ */
 const RATE = 24000;
 interface Playing {
   s: AudioBufferSourceNode;
   g: GainNode;
+  /** 響きへ送る量と、その基準。響きの無い声は null */ send: GainNode | null;
+  wet: number;
   rank: number;
   from: number;
   end: number;
@@ -39,7 +41,7 @@ export class VoiceController {
   private packs = new Map<string, Promise<Clips>>();
   private ready = new Map<string, Clips>();
   private now = new Map<string, Playing>();
-  private was = new Map<string, number>();
+  /** 前に使った音源と、そのときの揺らぎ */ private was = new Map<string, { n: number; sway: number }>();
   private rest = new Map<string, number>();
   /** 止めるたびに増える。読み込みを待っていた声が、場面が変わってから鳴るのを防ぐ */ private scene = 0;
   private hero = '';
@@ -184,30 +186,62 @@ export class VoiceController {
       if (weight(k, q.rank) >= weight(id, d.rank)) return 0;
       this.cut(k);
     }
-    // 続けて同じ声にしない
+    // 続けて同じ声にしない。1つしか無い声が続くときは、速さを変えて同じに聞かせない
+    const mark = `${who}.${key}`,
+      was = this.was.get(mark);
     let n = Math.floor(Math.random() * list.length);
-    if (list.length > 1 && n === this.was.get(`${who}.${key}`)) n = (n + 1) % list.length;
-    this.was.set(`${who}.${key}`, n);
-    const s = c.createBufferSource(),
+    if (list.length > 1 && n === was?.n) n = (n + 1) % list.length;
+    const sway = swayOf(was?.n === n ? was.sway : null, Math.random());
+    this.was.set(mark, { n, sway });
+    const cast = castOf(who, d.slot),
+      feel = FEELS[d.slot],
+      k = 2 ** ((cast.pitchSemitones + feel.cents / 100) / 12) * (1 + sway),
+      [r0, r1] = feel.rate.map((r) => r * k),
+      s = c.createBufferSource(),
       g = c.createGain(),
-      full = list[n].b.duration - list[n].at,
+      loud = 10 ** (cast.gainDb / 20),
+      full = (list[n].b.duration - list[n].at) / ((r0 + r1) / 2),
       sec = d.max ? Math.min(full, d.max) : full;
     s.buffer = list[n].b;
+    // detune は iOS で効かないので、高さも再生の速さで変える
+    s.playbackRate.setValueAtTime(r0, t);
+    s.playbackRate.linearRampToValueAtTime(r1, t + full);
     s.connect(g).connect(this.slots[d.slot]);
+    const [rise, fall] = feel.fade;
+    if (rise) {
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(loud, t + rise);
+    } else g.gain.setValueAtTime(loud, t);
+    let send: GainNode | null = null;
     if (d.reverb) {
-      const send = c.createGain();
-      send.gain.value = d.reverb;
-      g.connect(send).connect(this.hall);
-      s.onended = () => send.disconnect();
+      const w = (send = c.createGain());
+      w.gain.setValueAtTime(d.reverb, t);
+      // 決め台詞は、言い終わりだけ響きを増やして余韻を残す
+      if (d.slot === 'cutin') {
+        w.gain.setValueAtTime(d.reverb, t + sec * (1 - RING.tail));
+        w.gain.linearRampToValueAtTime(d.reverb * RING.throw, t + sec);
+      }
+      g.connect(w).connect(this.hall);
+      s.onended = () => w.disconnect();
     }
     s.start(t, list[n].at);
-    if (sec < full) {
-      g.gain.setTargetAtTime(0, t + sec - 0.09, 0.03);
-      s.stop(t + sec + 0.05);
-    }
-    this.now.set(id, { s, g, rank: d.rank, from: t, end: t + sec });
+    g.gain.setTargetAtTime(0, t + sec - fall, fall / 3);
+    if (sec < full) s.stop(t + sec + 0.05);
+    this.now.set(id, { s, g, send, wet: d.reverb, rank: d.rank, from: t, end: t + sec });
     this.rest.set(kind, t + d.rest);
     return sec;
+  }
+  /** 技が当たる瞬間。鳴っている決め台詞の響きを、一瞬だけふくらませる */
+  accent() {
+    const c = this.ctx;
+    if (!c) return;
+    const t = c.currentTime;
+    for (const [id, q] of this.now) {
+      if (!q.send || t >= q.end || !id.endsWith('.cutin')) continue;
+      q.send.gain.cancelScheduledValues(t);
+      q.send.gain.setTargetAtTime(q.wet * RING.land, t, 0.015);
+      q.send.gain.setTargetAtTime(q.wet * RING.throw, t + RING.back, 0.08);
+    }
   }
   /** 鳴っている声を、ぷつっと言わせずに止める */
   private cut(id: string) {
@@ -216,9 +250,19 @@ export class VoiceController {
     if (!q) return;
     this.now.delete(id);
     if (t >= q.end) return;
+    q.g.gain.cancelScheduledValues(t);
     q.g.gain.setTargetAtTime(0, t, 0.02);
     q.s.stop(t + 0.1);
   }
+}
+/** 再生の速さの揺らぎ。was は、同じ音源を続けて使うときの前回の値。x は 0〜1 の乱数 */
+export function swayOf(was: number | null, x: number): number {
+  if (was === null) return (x * 2 - 1) * SWAY.soft;
+  // 前回の値のまわりを除いた、残りの範囲から選ぶ
+  const lo = Math.max(0, was - SWAY.must + SWAY.again),
+    hi = Math.max(0, SWAY.again - was - SWAY.must),
+    v = x * (lo + hi);
+  return v < lo ? -SWAY.again + v : was + SWAY.must + (v - lo);
 }
 /** 先頭の空白の長さを測る */
 function trim(b: AudioBuffer): Clip {

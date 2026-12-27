@@ -41,7 +41,7 @@ export interface SpecialDef {
   name: string;
   /** 名前の読み */ read?: string;
   line: string;
-  /** 放つ瞬間に叫ぶ決め台詞。声の鍵は、技の鍵に -cry を付けたもの */ cry?: string;
+  /** 放つ瞬間の決め台詞。省くと技名を叫ぶ。声の鍵は、技の鍵に -cry を付けたもの */ cry?: string;
   time: number;
   /** 決めの擬音 */ word: string;
   /** 締めの飛ばし方。省いた所は、武器の決まり（finales.ts）に従う */ fling?: Partial<Finale>;
@@ -59,11 +59,14 @@ export interface SpecialDef {
     1?,
   ][];
 }
-/** 術：両手を合わせて詠唱し、hit の瞬間に両手を前へ突き出して、そのまま支える */
+/** 本を閉じ始めてから、しまう / 手を合わせるまで。well と push は、放つ何秒前から溜める・突き出すか（秒） */
+export const SEAL = { stow: 0.32, pray: 0.45, well: 0.95, push: 0.07 };
+/** 術：正面を向いたまま本を閉じ、手を合わせて詠唱し、両手の間に溜め、hit の瞬間に突き出して、そのまま支える */
 export const PALMS = (hit: number): SpecialDef['pose'] => [
-  [0, 'pray', 0, 1],
-  [hit - 0.36, 'swing:invokeBoth', -0.306, 0.85],
-  [hit + 0.06, 'swing:invokeBoth', 0.05, 0.05],
+  [0, 'seal', 0, 1],
+  [SEAL.pray, 'pray', 0, 1],
+  [hit - SEAL.well, 'well', 0, 1],
+  [hit - SEAL.push, 'unleash', 0, 1],
 ];
 /** 緩急のある一撃。hold 秒かけて引きつけ、whip 秒で振り抜いて、at で当てる */
 export const wind = (ref: SwingRef, at: number, hold = 0.3, whip = 0.17): SpecialDef['pose'] => [
@@ -225,6 +228,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
       { t: 3, do: 'finish', dmg: 56, last: true },
     ],
     pose: PALMS(2),
+    low: [1.1, 1.95],
     cam: [
       [0, 2.6, 2.4, 1, 1.3, 0],
       [1.6, 2.5, 1.9, 1.1, 1.3, 0],

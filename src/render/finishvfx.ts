@@ -175,6 +175,7 @@ export class FinishVFXRunner {
     fx.invert(FINISH_FEEL.invert);
     fx.hitStop(P.spec.hitStopMs / 1000);
     fx.addShake(0.3 + big * 0.4);
+    audio.land();
     if (P.spec.preset === 'light_arrows')
       for (const f of this.scene.foes()) {
         // 着弾の、十字の鋭い閃光

@@ -10,7 +10,7 @@ import {
 } from '../../src/config/finish';
 import { STYLES } from '../../src/config/moves';
 import { ARTES } from '../../src/config/artes';
-import { lastHit } from '../../src/config/specials';
+import { lastHit, SEAL } from '../../src/config/specials';
 
 const all = [...Object.values(WEAPON_SKILLS_50).flat(), ...Object.values(UNIT_FINISH)];
 describe('技の締めの光', () => {
@@ -58,7 +58,7 @@ describe('技の締めの光', () => {
   });
   it('黒龍殺は、両手を突き出す瞬間に放たれる', () => {
     const d = ARTES.psy,
-      out = d.pose.find((q) => q[1] === 'swing:invokeBoth')![0] + 0.36;
+      out = d.pose.find((q) => q[1] === 'unleash')![0] + SEAL.push;
     expect(lastHit(d) - WEAPON_SKILLS_50.psy[9].strike! - FINISH_FEEL.squeeze).toBeCloseTo(out, 1);
     expect(d.cry).toContain(d.name);
   });

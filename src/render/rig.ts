@@ -501,6 +501,8 @@ export class CharModel {
   }
   /** 術で、体ごと横を向いている角度。置く側が向きに足す */ veer = 0;
   private coil = 0;
+  private front = 0;
+  private tip = 0;
   private glance = 0;
   /** 術の形に合わせて、体の向きと、足を残した腰・背骨・首の回りを決める */
   private sideways(dt: number, snap: boolean) {
@@ -510,11 +512,36 @@ export class CharModel {
     this.veer = ease(this.veer, r?.veer ?? 0, 9);
     this.coil = ease(this.coil, r?.coil ?? 0, 15);
     this.glance = ease(this.glance, r?.look ?? 0, 13);
+    this.front = ease(this.front, r?.square ? 1 : 0, 14);
+    if (this.front > 0.002) this.square(this.front);
+    this.tip = ease(this.tip, r?.tip ?? 0, 22);
+    if (Math.abs(this.tip) > 0.002) this.lean.premultiply(Q.setFromAxisAngle(RIGHT, this.tip));
     if (this.coil < 0.002 && this.glance < 0.002) return;
     this.lean.premultiply(Q.setFromAxisAngle(UP, this.coil * 0.3));
     for (const b of [1, 2]) this.bones[b].quaternion.premultiply(Q.setFromAxisAngle(UP, this.coil * 0.35));
     for (const b of [TRUNK[2], TRUNK[3]])
       this.bones[b].quaternion.premultiply(Q.setFromAxisAngle(UP, this.glance * 0.5));
+  }
+  /** 腰・胸・顔の順に、横へ向いている分だけ戻して正面へ向ける。前後左右の傾きは変えない */
+  private square(k: number) {
+    const turn = (q: THREE.Quaternion, w: number) =>
+      q.premultiply(
+        Q.setFromAxisAngle(UP, -Math.atan2(2 * (QA.x * QA.z + QA.w * QA.y), 1 - 2 * (QA.x ** 2 + QA.y ** 2)) * w),
+      );
+    QA.copy(this.lean);
+    turn(this.lean, k);
+    // 胸は背骨と胸で、顔は首と頭で半分ずつ。2回目で、残りを取り切る
+    for (const [a, b] of [
+      [TRUNK[0], TRUNK[1]],
+      [TRUNK[2], TRUNK[3]],
+    ]) {
+      const base = QB.copy(this.lean);
+      if (a === TRUNK[2]) base.multiply(this.bones[TRUNK[0]].quaternion).multiply(this.bones[TRUNK[1]].quaternion);
+      for (const w of [0.5, 1]) {
+        QA.copy(base).multiply(this.bones[a].quaternion).multiply(this.bones[b].quaternion);
+        turn(this.bones[w < 1 ? a : b].quaternion, k * w);
+      }
+    }
   }
   /** 武器の系統ごとの、上体の折れの上限 */ posture: Posture | null = null;
   private straight = 0;

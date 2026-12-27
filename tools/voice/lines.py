@@ -3,7 +3,7 @@ import re
 
 
 def lines(root):
-    """[(鍵, [文の区切り…], 種類)] を返す。種類は chant（詠唱）、release（決め台詞）、special（必殺技・奥義・ユニット必殺）"""
+    """[(鍵, [文の区切り…], 種類)] を返す。種類は chant（詠唱）、release（決め台詞）、incant（必殺技の始めの一言）、cry（放つ瞬間の技名）"""
     read = lambda f: open(f'{root}/src/config/{f}.ts', encoding='utf8').read()
     out = []
     # 詠唱と決め台詞
@@ -11,17 +11,17 @@ def lines(root):
         for i, m in enumerate(re.finditer(r"v\((\[[^\]]*\]|'[^']*'),\s*'([^']*)'\)", body), 1):
             out.append((f'chant-{arm}-{i}', re.findall(r"'([^']*)'", m[1]), 'chant'))
             out.append((f'release-{arm}-{i}', [m[2]], 'release'))
-    # 必殺技と奥義
+    # 必殺技・奥義・ユニット必殺。始めの一言（溜め）と、放つ瞬間の技名（解放）を、必ず別の音源に分ける
     for file, key in (('specials', 'special'), ('artes', 'arte'), ('units', 'unit')):
         arm = ''
-        for m in re.finditer(r"^  (\w+): \{|^ +name: '[^']*',\n(?: +read: '[^']*',\n)? +line: '([^']*)',(?:\n +cry: '([^']*)')?", read(file), re.M):
+        for m in re.finditer(
+            r"^  (\w+): \{|^ +name: '([^']*)',\n(?: +read: '([^']*)',\n)? +line: '([^']*)',(?:\n +cry: '([^']*)')?", read(file), re.M
+        ):
             if m[1]:
                 arm = m[1]
-            else:
-                # 放つ瞬間の決め台詞を別に持つ技は、先の1句を詠唱の声で読む
-                out.append((f'{key}-{arm}', [m[2]], 'incant' if m[3] else 'special'))
-                if m[3]:
-                    out.append((f'{key}-{arm}-cry', [m[3]], 'special'))
+                continue
+            out.append((f'{key}-{arm}', [m[4]], 'incant'))
+            out.append((f'{key}-{arm}-cry', [m[5] or (m[3] or m[2]).replace('・', '、') + '！'], 'cry'))
     return out
 
 

@@ -50,7 +50,7 @@ export const POSTURES: Record<Category, Posture> = {
     size: [0.9, 1.1],
     reach: 0.4,
     clear: 0.16,
-    swings: ['invoke', 'invokeBoth', 'slashA', 'slashB'],
+    swings: ['invoke', 'slashA', 'slashB'],
   },
 };
 /** 全ての武器を必ずどれかの系統に入れる。書き忘れは型の検査で止まる */

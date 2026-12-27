@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FILES from 'virtual:voices';
-import { filesOf, VoiceController } from '../../src/audio/voice';
+import { filesOf, swayOf, VoiceController } from '../../src/audio/voice';
 import { ARTES } from '../../src/config/artes';
 import { BOSS_ORDER } from '../../src/config/bosses';
 import { VERSES } from '../../src/config/verses';
@@ -8,17 +8,28 @@ import { HERO_IDS } from '../../src/config/heroes';
 import { JOKER, RIVALS } from '../../src/config/rivals';
 import { UNITS } from '../../src/config/units';
 import { SPECIALS } from '../../src/config/specials';
-import { CROWD, LINES, lineOf, NAMED, type Bus } from '../../src/config/voice';
+import MANIFEST from '../../voice/manifest.json';
+import { CAST, castOf, CROWD, LINES, lineOf, NAMED, SWAY, type Bus } from '../../src/config/voice';
 
+/** 放つ瞬間の技名。始めの一言とは別の音源 */
+const CRIES = [...NAMED.values()].map((k) => `${k}-cry`);
 const FOES = [...RIVALS.map((r) => r.id), ...BOSS_ORDER, JOKER.id, 'hiruma', 'mido'];
 
 /** 音の装置の代わり。鳴らし始めた音と、つないだ先だけを覚える */
 function rig() {
+  const param = (value: number) => ({
+    value,
+    setTargetAtTime: vi.fn(),
+    setValueAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn(),
+    cancelScheduledValues: vi.fn(),
+  });
   const node = (kind: string) => {
     const n = {
       kind,
       to: [] as unknown[],
-      gain: { value: 1, setTargetAtTime: vi.fn() },
+      gain: param(1),
+      playbackRate: param(1),
       buffer: null as unknown,
       connect: (o: unknown) => (n.to.push(o), o),
       disconnect: vi.fn(),
@@ -72,7 +83,7 @@ const pack = (...keys: string[]) => ({
 
 describe('声', () => {
   it('主人公は全員、全ての武器の詠唱・決め台詞・必殺技・奥義と、掛け声・勝利の声がある', () => {
-    const keys = [...NAMED.values(), 'arte-psy-cry', 'atk', 'end', 'hurt', 'win'];
+    const keys = [...NAMED.values(), ...CRIES, 'atk', 'end', 'hurt', 'win'];
     for (const [arm, L] of Object.entries(VERSES)) {
       expect(L).toHaveLength(3);
       L.forEach((_, i) => keys.push(`chant-${arm}-${i + 1}`, `release-${arm}-${i + 1}`));
@@ -85,7 +96,7 @@ describe('声', () => {
   });
   it('置いてある音源は、どれも知っている人物と鍵の名前で、武器ごとの束に分かれている', () => {
     const who = new Set<string>([...HERO_IDS, ...FOES]),
-      keys = new Set([...NAMED.values(), 'arte-psy-cry']);
+      keys = new Set([...NAMED.values(), ...CRIES]);
     for (const [arm, L] of Object.entries(VERSES))
       L.forEach((_, i) => keys.add(`chant-${arm}-${i + 1}`).add(`release-${arm}-${i + 1}`));
     for (const [id, packs] of Object.entries(FILES)) {
@@ -97,10 +108,10 @@ describe('声', () => {
         }
     }
   });
-  it('必殺技・奥義の名前は、1つずつ別の鍵になり、カットインの声として鳴る', () => {
+  it('必殺技・奥義の名前は、1つずつ別の鍵になり、始めの一言は詠唱、放つ瞬間の技名は決め台詞として鳴る', () => {
     expect(NAMED.size).toBe(Object.keys(SPECIALS).length + Object.keys(ARTES).length + Object.keys(UNITS).length);
     expect(new Set(NAMED.values()).size).toBe(NAMED.size);
-    for (const k of NAMED.values()) expect(lineOf(k).slot, k).toBe('cutin');
+    for (const k of NAMED.values()) expect([lineOf(k).slot, lineOf(`${k}-cry`).slot], k).toEqual(['chant', 'cutin']);
   });
   it('番号違いは同じ鍵の別の言い方。別の声は混ざらない', () => {
     const all = { a: pack('atk-1', 'atk-2', 'chant-gun-1', 'chant-gun-10') };
@@ -138,7 +149,7 @@ describe('声', () => {
     await v.equip('hayase', 'fists');
     v.say('hayase', 'atk');
     ctx.currentTime = 0.1;
-    expect(v.say('hayase', SPECIALS.fists.name)).toBeGreaterThan(0);
+    expect(v.say('hayase', 'special-fists-cry')).toBeGreaterThan(0);
     expect([wet(played[0]), via(played[0])]).toEqual([false, ['VOICE']]);
     expect([wet(played[1]), via(played[1])]).toEqual([true, ['CUTIN_VOICE']]);
     expect(played[0].stop).toHaveBeenCalled();
@@ -200,6 +211,59 @@ describe('声', () => {
     ctx.currentTime = 9;
     await v.load('president');
     expect(got.mock.calls.length).toBe(n + 1);
+  });
+  it('配役は、主人公全員に性別・声の種類・高さ・大きさがあり、スロットごとに上書きできる', () => {
+    for (const id of HERO_IDS) {
+      const c = CAST[id];
+      expect(['female', 'male'], id).toContain(c.gender);
+      expect(MANIFEST.voiceProfiles, id).toHaveProperty(c.voiceProfile);
+      expect([typeof c.pitchSemitones, typeof c.gainDb], id).toEqual(['number', 'number']);
+    }
+    expect(HERO_IDS.filter((id) => CAST[id].gender === 'female')).toEqual(['taira']);
+    const all = { a: { ...CAST.hayase, pitchSemitones: 1, slots: { shout: { pitchSemitones: 4, gainDb: -2 } } } };
+    expect(castOf('a', 'shout', all)).toMatchObject({ pitchSemitones: 4, gainDb: -2, gender: 'male' });
+    expect(castOf('a', 'cutin', all).pitchSemitones).toBe(1);
+    expect(castOf('nobody', 'cutin', all)).toMatchObject({ pitchSemitones: 0, gainDb: 0 });
+  });
+  it('詠唱は沈み、決め台詞は上がる。設定した高さが、再生の速さに乗る', async () => {
+    const { v, ctx, played } = rig();
+    await v.equip('taira', 'psy');
+    const rate = () => {
+      const { setValueAtTime: a, linearRampToValueAtTime: b } = played.at(-1)!.playbackRate;
+      return [a.mock.calls[0][0], b.mock.calls[0][0]] as [number, number];
+    };
+    v.say('taira', 'chant-psy-1');
+    const [a0, a1] = rate();
+    expect(a1).toBeLessThan(a0);
+    ctx.currentTime = 2;
+    v.say('taira', 'release-psy-1');
+    const [b0, b1] = rate();
+    expect(b1).toBeGreaterThan(b0);
+    ctx.currentTime = 5;
+    v.say('taira', 'atk');
+    expect(rate()[0]).toBeGreaterThan(1.15);
+  });
+  it('同じ音源が続くと、速さを ±3% の中で必ず変える', () => {
+    for (let was = -0.03; was <= 0.0301; was += 0.005)
+      for (let x = 0; x < 1; x += 0.05) {
+        const k = swayOf(was, x);
+        expect(Math.abs(k)).toBeLessThanOrEqual(SWAY.again + 1e-9);
+        expect(Math.abs(k - was)).toBeGreaterThanOrEqual(SWAY.must - 1e-9);
+      }
+    expect(Math.abs(swayOf(null, 0.99))).toBeLessThanOrEqual(SWAY.soft);
+  });
+  it('技が当たる瞬間は、鳴っている決め台詞の響きだけをふくらませる', async () => {
+    const { v, ctx, played } = rig();
+    await v.equip('hayase', 'psy');
+    const send = () => (played.at(-1)!.to[0] as (typeof played)[0]).to[1] as (typeof played)[0];
+    v.say('hayase', 'chant-psy-1');
+    const calm = send();
+    v.accent();
+    expect(calm.gain.setTargetAtTime).not.toHaveBeenCalled();
+    ctx.currentTime = 0.2;
+    v.say('hayase', 'release-psy-1');
+    v.accent();
+    expect(send().gain.setTargetAtTime).toHaveBeenCalled();
   });
   it('オフにすると、鳴っている声を止め、次も鳴らさない', async () => {
     const { v, played } = rig();

@@ -211,11 +211,21 @@ class AudioEngine {
   say(who: string | undefined, line: string) {
     // セリフの間は、曲を下げる
     const sec = this.voice.say(who, line);
-    if (sec && SLOTS[lineOf(NAMED.get(line) ?? line).slot].duck) this.duckFor(sec);
+    if (!sec) return;
+    const { slot } = lineOf(NAMED.get(line) ?? line);
+    if (SLOTS[slot].duck) this.duckFor(sec);
+    // 決め台詞の出だしは、曲をもう一段下げて言葉を立たせる
+    if (slot === 'cutin') this.duckFor(DUCK.sting.sec, DUCK.sting.to);
   }
   /** 顔のカットイン。曲を下げて、声と技名を前に出す */
   cutin() {
     if (this.running) this.duckFor(DUCK.cutin);
+  }
+  /** 決め台詞の技が当たる瞬間。声の響きと、曲の下げを同時に効かせる */
+  land() {
+    if (!this.running) return;
+    this.duckFor(DUCK.sting.sec, DUCK.sting.to);
+    this.voice.accent();
   }
   /** ほんの一瞬、曲を消して息をのませる */
   hush(sec: number) {

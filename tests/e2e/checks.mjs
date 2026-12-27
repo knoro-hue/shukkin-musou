@@ -2750,10 +2750,26 @@ groups['魔導書の詠唱'] = async (n) => {
         foe = F.target;
       F.choose(i < 0 ? { kind: 'special', want: 'solo' } : { kind: 'tech', m });
       if (i < 0) run(20, () => !!p.special && !g.cinema.on);
-      let two = 9;
+      let two = 9,
+        off = 0,
+        jump = 0,
+        was = null;
       for (let j = 0; j < 900 && (j < 20 || (i < 0 ? !!p.special : F.phase !== 'watch')); j++) {
         g.tick(1 / 60);
         const s = `${p.model.poseName}${p.weapon.held.stowed ? '（本なし）' : ''}`;
+        // 腰・胸・顔の、相手の方角からのずれ（度）と、1コマの胸の回り
+        p.model.group.updateMatrixWorld(true);
+        const to = Math.atan2(foe.x - p.x, foe.z - p.z),
+          turned = ['hips', 'torso', 'head'].map((q) => {
+            const e = p.model.bone[q].matrixWorld.elements,
+              a = Math.atan2(e[8], e[10]) - to;
+            return Math.atan2(Math.sin(a), Math.cos(a)) * 57.3;
+          });
+        if (i >= 0 || p.special) {
+          off = Math.max(off, ...turned.map(Math.abs));
+          if (was !== null) jump = Math.max(jump, Math.abs(((turned[1] - was + 540) % 360) - 180));
+          was = turned[1];
+        }
         if (L.at(-1) !== s) L.push(s);
         p.model.group.updateMatrixWorld(true);
         const [a, b] = ['handL', 'handR'].map((q) =>
@@ -2776,7 +2792,7 @@ groups['魔導書の詠唱'] = async (n) => {
             R: ahead(b),
           });
         }
-        if (p.model.poseName.startsWith('swing:')) far.push(Math.hypot(b.x - p.x, b.z - p.z));
+        if (/^swing:|^unleash$/.test(p.model.poseName)) far.push(Math.hypot(b.x - p.x, b.z - p.z));
       }
       const last = (q) => cast.filter((c) => c.pose === q).at(-1);
       out[k] = {
@@ -2787,6 +2803,8 @@ groups['魔導書の詠唱'] = async (n) => {
         shot: last('release'),
         trace: k === 'one' ? cast : null,
         two,
+        off,
+        jump,
         far: Math.max(...far),
         cut: cuts.splice(0).includes(m.name),
       };
@@ -2818,8 +2836,13 @@ groups['魔導書の詠唱'] = async (n) => {
   );
   ok(`${n} 溜めの後に、放つ`, Math.abs(one.when.release - one.when.chant - 3.6) < 0.05, show);
   ok(
+    `${n} 必殺は、始めから終わりまで正面を向き、体の向きが跳ばない`,
+    grand.off < 8 && grand.jump < 3 && one.jump < 14,
+    `ずれ${grand.off.toFixed(1)}度 1コマ${grand.jump.toFixed(1)}度 ふつうの術は1コマ${one.jump.toFixed(1)}度`,
+  );
+  ok(
     `${n} 必殺は、本をしまい、手を合わせ、両手で放ち、本を戻す`,
-    grand.L.join().includes('pray（本なし）,swing:invokeBoth（本なし）') &&
+    grand.L.join().includes('seal,seal（本なし）,pray（本なし）,well（本なし）,unleash（本なし）') &&
       grand.two < 0.12 &&
       grand.far > 0.45 &&
       grand.back,
@@ -2870,8 +2893,8 @@ groups['声のスロットと響き'] = async (n) => {
     return {
       atk: await hear('hayase', 'atk'),
       hurt: await hear('hayase', 'hurt'),
-      special: await hear('hayase', 'special-rulers'),
-      arte: await hear('hayase', 'arte-rulers'),
+      special: await hear('hayase', 'special-rulers-cry'),
+      arte: await hear('hayase', 'arte-rulers-cry'),
       win: await hear('hayase', 'win'),
       chant: await hear('hayase', 'chant-rulers-1'),
       release: await hear('hayase', 'release-rulers-1'),
@@ -2887,7 +2910,7 @@ groups['声のスロットと響き'] = async (n) => {
     show,
   );
   ok(`${n} 掛け声に響きは乗らない`, r.atk.tail < 0.001 && r.hurt.tail < 0.001, show);
-  ok(`${n} 必殺技と奥義には、後に響きが残る`, r.special.tail > 0.002 && r.arte.tail > 0.002, show);
+  ok(`${n} 必殺技と奥義の決め台詞には、後に響きが残る`, r.special.tail > 0.002 && r.arte.tail > 0.002, show);
   ok(
     `${n} 置いていない声は無音で進む`,
     [r.none, r.other].every((q) => !q.said && q.top < 0.001),

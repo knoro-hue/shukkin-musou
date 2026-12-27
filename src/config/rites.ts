@@ -2,7 +2,8 @@
  * 武器の握りではなく、両手の形で決まる動き。魔導書の術。
  * 術は、ここにある形だけを順に使う。
  *   ふつうの術：右を向き、右手の本を読む → 顔のカットイン（その裏で体を相手へ回し、左手を差し出す）→ 放つ（時間割は esper.ts）
- *   大魔法・必殺技・奥義：本をしまう → 両手を合わせて詠唱 → 顔のカットイン → 両手を前へ出して放つ
+ *   必殺技・奥義・ユニット必殺：正面を向いたまま、本を閉じてしまう → 合掌して詠唱 → 両手の間に溜める → 両手を前へ出して放つ
+ * 2つの道は、姿勢の名前から分かれている。横を向く角度（veer・coil・look）は、ふつうの術だけが持つ
  * 位置は両肩の真ん中を原点に、腕の長さを 1 とした割合。どちらの手も「体の外側が +x、上が +y、前が +z」で書く
  */
 type V3 = [number, number, number];
@@ -19,6 +20,8 @@ export interface Rite {
   /** 首を前へ倒す角度 */ bow: number;
   /** その形へ移る速さ */ rate: number;
   /** 相手の方角から、体ごとそらす角度。負で右を向く */ veer?: number;
+  /** 腰・胸・顔を、相手へまっすぐ向ける。元の動きが持つ半身の構えを打ち消す */ square?: true;
+  /** 足を残して、体ごと前へ傾ける角度。負で後ろへ引く */ tip?: number;
   /** 足を残して、腰と背骨だけを左へ回す角度の合計 */ coil?: number;
   /** さらに首と頭を左へ回す角度 */ look?: number;
 }
@@ -28,7 +31,7 @@ const RAD = Math.PI / 180,
   LOOK = 38 * RAD;
 const DOWN: V3 = [0.55, -1, -0.15];
 const pair = (h: Hand) => ({ L: h, R: h });
-export type RiteId = 'book' | 'chant' | 'aim' | 'release' | 'pray' | 'both';
+export type RiteId = 'book' | 'chant' | 'aim' | 'release' | 'seal' | 'pray' | 'well' | 'unleash';
 export const RITES: Record<RiteId, Rite> = {
   // 構え：開いた本を右手で胸の前に持ち、左手は下げておく
   book: {
@@ -36,6 +39,7 @@ export const RITES: Record<RiteId, Rite> = {
     R: { at: [0.14, -0.5, 0.52], palm: [0, 0.86, -0.5], tip: [-0.25, 0.45, 0.85], elbow: DOWN, curl: 0.25 },
     bow: 0.08,
     rate: 9,
+    square: true,
   },
   // 詠唱：相手に対して右を向き、本を目の高さへ上げて読む。左手は胸の横で待つ
   chant: {
@@ -65,26 +69,55 @@ export const RITES: Record<RiteId, Rite> = {
     coil: COIL,
     look: LOOK,
   },
+  // 格納：胸の前で、左手を重ねて本を閉じる
+  seal: {
+    L: { at: [0.03, -0.36, 0.54], palm: [0, -0.86, 0.5], tip: [-0.45, 0.4, 0.8], elbow: DOWN, curl: 0.1 },
+    R: { at: [0.03, -0.46, 0.52], palm: [0, 0.86, -0.5], tip: [-0.25, 0.45, 0.85], elbow: DOWN, curl: 0.25 },
+    bow: 0.12,
+    rate: 12,
+    square: true,
+  },
   // 集中：胸の前で両手を合わせる
   pray: {
     ...pair({ at: [0, -0.3, 0.52], palm: [-1, 0, 0], tip: [0, 1, 0.2], elbow: [1, -0.75, -0.1], curl: 0 }),
     bow: 0.2,
     rate: 9,
+    square: true,
+  },
+  // 収束：両手を少し離し、手のひらの間に力を溜める
+  well: {
+    ...pair({
+      at: [0.15, -0.26, 0.4],
+      palm: [-1, 0.05, 0.2],
+      tip: [-0.1, 0.75, 0.65],
+      elbow: [1, -0.6, -0.3],
+      curl: 0.3,
+    }),
+    bow: 0.1,
+    rate: 10,
+    square: true,
+    tip: -0.07,
   },
   // 大きな発動：両手を並べて前へ突き出す
-  both: {
+  unleash: {
     ...pair({ at: [0.17, 0, 0.98], palm: [0, 0, 1], tip: [0.3, 1, 0.12], elbow: [0.8, -1, 0], curl: 0 }),
-    bow: -0.04,
-    rate: 19,
+    bow: -0.1,
+    rate: 24,
+    square: true,
+    tip: 0.16,
   },
 };
-/** 大魔法の振りで、合わせた手から両手を突き出し始める時刻（当たる瞬間を 0 とした素材の秒） */
-const THROW = -0.2;
 /** その姿勢の、手の形。術でないときは null */
 export const riteOf = (pose: string, t: number): RiteId | null =>
   pose === 'mind'
     ? 'book'
-    : pose === 'chant' || pose === 'aim' || pose === 'release' || pose === 'pray'
+    : pose === 'chant' ||
+        pose === 'aim' ||
+        pose === 'release' ||
+        pose === 'seal' ||
+        pose === 'pray' ||
+        pose === 'well' ||
+        pose === 'unleash'
       ? pose
       : pose === 'swing:invoke'
         ? t < -0.2
@@ -92,8 +125,4 @@ export const riteOf = (pose: string, t: number): RiteId | null =>
           : t < -0.09
             ? 'aim'
             : 'release'
-        : pose === 'swing:invokeBoth'
-          ? t < THROW
-            ? 'pray'
-            : 'both'
-          : null;
+        : null;

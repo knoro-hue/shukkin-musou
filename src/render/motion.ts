@@ -154,7 +154,10 @@ const MAP: Record<string, (t: number) => Play> = {
   chant: ready('lead', 0.04, 0.1),
   aim: ready('lead', 0.04, 0.05),
   release: ready('lead', 0.04, 0.05),
+  seal: ready('lead', 0.04, 0.08),
   pray: ready('lead', 0.04, 0.08),
+  well: ready('lead', 0.04, 0.05),
+  unleash: ready('lead', 0.04, 0.05),
   // 街の人や敵が持つ、片手の構え
   sword: ready('lead', 0, 0.22, { clip: 'combat' }),
   gun: loop('gun'),
@@ -263,7 +266,21 @@ export const clipName = (name: string) => {
   return p.over ? `${p.clip}＋${p.over.clip}` : p.clip;
 };
 /** 主人公と敵の構え。腰の位置と足を整える対象 */
-const GUARDS = new Set(['idle', 'great', 'dual', 'mind', 'chant', 'aim', 'release', 'pray', 'gun', 'sword']);
+const GUARDS = new Set([
+  'idle',
+  'great',
+  'dual',
+  'mind',
+  'chant',
+  'aim',
+  'release',
+  'seal',
+  'pray',
+  'well',
+  'unleash',
+  'gun',
+  'sword',
+]);
 export const guardPose = (name: string) => GUARDS.has(name);
 /** 元の動きの深いしゃがみを、どこまで残すか。1 で元のまま、0 で脚を伸ばし切る。宙返りなどは元のまま */
 export const crouch = (name: string, bias = 0.32): number => {

@@ -17,6 +17,7 @@ const jabs = (at: number[], dmg: number): Beat[] => at.map((t) => ({ t, do: 'jab
 export const UNITS: Record<GearId, SpecialDef> = {
   fists: {
     name: '双牙猫拳',
+    read: 'そうが・ねこけん',
     line: '息を合わせろ、相棒。二つの牙で、噛み砕く！',
     cat: 'box',
     time: 3.1,
@@ -54,6 +55,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
   },
   rulers: {
     name: '双影十字爪',
+    read: 'そうえい・じゅうじそう',
     line: '影は二つ、爪は十。交わる一点に、逃げ場は無い',
     cat: 'cross',
     time: 3.1,
@@ -82,6 +84,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
   },
   harisen: {
     name: '黒猫弾・天衝',
+    read: 'くろねこだん・てんしょう',
     line: '丸まれ、相棒。……飛んでいけぇ！',
     cat: 'shot',
     time: 3.1,
@@ -108,6 +111,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
   },
   stapler: {
     name: '雷轟猫弾',
+    read: 'らいごう・ねこだん',
     line: '装填よし。とっておきの、肉球だ',
     cat: 'shot',
     time: 3.1,
@@ -134,6 +138,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
   },
   psy: {
     name: '重力猫星',
+    read: 'じゅうりょく・ねこぼし',
     line: '星よ、猫となれ。……落ちろ！',
     cat: 'star',
     time: 3.2,
@@ -145,6 +150,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
       { t: 2.5, do: 'finish', dmg: 82, last: true },
     ],
     pose: PALMS(2.3),
+    low: [1.4, 2.25],
     cam: [
       [0, 2.5, 2.9, 0.7, 1.05, 0],
       [1.0, 2.2, 2.2, 0.9, 1.15, 0],

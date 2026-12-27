@@ -134,6 +134,12 @@ export class Held {
     hang('R', g);
     if (id === 'rulers') hang('L', g);
   }
+  /** 手に持ったまま本を閉じる */ sealing = false;
+  /** 閉じ終えた本を持った所から始める。閉じる手元は、直前の映像で見せている */
+  seal() {
+    this.sealing = true;
+    this.shut = 1;
+  }
   /** しまう口。右側は左右を入れ替え、厚い上着では体から離す */
   private holster(h: Holster, side: 'L' | 'R', bulky: boolean, s: THREE.Group) {
     // 体の中心（背中）にしまう物は、左右を入れ替えない
@@ -166,12 +172,14 @@ export class Held {
   /** 手に戻す。戦いの始めに必ず呼ぶ */
   equip() {
     this.stowT = this.takeT = -1;
+    this.sealing = false;
     this.shut = 0;
     for (const m of this.mounts) m.equip.add(m.part);
     this.pose(0, 0);
   }
   /** 戦いの途中で、しまった物を手へ戻す。見た目の位置から、なめらかに握りへ寄せる */
   take() {
+    this.sealing = false;
     if (!this.stowed) return;
     this.stowT = -1;
     this.takeT = 0;
@@ -214,7 +222,7 @@ export class Held {
   pose(grip: number, dt: number, hot = false) {
     if (this.fixed) return;
     if (this.halves.length) {
-      this.shut = clamp(this.shut + (this.stowed ? dt : -dt) / SHUT, 0, 1);
+      this.shut = clamp(this.shut + (this.stowed || this.sealing ? dt : -dt) / SHUT, 0, 1);
       this.fold(this.shut * this.shut * (3 - 2 * this.shut));
     }
     if (this.stowed) {

@@ -198,6 +198,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
     ],
     // 放つのは、当たる 1.58 秒前（config/finish.ts の strike と縮む長さの和）
     pose: PALMS(3.52),
+    low: [2.62, 3.47],
     cam: [
       [0, 2.6, 2.6, 1, 1.3, 0],
       [1.5, 2.45, 2.1, 1.05, 1.35, 0],

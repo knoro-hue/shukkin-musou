@@ -1,6 +1,6 @@
 import { audio, vibrate } from '../audio/audio';
 import { PLAIN_LIGHT, type Element } from '../config/look';
-import { firstHit, lastHit, type Beat, type SpecialDef } from '../config/specials';
+import { firstHit, lastHit, SEAL, type Beat, type SpecialDef } from '../config/specials';
 import { FINALES, type Finale } from '../config/finales';
 import { DIVE, FINISH } from '../config/turns';
 import { clamp, dirTo, lerp, rand, turnTo } from '../core/math';
@@ -61,8 +61,12 @@ export class Special {
     // 途中の光も、締めの色の組に合わせる
     this.el = lightOf(paletteOf(vfx.palette, p.element), p.element);
     this.fin = { ...FINALES[p.styleId], ...d.fling };
-    // 術は、本をしまって両手を空ける
-    if (p.styleId === 'psy') p.weapon?.held.stow();
+    // 術は、映像で閉じた本をしまい、両手を空ける
+    if (p.styleId === 'psy' && p.weapon) {
+      const { held } = p.weapon;
+      held.seal();
+      this.at(SEAL.stow, () => held.stow());
+    }
     this.first = firstHit(d);
     this.last = lastHit(d);
     p.line.begin();
@@ -99,9 +103,8 @@ export class Special {
         duck: FINISH_FEEL.duck.big,
         on: {
           STRIKE: () => {
-            if (!d.cry) return;
             audio.say(p.hero, `${this.key}-cry`);
-            w.events.verse(d.cry, true);
+            if (d.cry) w.events.verse(d.cry, true);
           },
           BURST: () => b.id && this.art(b.id, 0, this.t),
         },

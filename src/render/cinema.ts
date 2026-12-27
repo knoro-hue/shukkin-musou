@@ -189,10 +189,14 @@ export class Cinema {
     }
     this.flash = Math.max(0, this.flash - dt * 5);
     // 姿勢：握って下げた手 → 手を前へ伸ばす → 腰を落とした構え
-    // 術は、両手を合わせて集中する姿だけで通す
+    // 術は、本を閉じる手元から見せる。明けた後の、しまって手を合わせる動きへ続く
     const id = this.held?.id,
-      calm = id === 'psy' ? 'pray' : null;
+      calm = id === 'psy' ? 'seal' : null;
     m.pose(calm ?? (c === 1 ? 'idle' : 'charge'), calm ? t : c === 2 ? 0.2 + k * 0.1 : 0.3, first ? 999 : 20);
+    if (this.held && calm) {
+      this.held.sealing = t > CUTS[0] + 0.12;
+      this.held.pose(0, dt);
+    }
     m.shut = c === 1 && k < (id === 'psy' ? 0.35 : 0.2);
     m.group.position.set(0, 0, 0);
     m.group.rotation.y = c === 1 ? 0.5 - k * 0.12 : c === 0 ? 0 : 0.35;
@@ -208,7 +212,7 @@ export class Cinema {
       b.head.rotateZ(0.09);
       if (!calm) this.reach(m, e);
     }
-    for (const h of this.held?.parts ?? []) h.visible = c !== 1 && id !== 'psy'; // 大きな武器が顔を隠すので、顔のカットでは外す
+    for (const h of this.held?.parts ?? []) h.visible = c !== 1; // 大きな武器が顔を隠すので、顔のカットでは外す
     m.group.updateMatrixWorld(true);
     const s = m.height / 1.75,
       hand = m.bone.handR.getWorldPosition(V),
