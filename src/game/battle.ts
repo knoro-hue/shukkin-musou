@@ -57,8 +57,25 @@ export interface Battle {
   spoils: Spoils | null;
   was: { lv: number; exp: number };
   /** 逃げ出すまでの、主人公の手番（0 なら逃げない） */ limit: number;
-  /** 進み具合。encounter の中で使う */ step: 'hit' | 'shut' | 'show';
+  /** 進み具合。encounter の中で使う */ step: 'hit' | 'shut' | 'load' | 'show';
 }
+/** 幕の裏で進める、戦いの準備 */
+interface Ready {
+  /** 組み立て始めた時刻と、敵がそろった時刻（ミリ秒） */ from: number;
+  at: number;
+  /** 表示に使うプログラムと画像がそろった */ built: boolean;
+  /** そろってから、幕の裏で描いた枚数 */ drawn: number;
+}
+/** 遷移ごとの記録。コンソールへ1行ずつ出し、検査でも使う */
+export interface EncounterLog {
+  /** 準備にかかった時間（ミリ秒） */ ms: number;
+  /** 上限の時間で打ち切った */ late: boolean;
+  foes: { name: string; visible: boolean; opacity: number; at: number[] }[];
+  cam: number[];
+}
+
+/** 敵を紹介する、最初の構図 */
+const OPENING = { x: 0, y: 1.25, z: -2.6, dist: 3, height: 0.75, yaw: 0.95 };
 
 /** エンカウント戦：元の場所を隠して戦いの場へ移り、終わると結果を反映して戻る */
 export abstract class BattleFlow extends HomeFlow {
@@ -67,6 +84,8 @@ export abstract class BattleFlow extends HomeFlow {
   private swept = false;
   /** 戦いを仕掛ける相手の位置 */
   private aimed: { x: number; z: number; a: Actor | null } | null = null;
+  private ready: Ready | null = null;
+  /** これまでの遷移の記録 */ readonly encounters: EncounterLog[] = [];
   private warned = false;
   private quiet = 0;
   /** 殴り終えたか */
@@ -283,11 +302,11 @@ export abstract class BattleFlow extends HomeFlow {
       if (this.modeT < T.shut + 0.08) return;
       this.swing = 0;
       this.lunge = null;
+      b.step = 'load';
+      this.modeT = 0;
       this.stage(b);
-      if (b.boss) this.bossIntro(b.boss);
-      else this.show(b);
-      this.ui.slash(false);
-    } else {
+    } else if (b.step === 'load') this.awaitReady(b);
+    else {
       // ここから先が武器ごとの違い。しまっておいた自分の武器を抜いて構える
       if (this.swing === 0 && this.modeT >= T.take) {
         this.swing = 1;
@@ -336,17 +355,63 @@ export abstract class BattleFlow extends HomeFlow {
     p.weapon?.held.stow();
     if (b.boss) this.summon(b.boss);
     else b.team.forEach((f, i) => this.place(f, i, b));
+    for (const f of w.foes) f.present();
     w.cat.come();
+    // 残像の入れ物は、幕の裏で全部作っておく。戦いの途中で新しく作らない
+    w.fx.blaze.ready(p.model);
     const c = w.cam;
     c.battle = true;
     c.boxes = [];
     c.ground = null;
     c.room = null;
     c.lift = () => 0;
-    c.focus = null;
+    c.focus = b.boss ? null : { ...OPENING };
     c.snap(0);
-    void this.display.prepare(w.scene, c.cam);
-    this.display.upload(w.scene, c.cam);
+    const r: Ready = (this.ready = { from: performance.now(), at: 0, built: false, drawn: 0 }),
+      done = () => {
+        if (this.ready !== r) return;
+        this.display.upload(w.scene, c.cam);
+        r.built = true;
+      };
+    this.display.prepare(w.scene, c.cam).then(done, done);
+  }
+  /** 幕の裏で画面を描かずに待つ間 */
+  protected get veiled() {
+    return !!this.ready && !this.ready.built;
+  }
+  /** 敵とカメラがそろい、幕の裏で実際に描き終えるまで、幕を開けない */
+  private awaitReady(b: Battle) {
+    const r = this.ready!,
+      w = this.world,
+      late = this.modeT > ENCOUNTER.wait;
+    if (r.built) r.drawn++;
+    const seen = w.foes.length > 0 && w.foes.every((f) => f.presented);
+    if (seen && !r.at) r.at = performance.now();
+    if (!late && !(seen && r.drawn > ENCOUNTER.warm)) return;
+    this.ready = null;
+    // 待つ間に何かが触っていても、開ける瞬間は必ず初期の姿にする
+    for (const f of w.foes) f.present();
+    const n = (v: number) => Math.round(v * 100) / 100,
+      e: EncounterLog = {
+        ms: Math.round(performance.now() - r.from),
+        late,
+        foes: w.foes.map((f) => ({
+          name: f.name || f.id,
+          visible: f.model.group.visible,
+          opacity: f.model.opacity,
+          at: f.model.group.position.toArray().map(n),
+        })),
+        cam: w.cam.cam.position.toArray().map(n),
+      };
+    this.encounters.push(e);
+    if (this.encounters.length > 50) this.encounters.shift();
+    console.info(
+      `[encounter] ready=${e.ms}ms loaded=${Math.round((r.at || performance.now()) - r.from)}ms${late ? ' TIMEOUT' : ''} cam=(${e.cam}) ` +
+        e.foes.map((f) => `${f.name}: visible=${f.visible} opacity=${f.opacity} pos=(${f.at})`).join(' / '),
+    );
+    if (b.boss) this.bossIntro(b.boss);
+    else this.show(b);
+    this.ui.slash(false);
   }
   private place(f: Fighter, i: number, b: Battle) {
     const w = this.world,
@@ -402,7 +467,7 @@ export abstract class BattleFlow extends HomeFlow {
         : (rare?.line ?? pick(m instanceof Mob ? m.def.lines : [JOKER.lines[0]])),
       rare: !!rare,
     });
-    this.world.cam.focus = { x: 0, y: 1.25, z: -2.6, dist: 3, height: 0.75, yaw: 0.95 };
+    this.world.cam.focus = { ...OPENING };
     this.world.cam.cut();
     const aura = rare ? { kind: 'light' as const, a: rare.color, b: 0xffffff } : ELEMENTS.rulers;
     if (rare || b.lead.foe === 'joker') {
@@ -623,7 +688,7 @@ export abstract class BattleFlow extends HomeFlow {
       w = this.world;
     if (!b) return;
     audio.voice.release();
-    this.battle = null;
+    this.battle = this.ready = null;
     this.swing = 0;
     this.lunge = null;
     this.story.struck = null;

@@ -4,7 +4,7 @@ import { elementOf } from '../config/elements';
 import { draw } from '../life/gacha';
 import { furnish } from '../life/room';
 import { CAT_IDS, CATS, PAWS } from '../config/cats';
-import { feed, hasPerk, myCat, pat, pickCat, pickPaw } from '../life/cats';
+import { feed, hasPerk, myCat, pat, pawMenu, pickCat, pickPaw } from '../life/cats';
 import { perfect } from '../life/plus';
 import { rankUp, unlock, useKind } from '../life/arms';
 import { ITEMS } from '../config/items';
@@ -23,11 +23,11 @@ import { GLOSS_STEPS, PLAYER } from '../config/tuning';
 import { WEAPONS } from '../config/weapons';
 import { clamp } from '../core/math';
 import { Mob, type Foe } from '../battle/foe';
-import { BUFFS, describe } from '../config/moves';
+import { describe } from '../config/moves';
 import type { FightView } from '../ui/command';
 import { Input } from '../input/input';
 import { equip } from '../life/life';
-import { Player } from '../player/player';
+import { Player, type Finisher } from '../player/player';
 import { GLOSS, outlineMaterial, metalMaterial, toonMaterial } from '../render/materials';
 import { photoTexture } from '../render/photo';
 import { renderPortraits } from '../render/portraits';
@@ -36,6 +36,7 @@ import { store } from '../save/save';
 import { jokerOut } from '../story/script';
 import { Story, type Actor } from '../story/story';
 import { CHECK, CHECKS, type Check } from '../config/check';
+import { steady, steps } from '../core/clock';
 import { CATEGORY } from '../config/posture';
 import { clipName } from '../render/motion';
 import { Tutorial } from '../tutorial';
@@ -48,7 +49,6 @@ import { MenuFlow } from './menu';
 /** 時間が流れる場面。ほかの場面では体の動きだけを進める */
 const LIVE: Mode[] = ['play', 'dead', 'reveal', 'ending', 'lift', 'victory'];
 /** 1回に進める時間の上限。低fpsでも速度と当たり判定を変えない */
-const STEP = 1 / 60;
 
 /** 全体の組み立てと、毎フレームの処理 */
 export class Game extends MenuFlow {
@@ -92,6 +92,7 @@ export class Game extends MenuFlow {
       const c = q.get('check') as Check | null;
       if (c && c in CHECKS) CHECK.now = c;
       if (q.has('panel')) CHECK.panel = true;
+      if (q.has('log')) CHECK.log = true;
     }
     this.resize();
     this.listen();
@@ -121,7 +122,7 @@ export class Game extends MenuFlow {
       },
       tap: (at) => {
         const F = this.world.fight;
-        if (this.mode !== 'play' || this.paused || F?.phase !== 'command') return;
+        if (this.mode !== 'play' || this.paused || !F || F.busyTurn) return;
         if (!at) {
           F.aim(null);
           return;
@@ -143,7 +144,7 @@ export class Game extends MenuFlow {
     // 戦いでは、自分の番の間だけ持ち替えられる。街では武器を出していないので、見本のときだけ
     this.ui.onSwap = () => {
       if (this.demo) this.demo.t = 0;
-      else if (this.world.fight?.phase !== 'command') {
+      else if (this.world.fight?.busyTurn !== false) {
         this.ui.toast('戦いの自分の番か、主人公選びで切り替えられる', 1.6);
         return;
       }
@@ -469,12 +470,14 @@ export class Game extends MenuFlow {
   }
 
   // --- 毎フレーム ---
+  /** 直近で最も長かった1コマ（秒） */ private dtMax = 0;
   private frame = (now: number) => {
     requestAnimationFrame(this.frame);
     const ms = now - this.last;
     this.last = now;
     if (document.hidden) return;
-    const real = clamp(ms / 1000, 0, 0.1);
+    const real = steady(ms);
+    this.dtMax = Math.max(real, this.dtMax * 0.98);
     this.inspect();
     if (!this.paused) {
       if (this.world.time > 1.5) this.display.watch(ms, this.battle ? 'fight' : this.def.theme);
@@ -482,7 +485,7 @@ export class Game extends MenuFlow {
       this.tick(CHECK.now === 'slow' ? real * 0.5 : real);
       this.ui.update(real);
     }
-    if (!this.display.probing) this.draw();
+    if (!this.display.probing && !this.veiled) this.draw();
   };
 
   protected draw() {
@@ -518,8 +521,8 @@ export class Game extends MenuFlow {
     P.flash = Math.min(f.white ? 1 : CELFX.white, store.data.settings.shake ? f.flash : f.flash * 0.35);
     P.drama = f.drama;
     // 画面の揺れを切っているときは、明暗の反転も出さない
-    P.negative = f.peak > CELFX.peak.lines && store.data.settings.shake ? 1 : 0;
-    P.lines = Math.min(1, f.peak / CELFX.peak.lines);
+    P.negative = f.inverted && store.data.settings.shake ? 1 : 0;
+    P.lines = f.lines;
     // 放った瞬間は、術の出どころから光が差す
     const g = f.drama > 0.01 ? f.source : null,
       c = g ? w.cam.project(g.x, g.y, g.z) : s ? w.cam.project(this.player.x, 1.2 + s.y, this.player.z) : null;
@@ -551,9 +554,11 @@ export class Game extends MenuFlow {
     w.fx.beginFrame();
     this.input.walking = !this.fighting;
     if (this.mode !== 'dead') audio.duck(false);
-    if (LIVE.includes(this.mode) && !this.seated) this.simulate(dt);
+    const live = LIVE.includes(this.mode) && !this.seated;
+    if (live) this.simulate(dt);
     else this.pose(real);
-    w.fx.updateReal(real);
+    // 光の形は、体と同じ時計で進める。止め絵の間は、光も一緒に止まる
+    w.fx.updateReal(real, live ? dt : real);
 
     const goal = this.mode === 'play' && !this.fighting ? this.goal : null;
     this.updateStory(real, goal);
@@ -591,10 +596,9 @@ export class Game extends MenuFlow {
     const w = this.world;
     // ヒットストップ中は、位置だけ合わせる
     if (dt <= 1e-5) for (const f of w.foes) f.sync(0);
-    for (let left = dt; left > 1e-5;) {
-      const s = Math.min(left, STEP);
-      this.step(s);
-      left -= s;
+    const n = steps(dt);
+    for (let i = 0; i < n; i++) {
+      this.step(dt / n);
       w.fx.beginFrame();
       if (!LIVE.includes(this.mode)) break;
     }
@@ -607,7 +611,7 @@ export class Game extends MenuFlow {
     if (this.demo) this.playDemo(real);
     else {
       if (this.mode === 'encounter' && this.battle?.step === 'hit') this.lungePose();
-      else if (this.mode !== 'encounter' || this.battle?.step === 'show') p.model.pose(this.restPose(), w.time, 10);
+      else if (this.mode !== 'encounter' || this.battle?.step !== 'shut') p.model.pose(this.restPose(), w.time, 10);
       p.sync(real);
       w.time += real;
     }
@@ -679,8 +683,28 @@ export class Game extends MenuFlow {
     if (this.modeT > 6) this.yearEnd();
   }
 
+  /** 戦いの状態を1行で：段階、つなぎの進み、出ている光の数、敵の状態、最長の1コマ */
+  trace() {
+    const { player: p, world: w } = this,
+      F = w.fight;
+    return [
+      `phase=${p.line.phase ?? F?.phase ?? '-'}`,
+      `blend=${p.model.blend.toFixed(2)}`,
+      `vfxActive=${w.fx.blaze.active}${p.line.stray ? `(+${p.line.stray})` : ''}`,
+      `enemyState=${w.foes.map((f) => f.state + (f.reactIn ? `@${f.reactIn.toFixed(2)}` : '')).join(',') || '-'}`,
+      `dtMax=${(this.dtMax * 1000).toFixed(1)}ms`,
+    ].join(' ');
+  }
+  private logged = '';
   /** 確認用の表示：武器・動きの素材・補正・上限の状態 */
   private inspect() {
+    if (CHECK.log && this.fighting) {
+      // 同じ状態が続く間は出さない
+      const s = this.trace(),
+        key = s.replace(/ (blend|vfxActive|dtMax)=\S+|@[\d.]+/g, '');
+      if (key !== this.logged) console.info(`[battle] ${s}`);
+      this.logged = key;
+    }
     const p = this.player,
       { ui } = this;
     ui.probe(
@@ -689,6 +713,7 @@ export class Game extends MenuFlow {
         clip: `${p.model.poseName}：${clipName(p.model.poseName)}`,
         fix: CHECK.now !== 'raw',
         clamp: CHECK.clamp,
+        line: this.trace(),
       },
     );
   }
@@ -728,7 +753,7 @@ export class Game extends MenuFlow {
               name: `Lv${f.lv} ${f.name}`,
               hp: f.hp / f.maxHp,
               guard: f.guard / f.maxGuard,
-              on: w.fight?.phase === 'command' && f === w.fight.target,
+              on: w.fight?.busyTurn === false && f === w.fight.target,
             })),
     );
     ui.stick(this.input.stick);
@@ -760,14 +785,36 @@ export class Game extends MenuFlow {
       attack: F.attack.name,
       techs: F.techs.map((m) => ({
         m,
-        note: m.buff ? BUFFS[m.buff].note : describe(m),
+        note: describe(m),
         cost: F.cost(m),
         ok: !F.blocked({ kind: 'tech', m }),
       })),
       items: held(this.life).map(({ id, n }) => ({ id, n, name: ITEMS[id].name, note: itemNote(id) })),
-      special: F.blocked({ kind: 'special' }) ? 0 : p.arteReady ? 2 : 1,
+      specials: (['solo', 'unit', 'arte'] as Finisher[])
+        .filter((k) => (k !== 'arte' || p.gaugeTop >= PLAYER.gaugeMax * 2) && (k !== 'unit' || w.cat.joins))
+        .map((want) => {
+          const no = F.blocked({ kind: 'special', want });
+          return {
+            want,
+            name: p.finisher(want).name,
+            note:
+              no ||
+              (want === 'unit'
+                ? `${w.cat.name}と2人で。威力大`
+                : want === 'arte'
+                  ? `${p.finisher(want).read}。やる気2本分`
+                  : `${p.finisher(want).read}。全員`),
+            tag: want === 'unit' ? 'ユニット' : want === 'arte' ? '奥義' : '必殺',
+            ok: !no,
+          };
+        }),
+      paws: pawMenu(this.life.cat, w.cat.s).map((id) => {
+        const no = F.blocked({ kind: 'paw', id });
+        return { id, name: PAWS[id].name, note: no || PAWS[id].note, ok: !no };
+      }),
+      cat: w.cat.name,
       flee: F.canFlee,
-      order: F.order(6).map((f) => ({ name: f ? f.name : '自分', me: !f })),
+      order: F.order(6).map((f) => ({ name: f === 'cat' ? w.cat.name : f ? f.name : '自分', me: !f || f === 'cat' })),
     };
   }
   /** 殴りかかれる相手。話せる人か、すぐそばを歩く人 */

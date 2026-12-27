@@ -1,5 +1,6 @@
 import { ARTES } from './artes';
 import { SPECIALS } from './specials';
+import { UNITS } from './units';
 
 /**
  * 声の設定。音源は voice/<人物の id>/<鍵>.mp3（または .wav .ogg）に置く。
@@ -70,18 +71,17 @@ export const LINES: Record<string, LineDef> = {
   /** 強敵の大技 / 強敵が倒れたとき */ big: { ...shout(2, 2, 0.9), reverb: 0.12 },
   down: shout(3, 0, 1),
   /** 勝利ポーズ */ win: line(3, 0.18, 'line'),
-  /** 必殺技。special-<武器>-<1か2>、奥義は arte-<武器> */ special: line(3, 0.26, 'cutin'),
+  /** 必殺技。special-<武器>、奥義は arte-<武器> */ special: line(3, 0.26, 'cutin'),
   arte: line(3, 0.3, 'cutin'),
-  /** 技の前の詠唱。chant-<武器>-<1〜3>。超能力の大魔法は grand-<1〜2> */ chant: line(2, 0.26, 'chant'),
-  grand: line(2, 0.36, 'chant'),
+  /** ユニット必殺。unit-<武器> */ unit: line(3, 0.3, 'cutin'),
+  /** 技の前の詠唱。chant-<武器>-<1〜3> */ chant: line(2, 0.26, 'chant'),
   /** 技の決め台詞。release-<武器>-<1〜3> */ release: line(3, 0.26, 'cutin', 'end'),
 };
 export const lineOf = (key: string): LineDef => LINES[key.split('-')[0]] ?? LINES.win;
 
 /** 必殺技・奥義の名前 → 鍵 */
 export const NAMED = new Map<string, string>([
-  ...Object.entries(SPECIALS).flatMap(([id, L]) =>
-    L.map((d, i) => [d.name, `special-${id}-${i + 1}`] as [string, string]),
-  ),
+  ...Object.entries(SPECIALS).map(([id, d]) => [d.name, `special-${id}`] as [string, string]),
   ...Object.entries(ARTES).map(([id, d]) => [d.name, `arte-${id}`] as [string, string]),
+  ...Object.entries(UNITS).map(([id, d]) => [d.name, `unit-${id}`] as [string, string]),
 ]);

@@ -223,6 +223,8 @@ const swing = (ref: SwingRef): ((t: number) => Play) => {
       t: s.hit + t,
       stay: true,
       flip,
+      twin: s.twin,
+      add: s.fold ? { [s.left ? 'armL2' : 'armR2']: [-s.fold * up(1 + t / s.pre) ** 2, 0, 0] } : undefined,
       ground: s.air ? 'air' : 'planted',
       // 腰 → 胴 → 腕の順に動き出し、当たる瞬間にそろう。宙返りは体が一つの塊なので、ずらさない
       chain: s.air || s.shot || t >= 0 || t <= -s.pre ? undefined : lagOf(-t / s.pre),

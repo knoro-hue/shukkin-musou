@@ -11,6 +11,7 @@ import {
   SHARD_IDS,
   STAT_IDS,
 } from '../../src/config/arms';
+import { UNITS } from '../../src/config/units';
 import { ARTES } from '../../src/config/artes';
 import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
 import type { GearId } from '../../src/config/weapons';
@@ -116,7 +117,18 @@ describe('武器の成長', () => {
   });
 });
 describe('奥義', () => {
-  const normal = Math.max(...Object.values(SPECIALS).flat().map(totalDamage));
+  it('ユニット必殺は全ての武器にあり、普通の必殺技より強く、奥義より弱い', () => {
+    expect(Object.keys(UNITS).sort()).toEqual([...GEARS].sort());
+    for (const id of GEARS) {
+      const u = UNITS[id],
+        solo = totalDamage(SPECIALS[id]);
+      expect(totalDamage(u), id).toBeGreaterThan(solo * 1.15);
+      expect(totalDamage(u), id).toBeLessThan(totalDamage(ARTES[id]) * 0.75);
+      expect(['box', 'cross', 'shot', 'star']).toContain(u.cat);
+      expect(u.time).toBeGreaterThan(lastHit(u) + 0.5);
+    }
+  });
+  const normal = Math.max(...Object.values(SPECIALS).map(totalDamage));
   it('武器ごとに違い、必殺技の2倍より強い', () => {
     expect(Object.keys(ARTES).sort()).toEqual([...GEARS].sort());
     expect(new Set(Object.values(ARTES).map((d) => d.name)).size).toBe(GEARS.length);
@@ -137,7 +149,7 @@ describe('奥義', () => {
         for (let i = 1; i < L.length; i++) expect(L[i][0], d.name).toBeGreaterThan(L[i - 1][0]);
       if (d.fly) {
         expect(d.fly.at(-1)![1], d.name).toBe(0);
-        expect(d.fly.at(-1)![0], d.name).toBeLessThan(lastHit(d));
+        expect(d.fly.at(-1)![0], d.name).toBeLessThanOrEqual(lastHit(d));
       }
     }
   });

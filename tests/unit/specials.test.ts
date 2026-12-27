@@ -8,13 +8,13 @@ import { EsperCastController } from '../../src/battle/esper';
 import { CASTS, type CastKey, type CastLine } from '../../src/config/esper';
 import { RITES, riteOf } from '../../src/config/rites';
 import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
-import { MOVES } from '../../src/render/motion';
+import { MOVES, MOVING } from '../../src/render/motion';
 import { glyph } from '../../src/ui/glyphs';
 
-const all = Object.entries(SPECIALS).flatMap(([id, L]) => L.map((d) => [id, d] as const));
+const all = [...Object.entries(SPECIALS), ...Object.entries(ARTES)];
 describe('必殺技', () => {
-  it('どの武器にも2つずつあり、名前が重ならない', () => {
-    expect(Object.keys(SPECIALS).sort()).toEqual(Object.keys(STYLES).sort());
+  it('どの武器にも必殺と奥義が1つずつあり、名前が重ならない', () => {
+    for (const L of [SPECIALS, ARTES]) expect(Object.keys(L).sort()).toEqual(Object.keys(STYLES).sort());
     expect(new Set(all.map(([, d]) => d.name)).size).toBe(all.length);
   });
   it('決めの一撃は1回で、時間内に終わる', () => {
@@ -25,18 +25,19 @@ describe('必殺技', () => {
       ).toHaveLength(1);
       expect(lastHit(d), d.name).toBeLessThan(d.time - 0.3);
       for (const b of d.beats) {
-        if ('n' in b && 'gap' in b) expect(b.t + b.n * b.gap + 0.3, d.name).toBeLessThan(lastHit(d) + 0.35);
+        if (b.do === 'rain') expect(b.t + b.n * b.gap + 0.3, d.name).toBeLessThan(lastHit(d) + 0.35);
         if (b.do === 'realm') expect(b.t + b.sec, d.name).toBeLessThan(d.time);
       }
-      expect(d.time).toBeLessThanOrEqual(3.3);
+      expect(d.time).toBeLessThanOrEqual(5);
     }
   });
   it('決めの一撃まで、知らない姿勢や逆戻りする姿勢がない', () => {
     for (const [, d] of all)
-      for (const [, n] of d.pose) expect(MOVES.includes(n) || n.startsWith('swing:'), `${d.name} ${n}`).toBe(true);
+      for (const [, n] of d.pose)
+        expect(MOVES.includes(n) || MOVING.has(n) || n.startsWith('swing:'), `${d.name} ${n}`).toBe(true);
   });
   it('強さの差は小さい', () => {
-    for (const [, d] of all) {
+    for (const d of Object.values(SPECIALS)) {
       expect(totalDamage(d), d.name).toBeGreaterThanOrEqual(100);
       expect(totalDamage(d), d.name).toBeLessThanOrEqual(112);
     }
@@ -53,22 +54,48 @@ describe('必殺技', () => {
       for (const L of [d.pose, d.cam, d.fly ?? []] as number[][][])
         for (let i = 1; i < L.length; i++) expect(L[i][0], d.name).toBeGreaterThan(L[i - 1][0]);
   });
-  it('最後の一撃は、武器ごとに違う締め。共通の爆発はない', () => {
+  it('光は1つずつ専用で、共通の爆発を使わない', () => {
+    const arts = all
+      .map(([, d]) => d.beats.find((b) => 'last' in b && b.last)!)
+      .map((b) => (b.do === 'art' ? b.id : ''));
+    expect(arts).not.toContain('');
+    expect(new Set(arts).size).toBe(all.length);
     expect(new Set(Object.values(FINALES).map((f) => f.kind)).size).toBe(Object.keys(STYLES).length);
-    for (const [, d] of all) expect(d.beats.find((b) => 'last' in b && b.last)!.do, d.name).toBe('end');
     const src = import.meta.glob('/src/**/*.ts', { query: '?raw', import: 'default', eager: true });
-    for (const [k, t] of Object.entries(src)) expect(t as string, k).not.toMatch(/spawnExplosion|\.boom\(|do: 'boom'/);
+    for (const [k, t] of Object.entries(src)) {
+      expect(t as string, k).not.toMatch(/spawnExplosion|\.boom\(|do: 'boom'/);
+      if (/arts\.ts$/.test(k)) expect(t as string, k).not.toMatch(/\.dome\(|\.smoke\(/);
+    }
+  });
+  it('天翔兜割で締める奥義は、頂点で0.15秒とどまり、着地した後は振らない', () => {
+    const d = ARTES.harisen,
+      top = d.fly!.filter((q) => q[1] === Math.max(...d.fly!.map((v) => v[1])));
+    expect(top[1][0] - top[0][0]).toBeCloseTo(0.15);
+    const land = lastHit(d);
+    expect(d.fly!.at(-1)![0]).toBeCloseTo(land);
+    const after = d.pose.filter((q) => q[0] > land);
+    for (const q of after) expect([q[1], q[3] < 0.1]).toEqual(['swing:down', true]);
+  });
+  it('双影十字斬は、背後と側面の0.8〜1.2mへ回り込んでから斬る', () => {
+    const steps = SPECIALS.rulers.beats.filter((b) => b.do === 'step');
+    expect(steps.length).toBeGreaterThanOrEqual(3);
+    for (const b of steps) {
+      expect(b.r).toBeGreaterThanOrEqual(0.8);
+      expect(b.r).toBeLessThanOrEqual(1.2);
+      expect(Math.cos(b.a)).toBeLessThan(0);
+    }
+    // 敵が崩れるのは、0.15秒遅れ
+    expect(SPECIALS.rulers.beats.find((b) => b.do === 'art' && b.last)).toMatchObject({ late: 0.15 });
   });
 });
 describe('魔導書の術', () => {
   const psy = STYLES.psy;
   it('動きは2つだけ：片手で放つ術と、両手を合わせてから両手で放つ大魔法', () => {
     for (const m of [psy.attack, ...psy.techs]) {
-      if (m.buff) continue;
       const kinds = new Set<string>(m.hits);
-      expect([...kinds], m.name).toEqual([m.grand ? 'invokeBoth' : 'invoke']);
+      expect([...kinds], m.name).toEqual(['invoke']);
     }
-    for (const d of [...SPECIALS.psy, ARTES.psy])
+    for (const d of [SPECIALS.psy, ARTES.psy])
       expect(new Set(d.pose.map(([, n]) => n)), d.name).toEqual(new Set(['pray', 'swing:invokeBoth']));
   });
   it('ふつうの術は、右を向いて読み、体だけを20〜35度回して、左手だけを伸ばす', () => {
@@ -131,7 +158,7 @@ describe('魔導書の術', () => {
   });
   it('岩・結晶・隕石など、浮かぶ物を出さない', () => {
     for (const m of psy.techs) expect([undefined, 'orb'], m.name).toContain(m.shot?.kind);
-    for (const d of [...SPECIALS.psy, ARTES.psy])
+    for (const d of [SPECIALS.psy, ARTES.psy])
       for (const b of d.beats) expect(['press', 'rain', 'swarm'], d.name).not.toContain(b.do);
   });
   it('腕の形は、読む → 詠唱 → 片手、合掌 → 両手の順に移る', () => {
@@ -150,7 +177,7 @@ describe('魔導書の術', () => {
 });
 describe('台本の動き', () => {
   it('必殺技と奥義の姿勢は、すべて用意された振りを使う', () => {
-    for (const d of [...Object.values(SPECIALS).flat(), ...Object.values(ARTES)])
+    for (const d of [...Object.values(SPECIALS), ...Object.values(ARTES)])
       for (const [, name] of d.pose)
         if (name.startsWith('swing:'))
           for (const k of name.slice(6).replace('~', '').split('+'))

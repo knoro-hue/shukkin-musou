@@ -12,9 +12,10 @@ import {
   hasPerk,
   myCat,
   pat,
+  pawMenu,
   pawPower,
   pawsOf,
-  pawWait,
+  pawRest,
   pickCat,
   pickPaw,
 } from '../../src/life/cats';
@@ -25,11 +26,12 @@ import { comfort, easeHp, furnish } from '../../src/life/room';
 describe('猫', () => {
   it('得意な手ははじめから使え、レベルが上がるとほかの手を覚える', () => {
     for (const id of CAT_IDS) {
-      expect(pawsOf(id, 1)).toEqual([CATS[id].best]);
+      expect(pawsOf(id, 1)[0]).toBe(CATS[id].best);
+      expect(pawsOf(id, 1).length).toBe(3);
       expect(pawsOf(id, CAT.max).length).toBe(Object.keys(PAWS).length);
     }
   });
-  it('ごはんは1日1回。育つほど強く、手を貸すのも早くなる', () => {
+  it('ごはんは1日1回。育つほど強く、なつくほど休みが短い', () => {
     const l = newLife(1);
     expect(feed(l, 0)).not.toBeNull();
     expect(feed(l, 0)).toBeNull();
@@ -41,7 +43,10 @@ describe('猫', () => {
     b.bond = 100;
     expect(b.lv).toBe(CAT.max);
     expect(pawPower('soba', b)).toBeGreaterThan(pawPower('soba', a));
-    expect(pawWait(b)).toBeLessThan(pawWait(a));
+    expect(pawRest(b, 'heal')).toBeLessThan(pawRest(a, 'heal'));
+    expect(pawRest(a, 'claw')).toBe(0);
+    expect(pawMenu('soba', { ...b, paw: 'cheer' })[0]).toBe('cheer');
+    expect(new Set(pawMenu('soba', b)).size).toBe(Object.keys(PAWS).length);
     expect(hasPerk(b, 'save')).toBe(true);
   });
   it('お金がないと迎えられず、覚えていない手は選べない', () => {
@@ -51,7 +56,7 @@ describe('猫', () => {
     l.money = CAT.adopt;
     expect(pickCat(l, 'kinako')).toBe('');
     expect(l.money).toBe(0);
-    expect(pickPaw(l, 'punch')).not.toBe('');
+    expect(pickPaw(l, 'cheer')).not.toBe('');
   });
 });
 describe('部屋', () => {

@@ -71,6 +71,10 @@ export class Trail {
     this.ghosts.push(g);
     g.take(this.pos.array as Float32Array, this.col.array as Float32Array, grow, life);
   }
+  /** 新しいひと振り。前の振りの終わりと、つながった帯にしない */
+  start() {
+    this.cuts = [];
+  }
   /** from に付いた武器の、根元と先の高さ。null なら跡が消えるのを待つ */
   update(dt: number, from: THREE.Object3D | null, low: number, high: number, color: number) {
     for (const g of this.ghosts) g.update(dt);

@@ -1,21 +1,20 @@
 import { Vector3 } from 'three';
 import { audio } from '../audio/audio';
 import { GIFT } from '../config/arms';
-import { FINALES } from '../config/finales';
 import { STYLES, type MoveDef } from '../config/moves';
-import { CASTS, PUNCH, type CastCue, type CastLine } from '../config/esper';
+import { CASTS, PUNCH, type CastCue, type CastKey, type CastLine } from '../config/esper';
 import { VERSES } from '../config/verses';
-import { CHANT, WORDS } from '../config/rites';
-import { bladeOf, phaseOf, timeOf, type Blade, type SwingRef } from '../config/swings';
-import { FLING, GAP, GRAND, HOME, POWER, STEP, ZEAL } from '../config/turns';
-import { dirTo, lerp } from '../core/math';
+import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
+import { FLING, GRAND, HOME, POWER, STEP, ZEAL } from '../config/turns';
+import { clamp, dirTo, lerp, wrap } from '../core/math';
 import { SHOTS } from '../render/director';
-import { finale } from '../render/finale';
 import { stride } from '../render/motion';
+import type { Finisher } from '../player/player';
 import { EsperCastController } from './esper';
+import type { P3 } from '../render/blaze';
 import type { Fight, Script } from './fight';
 import type { Foe } from './foe';
-import { showLag, showpiece, showTime } from './showpiece';
+import { ARTS, type ArtId } from '../render/arts';
 
 /** 技の中の1撃 */
 interface Beat {
@@ -31,8 +30,7 @@ interface Beat {
   /** 振りかぶって止まる秒数。0 なら流れのまま打つ */ hold: number;
   /** 跳び上がる高さ */ jump: number;
 }
-const ease = (k: number) => k * k * (3 - 2 * k),
-  /** 上へ打ち上げる振り */ RISING = /^(flip|upper|rise)/;
+const ease = (k: number) => k * k * (3 - 2 * k);
 
 /** 詠唱を1つ選んで、声と字幕に出す。続けて同じものは選ばない */
 export function recite(F: Fight) {
@@ -50,8 +48,8 @@ function decree(F: Fight) {
   w.events.verse(VERSES[p.styleId][F.verse].release, true);
 }
 const dashTime = (m: number) => (m < 0.5 ? 0 : Math.min(STEP.dash.max, STEP.dash.base + m * STEP.dash.perM));
-/** 走り込む。相手の手前 gap で止まる */
-function* dashTo(F: Fight, f: Foe, gap: number): Script {
+/** 走り込む。相手の手前 gap で止まる。blink は、低い姿勢の残像で一瞬に詰める */
+function* dashTo(F: Fight, f: Foe, gap: number, blink = false): Script {
   const { p, w } = F,
     x0 = p.x,
     z0 = p.z,
@@ -59,7 +57,7 @@ function* dashTo(F: Fight, f: Foe, gap: number): Script {
   p.dir = dirTo(x0, z0, f.x, f.z);
   if (d - gap < 0.5) return;
   // 遠いほど長く走り、出だしと止まり際をなめらかにする
-  const sec = dashTime(d - gap);
+  const sec = blink ? GRAND.blink : dashTime(d - gap);
   let g = 0;
   audio.sfx('dodge');
   w.fx.dust(p.x, p.z, p.dir + Math.PI);
@@ -68,10 +66,11 @@ function* dashTo(F: Fight, f: Foe, gap: number): Script {
       go = (d - gap) * e;
     p.x = x0 + Math.sin(p.dir) * go;
     p.z = z0 + Math.cos(p.dir) * go;
+    if (blink) p.model.brace.low = Math.sin(k * Math.PI) * 0.7;
     p.model.pose('rush', w.time, 22);
     if ((g -= F.dt) <= 0) {
-      g = 0.06;
-      w.fx.blaze.ghost(p.model, 0.24);
+      g = blink ? sec / 5 : 0.06;
+      F.cue(() => w.fx.blaze.ghost(p.model, blink ? 0.4 : 0.24));
     }
   });
 }
@@ -97,228 +96,137 @@ export function* goHome(F: Fight): Script {
   p.y = 0;
 }
 
-/** 相手の背後へ回る。残像を残して消え、背中の側に現れる */
+/** 相手の向きから見た、真後ろの立ち位置。少し横へずらし、2人の体が重ならないようにする */
+const behindOf = (f: Foe, gap: number, side: number) => {
+  const a = f.dir + Math.PI + side * GRAND.slip.off;
+  return { a, x: f.x + Math.sin(a) * gap, z: f.z + Math.cos(a) * gap };
+};
+/** 相手の背後へ回る。残像を引きながら低く弧を描き、正面は横切らない */
 function* slipBehind(F: Fight, f: Foe, gap: number, ref: SwingRef): Script {
   const { p, w } = F,
-    B = w.fx.blaze,
-    a = dirTo(p.x, p.z, f.x, f.z),
+    S = GRAND.slip,
     pre = bladeOf(ref).s.pre,
-    puff = () => {
-      B.ghost(p.model, 0.4);
-      B.smoke(p.x, 0.9, p.z, 8, p.hue, 0.5, 0.8, 1.6);
-      B.streak(p.x, 1.1, p.z, 3, 1.57, p.hue, 0.2);
-    };
-  puff();
+    from = dirTo(f.x, f.z, p.x, p.z),
+    r0 = Math.hypot(p.x - f.x, p.z - f.z),
+    // ほかの相手が少ない側を通る
+    crowd = (s: number) =>
+      w.living.reduce((n, o) => {
+        const a = from + (s * Math.PI) / 2;
+        return o === f ? n : n + 1 / (0.3 + Math.hypot(f.x + Math.sin(a) * 1.7 - o.x, f.z + Math.cos(a) * 1.7 - o.z));
+      }, 0),
+    side = crowd(1) <= crowd(-1) ? 1 : -1,
+    // 回って来た側の、背中の斜め後ろに出る
+    to = behindOf(f, gap, -side),
+    sweep = wrap(to.a - from),
+    turn = Math.sign(sweep) === side || Math.abs(sweep) < 0.4 ? sweep : sweep + side * Math.PI * 2;
+  F.lurking = true;
   audio.sfx('dodge');
-  p.model.group.visible = false;
-  F.director.play(SHOTS.lurk, p, f, 1);
-  yield* F.wait(GRAND.slip.sec);
-  p.x = f.x + Math.sin(a) * gap;
-  p.z = f.z + Math.cos(a) * gap;
-  w.stage.move(p, p.radius);
+  w.fx.dust(p.x, p.z, p.dir + Math.PI);
+  F.director.play(SHOTS.lurk, p, f, side);
+  let g = 0;
+  yield* F.wait(S.sec, (k) => {
+    const e = ease(k),
+      a = from + turn * e,
+      // まず間合いの外側まで寄り、それから背中へ巻き込む
+      r = e < 0.5 ? lerp(r0, S.wide, ease(e * 2)) : lerp(S.wide, gap, ease(e * 2 - 1)),
+      x = f.x + Math.sin(a) * r,
+      z = f.z + Math.cos(a) * r;
+    if (Math.hypot(x - p.x, z - p.z) > 0.01) p.dir = dirTo(p.x, p.z, x, z);
+    p.x = x;
+    p.z = z;
+    w.stage.move(p, p.radius);
+    p.model.brace.low = Math.sin(k * Math.PI) * 0.7;
+    if (k < 0.8) p.model.pose('rush', w.time, 24);
+    else {
+      p.dir = dirTo(p.x, p.z, f.x, f.z);
+      p.model.pose(`swing:${ref}`, -pre, 30);
+    }
+    if ((g -= F.dt) <= 0) {
+      g = S.sec / 6;
+      F.cue(() => w.fx.blaze.ghost(p.model, S.ghost));
+    }
+  });
+  p.model.brace.low = 0;
   p.dir = dirTo(p.x, p.z, f.x, f.z);
-  p.model.pose(`swing:${ref}`, -pre, 99);
-  p.model.group.visible = true;
-  p.sync(0);
-  puff();
-  F.director.play(SHOTS.lurk, f, p, 1);
 }
-/** 攻撃（1撃）と技。振りの並びに沿って動く */
+/** 相手に踏み込ませる。k は進み具合（0〜1）。最後の少し前から振りかぶる */
+const lure = (f: Foe, x0: number, z0: number, x: number, z: number, gap: number) => {
+  const a = dirTo(x0, z0, x, z),
+    d = Math.max(0, Math.hypot(x - x0, z - z0) - gap);
+  f.enter('act');
+  return (k: number) => {
+    f.dir = a;
+    f.go(x0 + Math.sin(a) * d * ease(k), z0 + Math.cos(a) * d * ease(k));
+    if (f.isBoss) f.act(f.idlePose, f.t, 14);
+    else if (k < 0.62) f.act('run', f.t, 18);
+    else f.act('swing:heavy', -0.4 + 0.16 * ((k - 0.62) / 0.38), 20);
+  };
+};
+/** 攻撃（1撃）と技。振りの並びに沿って動く。光と当たりは、段階に入った合図（p.line）だけで出す */
 export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Script {
   const { p, w } = F,
     S = STYLES[p.styleId],
-    quick = S.quick * (m.tempo ?? 1) * (p.flowing ? GIFT.flow.speed : 1),
+    { way } = m,
+    behind = way === 'behind',
+    counter = way === 'counter',
+    quick = S.quick * (m.tempo ?? 1) * (behind ? GRAND.slip.quick : 1) * (p.flowing ? GIFT.flow.speed : 1),
     start0 = Math.hypot(f.x - p.x, f.z - p.z),
-    behind = m.way === 'behind',
-    stay = S.far || m.way === 'stay',
+    stay = S.far || way === 'stay' || counter,
     // 相手の中心から離れて立つ距離
     gapOf = (ref: SwingRef, f: Foe) =>
-      m.way === 'stay'
+      stay
         ? start0
-        : S.far
-          ? (behind ? GRAND.slip.gap : GAP[p.styleId]) + Math.min(1.1, f.radius)
+        : behind
+          ? clamp(p.reachOf(ref, f.radius), ...GRAND.slip.near)
           : p.reachOf(ref, f.radius) + p.arm.reach * 0.3,
     gap = gapOf(m.hits[0], f),
     foes = () => w.living,
     all = m.area === 'all',
-    beats: Beat[] = [],
-    // 背後へ回る技は、走り込まずに姿を消す
-    run = behind ? 0 : dashTime(start0 - gap);
-  let from = 0;
-  const lay = () =>
-    m.hits.forEach((ref, i) => {
-      const b = bladeOf(ref),
-        t = timeOf(b, quick),
-        close = i === m.hits.length - 1,
-        // 締めは、ためて打つ
-        hold = !close ? 0 : S.far ? GRAND.hold.far : tech ? GRAND.hold.tech : GRAND.hold.attack,
-        slam = close && !stay && !behind && !b.s.air && !b.s.thrust && (m.crush >= 5 || !!m.ring),
-        jump = !close
-          ? 0
-          : (m.high ?? (slam && tech ? Math.min(GRAND.jump.max, GRAND.jump.base + m.crush * GRAND.jump.perCrush) : 0)),
-        at = from + t.lead + hold;
-      beats.push({ m, ref, b, at, ...t, close, hold, jump });
-      from = at + t.tail;
-    });
+    psy = p.styleId === 'psy',
+    side = Math.random() < 0.5 ? 1 : -1;
   F.phase = 'attack';
   F.engage(all ? foes() : [f]);
   w.events.move(m.name, true);
-  const esper = p.styleId === 'psy' && !m.grand;
-  if (tech && m.grand) yield* chant(F, m.name, f);
-  else if (tech && !esper) yield* declare(F, m.hits[0], f);
-  const side = Math.random() < 0.5 ? 1 : -1;
-  if (esper) {
-    // 術は、時間割どおりに1回だけ放つ
-    lay();
-    const fist = tech ? PUNCH.tech : PUNCH.attack;
-    yield* esperCast(F, m.name, f, tech ? CASTS.tech : CASTS.attack, {
-      aim: () => m.float && f.juggle(true),
-      release: () => {
-        if (m.float) f.juggle(false);
-        blow(F, beats[0], 0, f, tech);
-        // 放った手元から弾を追い、届く直前に着弾の側へ切り替える
-        F.later(fist.fly - 0.05, () =>
-          F.director.play(all ? SHOTS.wide : m.fx === 'storm' ? SHOTS.top : SHOTS.last, p, f, -side),
-        );
-      },
-    });
-    yield* F.wait(fist.fly + (tech ? GRAND.keep.tech + showTime(m) : GRAND.keep.attack), () =>
-      p.model.pose('release', w.time, 14),
-    );
-    beats.length = 0;
-  } else if (behind) {
-    F.lurking = true;
-    yield* slipBehind(F, f, gap, m.hits[0]);
-    from = F.clock + 0.1;
-  } else {
-    F.director.play(stay ? SHOTS.aim[0] : SHOTS.dash, p, f, side);
-    from = F.clock + run + 0.12;
-  }
-  if (!esper) {
-    lay();
-    if (!behind) yield* dashTo(F, f, gap);
-    if (m.float) f.juggle(true);
-  }
-
-  for (let i = 0; i < beats.length; i++) {
-    const q = beats[i],
-      { s } = q.b,
-      final = q.close;
-    // 打つ途中で倒れたら、残った相手へ向き直る
-    if (!f.alive) {
-      const next = foes()[0];
-      if (!next) break;
-      F.target = f = next;
-      F.engage(all ? foes() : [f]);
-    }
-    // カメラ：2撃ごとに切り替え、締めは低く寄る
-    if (behind) {
-      /* 背後から狙う構図のまま */
-    } else if (m.way === 'cross') F.director.play(SHOTS.iai, p, f, i % 2 ? -side : side);
-    else if (m.float && !q.hold) F.director.play(SHOTS.sky, p, f, i % 2 ? -side : side);
-    else if (q.hold) F.director.play(q.jump ? SHOTS.hang : SHOTS.brace, p, f, 1);
-    else if (i % 2 === (S.far ? 1 : 0)) {
-      const L = S.far ? SHOTS.aim : SHOTS.hits;
-      F.director.play(L[(i >> 1) % L.length], p, f, (i >> 1) % 2 ? -side : side);
-    }
-    const x0 = p.x,
-      z0 = p.z,
-      turn0 = p.dir,
-      start = F.clock,
-      near = gapOf(q.ref, f),
-      span = Math.max(0.02, q.at - start);
-    let swung = false,
-      freed = false;
-    // 止まる姿勢の時刻と、そこから当たるまでの秒数
-    const free = q.whip;
-    while (F.clock < q.at) {
-      const rem = q.at - F.clock,
-        // 振りかぶり → 止まる → 振り抜き
-        // 止まっている間も、わずかに引き続ける
-        creep = q.hold ? s.pre * 0.14 * ease(Math.min(1, Math.max(0, (rem - free) / (q.hold + 0.12)))) : 0,
-        t = q.read(!q.hold || rem <= free ? -rem : rem < free + q.hold ? -free : q.hold - rem) - creep,
-        up = Math.min(1, Math.max(0, 1 - (rem - q.hold - free) / Math.max(0.05, span - q.hold - free))),
-        down = Math.min(1, rem / free),
-        a = dirTo(x0, z0, f.x, f.z),
-        k = Math.min(1, (F.clock - start) / span),
-        e = stay ? ease(k) : stride(q.ref, Math.max(-s.pre, t), s.pre),
-        d = Math.hypot(f.x - x0, f.z - z0) - near;
-      // 相手が下がった分だけ、振りの踏み込みで追いつく
-      let go = m.way === 'stay' ? 0 : S.far && !behind ? d * 0.5 : d;
-      if (q.hold) {
-        const tight = ease(up) * down;
-        p.model.brace.low = q.jump ? tight * 0.5 : tight;
-        if (q.jump) {
-          // 頂点で一瞬浮いて、加速しながら落ちる
-          p.y = q.jump * (rem > free ? 1 - (1 - up) ** 2 : 1 - (1 - down) ** 2);
-          p.model.brace.tuck = Math.min(1, p.y / q.jump) * down;
-        } else if (s.thrust && e > 0) go -= (GRAND.recoil * tight) / Math.max(0.2, e);
-        if (!freed && rem <= free) {
-          freed = true;
-          if (all) F.director.play(SHOTS.wide, p, f, -side);
-          w.fx.punch(0.45);
-          if (!q.jump) w.fx.dust(p.x, p.z, p.dir + Math.PI);
-        }
+  p.line.begin();
+  if (psy) yield* castMove(F, m, f, tech, side);
+  else {
+    if (tech) yield* declare(F, m.name, m.hits[0], f);
+    // --- 間合いを取る ---
+    if (behind) yield* slipBehind(F, f, gap, m.hits[0]);
+    else if (counter) {
+      F.director.play(SHOTS.parry, p, f, side);
+      const go = lure(f, f.x, f.z, p.x, p.z, S.far ? 2.6 : 1.25 + f.radius * 0.5);
+      yield* F.wait(GRAND.lure, (k) => {
+        go(k);
+        p.face(dirTo(p.x, p.z, f.x, f.z), 12 * F.dt);
+        p.model.brace.low = ease(k) * 0.5;
+        p.model.pose(S.far ? p.stance : 'parry', S.far ? w.time : Math.max(0, k - 0.55) * 0.3, 18);
+      });
+      p.model.brace.low = 0;
+      if (m.omen) {
+        // 弾いた瞬間。相手はここで大きくのけぞる
+        F.cue(() => {
+          art(F, m.omen!, f, 0, 0);
+          p.graze(f, p, 1.2, 0.07);
+          w.fx.punch(0.4);
+          w.fx.addShake(0.3);
+        });
+        yield* F.wait(0.14, () => p.model.pose('parry', 0.2, 24));
       }
-      p.x = x0 + Math.sin(a) * go * e;
-      p.z = z0 + Math.cos(a) * go * e;
-      p.dir = turn0;
-      p.face(a, 18 * (F.clock - start));
-      p.strike(q.ref, q.b, -rem, t, q);
-      // 風切りのいちばん強い所が、当たる直前に来る
-      if (!swung && rem < 0.145) {
-        swung = true;
-        if (q.close && tech) decree(F);
-        else if (q.close) audio.say(p.hero, 'atk');
-        if (!s.shot) audio.sfx(q.hold || q.m.crush >= 3 ? 'swingHeavy' : 'swing');
-      }
-      yield;
+    } else {
+      F.director.play(stay ? SHOTS.aim[0] : SHOTS.dash, p, f, side);
+      yield* dashTo(F, f, gap, way === 'blink');
     }
-    if (q.hold) {
-      p.y = p.model.brace.low = p.model.brace.tuck = 0;
-      if (q.jump) {
-        audio.cue('land');
-        audio.cue('crack', 0.8);
-        w.fx.blaze.crack(p.x + Math.sin(p.dir) * 0.6, p.z + Math.cos(p.dir) * 0.6, 1.2 + q.jump, p.hue, 1.3);
-        for (let k = 0; k < 4; k++) w.fx.dust(p.x, p.z, p.dir + k * 1.57 + 0.7);
-      }
-    }
-    if (final && m.float) f.juggle(false);
-    // 当たった瞬間に、見上げる構図へ切り替える
-    if (final && !all && m.way !== 'cross')
-      F.director.play(m.fx === 'storm' ? SHOTS.top : stay ? SHOTS.last : SHOTS.impact, p, f, -side);
-    F.lurking = false;
-    if (final && tech) w.fx.release(...front(F), 0.6, 0.6);
-    blow(F, q, i, f, tech);
-    const end =
-        q.at +
-        q.tail * (final ? 1.5 : 1) +
-        (final ? (tech ? GRAND.keep.tech + showTime(m) + showLag(m) : GRAND.keep.attack) : 0),
-      // すれ違い：当たった勢いのまま、相手の向こう側へ抜ける
-      x1 = p.x,
-      z1 = p.z,
-      pass = m.way === 'cross' ? Math.hypot(f.x - x1, f.z - z1) * 2 + 0.3 : 0,
-      way = dirTo(x1, z1, f.x, f.z);
-    let trail = 0;
-    while (F.clock < end) {
-      p.strike(q.ref, q.b, F.clock - q.at, q.read(F.clock - q.at), q);
-      if (pass) {
-        const k = 1 - (1 - Math.min(1, (F.clock - q.at) / (q.tail * 0.6))) ** 3;
-        p.x = x1 + Math.sin(way) * pass * k;
-        p.z = z1 + Math.cos(way) * pass * k;
-        w.stage.move(p, p.radius);
-        if ((trail -= F.dt) <= 0) {
-          trail = 0.05;
-          w.fx.blaze.ghost(p.model, 0.2);
-        }
-      } else if (stay) p.face(dirTo(p.x, p.z, f.x, f.z), 6 * F.dt);
-      yield;
-    }
+    if (m.float) f.juggle(true, m.float);
+    yield* swings(F, m, f, tech, quick, side, stay, gapOf);
   }
   F.lurking = false;
   p.sheer();
   p.y = p.model.brace.low = p.model.brace.tuck = 0;
-  for (const o of w.foes) o.juggle(false);
+  for (const o of w.foes) {
+    o.juggle(false);
+    if (o.state === 'act') o.enter('idle');
+  }
   F.phase = 'watch';
   if (w.living.length) {
     F.director.play(SHOTS.after, p, f, -side, 0.35);
@@ -333,13 +241,241 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
   F.opened = false;
 }
 
+/** 振りの並び。1撃ごとに、溜め → 振り抜き → 当たり → 余韻 → 構え直し を1本の時計で進める */
+function* swings(
+  F: Fight,
+  m: MoveDef,
+  f: Foe,
+  tech: boolean,
+  quick: number,
+  side: number,
+  stay: boolean,
+  gapOf: (ref: SwingRef, f: Foe) => number,
+): Script {
+  const { p, w } = F,
+    { way } = m,
+    far = STYLES[p.styleId].far,
+    all = m.area === 'all',
+    behind = way === 'behind',
+    span = spanOf(m),
+    beats: Beat[] = [];
+  let from = F.clock;
+  m.hits.forEach((ref, i) => {
+    const b = bladeOf(ref),
+      t = timeOf(b, quick),
+      close = i === m.hits.length - 1,
+      jump = close ? (m.high ?? 0) : 0,
+      // 締めは、ためて打つ
+      hold = !close
+        ? 0
+        : (m.hold ?? (behind ? GRAND.slip.hold : far ? GRAND.hold.far : tech ? GRAND.hold.tech : GRAND.hold.attack)),
+      // 跳ぶ技は、上がり切るだけの時間を取る
+      lead = jump ? Math.max(t.lead, t.whip + GRAND.rise) : t.lead,
+      at = from + lead + hold;
+    beats.push({ m, ref, b, at, ...t, lead, close, hold, jump });
+    from = at + t.tail;
+  });
+  const first = F.clock,
+    lastAt = beats[beats.length - 1].at,
+    hx = p.x,
+    hz = p.z,
+    base = dirTo(hx, hz, f.x, f.z),
+    // 宙の相手を続けて打つ間は、自分も浮いている
+    aloft = m.float && !far && beats.length > 1 ? m.float * 0.6 : 0;
+  let ghost = 0;
+  for (const [i, q] of beats.entries()) {
+    const { s } = q.b,
+      final = q.close;
+    // 打つ途中で倒れたら、残った相手へ向き直る
+    if (!f.alive && !f.reactIn) {
+      const next = w.living[0];
+      if (!next) break;
+      F.target = f = next;
+      F.engage(all ? w.living : [f]);
+    }
+    aimCamera(F, m, q, i, f, side, stay);
+    const x0 = p.x,
+      z0 = p.z,
+      y0 = p.y,
+      turn0 = p.dir,
+      start = F.clock,
+      near = gapOf(q.ref, f),
+      long = Math.max(0.02, q.at - start),
+      free = q.whip,
+      foe = f;
+    let x1 = 0,
+      z1 = 0,
+      dx = 0,
+      pass = 0;
+    p.line.begin({
+      STRIKE: () => {
+        if (final && tech) decree(F);
+        else if (final) audio.say(p.hero, 'atk');
+        if (!s.shot) audio.sfx(q.hold || m.crush >= 3 ? 'swingHeavy' : 'swing');
+        if (!q.hold) return;
+        if (all) F.director.play(SHOTS.wide, p, foe, -side);
+        w.fx.punch(0.45);
+        if (!q.jump) w.fx.dust(p.x, p.z, p.dir + Math.PI);
+      },
+      IMPACT: () => {
+        if (q.jump) landing(F);
+        if (final) {
+          if (m.float) foe.juggle(false);
+          // 当たった瞬間に、見上げる構図へ切り替える
+          if (!all && !behind && way !== 'cross')
+            F.director.play(m.launch ? SHOTS.sky : stay ? SHOTS.last : SHOTS.impact, p, foe, -side);
+          F.lurking = false;
+        }
+        blow(F, q, i, foe, tech, span);
+      },
+    });
+    const end =
+      q.at +
+      q.tail * (final ? 1.5 : 1) +
+      (final ? (tech ? GRAND.keep.tech + span + (m.late ?? 0) : GRAND.keep.attack) : 0);
+    while (F.clock < end) {
+      const t = F.clock - q.at;
+      if (t < 0) {
+        const rem = -t,
+          // 振りかぶり → 止まる → 振り抜き。止まっている間も、わずかに引き続ける
+          creep = q.hold ? s.pre * 0.14 * ease(clamp((rem - free) / (q.hold + 0.12), 0, 1)) : 0,
+          at = q.read(!q.hold || rem <= free ? -rem : rem < free + q.hold ? -free : q.hold - rem) - creep,
+          up = clamp(1 - (rem - q.hold - free) / Math.max(0.05, long - q.hold - free), 0, 1),
+          down = Math.min(1, rem / free),
+          a = dirTo(x0, z0, f.x, f.z),
+          k = Math.min(1, (F.clock - start) / long),
+          e = stay ? ease(k) : stride(q.ref, Math.max(-s.pre, at), s.pre);
+        // 相手が下がった分だけ、振りの踏み込みで追いつく
+        let go = stay ? 0 : Math.hypot(f.x - x0, f.z - z0) - near;
+        if (aloft && !q.jump) p.y = y0 + (aloft - y0) * ease(k);
+        if (q.hold) {
+          const tight = ease(up) * down;
+          p.model.brace.low = q.jump ? tight * 0.5 : tight;
+          if (q.jump) {
+            // 上がり切った所で hold 秒だけ浮いて、加速しながら落ちる
+            p.y = rem > free ? y0 + (q.jump - y0) * (1 - (1 - up) ** 2) : q.jump * (1 - (1 - down) ** 2);
+            p.model.brace.tuck = Math.min(1, p.y / q.jump) * down;
+          } else if (s.thrust && e > 0) go -= (GRAND.recoil * tight) / Math.max(0.2, e);
+        }
+        p.x = x0 + Math.sin(a) * go * e;
+        p.z = z0 + Math.cos(a) * go * e;
+        p.dir = turn0;
+        // 銃口を、左から右へ薙ぐ
+        p.face(a + (m.fan ? (0.5 - i / (beats.length - 1)) * m.fan : 0), 18 * (F.clock - start));
+        p.strike(q.ref, q.b, t, at, q);
+      } else {
+        if (!x1) {
+          [x1, z1] = [p.x, p.z];
+          dx = dirTo(x1, z1, f.x, f.z);
+          // すれ違い：当たった勢いのまま、相手の向こう側へ抜ける
+          pass = way === 'cross' ? Math.hypot(f.x - x1, f.z - z1) * 2 + 0.3 : 0;
+          p.model.brace.low = p.model.brace.tuck = 0;
+        }
+        // 着地した所で、振り下ろした形のまま止まる
+        if (q.jump || (final && aloft)) p.y = 0;
+        p.strike(q.ref, q.b, t, q.read(m.still ? Math.min(t, q.tail * 0.6) : t), q);
+        if (pass) {
+          const k = 1 - (1 - Math.min(1, t / (q.tail * 0.6))) ** 3;
+          p.x = x1 + Math.sin(dx) * pass * k;
+          p.z = z1 + Math.cos(dx) * pass * k;
+          w.stage.move(p, p.radius);
+        } else if (stay && !m.fan) p.face(dirTo(p.x, p.z, f.x, f.z), 6 * F.dt);
+      }
+      if (way === 'slide') {
+        // 相手を向いたまま、横へ滑る
+        const o = side * GRAND.slide * ease(clamp((F.clock - first) / (lastAt - first), 0, 1));
+        p.x = hx + Math.cos(base) * o;
+        p.z = hz - Math.sin(base) * o;
+      }
+      if (m.spin) p.twirl = twirl(m.spin, F.clock - first, lastAt - first, span);
+      if ((way === 'cross' || way === 'slide') && Math.abs(t) < 0.3 && (ghost -= F.dt) <= 0) {
+        ghost = 0.06;
+        F.cue(() => p.line.open('ghost') && w.fx.blaze.ghost(p.model, 0.22));
+      }
+      yield;
+    }
+  }
+}
+/** 体ごと回る角度。1周目で当て、残りは余韻の間に回り切る */
+const twirl = (n: number, t: number, hit: number, span: number) =>
+  Math.PI * 2 * (t < hit ? ease(t / hit) : 1 + (n - 1) * (1 - (1 - Math.min(1, (t - hit) / (span + 0.25))) ** 2));
+/** 1撃の中で続けて当たる長さ */
+const spanOf = (m: MoveDef) => (m.multi ? Math.min(0.6, m.multi * 0.09) : 0);
+/** 着地。足元だけに、小さなひびと土ぼこり */
+function landing({ p, w }: Fight) {
+  audio.cue('land');
+  for (let k = 0; k < 4; k++) w.fx.dust(p.x, p.z, p.dir + k * 1.57 + 0.7);
+}
+/** カメラ：2撃ごとに切り替え、締めは低く寄る */
+function aimCamera(F: Fight, m: MoveDef, q: Beat, i: number, f: Foe, side: number, stay: boolean) {
+  const { p, director: D } = F;
+  if (m.way === 'behind') {
+    // 1撃目は低い構図のまま、締めは背中ごしに寄る
+    if (q.close && i) D.play(SHOTS.stab, p, f, side);
+  } else if (m.way === 'cross') D.play(SHOTS.iai, p, f, side);
+  else if (m.area === 'all' && i === 0) D.play(SHOTS.wide, p, f, side);
+  else if (m.float && !stay && !q.jump) D.play(SHOTS.sky, p, f, i % 2 ? -side : side);
+  else if (q.jump) D.play(SHOTS.hang, p, f, 1);
+  else if (m.way !== 'counter' && m.area !== 'all' && i % 2 === (stay ? 1 : 0)) {
+    const L = stay ? SHOTS.aim : q.hold ? [SHOTS.brace] : SHOTS.hits;
+    D.play(L[(i >> 1) % L.length], p, f, q.hold ? 1 : (i >> 1) % 2 ? -side : side);
+  }
+}
+/** 魔導書。時間割（config/esper.ts）どおりに1回だけ、左手で放つ */
+function* castMove(F: Fight, m: MoveDef, f: Foe, tech: boolean, side: number): Script {
+  const { p, w } = F,
+    line = tech ? CASTS.tech : CASTS.attack,
+    fist = tech ? PUNCH.tech : PUNCH.attack,
+    b = bladeOf(m.hits[0]),
+    q: Beat = { m, ref: m.hits[0], b, at: 0, ...timeOf(b), close: true, hold: 0, jump: 0 },
+    all = m.area === 'all',
+    span = spanOf(m),
+    // 反射の術は、読んでいる間に相手が踏み込んでくる
+    go = m.way === 'counter' ? lure(f, f.x, f.z, p.x, p.z, 2.3) : null;
+  yield* esperCast(F, m.name, f, line, {
+    each: (t) => {
+      const k = (t - 2.5) / (line.sec - 0.12 - 2.5);
+      if (go) go(clamp(k, 0, 1));
+    },
+    aim: () => m.float && f.juggle(true, m.float),
+    release: () => {
+      blow(F, q, 0, f, tech, span);
+      // 放った手元から弾を追い、届く直前に着弾の側へ切り替える
+      F.later(fist.fly - 0.05, () => {
+        if (m.float) f.juggle(false);
+        F.director.play(all ? SHOTS.wide : m.launch ? SHOTS.sky : SHOTS.last, p, f, -side);
+      });
+    },
+  });
+  // 位相・歪曲：残像を残して相手の脇へ移り、離れた所へ戻る
+  const sec = fist.fly + (tech ? GRAND.keep.tech + span : GRAND.keep.attack),
+    x0 = p.x,
+    z0 = p.z,
+    a = dirTo(f.x, f.z, x0, z0) + 0.9 * side,
+    x1 = f.x + Math.sin(a) * (f.radius + 1),
+    z1 = f.z + Math.cos(a) * (f.radius + 1);
+  let g = 0;
+  yield* F.wait(m.way === 'phase' ? sec + 0.4 : sec, (k) => {
+    p.model.pose('release', w.time, 14);
+    if (m.way !== 'phase') return;
+    const e = k < 0.3 ? ease(k / 0.3) : k < 0.65 ? 1 : 1 - ease((k - 0.65) / 0.35);
+    p.x = lerp(x0, x1, e);
+    p.z = lerp(z0, z1, e);
+    p.dir = dirTo(p.x, p.z, f.x, f.z);
+    if (e > 0 && e < 1 && (g -= F.dt) <= 0) {
+      g = 0.05;
+      F.cue(() => w.fx.blaze.ghost(p.model, 0.3));
+    }
+  });
+}
+
 /** ふつうの術。右を向いて本を読み、体だけを相手へ回して、左手で放つ。時刻は config/esper.ts */
 function* esperCast(
   F: Fight,
   name: string,
   f: Foe,
   line: CastLine,
-  on: { aim?: () => void; release: () => void },
+  on: { each: (t: number) => void; aim: () => void; release: () => void },
 ): Script {
   const { p, w } = F,
     B = w.fx.blaze,
@@ -349,14 +485,16 @@ function* esperCast(
     hit = at('ON_SPECIAL_RELEASE'),
     still = at('HOLD'),
     pull = at('CONVERGE'),
-    go = new EsperCastController(line, (q) => {
+    // 合図は、骨が動いた後に出す。光は、差し出した手のひらから出る
+    go = new EsperCastController(line, (q) => F.cue(() => cast(q))),
+    cast = (q: CastKey) => {
       if (q.shot) F.director.play(SHOTS[q.shot], p, f, 1);
       if (q.cue === 'ON_CAST_START') {
         audio.sfx('charge');
         B.circle(p.x, 0, p.z, full ? 1.6 : 1.1, p.hue, hit, 2);
       } else if (q.cue === 'CHANT_VOICE') recite(F);
       else if (q.cue === 'CUTIN') w.events.cutin(name, VERSES.psy[F.verse].chant[1], p.hue, q.sec);
-      else if (q.cue === 'TORSO_TURN') on.aim?.();
+      else if (q.cue === 'TORSO_TURN') on.aim();
       else if (q.cue === 'CONVERGE') {
         audio.sfx('inhale');
         B.ring(...handOf(F, 'handL'), p.dir, full ? 0.5 : 0.34, p.hue, hit - pull, true);
@@ -377,30 +515,27 @@ function* esperCast(
         }
         on.release();
       }
-    });
+    };
   let spark = 0;
   yield* F.wait(line.sec, (k) => {
     const t = k * line.sec;
     if (f.alive) p.face(dirTo(p.x, p.z, f.x, f.z), 14 * F.dt);
-    p.phase = phaseOf(t - hit, hit - still, line.sec - hit);
+    p.line.step(t - hit, hit - still, 1);
+    on.each(t);
     go.update(t);
     p.model.pose(go.pose, w.time, 14);
     // 読む間は本へ、わずかな光が集まる。唱え終わると、遠くから左手へ一気に吸い込まれ、溜めの間は止まる
     if (t < still && (spark -= F.dt) <= 0) {
       const rush = t >= pull;
       spark = rush ? 0.025 : 0.09;
-      const [x, y, z] = handOf(F, go.pose === 'chant' ? 'handR' : 'handL');
-      B.converge(x, y, z, rush ? (full ? 9 : 4) : 3, rush ? (full ? 2.4 : 1.2) : 0.7, p.hue);
+      F.cue(() => {
+        const [x, y, z] = handOf(F, go.pose === 'chant' ? 'handR' : 'handL');
+        B.converge(x, y, z, rush ? (full ? 9 : 4) : 3, rush ? (full ? 2.4 : 1.2) : 0.7, p.hue);
+      });
     }
   });
   go.update(line.sec);
 }
-/** 胸の前。両手で放つ技の、光の出どころ */
-const front = ({ p }: Fight): [number, number, number] => [
-  p.x + Math.sin(p.dir) * 0.7,
-  1.32 + p.y,
-  p.z + Math.cos(p.dir) * 0.7,
-];
 const HAND = new Vector3();
 /** 手のひらの、世界での場所 */
 function handOf(F: Fight, hand: 'handL' | 'handR'): [number, number, number] {
@@ -409,143 +544,116 @@ function handOf(F: Fight, hand: 'handL' | 'handR'): [number, number, number] {
   model.bone[hand].localToWorld(HAND.set(0, -0.09, 0));
   return [HAND.x, HAND.y, HAND.z];
 }
-/** 大魔法の詠唱。本をしまって両手を合わせ、長く集中する。放つ動きは、この後の振りが受け持つ */
-function* chant(F: Fight, name: string, f: Foe): Script {
+/** 左手を突き出した瞬間、手のひらの前に陣が開く */
+function sigil(F: Fight) {
   const { p, w } = F,
-    B = w.fx.blaze,
-    pick = Math.floor(Math.random() * WORDS.length),
-    hold = () => {
-      p.face(dirTo(p.x, p.z, f.x, f.z), 14 * F.dt);
-      p.model.pose('pray', w.time, 14);
-    };
-  let stowed = false,
-    spark = 0;
-  F.director.play(SHOTS.open, p, f, 1);
-  audio.sfx('charge');
-  audio.say(p.hero, `grand-${pick + 1}`);
-  B.circle(p.x, 0, p.z, 2.4, p.hue, CHANT.sec + CHANT.cutin, 2);
-  B.mood(true, FINALES.psy.dark);
-  // 大魔法は言葉が別。放つときの決め台詞は、ふつうの術と同じ中から選ぶ
-  F.verse = Math.floor(Math.random() * VERSES.psy.length);
-  w.events.verse(WORDS[pick], false);
-  yield* F.wait(CHANT.sec, (k) => {
-    hold();
-    if (!stowed && k * CHANT.sec > CHANT.stow) {
-      stowed = true;
-      p.weapon?.held.stow();
-      audio.cue('draw', 0.6);
-    }
-    // 手元へ光が集まる
-    if ((spark -= F.dt) <= 0) {
-      spark = 0.09;
-      B.converge(p.x + Math.sin(p.dir) * 0.28, 1.25, p.z + Math.cos(p.dir) * 0.28, 6, 0.8, p.hue);
-    }
-  });
-  w.events.cutin(name, WORDS[pick], p.hue);
-  audio.sfx('inhale');
-  yield* F.wait(CHANT.cutin, hold);
-  B.mood(false);
-}
-/** 手を突き出した瞬間、手のひらの前に陣が開く */
-function sigil(F: Fight, grand: boolean) {
-  const { p, w } = F,
-    r = grand ? 0.95 : 0.55,
-    [x, y, z] = grand ? [p.x + Math.sin(p.dir) * 0.75, 1.32, p.z + Math.cos(p.dir) * 0.75] : handOf(F, 'handL'),
+    [x, y, z] = handOf(F, 'handL'),
     X = x + Math.sin(p.dir) * 0.1,
     Z = z + Math.cos(p.dir) * 0.1;
-  w.fx.blaze.ring(X, y, Z, p.dir, r, p.hue, 0.55, true);
-  w.fx.blaze.flare(X, y, Z, r * 1.2, p.hue, 0.2);
+  w.fx.blaze.ring(X, y, Z, p.dir, 0.55, p.hue, 0.55, true);
+  w.fx.blaze.flare(X, y, Z, 0.66, p.hue, 0.2);
+}
+/** 光の出どころ。拳は打つ手、術は左手、そのほかは体の前 */
+function source(F: Fight, b: Blade | null): P3 {
+  const { p } = F;
+  if (p.styleId === 'fists' || p.styleId === 'psy') {
+    const left = p.styleId === 'psy' || (!!b && !!b.s.left !== b.flip),
+      [x, y, z] = handOf(F, left ? 'handL' : 'handR');
+    return { x, y, z };
+  }
+  return { x: p.x + Math.sin(p.dir) * 0.75, y: 1.36 + p.y, z: p.z + Math.cos(p.dir) * 0.75 };
+}
+/** 技ごとの光を1つ出す（render/arts.ts） */
+function art(F: Fight, id: ArtId, f: Foe, n: number, fly: number) {
+  const { p, w } = F,
+    mid = (o: Foe): P3 => ({ x: o.x, y: o.y + Math.min(1.5, o.model.height * 0.55), z: o.z }),
+    hand = source(F, p.blade);
+  ARTS[id]({
+    fx: w.fx,
+    el: p.hue,
+    hand,
+    dir: dirTo(p.x, p.z, f.x, f.z),
+    to: mid(f),
+    all: w.living.length ? w.living.map(mid) : [mid(f)],
+    n,
+    fly,
+    later: (sec, run) => F.later(sec, run),
+  });
 }
 
-/** 技の前の詠唱。構えて言葉を唱えると、武器に光が走る */
-function* declare(F: Fight, ref: SwingRef, f: Foe): Script {
+/** 技の前の詠唱。構えて言葉を唱え、後半は顔のカットインと技名に重ねる */
+function* declare(F: Fight, name: string, ref: SwingRef, f: Foe): Script {
   const { p, w } = F,
-    s = bladeOf(ref).s;
+    s = bladeOf(ref).s,
+    P = GRAND.pose,
+    all = P + GRAND.cutin;
   F.director.play(SHOTS.open, p, f, 1);
-  recite(F);
+  const v = recite(F);
   audio.cue('draw', 0.8);
   audio.sfx('charge');
-  w.fx.blaze.circle(p.x, 0, p.z, 1.5, p.hue, GRAND.pose + 0.2, 2);
-  let shone = false;
-  yield* F.wait(GRAND.pose, (k) => {
+  w.fx.blaze.circle(p.x, 0, p.z, 1.5, p.hue, all, 2);
+  let cut = false;
+  yield* F.wait(all, (k) => {
+    const t = k * all;
+    // 名乗りの間は、ずっと溜めの段階
+    p.line.step(t - all - 1, 0.5, 1);
     p.face(dirTo(p.x, p.z, f.x, f.z), 14 * F.dt);
-    p.model.brace.low = ease(Math.min(1, k * 3)) * 0.8;
-    p.model.pose(`swing:${ref}`, -s.pre * (1 - 0.25 * ease(k)), 16);
-    if (!shone && k > 0.8) {
-      shone = true;
+    p.model.brace.low = ease(Math.min(1, t * 2.4)) * 0.8;
+    p.model.pose(`swing:${ref}`, -s.pre * (1 - 0.25 * ease(Math.min(1, t / P))), 16);
+    if (!cut && t >= P) {
+      cut = true;
       w.fx.blaze.flare(p.x + Math.sin(p.dir) * 0.3, 1.45, p.z + Math.cos(p.dir) * 0.3, 0.4, p.hue, 0.16);
+      audio.sfx('inhale');
+      if (p.line.open('cutin')) w.events.cutin(name, v.chant[1], p.hue, GRAND.cutin);
     }
   });
   p.model.brace.low = 0;
 }
-/** ためた一撃の、体よりずっと大きな光 */
-function grandCut(F: Fight, q: Beat, f: Foe) {
+/** 当たる瞬間。段階が IMPACT に入った合図からだけ呼ぶ */
+function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: number) {
   const { p, w } = F,
-    B = w.fx.blaze,
-    el = p.hue,
-    y = Math.min(1.7, f.model.height * 0.55);
-  if (q.b.s.thrust) {
-    B.streak(f.x, y, f.z, 5.5, 0.12, el, 0.34);
-  } else {
-    // 刃の通った跡を、体より大きく広げて残す
-    for (const t of p.trails) t.echo(1.5, 0.46);
-    F.later(0.05, () => p.trails.forEach((t) => t.echo(0.9, 0.34)));
-  }
-  B.sparks(f.x, y, f.z, 24, el, 13, 1.1);
-  w.fx.flash = Math.max(w.fx.flash, 0.16);
-  w.fx.punch(0.7);
-}
-
-/** 当たる瞬間 */
-function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean) {
-  const { p, w } = F,
-    B = w.fx.blaze,
     final = q.close,
     y = Math.min(1.7, f.model.height * 0.55),
     { m, b } = q,
-    // 途中の1撃は軽く、締めで何度も当たる
-    n = q.close || !m.fx ? (m.multi ?? 1) : 1,
-    big = q.close && (m.crush >= 3 || !!m.ring || !!m.word),
+    n = final ? (m.multi ?? 1) : 1,
+    big = final && (m.crush >= 3 || !!m.word),
+    behind = m.way === 'behind',
     split = !tech && final && p.gift('split') ? 1 : 0,
-    shoot = !!m.shot && (b.s.shot || STYLES[p.styleId].far),
+    shoot = !!m.shot && !!b.s.shot,
     // 片手の術は、放ってから届くまでの間合いと、届いたときの止め・揺れを別に決める
-    fist = p.styleId === 'psy' && !m.grand ? (tech ? PUNCH.tech : PUNCH.attack) : null,
-    fly = fist ? fist.fly : (shoot ? m.shot!.fly : 0) + (q.close ? showLag(m) : 0),
-    span = q.close ? showTime(m) : 0;
-  p.arc(b, big);
-  if (p.styleId === 'psy' && b.s.shot) sigil(F, !!m.grand);
-  if (m.seal && !q.close) {
-    // 斬り跡だけが宙に残り、締めで一度に弾ける
-    F.sealed.push(() => B.streak(f.x, y, f.z, 3.6, i * 0.75 - 1.1, p.hue, 0.12));
-    B.flare(f.x, y, f.z, 0.8, p.hue, 0.14);
-    if (shoot) volley(F, m, f, fly);
-    audio.sfx('swing');
-    w.fx.hitStop(0.03);
-    return;
+    fist = p.styleId === 'psy' ? (tech ? PUNCH.tech : PUNCH.attack) : null,
+    // すれ違いは、駆け抜けてから遅れて斬れる
+    fly = fist ? fist.fly : (shoot ? m.shot!.fly : 0) + (m.way === 'cross' ? (m.late ?? 0) : 0),
+    look = final ? m.art : m.via;
+  p.arc(b, big && !tech);
+  if (fist) sigil(F);
+  // 術と銃の光は、手元から出て相手へ走る。斬撃は、当たる時刻に出す
+  if (look) F.later(fist || shoot ? 0 : fly, () => art(F, look, f, i, fist ? fly : 0));
+  if (shoot && !tech) volley(F, m, f, fly);
+  else if (shoot) {
+    w.fx.addShake(m.shot!.kind === 'slug' ? 0.22 : 0.06);
+    if (m.shot!.kind !== 'slug' || !audio.cue('stapler.cannon')) audio.sfx('shoot');
   }
-  F.sealed.length = 0;
-  if (q.hold && !b.s.shot && m.way !== 'stay') grandCut(F, q, f);
-  if (shoot && !m.field) volley(F, m, f, fly);
-  if (tech && q.close && m.fx) F.later(fist ? fist.fly - 0.04 : 0, () => showpiece(F, m, f));
   const others = w.living.filter((o) => o !== f),
     near = [...others].sort((x, y) => Math.hypot(x.x - f.x, x.z - f.z) - Math.hypot(y.x - f.x, y.z - f.z))[0],
     targets: [Foe, number][] = [[f, 1]];
   if (m.area === 'all') for (const o of others) targets.push([o, 1]);
   else if (m.area === 'side' && near) targets.push([near, 0.5 + p.arm.reach]);
-  if (tech && m.area !== 'all' && q.close && p.gift('wave'))
+  if (tech && m.area !== 'all' && final && p.gift('wave'))
     for (const o of others) if (!targets.some((t) => t[0] === o)) targets.push([o, GIFT.wave]);
   // 相手が多いほど、全体への技の1人あたりは軽くする
   const share = m.area === 'all' && targets.length > 1 ? 0.8 : 1;
-  const way = final ? (RISING.test(q.ref) ? FLING.launch : FLING.fling) : null;
+  const way = final ? (m.launch ? FLING.launch : m.slam ? FLING.slam : FLING.fling) : null;
   // 締めの最後の1回だけが、全ての斬撃を合わせた威力になる。それまでは手応えだけ
   const graze = () => {
-    for (const [o] of targets) p.graze(o, { x: p.x, z: p.z });
+    for (const [o] of targets)
+      p.graze(o, { x: p.x, z: p.z }, behind ? 0.2 : undefined, behind ? 0.035 : undefined, behind);
   };
   const strike = () => {
     const sum = m.hits.length * POWER.dmg * (split ? 1 + GIFT.split / n : 1);
     for (const [o, k] of targets) {
       if (!o.alive) continue;
-      p.land(o, o, {
+      const hit = p.land(o, o, {
         dmg: m.dmg * sum * k * share,
         count: m.hits.length * n,
         sx: p.x,
@@ -558,106 +666,63 @@ function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean) {
         down: final,
         close: true,
         word: o === f ? m.word : undefined,
-        sure: m.way === 'behind' || (F.opened && p.gift('opener')),
+        sure: behind || (F.opened && p.gift('opener')),
+        behind,
+        // 相手の反応が始まる時刻。省いた技は、当たったその歩から動き始める
+        delay: m.way === 'cross' ? undefined : m.late,
+        stop: behind ? GRAND.slip.stop : m.stop,
       });
+      if (hit && m.slam) o.plunge();
+      if (hit && m.stun && o.alive) {
+        o.chill();
+        w.events.popup('硬直', o.x, o.model.height + 0.7, o.z, 'perfect');
+      }
     }
+    if (behind) w.fx.addShake(GRAND.slip.shake);
     if (fist) {
       w.fx.hitStop(fist.hit);
       w.fx.addShake(fist.quake);
       w.fx.punch(fist.kick);
-      if (tech) {
-        audio.cue('boom', 0.9);
-        w.fx.shock(f.x, y, f.z);
-        w.fx.debris(f.x, f.z, 0.4, 8, 0xd8ccb8);
-      }
-    }
-    finish();
-  };
-  const finish = () => {
-    if (m.field) pressField(F, m, f);
-    if (m.ring) {
-      // 床のひびと、広がる輪で見せる
-      w.fx.blaze.crack(f.x, f.z, m.ring * 0.6, p.hue, 1.2);
-      w.fx.ring(f.x, f.z, m.ring, p.hue.b, 0.4);
-      w.fx.punch(0.55);
-      w.fx.addShake(0.32);
-      w.fx.debris(f.x, f.z, 0.4, 10, 0xd8ccb8);
+      if (tech) w.fx.shock(f.x, y, f.z);
     }
     w.hitProps(f.x, f.z, 1.2, 30);
-    if (tech && final && p.gift('after')) burst(F, f, m);
-    if (final && tech) w.fx.slow(0.22, 0.42);
+    if (tech && final && p.gift('after')) echo(F, f, m);
+    // 背後からの一撃は、止め絵の直後に崩れるところを等速で見せる
+    if (final && tech && !behind) w.fx.slow(0.22, 0.42);
   };
   for (let i = 0; i < n + split; i++)
-    F.later(fly + (span && n > 1 ? (i / (n - 1)) * span : i * (n > 3 ? 0.05 : 0.07)), () => {
-      if (q.close && i === n + split - 1) strike();
+    F.later(fly + (span && n > 1 ? (i / (n - 1)) * span : i * 0.07), () => {
+      if (final && i === n + split - 1) strike();
       else graze();
-      if (i) p.arc(b, false, i);
     });
   if (!tech) p.addGauge(ZEAL.attack * p.arm.gauge);
 }
-/** 弾や矢を、当たる時刻に届くように撃つ */
+/** 弾を、当たる時刻に届くように撃つ */
 function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
   const { p, w } = F,
-    d = m.shot;
-  if (!d) return;
-  const from: [number, number, number] =
-      p.styleId === 'psy' && !m.grand
-        ? handOf(F, 'handL')
-        : [p.x + Math.sin(p.dir) * 0.75, 1.36 + p.y, p.z + Math.cos(p.dir) * 0.75],
-    L = m.area === 'all' ? w.living : [f],
-    n = Math.max(d.n, L.length);
-  for (let r = 0; r < Math.min(3, m.multi ?? 1); r++)
-    F.later(r * 0.06, () => {
-      for (let i = 0; i < n; i++) {
-        const o = L[i % L.length],
-          s = n > 1 ? i / (n - 1) - 0.5 : r % 2 ? 0.2 : -0.2,
-          bend = d.kind === 'orb' ? s * 3.4 : s * 0.5;
-        F.bolts.fire(
-          d.kind,
-          from,
-          () => [o.x, Math.min(1.9, o.model.height * 0.6) + o.y, o.z],
-          fly,
-          bend,
-          Math.abs(s) * 0.6,
-        );
-      }
-      if (d.kind === 'bullet' || d.kind === 'slug') {
-        w.fx.blaze.flare(from[0], from[1], from[2], d.kind === 'slug' ? 1.3 : 0.7, p.hue, 0.12);
-        w.fx.spark(from[0], from[1], from[2], 5, 0xfff0a0);
-        w.fx.addShake(d.kind === 'slug' ? 0.22 : 0.06);
-      }
-      if (d.kind === 'slug' && audio.cue('stapler.cannon')) return;
-      audio.sfx(d.kind === 'bullet' || d.kind === 'slug' ? 'shoot' : 'swing');
-    });
+    d = m.shot!,
+    { x, y, z } = source(F, null);
+  if (!p.line.open('shot')) return;
+  F.bolts.fire(d.kind, [x, y, z], () => [f.x, Math.min(1.9, f.model.height * 0.6) + f.y, f.z], fly, 0, 0);
+  if (d.kind === 'orb') {
+    audio.sfx('swing');
+    return;
+  }
+  w.fx.blaze.flare(x, y, z, d.kind === 'slug' ? 1.3 : 0.7, p.hue, 0.12);
+  w.fx.spark(x, y, z, 5, 0xfff0a0);
+  w.fx.addShake(0.22);
+  if (d.kind !== 'slug' || !audio.cue('stapler.cannon')) audio.sfx('shoot');
 }
-/** 術：足元に陣を敷き、引き寄せるか押し潰す */
-function pressField(F: Fight, m: MoveDef, f: Foe) {
+/** 派生能力「残響」：技の締めに、少し遅れて周りの全員へ細い斬り跡が走る */
+function echo(F: Fight, f: Foe, m: MoveDef) {
   const { p, w } = F,
-    B = w.fx.blaze,
-    r = m.area === 'all' ? 4 : 2.6;
-  B.circle(f.x, 0, f.z, r, p.hue, 0.8, m.field === 'pull' ? -3 : 1);
-  if (m.field === 'pull') B.twister(f.x, f.z, r * 0.7, 3.4, p.hue, 0.6);
-  else B.pillar(f.x, f.z, r * 0.4, 5, p.hue, 0.6);
-  B.dome(f.x, 0.2, f.z, r, p.hue, 0.4);
-  w.fx.punch(0.4);
-  audio.sfx('heavy');
-}
-/** 派生能力：技の締めの爆発 */
-function burst(F: Fight, f: Foe, m: MoveDef) {
-  const { p, w } = F;
+    B = w.fx.blaze;
   F.later(0.16, () => {
-    finale(
-      FINALES[p.styleId].kind,
-      w.fx,
-      { x: p.x + Math.sin(p.dir) * 0.7, y: 1.3, z: p.z + Math.cos(p.dir) * 0.7 },
-      { x: f.x, y: 1.1, z: f.z },
-      GIFT.after.r * 0.8,
-      p.hue,
-      (s, run) => F.later(s, run),
-    );
-    w.fx.punch(0.6);
-    audio.sfx('heavy');
-    for (const o of w.living)
+    B.slash(f.x, 1, f.z, 0, GIFT.after.r, 3.1, 0, p.hue, 0.4, 0.95);
+    w.fx.punch(0.4);
+    audio.sfx('swingHeavy');
+    for (const o of w.living) {
+      for (const a of [0.6, -0.6]) B.streak(o.x, 1.2 + o.y, o.z, 3, a, p.hue, 0.3, 0.014);
       p.land(o, o, {
         dmg: Math.max(16, m.dmg * m.hits.length * 0.5) * GIFT.after.rate,
         sx: f.x,
@@ -667,15 +732,16 @@ function burst(F: Fight, f: Foe, m: MoveDef) {
         heavy: true,
         quiet: true,
       });
+    }
   });
 }
 
 /** 必殺技・奥義。カメラは台本に任せる */
-export function* performSpecial(F: Fight, f: Foe): Script {
+export function* performSpecial(F: Fight, f: Foe, want?: Finisher): Script {
   const { p, w } = F;
   F.engage(w.living);
   F.director.stop();
-  if (!p.startSpecial(f)) return;
+  if (!p.startSpecial(f, want)) return;
   while (p.special) {
     p.t += F.dt;
     if (p.special.update(p.t, F.dt)) p.stopSpecial();

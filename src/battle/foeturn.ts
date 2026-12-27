@@ -92,13 +92,18 @@ export function* foeTurn(F: Fight, f: Foe): Script {
     a = f.choose(),
     D = new Defence(F, f, a),
     el = glow(f);
-  f.acting = true;
+  // まだ倒れているか起き上がる途中なら、立つまで待つ。途中の姿勢から手番の動きへ飛ばない
+  for (let t = 0; !f.ready && f.alive && t < 1.6; t += F.dt) {
+    p.model.pose(p.stance, w.time, 14);
+    yield;
+  }
+  if (!f.enter('act')) return;
   F.phase = 'watch';
   F.announce(a, f);
   if (a.kind === 'breath' || a.kind === 'call' || a.kind === 'count') {
     yield* prelude(F, f, a);
     f.acted(a);
-    f.acting = false;
+    f.enter('idle');
     return;
   }
   const side = f.slot % 2 ? 1 : -1;
@@ -106,7 +111,7 @@ export function* foeTurn(F: Fight, f: Foe): Script {
   if (a.heavy || f.poise) F.director.play(SHOTS.menace, f, p, side);
   else F.director.play(SHOTS.foe, p, f, side);
   yield* F.wait(a.heavy || f.poise ? 0.55 : STEP.think, () => {
-    f.model.pose(a.heavy ? (f.id === 'boss' ? f.idlePose : 'charge') : f.idlePose, f.t, 14);
+    f.act(a.heavy ? (f.id === 'boss' ? f.idlePose : 'charge') : f.idlePose, f.t, 14);
     f.dir = f.dirToPlayer;
     D.step();
   });
@@ -128,9 +133,8 @@ export function* foeTurn(F: Fight, f: Foe): Script {
     yield* F.wait(STEP.foe + far * 0.035 + (f.id === 'boss' && a.kind === 'slam' ? 0.35 : 0), (k) => {
       f.dir = f.dirToPlayer;
       const e = ease(k);
-      f.x = x0 + Math.sin(f.dir) * far * e;
-      f.z = z0 + Math.cos(f.dir) * far * e;
-      f.model.pose(a.kind === 'slam' ? 'robot' : 'run', a.kind === 'slam' ? f.t * 2 : f.t, 18);
+      f.go(x0 + Math.sin(f.dir) * far * e, z0 + Math.cos(f.dir) * far * e);
+      f.act(a.kind === 'slam' ? 'robot' : 'run', a.kind === 'slam' ? f.t * 2 : f.t, 18);
       D.step();
     });
 
@@ -166,8 +170,7 @@ export function* foeTurn(F: Fight, f: Foe): Script {
       pose(k, F.clock - c.at, wind);
       if (ahead) {
         const e = ease(Math.min(1, k / 0.85));
-        f.x = sx + Math.sin(toward) * ahead * e;
-        f.z = sz + Math.cos(toward) * ahead * e;
+        f.go(sx + Math.sin(toward) * ahead * e, sz + Math.cos(toward) * ahead * e);
       }
       if (a.kind === 'rush') run(F, f, F.clock - c.at, x0, z0, fx, fz);
       if (a.kind === 'shot' && !shot && c.at - F.clock < 0.3) {
@@ -188,7 +191,7 @@ export function* foeTurn(F: Fight, f: Foe): Script {
     clean &&= r !== 'hurt';
     // 倒れた。相手が反射で沈んだときも、そこで終わる
     if (p.isDown || !f.alive) {
-      f.acting = false;
+      if (f.state === 'act') f.enter('idle');
       return;
     }
     // 次の1撃までの短い振り抜き
@@ -204,7 +207,7 @@ export function* foeTurn(F: Fight, f: Foe): Script {
   if (a.kind === 'rush')
     yield* F.wait(0.26, () => {
       run(F, f, F.clock - hits[0].at, x0, z0, fx, fz);
-      f.model.pose('rush', f.t, 20);
+      f.act('rush', f.t, 20);
       D.step();
     });
   F.phase = 'watch';
@@ -213,14 +216,14 @@ export function* foeTurn(F: Fight, f: Foe): Script {
     f.crumble();
   }
   f.acted(a);
-  if (parried && f.alive) yield* counter(F, f, a, parried, D);
+  if (parried && f.alive) yield* counter(F, f, parried, D);
   yield* retreat(F, f, D);
-  f.acting = false;
+  if (f.state === 'act') f.enter('idle');
 }
 
 /** 敵の動き。k は振りかぶりの進み、t は当たる瞬間からの秒 */
 function attackPose(f: Foe, a: FoeAct, ref: SwingRef, i: number): (k: number, t: number, wind: number) => void {
-  const m = f.model;
+  const m = { pose: (n: string, t: number, r: number) => f.act(n, t, r) };
   if (f.id === 'boss' && f.model.bone.armA1) {
     const up = i % 2 ? 'robotUpL' : 'robotUpR',
       down = i % 2 ? 'robotDownL' : 'robotDownR',
@@ -250,8 +253,7 @@ function run(F: Fight, f: Foe, t: number, x0: number, z0: number, px: number, pz
   if (t < -0.34) return;
   f.dir = a;
   const go = Math.min(d + 3.4, d + t * speed * (t > 0 ? Math.max(0.35, 1 - t * 1.6) : 1));
-  f.x = x0 + Math.sin(a) * go;
-  f.z = z0 + Math.cos(a) * go;
+  f.go(x0 + Math.sin(a) * go, z0 + Math.cos(a) * go);
   if (Math.random() < 0.4) F.w.fx.dust(f.x, f.z, a + Math.PI);
 }
 function throwPaper(F: Fight, f: Foe, sec: number) {
@@ -337,8 +339,8 @@ function settle(F: Fight, f: Foe, a: FoeAct, r: React): React {
   if (p.traits.thorns && was > p.hp && !p.isDown) {
     const back = (was - p.hp) * p.traits.thorns;
     w.fx.blaze.sparks(f.x, 1.3, f.z, 14, p.hue, 8);
-    w.events.popup(String(Math.round(back)), f.x, f.model.height + 0.4, f.z, 'dmg');
-    f.takeHit({ dmg: back, sx: p.x, sz: p.z, knock: 1, crush: 0 });
+    w.events.popup(String(Math.max(1, Math.round(back))), f.x, f.model.height + 0.4, f.z, 'dmg');
+    f.takeHit({ dmg: back, sx: p.x, sz: p.z, knock: 0, crush: 0, soft: true });
   }
   if (a.root && !p.isDown) {
     F.delay(AILMENT.root);
@@ -352,11 +354,12 @@ function settle(F: Fight, f: Foe, a: FoeAct, r: React): React {
 }
 
 /** 受け流しからの切り返し。飛び道具は打ち返す */
-function* counter(F: Fight, f: Foe, a: FoeAct, n: number, D: Defence): Script {
+function* counter(F: Fight, f: Foe, n: number, D: Defence): Script {
   const { p, w } = F,
     S = STYLES[p.styleId],
-    far = S.far || a.kind === 'shot',
-    ref: SwingRef = far && !S.far ? 'whirl' : S.counter,
+    // 飛び道具を弾いた後も、近くで戦う武器なら踏み込んで、その武器で打つ
+    far = S.far,
+    ref: SwingRef = S.counter,
     b = bladeOf(ref),
     t = timeOf(b, 1.15),
     boost = 1 + 0.25 * (n - 1),
@@ -366,20 +369,8 @@ function* counter(F: Fight, f: Foe, a: FoeAct, n: number, D: Defence): Script {
   w.events.move(TEXT.counter, true);
   const x0 = p.x,
     z0 = p.z,
-    d = Math.max(0, Math.hypot(f.x - x0, f.z - z0) - f.radius - 0.9);
-  while (F.clock < at) {
-    const k = ease(1 - (at - F.clock) / t.lead);
-    p.dir = dirTo(x0, z0, f.x, f.z);
-    if (!far) {
-      p.x = x0 + Math.sin(p.dir) * d * k;
-      p.z = z0 + Math.cos(p.dir) * d * k;
-    }
-    p.strike(ref, b, F.clock - at, t.read(F.clock - at), t);
-    yield;
-  }
-  p.arc(b, true);
-  if (far) F.bolts.fire(S.attack.shot?.kind ?? 'paper', [p.x, 1.3, p.z], () => [f.x, 1.3, f.z], 0.14, 0, 0.2, 1.4);
-  F.later(far ? 0.14 : 0, () => {
+    d = far ? 0 : Math.max(0, Math.hypot(f.x - x0, f.z - z0) - p.reachOf(ref, f.radius));
+  const hit = () => {
     p.land(f, f, {
       dmg: COUNTER.dmg * boost,
       sx: p.x,
@@ -392,7 +383,23 @@ function* counter(F: Fight, f: Foe, a: FoeAct, n: number, D: Defence): Script {
     });
     w.fx.slow(0.25, 0.3);
     w.fx.punch(0.5);
+  };
+  p.line.begin({
+    STRIKE: () => audio.sfx(b.s.shot ? 'shoot' : 'swingHeavy'),
+    IMPACT: () => {
+      p.arc(b, true);
+      if (far) F.bolts.fire(S.attack.shot?.kind ?? 'paper', [p.x, 1.3, p.z], () => [f.x, 1.3, f.z], 0.14, 0, 0.2, 1.4);
+      F.later(far ? 0.14 : 0, hit);
+    },
   });
+  while (F.clock < at) {
+    const k = ease(1 - (at - F.clock) / t.lead);
+    p.dir = dirTo(x0, z0, f.x, f.z);
+    p.x = x0 + Math.sin(p.dir) * d * k;
+    p.z = z0 + Math.cos(p.dir) * d * k;
+    p.strike(ref, b, F.clock - at, t.read(F.clock - at), t);
+    yield;
+  }
   yield* F.wait(t.tail, () => p.strike(ref, b, F.clock - at, t.read(F.clock - at), t));
   p.sheer();
   F.engage([]);
@@ -417,14 +424,14 @@ function* retreat(F: Fight, f: Foe, D: Defence): Script {
     if (w.living.length) yield* F.wait(0.35, () => D.step());
     return;
   }
-  if (f.state === 'down') {
-    f.acting = false;
+  // 反撃を受けた後は、敵の側の処理に任せる
+  if (f.state !== 'act') {
     yield* F.wait(0.5, () => D.step());
     return;
   }
   if (d < 0.2) {
     yield* F.wait(0.22, () => {
-      f.model.pose(f.idlePose, f.t, 14);
+      f.act(f.idlePose, f.t, 14);
       D.step();
     });
     return;
@@ -432,11 +439,10 @@ function* retreat(F: Fight, f: Foe, D: Defence): Script {
   const big = f.radius > 1;
   yield* F.wait(Math.min(0.62, 0.3 + d * 0.05), (k) => {
     const e = ease(k);
-    f.x = lerp(x0, f.home.x, e);
-    f.z = lerp(z0, f.home.z, e);
+    f.go(lerp(x0, f.home.x, e), lerp(z0, f.home.z, e));
     if (!big) f.y = 4 * Math.min(0.7, d * 0.1) * k * (1 - k);
     f.dir = f.dirToPlayer;
-    f.model.pose(big ? f.idlePose : 'hop', big ? f.t : k * 0.6, 20);
+    f.act(big ? f.idlePose : 'hop', big ? f.t : k * 0.6, 20);
     D.step();
   });
   f.y = 0;
@@ -452,7 +458,7 @@ function* prelude(F: Fight, f: Foe, a: FoeAct): Script {
   };
   if (a.kind === 'call') {
     yield* F.wait(a.beats[0] * 0.6, () => {
-      f.model.pose('shout', f.t, 16);
+      f.act('shout', f.t, 16);
       stand();
     });
     for (let i = 0; i < Math.min(2, w.slotsLeft); i++) {
@@ -467,7 +473,7 @@ function* prelude(F: Fight, f: Foe, a: FoeAct): Script {
     }
   }
   yield* F.wait(0.75, () => {
-    f.model.pose(a.kind === 'call' ? 'shout' : a.kind === 'breath' ? 'inhale' : f.idlePose, f.t, 14);
+    f.act(a.kind === 'call' ? 'shout' : a.kind === 'breath' ? 'inhale' : f.idlePose, f.t, 14);
     w.fx.blaze.aura(f.x, 0, f.z, glow(f), 0.8, 2);
     if (a.kind === 'count') w.fx.addShake(0.12);
     stand();

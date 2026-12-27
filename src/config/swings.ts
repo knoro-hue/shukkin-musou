@@ -15,6 +15,8 @@ export interface Swing {
   /** 大きく踏み込む・跳びかかる */ leap?: boolean;
   /** 光の軌跡の傾き。0 が水平、1.57 が縦 */ tilt: number;
   /** 飛び道具。光が届くまでの秒数を足す */ shot?: boolean;
+  /** 左腕も右腕と対称に振る。双刀が体の前で交差し、X字になる */ twin?: boolean;
+  /** ひじを畳む角度（rad）。前腕ではなく、ひじで打つ */ fold?: number;
   /** 深く踏み込む動き。脚を伸ばさず、元の沈み込みのまま見せる */ deep?: boolean;
   /** 腰と脚と胴に使う動き。元の動きが棒立ちで腰を引いているものは、深く踏み込む動きに差し替え、腕だけを使う */
   body?: 'heavy' | 'slashA' | 'slashB' | 'palm';
@@ -35,6 +37,7 @@ export const SWINGS = {
   down: s('cutDown', 0.77, 0.52, 0.3, { tilt: 1.35, body: 'slashB' }),
   back: s('cutBack', 0.8, 0.5, 0.28, { tilt: -0.55, body: 'slashA' }),
   cross: s('heavy', 0.433, 0.4, 0.34, { rate: 1.05, tilt: 0.75, deep: true }),
+  /** 双刀の交差斬り */ xcut: s('heavy', 0.433, 0.4, 0.34, { rate: 1.05, tilt: 0.75, deep: true, twin: true }),
   flat: s('cutFlat', 0.9, 0.5, 0.26, { tilt: 0.08, body: 'slashA' }),
   sweepA: s('sweepA', 0.7, 0.46, 0.26, { tilt: 0.3, body: 'slashB' }),
   sweepB: s('sweepB', 0.9, 0.5, 0.28, { tilt: -0.3, body: 'slashA' }),
@@ -45,6 +48,13 @@ export const SWINGS = {
   slashB: s('slashB', 0.233, 0.23, 0.2, { rate: 0.9, tilt: -0.5, deep: true }),
   rise: s('slashC', 0.18, 0.18, 0.28, { rate: 0.75, tilt: -1.2, deep: true }),
   heavy: s('heavy', 0.433, 0.4, 0.34, { tilt: 1.3, deep: true }),
+  /** 双刀を、対で下から上へ */ wings: s('slashC', 0.18, 0.18, 0.28, {
+    rate: 0.75,
+    tilt: -1.2,
+    deep: true,
+    twin: true,
+  }),
+  /** 交差した双刀を、外へ開く */ open: s('cutBack', 0.8, 0.5, 0.28, { tilt: -0.55, body: 'slashA', twin: true }),
   // 突き
   stab: s('stab', 0.7, 0.46, 0.26, { thrust: true, body: 'palm' }),
   stabB: s('stabB', 0.52, 0.42, 0.24, { thrust: true, body: 'palm' }),
@@ -59,6 +69,8 @@ export const SWINGS = {
   chopL: s('chopL', 0.36, 0.32, 0.2, { left: true, tilt: 0.9 }),
   palm: s('palm', 0.52, 0.44, 0.36, { leap: true, deep: true }),
   dive: s('dive', 0.49, 0.44, 0.44, { leap: true, tilt: 1.2 }),
+  /** ひじ打ち */ elbow: s('dive', 0.49, 0.44, 0.44, { leap: true, tilt: 1.2, fold: 1.9 }),
+  /** 両掌 */ palms: s('palm', 0.52, 0.44, 0.36, { leap: true, deep: true, twin: true }),
   // 体操と演武：宙返り、側宙、旋回、飛び蹴り
   flip: s('kickFlip', 0.29, 0.27, 0.5, { ...acro, foot: true, tilt: -1.4 }),
   somer: s('flipSide', 0.45, 0.42, 0.42, { ...acro, foot: true, tilt: 1.4, leap: true }),
@@ -104,6 +116,8 @@ export const bladeOf = (ref: SwingRef): Blade => {
           thrust: (arms as Swing).thrust,
           shot: (arms as Swing).shot,
           tilt: arms.tilt,
+          twin: arms.twin,
+          fold: arms.fold,
         }
       : q,
     flip,

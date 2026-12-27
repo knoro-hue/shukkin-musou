@@ -6,6 +6,7 @@ import { BOSS_ORDER } from '../../src/config/bosses';
 import { VERSES } from '../../src/config/verses';
 import { HERO_IDS } from '../../src/config/heroes';
 import { JOKER, RIVALS } from '../../src/config/rivals';
+import { UNITS } from '../../src/config/units';
 import { SPECIALS } from '../../src/config/specials';
 import { CROWD, LINES, lineOf, NAMED, type Bus } from '../../src/config/voice';
 
@@ -71,7 +72,7 @@ const pack = (...keys: string[]) => ({
 
 describe('声', () => {
   it('主人公は全員、全ての武器の詠唱・決め台詞・必殺技・奥義と、掛け声・勝利の声がある', () => {
-    const keys = [...NAMED.values(), 'atk', 'end', 'hurt', 'win', 'grand-1', 'grand-2'];
+    const keys = [...NAMED.values(), 'atk', 'end', 'hurt', 'win'];
     for (const [arm, L] of Object.entries(VERSES)) {
       expect(L).toHaveLength(3);
       L.forEach((_, i) => keys.push(`chant-${arm}-${i + 1}`, `release-${arm}-${i + 1}`));
@@ -84,7 +85,7 @@ describe('声', () => {
   });
   it('置いてある音源は、どれも知っている人物と鍵の名前で、武器ごとの束に分かれている', () => {
     const who = new Set<string>([...HERO_IDS, ...FOES]),
-      keys = new Set([...NAMED.values(), 'grand-1', 'grand-2']);
+      keys = new Set(NAMED.values());
     for (const [arm, L] of Object.entries(VERSES))
       L.forEach((_, i) => keys.add(`chant-${arm}-${i + 1}`).add(`release-${arm}-${i + 1}`));
     for (const [id, packs] of Object.entries(FILES)) {
@@ -97,7 +98,7 @@ describe('声', () => {
     }
   });
   it('必殺技・奥義の名前は、1つずつ別の鍵になり、カットインの声として鳴る', () => {
-    expect(NAMED.size).toBe(Object.values(SPECIALS).flat().length + Object.keys(ARTES).length);
+    expect(NAMED.size).toBe(Object.keys(SPECIALS).length + Object.keys(ARTES).length + Object.keys(UNITS).length);
     expect(new Set(NAMED.values()).size).toBe(NAMED.size);
     for (const k of NAMED.values()) expect(lineOf(k).slot, k).toBe('cutin');
   });
@@ -137,7 +138,7 @@ describe('声', () => {
     await v.equip('hayase', 'fists');
     v.say('hayase', 'atk');
     ctx.currentTime = 0.1;
-    expect(v.say('hayase', SPECIALS.fists[0].name)).toBeGreaterThan(0);
+    expect(v.say('hayase', SPECIALS.fists.name)).toBeGreaterThan(0);
     expect([wet(played[0]), via(played[0])]).toEqual([false, ['VOICE']]);
     expect([wet(played[1]), via(played[1])]).toEqual([true, ['CUTIN_VOICE']]);
     expect(played[0].stop).toHaveBeenCalled();

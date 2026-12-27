@@ -1,18 +1,16 @@
 import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
-import { CAT, CATS, PAWS, type CatId } from '../config/cats';
+import { CATS, PAWS, type CatId, type PawId } from '../config/cats';
 import { clamp, dirTo, lerp, rand, turnTo } from '../core/math';
 import type { Foe } from '../battle/foe';
 import { HOME } from '../config/turns';
-import { hasPerk, pawPower, pawWait, type CatState } from '../life/cats';
+import { hasPerk, pawPower, type CatState } from '../life/cats';
 import { STRIDE, CatModel } from '../render/cat';
 
-/** 奥義での動き。ride は並んで飛ぶ、orbit は相手の周りを駆ける、sky は先に空へ上がる */
-export type CatRole = 'ride' | 'orbit' | 'sky';
-/** 大猫になって落ちてくる時間と、大きさ */
-const DROP = { sec: 1.05, big: 8.5, high: 13 };
+/** ユニット必殺での動き：box は挟んで殴る、cross は交差して裂く、shot は弾になって飛ぶ、star は星になって落ちる */
+export type CatRole = 'box' | 'cross' | 'shot' | 'star';
 
-/** 主人公についてくる猫。喧嘩になると、選んだ手で勝手に手を貸す */
+/** 主人公についてくる猫。戦いでは自分の番に、選ばれた手を使う */
 export class Cat {
   model: CatModel | null = null;
   id: CatId = 'soba';
@@ -22,9 +20,9 @@ export class Cat {
   private y = 0;
   dir = 0;
   private t = Math.random() * 9;
-  /** 次に手を貸すまでの、残りの手番 */ private wait = 1;
+  /** 戦いに加わらない（練習や確認用） */ away = false;
   private stray = 0;
-  private job: { f: Foe; t: number; x: number; z: number; done: boolean; again: boolean } | null = null;
+  private job: { f: Foe; paw: PawId; t: number; x: number; z: number; done: boolean; again: boolean } | null = null;
   private pose = 0;
   private phase = 0;
   private fast = false;
@@ -46,6 +44,23 @@ export class Cat {
   get name() {
     return CATS[this.id].name;
   }
+  /** 戦いで番が回る */
+  get joins() {
+    return !!this.model && !this.away;
+  }
+  /** カメラに渡す、体の場所と大きさ */
+  readonly body = ((c: Cat) => ({
+    get x() {
+      return c.x;
+    },
+    get y() {
+      return c.y;
+    },
+    get z() {
+      return c.z;
+    },
+    model: { height: 0.6 },
+  }))(this);
   /** 主人公のそばへ置く */
   settle(x: number, z: number, dir: number) {
     this.x = x;
@@ -54,7 +69,6 @@ export class Cat {
     this.y = this.stray = 0;
     this.job = null;
     this.stage = null;
-    this.wait = 1;
     this.sync(0);
   }
   come() {
@@ -155,24 +169,17 @@ export class Cat {
   get busy() {
     return !!this.job;
   }
-  /** 主人公の手番の終わりに呼ぶ。手を貸すなら true */
-  offer(f: Foe): boolean {
-    const p = this.w.player,
-      paw = this.s.paw,
-      own = paw === 'heal' || paw === 'cheer';
-    if (p.cheerN) p.cheerN--;
-    if (!this.model || this.w.practice || --this.wait > 0) return false;
-    if (paw === 'heal' && p.hp > p.maxHp * 0.85) return false;
-    this.job = { f, t: 0, x: this.x, z: this.z, done: false, again: hasPerk(this.s, 'twice') };
-    this.wait = pawWait(this.s);
+  /** 猫の番。選ばれた手を使う */
+  use(paw: PawId, f: Foe) {
+    const own = paw === 'heal' || paw === 'cheer';
+    this.job = { f, paw, t: 0, x: this.x, z: this.z, done: false, again: hasPerk(this.s, 'twice') };
     if (!own) this.meow();
-    return true;
   }
   private help(dt: number) {
     const j = this.job!,
       m = this.model!,
       p = this.w.player,
-      own = this.s.paw === 'heal' || this.s.paw === 'cheer';
+      own = j.paw === 'heal' || j.paw === 'cheer';
     j.t += dt;
     if (own) {
       this.dir = turnTo(this.dir, dirTo(this.x, this.z, p.x, p.z), 12 * dt);
@@ -180,7 +187,7 @@ export class Cat {
       if (j.t > 0.35 && !j.done) {
         j.done = true;
         this.meow();
-        this.act(j.f);
+        this.act(j.f, j.paw);
       }
       if (j.t > (j.again ? 0.8 : 1.1)) {
         if (j.again) this.job = { ...j, t: 0.1, done: false, again: false };
@@ -198,7 +205,7 @@ export class Cat {
         r = j.f.radius + 0.35;
       this.x = lerp(j.x, j.f.x + Math.sin(a) * r, k);
       this.z = lerp(j.z, j.f.z + Math.cos(a) * r, k);
-      this.y = 4 * 0.75 * k * (1 - k) + 0.75 * k * (this.s.paw === 'lure' ? 0 : 1);
+      this.y = 4 * 0.75 * k * (1 - k) + 0.75 * k * (j.paw === 'lure' ? 0 : 1);
       this.dir = a + Math.PI;
       m.pose('leap', this.t);
       return;
@@ -206,7 +213,7 @@ export class Cat {
     m.pose('swipe', this.t);
     if (!j.done) {
       j.done = true;
-      this.act(j.f);
+      this.act(j.f, j.paw);
     }
     this.y = Math.max(0, this.y - dt * (j.t > 0.55 ? 5 : 0.4));
     if (j.t > 0.72) {
@@ -214,11 +221,10 @@ export class Cat {
       else this.job = null;
     }
   }
-  private scratch(f: Foe, k: number, big = false) {
+  private scratch(f: Foe, k: number, big = false, paw: PawId = 'claw') {
     const w = this.w,
       el = w.player.element,
-      v = pawPower(this.id, this.s) * k,
-      dmg = Math.max(4, this.s.paw === 'claw' || this.s.paw === 'punch' ? v : CAT.grow * 60 * k);
+      dmg = Math.max(4, pawPower(this.id, this.s, paw) * k);
     if (
       f.takeHit({
         dmg,
@@ -239,16 +245,17 @@ export class Cat {
     w.fx.hitStop(big ? 0.05 : 0.015);
     w.fx.addShake(big ? 0.25 : 0.06);
   }
-  private act(f: Foe) {
+  private act(f: Foe, paw: PawId) {
     const w = this.w,
       p = w.player,
-      v = pawPower(this.id, this.s);
-    switch (this.s.paw) {
+      v = pawPower(this.id, this.s, paw);
+    switch (paw) {
       case 'claw':
         for (let i = 0; i < 3 && f.alive; i++) this.scratch(f, 1);
         break;
       case 'punch':
-        this.scratch(f, 1, true);
+        this.scratch(f, 1, true, 'punch');
+        w.events.popup('猫パンチ！', f.x, 3, f.z, 'word');
         break;
       case 'heal':
         p.heal(Math.round(v));
@@ -278,82 +285,145 @@ export class Cat {
     }
   }
 
-  // --- 奥義：主人公と一緒に動き、最後は大猫になって落ちてくる ---
+  // --- ユニット必殺：主人公と一緒に動く ---
+  /** 主人公と息を合わせて打つ。必殺技が終わったら、いつもの場所へ戻る */
   private perform(dt: number) {
-    const s = this.stage!,
-      w = this.w,
+    const { role, f: T, last, end } = this.stage!,
+      { w } = this,
       p = w.player,
+      { t } = p,
       m = this.model!,
-      t = p.t,
-      py = p.special?.y ?? 0,
-      T = s.f,
-      from = s.last - DROP.sec,
-      a = dirTo(T.x, T.z, p.x, p.z);
+      B = w.fx.blaze,
+      a = dirTo(T.x, T.z, p.x, p.z),
+      /** 主人公が動き出す時刻 */ go = 0.55,
+      beat = (n: number) => Math.floor(t * n) !== Math.floor((t - dt) * n),
+      at = (x: number, y: number, z: number) => {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+      },
+      claw = (y: number, tilt: number) => {
+        B.slash(T.x, y, T.z, a + Math.PI / 2, 1.7, 1.2, tilt, p.element, 0.2, 0.7);
+        audio.sfx('swing', 'rulers');
+      };
     if (!p.special) {
       this.leave();
       return;
     }
     let size = 1;
-    if (t < 0.5) {
-      this.x = p.x + Math.cos(p.dir) * 0.6 + Math.sin(p.dir) * 0.25;
-      this.z = p.z - Math.sin(p.dir) * 0.6 + Math.cos(p.dir) * 0.25;
-      this.y = 0;
+    this.roll = 0;
+    if (t < go) {
+      // 主人公の足元で、体を低くして合図を待つ
+      at(p.x + Math.cos(p.dir) * 0.7 + Math.sin(p.dir) * 0.3, 0, p.z - Math.sin(p.dir) * 0.7 + Math.cos(p.dir) * 0.3);
       this.dir = p.dir;
       m.pose('cheer', this.t);
-    } else if (t < from) {
-      const k = Math.min(1, (t - 0.5) * 4),
-        q = s.role === 'orbit' ? a + (t - 0.5) * 7 : a + 0.5,
-        r = s.role === 'orbit' ? T.radius + 1.9 : s.role === 'sky' ? 2.2 : Math.hypot(p.x - T.x, p.z - T.z),
-        x = s.role === 'ride' ? p.x + Math.cos(p.dir) * 0.75 : T.x + Math.sin(q) * r,
-        z = s.role === 'ride' ? p.z - Math.sin(p.dir) * 0.75 : T.z + Math.cos(q) * r,
-        y =
-          s.role === 'ride' ? py + 0.5 : s.role === 'sky' ? 2 + (t - 0.5) * 3 : 0.35 + Math.abs(Math.sin(t * 9)) * 0.8,
-        was = [this.x, this.z];
-      size = 1 + k * 0.7;
-      this.x = lerp(this.x, x, k);
-      this.z = lerp(this.z, z, k);
-      this.y = lerp(this.y, y, k);
-      this.dir = s.role === 'orbit' ? dirTo(was[0], was[1], this.x, this.z) : dirTo(this.x, this.z, T.x, T.z);
-      m.pose(s.role === 'orbit' ? 'run' : 'leap', this.t * (s.role === 'orbit' ? 3.2 : 1));
-      w.fx.blaze.aura(this.x, this.y, this.z, p.element, 0.5, 1);
-      if (s.role === 'orbit' && Math.floor(t * 8) !== Math.floor((t - dt) * 8)) {
-        w.fx.blaze.slash(T.x, rand(0.7, 1.7), T.z, q, 2, 1.4, rand(-1, 1), p.element, 0.26, 0.7);
-        audio.sfx('swing', 'rulers');
-      }
-    } else if (t < s.last) {
-      const k = (t - from) / DROP.sec;
-      if (t - dt < from) {
-        audio.sfx('meow');
-        w.fx.blaze.circle(T.x, 0.02, T.z, 4.4, p.element, DROP.sec, 2);
-      }
-      size = lerp(1.7, DROP.big, Math.min(1, k * 2.4));
-      this.x = T.x;
-      this.z = T.z;
-      this.y = k < 0.45 ? DROP.high : DROP.high * (1 - ((k - 0.45) / 0.55) ** 2);
-      this.dir = (w.cam.shot?.yaw ?? w.cam.yaw) + 0.2;
-      m.pose('leap', this.t);
-      w.fx.blaze.aura(T.x + rand(-1.6, 1.6), this.y, T.z + rand(-1.6, 1.6), p.element, 1.2, 2);
-    } else {
-      const k = clamp((t - s.last - 0.5) / Math.max(0.2, s.end - s.last - 0.6), 0, 1);
-      if (t - dt < s.last) {
+    } else if (t >= last) {
+      // 決めの後は、相手の脇へ着地して、しっぽを立てる
+      const k = clamp((t - last) / Math.max(0.2, (end - last) * 0.7), 0, 1),
+        q = a + 1.1,
+        r = lerp(T.radius, T.radius + 1.7, 1 - (1 - k) ** 2);
+      if (t - dt < last) {
         this.meow();
-        w.fx.blaze.crack(T.x, T.z, 4, p.element, 1.2);
-        w.fx.addShake(0.6);
+        if (role === 'star') B.crack(T.x, T.z, 2.6, p.element, 1.2);
+        w.fx.addShake(0.4);
       }
-      this.y = 0;
-      size = lerp(DROP.big, 1, k * k);
-      this.dir = (w.cam.shot?.yaw ?? w.cam.yaw) + 0.2;
-      m.pose('sit', this.t);
+      at(T.x + Math.sin(q) * r, 4 * 1.2 * k * (1 - k), T.z + Math.cos(q) * r);
+      this.dir = dirTo(this.x, this.z, T.x, T.z);
+      m.pose(k < 1 ? 'leap' : 'cheer', this.t);
+      size = role === 'star' ? lerp(3.4, 1, k) : lerp(1.35, 1, k);
+    } else if (role === 'box') {
+      // 相手をはさんで主人公の反対側から、交互に殴る。最後は頭上へ跳ぶ
+      const up = clamp((t - (last - 0.42)) / 0.42, 0, 1),
+        k = clamp((t - go) / 0.22, 0, 1),
+        r = T.radius + 0.5;
+      size = 1.35;
+      at(
+        lerp(this.x, T.x - Math.sin(a) * r * (1 - up), k),
+        lerp(
+          0.55 + Math.abs(Math.sin(t * 15.7)) * 0.45,
+          up < 0.6 ? 2.9 : lerp(2.9, 1.1, (up - 0.6) / 0.4),
+          up ? Math.min(1, up * 3) : 0,
+        ),
+        lerp(this.z, T.z - Math.cos(a) * r * (1 - up), k),
+      );
+      this.dir = up ? p.dir : a;
+      m.pose(up ? 'leap' : 'swipe', this.t);
+      if (!up && k >= 1 && beat(5)) claw(rand(0.8, 1.5), rand(-0.9, 0.9));
+    } else if (role === 'cross') {
+      // 主人公とすれ違うように、左右から何度も駆け抜ける
+      const n = (t - go) / 0.24,
+        i = Math.floor(n),
+        k = n - i,
+        q = a + Math.PI / 2 + i * 0.7,
+        L = lerp(-2.5, 2.5, k) * (i % 2 ? -1 : 1);
+      size = 1.35;
+      at(T.x + Math.sin(q) * L, 0.35 + 4 * 0.75 * k * (1 - k), T.z + Math.cos(q) * L);
+      this.dir = q + (i % 2 ? Math.PI : 0);
+      m.pose('leap', this.t);
+      if (beat(18)) B.aura(this.x, this.y, this.z, p.element, 0.15, 1);
+      if (k >= 0.5 && n - dt / 0.24 - i < 0.5) claw(rand(0.7, 1.5), i % 2 ? 0.8 : -0.8);
+    } else if (role === 'shot') {
+      const fire = last - 0.95,
+        hit = fire + 0.2,
+        hx = p.x + Math.sin(p.dir) * 0.85,
+        hz = p.z + Math.cos(p.dir) * 0.85;
+      size = 1.2;
+      this.dir = p.dir;
+      if (t < hit) {
+        // 丸まって手元に浮き、合図で一直線に飛ぶ
+        const k = clamp((t - fire) / (hit - fire), 0, 1);
+        at(lerp(hx, T.x, k), lerp(Math.min(1.05, (t - go) * 3), 1.2, k), lerp(hz, T.z, k));
+        this.roll = k ? t * 34 : Math.max(0, t - fire + 0.6) * 9;
+        m.pose('sleep', this.t);
+        if (t - dt < fire && t >= fire) {
+          B.flare(hx, 1.05, hz, 1.6, p.element, 0.18);
+          B.streak(T.x, 1.2, T.z, 5, 0.05, p.element, 0.22);
+          w.fx.punch(0.6);
+          w.fx.addShake(0.3);
+          audio.sfx('swingHeavy');
+          audio.sfx('meow');
+        }
+      } else {
+        // 当たった勢いで跳ね返り、相手の周りで弾む
+        const n = (t - hit) / 0.19,
+          i = Math.floor(n),
+          k = n - i,
+          q = a + i * 2.3,
+          L = Math.sin(k * Math.PI) * 1.5;
+        at(T.x + Math.sin(q) * L, 1.2 + Math.sin(k * Math.PI) * (0.5 + i * 0.35), T.z + Math.cos(q) * L);
+        this.roll = t * 30;
+        m.pose('sleep', this.t);
+      }
+    } else {
+      // 空へ昇って大きくなり、星になって落ちる
+      const fall = clamp((t - (last - 0.34)) / 0.34, 0, 1),
+        k = clamp((t - go) / 0.9, 0, 1),
+        e = 1 - (1 - k) ** 2;
+      size = lerp(1, 3.4, e);
+      at(
+        lerp(p.x + Math.sin(p.dir) * 0.5, T.x, e),
+        fall ? lerp(3.5, 0.9, fall * fall) : e * 3.5 + Math.sin(t * 5) * 0.08,
+        lerp(p.z + Math.cos(p.dir) * 0.5, T.z, e),
+      );
+      this.dir = (w.cam.shot?.yaw ?? 0) + (fall ? 0 : t * 1.3);
+      this.roll = fall * 0.7;
+      m.pose(fall ? 'leap' : 'sit', this.t);
+      B.aura(this.x + rand(-0.6, 0.6), this.y, this.z + rand(-0.6, 0.6), p.element, 0.7, 1);
+      if (fall && t - dt < last - 0.34) {
+        audio.sfx('meow');
+        B.circle(T.x, 0.02, T.z, 3, p.element, 0.4, 2);
+      }
     }
     m.group.scale.setScalar(size);
   }
+  /** 前へ転がる角度 */ private roll = 0;
 
   sync(dt: number) {
     const m = this.model;
     if (!m) return;
     if (!this.stage) m.group.scale.setScalar(1);
     m.group.position.set(this.x, this.y + (this.stage ? 0 : this.w.stage.lift(this.x, this.z)), this.z);
-    m.group.rotation.y = this.dir;
+    m.group.rotation.set(this.stage ? this.roll : 0, this.dir, 0, 'YXZ');
     m.update(dt, this.job || this.stage ? 26 : 13);
   }
 }

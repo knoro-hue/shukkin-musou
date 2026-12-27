@@ -1,9 +1,10 @@
+import { Timeline, WINDOWS } from '../battle/timeline';
 import type { HeroId, OutfitId } from '../config/heroes';
 import { STYLES, type MoveDef, type Style, type StyleId } from '../config/moves';
 import { TEXT } from '../config/dialogue';
 import { DASH, FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
 import { BARE, BOOST, GAP, GUARD } from '../config/turns';
-import { bladeOf, phaseOf, PHASES, timeOf, type Blade, type Phase5, type SwingRef } from '../config/swings';
+import { bladeOf, PHASES, timeOf, type Blade, type Phase5, type SwingRef } from '../config/swings';
 import { postureOf } from '../config/posture';
 import { BULKY, STANCES, VICTORY, type VictoryStep } from '../config/stance';
 import { WEAPONS, type GearId, type WeaponId } from '../config/weapons';
@@ -12,8 +13,9 @@ import type { World } from '../combat/world';
 import { angDiff, damp, dirTo, lerp, rand, turnTo } from '../core/math';
 import type { Foe, Hit } from '../battle/foe';
 import { ARTES } from '../config/artes';
+import { UNITS } from '../config/units';
 import { GIFT, type GiftId, type NodeId } from '../config/arms';
-import { lastHit, SPECIALS } from '../config/specials';
+import { lastHit, SPECIALS, type SpecialDef } from '../config/specials';
 import { PLAIN, type Arm } from '../life/arms';
 import { PLAIN_LIGHT, type Element } from '../config/look';
 import { NO_TRAITS, SOCKET, type Traits } from '../config/orbs';
@@ -34,6 +36,8 @@ export interface Blow extends Hit {
 /** 刃先までの長さ */
 /** 猫の応援による威力 */
 const CHEER = 1.2;
+/** 必殺技の選び方 */
+export type Finisher = 'solo' | 'unit' | 'arte';
 /** free は街や会社を歩ける、fight は戦い（動きは battle/ が付ける） */
 type State = 'free' | 'fight' | 'special' | 'down';
 
@@ -79,8 +83,11 @@ export class Player {
   private vx = 0;
   private vz = 0;
   /** いま振っている技。軌跡と握りに使う */ blade: Blade | null = null;
-  /** 振っている技の段階 */ phase: Phase5 | null = null;
-  private phaseT = 0;
+  /** 技の進み具合。段階も光の出番も、ここだけが決める */ readonly line = new Timeline();
+  get phase(): Phase5 | null {
+    return this.line.phase;
+  }
+  /** 体ごと回る技の、向きに足す角度 */ twirl = 0;
   /** 手首の返し具合（0〜1） */ private snap = 0;
   private grip = 0;
   /** ダッシュ：深く倒している時間、進み具合（0〜1） */
@@ -181,8 +188,9 @@ export class Player {
   /** 振りと勝利の姿勢で変えたものを、元に戻す */
   private rest() {
     const m = this.model;
-    this.blade = this.phase = null;
-    this.snap = 0;
+    this.blade = null;
+    this.line.end();
+    this.snap = this.twirl = 0;
     m.smile = null;
     m.load = 0;
     for (const c of m.carry) c.k = 0;
@@ -197,30 +205,34 @@ export class Player {
   /** 1撃の姿勢を取る。t は当たる瞬間を 0 とした秒、at は素材の秒 */
   strike(ref: SwingRef, b: Blade, t: number, at: number, q: { whip: number; tail: number; lead: number }, rate = 26) {
     this.blade = b;
-    this.phase = phaseOf(t, q.whip, q.tail);
-    this.phaseT = t;
+    const was = this.phase,
+      phase = this.line.step(t, q.whip, q.tail);
+    // 振り抜きに入った瞬間から、新しい軌跡を引き始める
+    if (phase !== was && (phase === 'STRIKE' || was === null || was === 'RECOVERY'))
+      for (const r of this.trails) r.start();
     // 体重：溜めで後ろ足、当たる瞬間に前足、構え直しで真ん中へ
     const wind = 1 + (t + q.whip) / Math.max(0.05, q.lead - q.whip);
     this.model.load =
-      this.phase === 'ANTICIPATION'
+      phase === 'ANTICIPATION'
         ? -Math.sin(Math.min(1, Math.max(0, wind)) * Math.PI * 0.5)
-        : this.phase === 'STRIKE'
+        : phase === 'STRIKE'
           ? -1 + 2 * (1 + t / q.whip) ** 1.6
-          : this.phase === 'RECOVERY'
+          : phase === 'RECOVERY'
             ? Math.max(0, 1 - (t / q.tail - PHASES.follow) / (1 - PHASES.follow))
             : 1;
     this.snap =
-      this.phase === 'ANTICIPATION'
+      phase === 'ANTICIPATION'
         ? 0
-        : this.phase === 'STRIKE'
+        : phase === 'STRIKE'
           ? (1 + t / q.whip) ** 1.7
           : Math.max(0, 1 - Math.max(0, t / q.tail - 0.25) / 0.6);
     this.model.pose(`swing:${ref}`, at, rate);
   }
   /** 振り終わった */
   sheer() {
-    this.snap = 0;
-    this.blade = this.phase = null;
+    this.snap = this.twirl = 0;
+    this.blade = null;
+    this.line.end();
     this.model.load = 0;
   }
   private winT = 0;
@@ -229,7 +241,8 @@ export class Player {
     const m = this.model,
       held = this.weapon?.held,
       S = STANCES[this.styleId];
-    this.blade = this.phase = null;
+    this.blade = null;
+    this.line.end();
     m.load = 0;
     for (const c of m.carry) c.k = 0;
     if (step === 'WAIT') {
@@ -330,17 +343,18 @@ export class Player {
 
   // --- 必殺技 ---
   /** 進行中の必殺技 */ special: Special | null = null;
-  private lastSpecial: Partial<Record<StyleId, number>> = {};
-  startSpecial(f: Foe): boolean {
+  startSpecial(f: Foe, want: Finisher = this.arteReady ? 'arte' : 'solo'): boolean {
     if (this.gauge < PLAYER.gaugeMax) return false;
     const { w } = this,
-      arte = this.arteReady;
+      arte = want === 'arte';
+    if (arte && !this.arteReady) return false;
     this.gauge -= PLAYER.gaugeMax * (arte ? 2 : 1);
     this.dir = dirTo(this.x, this.z, f.x, f.z);
     this.state = 'special';
     this.t = 0;
-    this.special = new Special(this, w, arte ? ARTES[this.own] : SPECIALS[this.styleId][this.pick()], f);
-    if (arte) w.cat.join(this.special.d.cat ?? 'ride', f, lastHit(this.special.d), this.special.d.time);
+    this.special = new Special(this, w, this.finisher(want), f);
+    const { cat, time } = this.special.d;
+    if (cat) w.cat.join(cat, f, lastHit(this.special.d), time);
     w.events.arte(this.special.d.name, this.special.d.line, this.special.el);
     audio.sfx('special');
     audio.say(this.hero, this.special.d.name);
@@ -355,11 +369,9 @@ export class Player {
     this.y = 0;
     this.state = 'fight';
   }
-  /** 次に出る必殺技。武器ごとに2つを交互に使う */
-  private pick() {
-    const id = this.styleId;
-    return (this.lastSpecial[id] =
-      this.lastSpecial[id] === undefined ? Math.floor(Math.random() * 2) : 1 - this.lastSpecial[id]!);
+  /** 必殺技の台本。solo は1人で、unit は猫と、arte は奥義 */
+  finisher(want: Finisher): SpecialDef {
+    return want === 'solo' ? SPECIALS[this.styleId] : (want === 'arte' ? ARTES : UNITS)[this.own];
   }
 
   // --- 武器 ---
@@ -402,18 +414,16 @@ export class Player {
     this.weapon?.held.pose(this.grip, dt, this.phase === 'STRIKE' || this.phase === 'IMPACT');
     this.model.shaft = this.weapon?.held.shaft ?? null;
   }
+  /** 軌跡を、刃先だけの細い帯にする */ ribbon = false;
   /** 武器の軌跡。振り抜きから、当たった直後までだけ出す */
   private streak(dt: number) {
     const s = this.blade?.s,
-      hot =
-        this.phase === 'STRIKE' ||
-        this.phase === 'IMPACT' ||
-        (!!this.phase && this.phaseT > 0 && this.phaseT < PHASES.trail),
+      hot = !!this.phase && WINDOWS.trail.includes(this.phase),
       on = !!s && !s.shot && hot,
       id = this.weapon?.id ?? 'fists',
       hand = id === 'fists' || !!s?.foot,
       L = hand ? 0.12 : (this.weapon?.held.tip ?? 0.8),
-      low = hand ? -0.18 : L * 0.45,
+      low = hand ? -0.18 : L * (this.ribbon ? 0.84 : 0.45),
       c = this.hue.b,
       B = this.model.bone,
       P = this.weapon?.held.parts;
@@ -432,7 +442,7 @@ export class Player {
       y = 1.1 + this.y,
       sx = Math.sin(this.dir),
       sz = Math.cos(this.dir);
-    if (b.s.shot) return;
+    if (b.s.shot || !this.line.open('slash')) return;
     if (b.s.thrust || (this.styleId === 'fists' && !b.s.foot && !b.s.tilt)) {
       for (let k = 0; k < 6; k++) {
         const q = 0.6 + (k / 6) * r * 0.8;
@@ -447,11 +457,10 @@ export class Player {
           3,
         );
       }
-      if (big) B.dome(this.x + sx * r * 0.8, 1.2, this.z + sz * r * 0.8, 0.9, el, 0.22);
       return;
     }
     // 刃が実際に通った跡を、その場に残して広げる
-    for (const q of this.trails) q.echo((big ? 0.75 : 0.4) + n * 0.12, big ? 0.36 : 0.24);
+    for (const q of this.trails) q.echo(this.ribbon ? 0.12 : (big ? 0.75 : 0.4) + n * 0.12, big ? 0.36 : 0.24);
     B.sparks(this.x + sx * r * 0.8, y, this.z + sz * r * 0.8, big ? 10 : 5, el, big ? 9 : 6);
   }
 
@@ -492,8 +501,8 @@ export class Player {
     }
   }
   /** 途中の斬撃。相手をのけぞらせるだけで、体力は減らさず数字も出さない */
-  graze(f: Foe, from: { x: number; z: number }, knock = 0.8, stop = 0.02) {
-    const r = f.takeHit({ dmg: 0, sx: from.x, sz: from.z, knock, crush: 0 });
+  graze(f: Foe, from: { x: number; z: number }, knock = 0.8, stop = 0.02, behind = false) {
+    const r = f.takeHit({ dmg: 0, sx: from.x, sz: from.z, knock, crush: 0, behind });
     if (r === 'none') return;
     const [x, z] = touch(from.x, from.z, f);
     if (r === 'guard') {
@@ -526,7 +535,8 @@ export class Player {
     }
     const [ix, iz] = touch(o.sx, o.sz, p),
       tall = f.isBoss ? 2.8 : 2.1,
-      n = String(Math.max(1, Math.round(before - Math.max(0, f.hp)) || Math.round(total)));
+      // 残りの体力より大きくても、与えた威力をそのまま見せる
+      n = String(Math.max(1, Math.round(f.taken)));
     if (r === 'guard') {
       w.fx.spark(ix, 1.3, iz, 8, 0xffffff);
       audio.sfx('guard');
@@ -677,7 +687,7 @@ export class Player {
   sync(dt: number) {
     const foe = this.special?.foe ?? this.w.fight?.target ?? null,
       y = this.y + (this.special?.y ?? 0);
-    this.model.place(this.x, y, this.z, this.dir + this.model.veer, y, foe, dt);
+    this.model.place(this.x, y, this.z, this.dir + this.model.veer + this.twirl, y, foe, dt);
     this.hold(dt);
     if (dt > 0) this.model.update(dt);
     this.streak(dt);

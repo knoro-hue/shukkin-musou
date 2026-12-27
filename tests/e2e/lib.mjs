@@ -72,6 +72,8 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
       g.battle.step = 'shut';
       g.modeT = 9;
       g.updateEncounter();
+      Object.assign(g.ready, { built: true, drawn: 99 });
+      g.updateEncounter();
       if (g.mode === 'intro') g.endIntro();
       else g.engage();
       g.ui.slash(null);
@@ -89,6 +91,8 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
     let now = 1e7;
     const steer = () => {
       const F = window.__game.world.fight;
+      // 猫の番は見守って進める。猫を調べるときは AUTO.cat に命令を返す関数を入れる
+      if (F?.phase === 'cat' && AUTO?.cat !== false) F.choose(AUTO?.cat?.(F) ?? { kind: 'watch' });
       if (!F || F.steered) return;
       F.steered = true;
       const react = F.react.bind(F);

@@ -159,7 +159,7 @@ export class World {
   /** 吹き飛んだ敵が場の端に当たった */
   crash(x: number, z: number, dmg: number) {
     const el = this.player.hue;
-    this.fx.blaze.dome(x, 1.1, z, 1.9, el, 0.35);
+    for (const a of [0.4, -0.7]) this.fx.blaze.streak(x, 1.1, z, 3.4, a, el, 0.35, 0.03);
     this.fx.blaze.crack(x, z, 1.8, el, 1.6);
     this.fx.debris(x, z, 1.6, 16, 0x9aa8c8);
     this.fx.shock(x, 1.1, z);
@@ -173,11 +173,20 @@ export class World {
     vibrate(40);
   }
 
+  /**
+   * 1歩の順番は、必ずこのとおり。入れ替えると、光が体より先に出たり、敵の反応が1コマ遅れたりする
+   *   1 台本：時計を進め、主人公と敵の位置と姿勢を決める
+   *   2 主人公の骨・武器・軌跡
+   *   3 段階に入った合図：当たり、斬撃、弾、カットイン（2 の刃先や手のひらから出る）
+   *   4 敵：当たりを受けた反応を、同じ歩のうちに始める
+   *   5 猫、光、落とし物
+   */
   update(dt: number) {
     this.time += dt;
     audio.arm = this.player.styleId;
     this.fight?.update(dt);
     this.player.update(dt);
+    this.fight?.emit();
     // 必殺技の間、相手はゆっくり動く
     const slow = this.player.special?.pending ? dt * 0.3 : dt;
     for (const f of this.foes) f.update(slow);

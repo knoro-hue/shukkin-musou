@@ -155,7 +155,7 @@ export abstract class Hud {
 
   /** 確認用の表示で、次の武器へ */ onSwap = () => {};
   /** 確認用の表示。false で消す */
-  probe(v: false | { weapon: string; clip: string; fix: boolean; clamp: boolean }) {
+  probe(v: false | { weapon: string; clip: string; fix: boolean; clamp: boolean; line: string }) {
     if (!v && !this.el.probe) return;
     if (!this.el.probe) {
       this.el.probe = document.createElement('div');
@@ -171,11 +171,12 @@ export abstract class Hud {
     }
     this.el.probe.classList.toggle('hide', !v);
     if (!v) return;
-    this.set('probe', Object.values(v).join(), () => {
+    this.set('probe', [v.weapon, v.clip, v.fix, v.clamp].join(), () => {
       const sw = (k: string, t: string, on: boolean) =>
         `<button data-p="${k}" class="${on ? 'on' : ''}">${t} ${on ? 'ON' : 'OFF'}</button>`;
-      this.el.probe.innerHTML = `<p>武器 ${v.weapon}</p><p>動き ${v.clip}</p><div><button data-p="swap">次の武器</button>${sw('fix', '補正', v.fix)}${sw('clamp', '姿勢の上限', v.clamp)}</div>`;
+      this.el.probe.innerHTML = `<p>武器 ${v.weapon}</p><p>動き ${v.clip}</p><p class="line"></p><div><button data-p="swap">次の武器</button>${sw('fix', '補正', v.fix)}${sw('clamp', '姿勢の上限', v.clamp)}</div>`;
     });
+    this.set('probeLine', v.line + v.clip, () => (this.el.probe.querySelector('.line')!.textContent = v.line));
   }
 
   // --- 戦闘中の表示 ---

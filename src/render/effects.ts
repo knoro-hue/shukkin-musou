@@ -62,6 +62,22 @@ export class Effects {
   /** 術や大技を放った瞬間：画角が外へ広がる勢いと、明暗を強める量（0〜1） */ out = 0;
   drama = 0;
   /** 解放の瞬間からの残り秒数。明暗の反転と集中線に使う */ peak = 0;
+  /** 明暗の反転と、集中線を出し続ける残り秒数 */ private neg = 0;
+  private rush = 0;
+  invert(sec: number) {
+    this.neg = Math.max(this.neg, sec);
+  }
+  focus(sec: number) {
+    this.rush = Math.max(this.rush, sec);
+  }
+  /** 明暗が反転しているか */
+  get inverted() {
+    return this.neg > 0 || this.peak > CELFX.peak.lines;
+  }
+  /** 集中線の濃さ（0〜1） */
+  get lines() {
+    return Math.min(1, Math.max(this.peak / CELFX.peak.lines, this.rush * 6));
+  }
   /** その光の出どころ */ readonly source = { x: 0, y: 1.3, z: 0 };
   private rings: { m: THREE.Mesh; t: number; max: number; r: number }[] = [];
   /** 空気のゆがみが広がる輪。t は進み具合（0〜1） */ readonly wave = { x: 0, y: 0, z: 0, t: 1 };
@@ -324,9 +340,9 @@ export class Effects {
     this.stars.count = this.nStar;
     this.stars.instanceMatrix.needsUpdate = true;
   }
-  /** ヒットストップ中も動かす分 */
-  updateReal(dt: number) {
-    this.blaze.updateReal(dt);
+  /** ヒットストップ中も動かす分。game は体と同じ時計の経過 */
+  updateReal(dt: number, game = dt) {
+    this.blaze.updateReal(dt, game);
     this.realm.update(dt);
     this.wave.t = Math.min(1, this.wave.t + dt * 2.6);
     this.flash = Math.max(0, this.flash - dt * 3.2);
@@ -335,6 +351,8 @@ export class Effects {
     this.out *= Math.exp(-5 * dt);
     this.drama *= Math.exp(-6 * dt);
     this.peak = Math.max(0, this.peak - dt);
+    this.neg = Math.max(0, this.neg - dt);
+    this.rush = Math.max(0, this.rush - dt);
     for (const r of this.rings)
       if (r.t > 0) {
         r.t -= dt;
@@ -346,7 +364,18 @@ export class Effects {
   }
   clear() {
     for (const p of this.parts) if (p.life > 0) p.life = 0.0001;
-    this.stop = this.slowT = this.shake = this.impact = this.flash = this.kick = this.out = this.drama = this.peak = 0;
+    this.stop =
+      this.slowT =
+      this.shake =
+      this.impact =
+      this.flash =
+      this.kick =
+      this.out =
+      this.drama =
+      this.peak =
+      this.neg =
+      this.rush =
+        0;
     this.blaze.clear();
     this.realm.close();
   }

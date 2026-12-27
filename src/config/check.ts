@@ -10,10 +10,11 @@ export const CHECKS = {
   loop: '1撃をくり返す',
 } as const;
 export type Check = keyof typeof CHECKS;
-export const CHECK: { now: Check; clamp: boolean; panel: boolean } = {
+export const CHECK: { now: Check; clamp: boolean; panel: boolean; log: boolean } = {
   now: 'off',
   /** 上体の折れの上限（render/posture.ts） */ clamp: true,
   /** 画面の隅に、武器・動き・補正の状態を出す */ panel: false,
+  /** 戦いの状態が変わるたびに、1行の記録を出す（アドレスに ?debug=1&log=1） */ log: false,
 };
 /** つなぎの補間を切る（1撃のくり返しでも切る） */
 export const unblended = () => CHECK.now === 'cut' || CHECK.now === 'loop';

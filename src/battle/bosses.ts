@@ -83,7 +83,7 @@ export class Boss extends Foe {
     if (this.defeated) return;
     this.defeated = true;
     this.hp = 0;
-    this.setState('leave');
+    this.enter('leave');
     this.w.stats.kills++;
     audio.sfx('heavy');
     this.w.events.foeDown(this);

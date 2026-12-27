@@ -97,11 +97,3 @@ export const riteOf = (pose: string, t: number): RiteId | null =>
             ? 'pray'
             : 'both'
           : null;
-/** 大魔法の詠唱の進み方（秒） */
-export const CHANT = {
-  /** 両手を合わせて集中する長さ */ sec: 1.55,
-  /** 顔のカットインを見せる長さ。この後に手を出す */ cutin: 0.7,
-  /** 詠唱が始まってから本をしまうまで */ stow: 0.12,
-};
-/** 大魔法の詠唱の言葉。声の鍵は、並び順に grand-1〜2 */
-export const WORDS = ['天よ、地よ、我が声に応えよ', '星の理、いま、ほどけよ'];

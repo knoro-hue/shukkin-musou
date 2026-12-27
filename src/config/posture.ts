@@ -28,7 +28,9 @@ export const POSTURES: Record<Category, Posture> = {
     size: [1, 1],
     reach: 0,
     clear: 0,
-    swings: [...(['lead', 'straight', 'punch', 'body', 'upper', 'lunge', 'chopL', 'palm', 'dive'] as const)],
+    swings: [
+      ...(['lead', 'straight', 'punch', 'body', 'upper', 'lunge', 'chopL', 'palm', 'palms', 'dive', 'elbow'] as const),
+    ],
   },
   blade: {
     trunk: 0.56,
@@ -37,9 +39,9 @@ export const POSTURES: Record<Category, Posture> = {
     size: [0.9, 1.12],
     reach: 0.6,
     clear: 0.2,
-    swings: [...ONE, ...TWO, ...THRUST],
+    swings: [...ONE, ...TWO, ...THRUST, 'rise', 'xcut', 'wings', 'open'],
   },
-  great: { trunk: 0.52, bend: 0.42, head: 0.24, size: [0.9, 1.08], reach: 0.78, clear: 0.26, swings: TWO },
+  great: { trunk: 0.52, bend: 0.42, head: 0.24, size: [0.9, 1.08], reach: 0.78, clear: 0.26, swings: [...TWO, 'stab'] },
   gun: { trunk: 0.36, bend: 0.32, head: 0.2, size: [0.9, 1.1], reach: 0.4, clear: 0.18, swings: ['fire'] },
   magic: {
     trunk: 0.42,

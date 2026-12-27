@@ -209,6 +209,29 @@ export class CharModel {
   /** 残像に使う粗い形 */ get shape() {
     return this.far ?? this.near;
   }
+  /** 本体の不透明度 */
+  get opacity() {
+    return this.toon.opacity;
+  }
+  /** 打たれた光・薄さ・大きさ・傾きを、元へ戻す */
+  neutral() {
+    this.group.scale.setScalar(this.scale);
+    this.group.rotation.x = this.group.rotation.z = 0;
+    this.toon.opacity = 1;
+    this.flashT = 0;
+    this.brace.low = this.brace.tuck = this.braced.low = this.braced.tuck = this.load = 0;
+  }
+  /** 消えかけ・影絵・縮んだ姿などを残さず、はっきり見える元の姿へ戻す。画面外の判定も外す */
+  present() {
+    this.group.visible = true;
+    this.neutral();
+    this.silhouette(false);
+    this.detail(true);
+    for (const o of this.group.children) {
+      o.visible = true;
+      o.frustumCulled = false;
+    }
+  }
   /** 遠くの人物は粗い形で描く */
   detail(near: boolean) {
     if (!this.far) return;
@@ -289,6 +312,14 @@ export class CharModel {
     this.edge.visible = true;
   }
 
+  /** 腰を中心に、前へ a だけ回った姿勢で置く */
+  tumble(x: number, y: number, z: number, dir: number, a: number) {
+    const g = this.group,
+      hip = this.rest[0].y * this.scale,
+      s = -Math.sin(a) * hip;
+    g.rotation.set(a, dir, 0, 'YXZ');
+    g.position.set(x + Math.sin(dir) * s, y + hip * (1 - Math.cos(a)), z + Math.cos(dir) * s);
+  }
   private dive = 0;
   /** 場所と向きを決める。air は床からの高さ、to は狙う相手。宙にいる間は、体ごと相手のほうへ傾ける */
   place(x: number, y: number, z: number, dir: number, air = 0, to: Aim | null = null, dt = 0) {
@@ -398,7 +429,7 @@ export class CharModel {
       // 足の回転は人の限界まで。それより速い踏み込みは、滑るように進む
       if (!jumped) this.phase += back * Math.min(d / (go * this.leg * this.scale), CADENCE_MAX * dt);
       ground = this.speed > 2 ? 'air' : 'planted';
-    } else ground = motion(this.poseName, this.poseT, TO, this.brace);
+    } else ground = motion(this.poseName, this.poseT, TO, this.eased(dt));
     this.twist += (Math.max(-1.1, Math.min(1.1, turn)) * 0.85 - this.twist) * (1 - Math.exp(-9 * dt));
     if (snap) this.gapT = 9;
     else if (fresh) this.inherit(move, step, dt);
@@ -448,6 +479,26 @@ export class CharModel {
     this.upright(dt, snap);
     if (!uncorrected()) this.arms(dt, snap);
   }
+  /** 台本が指定した溜め（brace）を追いかけた、いまの値。急に外しても、足腰は1コマで跳ねない */
+  private braced: Brace = { low: 0, tuck: 0 };
+  private eased(dt: number) {
+    const k = unblended() || this.rate > 90 ? 1 : 1 - Math.exp(-15 * dt);
+    this.braced.low += (this.brace.low - this.braced.low) * k;
+    this.braced.tuck += (this.brace.tuck - this.braced.tuck) * k;
+    return this.braced;
+  }
+  /** 前の動きから移る進み具合。1 で移り終えている */
+  get blend() {
+    const x = this.gapT * this.ease;
+    return x >= 9 ? 1 : 1 - (1 + x) * Math.exp(-x);
+  }
+  /**
+   * 腰・足・上体などの補正が、このコマで目標へ近づく割合。
+   * 動きを移っている間は、どの補正もつなぎより速くは動かさない。つなぎと補正が別々に跳ねるのを防ぐ
+   */
+  private follow(rate: number, dt: number) {
+    return 1 - Math.exp(-(this.blend < 1 ? Math.min(rate, this.ease) : rate) * dt);
+  }
   /** 術で、体ごと横を向いている角度。置く側が向きに足す */ veer = 0;
   private coil = 0;
   private glance = 0;
@@ -455,7 +506,7 @@ export class CharModel {
   private sideways(dt: number, snap: boolean) {
     const id = riteOf(this.poseName, this.poseT),
       r = id && RITES[id],
-      ease = (v: number, to: number, rate: number) => (snap ? to : v + (to - v) * (1 - Math.exp(-rate * dt)));
+      ease = (v: number, to: number, rate: number) => (snap ? to : v + (to - v) * this.follow(rate, dt));
     this.veer = ease(this.veer, r?.veer ?? 0, 9);
     this.coil = ease(this.coil, r?.coil ?? 0, 15);
     this.glance = ease(this.glance, r?.look ?? 0, 13);
@@ -472,7 +523,7 @@ export class CharModel {
     const n = this.poseName,
       hit = n.startsWith('swing:'),
       want = this.posture && CHECK.clamp && (hit ? rooted(n) : guardPose(n) || n === 'parry' || n === 'charge') ? 1 : 0;
-    this.straight = snap ? want : this.straight + (want - this.straight) * (1 - Math.exp(-20 * dt));
+    this.straight = snap ? want : this.straight + (want - this.straight) * this.follow(20, dt);
     if (this.posture && this.straight > 0.01)
       clampPosture(
         this.lean,
@@ -564,7 +615,7 @@ export class CharModel {
     // 入れるときは、床についた瞬間から全部効かせる。少しずつ入れると、その間だけ足が床を流れる
     this.firm = snap || use ? use : this.firm * Math.exp(-24 * dt);
     const to = Math.max(-0.12, raise > 8 ? 0 : k < 1 ? raise : Math.min(0, raise));
-    this.tall = snap ? to : this.tall + (to - this.tall) * (1 - Math.exp(-(to < this.tall ? 22 : 12) * dt));
+    this.tall = snap ? to : this.tall + (to - this.tall) * this.follow(to < this.tall ? 22 : 12, dt);
     this.at.y += this.tall;
     LEGS.forEach((l, i) => {
       hip[i].y += this.tall;
@@ -581,7 +632,7 @@ export class CharModel {
     const s = this.stance,
       // 攻撃中は、構えの整え方を弱めて元の動きを優先する
       want = !on || !s ? 0 : guardPose(this.poseName) ? 1 : 0.35,
-      ease = (v: number, to: number, r: number) => (snap ? to : v + (to - v) * (1 - Math.exp(-r * dt)));
+      ease = (v: number, to: number, r: number) => (snap ? to : v + (to - v) * this.follow(r, dt));
     this.neat = ease(this.neat, want, 9);
     this.lean2 = ease(this.lean2, on ? this.load : 0, 26);
     const w = this.neat;
@@ -877,13 +928,18 @@ export class CharModel {
       keep = QC.copy(dn).multiply(sole),
       A = VA.copy(this.rest[n]).applyQuaternion(up),
       C = VB.copy(this.rest[f]).applyQuaternion(dn),
-      axis = VC.crossVectors(A, C);
-    if (axis.lengthSq() < 1e-8) axis.set(1, 0, 0).applyQuaternion(up);
+      axis = VC.crossVectors(A, C),
+      // 脚が伸び切る所では、曲げる軸の向きが決まらない。ひざの曲がる向きへ寄せて、逆に折れないようにする
+      knee = VD.set(1, 0, 0).applyQuaternion(up),
+      sine = axis.length() / (A.length() * C.length());
+    axis.addScaledVector(knee, a * b * 0.12);
+    if (axis.dot(knee) < 0) axis.addScaledVector(knee, -2 * axis.dot(knee));
     axis.normalize();
+    const now = A.angleTo(C) * (sine > 1e-6 && V.crossVectors(A, C).dot(axis) < 0 ? -1 : 1);
     const d = Math.max(Math.abs(a - b) + 0.02, soft((a + b) * 0.995, V.copy(to).sub(from).length())),
       bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - d * d) / (2 * a * b))));
     // ひざの曲がりを合わせてから、脚全体を足首の向きへ振る
-    dn.premultiply(Q.setFromAxisAngle(axis, bend - A.angleTo(C)));
+    dn.premultiply(Q.setFromAxisAngle(axis, bend - now));
     C.copy(this.rest[f]).applyQuaternion(dn).add(A).normalize();
     Q.setFromUnitVectors(C, V.copy(to).sub(from).normalize());
     up.premultiply(Q);
@@ -899,7 +955,7 @@ export class CharModel {
     const h = this.wasDt,
       lim = (v: THREE.Vector3, m: number) => (v.length() > m ? v.setLength(m) : v);
     // 新しい動きの勢いを引いておくと、つないだ直後の速さが、直前の速さと一致する
-    if (!move) motion(this.poseName, this.poseT + 1 / 60, NEXT, this.brace);
+    if (!move) motion(this.poseName, this.poseT + 1 / 60, NEXT, this.braced);
     const pace = step > 0 && dt > 0 && step < 0.1 ? step / dt : 1;
     for (let i = 0; i < BONES.length; i++) {
       const now = this.now.q[i];

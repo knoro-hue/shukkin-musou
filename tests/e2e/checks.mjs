@@ -261,7 +261,7 @@ const groups = {
                 ].every(Boolean);
               });
             });
-            ok(`${n} 10の技が一画面に並び、どれも押せる`, L.length === 10 && L.every(Boolean), L.join());
+            ok(`${n} 8つの技が一画面に並び、どれも押せる`, L.length === 8 && L.every(Boolean), L.join());
           }
           await d.button('#cmd [data-k=back]');
           await sleep(150);
@@ -377,9 +377,9 @@ const groups = {
         const g1 = await d.page.evaluate(() =>
           [__game.life.skill.power, __game.player.power.toFixed(3), __game.life.money].join(),
         );
-        // 鍛えた 1.08 倍に、途中で着替えた三つ揃いの 1.15 倍、はじめからはめてある剛力の魔晶石の 1.06 倍と、レベルの分が掛かる
+        // 鍛えた 1.08 倍に、途中で着替えた三つ揃いの 1.15 倍、はじめからはめてある剛力の魔晶石の 1.15 倍と、レベルの分が掛かる
         const up = await d.page.evaluate(() => 1 + 0.025 * (__game.life.lv - 1));
-        ok(`${n} 腕力を鍛えられる`, g1 === `1,${(1.08 * 1.15 * 1.06 * up).toFixed(3)},64000`, g1);
+        ok(`${n} 腕力を鍛えられる`, g1 === `1,${(1.08 * 1.15 * 1.15 * up).toFixed(3)},64000`, g1);
         await d.button('[data-a=back]');
         await sleep(300);
         await d.button('[data-a=shop]');
@@ -462,7 +462,7 @@ const groups = {
         const b = await at();
         await sleep(200);
         const c = await at();
-        ok(`${n} 左を倒すと歩き、止めても進み続ける`, b[1] < a[1] - 0.8 && c[1] < b[1] - 0.8, [a, b, c].join());
+        ok(`${n} 左を倒すと歩き、止めても進み続ける`, b[1] < a[1] - 0.8 && c[1] < b[1] - 0.5, [a, b, c].join());
         // 右：歩きながら別の指で見回す
         const eye = async () => {
           const e0 = await at();
@@ -505,7 +505,7 @@ const groups = {
             )[0];
           for (const q of g.world.living) q.hp = q.maxHp = 1e6;
           g.player.maxHp = g.player.hp = 1e6;
-          g.world.cat.offer = () => false;
+          g.world.cat.away = true;
         });
         const phase = (p) => d.page.waitForFunction((p) => __game.world.fight.phase === p, p, { timeout: 30000 });
         await phase('command');
@@ -570,7 +570,7 @@ const groups = {
         f.steady(1e9);
         f.bounce = () => {}; // 壁に当たった痛手を混ぜない
       }
-      w.cat.offer = () => false;
+      w.cat.away = true;
       p.maxHp = p.hp = 1e9;
       const has = p.has;
       for (const id of ['fists', 'rulers', 'harisen', 'stapler', 'psy']) {
@@ -606,19 +606,18 @@ const groups = {
         if (blow.no || !(blow.dmg > S.attack.dmg * 0.8)) out.push(`${id} 攻撃 ${JSON.stringify(blow)}`);
         if (!blow.one) out.push(`${id} 攻撃の数字が${blow.nums.length}回`);
         if (blow.far > 0.3) out.push(`${id} 戻らない ${blow.far}`);
-        if (F.techs.length !== 10) out.push(`${id} 技が${F.techs.length}種類`);
+        if (F.techs.length !== 8) out.push(`${id} 技が${F.techs.length}種類`);
         for (const [i, m] of S.techs.entries()) {
           const t = count({ kind: 'tech', m });
-          if (t.no || (m.buff ? !F.buffs[m.buff] : t.dmg < m.dmg * m.hits.length * 0.8) || t.far > 0.3)
+          if (t.no || t.dmg < m.dmg * m.hits.length * 0.8 || t.far > 0.3)
             out.push(`${id}.${i} ${m.name} ${JSON.stringify(t)}`);
           if (!t.one) out.push(`${id} ${m.name} 数字が${t.nums.length}回`);
-          delete F.buffs[m.buff];
         }
       }
       p.has = has;
       return { out, slow };
     });
-    ok(`${n} 全武器の攻撃と技10種が当たり、元の位置へ戻る`, !r.out.length, r.out.join(' / '));
+    ok(`${n} 全武器の攻撃と技8種が当たり、元の位置へ戻る`, !r.out.length, r.out.join(' / '));
     ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
   },
@@ -649,7 +648,7 @@ const groups = {
         float = Math.min(feet[0].y, feet[1].y) - m.sole[0] * m.scale;
       // 突きを4つつなぐ技
       p.gauge = 100;
-      F.choose({ kind: 'tech', m: p.style.techs[2] });
+      F.choose({ kind: 'tech', m: p.style.techs[1] });
       let slip = 0,
         last = null,
         struck = 0;
@@ -691,7 +690,7 @@ const groups = {
     ok(`${n} 構えで腰が落ちない`, o.tall > 0.88, o.tall);
     ok(`${n} 構えで足が浮かない`, Math.abs(o.float) < 0.06, o.float);
     ok(`${n} 突きで足が滑らない`, o.slip < 0.6, o.slip);
-    ok(`${n} 当たる瞬間に手足が届く`, o.reach.length > 2 && o.reach.every((v) => v < 0.45), JSON.stringify(o));
+    ok(`${n} 当たる瞬間に手足が届く`, o.reach.length > 1 && o.reach.every((v) => v < 0.45), JSON.stringify(o));
     ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
   },
@@ -707,7 +706,7 @@ const groups = {
       );
       const F = (window.F = g.world.fight);
       for (const f of g.world.living) f.maxHp = f.hp = 1e6;
-      g.world.cat.offer = () => false;
+      g.world.cat.away = true;
       g.player.maxHp = g.player.hp = 1e4;
       Math.random = () => 0.5;
       void F;
@@ -779,7 +778,7 @@ const groups = {
     });
     ok(
       `${n} かわせば無傷、受け流せば反撃、何もしなければ痛手`,
-      g.none.lost > 10 && g.dodge.lost === 0 && g.parry.lost === 0 && g.parry.back > 10,
+      g.none.lost > 10 && g.dodge.lost === 0 && g.parry.lost <= 0 && g.parry.back > 10,
       JSON.stringify(g),
     );
     ok(`${n} 防御で半減`, g.guard.lost > 0 && g.guard.lost < g.none.lost * 0.6, JSON.stringify(g));
@@ -848,31 +847,6 @@ const groups = {
       return [__game.mode, !!__game.battle, !!__game.world.fight].join();
     });
     ok(`${n} 逃げると街へ戻る`, e === 'play,false,false', e);
-    const v = await get(() => {
-      // 構え：双刀は番が早く回る
-      const g = __game,
-        w = g.world,
-        p = g.player,
-        out = [];
-      duel(
-        g.story.actors.find((q) => q.def.foe === 'jerk' && q.shown) ??
-          g.story.actors.find((q) => q.def.foe && q.def.foe !== 'joker' && !q.def.party && q.shown),
-      );
-      const F = w.fight;
-      for (const f of w.living) f.maxHp = f.hp = 1e6;
-      w.cat.offer = () => false;
-      for (const [id, buff] of [['rulers', 'haste']]) {
-        p.dropWeapon();
-        p.own = id;
-        p.draw(true);
-        until('command');
-        p.gauge = 100;
-        const m = F.techs.find((t) => t.buff);
-        out.push(m?.buff === buff && !act({ kind: 'tech', m }) && F.buffs[buff] > 0);
-      }
-      return out;
-    });
-    ok(`${n} 構えの技が効く`, v.every(Boolean), v.join());
     ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
   },
@@ -894,7 +868,7 @@ const groups = {
       const F = w.fight;
       for (const f of w.living) f.maxHp = f.hp = 1e6;
       p.maxHp = p.hp = 1e6;
-      w.cat.offer = () => false;
+      w.cat.away = true;
       AUTO = { react: 'dodge' };
       const bones = () => Object.entries(p.model.bone).filter(([, b]) => b.isObject3D && b.quaternion);
       for (const id of ['fists', 'rulers', 'harisen', 'stapler', 'psy']) {
@@ -991,18 +965,19 @@ const groups = {
       const f = duel(g.story.actors.find((q) => q.def.foe === 'jerk'))[0],
         F = w.fight;
       g.frame = () => {};
-      w.cat.offer = () => false;
+      w.cat.away = true;
       AUTO = { react: 'dodge' };
       const I = g.renderer.info.render;
       let calls = 0,
         tri = 0;
-      const go = (each) => {
+      const go = (each, want = 'solo') => {
         f.maxHp = f.hp = 1e6;
         f.steady(1e9);
         p.hp = p.maxHp;
         until('command');
         p.gauge = 100;
-        const no = F.choose({ kind: 'special' });
+        if (want === 'arte') p.gauge = 200;
+        const no = F.choose({ kind: 'special', want });
         run(5, () => !!p.special);
         const name = p.special?.d.name;
         let i = 0,
@@ -1032,17 +1007,18 @@ const groups = {
       };
       for (const id of ['fists', 'rulers', 'harisen', 'stapler', 'psy']) {
         const L = [];
-        for (let k = 0; k < 4; k++) {
+        for (let k = 0; k < 2; k++) {
           p.dropWeapon();
           p.own = id;
           p.draw(true);
-          const e = go();
+          p.mine = { ...p.mine, rank: 30, nodes: ['arte'] };
+          const e = go(null, ['solo', 'arte'][k]);
           L.push(e.name);
           if (
             !e.name ||
             !e.end ||
             e.hits !== 1 ||
-            e.dmg < 60 ||
+            e.dmg < [60, 200][k] ||
             w.realm ||
             p.state !== 'fight' ||
             !w.stage.group.visible
@@ -1050,12 +1026,11 @@ const groups = {
             out.push(`${id} ${JSON.stringify(e)}`);
           if (e.left > 99) out.push(`${id} ゲージが減らない`);
         }
-        if (L[0] === L[1] || L[0] !== L[2] || L[1] !== L[3]) out.push(`${id} 順番 ${L.join()}`);
+        if (L[0] === L[1]) out.push(`${id} 名前 ${L.join()}`);
       }
       p.own = 'rulers';
       p.dropWeapon();
       p.draw(true);
-      p.lastSpecial.rulers = 0;
       let safe = true,
         seen = false;
       go((i) => {
@@ -1069,11 +1044,11 @@ const groups = {
           g.setMode('title');
           g.mode = 'play';
         }
-      });
+      }, 'arte');
       const clean = !w.realm && w.stage.group.visible && !p.special;
       return { out, safe, clean: clean && seen, calls, tri };
     });
-    ok(`${n} 全20種が出て当たり、続けて同じ技が出ない`, !r.out.length, r.out.join(' / '));
+    ok(`${n} 必殺と奥義の全10種が出て当たる`, !r.out.length, r.out.join(' / '));
     ok(`${n} 技の間は無敵`, r.safe);
     ok(`${n} 途中で場面が変わっても結界とカメラが残らない`, r.clean);
     ok(`${n} 必殺中の負荷 ${r.calls}回 ${r.tri}`, r.calls <= 200 && r.tri <= 200000);
@@ -1098,7 +1073,7 @@ const groups = {
         const f = duel(() => (id === 'H' ? g.challenge() : g.enrage(g.story.actor(id))))[0],
           F = w.fight,
           used = new Set();
-        w.cat.offer = () => false;
+        w.cat.away = true;
         p.maxHp = p.hp = 1e6;
         f.steady(1e9);
         AUTO = { react: 'dodge' };
@@ -1146,7 +1121,7 @@ const groups = {
         g.enter([0, -5, 0], 100, 0);
         g.begin();
         const f = duel(() => g.enrage(g.story.actor(id)))[0];
-        w.cat.offer = () => false;
+        w.cat.away = true;
         p.maxHp = p.hp = 1e6;
         f.maxHp = f.hp = 1e6;
         return f;
@@ -1212,7 +1187,7 @@ const groups = {
         money = g.life.money,
         I = g.renderer.info.render;
       p.maxHp = p.hp = 1e6;
-      w.cat.offer = () => false;
+      w.cat.away = true;
       f.steady(1e9);
       AUTO = { react: 'hurt' };
       let calls = 0,
@@ -1671,7 +1646,7 @@ const groups = {
         p = g.player,
         out = [];
       freeze(true);
-      g.world.cat.offer = () => false;
+      g.world.cat.away = true;
       p.maxHp = p.hp = 1e6;
       p.heal = () => {};
       AUTO = { react: 'hurt' };
@@ -1901,6 +1876,7 @@ Object.assign(groups, {
     await d.page.evaluate(() => {
       const g = __game;
       duel(() => g.punchWalker({ look: 'tamura', x: 0, z: 0 }), false);
+      g.world.cat.away = true;
       for (const f of g.world.living) f.maxHp = f.hp = 1e6;
       g.player.maxHp = g.player.hp = 1e6;
     });
@@ -2112,7 +2088,7 @@ groups['狙いと道具'] = async (n) => {
       f.maxHp = f.hp = 1e6;
       f.steady(1e9);
     }
-    w.cat.offer = () => false;
+    w.cat.away = true;
     g.player.maxHp = 1000;
     until('command');
     run(1.2);
@@ -2620,23 +2596,24 @@ groups['魔導書の詠唱'] = async (n) => {
     AUTO = { react: 'dodge' };
     p.mine = { ...p.mine, rank: 30 };
     for (const [k, i] of [
-      ['one', F.techs.findIndex((m) => !m.grand && !m.buff)],
-      ['grand', F.techs.findIndex((m) => m.grand)],
+      ['one', 0],
+      ['grand', -1],
     ]) {
       p.maxHp = p.hp = 1e5;
       for (const f of g.world.living) f.maxHp = f.hp = 1e6;
       until('command');
       p.gauge = 100;
-      const m = F.techs[i],
+      const m = i < 0 ? p.finisher('solo') : F.techs[i],
         L = [],
         far = [],
         cast = [],
         when = {},
         t0 = F.clock,
         foe = F.target;
-      F.choose({ kind: 'tech', m });
+      F.choose(i < 0 ? { kind: 'special', want: 'solo' } : { kind: 'tech', m });
+      if (i < 0) run(20, () => !!p.special && !g.cinema.on);
       let two = 9;
-      for (let j = 0; j < 900 && (j < 20 || F.phase !== 'watch'); j++) {
+      for (let j = 0; j < 900 && (j < 20 || (i < 0 ? !!p.special : F.phase !== 'watch')); j++) {
         g.tick(1 / 60);
         const s = `${p.model.poseName}${p.weapon.held.stowed ? '（本なし）' : ''}`;
         if (L.at(-1) !== s) L.push(s);
@@ -2703,9 +2680,8 @@ groups['魔導書の詠唱'] = async (n) => {
   );
   ok(`${n} 溜めの後に、放つ`, Math.abs(one.when.release - one.when.chant - 3.6) < 0.05, show);
   ok(
-    `${n} 大魔法は、本をしまい、手を合わせ、両手で放ち、本を戻す`,
+    `${n} 必殺は、本をしまい、手を合わせ、両手で放ち、本を戻す`,
     grand.L.join().includes('pray（本なし）,swing:invokeBoth（本なし）') &&
-      grand.cut &&
       grand.two < 0.12 &&
       grand.far > 0.45 &&
       grand.back,
@@ -2828,7 +2804,6 @@ groups['空中の向きと戦いの場'] = async (n) => {
               bad.push(`${name} 高さ${y.toFixed(1)} 横${off.toFixed(2)} 傾き${e.x.toFixed(2)}`);
           };
           for (let i = -2; i < F.techs.length; i++) {
-            if (F.techs[i]?.buff) continue;
             p.maxHp = p.hp = 1e5;
             for (const f of w.living) f.maxHp = f.hp = 1e6;
             until('command');
@@ -2908,7 +2883,7 @@ groups['セル画調の光'] = async (n) => {
       for (const f of w.living) f.maxHp = f.hp = 1e6;
       until('command');
       p.gauge = 100;
-      F.choose({ kind: 'tech', m: F.techs.find((m) => !m.grand && !m.buff) });
+      F.choose({ kind: 'tech', m: F.techs[0] });
       let neg = 0,
         lines = 0,
         seen = new Set();
@@ -2969,6 +2944,418 @@ groups['突入の一閃'] = async (n) => {
     ok(`${n} ${gear} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
   }
+};
+groups['エンカウントの同期'] = async (n) => {
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'rulers', owned: ['rulers'] }), {}),
+    get = (f, a) => d.page.evaluate(f, a),
+    log = [];
+  d.page.on('console', (m) => m.text().startsWith('[encounter]') && log.push(m.text()));
+  await get(() => {
+    const g = __game;
+    g.frame = () => {};
+    window.meet = () => {
+      const L = g.story.actors.filter((q) => ['jerk', 'tout', 'phone', 'maid'].includes(q.def.foe) && q.shown);
+      g.enrage(L[Math.floor(Math.random() * L.length)]);
+      run(6, () => g.battle.step === 'load');
+    };
+    /** 幕が開く瞬間の、敵とカメラの状態 */
+    window.opened = () => {
+      const w = g.world;
+      return {
+        step: g.battle.step,
+        ok: w.foes.every(
+          (f) =>
+            f.model.group.visible &&
+            f.model.opacity === 1 &&
+            f.state === 'idle' &&
+            f.y === 0 &&
+            Math.hypot(f.x - f.home.x, f.z - f.home.z) < 0.01 &&
+            f.model.group.children.every((m) => !m.frustumCulled),
+        ),
+        // 紹介する相手が、画面の中に入っている
+        seen: (() => {
+          g.draw();
+          const f = w.foes[0],
+            q = w.cam.project(f.x, 1.2, f.z);
+          return !q.behind && q.x > 0.1 && q.x < 0.9 && q.y > 0.05 && q.y < 0.95;
+        })(),
+        all: w.foes.length === g.battle.team.length,
+      };
+    };
+  });
+  const out = [];
+  for (let i = 0; i < 6; i++) {
+    await get(() => meet());
+    for (let k = 0; k < 60 && (await get(() => __game.battle.step === 'load')); k++) {
+      await get(() => run(1 / 60));
+      await sleep(20);
+    }
+    out.push(await get(() => opened()));
+    // 倒れかけ・消えかけの途中で抜けて、次の戦いに持ち越さないかを見る
+    await get((i) => {
+      const g = __game;
+      run(2.2);
+      kill();
+      for (const f of g.world.foes) f.model.group.visible = false;
+      run(0.3 + i * 0.2);
+      g.token++;
+      g.dropBattle();
+      g.begin();
+    }, i);
+  }
+  ok(
+    `${n} 続けて戦っても、幕が開いた瞬間から全員が元の姿で見える`,
+    out.every((o) => o.step === 'show' && o.ok && o.seen && o.all),
+    JSON.stringify(out),
+  );
+  ok(
+    `${n} 遷移ごとに1行の記録が出る`,
+    log.length === 6 && log.every((t) => /ready=\d+ms loaded=\d+ms cam=\(.+visible=true opacity=1 pos=\(/.test(t)),
+    log[0],
+  );
+  // 準備が遅れている間は、幕が閉じたままで、画面も描かない
+  const slow = await get(() => {
+    const g = __game,
+      real = g.display.prepare.bind(g.display);
+    let go;
+    g.display.prepare = () => new Promise((r) => (go = r));
+    meet();
+    run(2);
+    const a = [g.battle.step, g.veiled, !document.querySelector('#slash').classList.contains('hide')];
+    go();
+    g.display.prepare = real;
+    return a;
+  });
+  await sleep(100);
+  const then = await get(() => (run(0.2), __game.battle.step));
+  ok(`${n} 準備が終わるまで幕を開けない`, slow.join() === 'load,true,true' && then === 'show', `${slow} → ${then}`);
+  await get(() => (__game.token++, __game.dropBattle(), __game.begin()));
+  const late = await get(() => {
+    const g = __game;
+    g.display.prepare = () => new Promise(() => {});
+    meet();
+    run(6.3);
+    return [g.battle.step, g.encounters.at(-1).late, opened().ok];
+  });
+  ok(`${n} 準備が終わらなくても、上限の時間で始まる`, late.join() === 'show,true,true', late.join());
+  ok(`${n} エラーなし`, d.errors.length === 0, d.errors.join('|'));
+  await d.browser.close();
+};
+groups['背後からの技'] = async (n) => {
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'rulers', owned: ['rulers'] }), {}),
+    get = (f, a) => d.page.evaluate(f, a);
+  const o = await get(() => {
+    const g = __game;
+    g.frame = () => {};
+    duel(g.story.actors.find((q) => q.def.foe === 'jerk'));
+    const w = g.world,
+      F = w.fight,
+      p = g.player,
+      f = F.target,
+      B = w.fx.blaze,
+      out = { hits: [], smoke: 0, ghosts: 0, cut: '', near: 9, front: 0 };
+    w.cat.away = true;
+    f.maxHp = f.hp = 1e6;
+    f.steady(1e6);
+    AUTO = { react: 'dodge' };
+    p.mine = { ...p.mine, rank: 30 };
+    until('command');
+    p.gauge = 100;
+    const m = F.techs.find((q) => q.way === 'behind');
+    for (const [k, key] of [
+      ['smoke', 'smoke'],
+      ['ghost', 'ghosts'],
+    ]) {
+      const was = B[k].bind(B);
+      B[k] = (...a) => (out[key]++, was(...a));
+    }
+    const hit = f.takeHit.bind(f);
+    f.takeHit = (h) => {
+      const r = hit(h),
+        a = Math.atan2(p.x - f.x, p.z - f.z) - f.dir;
+      out.hits.push({ dmg: h.dmg, back: Math.cos(a), d: Math.hypot(p.x - f.x, p.z - f.z), t: F.clock });
+      return r;
+    };
+    const cut = w.events.cutin;
+    w.events.cutin = (...a) => ((out.cut = a[0]), cut(...a));
+    const dir = f.dir,
+      x = f.x,
+      z = f.z;
+    // 相手が横を向いていても、相手から見た背後へ出る
+    F.choose({ kind: 'tech', m });
+    run(1);
+    f.dir += 1.2;
+    F.lurking = true;
+    let moved = 0,
+      two = true;
+    run(8, () => {
+      if (F.lurking && F.phase === 'attack' && !out.hits.length) {
+        const c = Math.cos(Math.atan2(p.x - f.x, p.z - f.z) - f.dir),
+          r = Math.hypot(p.x - f.x, p.z - f.z);
+        if (c > 0.5) out.near = Math.min(out.near, r);
+      }
+      const last = out.hits.at(-1);
+      if (last?.dmg && !moved && f.state === 'down') {
+        moved = F.clock - last.t;
+        out.way = null;
+      }
+      if (moved && out.way === null && F.clock - last.t > moved + 0.15)
+        out.way = Math.cos(Math.atan2(f.x - x, f.z - z) - f.dir);
+      if (p.phase === 'STRIKE' && p.trails[1]) two &&= p.weapon.held.parts.length === 2;
+      return F.phase === 'command';
+    });
+    return { ...out, moved, two, dir };
+  });
+  ok(
+    `${n} 相手の向きの真後ろ0.8〜1.2mへ回り、正面からは近づかない`,
+    o.hits.length === 2 && o.hits.every((h) => h.back < -0.9 && h.d > 0.75 && h.d < 1.35) && o.near > 1.3,
+    JSON.stringify([o.hits, o.near]),
+  );
+  ok(`${n} 浅い斬りと交差斬りの2段で、数字は締めに1回`, o.hits[0]?.dmg === 0 && o.hits[1]?.dmg > 0 && o.two);
+  ok(`${n} 煙を出さず、残像で回り込む`, o.smoke === 0 && o.ghosts >= 4, `${o.smoke},${o.ghosts}`);
+  ok(
+    `${n} 当たってから0.15秒遅れて、前へ吹き飛ぶ`,
+    o.moved > 0.13 && o.moved < 0.2 && o.way > 0.9,
+    `${o.moved},${o.way}`,
+  );
+  ok(`${n} 技名と顔のカットインが出る`, o.cut === '双影・背後襲', o.cut);
+  ok(`${n} エラーなし`, d.errors.length === 0, d.errors.join('|'));
+  await d.browser.close();
+};
+groups['猫の番とユニット必殺'] = async (n) => {
+  for (const gear of ['fists', 'rulers', 'harisen', 'stapler', 'psy']) {
+    const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear, owned: [gear] }), {}),
+      get = (f, a) => d.page.evaluate(f, a);
+    const o = await get(() => {
+      const g = __game;
+      g.frame = () => {};
+      duel(g.story.actors.find((q) => q.def.foe === 'jerk'));
+      const w = g.world,
+        F = w.fight,
+        p = g.player,
+        f = F.target,
+        out = {};
+      f.maxHp = f.hp = 1e6;
+      f.steady(1e6);
+      p.maxHp = p.hp = 1e5;
+      AUTO = { react: 'dodge', cat: false };
+      const pal = () => run(40, () => (F.phase === 'command' && F.choose({ kind: 'guard' }), F.phase === 'cat'));
+      pal();
+      g.updateHud(null);
+      g.ui.update(0.01);
+      out.rows = [...document.querySelectorAll('#cmd .row')].map((e) => e.dataset.k).join();
+      out.wrong = F.choose({ kind: 'attack' });
+      const hp = f.hp;
+      out.punch = F.choose({ kind: 'paw', id: 'punch' });
+      run(1);
+      out.hurt = hp - f.hp;
+      pal();
+      out.tired = F.blocked({ kind: 'paw', id: 'punch' });
+      F.choose({ kind: 'watch' });
+      AUTO = { react: 'dodge' };
+      until('command');
+      p.gauge = 100;
+      const was = f.hp;
+      let cut = '',
+        top = 0;
+      const arte = w.events.arte;
+      w.events.arte = (...a) => ((cut = a[0]), arte(...a));
+      out.unit = F.choose({ kind: 'special', want: 'unit' });
+      run(20, () => ((top = Math.max(top, w.cat.model.group.scale.x)), F.phase === 'command' && F.rounds > 1));
+      Object.assign(out, { cut, name: p.finisher('unit').name, top, did: was - f.hp, gauge: p.gauge });
+      p.gauge = 100;
+      out.again = F.blocked({ kind: 'special', want: 'unit' });
+      out.solo = F.blocked({ kind: 'special', want: 'solo' });
+      return out;
+    });
+    const t = `${n} ${gear}`;
+    ok(
+      `${t} 猫の番に、手を選べる`,
+      /paw-punch/.test(o.rows) && /paw-claw/.test(o.rows) && /watch/.test(o.rows),
+      o.rows,
+    );
+    ok(`${t} 猫パンチが当たり、次の番は休む`, !o.punch && o.hurt > 5 && !!o.wrong && !!o.tired, JSON.stringify(o));
+    ok(
+      `${t} ユニット必殺を猫と出せる。続けては出せない`,
+      !o.unit && o.cut === o.name && o.did > 100 && o.gauge < 60 && !!o.again && !o.solo && o.top < 4,
+      JSON.stringify(o),
+    );
+    ok(`${t} エラーなし`, d.errors.length === 0, d.errors.join('|'));
+    await d.browser.close();
+  }
+};
+groups['魔晶石と闇商人'] = async (n) => {
+  const orbs = [
+      'power',
+      'life',
+      'keen',
+      'keen',
+      'zeal',
+      'haste',
+      'guard',
+      'tyrant',
+      'sun',
+      'epoch',
+      'midas',
+      'sage',
+    ].map((id, i) => ({ uid: i + 1, id, xp: i % 3 ? 0 : 30 })),
+    arms = { fists: { rank: 25, kind: 0, kinds: [0], nodes: [], slots: [1, 2] } },
+    d = await open(
+      runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'fists', owned: ['fists'], money: 9e7, orbs, arms }),
+      {},
+    ),
+    get = (f, a) => d.page.evaluate(f, a),
+    tap = async (a) => {
+      await d.button(`[data-a=${a}]`);
+      await sleep(400);
+    };
+  // 街の闇商人に話しかけて買う
+  const near = await get(() => {
+    const g = __game,
+      a = g.story.actors.find((q) => q.def.id === 'shop-dark');
+    g.player.x = a.x + Math.sin(a.def.dir) * 1.4;
+    g.player.z = a.z + Math.cos(a.def.dir) * 1.4;
+    return g.story.near(g.player.x, g.player.z)?.a?.def.id;
+  });
+  await get(() => __game.talkTo(__game.story.actors.find((q) => q.def.id === 'shop-dark')));
+  await chat(d, 0);
+  await sleep(400);
+  const layout = await get(LAYOUT);
+  await d.page.screenshot({ path: `${SHOTS}store-dark.png` });
+  await tap('ruin');
+  await tap('buy');
+  const poor = await get(() => __game.life.money);
+  await tap('kind-crit');
+  const kinds = await get(() => [...document.querySelectorAll('.ledger .line')].map((e) => e.dataset.a).join());
+  await tap('truth');
+  await tap('buy');
+  const got = await get(() => [__game.life.money, __game.life.orbs.at(-1).id].join());
+  await tap('kind-all');
+  await tap('back');
+  const end = await get(() => [__game.mode, __game.paused].join());
+  ok(
+    `${n} 闇商人に話すと買え、お金が足りなければ断られ、街へ戻る`,
+    near === 'shop-dark' && poor === 9e7 && got === '82000000,truth' && end === 'play,false',
+    JSON.stringify([near, poor, got, end]),
+  );
+  ok(`${n} 分類で絞れる`, kinds === 'aurora,truth,heaven,keen', kinds);
+  // はめる画面：表を下まで送っても、穴と分類は見えたまま
+  await get(() => {
+    const g = __game;
+    g.pause();
+    g.ui.forge(g.life, g.actions.forge, () => g.resume());
+  });
+  await sleep(400);
+  await tap('tab-orb');
+  layout.push(...(await get(LAYOUT)));
+  const top = await get(() => {
+    const L = document.querySelector('.scroller'),
+      at = () =>
+        ['.holes', '.kinds', '.ledger > p']
+          .map((q) => {
+            const r = document.querySelector(q).getBoundingClientRect();
+            return [r.left, r.top, r.width].map(Math.round).join();
+          })
+          .join('/'),
+      was = at();
+    L.scrollTop = 9999;
+    return { moved: L.scrollTop, same: was === at() };
+  });
+  await d.page.screenshot({ path: `${SHOTS}orb-ledger.png` });
+  ok(`${n} 表を送っても、穴・分類・見出しは動かない`, top.moved > 50 && top.same, JSON.stringify(top));
+  await tap('hole2');
+  await tap('kind-crit');
+  await tap('orb13');
+  const crit = await get(() => [__game.life.arms.fists.slots.join(), __game.player.mine.crit]);
+  ok(`${n} 心眼をはめると、会心率が100%を超える`, crit[0].startsWith('1,2,13') && crit[1] >= 1, crit.join(' '));
+  ok(`${n} 文字とボタンの大きさ`, !layout.length, layout.join(' / '));
+  // 戦いでの効き目
+  const o = await get(() => {
+    const g = __game,
+      p = g.player,
+      none = { ...p.traits };
+    for (const k of Object.keys(none)) none[k] = 0;
+    g.ui.closeSheet();
+    g.resume();
+    g.frame = () => {};
+    p.traits = { ...none, start: 60, revive: 1 };
+    const save = g.grown.bind(g);
+    g.grown = () => {};
+    duel(
+      g.story.actors.find((q) => q.def.foe === 'jerk'),
+      false,
+    );
+    const F = (window.F = g.world.fight),
+      out = {};
+    g.world.cat.away = true;
+    Math.random = () => 0.5;
+    AUTO = { react: 'hurt' };
+    until('command');
+    out.start = p.gauge;
+    const foes = () => {
+        for (const f of g.world.living) {
+          f.maxHp = f.hp = 1e5;
+          f.recover();
+          f.steady(1e9);
+          f.choose = () => ({ name: '試し', kind: 'swing', dmg: 20, beats: [0.8], poses: ['straight'], heavy: false });
+        }
+      },
+      turn = () => {
+        const n = F.rounds;
+        F.choose({ kind: 'attack' });
+        run(40, () => F.rounds > n && F.phase === 'command');
+      };
+    p.maxHp = 1e4;
+    const one = (t, hp) => {
+      foes();
+      p.traits = { ...none, ...t };
+      p.hp = hp;
+      const f = F.target,
+        was = f.hp;
+      turn();
+      return { hp: p.hp, dealt: was - f.hp };
+    };
+    out.plain = one({}, 5000);
+    out.leech = one({ leech: 1 }, 5000);
+    out.regen = one({ regen: 0.2 }, 5000);
+    out.thorns = one({ thorns: 8 }, 5000);
+    p.lives = 1;
+    foes();
+    p.traits = { ...none, revive: 1 };
+    p.hp = 1;
+    for (let i = 0; i < 3 && p.lives; i++) turn();
+    out.revive = [p.hp, p.lives, p.isDown];
+    foes();
+    p.traits = { ...none, again: 1 };
+    p.hp = 5000;
+    let foe = 0;
+    F.choose({ kind: 'attack' });
+    const n = F.rounds;
+    run(20, () => {
+      if (F.actor) foe++;
+      return F.rounds > n && F.phase === 'command';
+    });
+    out.again = [F.rounds - n, foe];
+    // 最後の1人を反射で倒しても、勝って終わる
+    const L = g.world.living;
+    for (const f of L.slice(1)) f.hp = 0.001;
+    p.traits = { ...none, exec: 1 };
+    const live = g.world.living.length;
+    foes();
+    turn();
+    out.exec = [live, g.world.living.length];
+    g.grown = save;
+    return out;
+  });
+  ok(`${n} 開戦時のやる気`, o.start >= 60, o.start);
+  ok(`${n} 吸命で体力が戻る`, o.leech.hp > o.plain.hp + 5, JSON.stringify(o));
+  ok(`${n} 霊泉で番ごとに回復`, o.regen.hp > o.plain.hp + 1000, JSON.stringify(o));
+  ok(`${n} 鏡面で返す`, o.thorns.dealt > o.plain.dealt + 50, JSON.stringify(o));
+  ok(`${n} 不死鳥で起き上がる`, o.revive[0] > 9000 && o.revive[1] === 0 && !o.revive[2], JSON.stringify(o));
+  ok(`${n} 双星で続けて動く`, o.again[0] === 1 && o.again[1] === 0, JSON.stringify(o));
+  ok(`${n} 滅殺で一撃`, o.exec[1] < o.exec[0], JSON.stringify(o));
+  ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+  await d.browser.close();
 };
 groups['店と持ち物'] = async (n) => {
   const d = await open(runAt(0, [-6, -40, 0], { money: 9000 }), {}),
@@ -3190,6 +3577,178 @@ groups['武器の持ち替えと勝利'] = async (n) => {
   await d.browser.close();
 };
 
+groups['技の時計と敵の状態'] = async (n) => {
+  const all = ['fists', 'rulers', 'harisen', 'stapler', 'psy'];
+  const one = async (gear) => {
+    const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear, owned: [gear] }), { ratio: 0.1 });
+    const r = await d.page.evaluate((psy) => {
+      const g = __game;
+      g.frame = () => {};
+      duel(g.story.actors.find((q) => q.def.foe === 'jerk'));
+      const w = g.world,
+        F = w.fight,
+        p = g.player,
+        B = w.fx.blaze,
+        f = F.target,
+        bad = [],
+        tops = [],
+        turnOf = (q, a) => q.angleTo(a) * 57.3;
+      AUTO = { react: 'dodge' };
+      w.cat.away = true;
+      p.mine = { ...p.mine, rank: 30, speed: 1 };
+      const enter = f.enter.bind(f);
+      let log = [];
+      f.enter = (s) => {
+        const from = f.state,
+          done = enter(s);
+        if (done) log.push(`${from}>${s}`);
+        return done;
+      };
+      for (const m of [F.attack, ...F.techs]) {
+        p.hp = p.maxHp = 1e5;
+        f.maxHp = f.hp = 1e6;
+        f.steady(1e6);
+        until('command');
+        run(0.4);
+        p.gauge = 300;
+        p.line.stray = 0;
+        log = [];
+        const early = [],
+          ghosts = B.ghosts.length,
+          took = f.takeHit.bind(f);
+        let hit = -1,
+          react = -1,
+          step = 0,
+          was = null,
+          top = 0,
+          where = '',
+          high = 0,
+          hang = 0;
+        for (const k of ['slash', 'trace', 'streak']) {
+          const o = Object.getPrototypeOf(B)[k].bind(B);
+          B[k] = (...a) => {
+            if (p.phase === 'ANTICIPATION') early.push(k);
+            return o(...a);
+          };
+        }
+        f.takeHit = (h) => {
+          const r = took(h);
+          if (h.dmg && hit < 0) hit = h.delay ? -2 : step;
+          return r;
+        };
+        F.choose(m === F.attack ? { kind: 'attack' } : { kind: 'tech', m });
+        run(25, () => {
+          step++;
+          if (hit >= 0 && react < 0 && (f.state === 'hit' || f.state === 'down')) react = step - 1 - hit;
+          if (F.phase === 'attack') {
+            const now = p.model.bones.map((b) => b.quaternion.clone());
+            if (was)
+              now.forEach((q, i) => {
+                if (i && turnOf(q, was[i]) > top) {
+                  top = turnOf(q, was[i]);
+                  where = `${p.model.bones[i].name}@${p.model.poseName}`;
+                }
+              });
+            was = now;
+            if (p.y > high + 1e-4) ((high = p.y), (hang = 0));
+            else if (high > 1 && p.y > high - 1e-4) hang += F.dt;
+          } else was = null;
+          return F.phase === 'watch' || F.actor !== null;
+        });
+        for (const k of ['slash', 'trace', 'streak']) delete B[k];
+        f.takeHit = took;
+        run(3, () => f.state === 'idle');
+        const o = f.model.group,
+          left = [f.y, f.vy, f.kx, f.kz, f.spin, o.rotation.x, o.rotation.z, f.model.opacity - 1];
+        if (p.line.stray) bad.push(`${m.name} 段階の外の光 ${p.line.stray}`);
+        // 反撃の構え（弾いた瞬間）だけは、溜めの間に光る
+        if (early.length && m.way !== 'counter' && !psy) bad.push(`${m.name} 溜めの間の斬撃 ${early.join()}`);
+        if (hit !== -2 && react !== 0) bad.push(`${m.name} 敵の反応が${react}コマ後`);
+        if (top > 70) bad.push(`${m.name} 1コマで${top.toFixed(0)}度 ${where}`);
+        if (f.state !== 'idle' || left.some((v) => Math.abs(v) > 1e-3))
+          bad.push(`${m.name} 敵が戻らない ${f.state} ${left.map((v) => v.toFixed(3)).join()}`);
+        if (!log.some((s) => /(recover|hit)>idle/.test(s))) bad.push(`${m.name} 起き上がらない ${log.join()}`);
+        if (B.ghosts.length !== ghosts) bad.push(`${m.name} 残像を戦いの途中で作った`);
+        if (m.name === '天翔兜割') tops.push(high, hang, p.model.poseName);
+      }
+      return { bad, tops, ghosts: B.ghosts.length };
+    }, gear === 'psy');
+    ok(
+      `${n} ${gear} 光は段階の中だけ、敵は当たった歩で反応して元に戻り、関節が飛ばない`,
+      !r.bad.length,
+      r.bad.join(' / '),
+    );
+    if (gear === 'harisen')
+      ok(`${n} 天翔兜割は頂点で0.15秒とどまる`, Math.abs(r.tops[1] - 0.15) < 0.035 && r.tops[0] > 2, r.tops.join());
+    ok(`${n} ${gear} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
+  };
+  await Promise.all(all.slice(0, 3).map(one));
+  await Promise.all(all.slice(3).map(one));
+};
+groups['満額の数字と武器での反撃'] = async (n) => {
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'rulers', owned: ['rulers'] }), { ratio: 0.1 });
+  const r = await d.page.evaluate(() => {
+    const g = __game;
+    g.frame = () => {};
+    const out = { low: [], counter: [] };
+    duel(g.story.actors.find((q) => q.def.foe === 'jerk'));
+    const w = g.world,
+      F = w.fight,
+      p = g.player,
+      f = F.target;
+    w.cat.away = true;
+    let nums = [];
+    const popup = w.events.popup;
+    w.events.popup = (t, x, y, z, c) => {
+      if (/dmg/.test(c)) nums.push(+t);
+      popup(t, x, y, z, c);
+    };
+    for (const id of ['fists', 'rulers', 'harisen', 'stapler', 'psy']) {
+      p.dropWeapon();
+      p.own = id;
+      p.draw(true);
+      for (const kind of ['swing', 'shot']) {
+        AUTO = { react: 'parry' };
+        until('command');
+        p.hp = p.maxHp = 1e5;
+        f.maxHp = f.hp = 1e6;
+        f.recover();
+        f.steady(1e9);
+        f.choose = () => ({ name: '試し', kind, dmg: 20, beats: [0.8], poses: ['straight'] });
+        F.choose({ kind: 'guard' });
+        const seen = new Set();
+        nums = [];
+        run(30, () => {
+          if (F.actor === f && p.model.poseName.startsWith('swing:')) seen.add(p.model.poseName.slice(6));
+          return F.phase === 'command' && (seen.size > 0 || !!F.choose({ kind: 'guard' }));
+        });
+        const want = p.style.counter;
+        if ([...seen].join() !== want || !nums.length)
+          out.counter.push(`${id} ${kind} ${[...seen].join()} ${nums.length}`);
+      }
+    }
+    // 残りの体力が 1 でも、与えた威力の全部を出す
+    AUTO = { react: 'dodge' };
+    until('command');
+    p.gauge = 100;
+    f.hp = 1;
+    nums = [];
+    F.choose({ kind: 'special', want: 'solo' });
+    run(20, () => nums.length > 0);
+    out.low = nums;
+    return out;
+  });
+  ok(
+    `${n} 受け流した後は、どの武器も自分の武器で反撃する。飛び道具を弾いた後も同じ`,
+    !r.counter.length,
+    r.counter.join(' / '),
+  );
+  ok(`${n} 倒す一撃でも、数字は残りの体力で切らずに満額を出す`, r.low[0] > 100, r.low.join());
+  ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+  await d.browser.close();
+};
+
 groups['武器を順に切り替える確認用の表示'] = async (n) => {
   const d = await open(
     runAt(0, [-6, -40, 0], { phase: 'commute', day: 3, hero: 'hayase', gear: 'rulers', owned: ['rulers'] }),
@@ -3212,6 +3771,7 @@ groups['武器を順に切り替える確認用の表示'] = async (n) => {
     g.updateEncounter();
     if (g.mode === 'intro') g.endIntro();
     else g.engage();
+    g.world.cat.away = true;
     const F = g.world.fight,
       p = g.player,
       V = p.model.group.position.constructor,

@@ -712,17 +712,15 @@ export function akiba(def: StageDef, evening = false): Scenery {
         return o;
       }),
     lf = leaf.mesh(),
+    // 壁の庇や看板の枠など、遠くでは見分けられない細かい箱
+    trim = cut(bag.build(), painted(new THREE.MeshLambertMaterial({ vertexColors: true })), 2),
     pics = [
       sp.mesh(signs.texture(), false, true),
       hp.mesh(hero.texture(), false, true),
       marks.panels.mesh(marks.texture(), false, true),
     ];
   for (const q of pics) q.renderOrder = 1;
-  group.add(
-    ...cut(bag.build(), painted(new THREE.MeshLambertMaterial({ vertexColors: true })), 2),
-    ...cut(lf.geometry, lf.material as THREE.Material, 2),
-    ...pics,
-  );
+  group.add(...trim, ...cut(lf.geometry, lf.material as THREE.Material, 2), ...pics);
 
   const train = (stripe: number, n: number) => {
     const t = new GeoBag(false, false);
@@ -913,6 +911,11 @@ export function akiba(def: StageDef, evening = false): Scenery {
     update(t, dt, cam) {
       const p: View = cam ?? { x: 0, z: 0, px: 0, pz: 0, wide: 2, fx: 0, fz: -1 };
       clock = (clock + dt) % CYCLE;
+      // 戦いの間は、遠くの細かい箱を省く
+      for (const m of trim) {
+        const { center: q, radius: r } = m.geometry.boundingSphere!;
+        m.visible = !p.ring || Math.hypot(q.x - p.ring.x, q.z - p.ring.z) - r < 60;
+      }
       const inRoad = p.px > ROAD.x0 - 0.6 && p.px < ROAD.x1 + 0.6 && CROSS.some((z) => Math.abs(p.pz - z) < 6),
         go = clock > RED + 1.5 && clock < CYCLE - 2 && !inRoad,
         ped = clock < RED - 3;
@@ -977,7 +980,8 @@ export function akiba(def: StageDef, evening = false): Scenery {
           z = w.az + w.dz * w.s;
         if (inHall(p.px, p.pz) ? floor > 3 && inHall(x, z) : false) return;
         if (p.ring && Math.hypot(x - p.ring.x, z - p.ring.z) < CLEAR_R) return;
-        if (Math.hypot(x - p.x, z - p.z) > 40 || Math.hypot(x - p.px, z - p.pz) < 0.7) return;
+        // 戦いの間は、通行人を少なく粗くして、戦う人たちに描画を回す
+        if (Math.hypot(x - p.x, z - p.z) > (p.ring ? 24 : 40) || Math.hypot(x - p.px, z - p.pz) < 0.7) return;
         const ahead = ((x - p.x) * fx + (z - p.z) * fz) / fl;
         if (cam && (ahead < -1 || Math.abs((x - p.x) * fz - (z - p.z) * fx) / fl > ahead * p.wide + 1.6)) return; // 画面の外は描かない
 
@@ -986,7 +990,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
         o.scale.setScalar(0.94 + (i % 5) * 0.035);
         o.updateMatrix();
         const size = 0.94 + (i % 5) * 0.035,
-          j = ['walk1', 'walk2', 'walk3'].indexOf(LOOK[i % 4]) * 2 + (ahead < 7.5 ? 0 : 1),
+          j = ['walk1', 'walk2', 'walk3'].indexOf(LOOK[i % 4]) * 2 + (ahead < 7.5 && !p.ring ? 0 : 1),
           a = people[j];
         (a.userData.step as THREE.InstancedBufferAttribute).setXY(
           n[j],

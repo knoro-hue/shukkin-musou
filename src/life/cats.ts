@@ -19,10 +19,12 @@ export const pawAt = (id: CatId, p: PawId) =>
   p === CATS[id].best ? 1 : CAT.learn[PAW_IDS.filter((q) => q !== CATS[id].best).indexOf(p)];
 export const hasPerk = (s: CatState, p: PerkId) => s.lv >= PERKS[p].lv;
 /** 手の効き目 */
-export const pawPower = (id: CatId, s: CatState) =>
-  PAWS[s.paw].value * (1 + (s.lv - 1) * CAT.grow) * (s.paw === CATS[id].best ? CAT.best : 1);
-/** 次に手を貸すまでの秒数 */
-export const pawWait = (s: CatState) => PAWS[s.paw].wait * (1 - (s.bond / 100) * CAT.bond);
+export const pawPower = (id: CatId, s: CatState, p: PawId = s.paw) =>
+  PAWS[p].value * (1 + (s.lv - 1) * CAT.grow) * (p === CATS[id].best ? CAT.best : 1);
+/** 使った後に休む、猫の番の数 */
+export const pawRest = (s: CatState, p: PawId) => Math.max(0, PAWS[p].wait - (s.bond >= CAT.bond ? 1 : 0));
+/** 戦いで選べる手。お気に入りを先頭に出す */
+export const pawMenu = (id: CatId, s: CatState) => [s.paw, ...pawsOf(id, s.lv).filter((p) => p !== s.paw)];
 
 /** 経験を足す。上がった段階の数を返す */
 export function growCat(s: CatState, xp: number): number {

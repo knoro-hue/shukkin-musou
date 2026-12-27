@@ -185,3 +185,7 @@ export function glyph(id: StyleId, k: PadIcon): string {
   else s = at(w, -38, 0.92, 1, 3) + line('M3 -27a27 27 0 0 1 24 25', 5) + line('M11 -17a19 19 0 0 1 8 11', 3, 0.7);
   return `<svg viewBox="-32 -32 64 64" fill="currentColor" aria-hidden="true">${s}</svg>`;
 }
+
+/** 肉球の絵 */
+export const pawMark = () =>
+  `<svg class="paw" viewBox="0 0 24 24" fill="currentColor"><ellipse cx="12" cy="16" rx="6.4" ry="5.2"/><ellipse cx="4.6" cy="10.4" rx="2.3" ry="3"/><ellipse cx="9.4" cy="6" rx="2.4" ry="3.2"/><ellipse cx="14.8" cy="6" rx="2.4" ry="3.2"/><ellipse cx="19.5" cy="10.4" rx="2.3" ry="3"/></svg>`;

@@ -48,7 +48,12 @@ type Kind =
   | 'streak'
   | 'halo'
   | 'under'
-  | 'under';
+  /** 2点を結ぶ線。弾道・拳の軌跡・重力の線・鎖 */
+  | 'trace'
+  /** 線画の多角形。盾・結晶板・小さな術式 */
+  | 'sign'
+  /** 線画の球体 */
+  | 'cage';
 const BILL =
   'vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); vec2 s = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));';
 const SH: Record<
@@ -57,7 +62,7 @@ const SH: Record<
 > = {
   // uP: x=半角 y=内側の半径
   slash: {
-    n: 16,
+    n: 22,
     geo: () => new THREE.PlaneGeometry(2, 1, 40, 1),
     vs: 'float a = position.x * uP.x, w = pow(max(0., 1. - position.x * position.x), .6), r = mix(1. - (1. - uP.y) * w, 1., position.y + .5); gl_Position = projectionMatrix * modelViewMatrix * vec4(sin(a) * r, 0., cos(a) * r, 1.);',
     fs: `float x = v.x, head = uK * 3.4, n = fbm(vec2(x * 2.2 + uS, v.y * 11.)), y = v.y + (n - .5) * .5 * (1. - v.y);
@@ -74,7 +79,7 @@ const SH: Record<
   },
   // 相手を貫く細い光の線。uP.x=傾き
   streak: {
-    n: 10,
+    n: 18,
     front: true,
     order: 6,
     geo: () => new THREE.PlaneGeometry(2, 2),
@@ -121,7 +126,7 @@ const SH: Record<
       float w = (.05 + .06 * h1(vec2(s, floor(y)))) * (1. - uK * .6), e = min(d, d2 / .55 + step(v.y, .3)), a = ed(e, w) * ed(abs(x), .95); gl_FragColor = ink(1. - e / w * .7, a, uA, uB);`,
   },
   circle: {
-    n: 5,
+    n: 9,
     order: 2,
     geo: () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
     vs: 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);',
@@ -142,6 +147,32 @@ const SH: Record<
     },
     vs: 'vec3 q = position; q.x += sin(uT * 5. + q.y * 5.) * .16 * q.y; q.z += cos(uT * 4.2 + q.y * 5.) * .16 * q.y; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(q, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
     fs: `float n = fbm(vec2(v.x * 9. + uT * 5. + v.y * 5., v.y * 7. - uT * 2.)), e = 1. - abs(dot(normalize(vN), normalize(vE))), x = n + e * .18; float a = ed(.52 + smoothstep(.75, 1., uK) * .5 + smoothstep(.12, 0., uK) * .5 + smoothstep(.75, 1., v.y) * .4, x); gl_FragColor = ink((x - .5) * 2.4, a, uA, uB) * .85;`,
+  },
+  // 向きは mesh の +y。uP.x=太さの半分（m） uP.y=鎖の輪の数（0 で線）
+  trace: {
+    n: 20,
+    front: true,
+    order: 6,
+    geo: () => new THREE.PlaneGeometry(2, 1, 1, 12).translate(0, 0.5, 0),
+    vs: 'vec3 o = modelMatrix[3].xyz, d = modelMatrix[1].xyz, w = o + d * position.y; gl_Position = projectionMatrix * viewMatrix * vec4(w + normalize(cross(d, cameraPosition - w)) * position.x * uP.x, 1.);',
+    fs: `float x = abs(v.x * 2. - 1.), n = uP.y, a, y = v.y; if (n > .5) { float f = fract(y * n), odd = mod(floor(y * n), 2.), q = length(vec2(x * mix(1., 2.6, odd), (f - .5) * 1.7)); a = ed(.42, q) * ed(q, .8) * step(y, uK * 5.) * gone(ns(vec2(v.x * 4., y * n * 2.) + uS), smoothstep(.75, 1., uK)); }
+      else { float w = (1. - uK * uK) * min(1., y * 9. + .25) * mix(1., .55, y); a = ed(x, w) * step(y, uK * 7.); x /= max(w, .01); } gl_FragColor = ink(n > .5 ? .5 : 1. - x * .75, a, uA, uB);`,
+  },
+  // uP.x=角の数
+  sign: {
+    n: 10,
+    front: true,
+    order: 6,
+    geo: () => new THREE.PlaneGeometry(2, 2),
+    vs: 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);',
+    fs: `vec2 p = v * 2. - 1.; float g = atan(p.x, p.y), s = 6.28318 / uP.x, d = cos(floor(.5 + g / s) * s - g) * length(p), R = cos(s * .5) * .96, k = min(1., uK * 7.), rib = abs(sin(g * uP.x * .5)) * length(p);
+      float line = max(ed(abs(d - R * k), .035), ed(abs(d - R * .62 * k), .016)); line = max(line, ed(rib, .014) * step(d, R * k) * step(R * .3, d)); line = max(line, ed(abs(d - R * .3 * k), .02)); float keep = gone(ns(p * 7. + uS), smoothstep(.65, 1., uK)); line *= keep; gl_FragColor = vec4(mix(hue(uA), vec3(1.), .6) * line + hue(uA) * .12 * step(d, R * k) * keep, max(line, step(d, R * k) * .26 * keep));`,
+  },
+  cage: {
+    n: 2,
+    geo: () => new THREE.SphereGeometry(1, 32, 18),
+    vs: 'vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
+    fs: `vec2 q = abs(fract(vec2(v.x * 14. + uT * .5, v.y * 9.)) - .5); float rim = 1. - abs(dot(normalize(vN), normalize(vE))), keep = gone(ns(vec2(v.x * 24., v.y * 12.) + uS), smoothstep(.8, 1., uK)), line = max(ed(.462, q.x), ed(.455, q.y)); line = max(line, ed(.86, rim)) * keep; gl_FragColor = vec4(mix(hue(uA), vec3(1.), .5) * line + hue(uA) * .05 * keep, max(line * .95, .3 * keep));`,
   },
   // 光の後ろに敷く影。ぎざぎざの形で、下の絵に掛け算する。uP.x=1 で床に寝かせる
   under: {
@@ -174,6 +205,15 @@ interface Drop {
   el: Element;
   land: () => void;
 }
+export interface P3 {
+  x: number;
+  y: number;
+  z: number;
+}
+const AIM = new THREE.Vector3(),
+  UP = new THREE.Vector3(0, 1, 0);
+/** 残像の数 */
+const GHOSTS = 5;
 export type DropShape = 'spear' | 'needle' | 'meteor';
 
 export class Blaze {
@@ -263,7 +303,7 @@ export class Blaze {
           grow: [1, 1],
           base: new THREE.Vector3(1, 1, 1),
           spin: 0,
-          sweep: k === 'slash' || k === 'streak',
+          sweep: k === 'slash' || k === 'streak' || k === 'trace',
         };
       });
     }
@@ -478,8 +518,34 @@ export class Blaze {
     this.take('flare', x, y, z, el, t, r, r, r, [0.75, 1.25]);
   }
   /** 画面上の傾き a で相手を貫く線 */
-  streak(x: number, y: number, z: number, len: number, a: number, el: Element, t = 0.3) {
-    this.take('streak', x, y, z, el, t, len, len * 0.09, 1, [0.9, 1.1]).u.uP.value.set(a, 0);
+  streak(x: number, y: number, z: number, len: number, a: number, el: Element, t = 0.3, wide = 0.09) {
+    this.take('streak', x, y, z, el, t, len, len * wide, 1, [0.9, 1.1]).u.uP.value.set(a, 0);
+  }
+  /** a から b まで、まっすぐ走る線。links を渡すと鎖になる */
+  trace(a: P3, b: P3, el: Element, t = 0.3, wide = 0.03, links = 0) {
+    const f = this.take('trace', a.x, a.y, a.z, el, t, 1, 1, 1);
+    AIM.set(b.x - a.x, b.y - a.y, b.z - a.z);
+    const len = Math.max(0.01, AIM.length());
+    f.base.set(1, len, 1);
+    f.mesh.scale.copy(f.base);
+    f.mesh.quaternion.setFromUnitVectors(UP, AIM.divideScalar(len));
+    f.u.uP.value.set(wide, links);
+  }
+  /** 線画の多角形。n は角の数、dir は面の向き、tilt は面の中での傾き */
+  sign(p: P3, r: number, n: number, dir: number, el: Element, t = 0.4, tilt = 0, grow: [number, number] = [1, 1]) {
+    const f = this.take('sign', p.x, p.y, p.z, el, t, r, r, r, grow);
+    f.mesh.rotation.set(0, dir, tilt, 'YXZ');
+    f.u.uP.value.set(n, 0);
+  }
+  /** 線画の球体 */
+  cage(p: P3, r: number, el: Element, t: number, grow: [number, number]) {
+    this.take('cage', p.x, p.y, p.z, el, t, r, r, r, grow);
+  }
+  /** 宙に浮く術式の輪。lean は床からの傾き（0 で水平、1.57 で立てる） */
+  wheel(p: P3, r: number, dir: number, lean: number, el: Element, t: number, spin: number, grow: [number, number]) {
+    const f = this.take('circle', p.x, p.y, p.z, el, t, r, r, r, grow);
+    f.mesh.rotation.set(lean, dir, 0, 'YXZ');
+    f.spin = lean ? 0 : spin;
   }
   /** 強敵の背後に毎コマ置く */
   halo(x: number, y: number, z: number, r: number, el: Element) {
@@ -524,37 +590,11 @@ export class Blaze {
   }
 
   // --- 組み合わせ ---
-  /** 技が当たったとき */
+  /** 当たりの手応え。小さな火花と細い線だけで、煙も爆発も出さない。技ごとの形は arts.ts が受け持つ */
   hit(x: number, y: number, z: number, heavy: boolean, el: Element) {
-    this.flare(x, y, z, heavy ? 2.3 : 1.15, el, heavy ? 0.26 : 0.16);
-    this.sparks(x, y, z, heavy ? 26 : 10, el, heavy ? 12 : 8);
-    if (el.kind === 'bolt') this.bolt(x, z, heavy ? 6 : 3, el, heavy ? 1.5 : 0.8);
-    else this.smoke(x, y, z, heavy ? 9 : 3, el, 0.3, heavy ? 0.9 : 0.5);
-    this.shards(x, y, z, heavy ? 16 : 5, el, heavy ? 9 : 5);
-    const a = rand(-0.9, 0.9);
-    if (!heavy) {
-      this.streak(x, y, z, 1.5, a, el, 0.2);
-      return;
-    }
-    this.under(x, y, z, 2.6, el, 0.34);
-    this.dome(x, y, z, 1.7, el, 0.3);
-    this.streak(x, y, z, 4.6, a, el, 0.36);
-    this.streak(x, y, z, 3.4, a + rand(1.1, 1.9), el, 0.3);
-    for (let i = 0; i < 3; i++)
-      this.puff(
-        x + rand(-0.6, 0.6),
-        y + rand(-0.4, 0.7),
-        z + rand(-0.6, 0.6),
-        [rand(-1, 1), rand(0.3, 1.2), rand(-1, 1)],
-        rand(0.7, 1.1),
-        rand(0.9, 1.4),
-        el.a,
-        0.9,
-        1,
-        0.25,
-        0,
-        1.5,
-      );
+    this.flare(x, y, z, heavy ? 1 : 0.5, el, 0.1);
+    this.sparks(x, y, z, heavy ? 18 : 6, el, heavy ? 11 : 7);
+    if (!heavy) this.streak(x, y, z, 1.6, rand(-0.9, 0.9), el, 0.16, 0.04);
   }
   /** 床を照らす役。戦いの場がつなぐ */ light: (x: number, z: number, r: number, color: number, k: number) => void =
     () => {};
@@ -631,12 +671,16 @@ export class Blaze {
     d.mesh.position.copy(d.a);
     d.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.b.clone().sub(d.a).normalize());
   }
+  /** 残像の入れ物を、戦いの前に全部作っておく。戦いの間は、使い回すだけで新しく作らない */
+  ready(m: CharModel) {
+    for (let i = 0; i < GHOSTS; i++) this.ghost(m, 0.01);
+  }
   /** いまの姿勢の、色のない淡い残像を1つ残す */
   ghost(m: CharModel, t = 0.32) {
     const src = m.group.children[0] as THREE.SkinnedMesh;
     m.group.updateMatrixWorld(true);
     src.skeleton.update();
-    let g = this.ghosts[this.ghostI % 5];
+    let g = this.ghosts[this.ghostI % GHOSTS];
     if (g && g.mesh.skeleton.bones.length !== src.skeleton.bones.length) return;
     if (!g) {
       const mat = new THREE.ShaderMaterial({
@@ -723,7 +767,14 @@ export class Blaze {
         }
       }
   }
-  updateReal(dt: number) {
+  /** いま出ている形と残像の数 */
+  get active() {
+    let n = this.ghosts.filter((g) => g.t > 0).length;
+    for (const L of Object.values(this.pools)) for (const f of L) if (f.t > 0) n++;
+    return n;
+  }
+  /** real は画面の時間（空の暗さ）、dt は体と同じ時計の時間（形と残像） */
+  updateReal(real: number, dt: number) {
     for (const L of Object.values(this.pools))
       for (const f of L) {
         if (f.t <= 0) continue;
@@ -744,11 +795,11 @@ export class Blaze {
         g.mat.uniforms.uO.value = Math.max(0, g.t / g.max) * 0.7;
         if (g.t <= 0) g.mesh.visible = false;
       }
-    this.dim += (this.dimTo - this.dim) * (1 - Math.exp(-(this.dimTo ? 9 : 5) * dt));
+    this.dim += (this.dimTo - this.dim) * (1 - Math.exp(-(this.dimTo ? 9 : 5) * real));
     if (!this.dimTo && this.dim < 0.01) this.dim = 0;
     this.sky.visible = this.dim > 0;
     this.skyU.uK.value = this.dim * 0.94;
-    this.skyU.uT.value += dt;
+    this.skyU.uT.value += real;
   }
   /** 空の中心をカメラに合わせる */
   follow(x: number, z: number) {
@@ -776,7 +827,7 @@ export class Blaze {
   }
 }
 
-/** 足元の陣。時計の文字盤と、仕事の言葉 */
+/** 術式の輪。目盛りと三角と、詠唱の言葉 */
 function seal() {
   const S = 512,
     [cv, g] = makeCanvas(S, S),
@@ -804,7 +855,7 @@ function seal() {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = '900 34px sans-serif';
-  [...'定時退社・有給取得・残業撲滅・直行直帰・'].forEach((t, i, a) => {
+  [...'虚空・因果・深淵・終焉・刹那・無明・境界・'].forEach((t, i, a) => {
     g.save();
     g.rotate((i / a.length) * Math.PI * 2);
     g.fillText(t, 0, -224);
@@ -819,8 +870,7 @@ function seal() {
     }
     g.stroke();
   }
-  g.font = '900 64px sans-serif';
-  g.fillText('退', 0, 4);
+  ring(26, 5);
   const t = new THREE.CanvasTexture(cv);
   t.anisotropy = 4;
   return t;

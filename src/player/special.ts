@@ -1,15 +1,19 @@
 import { audio, vibrate } from '../audio/audio';
 import { PLAIN_LIGHT, type Element } from '../config/look';
-import { lastHit, type Beat, type SpecialDef } from '../config/specials';
+import { firstHit, lastHit, type Beat, type SpecialDef } from '../config/specials';
 import { FINALES, type Finale } from '../config/finales';
 import { DIVE, FINISH } from '../config/turns';
 import { clamp, dirTo, lerp, rand, turnTo } from '../core/math';
+import { ARTS, type ArtId } from '../render/arts';
 import type { World } from '../combat/world';
 import type { Foe } from '../battle/foe';
 import { finale, type Spot } from '../render/finale';
+import { Vector3 } from 'three';
 import type { Player } from './player';
 
 const ease = (k: number) => k * k * (3 - 2 * k),
+  HAND = new Vector3(),
+  OTHER = new Vector3(),
   REACH = 6.5,
   /** 駆け抜けてから振り向くまで(秒) */ PASS = 0.12;
 /** 必殺技の進行。台本（config/specials.ts）を時刻どおりに読む */
@@ -21,8 +25,18 @@ export class Special {
   private i = 0;
   private beats: Beat[];
   private jobs: { t: number; run: () => void }[] = [];
-  private sx: number;
+  /** 押す側。最後に打った場所 */ private sx: number;
   private sz: number;
+  /** 最初の立ち位置。カメラと回り込みの角度は、ここを基準にする */ private cx: number;
+  private cz: number;
+  /** 回り込みの途中 */ private slide: {
+    t: number;
+    sec: number;
+    a0: number;
+    a1: number;
+    r0: number;
+    r1: number;
+  } | null = null;
   private ghostT = 0;
   private aura = 0;
   private orb: { t0: number; t1: number; r: number } | null = null;
@@ -31,6 +45,8 @@ export class Special {
   private share: number;
   /** 途中の当たりの威力。決めの一撃で、まとめて数字にする */ private owed = 0;
   private count = 0;
+  private readonly first: number;
+  private readonly last: number;
   constructor(
     private p: Player,
     private w: World,
@@ -38,21 +54,22 @@ export class Special {
     private target: Foe,
   ) {
     this.el = p.element;
-    this.fin = FINALES[p.styleId];
+    this.fin = { ...FINALES[p.styleId], ...d.fling };
     // 術は、本をしまって両手を空ける
     if (p.styleId === 'psy') p.weapon?.held.stow();
+    this.first = firstHit(d);
+    this.last = lastHit(d);
+    p.line.begin();
     this.beats = [...this.d.beats].sort((a, b) => a.t - b.t);
-    this.sx = p.x;
-    this.sz = p.z;
+    this.sx = this.cx = p.x;
+    this.sz = this.cz = p.z;
     // 相手が多いほど、1人あたりは軽くする
     this.share = FINISH * (w.living.length > 1 ? 0.62 : 1);
-    // 奥義は猫と一緒に出す。猫が育つほど強い
+    // 猫と一緒に出す技は、猫が育つほど強い
     if (d.cat) this.share *= 1 + w.cat.s.lv * 0.02;
     w.fx.blaze.mood(true, this.fin.dark);
-    // カットインの後のため、大技の出だし、決めの直前をゆっくり見せる
-    const big = this.beats.find((b) => ['beam', 'realm', 'rain', 'dash', 'twister'].includes(b.do));
+    // カットインの後のためと、決めの直前をゆっくり見せる
     this.at(0.07, () => w.fx.slow(0.5, 0.45));
-    if (big && big.t > 0.4) this.at(big.t + 0.03, () => w.fx.slow(0.45, 0.4));
     this.at(lastHit(this.d) - 0.13, () => {
       w.fx.slow(0.2, 0.55);
       audio.sfx('inhale');
@@ -75,8 +92,39 @@ export class Special {
   private at(t: number, run: () => void) {
     this.jobs.push({ t, run });
   }
+  /** 光と当たりは、この歩の骨が動いた後に出す。刃先や手のひらの、いまある場所から出る */
+  private show(run: () => void) {
+    this.w.fight?.cue(() => {
+      if (!this.gone) run();
+    });
+  }
+  /** 手元。拳は右手、術は両手の間、そのほかは体の前 */
+  private hand(): Spot {
+    const { model, styleId } = this.p;
+    if (styleId !== 'psy' && styleId !== 'fists') return this.palm();
+    model.group.updateMatrixWorld(true);
+    model.bone.handR.localToWorld(HAND.set(0, -0.09, 0));
+    if (styleId === 'psy') HAND.lerp(model.bone.handL.localToWorld(OTHER.set(0, -0.09, 0)), 0.5);
+    return { x: HAND.x, y: HAND.y, z: HAND.z };
+  }
+  /** 技ごとの光を1つ出す */
+  private art(id: ArtId, n: number, t: number) {
+    const { p, w, target: T } = this,
+      mid = (f: Foe): Spot => ({ x: f.x, y: f.y + Math.min(1.5, f.model.height * 0.55), z: f.z });
+    ARTS[id]({
+      fx: w.fx,
+      el: this.el,
+      hand: this.hand(),
+      dir: dirTo(p.x, p.z, T.x, T.z),
+      to: mid(T),
+      all: w.living.length ? w.living.map(mid) : [mid(T)],
+      n,
+      fly: 0,
+      later: (sec, run) => this.at(t + sec, run),
+    });
+  }
   /** 周りの全員に当てる。途中は手応えだけで、体力は決めの一撃で一度に減る */
-  private hurt(dmg: number, last: boolean, small = false) {
+  private hurt(dmg: number, last: boolean, small = false, late?: number) {
     let any = false;
     this.count++;
     this.owed += dmg;
@@ -87,8 +135,7 @@ export class Special {
       a = dirTo(p.x, p.z, T.x, T.z) - (F.side ? 1.35 : 0);
     for (const f of this.w.living) {
       if (Math.min(Math.hypot(f.x - T.x, f.z - T.z), Math.hypot(f.x - p.x, f.z - p.z)) - f.radius > REACH) continue;
-      const before = f.hp,
-        total = last ? this.owed * this.share * p.might * p.bite(f) : 0;
+      const total = last ? this.owed * this.share * p.might * p.bite(f) : 0;
       if (
         f.takeHit(
           p.infuse({
@@ -100,6 +147,7 @@ export class Special {
             crush: last ? 7 + Math.min(6, this.count * 0.3) : 0,
             down: last,
             heavy: last,
+            delay: late,
           }),
         ) !== 'hit'
       )
@@ -113,13 +161,7 @@ export class Special {
       if (F.numb) f.chill();
       if (F.slam) this.slam(f);
       this.w.addCombo();
-      this.w.events.popup(
-        String(Math.max(1, Math.round(before - Math.max(0, f.hp)) || Math.round(total))),
-        f.x,
-        f.isBoss ? 2.8 : 2.2,
-        f.z,
-        'dmg big sum',
-      );
+      this.w.events.popup(String(Math.max(1, Math.round(f.taken))), f.x, f.isBoss ? 2.8 : 2.2, f.z, 'dmg big sum');
     }
     if (any) {
       this.w.fx.hitStop(last ? F.stop : small ? 0 : 0.025);
@@ -161,113 +203,31 @@ export class Special {
         audio.sfx('inhale');
         break;
       case 'dash': {
-        // 相手をはさんで反対側へ抜ける
-        const a = dirTo(p.x, p.z, T.x, T.z) + rand(-0.7, 0.7),
-          r = T.radius + 1.5;
-        B.ghost(p.model, 0.4);
-        p.x = T.x + Math.sin(a) * r;
-        p.z = T.z + Math.cos(a) * r;
-        w.stage.move(p, p.radius);
-        this.sx = p.x;
-        this.sz = p.z;
-        this.passed = b.t;
-        p.dir = a;
+        const a = p.dir;
         B.slash(T.x, mid, T.z, a + Math.PI / 2, 2.5, 1.5, rand(-1, 1), el, 0.24, 0.72);
         audio.sfx('swing');
         this.hurt(b.dmg, false);
         break;
       }
-      case 'cut':
-        for (let i = 0; i < b.n; i++) {
-          B.slash(
-            T.x,
-            mid + rand(-0.2, 0.5),
-            T.z,
-            rand(0, 6.28),
-            b.r * rand(0.75, 1.1),
-            1.6,
-            rand(-1.4, 1.4),
-            el,
-            0.42,
-            0.78,
-          );
-        }
-        audio.sfx('swingHeavy');
-        this.hurt(b.dmg, !!b.last);
-        break;
       case 'rain':
         for (let i = 0; i < b.n; i++)
           this.at(b.t + i * b.gap, () => {
-            const foes = w.living.filter((f) => Math.hypot(f.x - T.x, f.z - T.z) < REACH),
-              f = i % 2 || !foes.length ? T : foes[(i >> 1) % foes.length],
+            const a = rand(0, 6.28),
               r = i % 3 ? rand(0.4, 3) : 0.2,
-              a = rand(0, 6.28),
-              x = f.x + Math.cos(a) * r,
-              z = f.z + Math.sin(a) * r;
-            if (b.shape === 'bolt') {
-              B.bolt(x, z, 11, el, 2.4, 0.4);
-              B.flare(x, 0.4, z, 1.5, el, 0.2);
-              B.crack(x, z, 1.1, el, 0.9);
-              B.sparks(x, 0.2, z, 8, el, 9, 1.2);
-              audio.sfx('shoot');
-              this.hurt(b.dmg / b.n, false, true);
-              return;
-            }
-            const from: [number, number, number] = b.own
-              ? [p.x + rand(-0.4, 0.4), this.y + 1.3, p.z + rand(-0.4, 0.4)]
-              : [x + rand(-5, 5), rand(9, 12), z + rand(-6, 2)];
-            if (b.own) {
-              B.flare(from[0], from[1], from[2], 0.7, el, 0.1);
-              audio.sfx('shoot');
-            }
-            B.drop(b.shape, from, [x, 0.2, z], b.own ? 0.22 : 0.3, b.size, el, () => {
+              x = T.x + Math.cos(a) * r,
+              z = T.z + Math.sin(a) * r,
+              from: [number, number, number] = [p.x + rand(-0.4, 0.4), this.y + 1.3, p.z + rand(-0.4, 0.4)];
+            B.flare(from[0], from[1], from[2], 0.7, el, 0.1);
+            audio.sfx('shoot');
+            B.drop('needle', from, [x, 0.2, z], 0.22, b.size, el, () => {
               if (this.gone) return;
               B.flare(x, 0.5, z, 1.2 * b.size, el, 0.2);
-              B.dome(x, 0.1, z, 1.3 * b.size, el, 0.32);
               B.sparks(x, 0.3, z, 7, el, 8, 1.3);
-              if (b.size > 1.2) {
-                B.crack(x, z, 1.3, el, 1);
-                B.smoke(x, 0.3, z, 3, el, 0.5, 1);
-              }
-              audio.sfx(b.size > 1.2 ? 'heavy' : 'hit');
+              audio.sfx('hit');
               this.hurt(b.dmg / b.n, false, true);
             });
           });
         break;
-      case 'beam': {
-        const dir = dirTo(p.x, p.z, T.x, T.z);
-        p.dir = dir;
-        const x = p.x + Math.sin(dir) * 0.8,
-          z = p.z + Math.cos(dir) * 0.8;
-        B.beam(x, 1.15, z, dir, 22, b.r, el, b.sec);
-        B.flare(x, 1.15, z, b.r * 1.7, el, b.sec);
-        B.dome(x, 1.15, z, b.r * 2.2, el, 0.5);
-        audio.sfx('copier');
-        audio.sfx('shout');
-        vibrate([30, 20, 200]);
-        w.fx.flash = 0.75;
-        for (let i = 0; i < b.n; i++)
-          this.at(b.t + 0.06 + (i / b.n) * b.sec * 0.92, () => {
-            this.hurt(b.dmg / b.n, false, true);
-            w.fx.addShake(0.4);
-            w.fx.punch(0.3);
-            B.dome(x + Math.sin(dir) * (2 + i * 1.6), 1.15, z + Math.cos(dir) * (2 + i * 1.6), b.r * 1.7, el, 0.35);
-            for (let k = 0; k < 14; k++) {
-              const q = rand(0, 12);
-              B.puff(
-                x + Math.sin(dir) * q,
-                1.15 + rand(-1, 1) * b.r,
-                z + Math.cos(dir) * q,
-                [Math.sin(dir) * 22, rand(-1, 2), Math.cos(dir) * 22],
-                0.4,
-                0.06,
-                el.b,
-                3.2,
-              );
-            }
-          });
-        break;
-      }
       case 'twister':
         B.twister(T.x, T.z, b.r, 9, el, b.sec);
         audio.sfx('inhale');
@@ -289,20 +249,37 @@ export class Special {
         this.hurt(b.dmg, false);
         break;
       }
+      case 'gather': {
+        // 一定の間隔で、外から手元へ吸い込まれる
+        const n = Math.ceil(b.sec / 0.12);
+        for (let i = 0; i < n; i++)
+          this.at(b.t + i * 0.12, () => {
+            const h = this.hand();
+            B.converge(h.x, h.y, h.z, 4 + Math.round((8 * i) / n), 2.2, el);
+          });
+        audio.sfx('charge');
+        break;
+      }
+      case 'focus':
+        w.fx.focus(b.sec);
+        break;
+      case 'invert':
+        w.fx.invert(b.sec);
+        break;
+      case 'hush':
+        audio.hush(b.sec);
+        break;
+      case 'art':
+        this.art(b.id, b.n ?? 0, b.t);
+        if (b.last) this.finish(b.t, b.dmg!, 4, b.late);
+        else if (b.dmg) {
+          audio.sfx('swing');
+          this.hurt(b.dmg, false);
+        }
+        break;
       case 'end':
         finale(this.fin.kind, w.fx, this.palm(), { x: T.x, y: mid, z: T.z }, b.r, el, (s, f) => this.at(b.t + s, f));
-        this.hurt(b.dmg, !!b.last);
-        w.hitProps(T.x, T.z, b.r * 0.6, 60);
-        vibrate([40, 30, 120]);
-        w.fx.flash = b.last ? 0.5 : 0.25;
-        w.fx.punch(b.last ? 1 : 0.5);
-        if (b.last) {
-          this.ended = true;
-          w.fx.slow(0.22, this.fin.slow);
-          if (!this.d.cat) this.at(b.t + 0.2, () => w.cat.finish());
-          w.events.popup(this.d.word, T.x, 4, T.z, 'word');
-          this.at(b.t + 0.32, () => w.fx.blaze.mood(false));
-        }
+        this.finish(b.t, b.dmg, b.r);
         break;
       case 'realm':
         w.fx.realm.open(b.kind, T.x, T.z, el);
@@ -314,6 +291,58 @@ export class Special {
         this.at(b.t + b.sec, () => this.closeRealm());
         break;
     }
+  }
+  /** 決めの一撃。画角が開き、止まり、ゆっくり動く */
+  private finish(t: number, dmg: number, r: number, late?: number) {
+    const { w, target: T } = this;
+    this.hurt(dmg, true, false, late);
+    w.hitProps(T.x, T.z, r * 0.6, 60);
+    vibrate([40, 30, 120]);
+    w.fx.flash = 0.4;
+    w.fx.punch(1);
+    w.fx.shock(T.x, 1.2, T.z);
+    this.ended = true;
+    w.fx.slow(0.22, this.fin.slow);
+    if (!this.d.cat) this.at(t + 0.2, () => w.cat.finish());
+    w.events.popup(this.d.word, T.x, 4, T.z, 'word');
+    this.at(t + 0.32, () => w.fx.blaze.mood(false));
+  }
+  /** 体の移動と持ち替え。骨より先に済ませる */
+  private move(b: Beat) {
+    const { p, w, target: T } = this;
+    if (b.do === 'dash') {
+      // 相手をはさんで反対側へ抜ける
+      const a = dirTo(p.x, p.z, T.x, T.z) + rand(-0.7, 0.7),
+        r = T.radius + 1.5;
+      w.fx.blaze.ghost(p.model, 0.4);
+      p.x = T.x + Math.sin(a) * r;
+      p.z = T.z + Math.cos(a) * r;
+      w.stage.move(p, p.radius);
+      this.sx = p.x;
+      this.sz = p.z;
+      this.passed = b.t;
+      p.dir = a;
+    } else if (b.do === 'step') {
+      const base = dirTo(T.x, T.z, this.cx, this.cz),
+        a0 = dirTo(T.x, T.z, p.x, p.z);
+      // 近い側から回る。真正面から真裏へは、左から
+      let d = (base + b.a - a0) % (Math.PI * 2);
+      if (d > Math.PI + 0.01) d -= Math.PI * 2;
+      if (d < -Math.PI - 0.01) d += Math.PI * 2;
+      this.slide = {
+        t: b.t,
+        sec: b.sec,
+        a0,
+        a1: b.pass ? a0 : a0 + d,
+        r0: Math.hypot(p.x - T.x, p.z - T.z),
+        r1: b.pass ? -b.r : b.r,
+      };
+      // 抜けた後は、振り返らずに終わる
+      if (b.pass) this.passed = this.d.time;
+      this.ghostT = 0;
+      audio.sfx('swing');
+    } else if (b.do === 'stow') p.weapon?.held.stow();
+    else if (b.do === 'take') p.weapon?.held.take();
   }
   private closeRealm() {
     if (!this.w.realm) return;
@@ -330,20 +359,27 @@ export class Special {
       T = this.target,
       B = w.fx.blaze;
     this.t = t;
-    while (this.i < this.beats.length && this.beats[this.i].t <= t) this.run(this.beats[this.i++]);
+    // 段階は、最初の当たり → 決めの一撃 → 余韻 で進む
+    p.line.step(t - this.last, this.last - this.first, d.time - this.last);
+    while (this.i < this.beats.length && this.beats[this.i].t <= t) {
+      const b = this.beats[this.i++];
+      this.move(b);
+      this.show(() => this.run(b));
+    }
     // 動かした先で次の予定が増えることがある
     const due = this.jobs.filter((j) => j.t <= t);
     this.jobs = this.jobs.filter((j) => j.t > t);
-    for (const j of due) j.run();
+    if (due.length) this.show(() => due.sort((a, b) => a.t - b.t).forEach((j) => j.run()));
     // 姿勢
     let q = d.pose[0];
     for (const k of d.pose) if (k[0] <= t) q = k;
     p.model.pose(q[1], q[2] + (t - q[0]) * q[3], 30);
+    p.model.brace.low = d.low && t >= d.low[0] && t < d.low[1] ? 1 : 0;
     // 位置
     if (d.fly && t >= d.fly[0][0]) {
       const F = d.fly,
-        a = dirTo(T.x, T.z, this.sx, this.sz),
-        L0 = Math.hypot(this.sx - T.x, this.sz - T.z),
+        a = dirTo(T.x, T.z, this.cx, this.cz),
+        L0 = Math.hypot(this.cx - T.x, this.cz - T.z),
         far = (f: (typeof F)[number]) => (f[2] === undefined ? L0 : f[2] + T.radius);
       let i = 0;
       while (i < F.length - 1 && F[i + 1][0] <= t) i++;
@@ -358,14 +394,39 @@ export class Special {
       w.stage.move(p, p.radius);
       if (Z[1] !== A[1] && k < 1 && (this.ghostT -= dt) <= 0) {
         this.ghostT = 0.05;
-        B.ghost(p.model, 0.35);
+        this.show(() => B.ghost(p.model, 0.35));
       }
       if (this.y > 0.5 && k < 1 && Z[1] < A[1]) B.streak(p.x, this.y + 1.6, p.z, 2.2, 1.57, this.el, 0.12);
+    }
+    const S = this.slide;
+    if (S) {
+      const k = Math.min(1, (t - S.t) / S.sec),
+        e = ease(k),
+        a = lerp(S.a0, S.a1, e),
+        L = lerp(S.r0, S.r1, e);
+      p.x = T.x + Math.sin(a) * L;
+      p.z = T.z + Math.cos(a) * L;
+      w.stage.move(p, p.radius);
+      if (S.r1 < 0) p.dir = S.a0 + Math.PI;
+      if ((this.ghostT -= dt) <= 0) {
+        this.ghostT = S.sec / 4;
+        this.show(() => B.ghost(p.model, 0.4));
+      }
+      if (k >= 1) {
+        this.slide = null;
+        this.sx = p.x;
+        this.sz = p.z;
+        // 斬り抜けた勢いのまま、相手を前へ飛ばす
+        if (S.r1 < 0) {
+          this.sx = this.cx;
+          this.sz = this.cz;
+        }
+      }
     }
     // すれ違った直後だけは駆け抜けた向きのまま。宙にいる間は、必ず相手を向く
     if (Math.hypot(T.x - p.x, T.z - p.z) > 0.3) {
       const a = dirTo(p.x, p.z, T.x, T.z);
-      if (this.y > 0.2 || t > this.passed + PASS) p.dir = this.passed > 0 ? turnTo(p.dir, a, DIVE.turn * dt) : a;
+      if (this.y > 0.2 || t > this.passed + PASS) p.dir = turnTo(p.dir, a, DIVE.turn * 1.6 * dt);
     }
     if (t < this.aura) B.aura(p.x, this.y, p.z, PLAIN_LIGHT, 0.7, 2);
     if (this.orb && t >= this.orb.t0 && t < this.orb.t1) {
@@ -416,7 +477,7 @@ export class Special {
       m = (n: number) => lerp(A[n] as number, Z[n] as number, k);
     const who = m(5),
       hy = this.y * (1 - who),
-      base = dirTo(this.sx, this.sz, T.x, T.z) + Math.PI;
+      base = dirTo(this.cx, this.cz, T.x, T.z) + Math.PI;
     const yaw = base + m(1),
       h = Math.max(0.35, hy + m(3));
     this.w.cam.shot = { x: lerp(p.x, T.x, who), y: hy + m(4), z: lerp(p.z, T.z, who), dist: m(2), height: h, yaw };
@@ -429,6 +490,8 @@ export class Special {
     this.gone = true;
     this.ended = true;
     this.jobs = [];
+    this.p.line.end();
+    this.p.model.brace.low = 0;
     this.closeRealm();
     this.w.fx.blaze.mood(false);
     if (this.d.cat) this.w.cat.leave();

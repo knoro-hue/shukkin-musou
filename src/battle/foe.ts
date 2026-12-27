@@ -18,6 +18,9 @@ export interface Hit {
   /** 打ち上げる勢い（m/秒） */ lift?: number;
   heavy?: boolean;
   /** 技を締める1撃 */ close?: boolean;
+  /** 背後からの一撃。振り向かずに、前へ崩れる */ behind?: boolean;
+  /** 当たってから、体が動き出すまで（秒）。省くと、当たったその歩から動く */ delay?: number;
+  /** 体力だけを減らし、体は動かさない */ soft?: boolean;
 }
 export type HitResult = 'hit' | 'guard' | 'none';
 /** 元は街や会社の人だった敵。見た目と名前を引き継ぐ */
@@ -27,7 +30,24 @@ export interface Civil {
   /** 物語の人物 id */ who?: string;
 }
 /** 倒れてから立ち上がるまで */
-const DOWN = { lie: 0.5, rise: 0.75 };
+const DOWN = { lie: 0.5, rise: 0.75 },
+  /** のけぞりの長さ */ FLINCH = 0.42;
+/**
+ * 敵の状態。必ずどれか1つだけで、姿勢と座標を書けるのは、その状態の処理だけ
+ *   idle 立つ、move 元の位置へ歩く、act 自分の手番（foeturn.ts と、返し技の誘い込みが動かす）、
+ *   hit のけぞる、down 飛んで倒れる、recover 起き上がる、leave 倒された・逃げた
+ */
+export type FoeState = 'idle' | 'move' | 'act' | 'hit' | 'down' | 'recover' | 'leave';
+/** 移ってよい先。leave からは、戦いの始まり（present）でしか戻らない */
+export const FOE_NEXT: Record<FoeState, readonly FoeState[]> = {
+  idle: ['move', 'act', 'hit', 'down', 'leave'],
+  move: ['idle', 'act', 'hit', 'down', 'leave'],
+  act: ['idle', 'hit', 'down', 'leave'],
+  hit: ['idle', 'hit', 'down', 'leave'],
+  down: ['recover', 'hit', 'down', 'leave'],
+  recover: ['idle', 'hit', 'down', 'leave'],
+  leave: [],
+};
 
 /**
  * 戦う相手の体。自分では動かず、手番の動きは fight.ts が付ける。
@@ -45,7 +65,8 @@ export class Foe {
   /** 体勢。0 で崩れる */ guard = 1;
   maxGuard = 1;
   /** 体勢が崩れている */ broken = false;
-  state: 'stand' | 'hurt' | 'down' | 'leave' = 'stand';
+  state: FoeState = 'idle';
+  /** いちばん最近の一撃で与えられた威力。残りの体力では切り捨てない */ taken = 0;
   since = 0;
   gone = false;
   lv = 1;
@@ -57,7 +78,6 @@ export class Foe {
   weak: ElementId | null = null;
   /** 残りの手番 */ burn = { n: 0, dmg: 0 };
   chillN = 0;
-  /** 手番の動きが付いている間は、自分で姿勢を決めない */ acting = false;
   t = Math.random() * 5;
   /** 浮かせる技の間、宙に留まる */ juggled = false;
   private kx = 0;
@@ -146,20 +166,82 @@ export class Foe {
     return v;
   }
   /** 技で浮かせる。大きな相手は浮かない */
-  juggle(on: boolean) {
+  juggle(on: boolean, high = 0.75) {
     if (this.isBoss || this.juggled === on || (on && !this.alive)) return;
     this.juggled = on;
-    if (on) this.setState('hurt');
-    else if (this.y > 0) this.setState('down');
+    this.hover = high;
+    if (on) this.enter('hit');
+    else if (this.y > 0) {
+      this.flight = Math.sqrt((2 * this.y) / FLING.gravity);
+      this.enter('down');
+    }
+  }
+  private hover = 0;
+  /** 戦いの始まりの姿へ戻す。前の戦いの倒れた・浮いた・逃げたなどを持ち越さない */
+  present() {
+    this.state = 'idle';
+    this.x = this.home.x;
+    this.z = this.home.z;
+    this.settle();
+    this.leaveT = this.crashT = this.hits = 0;
+    this.away = this.broken = this.gone = false;
+    this.guard = this.maxGuard;
+    this.hp = this.maxHp;
+    this.burn.n = this.burn.dmg = this.chillN = 0;
+    this.dir = this.dirToPlayer;
+    this.model.present();
+    this.sync(0);
+  }
+  /** はっきり見える姿で、初期の位置に立っている */
+  get presented() {
+    const g = this.model.group;
+    return (
+      this.alive &&
+      g.visible &&
+      !!g.parent &&
+      this.model.opacity === 1 &&
+      Math.hypot(g.position.x - this.home.x, g.position.z - this.home.z) < 0.01
+    );
   }
   /** 体勢を立て直す */
   recover() {
     this.broken = false;
     this.guard = this.maxGuard;
   }
-  protected setState(s: Foe['state']) {
+  /** 状態を替える、ただ1つの入り口。移れない先なら何もせず false */
+  enter(s: FoeState): boolean {
+    if (!FOE_NEXT[this.state].includes(s)) return false;
+    const was = this.state;
     this.state = s;
     this.since = 0;
+    // 打たれ終えたら、勢い・回転・光を必ず初めの値へ戻す
+    if (s === 'idle' && (was === 'hit' || was === 'recover')) this.settle();
+    return true;
+  }
+  /** 打たれて変わったものを、全て初めの値へ戻す */
+  private settle() {
+    this.y = this.vy = this.kx = this.kz = this.flight = this.spin = 0;
+    this.juggled = this.rolled = false;
+    this.late = this.aim = null;
+    this.model.neutral();
+  }
+  /** 自分の手番の姿勢。打たれて手番の動きが止まっている間は、何もしない */
+  act(pose: string, t: number, rate: number) {
+    if (this.state === 'act') this.model.pose(pose, t, rate);
+  }
+  /** 自分の手番の移動 */
+  go(x: number, z: number) {
+    if (this.state !== 'act') return;
+    this.x = x;
+    this.z = z;
+  }
+  /** 立っていて、すぐに手番へ移れる */
+  get ready() {
+    return this.state === 'idle' || this.state === 'move' || this.state === 'act';
+  }
+  /** 反応が始まるまでの残り秒数。0 なら、もう始まっている */
+  get reactIn() {
+    return this.late?.t ?? 0;
   }
   push(sx: number, sz: number, v: number) {
     const a = dirTo(sx, sz, this.x, this.z);
@@ -175,11 +257,23 @@ export class Foe {
     if (!this.alive) return 'none';
     const m = this.modify(h);
     this.model.flash(m.guard ? 0x8090a0 : 0xffffff, m.guard ? 0.05 : 0.1);
-    if (!this.w.practice) this.hp = Math.max(this.floor, this.hp - h.dmg * m.mul * (this.broken ? BREAK.mul : 1));
+    this.taken = h.dmg * m.mul * (this.broken ? BREAK.mul : 1);
+    if (!this.w.practice) this.hp = Math.max(this.floor, this.hp - this.taken);
+    if (this.hp > 0 && m.guard) return 'guard';
+    if (this.hp > 0 && !this.broken && !this.w.practice && (this.guard -= h.crush) <= 0) this.crumble();
+    // 前の一撃の反応がまだなら、いまの一撃とまとめて1回だけ反応する
+    if (this.late) h = { ...h, down: h.down || this.late.h.down, knock: Math.max(h.knock, this.late.h.knock) };
+    this.late = null;
+    if (!h.delay) return this.answer(h);
+    // 斬られたことに気づくまでの一瞬。その場で背を反らし、遅れて崩れる
+    if (!this.isBoss) this.enter('hit');
+    this.late = { t: h.delay, h };
+    return 'hit';
+  }
+  /** 反応の始まり */
+  private answer(h: Hit): HitResult {
     if (this.hp <= 0) return this.fall(h);
-    if (m.guard) return 'guard';
-    if (!this.broken && !this.w.practice && (this.guard -= h.crush) <= 0) this.crumble();
-    this.react(h);
+    if (!h.soft) this.react(h);
     return 'hit';
   }
   /** 声の持ち主。名のある相手だけ */
@@ -192,17 +286,23 @@ export class Foe {
     this.broken = true;
     this.w.fight?.onBreak(this);
   }
+  private late: { t: number; h: Hit } | null = null;
+  /** 打たれて向く先。急に向きを変えず、短い間に回る */ private aim: number | null = null;
+  /** 前へ一回転している角度 */ private spin = 0;
+  /** 前へ一回転して倒れる */ private rolled = false;
   /** 打たれた動き */
   protected react(h: Hit) {
     this.hits++;
-    const a = dirTo(this.x, this.z, h.sx, h.sz);
-    if (angDiff(a, this.dir) > 0.2) this.dir = a;
+    const a = dirTo(this.x, this.z, h.sx, h.sz) + (h.behind ? Math.PI : 0);
+    if (angDiff(a, this.dir) > 0.2) this.aim = a;
+    this.rolled = !!h.behind && !!h.down;
     this.push(h.sx, h.sz, h.knock);
     if (h.down) this.toss(h.lift ?? (h.heavy ? 5.4 : 3.6));
-    this.setState(h.down && !this.juggled ? 'down' : 'hurt');
+    this.enter(h.down && !this.juggled ? 'down' : 'hit');
   }
   protected fall(h: Hit): HitResult {
     this.push(h.sx, h.sz, Math.max(5, h.knock));
+    this.rolled = !!h.behind;
     this.leave(h.lift);
     return 'hit';
   }
@@ -241,7 +341,9 @@ export class Foe {
   /** 倒した敵は目を回して早退する */
   private leave(lift = 6.2) {
     this.hp = 0;
-    this.setState('leave');
+    this.enter('leave');
+    this.late = null;
+    this.juggled = false;
     if (this.away) this.vy = this.flight = 0;
     else this.toss(lift);
     // 高く飛んだぶん、起き上がるのも遅らせる
@@ -255,13 +357,22 @@ export class Foe {
     this.t += dt;
     this.since += dt;
     this.crashT -= dt;
+    if (this.late && (this.late.t -= dt) <= 0) {
+      const { h } = this.late;
+      this.late = null;
+      this.answer(h);
+    }
+    if (this.aim !== null) {
+      this.dir = turnTo(this.dir, this.aim, 22 * dt);
+      if (angDiff(this.dir, this.aim) < 0.01) this.aim = null;
+    }
     this.x += this.kx * dt;
     this.z += this.kz * dt;
     const f = Math.exp(-(this.y > 0.02 && !this.juggled ? FLING.air : FLING.floor) * dt);
     this.kx *= f;
     this.kz *= f;
     if (this.juggled && this.state !== 'leave') {
-      this.y = damp(this.y, 0.75 + Math.sin(this.t * 9) * 0.05, 9, dt);
+      this.y = damp(this.y, this.hover + Math.sin(this.t * 9) * 0.05, 9, dt);
       this.vy = 0;
     } else if (this.y > 0 || this.vy > 0) {
       this.vy -= FLING.gravity * dt;
@@ -271,7 +382,7 @@ export class Foe {
     if (this.state === 'leave') this.leaving(dt);
     else {
       this.bounce();
-      if (!this.acting) this.rest(dt);
+      if (this.state !== 'act') this.rest(dt);
     }
     this.sync(dt);
   }
@@ -292,20 +403,23 @@ export class Foe {
   protected rest(dt: number) {
     const m = this.model;
     // 技で浮いている間は、のけぞったまま宙に留まる
-    if (this.juggled && (this.state !== 'hurt' || this.since > 0.26)) {
+    if (this.juggled && (this.state !== 'hit' || this.since > 0.26)) {
       m.pose('knock', 0.17 + Math.sin(this.t * 5) * 0.03, 12);
       return;
     }
-    if (this.state === 'hurt') {
+    if (this.state === 'hit') {
       m.pose(this.hits % 2 ? 'hurt' : 'hurt2', this.since, 34);
-      if (this.since > 0.42 && !this.juggled) this.setState('stand');
+      if (this.since > FLINCH && !this.juggled && !this.late) this.enter('idle');
       return;
     }
     if (this.state === 'down') {
-      const t = this.since - this.flight;
-      if (t < DOWN.lie) m.pose('knock', this.tumble, 30);
-      else m.pose('getUp', t - DOWN.lie, 24);
-      if (t > DOWN.lie + DOWN.rise) this.setState('stand');
+      m.pose('knock', this.tumble, 30);
+      if (this.since > this.flight + DOWN.lie && this.y === 0) this.enter('recover');
+      return;
+    }
+    if (this.state === 'recover') {
+      m.pose('getUp', this.since, 24);
+      if (this.since > DOWN.rise) this.enter('idle');
       return;
     }
     if (this.broken) {
@@ -316,7 +430,10 @@ export class Foe {
     const dx = this.home.x - this.x,
       dz = this.home.z - this.z,
       d = Math.hypot(dx, dz);
-    if (d > 0.12 && !this.w.fight?.striking(this)) {
+    // 歩き出す距離と止まる距離を変えて、境目で行ったり来たりしない
+    const walk = !this.w.fight?.striking(this) && d > (this.state === 'move' ? 0.04 : 0.2);
+    if (walk !== (this.state === 'move')) this.enter(walk ? 'move' : 'idle');
+    if (walk) {
       const v = Math.min(d, Math.min(3.4, 0.6 + d * 2.2) * dt);
       this.x += (dx / d) * v;
       this.z += (dz / d) * v;
@@ -347,9 +464,23 @@ export class Foe {
     if (t < 2.1 && !this.away) this.w.fx.dizzy(this.x, this.y + (t < 0.6 ? 0.6 : 2.1), this.z, this.t);
   }
   sync(dt: number) {
-    const g = this.model.group;
-    g.position.set(this.x, this.y + this.w.stage.lift(this.x, this.z), this.z);
-    g.rotation.y = this.dir;
+    const g = this.model.group,
+      up = this.y + this.w.stage.lift(this.x, this.z);
+    // 背後から斬られたら、前のめりに一回転してから倒れる
+    if (this.rolled && this.flight > 0 && this.since < this.flight) {
+      const k = this.since / this.flight;
+      this.spin = k * k * (3 - 2 * k) * Math.PI * 2;
+    } else if (this.spin) {
+      // 途中で次の一撃を受けても、角度を飛ばさず、近い側へ起こす
+      this.spin = damp(this.spin, this.spin < Math.PI ? 0 : Math.PI * 2, 16, dt);
+      if (this.spin < 0.02 || this.spin > Math.PI * 2 - 0.02) this.spin = 0;
+    }
+    const a = this.spin;
+    if (a) this.model.tumble(this.x, up, this.z, this.dir, a);
+    else {
+      g.position.set(this.x, up, this.z);
+      g.rotation.set(0, this.dir, 0);
+    }
     this.model.update(dt);
   }
   say(s: string) {

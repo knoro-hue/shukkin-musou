@@ -15,8 +15,9 @@ const foe = () => {
     g.story.actors.find((x) => x.def.foe === 'jerk'),
     false,
   );
-  g.player.gauge = 60;
-  g.world.cat.offer = () => false;
+  g.player.gauge = 100;
+  g.player.mine = { ...g.player.mine, rank: 30 };
+  g.world.cat.away = true;
   g.player.maxHp = g.player.hp = 1e5;
   for (const f of g.world.living) f.maxHp = f.hp = 1e5;
   window.AUTO = { react: 'parry' };
@@ -42,9 +43,9 @@ const CUTS = {
       [2.0, 2.8, 'a'],
     ],
   },
-  rulers: duel('hayase', 'rulers', [HIT, tech(1)], 6),
-  harisen: duel('iwakura', 'harisen', [HIT, tech(1)], 6),
-  fists: duel('taira', 'fists', [HIT, tech(5)], 6),
+  rulers: duel('hayase', 'rulers', [tech(5), HIT], 7),
+  harisen: duel('iwakura', 'harisen', [tech(4), HIT], 7),
+  fists: duel('taira', 'fists', [tech(4), HIT], 7),
   stapler: duel('matoba', 'stapler', [HIT, tech(1)], 6),
   psy: duel('fumizuki', 'psy', [tech(2), HIT], 6),
   // 相手の番：受け流して切り返す

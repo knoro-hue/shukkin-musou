@@ -23,8 +23,8 @@ import { WEAPONS, type GearId } from '../config/weapons';
 import { LIFE } from '../config/life';
 import { REST_IDS, restNeed, RESTS, type RestId } from '../config/rest';
 import { dateOf, isHoliday, signed, titleOf, yen, type Life } from '../life/life';
-import { glyph } from './glyphs';
-import { pawMark, type CatActions } from './catui';
+import { glyph, pawMark } from './glyphs';
+import type { CatActions } from './catui';
 import { GachaUi, type GachaActions } from './gachaui';
 import type { RoomActions } from './roomui';
 import { CHAPTERS, cluesOf, SAGA, sagaNow } from '../story/saga';
@@ -200,8 +200,8 @@ export class Ui extends GachaUi {
         WEAPONS[id].style,
       )
         .map(
-          ([k, n, note, need]) =>
-            `<span>${k}</span><b class="${need > rank ? 'yet' : ''}">${n}<small>${need > rank ? `ランク${need}で覚える` : note}</small></b>`,
+          ([k, n, note, need, read]) =>
+            `<span>${k}</span><b class="${need > rank ? 'yet' : ''}">${n}<small>${need > rank ? `ランク${need}で覚える` : `${read ? `${read}<br>` : ''}${note}`}</small></b>`,
         )
         .join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
