@@ -15,6 +15,9 @@ export interface Swing {
   /** 大きく踏み込む・跳びかかる */ leap?: boolean;
   /** 光の軌跡の傾き。0 が水平、1.57 が縦 */ tilt: number;
   /** 飛び道具。光が届くまでの秒数を足す */ shot?: boolean;
+  /** 深く踏み込む動き。脚を伸ばさず、元の沈み込みのまま見せる */ deep?: boolean;
+  /** 腰と脚と胴に使う動き。元の動きが棒立ちで腰を引いているものは、深く踏み込む動きに差し替え、腕だけを使う */
+  body?: 'heavy' | 'slashA' | 'slashB' | 'palm';
 }
 const s = (clip: string, hit: number, pre: number, post: number, o: Partial<Swing> = {}): Swing => ({
     clip,
@@ -28,33 +31,33 @@ const s = (clip: string, hit: number, pre: number, post: number, o: Partial<Swin
   acro = { air: true, rate: 1.05 } as const;
 
 export const SWINGS = {
-  // 剣・大剣・斧：両手で振る
-  down: s('cutDown', 0.77, 0.52, 0.3, { tilt: 1.35 }),
-  back: s('cutBack', 0.8, 0.5, 0.28, { tilt: -0.55 }),
-  cross: s('cutCross', 0.75, 0.48, 0.26, { tilt: 0.6 }),
-  flat: s('cutFlat', 0.9, 0.5, 0.26, { tilt: 0.08 }),
-  sweepA: s('sweepA', 0.7, 0.46, 0.26, { tilt: 0.3 }),
-  sweepB: s('sweepB', 0.9, 0.5, 0.28, { tilt: -0.3 }),
-  low: s('sweepLow', 1.04, 0.52, 0.28, { tilt: 0.15 }),
-  big: s('sweepBig', 1.08, 0.62, 0.42, { tilt: -0.2 }),
+  // 剣・大剣・斧：両手で振る。cross は肩に担いで踏み込み、斜めに斬り下ろす袈裟斬り
+  down: s('cutDown', 0.77, 0.52, 0.3, { tilt: 1.35, body: 'slashB' }),
+  back: s('cutBack', 0.8, 0.5, 0.28, { tilt: -0.55, body: 'slashA' }),
+  cross: s('heavy', 0.433, 0.4, 0.34, { rate: 1.05, tilt: 0.75, deep: true }),
+  flat: s('cutFlat', 0.9, 0.5, 0.26, { tilt: 0.08, body: 'slashA' }),
+  sweepA: s('sweepA', 0.7, 0.46, 0.26, { tilt: 0.3, body: 'slashB' }),
+  sweepB: s('sweepB', 0.9, 0.5, 0.28, { tilt: -0.3, body: 'slashA' }),
+  low: s('sweepLow', 1.04, 0.52, 0.28, { tilt: 0.15, body: 'slashB' }),
+  big: s('sweepBig', 1.08, 0.62, 0.42, { tilt: -0.2, body: 'slashA' }),
   // 片手の剣・双剣
-  slashA: s('slashA', 0.233, 0.23, 0.17, { rate: 0.9, tilt: 0.5 }),
-  slashB: s('slashB', 0.233, 0.23, 0.2, { rate: 0.9, tilt: -0.5 }),
-  rise: s('slashC', 0.18, 0.18, 0.28, { rate: 0.75, tilt: -1.2 }),
-  heavy: s('heavy', 0.433, 0.4, 0.34, { tilt: 1.3 }),
+  slashA: s('slashA', 0.233, 0.23, 0.17, { rate: 0.9, tilt: 0.5, deep: true }),
+  slashB: s('slashB', 0.233, 0.23, 0.2, { rate: 0.9, tilt: -0.5, deep: true }),
+  rise: s('slashC', 0.18, 0.18, 0.28, { rate: 0.75, tilt: -1.2, deep: true }),
+  heavy: s('heavy', 0.433, 0.4, 0.34, { tilt: 1.3, deep: true }),
   // 突き
-  stab: s('stab', 0.7, 0.46, 0.26, { thrust: true }),
-  stabB: s('stabB', 0.52, 0.42, 0.24, { thrust: true }),
-  stabDeep: s('stabDeep', 1.08, 0.58, 0.4, { thrust: true, leap: true }),
+  stab: s('stab', 0.7, 0.46, 0.26, { thrust: true, body: 'palm' }),
+  stabB: s('stabB', 0.52, 0.42, 0.24, { thrust: true, body: 'palm' }),
+  stabDeep: s('stabDeep', 1.08, 0.58, 0.4, { thrust: true, leap: true, body: 'palm' }),
   // 拳
   straight: s('straight', 0.53, 0.38, 0.2, { rate: 1.2 }),
-  punch: s('punch', 0.62, 0.42, 0.22, { rate: 1.2 }),
+  punch: s('punch', 0.62, 0.42, 0.22, { rate: 1.2, body: 'heavy' }),
   body: s('body', 0.52, 0.38, 0.2, { rate: 1.2 }),
-  upper: s('upper', 0.55, 0.4, 0.3, { tilt: -1.3 }),
+  upper: s('upper', 0.55, 0.4, 0.3, { tilt: -1.3, body: 'heavy' }),
   lead: s('lead', 0.32, 0.28, 0.18, { left: true, rate: 1.15 }),
-  lunge: s('lunge', 0.62, 0.46, 0.28, { leap: true }),
+  lunge: s('lunge', 0.62, 0.46, 0.28, { leap: true, body: 'heavy' }),
   chopL: s('chopL', 0.36, 0.32, 0.2, { left: true, tilt: 0.9 }),
-  palm: s('palm', 0.52, 0.44, 0.36, { leap: true }),
+  palm: s('palm', 0.52, 0.44, 0.36, { leap: true, deep: true }),
   dive: s('dive', 0.49, 0.44, 0.44, { leap: true, tilt: 1.2 }),
   // 蹴り
   front: s('kickFront', 0.42, 0.36, 0.26, { foot: true, tilt: 1.3 }),
@@ -90,11 +93,15 @@ export interface Blade {
   /** 左右を入れ替える */ flip: boolean;
   /** 宙返りなどの間、腕だけ別の技を重ねる */ arms: Swing | null;
 }
+const SLOW = { heavy: 1.1, slashA: 0.62, slashB: 0.62, palm: 1.05 };
 export const bladeOf = (ref: SwingRef): Blade => {
   const flip = ref.endsWith('~'),
     [a, b] = ref.replace('~', '').split('+') as SwingId[],
-    arms = b ? SWINGS[b] : null,
-    q: Swing = SWINGS[a];
+    own: Swing = SWINGS[a],
+    base: Swing = own.body ? SWINGS[own.body] : own,
+    arms = b ? SWINGS[b] : own.body ? own : null,
+    // 片手剣の速い踏み込みは、両手で振る重さに合わせて遅くする
+    q: Swing = own.body ? { ...base, rate: Math.min(base.rate, SLOW[own.body]), leap: own.leap } : base;
   // 腕を重ねたときは、軌跡も飛び道具かどうかも、腕の技に従う
   return {
     s: arms

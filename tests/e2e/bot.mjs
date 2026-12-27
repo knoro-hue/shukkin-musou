@@ -35,12 +35,14 @@ function decide() {
     const s = g.tutorial.step,
       open = (q) => !!document.querySelector(`#cmd [data-k=${q}]`),
       cost = Math.min(...F.techs.map((m) => F.cost(m)));
-    if (open('back')) return { ...base, tut: s, act: 'cmd', k: open('t0') ? 't0' : 's0' };
+    // いまのやる気で出せる、いちばん強い技
+    const best = F.techs.findLastIndex((m) => !m.buff && F.cost(m) <= p.gauge);
+    if (open('back')) return { ...base, tut: s, act: 'cmd', k: open('t0') ? `t${Math.max(0, best)}` : 's0' };
     if (s === 'skill') return { ...base, tut: s, act: 'cmd', k: 'tech' };
     if (s) return { ...base, tut: s, act: 'cmd', k: s === 'guard' ? 'guard' : 'attack' };
     if (!F.blocked({ kind: 'special' })) return { ...base, act: 'cmd', k: 'special' };
     if (p.hp < p.maxHp * 0.3 && F.rounds % 2) return { ...base, act: 'cmd', k: 'guard' };
-    return { ...base, act: 'cmd', k: p.gauge >= cost + 30 && !F.techs[0].buff ? 'tech' : 'attack' };
+    return { ...base, act: 'cmd', k: p.gauge >= cost + 30 ? 'tech' : 'attack' };
   }
   {
     const goal = g.goal;

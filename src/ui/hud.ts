@@ -1,3 +1,4 @@
+import { CHECK } from '../config/check';
 import { BOSSES, type BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
 import { INPUT } from '../config/tuning';
@@ -64,7 +65,7 @@ export abstract class Hud {
     add('<div id="flash"></div>');
     this.layer = add('<div id="layer"></div>');
     add(
-      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">やる気</div><div class="bar gauge"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><u></u><b></b><span></span><em></em></div></div>`,
+      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">やる気<b class="zeal"></b></div><div class="bar gauge"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><u></u><b></b><span></span><em></em></div></div>`,
     );
     add(
       '<div id="focus" class="hide"><div class="ti"></div><div class="track"><u></u><s></s><i></i></div><div class="msg"></div></div>',
@@ -150,6 +151,31 @@ export abstract class Hud {
     this.set(`show-${id}`, on, () => this.el[id].classList.toggle('hide', !on));
   }
 
+  /** 確認用の表示で、次の武器へ */ onSwap = () => {};
+  /** 確認用の表示。false で消す */
+  probe(v: false | { weapon: string; clip: string; fix: boolean; clamp: boolean }) {
+    if (!v && !this.el.probe) return;
+    if (!this.el.probe) {
+      this.el.probe = document.createElement('div');
+      this.el.probe.id = 'probe';
+      this.root.append(this.el.probe);
+      this.el.probe.addEventListener('pointerdown', (e) => {
+        const k = (e.target as HTMLElement).closest<HTMLElement>('[data-p]')?.dataset.p;
+        e.stopPropagation();
+        if (k === 'swap') this.onSwap();
+        if (k === 'fix') CHECK.now = CHECK.now === 'raw' ? 'off' : 'raw';
+        if (k === 'clamp') CHECK.clamp = !CHECK.clamp;
+      });
+    }
+    this.el.probe.classList.toggle('hide', !v);
+    if (!v) return;
+    this.set('probe', Object.values(v).join(), () => {
+      const sw = (k: string, t: string, on: boolean) =>
+        `<button data-p="${k}" class="${on ? 'on' : ''}">${t} ${on ? 'ON' : 'OFF'}</button>`;
+      this.el.probe.innerHTML = `<p>武器 ${v.weapon}</p><p>動き ${v.clip}</p><div><button data-p="swap">次の武器</button>${sw('fix', '補正', v.fix)}${sw('clamp', '姿勢の上限', v.clamp)}</div>`;
+    });
+  }
+
   // --- 戦闘中の表示 ---
   hud(on: boolean) {
     this.hudOn = on;
@@ -166,8 +192,8 @@ export abstract class Hud {
       this.action(null);
     }
   }
-  /** two はやる気を2本分ためられるとき */
-  bars(hp: number, gauge: number, two: boolean, clock: number, floor: string, start: number) {
+  /** mark は必殺が使える量の目印の位置（0〜1、0 なら出さない）。zeal はやる気の数 */
+  bars(hp: number, gauge: number, mark: number, zeal: number, clock: number, floor: string, start: number) {
     const h = Math.round(hp * 200) / 200,
       g = Math.round(gauge * 100) / 100,
       t = clockText(clock);
@@ -182,7 +208,12 @@ export abstract class Hud {
       b.classList.toggle('full', g >= 1);
       (b.firstElementChild as HTMLElement).style.transform = `scaleX(${g})`;
     });
-    this.set('two', two, () => this.el.hud.querySelector('.gauge')!.classList.toggle('two', two));
+    this.set('two', mark, () => {
+      const b = this.el.hud.querySelector<HTMLElement>('.gauge')!;
+      b.classList.toggle('two', mark > 0);
+      b.style.setProperty('--mark', `${mark * 100}%`);
+    });
+    this.set('zeal', zeal, () => (this.el.hud.querySelector('.zeal')!.textContent = `${zeal}`));
     this.set('clock', `${t}${floor}`, () => {
       const c = this.el.hud.querySelector('#clock')!;
       c.querySelector('span')!.textContent = t;
@@ -291,7 +322,7 @@ export abstract class Hud {
     (this.el.stick.firstElementChild as HTMLElement).style.transform =
       `translate(${st.x - st.ox}px, ${st.y - st.oy}px)`;
   }
-  /** 出した技の名前。連続技は数を重ねる */
+  /** 出した技の名前 */
   chain(name: string, first: boolean) {
     const c = this.el.chain,
       n = first ? 1 : Number(c.dataset.n ?? 0) + 1;

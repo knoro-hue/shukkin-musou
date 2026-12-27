@@ -2,11 +2,13 @@ import type { StyleId } from './moves';
 
 /** ターン制の戦いの数値。時間は全て秒 */
 /** 主人公の1撃：威力と体勢を崩す力の倍率 */
-export const POWER = { dmg: 1.35, crush: 1.25 };
-/** 連続技の後に追撃が続く確率。1回目、2回目、3回目。体勢が崩れた相手には必ず続く */
-export const CHASE = [0.4, 0.6, 0.6];
-/** 1撃ごと、守りの成功ごとなどにたまる、やる気 */
-export const ZEAL = { hit: 3.4, dodge: 7, parry: 11, turn: 5, guard: 16, start: 25 };
+export const POWER = { dmg: 1.8, crush: 1.6 };
+/** 攻撃、魔法、守りの成功ごとなどにたまる、やる気。技は使うだけでたまらない */
+export const ZEAL = { attack: 18, magic: 5, dodge: 7, parry: 11, turn: 5, guard: 16, start: 25 };
+/** 能力解放によるやる気の後押し：始めの値と上限に足す量、たまる量と消費の倍率、技で倒したときに戻る割合 */
+export const BOOST = { start: 25, cap: 50, gain: 1.35, thrift: 0.82, refund: 0.5 };
+/** 必殺技・奥義の威力の倍率 */
+export const FINISH = 2;
 export const GUARD = {
   /** 防御を選んでから次の番まで：受けるダメージの倍率 */ taken: 0.5,
   /** 回復する割合 */ heal: 0.06,
@@ -61,8 +63,10 @@ export const FLING = {
 /** 大技の見せ方。溜めて止まり、一気に振り抜き、決めの形で残る */
 export const GRAND = {
   /** 技の名乗り（秒） */ pose: 0.46,
-  /** 振りかぶって止まる長さ。技の締め、攻撃の締め、離れて撃つ技 */ hold: { tech: 0.34, chain: 0.2, far: 0.24 },
+  /** 振りかぶって止まる長さ。技の締め、攻撃、離れて撃つ技 */ hold: { tech: 0.34, attack: 0.24, far: 0.24 },
   /** 跳び上がる高さ。重い技ほど高い */ jump: { base: 0.7, perCrush: 0.1, max: 1.5 },
   /** 突きの前に身を引く距離 */ recoil: 0.7,
-  /** 振り抜いた形で残る長さ */ keep: { tech: 0.36, chain: 0.2 },
+  /** 振り抜いた形で残る長さ */ keep: { tech: 0.36, attack: 0.26 },
+  /** 背後へ回るために姿を消す長さ、相手の背から離れる距離（離れて戦う武器） */ slip: { sec: 0.24, gap: 1.15 },
+  /** その場から飛ばした光が届くまで */ fly: 0.2,
 };

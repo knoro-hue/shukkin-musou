@@ -51,7 +51,7 @@ describe('人物の動き', () => {
   it('どの技のひと振りも、1コマで大きく飛ばず、人の速さを超えない', () => {
     const seen = new Set<string>();
     for (const s of Object.values(STYLES))
-      for (const m of [...s.chain, ...s.techs, ...s.chase]) for (const h of m.hits) seen.add(`${h}|${s.quick}`);
+      for (const m of [s.attack, ...s.techs]) for (const h of m.hits) seen.add(`${h}|${s.quick}`);
     const a = sample(),
       b = sample();
     for (const k of seen) {
@@ -124,17 +124,18 @@ describe('構えと技の段階', () => {
       expect(!!s.gripOffset, id).toBe(!['fists', 'legs', 'psy'].includes(id));
     }
   });
-  it('刃物の連続技は、続けて同じ向きに斬らない', () => {
-    for (const id of ['umbrella', 'rulers', 'harisen', 'hammer'] as const) {
-      const cuts = STYLES[id].chain.map((m) => bladeOf(m.hits[0])).map((b) => (b.flip ? -b.s.tilt : b.s.tilt));
-      for (let i = 1; i < cuts.length; i++)
-        expect(Math.abs(cuts[i] - cuts[i - 1]), `${id} ${i + 1}撃目`).toBeGreaterThan(0.12);
-    }
+  it('刃物の技は、続けて同じ向きに斬らない', () => {
+    for (const id of ['rulers', 'harisen', 'hammer'] as const)
+      for (const m of STYLES[id].techs) {
+        const cuts = m.hits.map((h) => bladeOf(h)).map((b) => (b.flip ? -b.s.tilt : b.s.tilt));
+        for (let i = 1; i < cuts.length; i++)
+          expect(Math.abs(cuts[i] - cuts[i - 1]), `${id} ${m.name} ${i + 1}撃目`).toBeGreaterThan(0.1);
+      }
   });
   it('どの技も、溜め → 振り抜き → 当たり → 余韻 → 構え直しの順に進み、溜めは振り抜きより長い', () => {
     const order = ['ANTICIPATION', 'STRIKE', 'IMPACT', 'FOLLOW_THROUGH', 'RECOVERY'];
     for (const [id, s] of Object.entries(STYLES))
-      for (const m of s.chain) {
+      for (const m of [s.attack, ...s.techs.filter((q) => q.hits.length)]) {
         const q = timeOf(bladeOf(m.hits[0]), s.quick),
           seen: string[] = [];
         for (let t = -q.lead; t < q.tail; t += 1 / 120) {

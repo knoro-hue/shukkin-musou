@@ -32,8 +32,9 @@ import { store } from '../save/save';
 import { jokerOut } from '../story/script';
 import { Story, type Actor } from '../story/story';
 import { ARENAS } from '../config/arenas';
-import { ENCOUNTER } from '../config/battle';
 import { CHECK, CHECKS, type Check } from '../config/check';
+import { CATEGORY } from '../config/posture';
+import { clipName } from '../render/motion';
 import { Stage } from '../stage/stage';
 import { Tutorial } from '../tutorial';
 import { Screen } from '../ui/screen';
@@ -81,10 +82,14 @@ export class Game extends MenuFlow {
     if (q.has('debug')) {
       (window as unknown as { __game: Game }).__game = this;
       (window as unknown as { __audio: typeof audio }).__audio = audio;
+      (window as unknown as { __panel: (on: boolean) => void }).__panel = (on) => {
+        CHECK.panel = on;
+      };
       const r = parseFloat(q.get('ratio') ?? '');
       if (r > 0) this.display.fixedRatio = r;
       const c = q.get('check') as Check | null;
       if (c && c in CHECKS) CHECK.now = c;
+      if (q.has('panel')) CHECK.panel = true;
     }
     this.resize();
     this.listen();
@@ -133,6 +138,15 @@ export class Game extends MenuFlow {
   }
 
   private connectUi() {
+    // 戦いでは、自分の番の間だけ持ち替えられる。街では武器を出していないので、見本のときだけ
+    this.ui.onSwap = () => {
+      if (this.demo) this.demo.t = 0;
+      else if (this.world.fight?.phase !== 'command') {
+        this.ui.toast('戦いの自分の番か、主人公選びで切り替えられる', 1.6);
+        return;
+      }
+      this.player.swap();
+    };
     this.ui.onCommand = (c) => (this.mode === 'play' && !this.paused && this.world.fight?.choose(c)) || '';
     this.ui.onTarget = () => this.world.fight?.aim(null);
     this.ui.onPunch = () => this.punch();
@@ -460,6 +474,7 @@ export class Game extends MenuFlow {
     this.last = now;
     if (document.hidden) return;
     const real = clamp(ms / 1000, 0, 0.1);
+    this.inspect();
     if (!this.paused) {
       if (this.world.time > 1.5) this.display.watch(ms, this.battle ? 'fight' : this.def.theme);
       this.world.fx.blaze.spray = SPRAY[this.post.level];
@@ -582,10 +597,9 @@ export class Game extends MenuFlow {
     const p = this.player;
     if (this.demo) this.playDemo(real);
     else {
+      if (this.mode === 'encounter' && this.battle?.step === 'hit') this.lungePose();
+      else if (this.mode !== 'encounter' || this.battle?.step === 'show') p.model.pose(this.restPose(), w.time, 10);
       p.sync(real);
-      if (this.mode === 'encounter' && this.battle?.step !== 'show')
-        p.model.pose('swing:lunge', this.modeT - ENCOUNTER.hit * 0.7, 26);
-      else p.model.pose(this.restPose(), w.time, 10);
       w.time += real;
     }
     for (const f of w.foes)
@@ -656,6 +670,19 @@ export class Game extends MenuFlow {
     if (this.modeT > 6) this.yearEnd();
   }
 
+  /** 確認用の表示：武器・動きの素材・補正・上限の状態 */
+  private inspect() {
+    const p = this.player,
+      { ui } = this;
+    ui.probe(
+      CHECK.panel && {
+        weapon: `${p.own}（${CATEGORY[p.styleId]}）${p.armed ? '' : '　収納中'}`,
+        clip: `${p.model.poseName}：${clipName(p.model.poseName)}`,
+        fix: CHECK.now !== 'raw',
+        clamp: CHECK.clamp,
+      },
+    );
+  }
   /** 画面の表示を、いまの状態に合わせる */
   private updateHud(goal: GoalInfo | null) {
     const { ui, world: w, player: p, life: l, talkTarget: target } = this;
@@ -664,7 +691,8 @@ export class Game extends MenuFlow {
     ui.bars(
       p.hp / p.maxHp,
       Math.min(1, p.gauge / p.gaugeTop),
-      p.gaugeTop > PLAYER.gaugeMax,
+      p.gaugeTop > PLAYER.gaugeMax ? PLAYER.gaugeMax / p.gaugeTop : 0,
+      Math.floor(p.gauge),
       this.clock,
       floor,
       beforeWork ? LIFE.workMin : 0,
@@ -720,7 +748,7 @@ export class Game extends MenuFlow {
       style: p.styleId,
       target: F.target.name,
       many: w.living.length > 1,
-      attack: `${F.chain.length}連撃`,
+      attack: F.attack.name,
       techs: F.techs.map((m) => ({
         m,
         note: m.buff ? BUFFS[m.buff].note : describe(m),
@@ -774,12 +802,12 @@ export class Game extends MenuFlow {
 
   private portraits: Record<BossId | HeroId, string> | null = null;
 
-  /** 強敵は赤い気配を、主人公は武器の色の光を背負う */
+  /** 強敵は赤い気配を、主人公は色のない縁の光を背負う */
   private menace() {
     const w = this.world,
       p = this.player,
       c = w.cam.cam.position;
-    p.model.rim(p.element.b, (this.fighting ? 0.5 : 0) + (p.special ? 0.6 : 0));
+    p.model.rim(0xe6ecf4, (this.fighting ? 0.5 : 0) + (p.special ? 0.6 : 0));
     if (this.mode !== 'play') return;
     for (const f of w.living) {
       const big = f.isBoss || (f instanceof Mob && f.poise > 0);

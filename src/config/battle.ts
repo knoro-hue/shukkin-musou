@@ -125,7 +125,9 @@ export const RARE_IDS = Object.keys(RARES) as RareId[];
 
 /** 1戦で進む時刻（分）。朝に寄り道しすぎると遅刻する */
 export const FIGHT_MIN = 6;
-/** 場面の長さ（秒）：殴る動き、幕が閉じる、幕が開く、敵の紹介、決着から戦績まで */
-export const ENCOUNTER = { hit: 0.42, shut: 0.45, open: 0.5, show: 1.9 };
+/** 場面の長さ（秒）：斬りかかる前のため、振り抜いて残る間、幕が閉じる、幕が開く、敵の紹介、決着から戦績まで */
+/** 斬りかかる前に引く距離の下限（m）。近すぎる相手には、溜めで一歩下がってから踏み込む */
+export const LUNGE = { step: 0.85, back: 0.6, quick: 1.12, stop: 0.08 };
+export const ENCOUNTER = { hold: 0.12, keep: 0.42, shut: 0.45, open: 0.5, show: 1.9 };
 /** 吹き飛んだ敵が場の端に当たったときの、追加の威力（最大体力に対する割合）と上限、必要な勢い */
 export const CRASH = { rate: 0.08, max: 60, speed: 5.5 };

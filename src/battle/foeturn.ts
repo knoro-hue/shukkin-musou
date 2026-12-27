@@ -89,6 +89,7 @@ class Defence {
 
 /** 敵の手番：近づき、振りかぶり、打つ。1撃ごとに、主人公が自動でかわすか受け流す */
 export function* foeTurn(F: Fight, f: Foe): Script {
+  F.p.vivid = false;
   const { p, w } = F,
     a = f.choose(),
     D = new Defence(F, f, a),
@@ -309,8 +310,8 @@ function settle(F: Fight, f: Foe, a: FoeAct, r: React): React {
   if (r === 'parry') {
     const x = p.x + Math.sin(p.dir) * 0.6,
       z = p.z + Math.cos(p.dir) * 0.6;
-    w.fx.blaze.flare(x, 1.3, z, 1.8, p.element, 0.25);
-    w.fx.blaze.sparks(x, 1.3, z, 22, p.element, 9);
+    w.fx.blaze.flare(x, 1.3, z, 1.8, p.hue, 0.25);
+    w.fx.blaze.sparks(x, 1.3, z, 22, p.hue, 9);
     w.fx.hitStop(0.07);
     w.fx.slow(0.35, 0.16);
     w.fx.punch(0.4);
@@ -348,7 +349,7 @@ function* counter(F: Fight, f: Foe, a: FoeAct, n: number, D: Defence): Script {
   const { p, w } = F,
     S = STYLES[p.styleId],
     far = S.far || a.kind === 'shot',
-    ref: SwingRef = far && !S.far ? 'whirl' : S.chase[0].hits[0],
+    ref: SwingRef = far && !S.far ? 'whirl' : S.counter,
     b = bladeOf(ref),
     t = timeOf(b, 1.15),
     boost = (1 + 0.25 * (n - 1)) * (F.buffs.ward ? BUFFS.ward.value : 1),
@@ -370,7 +371,7 @@ function* counter(F: Fight, f: Foe, a: FoeAct, n: number, D: Defence): Script {
     yield;
   }
   p.arc(b, true);
-  if (far) F.bolts.fire(S.chase[0].shot?.kind ?? 'paper', [p.x, 1.3, p.z], () => [f.x, 1.3, f.z], 0.14, 0, 0.2, 1.4);
+  if (far) F.bolts.fire(S.attack.shot?.kind ?? 'paper', [p.x, 1.3, p.z], () => [f.x, 1.3, f.z], 0.14, 0, 0.2, 1.4);
   F.later(far ? 0.14 : 0, () => {
     p.land(f, f, {
       dmg: COUNTER.dmg * boost,
@@ -407,7 +408,7 @@ function* retreat(F: Fight, f: Foe, D: Defence): Script {
     d = Math.hypot(f.home.x - x0, f.home.z - z0);
   // 星札の陣は、襲ってきた相手を切る
   if (F.buffs.orbit && f.alive && Math.hypot(p.x - x0, p.z - z0) < 4) {
-    w.fx.blaze.circle(p.x, 0.4, p.z, 1.8, p.element, 0.4, 5);
+    w.fx.blaze.circle(p.x, 0.4, p.z, 1.8, p.hue, 0.4, 5);
     p.land(f, f, { dmg: BUFFS.orbit.value, sx: p.x, sz: p.z, knock: 2, crush: 1, heavy: false });
   }
   if (!f.alive) {

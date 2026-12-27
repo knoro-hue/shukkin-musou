@@ -4,7 +4,7 @@ import { Boss, Joker, summonBoss } from '../battle/bosses';
 import { Mob, type Foe } from '../battle/foe';
 import { DROPS } from '../config/arms';
 import { ARENAS, type ArenaId } from '../config/arenas';
-import { ENCOUNTER, FIGHT_MIN, FRIENDS, RARES, type RareId, type SpoilId } from '../config/battle';
+import { ENCOUNTER, FIGHT_MIN, FRIENDS, LUNGE, RARES, type RareId, type SpoilId } from '../config/battle';
 import { BOSSES, FINISHER, type BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
 import type { EnemyId } from '../config/enemies';
@@ -16,6 +16,7 @@ import { MAX_FOES } from '../config/tuning';
 import { BREAK } from '../config/turns';
 import { dirTo, pick } from '../core/math';
 import { victoryAt } from '../config/stance';
+import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
 import { SHOTS } from '../render/director';
 import { foeLevel, foeScale, rollRare } from '../life/level';
 import { collect, type Fallen, type Spoils } from '../life/spoils';
@@ -178,11 +179,55 @@ export abstract class BattleFlow extends HomeFlow {
     const q = this.aimed;
     if (q) {
       p.dir = dirTo(p.x, p.z, q.x, q.z);
-      const y = p.dir + Math.PI * 0.62;
-      this.world.cam.focus = { x: (p.x + q.x) / 2, y: 1.2, z: (p.z + q.z) / 2, dist: 2.7, height: 1.35, yaw: y };
-      audio.sfx('swing');
+      // 足先から武器の先まで入るよう、真横に近い低い所から写す
+      const yaw = p.dir + Math.PI * 0.56;
+      this.world.cam.focus = { x: (p.x + q.x) / 2, y: 1, z: (p.z + q.z) / 2, dist: 3.5, height: 0.8, yaw };
+      p.draw();
+      const ref = p.style.open,
+        blade = bladeOf(ref),
+        pace = timeOf(blade, p.style.quick * LUNGE.quick),
+        go = Math.hypot(q.x - p.x, q.z - p.z) - p.reachOf(ref, 0.45);
+      p.vivid = false;
+      this.lunge = { ref, blade, pace, x: p.x, z: p.z, go: Math.max(0, go), at: pace.lead + ENCOUNTER.hold };
     } else this.battle.step = 'shut';
     if (this.battle.step === 'shut') this.shut();
+  }
+  /** 街で斬りかかる一撃：動き、始まりの場所、進む距離、当たる時刻 */
+  private lunge: {
+    ref: SwingRef;
+    blade: Blade;
+    pace: ReturnType<typeof timeOf>;
+    x: number;
+    z: number;
+    go: number;
+    at: number;
+  } | null = null;
+  /** 斬りかかる姿勢。溜めで後ろ足に乗り、全身で踏み込んで振り抜く */
+  protected lungePose() {
+    const p = this.player,
+      L = this.lunge;
+    if (!L) return;
+    const { pace: q, blade: b } = L,
+      past = this.modeT - L.at,
+      // 溜めの終わりで止まり、当たった瞬間にも止まる
+      t =
+        past > 0
+          ? Math.max(0, past - LUNGE.stop)
+          : past > -q.whip
+            ? past
+            : past > -q.whip - ENCOUNTER.hold
+              ? -q.whip
+              : past + ENCOUNTER.hold,
+      raw = q.read(t),
+      back = Math.max(0, Math.min(LUNGE.back, LUNGE.step - L.go)),
+      wind = Math.min(1, Math.max(0, 1 - (-t - q.whip) / Math.max(0.05, q.lead - q.whip))),
+      away = back * wind * wind * (3 - 2 * wind),
+      k = t >= 0 ? 1 : t < -q.whip ? 0 : (1 + t / q.whip) ** 1.5,
+      go = -away * (1 - k) + L.go * k;
+    p.x = L.x + Math.sin(p.dir) * go;
+    p.z = L.z + Math.cos(p.dir) * go;
+    this.world.stage.move(p, p.radius);
+    p.strike(L.ref, b, t, raw, q);
   }
   /** 操作を受け付けない場面に入る */
   private hush() {
@@ -205,11 +250,17 @@ export abstract class BattleFlow extends HomeFlow {
       T = ENCOUNTER;
     if (b.step === 'hit') {
       const q = this.aimed!;
-      if (this.modeT >= T.hit * 0.7 && this.swing === 0) {
+      const at = this.lunge!.at;
+      if (this.modeT >= at - 0.13 && this.swing === 0) {
         this.swing = 1;
+        audio.sfx('swingHeavy');
+      }
+      if (this.modeT >= at && this.swing === 1) {
+        this.swing = 2;
+        p.arc(this.lunge!.blade, true);
         const x = p.x + (q.x - p.x) * 0.75,
           z = p.z + (q.z - p.z) * 0.75;
-        w.fx.blaze.hit(x, 1.3, z, true, p.element);
+        w.fx.blaze.hit(x, 1.3, z, true, p.hue);
         w.fx.flash = 0.8;
         w.fx.shock(x, 1.3, z);
         w.fx.addShake(0.45);
@@ -217,10 +268,11 @@ export abstract class BattleFlow extends HomeFlow {
         audio.sfx('heavy');
         vibrate([30, 20, 60]);
       }
-      if (this.modeT >= T.hit + 0.18) this.shut();
+      if (this.modeT >= at + T.keep) this.shut();
     } else if (b.step === 'shut') {
       if (this.modeT < T.shut + 0.08) return;
       this.swing = 0;
+      this.lunge = null;
       this.stage(b);
       if (b.boss) this.bossIntro(b.boss);
       else this.show(b);
@@ -546,6 +598,7 @@ export abstract class BattleFlow extends HomeFlow {
     if (!b) return;
     this.battle = null;
     this.swing = 0;
+    this.lunge = null;
     this.story.struck = null;
     this.aimed = null;
     if (w.stage !== b.field) w.stage.dispose();

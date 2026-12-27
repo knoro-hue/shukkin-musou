@@ -55,7 +55,7 @@ export const BOSSES: Record<BossId, BossDef> = {
     track: 'boss',
     openLine: 'その呼吸、経費で落ちません',
     defeat: 'この出費は……認めます……',
-    hint: '盾は連続技で削るか、崩し大の技で割れ！',
+    hint: '盾は手数の多い技で削るか、崩し大の技で割れ！',
     accent: '#ff3c78',
   },
   G: {

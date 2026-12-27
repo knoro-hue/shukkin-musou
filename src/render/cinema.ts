@@ -41,8 +41,6 @@ export class Cinema {
   private spark: THREE.Mesh;
   private o = new THREE.Object3D();
   private cut = -1;
-  private edge = new THREE.Color();
-  private tone = new THREE.Color();
 
   constructor() {
     this.sky = new THREE.ShaderMaterial({
@@ -198,7 +196,7 @@ export class Cinema {
     m.group.position.set(0, 0, 0);
     m.group.rotation.y = c === 1 ? 0.5 - k * 0.12 : c === 0 ? 0 : 0.35;
     m.update(first ? 1 : dt);
-    m.rim(this.edge.set(this.el.b).lerp(this.tone.set(this.el.a), 0.4).getHex(), c === 2 ? 1.1 : 0.7);
+    m.rim(0xe6ecf4, c === 2 ? 1.1 : 0.7);
     if (c === 1) {
       const e = ease(Math.min(1, k * 1.6)),
         b = m.bone;

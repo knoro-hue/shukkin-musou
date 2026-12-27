@@ -84,20 +84,18 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
       for (const f of [...w.living]) f.takeHit({ dmg: 1e7, sx: p.x, sz: p.z, knock: 4, crush: 0 });
     };
     // --- ターン制の戦いを進める道具 ---
-    /** 運で決まる所を固定する：react は敵の攻撃への反応、chase は追撃が続くか。null なら本来の確率のまま */
+    /** 運で決まる所を固定する：react は敵の攻撃への反応。null なら本来の確率のまま */
     window.AUTO = null;
     let now = 1e7;
     const steer = () => {
       const F = window.__game.world.fight;
       if (!F || F.steered) return;
       F.steered = true;
-      const react = F.react.bind(F),
-        follows = F.follows.bind(F);
+      const react = F.react.bind(F);
       F.react = (a) => {
         const r = window.AUTO?.react;
         return !r ? react(a) : r === 'parry' && a.heavy ? 'dodge' : r;
       };
-      F.follows = (...q) => window.AUTO?.chase ?? follows(...q);
     };
     /** 画面を待たずに、時間だけを進める */
     window.run = (sec, each, fps = 60) => {

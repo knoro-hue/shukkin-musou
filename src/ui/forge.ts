@@ -9,12 +9,14 @@ import {
   SHARDS,
   STAT_IDS,
   STATS,
+  ZEALS,
   type NodeId,
   type Price,
   type StatId,
+  type ZealId,
 } from '../config/arms';
 import { ARTES } from '../config/artes';
-import { describe, STYLES } from '../config/moves';
+import { STYLES, TIERS } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { armOf, armState } from '../life/arms';
 import { yen, type Life } from '../life/life';
@@ -81,7 +83,9 @@ export abstract class ForgeUi extends CommandUi {
         this.scroll = 0;
         this.forge(l, a, back);
       };
-    act('rank', () => a.rank(g), `ランク${s.rank + 1}になった！`);
+    // 次のランクで覚える技
+    const learn = STYLES[w.style].techs[TIERS.findIndex((q) => q.rank === s.rank + 1)];
+    act('rank', () => a.rank(g), `ランク${s.rank + 1}になった！${learn ? `「${learn.name}」を覚えた` : ''}`);
     const next = armOf({ ...s, rank: Math.min(RANK_MAX, s.rank + 1) }, g),
       body = {
         stat: () =>
@@ -227,12 +231,8 @@ export abstract class ForgeUi extends CommandUi {
   }
   /** 派生の名前と説明 */
   private node(g: GearId, id: NodeId): [string, string] {
-    const S = STYLES[WEAPONS[g].style],
-      of = (n: NodeId) => [...S.chain, ...S.techs].find((m) => m.need === n)!;
     if (id === 'arte') return [ARTES[g].name, 'やる気が2本分たまると、必殺が奥義になる'];
-    if (id === 'combo1') return [of(id).name, 'コンボ追加 一：「攻撃」が1撃増える'];
-    if (id === 'combo2') return [of(id).name, `コンボ追加 二：新しい技。${describe(of(id))}`];
-    if (id === 'combo3') return [of(id).name, 'コンボ追加 三：「攻撃」がさらに1撃増える'];
+    if (id in ZEALS) return [ZEALS[id as ZealId].name, ZEALS[id as ZealId].note];
     const q = GIFTS[g][Number(id.at(-1)) - 1];
     return [q.name, q.note];
   }

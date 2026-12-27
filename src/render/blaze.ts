@@ -560,8 +560,8 @@ export class Blaze {
     d.mesh.position.copy(d.a);
     d.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.b.clone().sub(d.a).normalize());
   }
-  /** いまの姿勢の残像を1つ残す */
-  ghost(m: CharModel, el: Element, t = 0.32) {
+  /** いまの姿勢の、色のない淡い残像を1つ残す */
+  ghost(m: CharModel, t = 0.32) {
     const src = m.group.children[0] as THREE.SkinnedMesh;
     m.group.updateMatrixWorld(true);
     src.skeleton.update();
@@ -595,7 +595,7 @@ export class Blaze {
     g.mesh.skeleton.boneMatrices!.set(src.skeleton.boneMatrices!.subarray(0, src.skeleton.bones.length * 16));
     g.mesh.skeleton.boneTexture!.needsUpdate = true;
     g.t = g.max = t;
-    g.mat.uniforms.uA.value.set(el.a).multiplyScalar(1.3);
+    g.mat.uniforms.uA.value.setRGB(0.2, 0.23, 0.28);
     g.mesh.visible = true;
   }
 

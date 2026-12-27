@@ -134,7 +134,7 @@ export class World {
   }
   impact(x: number, y: number, z: number, heavy: boolean, stop: number, shake: number) {
     this.fx.blaze.hit(x, y, z, heavy, this.player.element);
-    this.stage.lit?.glow(x, z, heavy ? 4.2 : 2.2, this.player.element.a, heavy ? 1.9 : 0.7);
+    this.stage.lit?.glow(x, z, heavy ? 4.2 : 2.2, this.player.hue.a, heavy ? 1.9 : 0.7);
     if (heavy) {
       this.fx.punch(0.35);
       this.fx.shock(x, y, z);

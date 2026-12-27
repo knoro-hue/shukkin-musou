@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { KINDS } from '../../src/config/arms';
+import { KINDS, RANK_MAX } from '../../src/config/arms';
 import { HEROES, HERO_IDS } from '../../src/config/heroes';
-import { chainOf, comboList, STYLES, techsOf, type MoveDef, type StyleId } from '../../src/config/moves';
+import { moveList, STYLES, techsOf, TIERS, type MoveDef, type StyleId } from '../../src/config/moves';
 import { bladeOf, SWINGS, timeOf } from '../../src/config/swings';
 import { GAP } from '../../src/config/turns';
 import { WEAPONS } from '../../src/config/weapons';
 import { CLIP_INFO } from '../../src/render/motion';
 
 const all = Object.entries(STYLES) as [StyleId, (typeof STYLES)[StyleId]][],
-  every = (id: StyleId) => [...STYLES[id].chain, ...STYLES[id].techs, ...STYLES[id].chase],
+  every = (id: StyleId) => [STYLES[id].attack, ...STYLES[id].techs],
   total = (m: MoveDef) => m.dmg * m.hits.length;
 describe('武器ごとの技', () => {
   it('振りの元の動きが全て存在し、素材の長さに収まる', () => {
@@ -23,8 +23,8 @@ describe('武器ごとの技', () => {
     for (const [id, s] of all)
       for (const m of every(id))
         for (let i = 1; i < m.hits.length; i++) {
-          const a = timeOf(bladeOf(m.hits[i - 1]), s.quick),
-            b = timeOf(bladeOf(m.hits[i]), s.quick);
+          const a = timeOf(bladeOf(m.hits[i - 1]), s.quick * (m.tempo ?? 1)),
+            b = timeOf(bladeOf(m.hits[i]), s.quick * (m.tempo ?? 1));
           expect(a.tail + b.lead, `${id} ${m.name} ${i}`).toBeGreaterThan(0.3);
         }
   });
@@ -35,37 +35,47 @@ describe('武器ごとの技', () => {
         if (!m.buff) expect(m.dmg, `${id} ${m.name}`).toBeGreaterThan(0);
       }
   });
-  it('はじめから攻撃と技が使え、鍛えると両方とも増える', () => {
+  it('攻撃は、どの武器も1撃だけ', () => {
     for (const [id, s] of all) {
-      const none = () => false;
-      expect(chainOf(id, none).length, id).toBeGreaterThanOrEqual(3);
-      expect(chainOf(id, none).length, id).toBeLessThan(s.chain.length);
-      expect(techsOf(id, none).length, id).toBeGreaterThanOrEqual(3);
-      expect(techsOf(id, none).length, id).toBeLessThan(s.techs.length);
-      for (const m of s.techs) expect(m.cost > 0 && m.cost <= 100, m.name).toBe(true);
-      for (const m of [...s.chain, ...s.chase]) expect(m.cost, m.name).toBe(0);
+      expect(s.attack.hits.length, id).toBe(1);
+      expect(s.attack.cost, id).toBe(0);
     }
   });
-  it('やる気を使う技は、同じ振りの数の基本攻撃より強い', () => {
+  it('技は武器ごとに10種類あり、ランクが上がるごとに順に使える', () => {
     for (const [id, s] of all) {
-      const base = Math.max(...s.chain.filter((m) => !m.need).map((m) => m.dmg));
-      for (const m of s.techs) if (!m.buff) expect(total(m), `${id} ${m.name}`).toBeGreaterThan(base);
+      expect(s.techs.length, id).toBe(10);
+      expect(techsOf(id, 1).length, id).toBe(4);
+      for (const { rank } of TIERS) expect(techsOf(id, rank).at(-1)!.rank, id).toBe(rank);
+      expect(techsOf(id, RANK_MAX), id).toEqual(s.techs);
     }
   });
-  it('どの武器にも、だんだん強くなる追撃が3つある', () => {
+  it('上の段の技ほど、やる気を多く使い、ランクが高く、強い', () => {
     for (const [id, s] of all) {
-      const p = s.chase.map(total);
-      expect(p[0], id).toBeLessThan(p[1]);
-      expect(p[1], id).toBeLessThan(p[2]);
+      for (let i = 1; i < 10; i++) {
+        expect(s.techs[i].cost, `${id} ${s.techs[i].name}`).toBeGreaterThan(s.techs[i - 1].cost);
+        expect(s.techs[i].rank, `${id} ${s.techs[i].name}`).toBeGreaterThanOrEqual(s.techs[i - 1].rank);
+      }
+      expect(s.techs[9].cost).toBeLessThanOrEqual(100);
+      const solo = s.techs.filter((m) => m.area === 'one' && !m.buff).map(total);
+      for (let i = 1; i < solo.length; i++) expect(solo[i], id).toBeGreaterThan(solo[i - 1]);
     }
+  });
+  it('やる気を使う技は、攻撃より強い。全員に届く技は、合計で強い', () => {
+    for (const [id, s] of all)
+      for (const m of s.techs)
+        if (!m.buff) expect(total(m) * (m.area === 'all' ? 2 : 1), `${id} ${m.name}`).toBeGreaterThan(s.attack.dmg);
+  });
+  it('同じ武器の中に、間合い・光・振りの組み合わせが同じ技はない', () => {
+    for (const [id, s] of all)
+      expect(new Set(s.techs.map((m) => [m.way, m.fx, m.hits, m.buff, m.high].join('/'))).size, id).toBe(10);
   });
   it('武器ごとに技名と技表が違う', () => {
     for (const [id] of all) {
       const n = every(id).map((m) => m.name);
       expect(new Set(n).size, id).toBe(n.length);
-      expect(comboList(id).length).toBeGreaterThanOrEqual(5);
+      expect(moveList(id).length).toBe(11);
     }
-    expect(new Set(all.map(([id]) => JSON.stringify(comboList(id)))).size).toBe(all.length);
+    expect(new Set(all.map(([id]) => JSON.stringify(moveList(id)))).size).toBe(all.length);
   });
   it('間合いと種類が全ての武器にある', () => {
     expect(Object.keys(GAP).sort()).toEqual(Object.keys(STYLES).sort());

@@ -6,7 +6,7 @@ import { dateOf, newLife, reviveLife, yen } from '../life/life';
 import type { Choice } from '../config/heroes';
 import { newStats, store } from '../save/save';
 import { opening } from '../story/script';
-import { chainOf, type MoveDef } from '../config/moves';
+import type { MoveDef } from '../config/moves';
 import { clone, STATION_SHOT } from './common';
 import { BattleFlow } from './battle';
 
@@ -40,7 +40,7 @@ export abstract class MenuFlow extends BattleFlow {
     );
   }
 
-  /** 選んでいる主人公を駅前に立たせ、その武器の連続技を見せる */
+  /** 選んでいる主人公を駅前に立たせ、その武器の攻撃と技を見せる */
   protected choose(choice: Choice) {
     this.token++;
     this.setMode('title');
@@ -70,7 +70,11 @@ export abstract class MenuFlow extends BattleFlow {
   protected playDemo(real: number) {
     const d = this.demo!,
       p = this.player,
-      seq: (MoveDef | null)[] = [...chainOf(p.styleId, p.has), null, ...p.style.chase, null],
+      // 攻撃のあと、はじめから使える技を順に
+      seq = [p.style.attack, ...p.style.techs.filter((m) => m.rank === 1 && !m.buff)].flatMap<MoveDef | null>((m) => [
+        m,
+        null,
+      ]),
       dt = Math.min(real, 0.05);
     this.world.time += dt;
     p.dir = 0.35;

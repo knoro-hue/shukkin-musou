@@ -143,12 +143,14 @@ export class Stage {
   }
 
   /** カメラに映る備品だけを並べる。view が無ければ全部 */
+  /** カメラからこの距離より近い備品は描かない。戦いのカメラは備品の間も通るので、画面をふさがせない */ clear = 0;
   private fill(v?: View) {
     // 近い順に並べ、輪郭線の形は 7m まで、影の形は 10m までの分だけ描く。遠くの線は画面全体の線描きが受け持つ
     const far = (p: Prop) => (v ? Math.hypot(p.x - v.x, p.z - v.z) : 0),
       list = this.props.filter((p) => p.alive).sort((p, q) => far(p) - far(q));
     for (const q of v ? this.vendings : []) {
       const d = Math.hypot(q.x - v!.x, q.z - v!.z);
+      q.mesh.visible = d > this.clear;
       q.mesh.children[1].visible = d < 7;
       q.mesh.children[2].visible = d < 10;
     }
@@ -157,7 +159,7 @@ export class Stage {
         line = 0,
         cast = 0;
       for (const p of list) {
-        if (p.kind !== kind) continue;
+        if (p.kind !== kind || (v && far(p) < this.clear)) continue;
         if (v) {
           const dx = p.x - v.x,
             dz = p.z - v.z,

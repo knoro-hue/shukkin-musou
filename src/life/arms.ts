@@ -4,6 +4,7 @@ import {
   GIFTS,
   KINDS,
   NODES,
+  OLD_NODES,
   RANK_MAX,
   rankPrice,
   REMATCH,
@@ -91,7 +92,6 @@ export function unlock(l: Life, g: GearId, n: NodeId): string {
     d = NODES[n];
   if (s.nodes.includes(n)) return 'もう解放してある';
   if (s.rank < d.rank) return `ランク${d.rank}から`;
-  if (n === 'combo3' && !s.nodes.includes('combo1')) return '先に「コンボ追加 一」が要る';
   const no = lacking(l, d.price);
   if (no) return `${no}が足りない`;
   pay(l, d.price);
@@ -134,7 +134,7 @@ export function reviveArms(l: Life) {
       s.rank = Math.max(1, Math.min(RANK_MAX, Math.floor(s.rank) || 1));
       s.kinds = [...new Set([0, ...s.kinds.filter((i) => KINDS[g][i])])];
       if (!s.kinds.includes(s.kind)) s.kind = 0;
-      s.nodes = s.nodes.filter((n) => n in NODES);
+      s.nodes = [...new Set(s.nodes.map((n) => OLD_NODES[n] ?? n))].filter((n) => n in NODES);
       s.slots = Array.isArray(s.slots) ? s.slots.map((u) => Number(u) || 0) : [];
       l.arms[g] = s;
     }

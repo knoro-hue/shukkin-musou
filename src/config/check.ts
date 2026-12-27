@@ -10,7 +10,11 @@ export const CHECKS = {
   loop: '1撃をくり返す',
 } as const;
 export type Check = keyof typeof CHECKS;
-export const CHECK: { now: Check } = { now: 'off' };
+export const CHECK: { now: Check; clamp: boolean; panel: boolean } = {
+  now: 'off',
+  /** 上体の折れの上限（render/posture.ts） */ clamp: true,
+  /** 画面の隅に、武器・動き・補正の状態を出す */ panel: false,
+};
 /** つなぎの補間を切る（1撃のくり返しでも切る） */
 export const unblended = () => CHECK.now === 'cut' || CHECK.now === 'loop';
 /** 骨への補正（腰・足・両手持ち・のけぞりの上限）を切る */

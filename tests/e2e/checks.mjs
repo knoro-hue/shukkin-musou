@@ -557,9 +557,10 @@ const groups = {
         p.own = id;
         p.draw(true);
         p.has = () => true;
+        p.mine = { ...p.mine, rank: 30 };
         p.element = { ...p.element, kind: 'earth' }; // 炎の燃え残りや風の後押しを混ぜない
-        const count = (c, chase) => {
-          AUTO = { react: 'dodge', chase };
+        const count = (c) => {
+          AUTO = { react: 'dodge' };
           until('command');
           p.gauge = 100;
           const f = F.target,
@@ -574,24 +575,21 @@ const groups = {
           return { no, dmg: h0 - f.hp, far, moves };
         };
         const S = p.style,
-          good = count({ kind: 'attack' }, true),
-          none = count({ kind: 'attack' }, false);
-        if (good.no || none.no) out.push(`${id} 攻撃 ${good.no}${none.no}`);
-        if (good.moves.length !== S.chain.length + 3) out.push(`${id} 追撃 ${good.moves.join('→')}`);
-        if (none.moves.length !== S.chain.length) out.push(`${id} 追撃なし ${none.moves.length}`);
-        if (!(good.dmg > none.dmg && none.dmg > 0)) out.push(`${id} 威力 ${[good, none].map((q) => q.dmg | 0)}`);
+          blow = count({ kind: 'attack' });
+        if (blow.no || !(blow.dmg > S.attack.dmg * 0.8)) out.push(`${id} 攻撃 ${JSON.stringify(blow)}`);
+        if (blow.far > 0.3) out.push(`${id} 戻らない ${blow.far}`);
+        if (F.techs.length !== 10) out.push(`${id} 技が${F.techs.length}種類`);
         for (const [i, m] of S.techs.entries()) {
-          const t = count({ kind: 'tech', m }, false);
+          const t = count({ kind: 'tech', m });
           if (t.no || (m.buff ? !F.buffs[m.buff] : t.dmg < m.dmg * m.hits.length * 0.8) || t.far > 0.3)
             out.push(`${id}.${i} ${m.name} ${JSON.stringify(t)}`);
           delete F.buffs[m.buff];
         }
-        if (good.far > 0.3) out.push(`${id} 戻らない ${good.far}`);
       }
       p.has = has;
       return { out, slow };
     });
-    ok(`${n} 全武器の攻撃・追撃・技が当たり、元の位置へ戻る`, !r.out.length, r.out.join(' / '));
+    ok(`${n} 全武器の攻撃と技10種が当たり、元の位置へ戻る`, !r.out.length, r.out.join(' / '));
     ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
   },
@@ -620,7 +618,9 @@ const groups = {
         // 腰の高さ（脚の長さに対する割合）と、足首の床からの高さ
         tall = (at('legL1').y - Math.min(feet[0].y, feet[1].y)) / leg,
         float = Math.min(feet[0].y, feet[1].y) - m.sole[0] * m.scale;
-      F.choose({ kind: 'attack' });
+      // 突きを4つつなぐ技
+      p.gauge = 100;
+      F.choose({ kind: 'tech', m: p.style.techs[2] });
       let slip = 0,
         last = null,
         combo = g.world.combo;
@@ -677,7 +677,7 @@ const groups = {
     const o = await get(() => {
       const w = __game.world,
         out = [];
-      AUTO = { react: 'dodge', chase: false };
+      AUTO = { react: 'dodge' };
       until('command');
       // 予告した順番どおりに番が回る
       const want = F.order(6).map((f) => (f ? w.foes.indexOf(f) : -1)),
@@ -706,7 +706,7 @@ const groups = {
     const g = await get(() => {
       const p = __game.player,
         one = (react, heavy = false, command = 'attack') => {
-          AUTO = { react, chase: false };
+          AUTO = { react };
           until('command');
           for (const f of __game.world.living)
             (f.steady(1e9),
@@ -772,7 +772,7 @@ const groups = {
     const b = await get(() => {
       const w = __game.world,
         out = [];
-      AUTO = { react: 'dodge', chase: true };
+      AUTO = { react: 'dodge' };
       until('command');
       const f = F.target;
       f.steady(1);
@@ -860,7 +860,7 @@ const groups = {
       for (const f of w.living) f.maxHp = f.hp = 1e6;
       p.maxHp = p.hp = 1e6;
       w.cat.offer = () => false;
-      AUTO = { react: 'dodge', chase: true };
+      AUTO = { react: 'dodge' };
       const bones = () => Object.entries(p.model.bone).filter(([, b]) => b.isObject3D && b.quaternion);
       for (const id of ['fists', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'legs', 'psy']) {
         p.dropWeapon();
@@ -957,7 +957,7 @@ const groups = {
         F = w.fight;
       g.frame = () => {};
       w.cat.offer = () => false;
-      AUTO = { react: 'dodge', chase: true };
+      AUTO = { react: 'dodge' };
       const I = g.renderer.info.render;
       let calls = 0,
         tri = 0;
@@ -1051,7 +1051,7 @@ const groups = {
         w.cat.offer = () => false;
         p.maxHp = p.hp = 1e6;
         f.steady(1e9);
-        AUTO = { react: 'dodge', chase: false };
+        AUTO = { react: 'dodge' };
         const scene = (rounds) => {
           const end = F.rounds + rounds;
           return run(200, () => {
@@ -1103,7 +1103,7 @@ const groups = {
       };
       // 長田：突進をかわすと崩れる
       const M = on('M');
-      AUTO = { react: 'dodge', chase: false };
+      AUTO = { react: 'dodge' };
       const pick = M.choose.bind(M);
       M.choose = () => {
         for (;;) {
@@ -1116,10 +1116,10 @@ const groups = {
         return M.broken;
       });
       out.push(M.broken);
-      // 尾崎：盾の間は通りにくく、連続技の締めを重ねると割れる
+      // 尾崎：盾の間は通りにくく、崩しの力を重ねると割れる
       const C = on('C');
       C.steady(1e9);
-      AUTO = { react: 'dodge', chase: false };
+      AUTO = { react: 'dodge' };
       until('command');
       const h = C.hp;
       act({ kind: 'attack' });
@@ -1128,7 +1128,7 @@ const groups = {
       out.push(C.shield <= 0 || C.broken, weak > 0);
       // 西村：息を吸った後に崩すと、大声が止まる
       const G = on('G');
-      AUTO = { react: 'dodge', chase: false };
+      AUTO = { react: 'dodge' };
       run(80, () => {
         if (w.fight.phase === 'command') w.fight.choose({ kind: 'guard' });
         return G.full;
@@ -1164,7 +1164,7 @@ const groups = {
       p.maxHp = p.hp = 1e6;
       w.cat.offer = () => false;
       f.steady(1e9);
-      AUTO = { react: 'hurt', chase: false };
+      AUTO = { react: 'hurt' };
       let calls = 0,
         hurt = 0,
         last = p.hp;
@@ -1623,7 +1623,7 @@ const groups = {
       g.world.cat.offer = () => false;
       p.maxHp = p.hp = 1e6;
       p.heal = () => {};
-      AUTO = { react: 'hurt', chase: false };
+      AUTO = { react: 'hurt' };
       b.phase = 2;
       b.hp = b.maxHp * 0.12;
       const wait = (k) =>
@@ -2092,7 +2092,7 @@ groups['狙いと魔法'] = async (n) => {
       out = {};
     for (const id of ['fire', 'ice', 'bolt', 'wind', 'earth', 'light', 'cure'])
       for (const lv of [0, 2]) {
-        AUTO = { react: 'dodge', chase: true };
+        AUTO = { react: 'dodge' };
         until('command');
         g.life.orbs = [
           { uid: 1, id, xp: lv * 45 },
@@ -2338,7 +2338,7 @@ groups['選択画面と画質'] = async (n) => {
   await d.page.waitForSelector('[data-a=new]', { timeout: 40000 });
   await d.button('[data-a=new]');
   await sleep(600);
-  // どの武器でも、連続技の見本が最初から最後まで流れるか。右手の先が動いた範囲と、出た振りの数を見る
+  // どの武器でも、技の見本が最初から最後まで流れるか。右手の先が動いた範囲と、出た振りの数を見る
   const moved = await d.page.evaluate(() => {
     const g = __game,
       hold = g.frame,
@@ -2365,7 +2365,7 @@ groups['選択画面と画質'] = async (n) => {
     g.frame = hold;
     return out;
   });
-  ok(`${n} 見本の連続技が最後まで流れる`, moved.span > 0.4 && moved.swings >= 4, JSON.stringify(moved));
+  ok(`${n} 見本の技が最後まで流れる`, moved.span > 0.4 && moved.swings >= 4, JSON.stringify(moved));
   await d.browser.close();
   const e = await open(runAt(0, [-6, -40, 0]), { w: 844, h: 390, ratio: 1 });
   await e.page.waitForFunction(() => __game.mode === 'play');
@@ -2647,6 +2647,119 @@ groups['武器の持ち替えと勝利'] = async (n) => {
   const near = worst((q) => -Math.min(q.up, q.down));
   ok(`${n} 鍔と柄頭が、指・親指・手首に触れない`, Math.min(near.up, near.down) > near.w * 0.03, JSON.stringify(near));
   if (process.env.SHOW) console.log(JSON.stringify(grips));
+  ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+  await d.browser.close();
+};
+
+groups['武器を順に切り替える確認用の表示'] = async (n) => {
+  const d = await open(
+    runAt(0, [-6, -40, 0], { phase: 'commute', day: 3, hero: 'hayase', gear: 'rulers', owned: ['rulers'] }),
+    {
+      ratio: 0.3,
+    },
+  );
+  const r = await d.page.evaluate(() => {
+    const g = __game;
+    g.frame = () => {};
+    let T = 1e6;
+    const one = () => {
+      T += 1000 / 60;
+      g.tick(1 / 60, T);
+      g.inspect();
+    };
+    g.enrage(g.story.actors.find((q) => q.def.foe === 'jerk'));
+    g.battle.step = 'shut';
+    g.modeT = 9;
+    g.updateEncounter();
+    if (g.mode === 'intro') g.endIntro();
+    else g.engage();
+    const F = g.world.fight,
+      p = g.player,
+      V = p.model.group.position.constructor,
+      tap = (k) =>
+        document.querySelector(`#probe [data-p=${k}]`).dispatchEvent(new Event('pointerdown', { bubbles: true })),
+      text = () => document.querySelector('#probe')?.innerText ?? '';
+    for (const f of g.world.living) f.maxHp = f.hp = 1e6;
+    p.hp = p.maxHp = 1e6;
+    const until = (f, n = 1500) => {
+      while (n-- && !f()) one();
+    };
+    until(() => F.phase === 'command');
+    g.paused = false;
+    // 設定の「武器と動きの表示」と同じ切り替え
+    g.ui.probe(false);
+    const hidden = !document.querySelector('#probe');
+    window.__panel(true);
+    one();
+    const out = [];
+    for (let i = 0; i < 9; i++) {
+      const id = p.own;
+      F.choose({ kind: 'attack' });
+      until(() => F.phase !== 'command');
+      let bend = -9,
+        head = -9,
+        far = 0,
+        clips = new Set();
+      until(() => {
+        if (p.model.poseName.startsWith('swing:') && (p.phase === 'STRIKE' || p.phase === 'IMPACT')) {
+          clips.add(text().split('動き ')[1]?.split('\n')[0]);
+          const up = (b) => {
+            const m = p.model.bone[b],
+              a = m.getWorldPosition(new V()),
+              q = m
+                .localToWorld(new V(0, 1, 0))
+                .sub(a)
+                .normalize();
+            return Math.atan2(q.x * Math.sin(p.dir) + q.z * Math.cos(p.dir), q.y);
+          };
+          p.model.group.updateMatrixWorld(true);
+          bend = Math.max(bend, up('torso'));
+          head = Math.max(head, up('head'));
+          far = p.weapon.held.tip / (p.model.height / p.model.scale);
+        }
+        return F.phase === 'command';
+      });
+      const name = text().includes(`武器 ${id}`);
+      out.push({ id, name, clips: clips.size, bend: +bend.toFixed(2), head: +head.toFixed(2), far: +far.toFixed(2) });
+      tap('swap');
+      one();
+    }
+    tap('clamp');
+    one();
+    const off = /姿勢の上限 OFF/.test(text());
+    tap('clamp');
+    tap('fix');
+    one();
+    const raw = /補正 OFF/.test(text());
+    tap('fix');
+    one();
+    const b = [...document.querySelectorAll('#probe button')].map((e) => e.getBoundingClientRect().height);
+    return { hidden, out, off, raw, low: Math.min(...b), back: p.own };
+  });
+  ok(`${n} はじめは出ていない`, r.hidden);
+  ok(
+    `${n} 9つの武器を1周する`,
+    new Set(r.out.map((q) => q.id)).size === 9 && r.back === 'rulers',
+    JSON.stringify(r.out),
+  );
+  ok(
+    `${n} 武器と動きの名前が出る`,
+    r.out.every((q) => q.name && q.clips),
+    JSON.stringify(r.out),
+  );
+  ok(`${n} 補正と上限を切り替えられる`, r.off && r.raw);
+  ok(`${n} ボタンの高さ`, r.low >= 43, r.low);
+  ok(
+    `${n} 攻撃中の胸の倒れが34度まで`,
+    r.out.every((q) => q.bend < 0.6),
+    JSON.stringify(r.out),
+  );
+  ok(
+    `${n} 攻撃中の顔の倒れが20度まで`,
+    r.out.every((q) => q.head < 0.35),
+    JSON.stringify(r.out),
+  );
+  if (process.env.SHOW) console.log(JSON.stringify(r.out));
   ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
   await d.browser.close();
 };

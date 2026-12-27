@@ -1,16 +1,16 @@
 import { audio } from '../audio/audio';
 import { GIFT } from '../config/arms';
-import { TEXT } from '../config/dialogue';
 import { STYLES, type MoveDef } from '../config/moves';
 import { CASTING } from '../config/orbs';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
-import { BARE, FLING, GAP, GRAND, HOME, POWER, STEP, ZEAL } from '../config/turns';
+import { FLING, GAP, GRAND, HOME, POWER, STEP, ZEAL } from '../config/turns';
 import { dirTo, lerp, rand } from '../core/math';
 import type { Spell } from '../life/orbs';
 import { SHOTS } from '../render/director';
 import { stride } from '../render/motion';
 import type { Fight, Script } from './fight';
 import type { Foe } from './foe';
+import { showLag, showpiece, showTime } from './showpiece';
 
 /** 技の中の1撃 */
 interface Beat {
@@ -23,7 +23,6 @@ interface Beat {
   whip: number;
   read: (t: number) => number;
   /** その技の最後の1撃 */ close: boolean;
-  /** 追撃の番号。0 は追撃ではない */ chase: number;
   /** 振りかぶって止まる秒数。0 なら流れのまま打つ */ hold: number;
   /** 跳び上がる高さ */ jump: number;
 }
@@ -52,7 +51,7 @@ function* dashTo(F: Fight, f: Foe, gap: number): Script {
     p.model.pose('rush', w.time, 22);
     if ((g -= F.dt) <= 0) {
       g = 0.06;
-      w.fx.blaze.ghost(p.model, p.element, 0.24);
+      w.fx.blaze.ghost(p.model, 0.24);
     }
   });
 }
@@ -78,54 +77,90 @@ export function* goHome(F: Fight): Script {
   p.y = 0;
 }
 
-/** 攻撃と技。振りの並びに沿って動き、締めの後は、運がよければ追撃が続く */
-export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean): Script {
+/** 相手の背後へ回る。残像を残して消え、背中の側に現れる */
+function* slipBehind(F: Fight, f: Foe, gap: number, ref: SwingRef): Script {
+  const { p, w } = F,
+    B = w.fx.blaze,
+    a = dirTo(p.x, p.z, f.x, f.z),
+    pre = bladeOf(ref).s.pre,
+    puff = () => {
+      B.ghost(p.model, 0.4);
+      B.smoke(p.x, 0.9, p.z, 8, p.hue, 0.5, 0.8, 1.6);
+      B.streak(p.x, 1.1, p.z, 3, 1.57, p.hue, 0.2);
+    };
+  puff();
+  audio.sfx('dodge');
+  p.model.group.visible = false;
+  F.director.play(SHOTS.lurk, p, f, 1);
+  yield* F.wait(GRAND.slip.sec);
+  p.x = f.x + Math.sin(a) * gap;
+  p.z = f.z + Math.cos(a) * gap;
+  w.stage.move(p, p.radius);
+  p.dir = dirTo(p.x, p.z, f.x, f.z);
+  p.model.pose(`swing:${ref}`, -pre, 99);
+  p.model.group.visible = true;
+  p.sync(0);
+  puff();
+  F.director.play(SHOTS.lurk, f, p, 1);
+}
+/** 攻撃（1撃）と技。振りの並びに沿って動く */
+export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Script {
   const { p, w } = F,
     S = STYLES[p.styleId],
-    // 連続技を増やしても1撃は軽くしすぎない
-    quick = S.quick * (p.flowing ? GIFT.flow.speed : 1),
-    // 素手と蹴りは、その技の手足が届く所まで踏み込む。武器は長さで決まる
-    bare = p.styleId === 'fists' || p.styleId === 'legs',
+    quick = S.quick * (m.tempo ?? 1) * (p.flowing ? GIFT.flow.speed : 1),
+    start0 = Math.hypot(f.x - p.x, f.z - p.z),
+    behind = m.way === 'behind',
+    stay = S.far || m.way === 'stay',
+    // 相手の中心から離れて立つ距離
     gapOf = (ref: SwingRef, f: Foe) =>
-      bare
-        ? Math.max(BARE.min, p.model.ahead(`swing:${ref}`) + BARE.skin) +
-          Math.max(0, Math.min(1.1, f.radius) - BARE.body)
-        : GAP[p.styleId] + Math.min(1.1, f.radius) + (S.far ? 0 : p.arm.reach * 0.3),
-    gap = gapOf(moves[0].hits[0], f),
+      m.way === 'stay'
+        ? start0
+        : S.far
+          ? (behind ? GRAND.slip.gap : GAP[p.styleId]) + Math.min(1.1, f.radius)
+          : p.reachOf(ref, f.radius) + p.arm.reach * 0.3,
+    gap = gapOf(m.hits[0], f),
     foes = () => w.living,
-    all = moves.some((m) => m.area === 'all'),
+    all = m.area === 'all',
     beats: Beat[] = [],
-    put = (m: MoveDef, chase = 0) =>
-      m.hits.forEach((ref, i) => {
-        const b = bladeOf(ref),
-          t = timeOf(b, quick),
-          close = i === m.hits.length - 1,
-          // 技の締め、攻撃の最後、追撃の最後は、ためて打つ
-          grand = close && (tech || (chase ? chase === 3 : m === moves[moves.length - 1])),
-          hold = !grand ? 0 : S.far ? GRAND.hold.far : tech || chase ? GRAND.hold.tech : GRAND.hold.chain,
-          slam = grand && !S.far && !b.s.air && !b.s.thrust && (m.crush >= 3 || !!m.ring),
-          jump = slam ? Math.min(GRAND.jump.max, GRAND.jump.base + m.crush * GRAND.jump.perCrush) : 0,
-          last = beats[beats.length - 1],
-          at = last
-            ? last.at + last.tail + t.lead + hold
-            : F.clock + dashTime(Math.hypot(f.x - p.x, f.z - p.z) - gap) + 0.12 + t.lead + hold;
-        beats.push({ m, ref, b, at, ...t, close, chase, hold, jump });
-      });
+    // 背後へ回る技は、走り込まずに姿を消す
+    run = behind ? 0 : dashTime(start0 - gap);
+  let from = 0;
+  const lay = () =>
+    m.hits.forEach((ref, i) => {
+      const b = bladeOf(ref),
+        t = timeOf(b, quick),
+        close = i === m.hits.length - 1,
+        // 締めは、ためて打つ
+        hold = !close ? 0 : S.far ? GRAND.hold.far : tech ? GRAND.hold.tech : GRAND.hold.attack,
+        slam = close && !stay && !behind && !b.s.air && !b.s.thrust && (m.crush >= 5 || !!m.ring),
+        jump = !close
+          ? 0
+          : (m.high ?? (slam && tech ? Math.min(GRAND.jump.max, GRAND.jump.base + m.crush * GRAND.jump.perCrush) : 0)),
+        at = from + t.lead + hold;
+      beats.push({ m, ref, b, at, ...t, close, hold, jump });
+      from = at + t.tail;
+    });
   F.phase = 'attack';
   F.engage(all ? foes() : [f]);
-  w.events.move(moves[0].name, true);
-  if (tech) yield* declare(F, moves[0].hits[0], f);
-  moves.forEach((m) => put(m));
-  const base = beats.length,
-    side = Math.random() < 0.5 ? 1 : -1;
-  F.director.play(S.far ? SHOTS.aim[0] : SHOTS.dash, p, f, side);
-  yield* dashTo(F, f, gap);
+  w.events.move(m.name, true);
+  if (tech) yield* declare(F, m.hits[0], f);
+  const side = Math.random() < 0.5 ? 1 : -1;
+  if (behind) {
+    F.lurking = true;
+    yield* slipBehind(F, f, gap, m.hits[0]);
+    from = F.clock + 0.1;
+  } else {
+    F.director.play(stay ? SHOTS.aim[0] : SHOTS.dash, p, f, side);
+    from = F.clock + run + 0.12;
+  }
+  lay();
+  if (!behind) yield* dashTo(F, f, gap);
+  if (m.float) f.juggle(true);
 
-  let asked = -1;
   for (let i = 0; i < beats.length; i++) {
     const q = beats[i],
       { s } = q.b,
-      final = i === beats.length - 1 && i >= base - 1;
+      final = q.close;
     // 打つ途中で倒れたら、残った相手へ向き直る
     if (!f.alive) {
       const next = foes()[0];
@@ -133,11 +168,12 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
       F.target = f = next;
       F.engage(all ? foes() : [f]);
     }
-    if (i && q.m !== beats[i - 1].m) w.events.move(q.m.name, false);
     // カメラ：2撃ごとに切り替え、締めは低く寄る
-    if (q.hold) F.director.play(q.jump ? SHOTS.hang : SHOTS.brace, p, f, 1);
-    else if (final && (tech || q.chase || q.m.word))
-      F.director.play(all && !S.far ? SHOTS.wide : SHOTS.last, p, f, -side);
+    if (behind) {
+      /* 背後から狙う構図のまま */
+    } else if (m.way === 'cross') F.director.play(SHOTS.iai, p, f, i % 2 ? -side : side);
+    else if (m.float && !q.hold) F.director.play(SHOTS.sky, p, f, i % 2 ? -side : side);
+    else if (q.hold) F.director.play(q.jump ? SHOTS.hang : SHOTS.brace, p, f, 1);
     else if (i % 2 === (S.far ? 1 : 0)) {
       const L = S.far ? SHOTS.aim : SHOTS.hits;
       F.director.play(L[(i >> 1) % L.length], p, f, (i >> 1) % 2 ? -side : side);
@@ -149,8 +185,7 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
       near = gapOf(q.ref, f),
       span = Math.max(0.02, q.at - start);
     let swung = false,
-      freed = false,
-      g = 0;
+      freed = false;
     // 止まる姿勢の時刻と、そこから当たるまでの秒数
     const free = q.whip;
     while (F.clock < q.at) {
@@ -163,10 +198,10 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
         down = Math.min(1, rem / free),
         a = dirTo(x0, z0, f.x, f.z),
         k = Math.min(1, (F.clock - start) / span),
-        e = S.far ? ease(k) : stride(q.ref, Math.max(-s.pre, t), s.pre),
+        e = stay ? ease(k) : stride(q.ref, Math.max(-s.pre, t), s.pre),
         d = Math.hypot(f.x - x0, f.z - z0) - near;
       // 相手が下がった分だけ、振りの踏み込みで追いつく
-      let go = S.far ? d * 0.5 : d;
+      let go = m.way === 'stay' ? 0 : S.far && !behind ? d * 0.5 : d;
       if (q.hold) {
         const tight = ease(up) * down;
         p.model.brace.low = q.jump ? tight * 0.5 : tight;
@@ -177,15 +212,9 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
         } else if (s.thrust && e > 0) go -= (GRAND.recoil * tight) / Math.max(0.2, e);
         if (!freed && rem <= free) {
           freed = true;
-          if (final && all) F.director.play(SHOTS.wide, p, f, -side);
+          if (all) F.director.play(SHOTS.wide, p, f, -side);
           w.fx.punch(0.45);
           if (!q.jump) w.fx.dust(p.x, p.z, p.dir + Math.PI);
-        }
-        if (rem < free ? (g -= F.dt) <= 0 : (g -= F.dt) <= 0 && rem < free + q.hold) {
-          // 止まる間は光が集まり、振り抜きは残像を引く
-          if (rem < free) w.fx.blaze.ghost(p.model, p.element, 0.12);
-          else w.fx.blaze.aura(p.x, 0.5 + p.y, p.z, p.element, 0.7, 3);
-          g = rem < free ? 0.075 : 0.045;
         }
       }
       p.x = x0 + Math.sin(a) * go * e;
@@ -205,36 +234,42 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
       if (q.jump) {
         audio.cue('land');
         audio.cue('crack', 0.8);
-        w.fx.blaze.crack(p.x + Math.sin(p.dir) * 0.6, p.z + Math.cos(p.dir) * 0.6, 1.2 + q.jump, p.element, 1.3);
+        w.fx.blaze.crack(p.x + Math.sin(p.dir) * 0.6, p.z + Math.cos(p.dir) * 0.6, 1.2 + q.jump, p.hue, 1.3);
         for (let k = 0; k < 4; k++) w.fx.dust(p.x, p.z, p.dir + k * 1.57 + 0.7);
       }
     }
-    if (q.chase === 3) f.juggle(false);
+    if (final && m.float) f.juggle(false);
     // 当たった瞬間に、見上げる構図へ切り替える
-    if (final && !(all && q.hold)) F.director.play(S.far ? SHOTS.last : SHOTS.impact, p, f, -side);
-    blow(F, q, f, final, tech);
-    const end = q.at + q.tail * (final ? 1.5 : 1) + (final && q.hold ? (tech ? GRAND.keep.tech : GRAND.keep.chain) : 0);
+    if (final && !all && m.way !== 'cross')
+      F.director.play(m.fx === 'storm' ? SHOTS.top : stay ? SHOTS.last : SHOTS.impact, p, f, -side);
+    F.lurking = false;
+    blow(F, q, i, f, tech);
+    const end =
+        q.at +
+        q.tail * (final ? 1.5 : 1) +
+        (final ? (tech ? GRAND.keep.tech + showTime(m) + showLag(m) : GRAND.keep.attack) : 0),
+      // すれ違い：当たった勢いのまま、相手の向こう側へ抜ける
+      x1 = p.x,
+      z1 = p.z,
+      pass = m.way === 'cross' ? Math.hypot(f.x - x1, f.z - z1) * 2 + 0.3 : 0,
+      way = dirTo(x1, z1, f.x, f.z);
+    let trail = 0;
     while (F.clock < end) {
       p.strike(q.ref, q.b, F.clock - q.at, q.read(F.clock - q.at), q);
-      if (S.far) p.face(dirTo(p.x, p.z, f.x, f.z), 6 * F.dt);
+      if (pass) {
+        const k = 1 - (1 - Math.min(1, (F.clock - q.at) / (q.tail * 0.6))) ** 3;
+        p.x = x1 + Math.sin(way) * pass * k;
+        p.z = z1 + Math.cos(way) * pass * k;
+        w.stage.move(p, p.radius);
+        if ((trail -= F.dt) <= 0) {
+          trail = 0.05;
+          w.fx.blaze.ghost(p.model, 0.2);
+        }
+      } else if (stay) p.face(dirTo(p.x, p.z, f.x, f.z), 6 * F.dt);
       yield;
-      if (i === beats.length - 1 && F.clock > q.at + q.tail * 0.45 && q.chase < 3) {
-        // 続くかどうかを決めるのは1回だけ
-        if (asked === i) continue;
-        asked = i;
-        if (!w.living.length || !F.follows(q.chase, f)) continue;
-        const n = q.chase + 1;
-        put(S.chase[n - 1], n);
-        f.juggle(true);
-        // 浮いた相手の全身が入る、引いた構図へ
-        F.director.play(SHOTS.chase, p, f, side, 0.22);
-        w.events.popup(`${TEXT.just} ${n}`, p.x, 2.8, p.z, 'perfect');
-        audio.sfx('perfect');
-        w.fx.ring(p.x, p.z, 2 + n * 0.5, p.element.b, 0.4);
-        break;
-      }
     }
   }
+  F.lurking = false;
   p.sheer();
   p.y = p.model.brace.low = p.model.brace.tuck = 0;
   for (const o of w.foes) o.juggle(false);
@@ -256,20 +291,15 @@ function* declare(F: Fight, ref: SwingRef, f: Foe): Script {
   F.director.play(SHOTS.open, p, f, 1);
   audio.cue('draw', 0.8);
   audio.sfx('charge');
-  w.fx.blaze.circle(p.x, 0, p.z, 1.5, p.element, GRAND.pose + 0.2, 2);
-  let g = 0,
-    shone = false;
+  w.fx.blaze.circle(p.x, 0, p.z, 1.5, p.hue, GRAND.pose + 0.2, 2);
+  let shone = false;
   yield* F.wait(GRAND.pose, (k) => {
     p.face(dirTo(p.x, p.z, f.x, f.z), 14 * F.dt);
     p.model.brace.low = ease(Math.min(1, k * 1.8)) * 0.8;
     p.model.pose(`swing:${ref}`, -s.pre * (1 - 0.25 * ease(k)), 16);
-    if ((g -= F.dt) <= 0) {
-      g = 0.05;
-      w.fx.blaze.aura(p.x, 0.6, p.z, p.element, 0.7, 3);
-    }
     if (!shone && k > 0.55) {
       shone = true;
-      w.fx.blaze.flare(p.x + Math.sin(p.dir) * 0.3, 1.45, p.z + Math.cos(p.dir) * 0.3, 0.4, p.element, 0.16);
+      w.fx.blaze.flare(p.x + Math.sin(p.dir) * 0.3, 1.45, p.z + Math.cos(p.dir) * 0.3, 0.4, p.hue, 0.16);
     }
   });
   p.model.brace.low = 0;
@@ -278,7 +308,7 @@ function* declare(F: Fight, ref: SwingRef, f: Foe): Script {
 function grandCut(F: Fight, q: Beat, f: Foe) {
   const { p, w } = F,
     B = w.fx.blaze,
-    el = p.element,
+    el = p.hue,
     y = Math.min(1.7, f.model.height * 0.55);
   if (q.b.s.thrust) {
     B.streak(f.x, y, f.z, 5.5, 0.12, el, 0.34);
@@ -293,25 +323,42 @@ function grandCut(F: Fight, q: Beat, f: Foe) {
 }
 
 /** 当たる瞬間 */
-function blow(F: Fight, q: Beat, f: Foe, final: boolean, tech: boolean) {
+function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean) {
   const { p, w } = F,
+    B = w.fx.blaze,
+    final = q.close,
+    y = Math.min(1.7, f.model.height * 0.55),
     { m, b } = q,
-    n = m.multi ?? 1,
-    big = m.crush >= 3 || !!m.ring || (final && !!m.word),
+    // 途中の1撃は軽く、締めで何度も当たる
+    n = q.close || !m.fx ? (m.multi ?? 1) : 1,
+    big = q.close && (m.crush >= 3 || !!m.ring || !!m.word),
     split = !tech && final && p.gift('split') ? 1 : 0,
-    fly = b.s.shot && m.shot ? m.shot.fly : 0;
+    shoot = !!m.shot && (b.s.shot || STYLES[p.styleId].far),
+    fly = (shoot ? m.shot!.fly : 0) + (q.close ? showLag(m) : 0),
+    span = q.close ? showTime(m) : 0;
   p.arc(b, big);
-  if (q.hold && !b.s.shot) grandCut(F, q, f);
-  if (b.s.shot && !m.field) volley(F, m, f, fly);
+  if (m.seal && !q.close) {
+    // 斬り跡だけが宙に残り、締めで一度に弾ける
+    F.sealed.push(() => B.streak(f.x, y, f.z, 3.6, i * 0.75 - 1.1, p.hue, 0.12));
+    B.flare(f.x, y, f.z, 0.8, p.hue, 0.14);
+    if (shoot) volley(F, m, f, fly);
+    audio.sfx('swing');
+    w.fx.hitStop(0.03);
+    return;
+  }
+  F.sealed.length = 0;
+  if (q.hold && !b.s.shot && m.way !== 'stay') grandCut(F, q, f);
+  if (shoot && !m.field) volley(F, m, f, fly);
+  if (tech && q.close && m.fx) showpiece(F, m, f);
   const others = w.living.filter((o) => o !== f),
     near = [...others].sort((x, y) => Math.hypot(x.x - f.x, x.z - f.z) - Math.hypot(y.x - f.x, y.z - f.z))[0],
     targets: [Foe, number][] = [[f, 1]];
   if (m.area === 'all') for (const o of others) targets.push([o, 1]);
-  else if (m.area === 'side' && near) targets.push([near, 0.5]);
+  else if (m.area === 'side' && near) targets.push([near, 0.5 + p.arm.reach]);
   if (tech && m.area !== 'all' && q.close && p.gift('wave'))
     for (const o of others) if (!targets.some((t) => t[0] === o)) targets.push([o, GIFT.wave]);
   // 相手が多いほど、全体への技の1人あたりは軽くする
-  const share = m.area === 'all' && targets.length > 1 ? 0.8 : 1;
+  const share = (m.area === 'all' && targets.length > 1 ? 0.8 : 1) * (m.seal ? m.hits.length : 1);
   const way = final ? (RISING.test(q.ref) ? FLING.launch : FLING.fling) : null;
   const strike = (mul: number, part: number, last: boolean) => {
     for (const [o, k] of targets) {
@@ -328,7 +375,7 @@ function blow(F: Fight, q: Beat, f: Foe, final: boolean, tech: boolean) {
         close: q.close && last,
         word: last && o === f && q.close ? m.word : undefined,
         stop: last ? undefined : 0,
-        sure: F.opened && p.gift('opener'),
+        sure: m.way === 'behind' || (F.opened && p.gift('opener')),
       });
     }
     if (part === n - 1 && last) finish();
@@ -336,21 +383,21 @@ function blow(F: Fight, q: Beat, f: Foe, final: boolean, tech: boolean) {
   const finish = () => {
     if (m.field) pressField(F, m, f);
     if (m.ring) {
-      w.fx.blaze.slam(f.x, f.z, m.ring, p.element);
+      w.fx.blaze.slam(f.x, f.z, m.ring, p.hue);
       w.fx.punch(0.55);
       w.fx.addShake(0.32);
       w.fx.debris(f.x, f.z, 0.4, 10, 0xd8ccb8);
     }
     w.hitProps(f.x, f.z, 1.2, 30);
     if (tech && final && p.gift('after')) burst(F, f, m);
-    if (final && (tech || q.chase)) w.fx.slow(0.22, 0.42);
+    if (final && tech) w.fx.slow(0.22, 0.42);
   };
   for (let i = 0; i < n + split; i++)
-    F.later(fly + i * (n > 3 ? 0.05 : 0.07), () => {
+    F.later(fly + (span && n > 1 ? (i / (n - 1)) * span : i * (n > 3 ? 0.05 : 0.07)), () => {
       strike(POWER.dmg * (split ? GIFT.split + 0.3 / (n + 1) : 1), Math.min(i, n - 1), i >= n - 1);
       if (i) p.arc(b, false, i);
     });
-  p.addGauge(ZEAL.hit * p.arm.gauge * (tech ? 0.5 : 1));
+  if (!tech) p.addGauge(ZEAL.attack * p.arm.gauge);
 }
 /** 弾や札を、当たる時刻に届くように撃つ */
 function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
@@ -377,7 +424,7 @@ function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
         );
       }
       if (d.kind === 'bullet' || d.kind === 'slug') {
-        w.fx.blaze.flare(from[0], from[1], from[2], d.kind === 'slug' ? 1.3 : 0.7, p.element, 0.12);
+        w.fx.blaze.flare(from[0], from[1], from[2], d.kind === 'slug' ? 1.3 : 0.7, p.hue, 0.12);
         w.fx.spark(from[0], from[1], from[2], 5, 0xfff0a0);
         w.fx.addShake(d.kind === 'slug' ? 0.22 : 0.06);
       }
@@ -390,10 +437,10 @@ function pressField(F: Fight, m: MoveDef, f: Foe) {
   const { p, w } = F,
     B = w.fx.blaze,
     r = m.area === 'all' ? 4 : 2.6;
-  B.circle(f.x, 0, f.z, r, p.element, 0.8, m.field === 'pull' ? -3 : 1);
-  if (m.field === 'pull') B.twister(f.x, f.z, r * 0.7, 3.4, p.element, 0.6);
-  else B.pillar(f.x, f.z, r * 0.4, 5, p.element, 0.6);
-  B.dome(f.x, 0.2, f.z, r, p.element, 0.4);
+  B.circle(f.x, 0, f.z, r, p.hue, 0.8, m.field === 'pull' ? -3 : 1);
+  if (m.field === 'pull') B.twister(f.x, f.z, r * 0.7, 3.4, p.hue, 0.6);
+  else B.pillar(f.x, f.z, r * 0.4, 5, p.hue, 0.6);
+  B.dome(f.x, 0.2, f.z, r, p.hue, 0.4);
   w.fx.punch(0.4);
   audio.sfx('heavy');
 }
@@ -401,7 +448,7 @@ function pressField(F: Fight, m: MoveDef, f: Foe) {
 function burst(F: Fight, f: Foe, m: MoveDef) {
   const { p, w } = F;
   F.later(0.16, () => {
-    w.fx.blaze.boom(f.x, f.z, GIFT.after.r, p.element);
+    w.fx.blaze.boom(f.x, f.z, GIFT.after.r, p.hue);
     w.fx.punch(0.6);
     audio.sfx('heavy');
     for (const o of w.living)
@@ -435,7 +482,7 @@ export function* castMagic(F: Fight, s: Spell, f: Foe): Script {
   }
   p.magic.cast(s, f.alive ? f : null, 1.1);
   w.fx.punch(0.4);
-  p.addGauge(ZEAL.hit * p.arm.gauge);
+  p.addGauge(ZEAL.magic * p.arm.gauge);
   if (s.el) F.director.play(SHOTS.wide, p, f);
   yield* F.wait(0.42, (k) => p.model.pose('cast', CASTING.at + k * 0.3, 20));
   F.phase = 'watch';

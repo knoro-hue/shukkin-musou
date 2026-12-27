@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { audio, vibrate } from '../audio/audio';
-import type { Element } from '../config/look';
+import { PLAIN_LIGHT, type Element } from '../config/look';
 import { lastHit, type Beat, type SpecialDef } from '../config/specials';
+import { FINISH } from '../config/turns';
 import { clamp, dirTo, lerp, rand } from '../core/math';
 import type { World } from '../combat/world';
 import type { Foe } from '../battle/foe';
@@ -49,7 +50,7 @@ export class Special {
     this.sz = p.z;
     this.yaw = w.cam.yaw;
     // 相手が多いほど、1人あたりは軽くする
-    this.share = w.living.length > 1 ? 0.62 : 1;
+    this.share = FINISH * (w.living.length > 1 ? 0.62 : 1);
     // 奥義は猫と一緒に出す。猫が育つほど強い
     if (d.cat) this.share *= 1 + w.cat.s.lv * 0.02;
     w.fx.blaze.mood(true, this.el);
@@ -96,7 +97,7 @@ export class Special {
         continue;
       any = true;
       if (last) p.afterglow(f, total);
-      f.model.flash(this.el.b, last ? 0.3 : 0.1);
+      f.model.flash(0xffffff, last ? 0.3 : 0.1);
       this.w.addCombo();
       this.w.events.popup(
         String(Math.max(1, Math.round(before - Math.max(0, f.hp)) || Math.round(total))),
@@ -137,7 +138,7 @@ export class Special {
         // 相手をはさんで反対側へ抜ける
         const a = dirTo(p.x, p.z, T.x, T.z) + rand(-0.7, 0.7),
           r = T.radius + 1.5;
-        B.ghost(p.model, el, 0.4);
+        B.ghost(p.model, 0.4);
         p.x = T.x + Math.sin(a) * r;
         p.z = T.z + Math.cos(a) * r;
         w.stage.move(p, p.radius);
@@ -397,13 +398,13 @@ export class Special {
       w.stage.move(p, p.radius);
       if (Z[1] !== A[1] && k < 1 && (this.ghostT -= dt) <= 0) {
         this.ghostT = 0.05;
-        B.ghost(p.model, this.el, 0.35);
+        B.ghost(p.model, 0.35);
       }
       if (this.y > 0.5 && k < 1 && Z[1] < A[1]) B.smoke(p.x, this.y + 1, p.z, 3, this.el, 0.3, 1.1, 5);
     }
     if (d.beats.every((b) => b.do !== 'dash') || t < 0.4)
       p.dir = Math.hypot(T.x - p.x, T.z - p.z) > 0.3 ? dirTo(p.x, p.z, T.x, T.z) : p.dir;
-    if (t < this.aura) B.aura(p.x, this.y, p.z, this.el, 0.7, 2);
+    if (t < this.aura) B.aura(p.x, this.y, p.z, PLAIN_LIGHT, 0.7, 2);
     if (this.orb && t >= this.orb.t0 && t < this.orb.t1) {
       const o = this.orb,
         k = (t - o.t0) / (o.t1 - o.t0),

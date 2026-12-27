@@ -12,9 +12,8 @@ import {
   STAT_IDS,
 } from '../../src/config/arms';
 import { ARTES } from '../../src/config/artes';
-import { comboList } from '../../src/config/moves';
 import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
-import { WEAPONS, type GearId } from '../../src/config/weapons';
+import type { GearId } from '../../src/config/weapons';
 import { armOf, armState, loot, PLAIN, rankUp, unlock, useKind } from '../../src/life/arms';
 import { foeLevel } from '../../src/life/level';
 import { newLife, reviveLife } from '../../src/life/life';
@@ -62,9 +61,8 @@ describe('武器の成長', () => {
   });
   it('派生はランクと順番を守って解放する', () => {
     const l = rich();
-    expect(unlock(l, 'fists', 'combo1')).toContain('ランク3');
+    expect(unlock(l, 'fists', 'zeal1')).toContain('ランク2');
     armState(l, 'fists').rank = 30;
-    expect(unlock(l, 'fists', 'combo3')).not.toBe('');
     for (const n of NODE_IDS) expect(unlock(l, 'fists', n), n).toBe('');
     expect(unlock(l, 'fists', 'arte')).not.toBe('');
     expect(armOf(armState(l, 'fists'), 'fists').gifts).toEqual(GIFTS.fists.map((q) => q.id));
@@ -83,14 +81,9 @@ describe('武器の成長', () => {
     expect(l.money).toBe(m);
     expect(armState(l, 'fists').kind).toBe(1);
   });
-  it('解放すると、技表に連撃と技が増える', () => {
-    for (const g of GEARS) {
-      const id = WEAPONS[g].style,
-        a = comboList(id, () => false),
-        b = comboList(id);
-      expect(b.length).toBeGreaterThan(a.length);
-      expect(b[0][1].split('→').length).toBeGreaterThan(a[0][1].split('→').length);
-    }
+  it('連続技を増やしていた頃の保存は、やる気の強化に読み替える', () => {
+    const l = reviveLife({ arms: { fists: { rank: 20, nodes: ['combo1', 'combo3', 'gift1'] as never } } } as never);
+    expect(l.arms.fists!.nodes).toEqual(['zeal1', 'zeal3', 'gift1']);
   });
   it('強敵はカケラを落とし、倒すたびに強くなる', () => {
     const l = newLife(1);

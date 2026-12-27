@@ -2,8 +2,9 @@ import type { HeroId, OutfitId } from '../config/heroes';
 import { STYLES, type MoveDef, type Style, type StyleId } from '../config/moves';
 import { TEXT } from '../config/dialogue';
 import { DASH, FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
-import { GUARD } from '../config/turns';
+import { BARE, BOOST, GAP, GUARD } from '../config/turns';
 import { bladeOf, phaseOf, PHASES, timeOf, type Blade, type Phase5, type SwingRef } from '../config/swings';
+import { postureOf } from '../config/posture';
 import { BULKY, STANCES, VICTORY, type VictoryStep } from '../config/stance';
 import { WEAPONS, type GearId, type WeaponId } from '../config/weapons';
 import { audio, vibrate } from '../audio/audio';
@@ -14,6 +15,7 @@ import { ARTES } from '../config/artes';
 import { GIFT, type GiftId, type NodeId } from '../config/arms';
 import { lastHit, SPECIALS } from '../config/specials';
 import { PLAIN, type Arm } from '../life/arms';
+import { PLAIN_LIGHT, type Element } from '../config/look';
 import { ELEMENT, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
 import { Trail } from '../render/trail';
@@ -51,6 +53,10 @@ export class Player {
   thrift = 1;
   nimble = 1;
   /** 技に乗せる属性（色と効果） */ element: ElementDef = ELEMENT.fire;
+  /** 技・魔法・必殺の間だけ、光に属性の色を付ける。体そのものには付けない */ vivid = false;
+  get hue(): Element {
+    return this.vivid || this.special ? this.element : PLAIN_LIGHT;
+  }
   speed = 1;
   /** 自分の武器の育ち具合 */ mine: Arm = PLAIN;
   own: GearId = 'fists';
@@ -101,9 +107,10 @@ export class Player {
   /** 威力の倍率 */ get might() {
     return this.power * this.arm.atk * (this.cheerN > 0 ? CHEER : 1);
   }
-  /** やる気の上限。奥義を解放すると2本分ためられる */
+  /** やる気の上限。奥義を解放すると2本分ためられ、限界突破でさらに増える */
   get gaugeTop() {
-    return PLAYER.gaugeMax * (this.mine.nodes.includes('arte') ? 2 : 1);
+    const n = this.mine.nodes;
+    return PLAYER.gaugeMax * (n.includes('arte') ? 2 : 1) + (n.includes('zeal3') ? BOOST.cap : 0);
   }
   /** 奥義を出せるか */
   get arteReady() {
@@ -114,7 +121,7 @@ export class Player {
     return this.arm.gifts.includes(g);
   }
   get flowing() {
-    return this.w.combo >= GIFT.flow.combo && this.gift('flow');
+    return this.gauge >= GIFT.flow.zeal && this.gift('flow');
   }
   /** 主人公と服装を替える */
   become(id: HeroId, outfit: OutfitId) {
@@ -176,6 +183,13 @@ export class Player {
     m.smile = null;
     m.load = 0;
     for (const c of m.carry) c.k = 0;
+  }
+  /** その振りで届く、相手の中心までの距離。素手と蹴りは手足の長さ、武器は武器の長さで決まる */
+  reachOf(ref: SwingRef, radius: number) {
+    const body = Math.min(1.1, radius);
+    if (this.styleId === 'fists' || this.styleId === 'legs' || bladeOf(ref).s.foot)
+      return Math.max(BARE.min, this.model.ahead(`swing:${ref}`) + BARE.skin) + Math.max(0, body - BARE.body);
+    return Math.min(1.5, GAP[this.styleId]) * (STYLES[this.styleId].far ? 0.7 : 1) + body;
   }
   /** 1撃の姿勢を取る。t は当たる瞬間を 0 とした秒、at は素材の秒 */
   strike(ref: SwingRef, b: Blade, t: number, at: number, q: { whip: number; tail: number; lead: number }, rate = 26) {
@@ -286,7 +300,7 @@ export class Player {
   addGauge(v: number) {
     if (this.w.practice) return;
     // 風の属性は、やる気がたまりやすい
-    const add = v * (this.element.kind === 'wind' ? INFUSE.gauge : 1);
+    const add = v * (this.element.kind === 'wind' ? INFUSE.gauge : 1) * (this.has('zeal2') ? BOOST.gain : 1);
     this.gauge = Math.min(Math.max(this.gauge, this.gaugeTop), this.gauge + add);
   }
   heal(v: number) {
@@ -335,15 +349,24 @@ export class Player {
       held: new Held(this.model, this.own, this.mine.kind, this.mine.tier, BULKY.includes(this.outfit)),
     };
     this.model.stance = STANCES[this.styleId];
+    this.model.posture = postureOf(this.styleId);
     this.model.grasp = graspOf(this.own);
     this.grip = 0;
     this.hold(0);
     if (!quiet) audio.sfx('pickup');
   }
+  /** 確認用：次の武器に持ち替える。育てた強さは乗せない */
+  swap() {
+    const L = Object.keys(WEAPONS) as GearId[];
+    this.dropWeapon();
+    this.own = L[(L.indexOf(this.own) + 1) % L.length];
+    this.mine = PLAIN;
+    this.draw(true);
+  }
   dropWeapon() {
     this.weapon?.held.dispose();
     this.weapon = null;
-    this.model.stance = this.model.shaft = null;
+    this.model.stance = this.model.shaft = this.model.posture = null;
     this.model.grasp = 'open';
   }
   private hold(dt: number) {
@@ -354,7 +377,8 @@ export class Player {
       s && !s.thrust && this.snap > 0
         ? Math.max(this.snap * most, damp(this.grip, 0, 26, dt))
         : damp(this.grip, s?.thrust ? 1 : 0, 26, dt);
-    this.weapon?.held.pose(this.grip, this.shielding, dt);
+    if (this.weapon) this.weapon.held.eye = this.w.cam.cam.position;
+    this.weapon?.held.pose(this.grip, this.shielding, dt, this.phase === 'STRIKE' || this.phase === 'IMPACT');
     this.model.shaft = this.weapon?.held.shaft ?? null;
   }
   /** 武器の軌跡。振り抜きから、当たった直後までだけ出す */
@@ -369,7 +393,7 @@ export class Player {
       hand = id === 'fists' || id === 'legs' || !!s?.foot,
       L = hand ? 0.12 : (TIP[id] ?? this.weapon?.held.tip ?? 0.8),
       low = hand ? -0.18 : L * 0.45,
-      c = this.element.b,
+      c = this.hue.b,
       B = this.model.bone,
       P = this.weapon?.held.parts;
     if (on) this.model.group.updateMatrixWorld(true);
@@ -382,7 +406,7 @@ export class Player {
   /** 当たる瞬間に、振った向きへ属性の光を走らせる。n は連続の何発目か */
   arc(b: Blade, big: boolean, n = 0) {
     const B = this.w.fx.blaze,
-      el = this.element,
+      el = this.hue,
       r =
         (this.styleId === 'umbrella' ? 2.3 : b.s.foot ? 1.5 : this.styleId === 'fists' ? 1.25 : 1.9) * (big ? 1.15 : 1),
       y = 1.1 + this.y,
@@ -470,15 +494,15 @@ export class Player {
       w.events.popup(n, p.x, tall, p.z, 'dmg');
       return false;
     }
-    f.model.flash(this.element.b, o.heavy ? 0.2 : 0.11);
+    f.model.flash(0xffffff, o.heavy ? 0.2 : 0.11);
     if (o.quiet) {
       w.events.popup(`+${n}`, p.x + 0.4, tall + 0.35, p.z, 'dmg');
-      w.fx.blaze.sparks(p.x, 1.3, p.z, 8, this.element, 7);
+      w.fx.blaze.sparks(p.x, 1.3, p.z, 8, this.hue, 7);
       return true;
     }
     if (crit) {
       w.events.popup(TEXT.crit, p.x + 0.5, tall + 0.4, p.z, 'perfect');
-      w.fx.blaze.sparks(p.x, 1.3, p.z, 10, this.element, 8);
+      w.fx.blaze.sparks(p.x, 1.3, p.z, 10, this.hue, 8);
       if (this.gift('thirst')) {
         this.heal(GIFT.thirst.hp);
         this.addGauge(GIFT.thirst.gauge);
@@ -613,11 +637,10 @@ export class Player {
     g.position.set(this.x, this.y + (this.special?.y ?? 0), this.z);
     g.rotation.y = this.dir;
     this.hold(dt);
-    this.model.glow.set(this.w.fight?.buffs.haste ? 0x104858 : 0);
     if (dt > 0) this.model.update(dt);
     this.streak(dt);
   }
-  /** 主人公選びの見本。連続技を最後まで続けて見せる。終わったら true */
+  /** 主人公選びの見本。渡した技を順に見せる。終わったら true */
   preview(moves: (MoveDef | null)[], t: number, dt: number): boolean {
     type Shown = { m: MoveDef | null; ref: SwingRef | null; b: Blade | null; last: boolean };
     const beats = moves.flatMap<Shown>((m) =>
@@ -628,7 +651,7 @@ export class Player {
     let end = 0,
       done = true;
     for (const { m, ref, b, last } of beats) {
-      const q = b && timeOf(b, this.style.quick),
+      const q = b && timeOf(b, this.style.quick * (m?.tempo ?? 1)),
         len = q ? q.lead + q.tail : 0.9;
       if (t >= end + len) {
         end += len;
@@ -641,6 +664,7 @@ export class Player {
         break;
       }
       const at = end + q.lead;
+      this.vivid = m !== this.style.attack;
       this.strike(ref!, b!, t - at, q.read(t - at), q);
       if (t >= at && t - dt < at) this.arc(b, last && m.crush >= 3);
       break;

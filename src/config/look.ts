@@ -94,6 +94,8 @@ export interface Element {
   /** 主の色と、芯の色 */ a: number;
   b: number;
 }
+/** 属性をのせない「攻撃」の光。鋼の白 */
+export const PLAIN_LIGHT: Element = { kind: 'light', a: 0xb9c4d0, b: 0xffffff };
 export const ELEMENTS: Record<StyleId, Element> = {
   fists: { kind: 'fire', a: 0xff5a14, b: 0xffd060 },
   umbrella: { kind: 'water', a: 0x1e8cff, b: 0xa8f0ff },

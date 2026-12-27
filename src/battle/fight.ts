@@ -2,20 +2,20 @@ import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
 import type { FoeAct } from '../config/enemies';
 import type { Spell } from '../life/orbs';
-import { BUFFS, chainOf, techsOf, type BuffId, type MoveDef } from '../config/moves';
+import { BUFFS, techsOf, type BuffId, type MoveDef } from '../config/moves';
 import { CHECK } from '../config/check';
 import { TEXT } from '../config/dialogue';
 import { STANCES } from '../config/stance';
 import { bladeOf, timeOf } from '../config/swings';
 import { PLAYER } from '../config/tuning';
-import { AILMENT, BREAK, CHASE, CROWD, GUARD, REACT, WEIGHT, ZEAL } from '../config/turns';
+import { AILMENT, BOOST, BREAK, CROWD, GUARD, REACT, WEIGHT, ZEAL } from '../config/turns';
 import { dirTo } from '../core/math';
 import type { Player } from '../player/player';
 import { Director, SHOTS } from '../render/director';
 import { Bolts } from './bolts';
 import type { Foe } from './foe';
 import { foeTurn } from './foeturn';
-import { castMagic, performMoves, performSpecial } from './heroturn';
+import { castMagic, performMove, performSpecial } from './heroturn';
 import { forecast, nextTurn, spend, type Turn } from './order';
 
 /** 手番の進行。1回進むごとに、戦いの時計が1コマ進む */
@@ -43,6 +43,9 @@ export class Fight {
   /** 見切り・受け流しの後で、次の攻撃が必ず会心になる */ opened = false;
   /** 魔法の石ごとの、残りの手番 */ readonly cools = new Map<number, number>();
   /** 経過した主人公の手番 */ rounds = 0;
+  /** 背後へ回っている。相手はまだ気づかず、振り向かない */ lurking = false;
+  /** 締めを待って宙に残る、斬り跡 */ readonly sealed: (() => void)[] = [];
+  private sealT = 0;
   /** 逃げられる戦いか */ canFlee = false;
   private turns: Turn[] = [];
   private who = new Map<Foe, number>();
@@ -59,7 +62,7 @@ export class Fight {
     this.turns.push({ key: 0, pace: 1, wait: 0.3 });
     this.enlist();
     this.director.zoom = STANCES[this.p.styleId].cam;
-    this.p.gauge = Math.max(this.p.gauge, ZEAL.start);
+    this.p.gauge = Math.max(this.p.gauge, ZEAL.start + (this.p.has('zeal1') ? BOOST.start : 0));
   }
   /** 行動順に、加わった相手を足す */
   private enlist() {
@@ -133,13 +136,14 @@ export class Fight {
     return '';
   }
   cost(m: MoveDef) {
-    return Math.round((m.cost * this.p.thrift) / this.p.arm.skill);
+    const { p } = this;
+    return Math.round((m.cost * p.thrift * (p.has('zeal4') ? BOOST.thrift : 1)) / p.arm.skill);
   }
   get techs() {
-    return techsOf(this.p.styleId, this.p.has);
+    return techsOf(this.p.styleId, this.p.arm.rank);
   }
-  get chain() {
-    return chainOf(this.p.styleId, this.p.has);
+  get attack() {
+    return this.p.style.attack;
   }
   /** 狙う相手を替える。null は次の相手 */
   aim(f: Foe | null) {
@@ -161,6 +165,10 @@ export class Fight {
       return;
     }
     this.clock += dt;
+    if ((this.sealT -= dt) <= 0) {
+      this.sealT = 0.08;
+      for (const draw of this.sealed) draw();
+    }
     const now = this.jobs.filter((j) => j.at <= this.clock);
     if (now.length) {
       this.jobs = this.jobs.filter((j) => j.at > this.clock);
@@ -172,10 +180,10 @@ export class Fight {
     this.bolts.update(dt);
   }
   private loopT = 0;
-  /** 確認用：いまの武器の連続技を、1撃ずつ2回くり返して見せる。戦いは進めない */
+  /** 確認用：いまの武器の攻撃と技を、1撃ずつ2回くり返して見せる。戦いは進めない */
   private repeat(dt: number) {
     const p = this.p,
-      refs = this.chain.flatMap((m) => m.hits),
+      refs = [this.attack, ...this.p.style.techs].flatMap((m) => m.hits),
       len = (i: number) => {
         const q = timeOf(bladeOf(refs[i]));
         return q.lead + q.tail;
@@ -271,16 +279,23 @@ export class Fight {
     const c = this.cmd as Command,
       f = this.target;
     this.phase = 'watch';
+    p.vivid = c.kind !== 'attack' && c.kind !== 'guard';
     let weight: number = WEIGHT.attack;
     if (c.kind === 'attack') {
       w.events.tutorial('command');
-      yield* performMoves(this, this.chain, f, false);
+      yield* performMove(this, this.attack, f, false);
     } else if (c.kind === 'tech') {
       weight = WEIGHT.tech;
-      if (!w.practice) p.gauge = Math.max(0, p.gauge - this.cost(c.m));
+      const cost = w.practice ? 0 : this.cost(c.m),
+        alive = w.living.length;
+      p.gauge = Math.max(0, p.gauge - cost);
       w.events.tutorial('skill');
       if (c.m.buff) yield* this.raise(c.m.buff);
-      else yield* performMoves(this, [c.m], f, true);
+      else yield* performMove(this, c.m, f, true);
+      if (w.living.length < alive && p.has('zeal5')) {
+        p.addGauge(cost * BOOST.refund);
+        w.events.popup(TEXT.refund, p.x, 2.6, p.z, 'perfect');
+      }
     } else if (c.kind === 'magic') {
       weight = WEIGHT.magic;
       yield* castMagic(this, c.s, f);
@@ -332,7 +347,7 @@ export class Fight {
   onBreak(f: Foe) {
     const { fx, events } = this.w;
     events.popup(TEXT.broke, f.x, f.model.height + 0.9, f.z, 'perfect');
-    fx.blaze.dome(f.x, 1.1, f.z, 1.9 * Math.max(1, f.radius * 1.4), this.p.element, 0.4);
+    fx.blaze.dome(f.x, 1.1, f.z, 1.9 * Math.max(1, f.radius * 1.4), this.p.hue, 0.4);
     fx.shock(f.x, 1.1, f.z);
     fx.slow(0.3, 0.35);
     fx.punch(0.5);
@@ -349,10 +364,6 @@ export class Fight {
     this.w.events.act(f.name, a.name, !!a.heavy);
   }
 
-  /** 連続技の後に、追撃が続くか。n はこれまでに続いた数 */
-  follows(n: number, f: Foe): boolean {
-    return f.broken || Math.random() < CHASE[n] + this.p.arm.reach * 0.4;
-  }
   /** 敵の1撃に、自動でどう反応するか。大技は受け流せない */
   react(a: FoeAct): React {
     const of = (q: { base: number; guard: number; ward: number }) =>
@@ -366,9 +377,13 @@ export class Fight {
     const far = (f: Foe) => Math.hypot(f.x - x, f.z - z),
       star = this.actor ?? this.target,
       close = this.phase === 'command' ? 0 : Math.min(far(star), Math.hypot(this.p.x - x, this.p.z - z) + 1.5) * 0.8;
+    this.w.stage.clear = 2.8;
     for (const f of this.w.foes)
       f.model.group.visible =
-        f === star || f.state === 'leave' || this.engaged.has(f) || far(f) > Math.max(1.9 + f.radius, close);
+        f === star ||
+        f.state === 'leave' ||
+        (this.engaged.has(f) && far(f) > 1.5 + f.radius) ||
+        far(f) > Math.max(1.9 + f.radius, close);
   }
   end() {
     this.director.stop();

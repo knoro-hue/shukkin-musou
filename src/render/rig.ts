@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { unblended, uncorrected } from '../config/check';
+import { clampPosture } from './posture';
+import { CHECK, unblended, uncorrected } from '../config/check';
+import type { Posture } from '../config/posture';
 import { CEL } from '../config/look';
 import { CHAIN, GRIP, type Stance } from '../config/stance';
 import { palmOf, type Palm } from './grip';
@@ -35,6 +37,7 @@ const LIMBS = ['L', 'R'].flatMap((s) => [
 const RIGHT = new THREE.Vector3(1, 0, 0),
   AHEAD = new THREE.Vector3(0, 0, 1),
   NECK = B('neck'),
+  TRUNK = [B('spine'), B('torso'), B('neck'), B('head')],
   /** 腰から手までの骨。[左, 右] */
   ARM = ['L', 'R'].map((s) => ['hips', 'spine', 'torso', `clav${s}`, `arm${s}1`, `arm${s}2`, `hand${s}`].map(B)),
   /** 何も持たない握りこぶしの、指の曲げ */ CURL = [1.35, 1.35],
@@ -125,7 +128,7 @@ export class CharModel {
   private near: THREE.BufferGeometry;
   private flashT = 0;
   private flashColor = new THREE.Color(0xffffff);
-  private poseName = 'idle';
+  poseName = 'idle';
   private poseT = 0;
   private rate = 20;
   glow = new THREE.Color(0);
@@ -435,10 +438,25 @@ export class CharModel {
       (Math.max(-0.35, Math.min(0.35, want)) - this.drop) * (1 - Math.exp(-(want > this.drop ? 45 : 16) * dt));
     if (snap) this.drop = want;
     this.at.y += this.drop;
-    if (!uncorrected()) {
-      this.stand(dt, snap, jumped);
-      this.arms(dt, snap);
-    }
+    if (!uncorrected()) this.stand(dt, snap, jumped);
+    this.upright(dt, snap);
+    if (!uncorrected()) this.arms(dt, snap);
+  }
+  /** 武器の系統ごとの、上体の折れの上限 */ posture: Posture | null = null;
+  private straight = 0;
+  /** 攻撃と構えの間、上体の折れを上限までに抑える。宙返りは元のまま */
+  private upright(dt: number, snap: boolean) {
+    const n = this.poseName,
+      hit = n.startsWith('swing:'),
+      want = this.posture && CHECK.clamp && (hit ? rooted(n) : guardPose(n) || n === 'parry' || n === 'charge') ? 1 : 0;
+    this.straight = snap ? want : this.straight + (want - this.straight) * (1 - Math.exp(-20 * dt));
+    if (this.posture && this.straight > 0.01)
+      clampPosture(
+        this.lean,
+        TRUNK.map((b) => this.bones[b].quaternion),
+        this.posture,
+        this.straight,
+      );
   }
   /** 腰を起こした高さ */ private tall = 0;
   /** 脚の補正の効き具合。動きが替わる所で、少しずつ入れたり切ったりする */ private firm = 0;
@@ -502,7 +520,7 @@ export class CharModel {
           const k = x * x * (3 - 2 * x);
           F.dx = F.sx * k;
           F.dz = F.sz * k;
-          a.y += 0.28 * k * (1 - k);
+          a.y += 0.07 * Math.sin(Math.PI * x) ** 0.6;
         } else {
           F.dx *= e;
           F.dz *= e;
@@ -520,7 +538,8 @@ export class CharModel {
     });
     // 宙返りなど元の動きのまま見せる技では、足が床にある間だけ効かせる
     const use = hold && (k < 1 || this.feet.some((f) => f.on)) ? 1 : 0;
-    this.firm = snap ? use : this.firm + (use - this.firm) * (1 - Math.exp(-(use ? 16 : 24) * dt));
+    // 入れるときは、床についた瞬間から全部効かせる。少しずつ入れると、その間だけ足が床を流れる
+    this.firm = snap || use ? use : this.firm * Math.exp(-24 * dt);
     const to = Math.max(-0.12, raise > 8 ? 0 : k < 1 ? raise : Math.min(0, raise));
     this.tall = snap ? to : this.tall + (to - this.tall) * (1 - Math.exp(-(to < this.tall ? 22 : 12) * dt));
     this.at.y += this.tall;
@@ -533,6 +552,7 @@ export class CharModel {
   }
   /** 構えの整え具合（0〜1）と、体重の移り具合 */ private neat = 0;
   private lean2 = 0;
+  private pitch = 0;
   /** 足首の場所を決めた後で、武器ごとの足の開き・腰の位置・前傾と、体重の移動を入れる */
   private settle(dt: number, snap: boolean, on: boolean, foot: THREE.Vector3[]) {
     const s = this.stance,
@@ -553,8 +573,11 @@ export class CharModel {
       this.at.z += s.hipsOffset.z * w;
       this.at.y += s.hipsOffset.y * w;
       // 腰から前へ傾け、顔は相手へ向けたままにする
-      this.lean.premultiply(Q.setFromAxisAngle(RIGHT, s.hipsOffset.pitch * w));
-      this.bones[NECK].quaternion.premultiply(Q.setFromAxisAngle(RIGHT, -s.hipsOffset.pitch * w * 0.8));
+      // 待ちの構えだけに使う。攻撃中にも足すと、全ての武器でおじぎの形になる
+      const tip = guardPose(this.poseName) ? s.hipsOffset.pitch * w : 0;
+      this.pitch = ease(this.pitch, tip, 14);
+      this.lean.premultiply(Q.setFromAxisAngle(RIGHT, this.pitch));
+      this.bones[NECK].quaternion.premultiply(Q.setFromAxisAngle(RIGHT, -this.pitch * 0.8));
     }
     if (Math.abs(this.lean2) > 0.01) {
       const [a, b] = foot[0].z > foot[1].z ? foot : [foot[1], foot[0]],

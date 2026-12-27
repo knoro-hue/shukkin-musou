@@ -253,12 +253,21 @@ const read1 = (c: Clip, t: number) => {
   return (at(i) + (at(i + 1) - at(i)) * (f - i)) / 10000;
 };
 export const MOVES = Object.keys(MAP);
+/** いま使っている素材の名前。腕だけ別なら「体＋腕」 */
+export const clipName = (name: string) => {
+  const p = find(name)(0);
+  return p.over ? `${p.clip}＋${p.over.clip}` : p.clip;
+};
 /** 主人公と敵の構え。腰の位置と足を整える対象 */
 const GUARDS = new Set(['idle', 'spear', 'great', 'axe', 'dual', 'deck', 'mind', 'gun', 'sword']);
 export const guardPose = (name: string) => GUARDS.has(name);
 /** 元の動きの深いしゃがみを、どこまで残すか。1 で元のまま、0 で脚を伸ばし切る。宙返りなどは元のまま */
 export const crouch = (name: string, bias = 0.32): number => {
-  if (name.startsWith('swing:')) return bladeOf(name.slice(6) as SwingRef).s.air ? 1 : bias + 0.12;
+  if (name.startsWith('swing:')) {
+    const { s } = bladeOf(name.slice(6) as SwingRef);
+    // 踏み込みの深い動きで腰を持ち上げると、脚が伸びて腰だけが引けて見える
+    return s.air ? 1 : s.deep ? 0.92 : bias + 0.12;
+  }
   return GUARDS.has(name) ? bias : name === 'charge' ? 0.45 : name === 'parry' ? 0.5 : 1;
 };
 /** 床についた足を、その場に留める動きか */

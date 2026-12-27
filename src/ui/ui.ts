@@ -18,7 +18,7 @@ import {
   type OutfitId,
 } from '../config/heroes';
 import { ELEMENT, ELEMENT_IDS, type ElementId } from '../config/elements';
-import { chainOf, comboList, STYLES } from '../config/moves';
+import { moveList, STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { LIFE } from '../config/life';
 import { REST_IDS, restNeed, RESTS, type RestId } from '../config/rest';
@@ -125,12 +125,12 @@ export class Ui extends GachaUi {
         `<span>${t}</span><u><s style="width:${Math.round(Math.min(1, v) * 100)}%"></s></u>`,
       tab = (id: string, label: string, now: string) =>
         `<button class="btn tab${this.tab === id ? ' on' : ''}" data-a="tab-${id}">${label}${now}</button>`,
-      power = st.chain.reduce((n, m) => n + m.dmg * m.hits.length, 0) / 110,
-      crush = Math.max(...st.techs.map((m) => m.crush)) / 8;
+      power = st.attack.dmg / 54,
+      crush = Math.max(...st.techs.map((m) => m.crush)) / 12;
     const [list, about] = {
       arms: [
         STARTERS.map((k) => cell(k, k === c.weapon, WEAPONS[k].name, glyph(WEAPONS[k].style, 'light'))),
-        `<h3>${st.name}</h3><p class="say">${st.note}</p><div class="meters">${meter('手数', chainOf(c.weapon, () => false).length / 6)}${meter('威力', power)}${meter('崩し', crush)}</div>`,
+        `<h3>${st.name}</h3><p class="say">${st.note}</p><div class="meters">${meter('速さ', (st.quick - 0.7) / 0.5)}${meter('威力', power)}${meter('崩し', crush)}</div>`,
       ],
       mark: [
         ELEMENT_IDS.map((k) => cell(k, k === c.element, ELEMENT[k].name, `<i>${ELEMENT[k].mark}</i>`)),
@@ -175,16 +175,16 @@ export class Ui extends GachaUi {
   private moves(back: () => void) {
     const id = this.today().life.gear,
       st = STYLES[WEAPONS[id].style];
-    const more = 3 - (this.today().life.arms[id]?.nodes.filter((n) => n.startsWith('combo')).length ?? 0);
+    const rank = this.today().life.arms[id]?.rank ?? 1;
     this.open(
-      `<h2>技表</h2><p><b class="rk">${st.name}</b>　${st.note}</p><div class="combos">${comboList(
+      `<h2>技表</h2><p><b class="rk">${st.name}</b>　${st.note}</p><div class="combos arts">${moveList(
         WEAPONS[id].style,
-        (n) => !!this.today().life.arms[id]?.nodes.includes(n),
       )
-        .map(([k, n]) => `<span>${k}</span><b>${n}</b>`)
-        .join(
-          '',
-        )}</div><p>「攻撃」は、上から順に全部つながる。締めの後に追撃が続くこともある${more ? `　／　武器を鍛えると、あと${more}つ増える` : ''}</p><button class="btn main" data-a="back">もどる</button>`,
+        .map(
+          ([k, n, note, need]) =>
+            `<span>${k}</span><b class="${need > rank ? 'yet' : ''}">${n}<small>${need > rank ? `ランク${need}で覚える` : note}</small></b>`,
+        )
+        .join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       { back },
     );
@@ -454,6 +454,10 @@ export class Ui extends GachaUi {
           nextCheck();
           draw();
         },
+        panel: () => {
+          CHECK.panel = !CHECK.panel;
+          draw();
+        },
         quality: () => {
           s.quality = s.quality === 'auto' ? 'smooth' : s.quality === 'smooth' ? 'high' : 'auto';
           draw();
@@ -472,7 +476,7 @@ export class Ui extends GachaUi {
         draw();
       };
     this.open(
-      `<h2>設定</h2><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div><div class="set">画質<button class="btn sw on" data-a="quality">${{ auto: '自動', smooth: 'なめらか優先', high: 'きれい優先' }[s.quality]}</button></div>${sw('fxaa', '輪郭をなめらかに（FXAA）')}${sw('shake', '画面揺れ')}${sw('vibrate', '振動（対応端末のみ）')}${sw('leftHand', 'ボタン配置', '左にボタン', '右にボタン')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${GLOSS.map((t, i) => `<div class="set">ツヤ：${t}<button class="btn sw ${s.gloss[i] ? 'on' : ''}" data-a="g${i}">${['なし', '控えめ', '標準', '強め'][s.gloss[i]]}</button></div>`).join('')}<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div><div class="row"><button class="btn" data-a="again">画面を読み込み直す</button><button class="btn" data-a="cred">素材の出典</button><button class="btn main" data-a="back">もどる</button></div>`,
+      `<h2>設定</h2><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div><div class="set">画質<button class="btn sw on" data-a="quality">${{ auto: '自動', smooth: 'なめらか優先', high: 'きれい優先' }[s.quality]}</button></div>${sw('fxaa', '輪郭をなめらかに（FXAA）')}${sw('shake', '画面揺れ')}${sw('vibrate', '振動（対応端末のみ）')}${sw('leftHand', 'ボタン配置', '左にボタン', '右にボタン')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${GLOSS.map((t, i) => `<div class="set">ツヤ：${t}<button class="btn sw ${s.gloss[i] ? 'on' : ''}" data-a="g${i}">${['なし', '控えめ', '標準', '強め'][s.gloss[i]]}</button></div>`).join('')}<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div>${`<div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>`}<div class="row"><button class="btn" data-a="again">画面を読み込み直す</button><button class="btn" data-a="cred">素材の出典</button><button class="btn main" data-a="back">もどる</button></div>`,
       'dark',
       acts,
     );

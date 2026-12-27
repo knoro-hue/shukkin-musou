@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { KINDS } from '../config/arms';
 import type { ShotDef } from '../config/moves';
 import { GRIP } from '../config/stance';
-import type { GearId, WeaponId } from '../config/weapons';
+import type { WeaponId } from '../config/weapons';
 import { GeoBag, type PartOpt } from './geo';
 
 /** 武器・弾・必殺で落とす物の形。刃先は +y、握りは原点 */
@@ -30,16 +29,116 @@ export const HILT: Partial<Record<WeaponId, { span: [number, number]; hands: num
   harisen: { span: [-END - H * GRIP.pair, GUARD], hands: 2 },
   stapler: { span: [-H * 0.7, H * 0.7], hands: 1 },
 };
-/** 鍔から柄尻までの柄。滑り止めの輪を巻く */
-const haft = (g: GeoBag, [a, b]: [number, number], color: number, wrapColor: number) => {
-  g.add(cyl(R, R, b - a), color, { p: [0, (a + b) / 2, 0] });
-  const n = Math.round((b - a) / 0.018);
-  for (let i = 1; i < n; i++)
-    g.add(new THREE.TorusGeometry(R, 0.0022, 5, 14), wrapColor, {
-      p: [0, a + ((b - a) * i) / n, 0],
+/** 武器の色。種類ごとに TINTS で置き換える */
+const STEEL = 0xb4bec8,
+  /** 研いだ刃先 */ EDGE = 0xeef3f7,
+  /** 鍔・金具 */ IRON = 0x5c646f,
+  /** 柄糸・塗り */ WRAP = 0x2b2f39,
+  /** 柄糸の間からのぞく鮫皮 */ SKIN = 0xc9c2b0,
+  /** はばき・目貫 */ BRASS = 0x9c8350;
+/** 種類ごとの色。どれも落ち着いた色だけを使い、柄糸と金具で見分ける。[基本, 2, 3, 福引の名品] */
+const TINTS: Record<number, number>[] = [
+  {},
+  { [WRAP]: 0x26365a, [BRASS]: 0x8b929c },
+  { [WRAP]: 0x563a2a, [IRON]: 0x6e6256 },
+  { [WRAP]: 0x5c2028, [BRASS]: 0xc2a052, [STEEL]: 0x4b525d, [EDGE]: 0xd6dde4 },
+];
+/** 柄。黒い糸をひし形に巻き、間から鮫皮をのぞかせる */
+const haft = (g: GeoBag, [a, b]: [number, number]) => {
+  const L = b - a,
+    n = Math.max(3, Math.round(L / 0.026));
+  g.add(cyl(R * 0.94, R * 0.98, L).scale(0.86, 1, 1), WRAP, { p: [0, (a + b) / 2, 0] });
+  for (let i = 0; i < n; i++)
+    for (const s of [1, -1])
+      g.add(new THREE.OctahedronGeometry(1, 0), SKIN, {
+        p: [s * R * 0.83, a + (L * (i + 0.5)) / n, 0],
+        s: [0.0016, 0.0085, 0.0062],
+        line: 0,
+      });
+  for (let i = 0; i <= n; i++)
+    g.add(new THREE.TorusGeometry(R * 0.95, 0.0016, 4, 16).scale(0.88, 1, 1), WRAP, {
+      p: [0, a + (L * i) / n, 0],
       r: [PI / 2, 0, 0],
       line: 0,
     });
+};
+/**
+ * 日本刀の刃。根元が原点で +y へ伸び、刃先は +z（握った指の付け根の側）を向く。
+ * 鎬（しのぎ）の稜線と、波打つ刃文で地と刃を分け、切っ先へ向けて棟の側へ反る
+ */
+function katana(g: GeoBag, o: { len: number; width: number; thick: number; sori: number; at: number; wave?: number }) {
+  const N = 30,
+    { len, width: w, thick: d, sori, wave = 0.006 } = o,
+    // 1枚分の断面。[前後, 厚み]。切っ先では刃の側が棟へ寄る
+    row = (i: number) => {
+      const s = i / N,
+        y = s * len,
+        lean = -sori * (s * s * 1.15 - s * 0.15),
+        tip = Math.min(1, (1 - s) / (0.085 * Math.min(1.4, 0.6 / len + 0.4))),
+        slim = 1 - 0.2 * s,
+        back = lean - w * 0.42 * slim,
+        edge = back + w * slim * Math.sqrt(Math.max(0, 1 - (1 - tip) ** 2)),
+        W = edge - back,
+        h = d * 0.5 * slim * Math.min(1, 0.25 + tip);
+      return {
+        y,
+        back: [back, h * 0.45],
+        ridge: [back + W * 0.36, h],
+        hamon: [back + W * (0.68 + (Math.sin(s * len * 62) * wave) / w), h * 0.52],
+        edge: [edge, 0],
+      };
+    },
+    R0 = Array.from({ length: N + 1 }, (_, i) => row(i)),
+    band = (a: 'back' | 'ridge' | 'hamon', b: 'ridge' | 'hamon' | 'edge') => {
+      const P: number[] = [];
+      for (let i = 0; i < N; i++)
+        for (const s of [1, -1]) {
+          const u = R0[i],
+            v = R0[i + 1],
+            q = [
+              [s * u[a][1], u.y, u[a][0]],
+              [s * u[b][1], u.y, u[b][0]],
+              [s * v[b][1], v.y, v[b][0]],
+              [s * v[a][1], v.y, v[a][0]],
+            ];
+          for (const k of s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) P.push(...q[k]);
+        }
+      return P;
+    },
+    spine = () => {
+      const P: number[] = [];
+      for (let i = 0; i < N; i++) {
+        const u = R0[i],
+          v = R0[i + 1],
+          q = [
+            [u.back[1], u.y, u.back[0]],
+            [-u.back[1], u.y, u.back[0]],
+            [-v.back[1], v.y, v.back[0]],
+            [v.back[1], v.y, v.back[0]],
+          ];
+        for (const k of [0, 1, 2, 0, 2, 3]) P.push(...q[k]);
+      }
+      return P;
+    },
+    mesh = (P: number[]) => {
+      const m = new THREE.BufferGeometry();
+      m.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      m.computeVertexNormals();
+      return toCreasedNormals(m, 0.3);
+    };
+  g.add(mesh([...band('back', 'ridge'), ...band('ridge', 'hamon'), ...spine()]), STEEL, {
+    p: [0, o.at, 0],
+    line: 0.55,
+  });
+  g.add(mesh(band('hamon', 'edge')), EDGE, { p: [0, o.at, 0], line: 0.55 });
+}
+/** 鍔・はばき・縁・柄頭。square は忍者刀の角鍔 */
+const fittings = (g: GeoBag, [a, b]: [number, number], size: number, square = false) => {
+  if (square) g.box(size * 1.55, 0.006, size * 1.75, IRON, { p: [0, b + 0.006, 0], line: 0.6 });
+  else g.add(cyl(size, size, 0.006).scale(0.92, 1, 1), IRON, { p: [0, b + 0.006, 0], line: 0.6 });
+  g.add(cyl(R * 1.02, R * 1.02, 0.009).scale(0.9, 1, 1), IRON, { p: [0, b - 0.003, 0], line: 0.4 })
+    .add(cyl(R * 0.94, R, 0.014).scale(0.9, 1, 1), IRON, { p: [0, a - 0.005, 0], line: 0.5 })
+    .add(cyl(R * 0.62, R * 0.7, 0.024).scale(0.5, 1, 1.15), BRASS, { p: [0, b + 0.02, 0], line: 0.4 });
 };
 
 /** 種類の色に置き換えながら組み立てる */
@@ -107,309 +206,182 @@ function blade(pts: [number, number][], d: number): THREE.BufferGeometry {
 const even = (pts: [number, number][], d: number) =>
   blade([...pts, ...[...pts].reverse().map(([x, y]): [number, number] => [-x, y])], d);
 
-/** 育った武器に巻く金の輪の位置 [高さ, 太さ, 間隔]。10・20・30で1本ずつ増える */
+/** 育った武器に巻く、細い金具の位置 [高さ, 太さ, 間隔]。10・20・30で1本ずつ増える */
 const BAND: Partial<Record<WeaponId, [number, number, number]>> = {
-  umbrella: [0.26, 0.022, 0.05],
-  rulers: [-END - 0.012, 0.021, -0.012],
-  harisen: [-END - H * GRIP.pair - 0.012, 0.025, -0.013],
-  hammer: [0.6, 0.024, -0.07],
-  stapler: [0.2, 0.034, 0.06],
+  umbrella: [0.26, R * 0.88, 0.03],
+  rulers: [-END - 0.012, R * 0.86, -0.008],
+  harisen: [-END - H * GRIP.pair - 0.012, R * 0.86, -0.008],
+  hammer: [0.6, R * 0.98, -0.03],
+  stapler: [0.3, 0.02, 0.03],
 };
 const worn: Record<'fists' | 'legs', (g: GeoBag, tier: number, tip: boolean) => void> = {
-  /** 拳甲：手の甲と、前腕の覆い */
+  /** 拳甲：黒い布の上に、鉄の板を重ねた手甲 */
   fists: (g, tier, tip) => {
     if (tip) {
-      g.box(0.1, 0.1, 0.075, 0x8a3420, { p: [0, -0.07, 0.004] }).box(0.108, 0.035, 0.085, 0xd8dee8, {
-        p: [0, -0.108, 0.006],
-      });
-      for (let i = 0; i < 3; i++) g.add(gem(0.022, 1, 1.9, 1), 0xffd060, { p: [(i - 1) * 0.034, -0.135, 0.008] });
+      // 手の甲（-x の側）に沿わせた、薄い板
+      g.box(0.008, 0.078, 0.07, WRAP, { p: [-0.021, -0.045, 0.004], line: 0.5 })
+        .box(0.007, 0.05, 0.056, IRON, { p: [-0.026, -0.04, 0.004], line: 0.5 })
+        .box(0.007, 0.012, 0.062, STEEL, { p: [-0.026, -0.074, 0.004], line: 0.4 });
       return;
     }
-    g.add(cyl(0.056, 0.048, 0.17), 0x8a3420, { p: [0, -0.17, 0] })
-      .add(cyl(0.062, 0.06, 0.028), 0xd8dee8, { p: [0, -0.095, 0] })
-      .add(cyl(0.055, 0.053, 0.022), 0xd8dee8, { p: [0, -0.245, 0] })
-      .add(gem(0.026, 1, 1.4, 0.8), 0xffd060, { p: [0, -0.17, 0.058] });
-    for (let i = 0; i < tier; i++) g.add(cyl(0.061, 0.06, 0.01), 0xf0c040, { p: [0, -0.135 - i * 0.03, 0] });
+    g.add(cyl(0.049, 0.043, 0.18), WRAP, { p: [0, -0.17, 0], line: 0.7 });
+    // 前腕に沿わせた、細い鉄の板
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * PI * 2;
+      g.box(0.02, 0.145, 0.006, i % 2 ? STEEL : IRON, {
+        p: [Math.sin(a) * 0.048, -0.168, Math.cos(a) * 0.048],
+        r: [0, a, 0],
+        line: 0.4,
+      });
+    }
+    for (const y of [-0.095, -0.242]) g.add(cyl(0.052, 0.051, 0.012), IRON, { p: [0, y, 0], line: 0.4 });
+    for (let i = 0; i < tier; i++) g.add(cyl(0.0525, 0.052, 0.004), BRASS, { p: [0, -0.108 - i * 0.012, 0], line: 0 });
   },
-  /** 脚甲：すね当てと、靴の甲 */
+  /** 脚甲：黒い布に細い鉄の板を縦に並べた、篠臑当 */
   legs: (g, tier, tip) => {
     if (tip) {
-      g.box(0.105, 0.05, 0.15, 0x3c7a68, { p: [0, -0.035, 0.075], r: [0.25, 0, 0] })
-        .box(0.11, 0.045, 0.05, 0x9adcc0, { p: [0, -0.06, 0.165] })
-        .add(gem(0.03, 1, 0.8, 1.8), 0xffe08a, { p: [0, -0.02, 0.17], r: [0.3, 0, 0] });
+      g.box(0.096, 0.036, 0.14, WRAP, { p: [0, -0.036, 0.07], r: [0.25, 0, 0], line: 0.6 }).box(
+        0.1,
+        0.034,
+        0.045,
+        IRON,
+        {
+          p: [0, -0.058, 0.155],
+          line: 0.6,
+        },
+      );
       return;
     }
-    g.add(cyl(0.076, 0.062, 0.25), 0x3c7a68, { p: [0, -0.2, 0.005] })
-      .add(cyl(0.083, 0.08, 0.03), 0x9adcc0, { p: [0, -0.08, 0.005] })
-      .add(cyl(0.068, 0.068, 0.026), 0x9adcc0, { p: [0, -0.325, 0.005] })
-      .add(gem(0.05, 0.75, 2, 0.6), 0x9adcc0, { p: [0, -0.19, 0.07] });
-    // かかとの羽
-    for (const s of [1, -1])
-      g.add(
-        even(
-          [
-            [0.022, 0],
-            [0.03, 0.06],
-            [0, 0.17],
-          ],
-          0.012,
-        ),
-        0xffe08a,
-        { p: [0.055 * s, -0.27, -0.05], r: [-0.65, 0, -0.35 * s] },
-      );
-    for (let i = 0; i < tier; i++) g.add(cyl(0.08, 0.078, 0.01), 0xf0c040, { p: [0, -0.115 - i * 0.03, 0.005] });
+    g.add(cyl(0.071, 0.058, 0.25), WRAP, { p: [0, -0.2, 0.005], line: 0.7 });
+    for (let i = -2; i <= 2; i++) {
+      const a = i * 0.42;
+      g.box(0.022, 0.215, 0.007, i % 2 ? STEEL : IRON, {
+        p: [Math.sin(a) * 0.067, -0.198, 0.005 + Math.cos(a) * 0.067],
+        r: [0.05, a, 0],
+        line: 0.4,
+      });
+    }
+    for (const y of [-0.088, -0.318])
+      g.add(cyl(y > -0.2 ? 0.075 : 0.063, y > -0.2 ? 0.073 : 0.062, 0.014), IRON, { p: [0, y, 0.005], line: 0.4 });
+    for (let i = 0; i < tier; i++)
+      g.add(cyl(0.075, 0.074, 0.004), BRASS, { p: [0, -0.103 - i * 0.012, 0.005], line: 0 });
   },
 };
 const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
-  /** 槍 */
+  /** 槍：黒塗りの柄に、まっすぐな穂 */
   umbrella: (g) => {
-    g.add(cyl(R * 0.86, R * 0.86, 1.5), 0x2c4a78, { p: [0, 0.18, 0] })
-      .add(cyl(R, R, 0.34), 0x8a5a34, { p: [0, 0.02, 0] })
-      .add(cyl(0.032, 0.022, 0.07), 0xe8c040, { p: [0, 0.92, 0] })
-      .add(gem(0.04), 0x3a62a0, { p: [0, 0.965, 0] })
-      .add(gem(0.03, 1, 2.6, 1), 0xe8c040, { p: [0, -0.62, 0] })
-      .add(
-        even(
-          [
-            [0.02, 0],
-            [0.062, 0.1],
-            [0.04, 0.24],
-            [0, 0.44],
-          ],
-          0.022,
-        ),
-        0xc8ccd4,
-        { p: [0, 0.98, 0] },
-      );
-    // 竜の翼を思わせる、両わきの小さな刃
-    for (const s of [1, -1])
-      g.add(
-        blade(
-          [
-            [0, 0],
-            [0.13, 0.05],
-            [0.16, 0.2],
-            [0.09, 0.11],
-            [0, 0.08],
-          ],
-          0.016,
-        ),
-        0x3a62a0,
-        { p: [0, 0.93, 0], r: [0, s > 0 ? 0 : PI, 0] },
-      );
+    g.add(cyl(R * 0.82, R * 0.82, 1.5), WRAP, { p: [0, 0.18, 0], line: 0.7 })
+      .add(cyl(R * 0.86, R * 0.9, 0.05), IRON, { p: [0, -0.59, 0], line: 0.5 })
+      .add(cyl(R * 0.72, R * 0.88, 0.09), IRON, { p: [0, 0.95, 0], line: 0.5 })
+      .add(cyl(R * 0.5, R * 0.66, 0.02), BRASS, { p: [0, 1.0, 0], line: 0.3 });
+    // 三角の穂。中央に稜線を通す
+    const tip = new THREE.CylinderGeometry(0.001, 0.021, 0.075, 4, 1).scale(0.42, 1, 1),
+      body = new THREE.CylinderGeometry(0.021, 0.017, 0.24, 4, 1).scale(0.42, 1, 1);
+    g.add(toCreasedNormals(body, 0.3), STEEL, { p: [0, 1.13, 0], line: 0.5 }).add(toCreasedNormals(tip, 0.3), EDGE, {
+      p: [0, 1.2875, 0],
+      line: 0.5,
+    });
   },
-  /** 双剣 */
+  /** 双刀：反りの浅い、角鍔の忍者刀 */
   rulers: (g) => {
-    const { span } = HILT.rulers!,
-      // 鍔と刃は、柄の長さに合わせて動かすだけで、形は変えない
-      up = GUARD + 0.02;
-    haft(g, span, 0x2a3a4a, 0x46586a);
-    g.add(cyl(R, R * 0.9, 0.04), 0xe8c040, { p: [0, -END - 0.02, 0] })
-      .add(gem(0.028), 0xe8c040, { p: [0, -END - 0.058, 0] })
-      .add(
-        blade(
-          [
-            [-0.1, 0.03],
-            [0.09, 0],
-            [0.075, 0.035],
-            [-0.05, 0.055],
-          ],
-          0.03,
-        ),
-        0xe8c040,
-        { p: [0, up, 0] },
-      )
-      .add(
-        blade(
-          [
-            [-0.028, 0],
-            [0.03, 0],
-            [0.05, 0.22],
-            [0.04, 0.46],
-            [-0.035, 0.7],
-            [-0.02, 0.42],
-            [-0.02, 0.2],
-          ],
-          0.016,
-        ),
-        0xdfe8f0,
-        { p: [0, up + 0.04, 0] },
-      )
-      .add(
-        blade(
-          [
-            [-0.006, 0],
-            [0.008, 0],
-            [0.018, 0.22],
-            [0.006, 0.44],
-            [0, 0.22],
-          ],
-          0.026,
-        ),
-        0x30404e,
-        { p: [0, up + 0.06, 0] },
-      );
+    const { span } = HILT.rulers!;
+    haft(g, span);
+    fittings(g, span, 0.03, true);
+    katana(g, { len: 0.62, width: 0.035, thick: 0.0095, sori: 0.018, at: span[1] + 0.01, wave: 0.0015 });
   },
-  /** 大剣 */
+  /** 大太刀：長く反った刃と、丸鍔 */
   harisen: (g) => {
-    const { span } = HILT.harisen!,
-      up = GUARD + 0.028;
-    haft(g, span, 0x4a3a30, 0x6e5a4a);
-    g.add(cyl(R * 1.05, R, 0.044), 0x9aa0b4, { p: [0, span[0] - 0.022, 0] })
-      .add(gem(0.042), 0xd8304a, { p: [0, span[0] - 0.072, 0] })
-      .add(
-        even(
-          [
-            [0.03, 0],
-            [0.2, 0.05],
-            [0.22, 0.12],
-            [0.06, 0.09],
-          ],
-          0.045,
-        ),
-        0x9aa0b4,
-        { p: [0, up, 0] },
-      )
-      .add(gem(0.055, 1, 1, 0.9), 0xd8304a, { p: [0, up + 0.07, 0.01] })
-      .add(
-        even(
-          [
-            [0.095, 0],
-            [0.115, 0.5],
-            [0.15, 0.68],
-            [0.1, 0.84],
-            [0, 1.02],
-          ],
-          0.034,
-        ),
-        0x9aa0b4,
-        { p: [0, up + 0.1, 0] },
-      )
-      .add(
-        even(
-          [
-            [0.062, 0],
-            [0.078, 0.52],
-            [0.095, 0.66],
-            [0.06, 0.78],
-            [0, 0.9],
-          ],
-          0.052,
-        ),
-        0x1e1a28,
-        { p: [0, up + 0.11, 0] },
-      )
-      .add(
-        even(
-          [
-            [0.014, 0],
-            [0.02, 0.4],
-            [0, 0.6],
-          ],
-          0.068,
-        ),
-        0xd8304a,
-        { p: [0, up + 0.16, 0] },
-      );
+    const { span } = HILT.harisen!;
+    haft(g, span);
+    fittings(g, span, 0.046);
+    katana(g, { len: 1.12, width: 0.053, thick: 0.013, sori: 0.105, at: span[1] + 0.01, wave: 0.0035 });
   },
-  /** 両刃の戦斧 */
+  /** 戦斧：黒塗りの柄に、片刃の鉄 */
   hammer: (g) => {
-    g.add(cyl(R * 0.96, R, 1.16), 0x6a4a30, { p: [0, 0.38, 0] })
-      .add(cyl(0.034, 0.034, 0.06), 0xe0a030, { p: [0, -0.19, 0] })
-      .add(cyl(0.045, 0.045, 0.3), 0xe0a030, { p: [0, 0.88, 0] })
-      .add(gem(0.055, 1, 2.4, 1), 0x8a94a2, { p: [0, 1.1, 0] })
-      .add(gem(0.075, 1, 1.2, 0.9), 0xc04020, { p: [0, 0.89, 0] });
-    for (const s of [1, -1]) {
-      const r: [number, number, number] = [0, s > 0 ? 0 : PI, 0];
-      g.add(
-        blade(
-          [
-            [0.03, -0.09],
-            [0.2, -0.17],
-            [0.31, -0.29],
-            [0.37, -0.02],
-            [0.33, 0.27],
-            [0.2, 0.15],
-            [0.03, 0.09],
-          ],
-          0.036,
-        ),
-        0x8a94a2,
-        { p: [0, 0.89, 0], r },
-      ).add(
-        blade(
-          [
-            [0.05, -0.05],
-            [0.2, -0.09],
-            [0.24, 0],
-            [0.2, 0.09],
-            [0.05, 0.05],
-          ],
-          0.054,
-        ),
-        0xe0a030,
-        { p: [0, 0.89, 0], r },
-      );
-    }
+    g.add(cyl(R * 0.92, R * 0.96, 1.2), WRAP, { p: [0, 0.38, 0], line: 0.7 })
+      .add(cyl(R, R, 0.04), IRON, { p: [0, -0.2, 0], line: 0.5 })
+      .box(0.05, 0.13, 0.062, IRON, { p: [0, 0.89, 0], line: 0.6 })
+      .box(0.036, 0.075, 0.07, IRON, { p: [0, 0.89, -0.05], line: 0.6 });
+    // 刃先は +z を向く
+    const r: [number, number, number] = [0, -PI / 2, 0];
+    g.add(
+      blade(
+        [
+          [0.02, -0.05],
+          [0.13, -0.085],
+          [0.205, -0.15],
+          [0.215, 0.02],
+          [0.19, 0.15],
+          [0.12, 0.075],
+          [0.02, 0.055],
+        ],
+        0.026,
+      ),
+      IRON,
+      { p: [0, 0.89, 0], r, line: 0.7 },
+    ).add(
+      blade(
+        [
+          [0.19, -0.158],
+          [0.226, -0.185],
+          [0.246, 0.01],
+          [0.216, 0.185],
+          [0.176, 0.158],
+          [0.2, 0.01],
+        ],
+        0.016,
+      ),
+      EDGE,
+      { p: [0, 0.89, 0], r, line: 0.5 },
+    );
   },
-  /** 魔銃。銃口は +y、上は -z */
+  /** 銃：飾りのない黒い銃。銃口は +y、上は -z */
   stapler: (g) => {
-    g.box(0.052, 0.3, 0.075, 0x2c3a58, { p: [0, 0.06, -0.055] })
-      .add(cyl(0.024, 0.027, 0.4), 0xa8b4c4, { p: [0, 0.34, -0.07] })
-      .add(cyl(0.034, 0.03, 0.05), 0xd8a030, { p: [0, 0.55, -0.07] })
-      .box(0.032, 0.046, H * 1.4, 0x2c3a58, { p: [0, -0.03, 0.036], r: [-0.25, 0, 0] })
-      .box(0.038, 0.05, 0.012, 0xd8a030, { p: [0, -0.0165, 0.089], r: [-0.25, 0, 0] })
-      .add(gem(0.04, 1, 2, 1), 0x30d8f0, { p: [0, 0.1, -0.11] })
-      .box(0.06, 0.02, 0.085, 0xd8a030, { p: [0, 0.2, -0.055] })
-      .box(0.06, 0.02, 0.085, 0xd8a030, { p: [0, -0.07, -0.055] })
-      .add(
-        blade(
-          [
-            [0, 0],
-            [0.05, 0.02],
-            [0.03, 0.2],
-            [0, 0.26],
-          ],
-          0.012,
-        ),
-        0xa8b4c4,
-        { p: [0, 0.27, -0.045], r: [0, -PI / 2, 0] },
-      )
-      .box(0.012, 0.05, 0.045, 0xa8b4c4, { p: [0, 0.055, 0.025] });
+    g.box(0.034, 0.36, 0.048, IRON, { p: [0, 0.1, -0.052], line: 0.6 })
+      .box(0.03, 0.34, 0.012, STEEL, { p: [0, 0.11, -0.08], line: 0.4 })
+      .add(cyl(0.0125, 0.0125, 0.2), IRON, { p: [0, 0.37, -0.058], line: 0.5 })
+      .add(cyl(0.0165, 0.0165, 0.035), WRAP, { p: [0, 0.46, -0.058], line: 0.5 })
+      .box(0.03, 0.044, H * 1.4, WRAP, { p: [0, -0.03, 0.036], r: [-0.25, 0, 0], line: 0.6 })
+      .box(0.008, 0.012, 0.014, IRON, { p: [0, 0.268, -0.09], line: 0 })
+      .box(0.007, 0.06, 0.006, IRON, { p: [0, 0.052, 0.03], line: 0.3 })
+      .box(0.007, 0.006, 0.05, IRON, { p: [0, 0.082, 0.004], line: 0.3 })
+      .box(0.007, 0.024, 0.008, BRASS, { p: [0, 0.046, 0.008], r: [0.3, 0, 0], line: 0 });
   },
-  /** 星の札。扇に4枚 */
+  /** 札：白い和紙に、墨の線だけ。扇に4枚 */
   cards: (g, tier) => {
     for (let i = 0; i < 4; i++) {
-      const r: [number, number, number] = [0, 0, (i - 1.5) * 0.32],
-        x = 0.022 * (1.5 - i),
-        z = i * 0.008;
-      g.box(0.078, 0.13, 0.004, 0xf0d890, { p: [x, 0.08, z], r })
-        .box(0.066, 0.118, 0.006, 0x24306a, { p: [x, 0.08, z], r })
-        .add(gem(0.02, 1, 1.5, 0.3), 0xfff0b0, { p: [x, 0.08, z + 0.003], r });
+      const r: [number, number, number] = [0, 0, (i - 1.5) * 0.3],
+        x = 0.02 * (1.5 - i),
+        z = i * 0.006;
+      g.box(0.056, 0.135, 0.0026, 0xe9e4d6, { p: [x, 0.08, z], r, line: 0.5 })
+        .box(0.004, 0.09, 0.0034, WRAP, { p: [x, 0.08, z], r, line: 0 })
+        .add(new THREE.TorusGeometry(0.014, 0.002, 4, 18), 0x7a2a26, { p: [x, 0.08, z + 0.0016], r, line: 0 });
     }
-    for (let i = 0; i < tier; i++) g.box(0.1, 0.012, 0.01, 0xf0c040, { p: [0, 0.01 - i * 0.02, 0.012] });
+    for (let i = 0; i < tier; i++) g.box(0.062, 0.004, 0.012, BRASS, { p: [0, 0.012 - i * 0.008, 0.009], line: 0 });
   },
-  /** 念晶。大小の結晶が体のまわりに浮かぶ */
+  /** 念晶：黒い玉が、体のまわりに静かに浮かぶ */
   psy: (g, tier) => {
-    for (let i = 0; i < 3 + tier; i++) {
-      const a = (i / (3 + tier)) * PI * 2,
-        k = i % 3 ? 0.72 : 1,
-        p: [number, number, number] = [Math.sin(a) * 0.62, (i % 2) * 0.16, Math.cos(a) * 0.62];
-      g.add(gem(0.075 * k, 1, 2.1, 1), 0x8a5cff, { p }).add(gem(0.046 * k, 1.1, 2.2, 1.1), 0xd8c8ff, {
-        p: [p[0] * 1.055, p[1] + 0.02, p[2] * 1.055],
-        line: 0,
-      });
+    const n = 5 + tier;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * PI * 2,
+        p: [number, number, number] = [Math.sin(a) * 0.62, (i % 2) * 0.1, Math.cos(a) * 0.62];
+      g.add(new THREE.SphereGeometry(i % 2 ? 0.03 : 0.04, 20, 14), WRAP, { p, line: 0.6 }).add(
+        new THREE.TorusGeometry(i % 2 ? 0.0305 : 0.0405, 0.002, 5, 24),
+        STEEL,
+        { p, r: [PI / 2, 0, 0], line: 0 },
+      );
     }
   },
 };
 /** kind は武器の種類、tier は育ち具合（0〜3）。tip は身に着ける武器の先側（手の甲・足の甲） */
 export function weaponGeometry(id: WeaponId, kind = 0, tier = 0, tip = false): THREE.BufferGeometry {
-  const g = new Tinted(kind && id in KINDS ? KINDS[id as GearId][kind].tint : {}),
+  const g = new Tinted(TINTS[kind] ?? {}),
     band = BAND[id];
   if (band)
     for (let i = 0; i < tier; i++)
-      g.add(new THREE.TorusGeometry(band[1], 0.01, 7, 16), i === 2 ? 0xfff2b0 : 0xf0c040, {
-        p: [0, band[0] + band[2] * i, id === 'stapler' ? -0.07 : 0],
+      g.add(new THREE.TorusGeometry(band[1], 0.0022, 6, 20), BRASS, {
+        line: 0,
+        p: [0, band[0] + band[2] * i, id === 'stapler' ? -0.058 : 0],
         r: [PI / 2, 0, 0],
       });
   if (id === 'fists' || id === 'legs') worn[id](g, tier, tip);
@@ -418,8 +390,8 @@ export function weaponGeometry(id: WeaponId, kind = 0, tier = 0, tip = false): T
 }
 
 /** 槍の構えで張る、竜の鱗の障壁。中心は槍の軸 */
-export function wardGeometry(kind = 0) {
-  const g = new Tinted(KINDS.umbrella[kind].tint);
+export function wardGeometry() {
+  const g = new GeoBag(true);
   for (let ring = 0; ring < 2; ring++) {
     const n = ring ? 9 : 5,
       r = ring ? 0.56 : 0.24;
@@ -435,7 +407,7 @@ export function wardGeometry(kind = 0) {
           ],
           0.02,
         ).rotateX(PI / 2),
-        i % 2 ? 0x2c4a78 : 0x3a62a0,
+        i % 2 ? 0x59636f : 0x8a96a3,
         { p: [Math.sin(a) * r, 0.5 - ring * 0.12, Math.cos(a) * r], r: [0, a, 0] },
       );
     }
@@ -450,29 +422,28 @@ export function shotGeometry(kind: Exclude<ShotDef['kind'], 'gust' | 'thing'>): 
   switch (kind) {
     case 'bullet':
       g.add(gem(0.09, 1, 1, 2.6), 0xffffff);
-      tail(0.08, 1.4, -0.75, 0x40c8ff);
+      tail(0.08, 1.4, -0.75, 0xc8d2dc);
       break;
     case 'slug':
-      g.add(gem(0.17, 1, 1, 2.6), 0xffffff).add(new THREE.TorusGeometry(0.24, 0.03, 6, 14), 0x90e8ff);
-      tail(0.16, 2.4, -1.3, 0x3088ff);
+      g.add(gem(0.17, 1, 1, 2.6), 0xffffff).add(new THREE.TorusGeometry(0.24, 0.03, 6, 14), 0xe4eaf0);
+      tail(0.16, 2.4, -1.3, 0xaab6c2);
       break;
     case 'orb':
       g.add(new THREE.IcosahedronGeometry(0.15, 1), 0xffffff)
-        .add(new THREE.TorusGeometry(0.25, 0.022, 6, 16), 0xb890ff, { r: [PI / 2, 0, 0] })
-        .add(new THREE.TorusGeometry(0.21, 0.018, 6, 16), 0xd8c0ff, { r: [0.5, 0.4, 0] });
-      tail(0.13, 1.1, -0.62, 0x7a48ff);
+        .add(new THREE.TorusGeometry(0.25, 0.022, 6, 16), 0xd4dae2, { r: [PI / 2, 0, 0] })
+        .add(new THREE.TorusGeometry(0.21, 0.018, 6, 16), 0xe8ecf0, { r: [0.5, 0.4, 0] });
+      tail(0.13, 1.1, -0.62, 0x98a2ae);
       break;
     case 'rock':
       g.add(new THREE.DodecahedronGeometry(0.3, 0), 0x8a8290, { s: [1, 0.85, 1.15] })
         .add(new THREE.DodecahedronGeometry(0.14, 0), 0xb0a8b8, { p: [0.17, 0.16, 0.1] })
-        .add(new THREE.TorusGeometry(0.42, 0.022, 6, 18), 0xa070ff, { r: [PI / 2, 0.3, 0] });
+        .add(new THREE.TorusGeometry(0.42, 0.022, 6, 18), 0xc4ccd6, { r: [PI / 2, 0.3, 0] });
       break;
     default: {
       const k = kind === 'card' ? 1.45 : 3.2;
-      g.box(0.22 * k, 0.018, 0.34 * k, 0xf0d890)
-        .box(0.19 * k, 0.024, 0.31 * k, 0x3448a8)
-        .add(gem(0.07 * k, 1, 0.3, 1.5), 0xfff0b0)
-        .add(gem(0.045 * k, 1.8, 0.35, 0.5), 0xfff0b0);
+      g.box(0.15 * k, 0.012, 0.36 * k, 0xe9e4d6)
+        .box(0.011 * k, 0.018, 0.24 * k, WRAP)
+        .add(new THREE.TorusGeometry(0.038 * k, 0.006 * k, 5, 20), 0x7a2a26, { r: [PI / 2, 0, 0] });
     }
   }
   return g.build();

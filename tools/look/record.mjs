@@ -8,7 +8,7 @@ const [out, ...only] = process.argv.slice(2),
   KEEP = +(process.env.KEEP ?? 4),
   W = +(process.env.W ?? 844),
   H = +(process.env.H ?? 390);
-// keys は [押し始め秒, 離す秒, キー]。plan は自分の番が来るたびに選ぶ命令で。受け流しと追撃は、必ず出るようにして撮る
+// keys は [押し始め秒, 離す秒, キー]。plan は自分の番が来るたびに選ぶ命令で。受け流しは、必ず出るようにして撮る
 const foe = () => {
   const g = window.__game;
   window.duel(
@@ -19,7 +19,7 @@ const foe = () => {
   g.world.cat.offer = () => false;
   g.player.maxHp = g.player.hp = 1e5;
   for (const f of g.world.living) f.maxHp = f.hp = 1e5;
-  window.AUTO = { react: 'parry', chase: true };
+  window.AUTO = { react: 'parry' };
   window.until('command');
   window.run(0.5);
 };
@@ -42,8 +42,8 @@ const CUTS = {
       [2.0, 2.8, 'a'],
     ],
   },
-  umbrella: duel('taira', 'umbrella', [HIT, HIT], 6),
-  rulers: duel('hayase', 'rulers', [HIT, HIT], 6),
+  umbrella: duel('taira', 'umbrella', [HIT, tech(1)], 6),
+  rulers: duel('hayase', 'rulers', [HIT, tech(1)], 6),
   hammer: duel('iwakura', 'hammer', [HIT, HIT], 6),
   stapler: duel('matoba', 'stapler', [HIT, tech(1)], 6),
   cards: duel('fumizuki', 'cards', [HIT, tech(1)], 6),

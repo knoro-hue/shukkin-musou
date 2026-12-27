@@ -1,7 +1,7 @@
 import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
 import { CRASH } from '../config/battle';
-import { ELEMENT, WEAK, WEAK_RIVAL, type ElementId } from '../config/elements';
+import { WEAK, WEAK_RIVAL, type ElementId } from '../config/elements';
 import { ENEMIES, type EnemyDef, type EnemyId, type FoeAct } from '../config/enemies';
 import { AILMENT, BREAK, FLING } from '../config/turns';
 import { angDiff, damp, dirTo, pick, turnTo } from '../core/math';
@@ -17,7 +17,7 @@ export interface Hit {
   /** 吹き飛ばして倒す */ down?: boolean;
   /** 打ち上げる勢い（m/秒） */ lift?: number;
   heavy?: boolean;
-  /** 連続技の、1つの技を締める1撃 */ close?: boolean;
+  /** 技を締める1撃 */ close?: boolean;
 }
 export type HitResult = 'hit' | 'guard' | 'none';
 /** 元は街や会社の人だった敵。見た目と名前を引き継ぐ */
@@ -59,7 +59,7 @@ export class Foe {
   chillN = 0;
   /** 手番の動きが付いている間は、自分で姿勢を決めない */ acting = false;
   t = Math.random() * 5;
-  /** 追撃の間、宙に浮いたままになる */ juggled = false;
+  /** 浮かせる技の間、宙に留まる */ juggled = false;
   private kx = 0;
   private kz = 0;
   private vy = 0;
@@ -142,10 +142,10 @@ export class Foe {
     if (!this.burn.n) this.burn.dmg = 0;
     if (v < 0.5) return 0;
     this.hp -= v;
-    this.model.flash(ELEMENT.fire.b, 0.2);
+    this.model.flash(0xffffff, 0.14);
     return v;
   }
-  /** 追撃で浮かせる。大きな相手は浮かない */
+  /** 技で浮かせる。大きな相手は浮かない */
   juggle(on: boolean) {
     if (this.isBoss || this.juggled === on || (on && !this.alive)) return;
     this.juggled = on;
@@ -281,7 +281,7 @@ export class Foe {
   /** 手番以外の姿勢：打たれる、倒れる、起き上がる、元の位置へ戻る */
   protected rest(dt: number) {
     const m = this.model;
-    // 追撃で浮いている間は、のけぞったまま宙に留まる
+    // 技で浮いている間は、のけぞったまま宙に留まる
     if (this.juggled && (this.state !== 'hurt' || this.since > 0.26)) {
       m.pose('knock', 0.17 + Math.sin(this.t * 5) * 0.03, 12);
       return;
@@ -312,7 +312,7 @@ export class Foe {
       this.z += (dz / d) * v;
       m.pose('walk', this.t, 16);
     } else m.pose(this.idlePose, this.t, 14);
-    this.dir = turnTo(this.dir, this.dirToPlayer, 7 * dt);
+    if (!this.w.fight?.lurking) this.dir = turnTo(this.dir, this.dirToPlayer, 7 * dt);
   }
   protected leaving(dt: number) {
     const m = this.model,
