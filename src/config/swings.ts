@@ -83,8 +83,8 @@ export const SWINGS = {
   push: s('push', 0.12, 0.12, 0.34, { rate: 0.4, shot: true }),
   // 弓。左肩を前に出す動きで、引く間と放つ瞬間の腕は config/rites.ts の形で決める
   loose: s('lead', 0.32, 0.28, 0.18, { left: true, shot: true, rate: 0.52 }),
-  // 術。足腰だけに深く踏み込む動きを使い、腕は config/rites.ts の形で決める（片手、両手）
-  invoke: s('palm', 0.52, 0.44, 0.36, { rate: 1, shot: true, deep: true }),
+  // 術。腕は config/rites.ts の形で決める。片手の術は踏み込まず、立ったまま左手で放つ。大魔法だけ深く踏み込む
+  invoke: s('lead', 0.32, 0.28, 0.18, { left: true, shot: true, rate: 0.52 }),
   invokeBoth: s('palm', 0.52, 0.44, 0.36, { rate: 0.85, shot: true, deep: true }),
 } satisfies Record<string, Swing>;
 export type SwingId = keyof typeof SWINGS;

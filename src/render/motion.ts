@@ -160,6 +160,8 @@ const MAP: Record<string, (t: number) => Play> = {
   // 魔導書。腕は rig が config/rites.ts の形に合わせる
   mind: ready('lead', 0, 0.22),
   chant: ready('lead', 0.04, 0.1),
+  aim: ready('lead', 0.04, 0.05),
+  release: ready('lead', 0.04, 0.05),
   pray: ready('lead', 0.04, 0.08),
   // 街の人や敵が持つ、片手の構え
   sword: ready('lead', 0, 0.22, { clip: 'combat' }),
@@ -280,6 +282,8 @@ const GUARDS = new Set([
   'loose',
   'mind',
   'chant',
+  'aim',
+  'release',
   'pray',
   'gun',
   'sword',

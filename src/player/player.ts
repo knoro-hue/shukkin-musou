@@ -651,7 +651,7 @@ export class Player {
   sync(dt: number) {
     const g = this.model.group;
     g.position.set(this.x, this.y + (this.special?.y ?? 0), this.z);
-    g.rotation.y = this.dir;
+    g.rotation.y = this.dir + this.model.veer;
     this.hold(dt);
     if (dt > 0) this.model.update(dt);
     this.weapon?.held.string();

@@ -35,6 +35,8 @@ export interface WorldEvents {
   popup(text: string, x: number, y: number, z: number, cls?: string): void;
   toast(text: string, sec?: number): void;
   cutin(title: string, line: string, el: Element): void;
+  /** 詠唱と決め台詞の字幕。hit は決め台詞 */
+  verse(text: string, hit: boolean): void;
   /** 必殺技の前の映像 */
   arte(title: string, line: string, el: Element): void;
   combo(n: number): void;

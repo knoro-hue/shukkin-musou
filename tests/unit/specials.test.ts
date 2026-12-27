@@ -3,6 +3,8 @@ import { ARTES } from '../../src/config/artes';
 import { ELEMENTS } from '../../src/config/look';
 import { STYLES } from '../../src/config/moves';
 import { FINALES } from '../../src/config/finales';
+import { EsperCastController } from '../../src/battle/esper';
+import { CASTS, type CastKey, type CastLine } from '../../src/config/esper';
 import { RITES, riteOf } from '../../src/config/rites';
 import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
 import { MOVES } from '../../src/render/motion';
@@ -68,17 +70,55 @@ describe('魔導書の術', () => {
     for (const d of [...SPECIALS.psy, ARTES.psy])
       expect(new Set(d.pose.map(([, n]) => n)), d.name).toEqual(new Set(['pray', 'swing:invokeBoth']));
   });
+  it('ふつうの術は、右を向いて読み、体だけを20〜35度回して、左手だけを伸ばす', () => {
+    const { chant, aim, release } = RITES,
+      deg = 180 / Math.PI;
+    for (const r of [chant, aim, release]) {
+      expect(r.veer! * deg).toBeLessThan(-60);
+      expect(r.veer! * deg).toBeGreaterThan(-100);
+    }
+    expect(chant.coil).toBeUndefined();
+    for (const r of [aim, release]) {
+      expect(r.coil! * deg).toBeGreaterThanOrEqual(20);
+      expect(r.coil! * deg).toBeLessThanOrEqual(35);
+      // 本を持つ右手は、体のそばに残る
+      expect(Math.hypot(...r.R.at)).toBeLessThan(0.8);
+    }
+    // 左手は、相手の方角（体から見て左）へ伸びる
+    const [x, , z] = release.L.at;
+    expect(Math.abs(Math.atan2(x, z) + release.veer!) * deg).toBeLessThan(5);
+  });
+  it('時間割の合図は、詠唱 → カットイン → 回頭 → 左手 → 発動の順に、1度ずつ出る', () => {
+    const run = (line: CastLine, step: number) => {
+      const out: string[] = [],
+        go = new EsperCastController(line, (q) => out.push(q.cue));
+      for (let k = 0; k < 1; k += step) go.update(k);
+      go.update(1);
+      expect(go.pose).toBe('release');
+      return out;
+    };
+    const all = ['ON_CAST_START', 'CHANT_VOICE', 'CUTIN', 'TORSO_TURN', 'LEFT_HAND', 'ON_SPECIAL_RELEASE'];
+    // コマ落ちして一度に進んでも、抜けず、増えない
+    for (const step of [0.005, 0.09, 0.6]) expect(run(CASTS.tech, step)).toEqual(all);
+    expect(run(CASTS.attack, 0.01)).toEqual(all.filter((c) => c !== 'CHANT_VOICE' && c !== 'CUTIN'));
+    expect(CASTS.tech.keys.find((q) => q.cue === 'TORSO_TURN')!.at).toBeCloseTo(0.7);
+    for (const L of Object.values(CASTS)) {
+      const t = L.keys.map((q) => q.at);
+      expect(t).toEqual([...t].sort((a, b) => a - b));
+      expect((L.keys.at(-1) as CastKey).socket).toBe('handL');
+    }
+  });
   it('岩・結晶・隕石など、浮かぶ物を出さない', () => {
     for (const m of psy.techs) expect([undefined, 'orb'], m.name).toContain(m.shot?.kind);
     for (const d of [...SPECIALS.psy, ARTES.psy])
       for (const b of d.beats) expect(['press', 'rain', 'swarm'], d.name).not.toContain(b.do);
   });
   it('腕の形は、読む → 詠唱 → 片手、合掌 → 両手の順に移る', () => {
-    expect([riteOf('mind', 0), riteOf('chant', 0), riteOf('swing:invoke', -0.4), riteOf('swing:invoke', 0)]).toEqual([
+    expect([riteOf('mind', 0), riteOf('chant', 0), riteOf('swing:invoke', -0.25), riteOf('swing:invoke', 0)]).toEqual([
       'book',
       'chant',
       'chant',
-      'cast',
+      'release',
     ]);
     expect([riteOf('pray', 0), riteOf('swing:invokeBoth', -0.4), riteOf('swing:invokeBoth', 0)]).toEqual([
       'pray',

@@ -309,6 +309,7 @@ export class Game extends MenuFlow {
       popup: (t, x, y, z, c) => this.ui.popup(t, x, y, z, c),
       toast: (t, s) => this.ui.toast(t, s),
       cutin: (a, b) => this.ui.cutin(a, b, this.face()),
+      verse: (t, hit) => this.ui.verse(t, hit),
       arte: (a, b, el) => {
         this.cinema.play(
           this.player.hero,

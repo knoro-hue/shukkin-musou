@@ -2632,7 +2632,11 @@ groups['魔導書の詠唱'] = async (n) => {
       p.gauge = 100;
       const m = F.techs[i],
         L = [],
-        far = [];
+        far = [],
+        cast = [],
+        when = {},
+        t0 = F.clock,
+        foe = F.target;
       F.choose({ kind: 'tech', m });
       let two = 9;
       for (let j = 0; j < 900 && (j < 20 || F.phase !== 'watch'); j++) {
@@ -2644,20 +2648,50 @@ groups['魔導書の詠唱'] = async (n) => {
           p.model.bone[q].localToWorld(p.model.group.position.clone().set(0, -0.09, 0)),
         );
         if (p.model.poseName === 'pray') two = Math.min(two, a.distanceTo(b));
+        when[p.model.poseName] ??= F.clock - t0;
+        // 術の間の、体の向き・左右の手の伸び（相手の方角を前とする）
+        if (['chant', 'aim', 'release'].includes(p.model.poseName)) {
+          const fx = foe.x - p.x,
+            fz = foe.z - p.z,
+            n = Math.hypot(fx, fz) || 1,
+            ahead = (v) => ((v.x - p.x) * fx + (v.z - p.z) * fz) / n;
+          cast.push({
+            pose: p.model.poseName,
+            side: p.model.veer * 57.3,
+            coil: p.model.coil * 57.3,
+            L: ahead(a),
+            R: ahead(b),
+          });
+        }
         if (p.model.poseName.startsWith('swing:')) far.push(Math.hypot(b.x - p.x, b.z - p.z));
       }
-      out[k] = { name: m.name, L, two, far: Math.max(...far), cut: cuts.splice(0).includes(m.name) };
+      const last = (q) => cast.filter((c) => c.pose === q).at(-1);
+      out[k] = {
+        name: m.name,
+        L,
+        when,
+        read: last('chant'),
+        shot: last('release'),
+        two,
+        far: Math.max(...far),
+        cut: cuts.splice(0).includes(m.name),
+      };
       until('command');
       out[k].back = !p.weapon.held.stowed;
     }
     return out;
   });
   const { one, grand } = r;
+  const show = JSON.stringify({ ...one, L: one.L.join() });
   ok(
-    `${n} 術は、本を片手に詠唱→カットイン→片手を前へ`,
-    one.L.join().includes('chant,swing:invoke') && !one.L.join().includes('本なし') && one.cut && one.far > 0.45,
-    JSON.stringify(one),
+    `${n} 術は、詠唱→回頭→左手の順で、本を出したまま放つ`,
+    one.L.join().includes('chant,aim,release') && !one.L.join().includes('本なし') && one.cut,
+    show,
   );
+  ok(`${n} 詠唱は右を向き、体はまだ回さない`, one.read.side < -60 && one.read.coil < 1, show);
+  ok(`${n} 発動は体だけを20〜35度回す`, one.shot.side < -60 && one.shot.coil >= 20 && one.shot.coil <= 35, show);
+  ok(`${n} 左手だけが相手へ伸び、本を持つ右手は体のそば`, one.shot.L > 0.45 && one.shot.R < 0.3, show);
+  ok(`${n} 回頭は全体の7割の時刻に始まる`, Math.abs((one.when.aim - one.when.chant) / 2.75 - 0.7) < 0.03, show);
   ok(
     `${n} 大魔法は、本をしまい、手を合わせ、両手で放ち、本を戻す`,
     grand.L.join().includes('pray（本なし）,swing:invokeBoth（本なし）') &&
@@ -2667,6 +2701,72 @@ groups['魔導書の詠唱'] = async (n) => {
       grand.back,
     JSON.stringify(grand),
   );
+  ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+  await d.browser.close();
+};
+groups['声のスロットと響き'] = async (n) => {
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'taira', gear: 'fists', owned: ['fists'] }), {});
+  const asked = [];
+  d.page.on('request', (q) => /\/voice\//.test(q.url()) && asked.push(q.url()));
+  await d.page.mouse.click(400, 200);
+  await d.page.waitForFunction(() => window.__audio.running, null, { timeout: 15000 });
+  const r = await d.page.evaluate(async () => {
+    const A = window.__audio,
+      nap = (ms) => new Promise((q) => setTimeout(q, ms));
+    __game.frame = () => {};
+    await A.voice.load('hayase');
+    await A.voice.load('president');
+    const c = A.ctx,
+      m = c.createAnalyser(),
+      d = new Float32Array(2048);
+    m.fftSize = 2048;
+    A.speech.connect(m);
+    const loud = () => {
+      m.getFloatTimeDomainData(d);
+      return Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length);
+    };
+    // 声が鳴っている間のいちばん大きい所と、鳴り終わって 0.15 秒後に残っている音
+    const hear = async (who, key) => {
+      await nap(1800);
+      const said = A.voice.say(who, key);
+      if (!said) {
+        await nap(200);
+        return { said, top: loud(), tail: 0 };
+      }
+      const q = [...A.voice.now.values()].sort((a, b) => b.from - a.from)[0];
+      let top = 0;
+      while (c.currentTime < q.end) {
+        top = Math.max(top, loud());
+        await nap(16);
+      }
+      await nap(Math.max(0, (q.end + 0.15 - c.currentTime) * 1000));
+      return { said, top, tail: loud() };
+    };
+    return {
+      atk: await hear('hayase', 'atk'),
+      hurt: await hear('hayase', 'hurt'),
+      special: await hear('hayase', 'special-rulers-1'),
+      arte: await hear('hayase', 'arte-rulers'),
+      win: await hear('hayase', 'win'),
+      chant: await hear('hayase', 'chant-1'),
+      foe: await hear('president', 'down'),
+    };
+  });
+  const show = JSON.stringify(r);
+  ok(
+    `${n} 掛け声と必殺技の声が実際に鳴る`,
+    [r.atk, r.hurt, r.special, r.arte, r.foe].every((q) => q.top > 0.03),
+    show,
+  );
+  ok(`${n} 掛け声に響きは乗らない`, r.atk.tail < 0.001 && r.hurt.tail < 0.001, show);
+  ok(`${n} 必殺技と奥義には、後に響きが残る`, r.special.tail > 0.002 && r.arte.tail > 0.002, show);
+  ok(
+    `${n} 置いていない声は無音で進む`,
+    [r.win, r.chant].every((q) => !q.said && q.top < 0.001),
+    show,
+  );
+  ok(`${n} 無い音源を取りに行かない`, asked.length > 0 && !asked.some((u) => /win|chant/.test(u)), asked.join());
+  if (process.env.SHOW) console.log(show);
   ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
   await d.browser.close();
 };
@@ -2686,7 +2786,7 @@ groups['武器の持ち替えと勝利'] = async (n) => {
       p = g.player,
       out = {};
     // 弓と本は左手に持つ
-    const HAND = (id) => (id === 'bow' || id === 'psy' ? 'handL' : 'handR');
+    const HAND = (id) => (id === 'bow' ? 'handL' : 'handR');
     g.frame = () => {};
     Math.random = () => 0.99;
     for (const [id, bone] of Object.entries(PAIR)) {

@@ -44,7 +44,7 @@ interface Mount {
 export const graspOf = (id: WeaponId): CharModel['grasp'] =>
   id === 'psy' || id === 'cards' ? 'open' : id in WORN ? 'fist' : 'hilt';
 /** 左手に持つ武器 */
-const LEFT: readonly WeaponId[] = ['psy', 'bow'];
+const LEFT: readonly WeaponId[] = ['bow'];
 
 /** 人物が構えている武器。戦いと必殺の映像で共用する */
 export class Held {
@@ -124,7 +124,7 @@ export class Held {
     if (id === 'psy') {
       // 本は左右の紙を別々に作り、しまうときに閉じる
       g.dispose();
-      const part = hang('L', new THREE.BufferGeometry());
+      const part = hang('R', new THREE.BufferGeometry());
       part.clear();
       this.halves = ([1, -1] as const).map((s) => {
         const h = bookHalf(s, kind, tier),

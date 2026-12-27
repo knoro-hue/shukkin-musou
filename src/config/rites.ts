@@ -2,7 +2,7 @@
  * 武器の握りではなく、両手の形で決まる動き。弓を引く手と、魔導書の術。
  *   弓：弓を下げた構え → 弦に手を掛ける → 頬まで引く → 放つ
  * 術は、ここにある形だけを順に使う。
- *   ふつうの術：本を片手に詠唱 → 顔のカットイン → 空いた手を前へ出して放つ
+ *   ふつうの術：右を向き、右手の本を読む → 顔のカットイン → 体だけ相手へ回し、左手で放つ（時間割は esper.ts）
  *   大魔法・必殺技・奥義：本をしまう → 両手を合わせて詠唱 → 顔のカットイン → 両手を前へ出して放つ
  * 位置は両肩の真ん中を原点に、腕の長さを 1 とした割合。どちらの手も「体の外側が +x、上が +y、前が +z」で書く
  */
@@ -15,15 +15,22 @@ export interface Hand {
   /** 指の曲げ。省くと武器の握りのまま */ curl?: number;
 }
 export interface Rite {
-  /** 左手（本を持つ手） */ L: Hand;
-  /** 右手 */ R: Hand;
+  /** 左手 */ L: Hand;
+  /** 右手（本を持つ手） */ R: Hand;
   /** 首を前へ倒す角度 */ bow: number;
   /** その形へ移る速さ */ rate: number;
   /** 右手が弦をつまんでいる */ pinch?: boolean;
+  /** 相手の方角から、体ごとそらす角度。負で右を向く */ veer?: number;
+  /** 足を残して、腰と背骨だけを左へ回す角度の合計 */ coil?: number;
+  /** さらに首と頭を左へ回す角度 */ look?: number;
 }
+const RAD = Math.PI / 180,
+  /** 詠唱で右を向く角度。真後ろのカメラから、わずかに背中の見える横顔になる */ SIDE = -72 * RAD,
+  /** 発動の直前に、体だけを相手へ回す角度 */ COIL = 30 * RAD,
+  LOOK = 38 * RAD;
 const DOWN: V3 = [0.55, -1, -0.15];
 const pair = (h: Hand) => ({ L: h, R: h });
-export type RiteId = 'rest' | 'nock' | 'draw' | 'loose' | 'book' | 'chant' | 'cast' | 'pray' | 'both';
+export type RiteId = 'rest' | 'nock' | 'draw' | 'loose' | 'book' | 'chant' | 'aim' | 'release' | 'pray' | 'both';
 export const RITES: Record<RiteId, Rite> = {
   // 弓：下げて持つ
   rest: {
@@ -55,26 +62,40 @@ export const RITES: Record<RiteId, Rite> = {
     bow: 0,
     rate: 26,
   },
-  // 構え：開いた本を胸の前に持ち、右手は下げておく
+  // 構え：開いた本を右手で胸の前に持ち、左手は下げておく
   book: {
-    L: { at: [0.14, -0.5, 0.52], palm: [0, 0.86, -0.5], tip: [-0.25, 0.45, 0.85], elbow: DOWN, curl: 0.25 },
-    R: { at: [0.34, -0.72, 0.36], palm: [-0.75, -0.5, 0.2], tip: [0, -0.35, 0.9], elbow: DOWN, curl: 0.35 },
+    L: { at: [0.34, -0.72, 0.36], palm: [-0.75, -0.5, 0.2], tip: [0, -0.35, 0.9], elbow: DOWN, curl: 0.35 },
+    R: { at: [0.14, -0.5, 0.52], palm: [0, 0.86, -0.5], tip: [-0.25, 0.45, 0.85], elbow: DOWN, curl: 0.25 },
     bow: 0.08,
     rate: 9,
   },
-  // 詠唱：本を目の高さへ上げて読み、右手を肩の横に構える
+  // 詠唱：相手に対して右を向き、本を目の高さへ上げて読む。左手は胸の横で待つ
   chant: {
-    L: { at: [0.08, -0.32, 0.56], palm: [0, 0.8, -0.6], tip: [-0.25, 0.5, 0.8], elbow: DOWN, curl: 0.25 },
-    R: { at: [0.42, -0.02, 0.36], palm: [-0.25, 0.1, 1], tip: [0.1, 1, 0], elbow: [0.8, -1, -0.2], curl: 0.12 },
+    L: { at: [0.26, -0.3, 0.34], palm: [-0.5, 0.1, 1], tip: [-0.1, 1, 0.1], elbow: DOWN, curl: 0.3 },
+    R: { at: [0.08, -0.3, 0.58], palm: [0, 0.8, -0.6], tip: [-0.25, 0.5, 0.8], elbow: DOWN, curl: 0.25 },
     bow: 0.2,
     rate: 9,
+    veer: SIDE,
   },
-  // 発動：右手をまっすぐ前へ突き出す
-  cast: {
-    L: { at: [0.26, -0.52, 0.46], palm: [0, 0.86, -0.5], tip: [-0.2, 0.45, 0.85], elbow: DOWN, curl: 0.25 },
-    R: { at: [0, 0.02, 1.02], palm: [0, 0, 1], tip: [0, 1, 0.12], elbow: DOWN, curl: 0 },
-    bow: -0.04,
-    rate: 19,
+  // 回頭：足はそのまま、腰と背骨だけを相手へ回す。左手は引きつける
+  aim: {
+    L: { at: [0.46, -0.1, 0.34], palm: [0.9, 0, 0.4], tip: [0, 1, 0], elbow: [0.4, -1, -0.5], curl: 0.15 },
+    R: { at: [0.3, -0.5, 0.42], palm: [0, 0.86, -0.5], tip: [-0.2, 0.45, 0.85], elbow: DOWN, curl: 0.25 },
+    bow: 0,
+    rate: 14,
+    veer: SIDE,
+    coil: COIL,
+    look: LOOK,
+  },
+  // 発動：左手だけを相手へまっすぐ伸ばす。本は右の胸の横に残す
+  release: {
+    L: { at: [1.18, 0.06, 0.36], palm: [0.95, 0, 0.31], tip: [-0.05, 1, 0.1], elbow: [0, -1, -0.3], curl: 0 },
+    R: { at: [0.3, -0.5, 0.42], palm: [0, 0.86, -0.5], tip: [-0.2, 0.45, 0.85], elbow: DOWN, curl: 0.25 },
+    bow: -0.03,
+    rate: 20,
+    veer: SIDE,
+    coil: COIL,
+    look: LOOK,
   },
   // 集中：胸の前で両手を合わせる
   pray: {
@@ -89,7 +110,7 @@ export const RITES: Record<RiteId, Rite> = {
     rate: 19,
   },
 };
-/** 術の振りで、詠唱の形から手を突き出し始める時刻（当たる瞬間を 0 とした素材の秒） */
+/** 大魔法の振りで、合わせた手から両手を突き出し始める時刻（当たる瞬間を 0 とした素材の秒） */
 const THROW = -0.2;
 /** その姿勢の、手の形。術でないときは null */
 export const riteOf = (pose: string, t: number): RiteId | null =>
@@ -97,7 +118,13 @@ export const riteOf = (pose: string, t: number): RiteId | null =>
     ? 'book'
     : pose === 'archer'
       ? 'rest'
-      : pose === 'chant' || pose === 'pray' || pose === 'nock' || pose === 'draw' || pose === 'loose'
+      : pose === 'chant' ||
+          pose === 'aim' ||
+          pose === 'release' ||
+          pose === 'pray' ||
+          pose === 'nock' ||
+          pose === 'draw' ||
+          pose === 'loose'
         ? pose
         : pose === 'swing:loose'
           ? t < -0.215
@@ -106,22 +133,21 @@ export const riteOf = (pose: string, t: number): RiteId | null =>
               ? 'draw'
               : 'loose'
           : pose === 'swing:invoke'
-            ? t < THROW
+            ? t < -0.2
               ? 'chant'
-              : 'cast'
+              : t < -0.09
+                ? 'aim'
+                : 'release'
             : pose === 'swing:invokeBoth'
               ? t < THROW
                 ? 'pray'
                 : 'both'
               : null;
-/** 詠唱の進み方（秒） */
+/** 大魔法の詠唱の進み方（秒） */
 export const CHANT = {
-  /** 本を読み上げる長さ、両手を合わせて集中する長さ */ sec: { one: 0.95, grand: 1.55 },
+  /** 両手を合わせて集中する長さ */ sec: 1.55,
   /** 顔のカットインを見せる長さ。この後に手を出す */ cutin: 0.7,
-  /** 大魔法で、詠唱が始まってから本をしまうまで */ stow: 0.12,
+  /** 詠唱が始まってから本をしまうまで */ stow: 0.12,
 };
-/** 詠唱の言葉。tools/voice/build.py の CHANTS と同じ並び */
-export const WORDS = {
-  one: ['集え、虚空よ', '応えよ、見えざる手', '開け、星の門'],
-  grand: ['天よ、地よ、我が声に応えよ', '星の理、いま、ほどけよ'],
-};
+/** 大魔法の詠唱の言葉。声の鍵は、並び順に grand-1〜2 */
+export const WORDS = ['天よ、地よ、我が声に応えよ', '星の理、いま、ほどけよ'];

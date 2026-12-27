@@ -94,6 +94,7 @@ export abstract class Hud {
     );
     this.pauseBtn = add('<button id="pause" class="hide" aria-label="一時停止"></button>') as HTMLButtonElement;
     add('<button id="skip" class="hide">練習をスキップ</button>');
+    add('<div id="verse"></div>');
     add(
       '<div id="cut" class="hide"><div class="band"><u></u><img alt=""><div class="tx"><b></b><span></span></div></div></div>',
     );
@@ -584,6 +585,29 @@ export abstract class Hud {
     this.toast('', 0.01);
     this.el.tut.querySelector('b')!.textContent = TEXT.tutorial[step];
     this.el.tut.querySelector('em')!.textContent = step === 'done' ? '' : `練習 ${n}/3　時計は止まっています`;
+  }
+  /** 詠唱と決め台詞の字幕。詠唱は1文字ずつ浮かび、決め台詞は一度に大きく出る */
+  verse(text: string, hit: boolean) {
+    const e = this.el.verse,
+      n = text.length,
+      ms = hit ? 1500 : 1100;
+    e.innerHTML = [...text].map((t) => `<i>${t}</i>`).join('');
+    e.classList.toggle('hit', hit);
+    e.animate([{ opacity: 1 }, { opacity: 1, offset: 0.82 }, { opacity: 0 }], { duration: ms, fill: 'both' });
+    [...e.children].forEach((c, i) =>
+      c.animate(
+        hit
+          ? [
+              { opacity: 0, transform: 'scale(1.7)' },
+              { opacity: 1, transform: 'none' },
+            ]
+          : [
+              { opacity: 0, transform: 'translateY(6px)' },
+              { opacity: 1, transform: 'none' },
+            ],
+        { duration: hit ? 130 : 180, delay: hit ? 0 : (i / n) * 520, fill: 'both' },
+      ),
+    );
   }
   /** 必殺技のカットイン。顔の帯が走り、技名が叩きつけられる */
   cutin(title: string, line: string, face: string | null, long = 1150) {

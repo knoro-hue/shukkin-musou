@@ -1,4 +1,3 @@
-// @ts-expect-error 型は入れていないが、vitest は Node で動く
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { HERO_IDS, lookName, OUTFIT_IDS } from '../../src/config/heroes';

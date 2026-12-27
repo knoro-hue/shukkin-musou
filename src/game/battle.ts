@@ -408,7 +408,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.quiet = 0;
     // 名のある相手は相手が、そうでなければ主人公が一声かけて始まる
     const who = this.world.foes[0]?.voice;
-    if (audio.voice.has(who ?? '')) audio.say(who, 'start');
+    if (audio.voice.has(who, 'start')) audio.say(who, 'start');
     else audio.say(this.player.hero, 'start');
     const f = this.world.startFight();
     f.canFlee = b.flee;

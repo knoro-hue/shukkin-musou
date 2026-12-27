@@ -432,6 +432,7 @@ export class CharModel {
       this.bones[2].quaternion.premultiply(Q);
     }
     this.at.fromArray(this.now.root).multiplyScalar(this.leg);
+    this.sideways(dt, snap);
     // 足裏の高さを測り、床へのめり込みと浮きをなくす
     let want = 0;
     if (ground !== 'free') {
@@ -445,6 +446,23 @@ export class CharModel {
     if (!uncorrected()) this.stand(dt, snap, jumped);
     this.upright(dt, snap);
     if (!uncorrected()) this.arms(dt, snap);
+  }
+  /** 術で、体ごと横を向いている角度。置く側が向きに足す */ veer = 0;
+  private coil = 0;
+  private glance = 0;
+  /** 術の形に合わせて、体の向きと、足を残した腰・背骨・首の回りを決める */
+  private sideways(dt: number, snap: boolean) {
+    const id = riteOf(this.poseName, this.poseT),
+      r = id && RITES[id],
+      ease = (v: number, to: number, rate: number) => (snap ? to : v + (to - v) * (1 - Math.exp(-rate * dt)));
+    this.veer = ease(this.veer, r?.veer ?? 0, 9);
+    this.coil = ease(this.coil, r?.coil ?? 0, 15);
+    this.glance = ease(this.glance, r?.look ?? 0, 13);
+    if (this.coil < 0.002 && this.glance < 0.002) return;
+    this.lean.premultiply(Q.setFromAxisAngle(UP, this.coil * 0.3));
+    for (const b of [1, 2]) this.bones[b].quaternion.premultiply(Q.setFromAxisAngle(UP, this.coil * 0.35));
+    for (const b of [TRUNK[2], TRUNK[3]])
+      this.bones[b].quaternion.premultiply(Q.setFromAxisAngle(UP, this.glance * 0.5));
   }
   /** 武器の系統ごとの、上体の折れの上限 */ posture: Posture | null = null;
   private straight = 0;
