@@ -11,6 +11,11 @@ export const CEL = { dark: 0.24, line: 1.4, rim: 0.85 };
 /** 髪の塗り。sat＝影の色の鮮やかさ、dark＝影の暗さ、rim＝毛束の縁の光、gloss＝天使の輪の明るさ */
 export const HAIR = { sat: 1.45, dark: 0.8, rim: 1.1, gloss: 0.7 };
 
+/** 戦いの背景を人物より引っ込める。light＝明るさ、sat＝鮮やかさ（1 で元のまま） */
+export const BACKDROP = { light: 0.8, sat: 0.84 };
+/** 画質の段ごとの、飛び散る粒の量 */
+export const SPRAY = { full: 1, mid: 0.8, lite: 0.55, off: 0.4 } as const;
+
 /** 画面全体の色調。場所ごとに変える */
 export interface Grade {
   /** にじむ光の強さ */ bloom: number;

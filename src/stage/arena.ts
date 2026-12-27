@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ARENA_R, ARENAS, type ArenaId, type ArenaLook } from '../config/arenas';
+import { BACKDROP } from '../config/look';
 import { GeoBag } from '../render/geo';
 import { toonMaterial } from '../render/materials';
 import { photoTexture } from '../render/photo';
@@ -24,6 +25,19 @@ export interface Lit {
   glow(x: number, z: number, r: number, color: number, k: number): void;
 }
 
+/** 背景の色を整える。人物と技の光は、これを通らないので浮き立つ */
+const RECEDE = `gl_FragColor.rgb = mix(vec3(dot(gl_FragColor.rgb, vec3(.3, .59, .11))), gl_FragColor.rgb, ${BACKDROP.sat.toFixed(2)}) * ${BACKDROP.light.toFixed(2)};\n`;
+function recede<M extends THREE.Material>(m: M): M {
+  const before = m.onBeforeCompile,
+    key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${RECEDE}`);
+  };
+  m.customProgramCacheKey = () => `${key}|recede`;
+  return m;
+}
+
 function sky(L: ArenaLook) {
   const m = new THREE.Mesh(
     new THREE.SphereGeometry(120, 32, 20),
@@ -45,7 +59,7 @@ function sky(L: ArenaLook) {
       vec3 col = mix(uZ, uH, pow(1. - d.y, 5.) * .95) + uH * smoothstep(.5, .95, c) * .45 * (1. - d.y);
       vec2 g = vec2(a * 60., d.y * 90.); float s = step(.988, h(floor(g))) * smoothstep(.5, .05, length(fract(g) - .5)) * (.5 + .5 * sin(uT * 2. + h(floor(g) + 3.) * 40.));
       col += uS * s * smoothstep(.12, .4, d.y) * 1.6; gl_FragColor = vec4(col, 1.);
-      ${HAZE}}`,
+      ${RECEDE}${HAZE}}`,
     }),
   );
   m.renderOrder = -8;
@@ -90,7 +104,7 @@ function floor(L: ArenaLook, decal: THREE.Texture, tile: THREE.Texture | null, g
         vec3 v = normalize(cameraPosition - p); float f = pow(1. - clamp(v.y, 0., 1.), 2.);
         float a = 1. - uWet * (.3 + .7 * puddle) * (.3 + .7 * f) * .85 * mix(.35, 1., sun), fog = smoothstep(16., 46., r);
         gl_FragColor = vec4(mix(col, uFog, fog), mix(a, 1., fog));
-        ${HAZE}}`,
+        ${RECEDE}${HAZE}}`,
     }),
   );
   m.renderOrder = -5;
@@ -776,6 +790,7 @@ function art(id: ArenaId) {
     );
   };
   blur.customProgramCacheKey = () => 'wet-mirror';
+  for (const q of [blur, lit.material, solid.material, m]) recede(q as THREE.Material);
   const a = { blur, atlas, decal, meshes: [lit, solid, soft], cast: caster(new THREE.Mesh(solid.geometry)) };
   ART.set(id, a);
   return a;

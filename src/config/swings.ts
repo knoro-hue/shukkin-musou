@@ -118,6 +118,24 @@ export const PACE = {
   /** 振り抜きの速さ（元の動きに対する倍率） */ speed: 0.85,
   /** 当たった後の減速の強さ。大きいほど、はじめ速く後で止まる */ settle: 1.4,
 };
+/** 1撃の5つの段階。溜め → 振り抜き → 当たり（時間が止まる） → 余韻 → 構え直し */
+export type Phase5 = 'ANTICIPATION' | 'STRIKE' | 'IMPACT' | 'FOLLOW_THROUGH' | 'RECOVERY';
+export const PHASES = {
+  /** 当たりとみなす長さ（止め絵の前後で、体の時計が進む分） */ impact: 0.034,
+  /** 当たった後のうち、余韻に使う割合。残りが構え直し */ follow: 0.55,
+  /** 余韻に入ってから、刃の軌跡を残す秒数 */ trail: 0.07,
+};
+/** t は当たる瞬間を 0 とした秒、whip は振り抜きの秒数、tail は当たった後の秒数 */
+export const phaseOf = (t: number, whip: number, tail: number): Phase5 =>
+  t < -whip
+    ? 'ANTICIPATION'
+    : t < 0
+      ? 'STRIKE'
+      : t < PHASES.impact
+        ? 'IMPACT'
+        : t < tail * PHASES.follow
+          ? 'FOLLOW_THROUGH'
+          : 'RECOVERY';
 /** 引きつけの読み方。remain は当たるまでの秒、lead は引きつけ全体の秒。返すのは素材の秒（当たる瞬間が 0） */
 export const windup = (b: Blade, remain: number, lead: number, quick = 1) => {
   const cut = b.s.pre * PACE.whip,

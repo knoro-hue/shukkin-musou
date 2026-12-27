@@ -160,6 +160,7 @@ export class Cinema {
     if (!weapon) return;
     this.held = new Held(this.model!, weapon, kind, tier);
     this.held.pose(0, false, 0);
+    this.model!.fist = weapon !== 'psy' && weapon !== 'cards';
   }
   private dropHeld() {
     this.held?.dispose();

@@ -261,6 +261,7 @@ export class Blaze {
 
   // --- 粒 ---
   /** kind 0=筋 1=炎や煙。solid は 0 で光、1 で煙 */
+  /** 粒の量（0〜1）。画質の段に合わせて減らす */ spray = 1;
   puff(
     x: number,
     y: number,
@@ -275,6 +276,7 @@ export class Blaze {
     g = 0,
     drag = 1.5,
   ) {
+    if (this.spray < 1 && Math.random() > this.spray) return;
     const i = this.cur,
       a = i * 3,
       b = i * 4;

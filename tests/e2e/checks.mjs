@@ -1655,16 +1655,17 @@ const groups = {
       await d.page.evaluate(() => __game.mode === 'finisher' && __game.player.hp >= 1),
     );
     await sleep(600);
-    const f0 = await d.page.evaluate(() => {
+    await d.page.evaluate(() => {
       window.__p = 0;
       const o = __game.pushStamp.bind(__game);
       __game.pushStamp = () => {
         window.__p++;
         o();
       };
-      return 0;
+      // 検査機では1打に0.5秒前後かかるので、ゲームの時間は1打ごとに0.12秒だけ進める
+      window.__f = __game.frame;
+      __game.frame = () => {};
     });
-    void f0;
     let taps = 0;
     await d.page.screenshot({ path: `${SHOTS}finisher.png` });
     // 指がずれた雑な連打でも、触れた回数がそのまま数えられる
@@ -1673,10 +1674,17 @@ const groups = {
       if (taps % 2) await d.touch.move(480 + (taps % 5) * 12 + 18, 150);
       await d.touch.up();
       taps++;
-      await sleep(50);
+      await d.page.evaluate(() => {
+        for (let i = 0; i < 4; i++) __game.tick(0.03);
+      });
     }
     const got = await d.page.evaluate(() => [__game.mode, window.__p]);
     ok(`${n} 雑な連打も全て数えて成功`, got[0] === 'reveal' && got[1] === taps, got + ' taps' + taps);
+    await d.page.evaluate(() => {
+      __game.frame = window.__f;
+      __game.last = performance.now();
+      __game.frame(__game.last);
+    });
     await sleep(700);
     await d.page.screenshot({ path: `${SHOTS}reveal.png` });
     await sleep(400);
@@ -2482,6 +2490,92 @@ groups['選択画面と画質'] = async (n) => {
   ok(`${n} エラーなし`, !d.errors.length && !e.errors.length, [...d.errors, ...e.errors].join());
   await e.browser.close();
 };
+groups['武器の持ち替えと勝利'] = async (n) => {
+  const PAIR = { umbrella: 'torso', harisen: 'torso', hammer: 'torso', rulers: 'hips', stapler: 'legR1', psy: null };
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'umbrella', owned: Object.keys(PAIR) }), {});
+  const all = await d.page.evaluate((PAIR) => {
+    const g = __game,
+      p = g.player,
+      out = {};
+    g.frame = () => {};
+    Math.random = () => 0.99;
+    for (const [id, bone] of Object.entries(PAIR)) {
+      g.life.gear = id;
+      g.grown();
+      duel(
+        g.story.actors.find((q) => q.def.foe === 'jerk'),
+        false,
+      );
+      const F = g.world.fight;
+      p.maxHp = p.hp = 1e4;
+      for (const f of g.world.living) f.maxHp = f.hp = 1e6;
+      until('command');
+      for (let i = 0; i < 40; i++) g.tick(1 / 60);
+      const h = p.weapon.held,
+        root = () => h.parts[0].parent?.parent,
+        m = p.model,
+        r = { id: h.id, hand: id === 'psy' || root() === m.bone.handR, idle: m.poseName, hold: m.hold2, steps: [] };
+      // 1撃の間に、関節が1コマで大きく飛ばない
+      F.choose({ kind: 'attack' });
+      let was = {},
+        jump = 0;
+      const phases = new Set();
+      for (let i = 0; i < 420 && (i < 20 || F.phase === 'attack'); i++) {
+        g.tick(1 / 60);
+        phases.add(p.phase);
+        for (const b of ['handL', 'handR', 'armL1', 'armL2', 'armR1', 'armR2', 'legL2', 'legR2']) {
+          const q = m.bone[b].quaternion;
+          if (was[b]) jump = Math.max(jump, (was[b].angleTo(q) * 180) / Math.PI);
+          was[b] = q.clone();
+        }
+      }
+      r.jump = jump;
+      r.phases = phases.size;
+      for (const f of [...g.world.living]) {
+        f.hp = 0;
+        g.battle.fallen.push(f);
+      }
+      g.win();
+      g.battle.spoils ??= null;
+      let ends = 0;
+      for (let i = 0; i < 300 && g.mode === 'victory' && !ends; i++) {
+        g.tick(1 / 60);
+        const s = g.victory[0];
+        if (r.steps.at(-1)?.[0] !== s) r.steps.push([s, h.stowed]);
+        if (s === 'VICTORY_POSE') r.smile = !!m.smile;
+        if (s === 'RESULT_UI') ends = 1;
+      }
+      r.at = !bone || root() === m.bone[bone];
+      r.gone = id !== 'psy' || h.parts[0].scale.x < 0.01;
+      // 次の戦いの前に、必ず手へ戻る
+      p.fight();
+      const n = p.weapon.held;
+      r.back = !n.stowed && (id === 'psy' || n.parts[0].parent.parent === m.bone.handR) && !m.smile && !p.blade;
+      out[id] = r;
+      g.ui.closeSheet();
+      g.dropBattle();
+      g.setMode('play');
+      p.reset(-6, -40, 100, 0);
+    }
+    return out;
+  }, PAIR);
+  for (const [id, r] of Object.entries(all)) {
+    const at = `${n} ${id}`,
+      s = r.steps.map((q) => q[0]).join('>');
+    ok(`${at} 選んだ武器を手に持つ`, r.id === id && r.hand, JSON.stringify(r));
+    ok(`${at} 素手の構えを流用しない`, r.idle !== 'idle', r.idle);
+    ok(`${at} 5つの段階を通る`, r.phases >= 5, r.phases);
+    ok(`${at} 関節が1コマで飛ばない`, r.jump < 50, r.jump);
+    ok(`${at} しまう→姿勢→戦績の順に進む`, s === 'WAIT>VICTORY_SHEATHE>VICTORY_POSE>RESULT_UI', s);
+    ok(`${at} 決めの姿勢では、しまい終えて笑顔になる`, r.steps[2]?.[1] && r.smile && r.at && r.gone, JSON.stringify(r));
+    ok(`${at} 次の戦いで手に戻る`, r.back, JSON.stringify(r));
+  }
+  for (const id of ['umbrella', 'harisen', 'hammer'])
+    ok(`${n} ${id} は構えで両手を添える`, all[id].hold > 0.8, all[id].hold);
+  ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+  await d.browser.close();
+};
+
 const only = process.argv.slice(2),
   q = Object.entries(groups).filter(([k]) => !only.length || only.some((o) => k.includes(o)));
 const run = async ([k, f]) => {

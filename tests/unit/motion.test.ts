@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { STYLES } from '../../src/config/moves';
-import { bladeOf, timeOf, type SwingRef } from '../../src/config/swings';
+import { bladeOf, phaseOf, timeOf, type SwingRef } from '../../src/config/swings';
+import { RECOIL, STANCES, victoryAt } from '../../src/config/stance';
 import { describe, expect, it } from 'vitest';
 import { BONES, CLIP_INFO, clip, gait, motion, MOVES, sample, type Sample } from '../../src/render/motion';
 
@@ -110,5 +111,55 @@ describe('人物の動き', () => {
       prev = now;
     }
     expect(slip / n).toBeLessThan(0.3);
+  });
+});
+
+describe('構えと技の段階', () => {
+  it('武器の構えは、素手の構えを流用しない', () => {
+    for (const [id, s] of Object.entries(STANCES)) {
+      expect(MOVES, id).toContain(s.idle);
+      if (id !== 'fists' && id !== 'legs') expect(s.idle, id).not.toBe('idle');
+      expect(!!s.gripOffset, id).toBe(!['fists', 'legs', 'psy'].includes(id));
+    }
+  });
+  it('刃物の連続技は、続けて同じ向きに斬らない', () => {
+    for (const id of ['umbrella', 'rulers', 'harisen', 'hammer'] as const) {
+      const cuts = STYLES[id].chain.map((m) => bladeOf(m.hits[0])).map((b) => (b.flip ? -b.s.tilt : b.s.tilt));
+      for (let i = 1; i < cuts.length; i++)
+        expect(Math.abs(cuts[i] - cuts[i - 1]), `${id} ${i + 1}撃目`).toBeGreaterThan(0.12);
+    }
+  });
+  it('どの技も、溜め → 振り抜き → 当たり → 余韻 → 構え直しの順に進み、溜めは振り抜きより長い', () => {
+    const order = ['ANTICIPATION', 'STRIKE', 'IMPACT', 'FOLLOW_THROUGH', 'RECOVERY'];
+    for (const [id, s] of Object.entries(STYLES))
+      for (const m of s.chain) {
+        const q = timeOf(bladeOf(m.hits[0]), s.quick),
+          seen: string[] = [];
+        for (let t = -q.lead; t < q.tail; t += 1 / 120) {
+          const f = phaseOf(t, q.whip, q.tail);
+          if (seen.at(-1) !== f) seen.push(f);
+        }
+        expect(seen, `${id} ${m.name}`).toEqual(order);
+        expect(q.lead - q.whip, `${id} ${m.name}`).toBeGreaterThan(q.whip);
+      }
+  });
+  it('勝った後は、しまう → 決めの姿勢 → 戦績 と進み、しまう物がなければ飛ばす', () => {
+    const run = (armed: boolean) => {
+      const seen: string[] = [];
+      for (let t = 0; t < 6; t += 0.05) if (seen.at(-1) !== victoryAt(t, armed)[0]) seen.push(victoryAt(t, armed)[0]);
+      return seen;
+    };
+    expect(run(true)).toEqual(['WAIT', 'VICTORY_SHEATHE', 'VICTORY_POSE', 'RESULT_UI']);
+    expect(run(false)).toEqual(['WAIT', 'VICTORY_POSE', 'RESULT_UI']);
+  });
+  it('のけぞりは、決めた角度より後ろへ反らない', () => {
+    const s = sample(),
+      e = new THREE.Euler();
+    for (const n of MOVES.filter((q) => q.startsWith('hurt')))
+      for (let t = 0; t < 0.8; t += 1 / 30) {
+        motion(n, t, s);
+        for (const [b, most] of Object.entries(RECOIL))
+          expect(e.setFromQuaternion(s.q[I(b)], 'XYZ').x, `${n} ${b}`).toBeGreaterThan(-most - 1e-3);
+      }
   });
 });

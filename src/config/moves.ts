@@ -48,7 +48,6 @@ export const BUFFS: Record<BuffId, { name: string; note: string; turns: number; 
 export interface Style {
   name: string;
   note: string;
-  stance: string;
   /** 離れて戦う */ far: boolean;
   /** 振りの速さの倍率 */ quick: number;
   /** 基本の攻撃。前から順につながる */ chain: MoveDef[];
@@ -103,7 +102,6 @@ export const STYLES: Record<StyleId, Style> = {
   fists: {
     name: '闘神拳甲',
     note: '拳だけで押し切る。手数がいちばん多い',
-    stance: 'idle',
     far: false,
     quick: 1.12,
     chain: [
@@ -130,7 +128,6 @@ export const STYLES: Record<StyleId, Style> = {
   legs: {
     name: '疾風脚甲',
     note: '蹴りだけで戦う。遠くまで届き、よく跳ぶ',
-    stance: 'idle',
     far: false,
     quick: 1.08,
     chain: [
@@ -153,7 +150,6 @@ export const STYLES: Record<StyleId, Style> = {
   umbrella: {
     name: '蒼竜槍',
     note: '長い突きと、受け流しの反撃',
-    stance: 'sword',
     far: false,
     quick: 1,
     chain: [
@@ -182,14 +178,13 @@ export const STYLES: Record<StyleId, Style> = {
   rulers: {
     name: '月影双剣',
     note: '両手の連撃。短いが止まらない',
-    stance: 'dual',
     far: false,
     quick: 1.14,
     chain: [
       hit('影刃', 7, 'slashA'),
       hit('逆影刃', 7, 'slashA~'),
       hit('月牙', 8, 'cross'),
-      hit('逆月牙', 8, 'slashB~'),
+      hit('逆月牙', 8, 'slashB'),
       hit('朧円舞', 14, 'whirl+sweepA', { multi: 2, word: 'シャキン' }),
       hit('三日月連斬', 14, 'back', { need: C1, multi: 3 }),
       hit('双月輪', 22, 'butterfly+sweepB', { need: C3, ring: 2.4, word: 'シャキィン' }),
@@ -209,7 +204,6 @@ export const STYLES: Record<StyleId, Style> = {
   harisen: {
     name: '黒曜大剣',
     note: '広い範囲をまとめて薙ぎ払う',
-    stance: 'sword',
     far: false,
     quick: 0.96,
     chain: [
@@ -240,7 +234,6 @@ export const STYLES: Record<StyleId, Style> = {
   hammer: {
     name: '崩岳戦斧',
     note: '遅いが重い。体勢を崩す力がいちばん強い',
-    stance: 'sword',
     far: false,
     quick: 0.9,
     chain: [
@@ -268,7 +261,6 @@ export const STYLES: Record<StyleId, Style> = {
   stapler: {
     name: '雷鳴魔銃',
     note: '遠くから撃つ。体勢の崩れた相手に強い',
-    stance: 'gun',
     far: true,
     quick: 1,
     chain: [
@@ -305,7 +297,6 @@ export const STYLES: Record<StyleId, Style> = {
   cards: {
     name: '天宮星札',
     note: '離れた所から、曲がる札で囲む',
-    stance: 'idle',
     far: true,
     quick: 1.1,
     chain: [
@@ -348,7 +339,6 @@ export const STYLES: Record<StyleId, Style> = {
   psy: {
     name: '虚空念晶',
     note: '超能力。離れた敵をまとめて押し潰す',
-    stance: 'shout',
     far: true,
     quick: 1,
     chain: [

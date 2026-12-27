@@ -148,7 +148,6 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
       start = F.clock,
       near = gapOf(q.ref, f),
       span = Math.max(0.02, q.at - start);
-    p.blade = q.b;
     let swung = false,
       freed = false,
       g = 0;
@@ -193,7 +192,7 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
       p.z = z0 + Math.cos(a) * go * e;
       p.dir = turn0;
       p.face(a, 18 * (F.clock - start));
-      p.model.pose(`swing:${q.ref}`, t, 26);
+      p.strike(q.ref, q.b, -rem, t, q);
       // 風切りのいちばん強い所が、当たる直前に来る
       if (!swung && rem < 0.145) {
         swung = true;
@@ -216,7 +215,7 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
     blow(F, q, f, final, tech);
     const end = q.at + q.tail * (final ? 1.5 : 1) + (final && q.hold ? (tech ? GRAND.keep.tech : GRAND.keep.chain) : 0);
     while (F.clock < end) {
-      p.model.pose(`swing:${q.ref}`, q.read(F.clock - q.at), 26);
+      p.strike(q.ref, q.b, F.clock - q.at, q.read(F.clock - q.at), q);
       if (S.far) p.face(dirTo(p.x, p.z, f.x, f.z), 6 * F.dt);
       yield;
       if (i === beats.length - 1 && F.clock > q.at + q.tail * 0.45 && q.chase < 3) {
@@ -236,7 +235,7 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
       }
     }
   }
-  p.blade = null;
+  p.sheer();
   p.y = p.model.brace.low = p.model.brace.tuck = 0;
   for (const o of w.foes) o.juggle(false);
   F.phase = 'watch';
@@ -280,14 +279,13 @@ function grandCut(F: Fight, q: Beat, f: Foe) {
   const { p, w } = F,
     B = w.fx.blaze,
     el = p.element,
-    tilt = q.b.flip ? -q.b.s.tilt : q.b.s.tilt,
-    y = Math.min(1.7, f.model.height * 0.55),
-    r = 2.7 + q.m.crush * 0.12;
+    y = Math.min(1.7, f.model.height * 0.55);
   if (q.b.s.thrust) {
     B.streak(f.x, y, f.z, 5.5, 0.12, el, 0.34);
   } else {
-    B.slash(p.x, 1.15, p.z, p.dir, r, 1.9, tilt, el, 0.42, 0.62);
-    F.later(0.04, () => B.slash(p.x, 1.2, p.z, p.dir, r * 0.82, 1.7, tilt + 0.1, el, 0.36, 0.7));
+    // 刃の通った跡を、体より大きく広げて残す
+    for (const t of p.trails) t.echo(1.5, 0.46);
+    F.later(0.05, () => p.trails.forEach((t) => t.echo(0.9, 0.34)));
   }
   B.sparks(f.x, y, f.z, 24, el, 13, 1.1);
   w.fx.flash = Math.max(w.fx.flash, 0.16);
@@ -442,10 +440,10 @@ export function* castMagic(F: Fight, s: Spell, f: Foe): Script {
   yield* F.wait(0.42, (k) => p.model.pose('cast', CASTING.at + k * 0.3, 20));
   F.phase = 'watch';
   while (p.magic.busy) {
-    p.model.pose(p.style.stance, w.time, 12);
+    p.model.pose(p.stance, w.time, 12);
     yield;
   }
-  yield* F.wait(0.45, () => p.model.pose(p.style.stance, w.time, 12));
+  yield* F.wait(0.45, () => p.model.pose(p.stance, w.time, 12));
 }
 
 /** 必殺技・奥義。カメラは台本に任せる */

@@ -70,7 +70,7 @@ class Defence {
     if (!this.pose || k >= 1) {
       this.pose = '';
       p.ward(false);
-      p.model.pose(p.style.stance, w.time, 14);
+      p.model.pose(p.stance, w.time, 14);
       p.x += (HOME.x - p.x) * Math.min(1, 6 * dt);
       p.z += (HOME.z - p.z) * Math.min(1, 6 * dt);
       p.y = 0;
@@ -355,7 +355,6 @@ function* counter(F: Fight, f: Foe, a: FoeAct, n: number, D: Defence): Script {
     at = F.clock + t.lead;
   F.director.play(SHOTS.parry, p, f);
   F.engage([f]);
-  p.blade = b;
   w.events.move(TEXT.counter, true);
   const x0 = p.x,
     z0 = p.z,
@@ -367,7 +366,7 @@ function* counter(F: Fight, f: Foe, a: FoeAct, n: number, D: Defence): Script {
       p.x = x0 + Math.sin(p.dir) * d * k;
       p.z = z0 + Math.cos(p.dir) * d * k;
     }
-    p.model.pose(`swing:${ref}`, t.read(F.clock - at), 26);
+    p.strike(ref, b, F.clock - at, t.read(F.clock - at), t);
     yield;
   }
   p.arc(b, true);
@@ -386,8 +385,8 @@ function* counter(F: Fight, f: Foe, a: FoeAct, n: number, D: Defence): Script {
     w.fx.slow(0.25, 0.3);
     w.fx.punch(0.5);
   });
-  yield* F.wait(t.tail, () => p.model.pose(`swing:${ref}`, t.read(F.clock - at), 26));
-  p.blade = null;
+  yield* F.wait(t.tail, () => p.strike(ref, b, F.clock - at, t.read(F.clock - at), t));
+  p.sheer();
   F.engage([]);
   const x1 = p.x,
     z1 = p.z;
@@ -446,7 +445,7 @@ function* prelude(F: Fight, f: Foe, a: FoeAct): Script {
   F.director.play(SHOTS.menace, f, p);
   audio.sfx(a.kind === 'breath' ? 'inhale' : a.kind === 'call' ? 'shout' : 'warn');
   const stand = () => {
-    p.model.pose(p.style.stance, w.time, 14);
+    p.model.pose(p.stance, w.time, 14);
   };
   if (a.kind === 'call') {
     yield* F.wait(a.beats[0] * 0.6, () => {

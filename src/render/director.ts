@@ -229,6 +229,7 @@ export class Director {
   get on() {
     return !!this.q;
   }
+  /** 武器の長さに合わせた、距離の倍率 */ zoom = 1;
   /** 切り替わった直後か */ fresh = false;
   /** すれ違っても、向きの基準を変えない */ hold = false;
   /** 前の構図から移る残り時間と、その長さ。0 なら切り替え */ private left = 0;
@@ -286,7 +287,7 @@ export class Director {
     f.z = this.z + Math.sin(c * 1.3 + 1) * 0.025 * h;
     f.y = v(q.look) * (0.35 + big * 0.65) + up + Math.sin(c * 2.1) * 0.015 * h;
     f.yaw = this.axis + Math.PI + v(q.yaw) * this.side;
-    f.dist = (v(q.dist) + far) * big;
+    f.dist = (v(q.dist) + far) * big * this.zoom;
     f.height = v(q.height) * (0.5 + big * 0.5) + up * 0.5;
     f.fov = v(q.fov);
     f.shift = q.shift ?? 0;

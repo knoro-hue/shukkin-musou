@@ -1,5 +1,4 @@
 import { audio } from '../audio/audio';
-import { ENCOUNTER } from '../config/battle';
 import { LIFE } from '../config/life';
 import { STAGES } from '../config/stages';
 import { RETRY_MIN_HP } from '../config/tuning';
@@ -177,6 +176,6 @@ export abstract class MenuFlow extends BattleFlow {
     this.ui.closeSheet();
     this.input.setEnabled(!['lift', 'talk', 'victory'].includes(this.mode));
     audio.resume();
-    if (this.mode === 'victory' && this.battle?.spoils && this.modeT > ENCOUNTER.last) this.showSpoils();
+    if (this.mode === 'victory' && this.battle?.spoils && this.victory[0] === 'RESULT_UI') this.showSpoils();
   }
 }

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import data from '../motion/clips.bin?inline';
+import { uncorrected } from '../config/check';
+import { CHAIN, RECOIL } from '../config/stance';
 import { bladeOf, type SwingRef } from '../config/swings';
 
 /**
@@ -94,6 +96,7 @@ interface Play {
   /** 腰の横ずれを抑える */ stay?: boolean;
   ground?: 'planted' | 'air' | 'free';
   /** 一部の骨だけ別の動きを重ねる */ over?: { clip: string; t: number; bones: number[]; loop?: boolean };
+  /** 当たる瞬間までの、腰の先行と腕の遅れ（素材の秒） */ chain?: { hips: number; arms: number };
   /** 元の動きに少しだけ足す回転 */ add?: Record<string, Rot>;
 }
 
@@ -113,14 +116,15 @@ const once =
 const seated =
   (clip: string) =>
   (t: number): Play => ({ clip, t, loop: true, seat: true, ground: 'planted' });
-/** 戦いの構え。arms があれば、腕だけ武器の構えにする */
+/** 戦いの構え。技の素材の出だしを小さく行き来させ、そのまま攻撃へつながる。arms があれば、腕だけ別の素材を重ねる */
 const ready =
-  (arms?: string, bones?: number[]) =>
+  (clip: string, from: number, span: number, arms?: { clip: string; t?: number }) =>
   (t: number): Play => ({
-    clip: 'lead',
-    t: 0.11 - Math.cos(t * 2.3) * 0.11,
+    clip,
+    t: from + span * (0.5 - Math.cos(t * 2.3) * 0.5),
     ground: 'planted',
-    over: arms && bones ? { clip: arms, t, bones, loop: true } : undefined,
+    stay: true,
+    over: arms ? { clip: arms.clip, t: arms.t ?? t, bones: ARMS, loop: arms.t === undefined } : undefined,
   });
 const MAP: Record<string, (t: number) => Play> = {
   // ふだん
@@ -139,13 +143,18 @@ const MAP: Record<string, (t: number) => Play> = {
     add: { head: [0.1 + S(t * 0.7) * 0.05, S(t * 0.5) * 0.08, 0] },
   }),
   // 攻撃と、その構え
-  // 立ち方は突きの素材の出だしから取る。打つ前の小さな揺れを行き来させ、そのまま突きへつながる
-  idle: ready(),
+  // 構え：素手は突き、武器はそれぞれの技の素材から取る
+  idle: ready('lead', 0, 0.22),
   charge: windup('heavy', 0.2),
   windRush: windup('sdash', 0.25, 0.7),
-  // 武器の構え
-  sword: ready('combat', ARMS),
-  dual: (t) => ({ ...ready('combat', ARMS)(t), twin: true }),
+  spear: ready('stabB', 0.02, 0.12),
+  great: ready('lead', 0, 0.22, { clip: 'cutDown', t: 0.62 }),
+  axe: ready('lead', 0, 0.22, { clip: 'cutDown', t: 0.52 }),
+  dual: (t) => ({ ...ready('guard', 0.2, 0.5, { clip: 'combat' })(t), twin: true }),
+  deck: ready('guard', 0.2, 0.5),
+  mind: loop('spell'),
+  // 街の人や敵が持つ、片手の構え
+  sword: ready('lead', 0, 0.22, { clip: 'combat' }),
   gun: loop('gun'),
   chargeCard: windup('throw', 0.24),
   cast: once('shoot', 1.1),
@@ -198,6 +207,11 @@ const brace = (out: Sample, { low, tuck }: Brace) => {
     for (const i of LOWER) out.q[i].slerp(S3.q[i], k);
   }
 };
+/** x は当たるまでの残り（1 で始まり、0 で当たり）。真ん中でいちばんずれる */
+const lagOf = (x: number) => {
+  const k = Math.sin(x * Math.PI) ** 1.5;
+  return { hips: CHAIN.hips * k, arms: CHAIN.arms * k };
+};
 const swing = (ref: SwingRef): ((t: number) => Play) => {
   const { s, flip, arms } = bladeOf(ref);
   return (raw) => {
@@ -208,6 +222,8 @@ const swing = (ref: SwingRef): ((t: number) => Play) => {
       stay: true,
       flip,
       ground: s.air ? 'air' : 'planted',
+      // 腰 → 胴 → 腕の順に動き出し、当たる瞬間にそろう。宙返りは体が一つの塊なので、ずらさない
+      chain: s.air || s.shot || t >= 0 || t <= -s.pre ? undefined : lagOf(-t / s.pre),
       over: arms ? { clip: arms.clip, t: arms.hit + t * (arms.rate / s.rate), bones: ARMS } : undefined,
     };
   };
@@ -237,14 +253,16 @@ const read1 = (c: Clip, t: number) => {
   return (at(i) + (at(i + 1) - at(i)) * (f - i)) / 10000;
 };
 export const MOVES = Object.keys(MAP);
-/** 元の動きの深いしゃがみを、どこまで起こすか。1 で元のまま、0 で脚を伸ばし切る。宙返りなどは元のまま */
-const TALL: Record<string, number> = { idle: 0.32, sword: 0.32, dual: 0.32, charge: 0.45, parry: 0.5 };
-export const crouch = (name: string): number => {
-  if (!name.startsWith('swing:')) return TALL[name] ?? 1;
-  return bladeOf(name.slice(6) as SwingRef).s.air ? 1 : 0.45;
+/** 主人公と敵の構え。腰の位置と足を整える対象 */
+const GUARDS = new Set(['idle', 'spear', 'great', 'axe', 'dual', 'deck', 'mind', 'gun', 'sword']);
+export const guardPose = (name: string) => GUARDS.has(name);
+/** 元の動きの深いしゃがみを、どこまで残すか。1 で元のまま、0 で脚を伸ばし切る。宙返りなどは元のまま */
+export const crouch = (name: string, bias = 0.32): number => {
+  if (name.startsWith('swing:')) return bladeOf(name.slice(6) as SwingRef).s.air ? 1 : bias + 0.12;
+  return GUARDS.has(name) ? bias : name === 'charge' ? 0.45 : name === 'parry' ? 0.5 : 1;
 };
 /** 床についた足を、その場に留める動きか */
-export const rooted = (name: string) => name.startsWith('swing:') || name in TALL;
+export const rooted = (name: string) => name.startsWith('swing:') || crouch(name) < 1;
 /** 足を運ぶ動き。位相は実際に動いた距離から決めるので、足が滑らない */
 export const MOVING = new Set(['walk', 'run', 'rush', 'zombie', 'carry', 'phone', 'leave']);
 
@@ -317,10 +335,23 @@ export function mix(out: Sample, b: Sample, k: number) {
   return out;
 }
 
+const HIPS = [id('hips'), ...LOWER];
+/** のけぞりを抑える。前かがみやひねりは、元の動きのまま残す */
+const unbend = (out: Sample) => {
+  for (const [n, most] of Object.entries(RECOIL)) {
+    const q = out.q[id(n)];
+    e.setFromQuaternion(q, 'XYZ');
+    if (e.x < -most) q.setFromEuler(e.set(-most, e.y, e.z, 'XYZ'));
+  }
+};
 /** 名前と時刻の姿勢を out に書く。返り値は床の扱い */
 export function motion(name: string, t: number, out: Sample, more?: Brace): NonNullable<Play['ground']> {
   const p = find(name)(t);
   read(p.clip, p.t, !!p.loop, out);
+  if (p.chain && !uncorrected()) {
+    read(p.clip, p.t + p.chain.hips, false, out, HIPS);
+    if (!p.over) read(p.clip, p.t - p.chain.arms, false, out, ARMS);
+  }
   if (p.stay) {
     out.root[0] *= 0.3;
     out.root[2] = Math.tanh(out.root[2] * 3) / 3;
@@ -335,6 +366,7 @@ export function motion(name: string, t: number, out: Sample, more?: Brace): NonN
   if (p.over) read(p.over.clip, p.over.t, !!p.over.loop, out, p.over.bones);
   if (p.twin) mirror(out, ARM_L);
   if (p.add) add(out, p.add);
+  if (name.startsWith('hurt') && !uncorrected()) unbend(out);
   if (more && (more.low || more.tuck)) brace(out, more);
   return p.ground ?? 'planted';
 }

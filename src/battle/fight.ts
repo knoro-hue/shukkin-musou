@@ -3,7 +3,10 @@ import type { World } from '../combat/world';
 import type { FoeAct } from '../config/enemies';
 import type { Spell } from '../life/orbs';
 import { BUFFS, chainOf, techsOf, type BuffId, type MoveDef } from '../config/moves';
+import { CHECK } from '../config/check';
 import { TEXT } from '../config/dialogue';
+import { STANCES } from '../config/stance';
+import { bladeOf, timeOf } from '../config/swings';
 import { PLAYER } from '../config/tuning';
 import { AILMENT, BREAK, CHASE, CROWD, GUARD, REACT, WEIGHT, ZEAL } from '../config/turns';
 import { dirTo } from '../core/math';
@@ -55,6 +58,7 @@ export class Fight {
     w.scene.add(this.bolts.group);
     this.turns.push({ key: 0, pace: 1, wait: 0.3 });
     this.enlist();
+    this.director.zoom = STANCES[this.p.styleId].cam;
     this.p.gauge = Math.max(this.p.gauge, ZEAL.start);
   }
   /** 行動順に、加わった相手を足す */
@@ -152,6 +156,10 @@ export class Fight {
   update(dt: number) {
     if (dt <= 0) return;
     this.dt = dt;
+    if (CHECK.now === 'loop' && !this.p.isDown) {
+      this.repeat(dt);
+      return;
+    }
     this.clock += dt;
     const now = this.jobs.filter((j) => j.at <= this.clock);
     if (now.length) {
@@ -160,8 +168,31 @@ export class Fight {
     }
     if (!this.p.isDown && !this.over) this.script ??= this.run();
     if (this.script?.next().done) this.script = null;
-    if (!this.script && !this.p.isDown) this.p.model.pose(this.p.style.stance, this.w.time, 12);
+    if (!this.script && !this.p.isDown) this.p.model.pose(this.p.stance, this.w.time, 12);
     this.bolts.update(dt);
+  }
+  private loopT = 0;
+  /** 確認用：いまの武器の連続技を、1撃ずつ2回くり返して見せる。戦いは進めない */
+  private repeat(dt: number) {
+    const p = this.p,
+      refs = this.chain.flatMap((m) => m.hits),
+      len = (i: number) => {
+        const q = timeOf(bladeOf(refs[i]));
+        return q.lead + q.tail;
+      };
+    this.loopT += dt;
+    let t = this.loopT,
+      i = 0;
+    while (t >= len(i) * 2) {
+      t -= len(i) * 2;
+      if (++i < refs.length) continue;
+      this.loopT = t;
+      i = 0;
+    }
+    const b = bladeOf(refs[i]),
+      q = timeOf(b),
+      s = (t % len(i)) - q.lead;
+    p.strike(refs[i], b, s, q.read(s), q);
   }
   /** 命令待ちではなく、誰かが動いている */
   get busyTurn() {
@@ -234,7 +265,7 @@ export class Fight {
         this.director.play(SHOTS.think, p, this.target);
       }
       p.face(dirTo(p.x, p.z, this.target.x, this.target.z), 8 * this.dt);
-      p.model.pose(p.style.stance, w.time, 14);
+      p.model.pose(p.stance, w.time, 14);
       yield;
     }
     const c = this.cmd as Command,
@@ -276,7 +307,7 @@ export class Fight {
     if (w.living.length && w.cat.offer(this.target.alive ? this.target : this.nearest())) {
       this.director.play(SHOTS.after, p, this.target);
       while (w.cat.busy) {
-        p.model.pose(p.style.stance, w.time, 14);
+        p.model.pose(p.stance, w.time, 14);
         yield;
       }
     }

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { unblended, uncorrected } from '../config/check';
 import { CEL } from '../config/look';
+import { CHAIN, type Stance } from '../config/stance';
 import { GeoBag, type PartOpt } from './geo';
 import { mirrorMaterial, outlineMaterial, toonMaterial } from './materials';
 import { caster } from './shade';
@@ -10,7 +12,7 @@ import { FINE } from './tier';
 const CADENCE_MAX = 2.05;
 /** 走る姿勢へ移る速さの上限（脚の長さ/秒²）。立ち姿から離れる所がいちばん遅い */
 const ACCEL_MAX = (v: number) => 12 + 9 * v;
-import { BONES, crouch, gait, mix, motion, MOVING, rooted, sample, type Brace } from './motion';
+import { BONES, crouch, gait, guardPose, mix, motion, MOVING, rooted, sample, type Brace } from './motion';
 import { POSES, type Pose } from './poses';
 
 const UP = new THREE.Vector3(0, 1, 0),
@@ -29,6 +31,24 @@ const LIMBS = ['L', 'R'].flatMap((s) => [
   ['hips', 'spine', 'torso', `arm${s}1`, `arm${s}2`, `hand${s}`].map(B),
   ['hips', `leg${s}1`, `leg${s}2`, `foot${s}`].map(B),
 ]);
+const RIGHT = new THREE.Vector3(1, 0, 0),
+  AHEAD = new THREE.Vector3(0, 0, 1),
+  NECK = B('neck'),
+  /** 腰から手までの骨。[左, 右] */
+  ARM = ['L', 'R'].map((s) => ['hips', 'spine', 'torso', `clav${s}`, `arm${s}1`, `arm${s}2`, `hand${s}`].map(B)),
+  /** 手首から見た右の手のひらの中心 */ PALM = new THREE.Vector3(0.01, -0.075, 0.02),
+  /** 両手の間の最小の幅 */ APART = 0.17,
+  /** 指を曲げる角度と、骨ごとの向き */ CURL = 1.35,
+  FINGERS = ['L', 'R'].flatMap((s, i) => [1, 2].map((n): [number, number] => [B(`fing${s}${n}`), i ? 1 : -1])),
+  VD = new THREE.Vector3(),
+  VE = new THREE.Vector3(),
+  VF = new THREE.Vector3(),
+  VG = new THREE.Vector3(),
+  VH = new THREE.Vector3(),
+  QE = new THREE.Quaternion(),
+  QD = new THREE.Quaternion(),
+  /** 添えた左腕の関節が回る速さの上限（rad/秒） */ SWIVEL = 30,
+  /** 両手で持つために、主の手を引き寄せてよい長さ（m） */ PULL = 0.2;
 const HIP = [new THREE.Vector3(), new THREE.Vector3()],
   FOOT = [new THREE.Vector3(), new THREE.Vector3()],
   VA = new THREE.Vector3(),
@@ -217,11 +237,19 @@ export class CharModel {
     this.say += dt * 15;
     const m = this.talking ? 0.35 + 0.65 * Math.abs(Math.sin(this.say) * Math.sin(this.say * 0.37 + 1)) : 0;
     f.x = this.shut ? 1 : this.blink < 0 ? Math.sin((-this.blink / 0.16) * Math.PI) : 0;
-    f.y += (m - f.y) * (1 - Math.exp(-24 * dt));
+    if (this.smile) f.x = Math.max(f.x, this.smile.eyes);
+    f.y += (Math.max(m, this.smile?.mouth ?? 0) - f.y) * (1 - Math.exp(-24 * dt));
   }
   private say = Math.random() * 9;
   /** 目を閉じたままにする */
   shut = false;
+  /** 笑顔。目を細める量と、口の開き */ smile: { eyes: number; mouth: number } | null = null;
+  /** 構えの整え方。武器を持つと決まる */ stance: Stance | null = null;
+  /** 体重。-1 で後ろ足、1 で前足に乗る */ load = 0;
+  /** 両手で持つ柄。左手を guide の範囲に添える */ shaft: THREE.Object3D | null = null;
+  /** 手を運ぶ先（世界の座標）と、その強さ。[左, 右] */
+  readonly carry = [0, 1].map(() => ({ to: new THREE.Vector3(), k: 0 }));
+  /** 指を握り込む */ fist = false;
   /** 大技のために重ねる姿勢 */ readonly brace: Brace = { low: 0, tuck: 0 };
   pose(name: string, t = 0, rate = 20) {
     this.poseName = name;
@@ -318,7 +346,7 @@ export class CharModel {
     // 走り出しは、立ち姿から全力の走りまで一気に変わらないよう、姿勢の変わる速さを抑える
     this.speed += Math.min(((move ? v : 0) - this.speed) * (1 - Math.exp(-14 * dt)), ACCEL_MAX(this.speed) * dt);
     const fresh = this.poseName !== this.playing || again,
-      snap = this.rate > 90;
+      snap = this.rate > 90 || unblended();
     this.playing = this.poseName;
     let ground: string,
       turn = 0;
@@ -381,7 +409,10 @@ export class CharModel {
       (Math.max(-0.35, Math.min(0.35, want)) - this.drop) * (1 - Math.exp(-(want > this.drop ? 45 : 16) * dt));
     if (snap) this.drop = want;
     this.at.y += this.drop;
-    this.stand(dt, snap, jumped);
+    if (!uncorrected()) {
+      this.stand(dt, snap, jumped);
+      this.arms(dt, snap);
+    }
   }
   /** 腰を起こした高さ */ private tall = 0;
   /** 脚の補正の効き具合。動きが替わる所で、少しずつ入れたり切ったりする */ private firm = 0;
@@ -393,7 +424,8 @@ export class CharModel {
    */
   private stand(dt: number, snap: boolean, jumped: boolean) {
     const hold = rooted(this.poseName),
-      k = crouch(this.poseName);
+      bias = this.stance?.kneeBendBias,
+      k = Math.min(1, crouch(this.poseName, bias) + Math.max(0, this.load) * CHAIN.sink);
     if (!hold && this.tall < 0.002 && !this.feet.some((f) => f.on || Math.abs(f.dx) + Math.abs(f.dz) > 0.002)) return;
     const g = this.group,
       s = Math.sin(g.rotation.y),
@@ -404,14 +436,19 @@ export class CharModel {
     let raise = 9,
       low = 9;
     LEGS.forEach(([h, n, f], i) => {
-      const o = (hip[i] = HIP[i].copy(this.rest[h]).applyQuaternion(this.lean).add(this.at));
-      o.y += this.rest[0].y;
       Q.copy(this.lean).multiply(this.bones[h].quaternion);
-      const a = (foot[i] = FOOT[i].copy(this.rest[n]).applyQuaternion(Q).add(o));
+      const a = (foot[i] = FOOT[i].copy(this.rest[h]).applyQuaternion(this.lean).add(this.at));
+      a.y += this.rest[0].y;
+      a.add(V.copy(this.rest[n]).applyQuaternion(Q));
       Q.multiply(this.bones[n].quaternion);
       a.add(V.copy(this.rest[f]).applyQuaternion(Q));
       full[i] = this.rest[n].length() + this.rest[f].length();
       low = Math.min(low, a.y);
+    });
+    this.settle(dt, snap, hold && k < 1, foot);
+    LEGS.forEach(([h], i) => {
+      hip[i] = HIP[i].copy(this.rest[h]).applyQuaternion(this.lean).add(this.at);
+      hip[i].y += this.rest[0].y;
     });
     LEGS.forEach((_, i) => {
       const F = this.feet[i],
@@ -466,6 +503,164 @@ export class CharModel {
       const was = l.slice(0, 3).map((b, j) => WAS[j].copy(this.bones[b].quaternion));
       this.reach(l, hip[i], foot[i]);
       was.forEach((q, j) => this.bones[l[j]].quaternion.copy(q.slerp(this.bones[l[j]].quaternion, this.firm)));
+    });
+  }
+  /** 構えの整え具合（0〜1）と、体重の移り具合 */ private neat = 0;
+  private lean2 = 0;
+  /** 足首の場所を決めた後で、武器ごとの足の開き・腰の位置・前傾と、体重の移動を入れる */
+  private settle(dt: number, snap: boolean, on: boolean, foot: THREE.Vector3[]) {
+    const s = this.stance,
+      // 攻撃中は、構えの整え方を弱めて元の動きを優先する
+      want = !on || !s ? 0 : guardPose(this.poseName) ? 1 : 0.35,
+      ease = (v: number, to: number, r: number) => (snap ? to : v + (to - v) * (1 - Math.exp(-r * dt)));
+    this.neat = ease(this.neat, want, 9);
+    this.lean2 = ease(this.lean2, on ? this.load : 0, 26);
+    const w = this.neat;
+    if (s && w > 0.002) {
+      const x = (foot[0].x + foot[1].x) / 2,
+        z = (foot[0].z + foot[1].z) / 2,
+        open = 1 + (s.stanceWidth - 1) * w;
+      for (const f of foot) {
+        f.x = x + (f.x - x) * open;
+        f.z = z + (f.z - z) * open;
+      }
+      this.at.z += s.hipsOffset.z * w;
+      this.at.y += s.hipsOffset.y * w;
+      // 腰から前へ傾け、顔は相手へ向けたままにする
+      this.lean.premultiply(Q.setFromAxisAngle(RIGHT, s.hipsOffset.pitch * w));
+      this.bones[NECK].quaternion.premultiply(Q.setFromAxisAngle(RIGHT, -s.hipsOffset.pitch * w * 0.8));
+    }
+    if (Math.abs(this.lean2) > 0.01) {
+      const [a, b] = foot[0].z > foot[1].z ? foot : [foot[1], foot[0]],
+        to = this.lean2 > 0 ? a : b,
+        k = this.lean2 > 0 ? CHAIN.fore * this.lean2 : -CHAIN.back * this.lean2;
+      this.at.x += (to.x - this.at.x) * k * 0.6;
+      this.at.z += (to.z - this.at.z) * k;
+    }
+  }
+  /** 左手を添える強さと、柄の上の位置 */ private hold2 = 0;
+  private along = 0;
+  private pull = 0;
+  private turned = [0, 1, 2].map(() => new THREE.Quaternion());
+  private side = 1;
+  private upper = true;
+  private wrist = new THREE.Quaternion();
+  /** 腕の補正：両手持ちの左手を柄に合わせ、しまう手を運び、指を握る */
+  private arms(dt: number, snap: boolean) {
+    const g = this.stance?.guide,
+      ref = this.poseName,
+      busy = !guardPose(ref) && !ref.startsWith('swing:') && ref !== 'parry' && ref !== 'charge';
+    let want = 0;
+    // 離すときも、手を戻し切るまで続ける
+    if (g && this.shaft && (!busy || this.hold2 > 0.01)) {
+      // 主の手の先にある柄の、位置と向き（人物の座標）
+      this.chainTo(ARM[1], VA, QA);
+      const socket = this.shaft.parent!,
+        o = V.copy(socket.position).applyQuaternion(QA).add(VA),
+        dir = VC.set(0, 1, 0).applyQuaternion(socket.quaternion).applyQuaternion(QA);
+      const from = VD.copy(o);
+      this.chainTo(ARM[0], VB, QB);
+      // いまの左の手のひらに、いちばん近い柄の上の点。主の手とは重ねない
+      const palm = V.set(-PALM.x, PALM.y, PALM.z).applyQuaternion(QB).add(VB);
+      let y = Math.max(g[0], Math.min(g[1], palm.sub(from).dot(dir)));
+      // 主の手より刃の側か、柄尻の側か。添え始めに決めて、離すまで変えない
+      if (this.hold2 < 0.05) this.upper = g[1] >= APART && (y >= 0 || g[0] > -APART);
+      if (this.upper) y = Math.max(y, APART);
+      else y = Math.min(y, Math.max(g[0], -APART));
+      this.along = snap || this.hold2 < 0.02 ? y : this.along + (y - this.along) * (1 - Math.exp(-12 * dt));
+      // 手の親指側を柄の向きにそろえ、手のひらが柄に乗る手首の場所を求める
+      const thumb = V.set(0, 0, 1).applyQuaternion(QB),
+        // 上下どちらに握るかは、添え始めに決めて、離すまで変えない
+        sign = this.hold2 < 0.05 ? (this.side = thumb.dot(dir) < -0.2 ? -1 : 1) : this.side;
+      Q.setFromUnitVectors(thumb, VE.copy(dir).multiplyScalar(sign));
+      QB.premultiply(Q);
+      // 手首がくるりと回らないように、前のコマの向きから追いかける
+      if (snap || this.hold2 < 0.05) this.wrist.copy(QB);
+      else QB.copy(this.wrist.slerp(QB, 1 - Math.exp(-22 * dt)));
+      const wrist = VE.copy(dir).multiplyScalar(this.along).add(from);
+      wrist.sub(V.set(-PALM.x, PALM.y, PALM.z).applyQuaternion(QB));
+      this.chainTo(ARM[0].slice(0, 5), VB, QA);
+      const len = this.rest[ARM[0][5]].length() + this.rest[ARM[0][6]].length(),
+        gap = wrist.distanceTo(VB) - len * 0.96,
+        // 左手が届かない分だけ、柄ごと右手を左肩へ引き寄せる。振っている間は、元の軌道を崩さない量に抑える
+        most = busy ? 0 : guardPose(ref) ? PULL : PULL * 0.3,
+        pull = Math.max(0, Math.min(most, gap));
+      this.pull = snap ? pull : this.pull + (pull - this.pull) * (1 - Math.exp(-14 * dt));
+      want = busy ? 0 : Math.max(0, Math.min(1, 1 - ((gap - this.pull) / len - 0.06) * 5));
+      if (this.pull > 0.001) {
+        const move = VG.copy(VB).sub(wrist).setLength(this.pull);
+        wrist.add(move);
+        this.chainTo(ARM[1], VA, QE);
+        this.grab(1, VH.copy(VA).add(move), QE, 1);
+      }
+      this.hold2 = snap ? want : this.hold2 + (want - this.hold2) * (1 - Math.exp((want < this.hold2 ? -9 : -14) * dt));
+      this.grab(0, wrist, QB, this.hold2);
+    } else this.hold2 *= Math.exp(-16 * dt);
+    // 添えるときも離すときも、左腕の関節が回る速さを人の範囲に収める
+    if (g)
+      ARM[0].slice(4).forEach((b, i) => {
+        const q = this.bones[b].quaternion,
+          was = this.turned[i];
+        if (snap) was.copy(q);
+        else q.copy(was.rotateTowards(q, SWIVEL * dt));
+      });
+    this.carry.forEach((c, i) => {
+      if (c.k <= 0.001) return;
+      // 人物の座標へ直す
+      const at = this.group.worldToLocal(VE.copy(c.to));
+      this.chainTo(ARM[i], VB, QB);
+      // 手のひらが目的の場所に来るように、手首の分だけ手前へ
+      at.sub(V.set(i ? PALM.x : -PALM.x, PALM.y, PALM.z).applyQuaternion(QB));
+      this.grab(i, at, QB, c.k);
+    });
+    if (this.fist) for (const [b, s] of FINGERS) this.bones[b].quaternion.setFromAxisAngle(AHEAD, s * CURL);
+  }
+  /** 腰から line の終わりの骨までたどった、付け根の位置と向き（人物の座標） */
+  private chainTo(line: number[], at: THREE.Vector3, q: THREE.Quaternion) {
+    at.copy(this.at);
+    at.y += this.rest[0].y;
+    at.z += this.rest[0].z;
+    q.copy(this.lean);
+    for (let i = 1; i < line.length; i++) {
+      at.add(V.copy(this.rest[line[i]]).applyQuaternion(q));
+      q.multiply(this.bones[line[i]].quaternion);
+    }
+  }
+  /** 腕を曲げ直して手首を to へ運び、手を turn の向きにする。k は強さ */
+  private grab(side: number, to: THREE.Vector3, turn: THREE.Quaternion, k: number) {
+    const L = ARM[side],
+      sho = this.bones[L[4]].quaternion,
+      elb = this.bones[L[5]].quaternion,
+      wri = this.bones[L[6]].quaternion,
+      keep = [sho, elb, wri].map((q, i) => WAS[i].copy(q));
+    // 肩の付け根
+    this.chainTo(L.slice(0, 4), VB, QA);
+    const from = VF.copy(this.rest[L[4]]).applyQuaternion(QA).add(VB),
+      base = QD.copy(QA),
+      a = this.rest[L[5]].length(),
+      b = this.rest[L[6]].length(),
+      u = QA.multiply(sho),
+      d = QC.copy(u).multiply(elb),
+      A = VA.copy(this.rest[L[5]]).applyQuaternion(u),
+      C = VB.copy(this.rest[L[6]]).applyQuaternion(d),
+      axis = VC.crossVectors(A, C);
+    if (axis.lengthSq() < 1e-7) axis.set(-1, 0, 0).applyQuaternion(u);
+    axis.normalize();
+    const reach = Math.max(Math.abs(a - b) + 0.03, soft((a + b) * 0.995, V.copy(to).sub(from).length())),
+      bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - reach * reach) / (2 * a * b))));
+    d.premultiply(Q.setFromAxisAngle(axis, bend - A.angleTo(C)));
+    C.copy(this.rest[L[6]]).applyQuaternion(d).add(A).normalize();
+    Q.setFromUnitVectors(C, V.copy(to).sub(from).normalize());
+    u.premultiply(Q);
+    d.premultiply(Q);
+    sho.copy(base.invert().multiply(u));
+    elb.copy(Q.copy(u).invert().multiply(d));
+    wri.copy(Q.copy(d).invert().multiply(turn));
+    keep.forEach((q, i) => {
+      const o = [sho, elb, wri][i];
+      // 真後ろを向くほど離れた手の向きは、回る側が決まらず裏返って見えるので、合わせるのをやめる
+      const w = i === 2 ? Math.max(0, Math.min(1, (2.9 - q.angleTo(o)) / 0.9)) : 1;
+      o.copy(q.slerp(o, k * w));
     });
   }
   /** その姿勢で、手足の先が体の中心より前へどこまで届くか（m）。踏み込む場所を決めるのに使う */

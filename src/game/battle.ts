@@ -15,6 +15,7 @@ import { JOKER, RIVALS, VILLAINS } from '../config/rivals';
 import { MAX_FOES } from '../config/tuning';
 import { BREAK } from '../config/turns';
 import { dirTo, pick } from '../core/math';
+import { victoryAt } from '../config/stance';
 import { SHOTS } from '../render/director';
 import { foeLevel, foeScale, rollRare } from '../life/level';
 import { collect, type Fallen, type Spoils } from '../life/spoils';
@@ -460,12 +461,16 @@ export abstract class BattleFlow extends HomeFlow {
       else p.heal(p.maxHp - hp);
     }
   }
+  /** 勝った後の段と、その進み具合 */
+  protected get victory() {
+    return victoryAt(this.modeT, !!this.player.weapon?.held.stows);
+  }
   protected updateVictory() {
     const b = this.battle!,
       w = this.world,
-      p = this.player,
-      t = this.modeT;
-    if (t < 0.9) return;
+      p = this.player;
+    const [step, k] = this.victory;
+    if (step === 'WAIT') return;
     if (!this.swept) {
       // 倒れた相手は光になって消え、勝った姿だけを映す
       this.swept = true;
@@ -476,17 +481,21 @@ export abstract class BattleFlow extends HomeFlow {
       w.cam.shot = null;
       audio.play('result');
     }
-    const k = Math.min(1, (t - 0.9) / 1.6);
-    w.cam.focus = {
-      x: p.x,
-      y: 1.12,
-      z: p.z,
-      dist: 3.1 - k * 0.25,
-      height: 1.05,
-      yaw: p.dir - 0.55 + k * 0.3,
-      shift: 0.24,
-    };
-    if (t < ENCOUNTER.last || this.ui.menuOpen) return;
+    // しまう間は、武器と鞘が見える斜め後ろ寄りから。決めの姿勢は、斜め前から胸上〜全身へ寄る
+    const e = k * k * (3 - 2 * k),
+      stowing = step === 'VICTORY_SHEATHE';
+    w.cam.focus = stowing
+      ? { x: p.x, y: 1.15, z: p.z, dist: 3.3 - e * 0.3, height: 1.25, yaw: p.dir - 1.75 + e * 0.6, shift: 0.1 }
+      : {
+          x: p.x,
+          y: 1.12 + e * 0.12,
+          z: p.z,
+          dist: 2.95 - e * 0.75,
+          height: 1.05 + e * 0.12,
+          yaw: p.dir - 0.6 + e * 0.3,
+          shift: 0.24,
+        };
+    if (step !== 'RESULT_UI' || this.ui.menuOpen) return;
     if (b.practice || !b.fallen.length) {
       this.leave();
       return;

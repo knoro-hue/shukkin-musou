@@ -12,7 +12,7 @@ import { TEXT } from '../config/dialogue';
 import { carry, floorName, inHall } from '../config/hall';
 import { HERO_IDS, HEROES, type HeroId } from '../config/heroes';
 import { LIFE } from '../config/life';
-import { CINEMA_GRADE, MENACE } from '../config/look';
+import { CINEMA_GRADE, MENACE, SPRAY } from '../config/look';
 import { JOKER } from '../config/rivals';
 import type { Theme } from '../config/stages';
 import { GLOSS_STEPS, PLAYER } from '../config/tuning';
@@ -33,6 +33,7 @@ import { jokerOut } from '../story/script';
 import { Story, type Actor } from '../story/story';
 import { ARENAS } from '../config/arenas';
 import { ENCOUNTER } from '../config/battle';
+import { CHECK, CHECKS, type Check } from '../config/check';
 import { Stage } from '../stage/stage';
 import { Tutorial } from '../tutorial';
 import { Screen } from '../ui/screen';
@@ -82,6 +83,8 @@ export class Game extends MenuFlow {
       (window as unknown as { __audio: typeof audio }).__audio = audio;
       const r = parseFloat(q.get('ratio') ?? '');
       if (r > 0) this.display.fixedRatio = r;
+      const c = q.get('check') as Check | null;
+      if (c && c in CHECKS) CHECK.now = c;
     }
     this.resize();
     this.listen();
@@ -459,7 +462,8 @@ export class Game extends MenuFlow {
     const real = clamp(ms / 1000, 0, 0.1);
     if (!this.paused) {
       if (this.world.time > 1.5) this.display.watch(ms, this.battle ? 'fight' : this.def.theme);
-      this.tick(real);
+      this.world.fx.blaze.spray = SPRAY[this.post.level];
+      this.tick(CHECK.now === 'slow' ? real * 0.5 : real);
       this.ui.update(real);
     }
     if (!this.display.probing) this.draw();
@@ -599,7 +603,7 @@ export class Game extends MenuFlow {
   }
   private restPose(): string {
     if (this.mode === 'finisher') return 'grab';
-    if (this.fighting && this.mode !== 'focus') return this.player.weapon ? this.player.style.stance : 'stand';
+    if (this.fighting && this.mode !== 'focus') return this.player.weapon ? this.player.stance : 'stand';
     if (this.seated) return this.mode === 'talk' ? 'sitTalk' : 'sitWork';
     if (this.mode === 'home') return this.homePose;
     return this.player.model.talking ? 'talk' : 'stand';
@@ -814,7 +818,8 @@ export class Game extends MenuFlow {
     this.world.update(dt);
     this.world.stage.rise(p.x, p.z);
     this.world.stage.update(this.world.time, dt, this.view);
-    if (this.mode === 'ending' || this.mode === 'victory') this.player.cheer();
+    if (this.mode === 'ending') this.player.cheer();
+    if (this.mode === 'victory') this.player.celebrate(...this.victory, dt);
   }
 
   private progress(real: number, g: GoalInfo | null) {
