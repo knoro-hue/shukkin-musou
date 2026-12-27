@@ -1,3 +1,4 @@
+import { audio } from '../audio/audio';
 import { CHECK } from '../config/check';
 import { BOSSES, type BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
@@ -318,6 +319,7 @@ export abstract class Hud {
   stick(st: Stick) {
     this.show('stick', st.active);
     if (!st.active) return;
+    this.el.stick.classList.toggle('deep', st.value.dash);
     this.el.stick.style.transform = `translate(${st.ox}px, ${st.oy}px)`;
     (this.el.stick.firstElementChild as HTMLElement).style.transform =
       `translate(${st.x - st.ox}px, ${st.y - st.oy}px)`;
@@ -366,6 +368,7 @@ export abstract class Hud {
   talk(s: Step | null, me = false) {
     const e = this.el.talk;
     this.talkStep = s;
+    this.unsure();
     window.clearInterval(this.typing);
     e.classList.toggle('hide', !s);
     if (!s) return;
@@ -384,7 +387,7 @@ export abstract class Hud {
         const b = document.createElement('button');
         b.className = 'btn';
         b.dataset.c = String(i);
-        if (t.startsWith('殴')) b.dataset.hit = '';
+        if (i === s.hit) b.dataset.hit = '';
         b.textContent = t;
         op.append(b);
       });
@@ -403,11 +406,37 @@ export abstract class Hud {
       }
     }, 40);
   }
+  /** 手を出す前の念押し。1回目は文字を変えて待ち、間を置いた2回目で true */
+  private asked: { e: HTMLElement; was: string; at: number; off: number } | null = null;
+  protected sure(e: HTMLElement): boolean {
+    const q = this.asked,
+      ms = performance.now();
+    if (q?.e === e) {
+      if (ms - q.at < INPUT.sureMs[0]) return false;
+      this.unsure();
+      return true;
+    }
+    this.unsure();
+    const t = e.querySelector('b') ?? e;
+    this.asked = { e, was: t.textContent!, at: ms, off: window.setTimeout(() => this.unsure(), INPUT.sureMs[1]) };
+    t.textContent = t === e ? `もう一度で「${t.textContent}」` : 'もう一度';
+    e.classList.add('sure');
+    audio.sfx('warn');
+    return false;
+  }
+  protected unsure() {
+    const q = this.asked;
+    if (!q) return;
+    this.asked = null;
+    window.clearTimeout(q.off);
+    (q.e.querySelector('b') ?? q.e).textContent = q.was;
+    q.e.classList.remove('sure');
+  }
   protected tapTalk(opt: HTMLElement | null) {
     const s = this.talkStep;
     if (!s || performance.now() - this.talkBorn < (s.k === 'ask' ? 260 : 90)) return;
     if (s.k === 'ask') {
-      if (opt) this.onTalk(Number(opt.dataset.c));
+      if (opt && (opt.dataset.hit === undefined || this.sure(opt))) this.onTalk(Number(opt.dataset.c));
       return;
     }
     if (!this.el.talk.classList.contains('full')) {

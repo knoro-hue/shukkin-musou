@@ -42,7 +42,7 @@ export const DELTA: Record<Outcome, { pay: [number, number]; rating: [number, nu
   fail: { pay: [-60_000, -20_000], rating: [-18, -8], label: '失敗…' },
   refuse: { pay: [-15_000, -5_000], rating: [-8, -4], label: '断った' },
   forgiven: { pay: [0, 0], rating: [0, 0], label: '断った（おとがめなし）' },
-  punch: { pay: [-50_000, -10_000], rating: [-30, -10], label: '上司を殴った' },
+  punch: { pay: [-20_000, -5_000], rating: [-20, -8], label: '上司を殴った' },
   lucky: { pay: [2_000, 6_000], rating: [3, 6], label: '殴ったら見直された' },
   mate: { pay: [-8_000, -8_000], rating: [-5, -5], label: '同僚を殴った' },
   late: { pay: [-10_000, -10_000], rating: [-6, -6], label: '遅刻' },

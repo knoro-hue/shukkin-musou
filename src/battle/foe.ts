@@ -182,6 +182,10 @@ export class Foe {
     this.react(h);
     return 'hit';
   }
+  /** 声の持ち主。名のある相手だけ */
+  get voice(): string | undefined {
+    return this.civil?.who?.replace(/2$/, '');
+  }
   /** 体勢が崩れた。次の手番を休み、その間は痛手が増える */
   crumble() {
     this.guard = 0;
@@ -206,6 +210,12 @@ export class Foe {
   private toss(lift: number) {
     this.vy = lift;
     this.flight = (2 * lift) / FLING.gravity;
+  }
+  /** 宙から床へ、一気に落とす。床にいれば false */
+  plunge(): boolean {
+    if (this.y < 0.2) return false;
+    this.vy = -26;
+    return true;
   }
   /** 吹き飛ぶ動きの時刻。高く飛ぶほどゆっくり回り、床に着くころ倒れ切る */
   private get tumble() {

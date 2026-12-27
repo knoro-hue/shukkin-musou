@@ -137,7 +137,18 @@ interface Drop {
   el: Element;
   land: () => void;
 }
-export type DropShape = 'spear' | 'needle' | 'card' | 'meteor';
+/** 大きな手裏剣。回りながら降る */
+const starShape = () => {
+  const s = new THREE.Shape(
+    Array.from({ length: 8 }, (_, i) => {
+      const a = (i / 8) * Math.PI * 2,
+        r = i % 2 ? 0.19 : 0.62;
+      return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r);
+    }),
+  );
+  return new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false }).rotateX(Math.PI / 2);
+};
+export type DropShape = 'spear' | 'needle' | 'card' | 'meteor' | 'arrow';
 
 export class Blaze {
   readonly group = new THREE.Group();
@@ -224,7 +235,8 @@ export class Blaze {
     this.shapes = {
       spear: new THREE.OctahedronGeometry(0.16, 0).scale(1, 9, 1),
       needle: new THREE.BoxGeometry(0.07, 1.5, 0.07),
-      card: new THREE.BoxGeometry(1.1, 0.04, 0.66),
+      card: starShape(),
+      arrow: new THREE.CylinderGeometry(0.03, 0.03, 1.7, 6),
       meteor: new THREE.IcosahedronGeometry(0.42, 1),
     };
     for (let i = 0; i < 30; i++) {
@@ -519,18 +531,38 @@ export class Blaze {
     if (el.kind === 'bolt')
       for (let i = 0; i < 3; i++) this.bolt(x + rand(-r, r) * 0.6, z + rand(-r, r) * 0.6, 7, el, 1.6, 0.35);
   }
-  /** 必殺技の決め */
-  boom(x: number, z: number, r: number, el: Element) {
-    this.slam(x, z, r, el);
-    this.light(x, z, r * 3 + 2, el.b, 2.4);
-    this.pillar(x, z, r * 0.8, 14, el, 1.1);
-    this.dome(x, 0.3, z, r * 1.7, el, 0.7);
-    this.flare(x, 1.3, z, r * 1.7, el, 0.5);
-    this.sparks(x, 0.8, z, 70, el, 18, 1.4);
-    this.smoke(x, 0.4, z, 16, el, r, 2, 2.4);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * 6.283;
-      if (el.kind === 'bolt') this.bolt(x + Math.cos(a) * r, z + Math.sin(a) * r, 10, el, 2, 0.5);
+  /** 立てた輪。dir の向きへ面を向ける。seal は、中に陣の模様を入れる */
+  ring(x: number, y: number, z: number, dir: number, r: number, el: Element, t = 0.35, seal = false) {
+    if (seal) {
+      const f = this.take('circle', x, y, z, el, t, r, r, r);
+      f.mesh.rotation.set(Math.PI / 2, dir, 0, 'YXZ');
+      return;
+    }
+    const f = this.take('slash', x, y, z, el, t, r, r, r, [0.6, 1.25]);
+    f.mesh.rotation.set(Math.PI / 2, dir, 0, 'YXZ');
+    f.u.uP.value.set(3.14, 0.8);
+  }
+  /** 周りから1点へ吸い込まれる光 */
+  converge(x: number, y: number, z: number, n: number, r: number, el: Element) {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, 6.28),
+        e = rand(-0.9, 0.9),
+        k = Math.sqrt(1 - e * e) * r,
+        v = 3.4;
+      this.puff(
+        x + Math.cos(a) * k,
+        y + e * r,
+        z + Math.sin(a) * k,
+        [-Math.cos(a) * k * v, -e * r * v, -Math.sin(a) * k * v],
+        0.28,
+        rand(0.03, 0.06),
+        i % 3 ? el.a : el.b,
+        3,
+        0,
+        0,
+        0,
+        0,
+      );
     }
   }
   /** 上から降ってくる弾。着いたら land を呼ぶ */
@@ -554,7 +586,7 @@ export class Blaze {
     d.el = el;
     d.land = land;
     d.mesh.geometry = this.shapes[shape];
-    d.mat.color.set(shape === 'card' ? 0xfffbf0 : el.b).multiplyScalar(shape === 'card' ? 1.3 : 2.6);
+    d.mat.color.set(el.b).multiplyScalar(shape === 'card' || shape === 'arrow' ? 1.4 : 2.6);
     d.mesh.scale.setScalar(size);
     d.mesh.visible = true;
     d.mesh.position.copy(d.a);
@@ -599,9 +631,10 @@ export class Blaze {
     g.mesh.visible = true;
   }
 
-  mood(on: boolean, el?: Element) {
+  /** 周りを暗くする。tint は空の色 */
+  mood(on: boolean, tint?: number) {
     this.dimTo = on ? 1 : 0;
-    if (el) this.skyU.uA.value.set(el.a);
+    if (tint !== undefined) this.skyU.uA.value.set(tint);
   }
   /** real は止まらない時間、dt はゲーム内の時間 */
   update(dt: number) {
@@ -635,16 +668,18 @@ export class Blaze {
         const k = 1 - Math.max(0, d.t) / d.max;
         d.mesh.position.lerpVectors(d.a, d.b, k);
         const p = d.mesh.position;
+        // 刃物は煙を引かず、細い光の筋だけを残す
+        const fine = d.mesh.geometry === this.shapes.card || d.mesh.geometry === this.shapes.arrow;
         if (d.mesh.geometry === this.shapes.card) d.mesh.rotateY(dt * 18);
         this.puff(
           p.x,
           p.y,
           p.z,
-          [rand(-0.4, 0.4), rand(0.5, 2), rand(-0.4, 0.4)],
-          rand(0.2, 0.4),
-          0.55 * d.mesh.scale.x,
+          fine ? [0, 0, 0] : [rand(-0.4, 0.4), rand(0.5, 2), rand(-0.4, 0.4)],
+          fine ? 0.12 : rand(0.2, 0.4),
+          (fine ? 0.16 : 0.55) * d.mesh.scale.x,
           d.el.a,
-          1.6,
+          fine ? 1 : 1.6,
           1,
         );
         if (d.t <= 0) {

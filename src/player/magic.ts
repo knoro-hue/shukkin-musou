@@ -110,15 +110,22 @@ export class Magic {
         if (!f.alive || (b.only ? f !== b.foe : d > s.r + f.radius)) continue;
         const pull = s.id === 'wind' && !b.last && d > 0.3,
           hp = f.hp;
+        const sx = pull ? f.x + (f.x - b.x) / d : b.x,
+          sz = pull ? f.z + (f.z - b.z) / d : b.z;
+        // 途中は手応えだけ。最後の1回で、全部を合わせた威力になる
+        if (!b.last) {
+          p.graze(f, { x: sx, z: sz }, pull ? Math.min(6, d * 3) : 0.6, 0.012);
+          continue;
+        }
         p.land(f, f, {
-          dmg: s.value * b.mul,
-          sx: pull ? f.x + (f.x - b.x) / d : b.x,
-          sz: pull ? f.z + (f.z - b.z) / d : b.z,
-          knock: pull ? Math.min(6, d * 3) : b.last ? 6 + s.lv : 0.6,
-          crush: b.last ? 2 + s.lv : 0.4,
-          heavy: b.last,
-          down: b.last && s.lv > 1,
-          stop: b.last ? undefined : 0.012,
+          dmg: s.value * b.mul * s.hits,
+          count: s.hits,
+          sx,
+          sz,
+          knock: 6 + s.lv,
+          crush: 2 + s.lv + 0.4 * (s.hits - 1),
+          heavy: true,
+          down: s.lv > 1,
         });
         if (s.drain) p.heal(Math.max(0, hp - Math.max(0, f.hp)) * s.drain);
       }
@@ -139,7 +146,7 @@ export class Magic {
     if (id === 'fire') {
       B.pillar(x, z, r * 0.7 * k, 3 + lv * 2, el, 0.7);
       B.smoke(x, 0.6, z, 6 + lv * 3, el, r * 0.5, 1.1, 3);
-      if (lv === 3 && !b.only) B.boom(x, z, r, el);
+      if (lv === 3 && !b.only) B.slam(x, z, r * 1.3, el);
     } else if (id === 'ice') {
       B.pillar(ex, ez, 0.5 * k, 3 + lv, el, 0.35);
       B.shards(ex, 0.8, ez, 8 + lv * 5, el, 7);

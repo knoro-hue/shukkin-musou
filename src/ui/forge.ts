@@ -32,6 +32,7 @@ export interface ForgeActions {
   kind(g: GearId, i: number): string;
   /** 穴に石をはめる。0 で外す */ orb(g: GearId, slot: number, uid: number): string;
   buyOrb(id: OrbId): string;
+  /** 強くてニューゲームで、一気に最高まで */ perfect(g: GearId): string;
 }
 type Tab = 'stat' | 'node' | 'kind' | 'orb';
 
@@ -86,6 +87,7 @@ export abstract class ForgeUi extends CommandUi {
     // 次のランクで覚える技
     const learn = STYLES[w.style].techs[TIERS.findIndex((q) => q.rank === s.rank + 1)];
     act('rank', () => a.rank(g), `ランク${s.rank + 1}になった！${learn ? `「${learn.name}」を覚えた` : ''}`);
+    act('max', () => a.perfect(g), '極めた！ 全ての技と派生が使える');
     const next = armOf({ ...s, rank: Math.min(RANK_MAX, s.rank + 1) }, g),
       body = {
         stat: () =>
@@ -122,7 +124,7 @@ export abstract class ForgeUi extends CommandUi {
     const tab = (id: Tab, t: string) =>
       `<button class="btn tab${this.sheetTab === id ? ' on' : ''}" data-a="tab-${id}">${t}</button>`;
     this.open(
-      `<div class="arm-head">${glyph(w.style, 'light')}<div><b>${KINDS[g][s.kind].name}</b><u><s style="width:${(s.rank / RANK_MAX) * 100}%"></s></u></div><em>ランク<strong>${s.rank}</strong>/${RANK_MAX}</em></div>${body}<div class="to-side purse"><b>${yen(l.money)}</b><div>${SHARD_IDS.map((id) => `<span><i class="shard">${MARK[id]}</i>${l.shards[id] ?? 0}</span>`).join('')}</div></div><div class="to-side tabs">${tab('stat', '能力')}${tab('node', '派生')}${tab('kind', '種類')}${tab('orb', '魔晶')}</div><button class="btn main" data-a="${this.sheetTab === 'orb' ? 'shop' : 'rank'}">${this.sheetTab === 'orb' ? '魔晶石の店' : top ? '最高ランク' : `ランクを上げる<small>${this.price(l, rankPrice(s.rank))}</small>`}</button><button class="btn" data-a="where">カケラの集め方</button><button class="btn" data-a="back">もどる</button>`,
+      `<div class="arm-head">${glyph(w.style, 'light')}<div><b>${KINDS[g][s.kind].name}</b><u><s style="width:${(s.rank / RANK_MAX) * 100}%"></s></u></div><em>ランク<strong>${s.rank}</strong>/${RANK_MAX}</em></div>${body}<div class="to-side purse"><b>${yen(l.money)}</b><div>${SHARD_IDS.map((id) => `<span><i class="shard">${MARK[id]}</i>${l.shards[id] ?? 0}</span>`).join('')}</div></div><div class="to-side tabs">${tab('stat', '能力')}${tab('node', '派生')}${tab('kind', '種類')}${tab('orb', '魔晶')}</div><button class="btn main" data-a="${this.sheetTab === 'orb' ? 'shop' : 'rank'}">${this.sheetTab === 'orb' ? '魔晶石の店' : top ? '最高ランク' : `ランクを上げる<small>${this.price(l, rankPrice(s.rank))}</small>`}</button>${l.plus ? '<button class="btn" data-a="max">最高まで鍛える</button>' : '<button class="btn" data-a="where">カケラの集め方</button>'}<button class="btn" data-a="back">もどる</button>`,
       'dark forge',
       {
         ...acts,

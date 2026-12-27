@@ -191,6 +191,12 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
     return turned ? [y, w - x] : [x, y];
   };
   const button = async (sel) => {
+    // 画面の外へ続くメニューでは、人と同じように送ってから押す
+    await page.evaluate(
+      (q) =>
+        document.querySelector(q)?.closest('.sheet') && document.querySelector(q).scrollIntoView({ block: 'nearest' }),
+      sel,
+    );
     const [x, y] = await center(sel);
     await touch.tap(x, y, 9);
   };

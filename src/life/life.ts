@@ -89,6 +89,7 @@ export interface Life {
   repelled: number;
   /** 主人公のレベルと、次のレベルまでにためた経験値 */ lv: number;
   exp: number;
+  /** 強くてニューゲーム（plus.ts） */ plus?: boolean;
 }
 export const newLife = (
   seed = Math.floor(Math.random() * 1e9),

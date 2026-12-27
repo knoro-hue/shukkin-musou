@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { ARTES } from '../../src/config/artes';
 import { ELEMENTS } from '../../src/config/look';
 import { STYLES } from '../../src/config/moves';
+import { FINALES } from '../../src/config/finales';
+import { RITES, riteOf } from '../../src/config/rites';
 import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
 import { MOVES } from '../../src/render/motion';
 import { glyph } from '../../src/ui/glyphs';
@@ -47,10 +50,49 @@ describe('必殺技', () => {
       for (const L of [d.pose, d.cam, d.fly ?? []] as number[][][])
         for (let i = 1; i < L.length; i++) expect(L[i][0], d.name).toBeGreaterThan(L[i - 1][0]);
   });
-  it('半分以上は、空を飛ぶ・光線・結界のどれか', () =>
-    expect(
-      all.filter(([, d]) => d.fly || d.beats.some((b) => b.do === 'beam' || b.do === 'realm')).length,
-    ).toBeGreaterThan(all.length / 2));
+  it('最後の一撃は、武器ごとに違う締め。共通の爆発はない', () => {
+    expect(new Set(Object.values(FINALES).map((f) => f.kind)).size).toBe(Object.keys(STYLES).length);
+    for (const [, d] of all) expect(d.beats.find((b) => 'last' in b && b.last)!.do, d.name).toBe('end');
+    const src = import.meta.glob('/src/**/*.ts', { query: '?raw', import: 'default', eager: true });
+    for (const [k, t] of Object.entries(src)) expect(t as string, k).not.toMatch(/spawnExplosion|\.boom\(|do: 'boom'/);
+  });
+});
+describe('魔導書の術', () => {
+  const psy = STYLES.psy;
+  it('動きは2つだけ：片手で放つ術と、両手を合わせてから両手で放つ大魔法', () => {
+    for (const m of [psy.attack, ...psy.techs]) {
+      if (m.buff) continue;
+      const kinds = new Set<string>(m.hits);
+      expect([...kinds], m.name).toEqual([m.grand ? 'invokeBoth' : 'invoke']);
+    }
+    for (const d of [...SPECIALS.psy, ARTES.psy])
+      expect(new Set(d.pose.map(([, n]) => n)), d.name).toEqual(new Set(['pray', 'swing:invokeBoth']));
+  });
+  it('岩・結晶・隕石など、浮かぶ物を出さない', () => {
+    for (const m of psy.techs) expect([undefined, 'orb'], m.name).toContain(m.shot?.kind);
+    for (const d of [...SPECIALS.psy, ARTES.psy])
+      for (const b of d.beats) expect(['press', 'rain', 'swarm'], d.name).not.toContain(b.do);
+  });
+  it('腕の形は、読む → 詠唱 → 片手、合掌 → 両手の順に移る', () => {
+    expect([riteOf('mind', 0), riteOf('chant', 0), riteOf('swing:invoke', -0.4), riteOf('swing:invoke', 0)]).toEqual([
+      'book',
+      'chant',
+      'chant',
+      'cast',
+    ]);
+    expect([riteOf('pray', 0), riteOf('swing:invokeBoth', -0.4), riteOf('swing:invokeBoth', 0)]).toEqual([
+      'pray',
+      'pray',
+      'both',
+    ]);
+    // 弓は、つがえる → 引く → 放つ
+    expect([riteOf('swing:loose', -0.3), riteOf('swing:loose', -0.1), riteOf('swing:loose', 0)]).toEqual([
+      'nock',
+      'draw',
+      'loose',
+    ]);
+    expect(Object.values(RITES).filter((r) => r.pinch)).toHaveLength(2);
+  });
 });
 describe('武器ごとの見た目', () => {
   it('属性の色がある', () => expect(Object.keys(ELEMENTS).sort()).toEqual(Object.keys(STYLES).sort()));

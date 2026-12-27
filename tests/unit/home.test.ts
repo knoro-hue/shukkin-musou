@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STYLES } from '../../src/config/moves';
 import { CAT, CAT_IDS, CATS, PAWS } from '../../src/config/cats';
 import { RANK_MAX } from '../../src/config/arms';
 import { GACHA } from '../../src/config/gacha';
@@ -116,7 +117,7 @@ describe('福引', () => {
   });
   it('限定の武器は買えず、重なるとランクが上がる', () => {
     const l = newLife(1);
-    expect(armsOf(5).length).toBe(9);
+    expect(armsOf(5).length).toBe(Object.keys(STYLES).length);
     expect(useKind(l, 'hammer', 3)).not.toBe('');
     expect(giveArm(l, 'hammer', 3, 5).fresh).toBe(true);
     expect(l.owned).toContain('hammer');

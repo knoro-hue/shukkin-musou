@@ -1,5 +1,6 @@
 import { REMATCH, DROPS } from '../config/arms';
 import { FOE_GROW, LEVEL, RARES, RARE_IDS, REWARD, type RareId, type SpoilId } from '../config/battle';
+import { PLUS } from '../config/plus';
 import { clamp } from '../core/math';
 import type { Life } from './life';
 
@@ -17,7 +18,12 @@ export function gainExp(l: Life, n: number): number {
 }
 /** 敵のレベル。主人公に合わせて上がり、強敵は倒すたびにさらに1つ上がる */
 export const foeLevel = (l: Life, id: SpoilId, who?: string) =>
-  Math.max(1, l.lv + REWARD[id].lv + (who && who in DROPS ? Math.min(REMATCH.max, l.felled[who] ?? 0) : 0));
+  Math.max(
+    1,
+    (l.plus ? Math.ceil(l.lv * PLUS.foe) : l.lv) +
+      REWARD[id].lv +
+      (who && who in DROPS ? Math.min(REMATCH.max, l.felled[who] ?? 0) : 0),
+  );
 /** レベルによる強さの倍率 */
 export const foeScale = (lv: number) => ({
   hp: 1 + (lv - 1) * FOE_GROW.hp,

@@ -370,6 +370,7 @@ export abstract class BattleFlow extends HomeFlow {
       m = this.world.foes[0],
       n = b.team.length - 1;
     b.step = 'show';
+    for (const o of this.world.foes) if (o.voice) void audio.voice.load(o.voice);
     this.modeT = 0;
     audio.play(b.arena === 'void' ? 'joker' : 'fight');
     audio.sfx(rare ? 'perfect' : 'warn');
@@ -405,6 +406,10 @@ export abstract class BattleFlow extends HomeFlow {
     this.player.fight();
     this.warned = false;
     this.quiet = 0;
+    // 名のある相手は相手が、そうでなければ主人公が一声かけて始まる
+    const who = this.world.foes[0]?.voice;
+    if (audio.voice.has(who ?? '')) audio.say(who, 'start');
+    else audio.say(this.player.hero, 'start');
     const f = this.world.startFight();
     f.canFlee = b.flee;
     f.onFlee = () => this.flee();
@@ -442,6 +447,7 @@ export abstract class BattleFlow extends HomeFlow {
     const b = this.battle,
       w = this.world;
     if (!b) return;
+    audio.say(f.voice, 'down');
     if (f instanceof Mob) {
       if (f.fled) return;
       const at = b.team.find((q) => q.who === f.civil?.who && q.id === f.id && f.civil?.who),
@@ -459,7 +465,7 @@ export abstract class BattleFlow extends HomeFlow {
     if (!(f instanceof Boss)) return;
     b.fallen.push({ id: 'boss', who: f.who, lv: f.lv });
     w.stats.bossTimes[f.who] = f.fightTime;
-    store.recordBoss(f.who, f.fightTime);
+    if (!this.life.plus) store.recordBoss(f.who, f.fightTime);
     w.fx.slow(0.2, 0.7);
     w.fx.addShake(0.7);
     w.fx.impact = 0.15;
@@ -499,6 +505,7 @@ export abstract class BattleFlow extends HomeFlow {
       p = this.player;
     this.swept = false;
     this.setMode('victory');
+    audio.say(p.hero, 'win');
     this.hush();
     this.ui.hud(false);
     this.world.endFight();

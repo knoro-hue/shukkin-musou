@@ -2,13 +2,15 @@ import * as THREE from 'three';
 import { audio, vibrate } from '../audio/audio';
 import { PLAIN_LIGHT, type Element } from '../config/look';
 import { lastHit, type Beat, type SpecialDef } from '../config/specials';
+import { FINALES, type Finale } from '../config/finales';
 import { FINISH } from '../config/turns';
 import { clamp, dirTo, lerp, rand } from '../core/math';
 import type { World } from '../combat/world';
 import type { Foe } from '../battle/foe';
 import { outlineMaterial, metalMaterial } from '../render/materials';
+import { finale, type Spot } from '../render/finale';
 import { caster } from '../render/shade';
-import { boulderBag, crystalBag, weaponGeometry } from '../render/arsenal';
+import { crystalBag } from '../render/arsenal';
 import type { Player } from './player';
 
 const ease = (k: number) => k * k * (3 - 2 * k),
@@ -16,7 +18,9 @@ const ease = (k: number) => k * k * (3 - 2 * k),
 /** 必殺技の進行。台本（config/specials.ts）を時刻どおりに読む */
 export class Special {
   readonly el: Element;
+  /** 武器ごとの締め */ private fin: Finale;
   y = 0;
+  private t = 0;
   private i = 0;
   private beats: Beat[];
   private jobs: { t: number; run: () => void }[] = [];
@@ -28,7 +32,6 @@ export class Special {
     z: number;
     h: number;
     size: number;
-    flat: boolean;
   } | null = null;
   private sx: number;
   private sz: number;
@@ -38,6 +41,8 @@ export class Special {
   private orb: { t0: number; t1: number; r: number } | null = null;
   private ended = false;
   private share: number;
+  /** 途中の当たりの威力。決めの一撃で、まとめて数字にする */ private owed = 0;
+  private count = 0;
   constructor(
     private p: Player,
     private w: World,
@@ -45,6 +50,9 @@ export class Special {
     private target: Foe,
   ) {
     this.el = p.element;
+    this.fin = FINALES[p.styleId];
+    // 術は、本をしまって両手を空ける
+    if (p.styleId === 'psy') p.weapon?.held.stow();
     this.beats = [...this.d.beats].sort((a, b) => a.t - b.t);
     this.sx = p.x;
     this.sz = p.z;
@@ -53,7 +61,7 @@ export class Special {
     this.share = FINISH * (w.living.length > 1 ? 0.62 : 1);
     // 奥義は猫と一緒に出す。猫が育つほど強い
     if (d.cat) this.share *= 1 + w.cat.s.lv * 0.02;
-    w.fx.blaze.mood(true, this.el);
+    w.fx.blaze.mood(true, this.fin.dark);
     // カットインの後のため、大技の出だし、決めの直前をゆっくり見せる
     const big = this.beats.find((b) => ['beam', 'realm', 'rain', 'dash', 'twister', 'press'].includes(b.do));
     this.at(0.07, () => w.fx.slow(0.5, 0.45));
@@ -61,6 +69,7 @@ export class Special {
     this.at(lastHit(this.d) - 0.13, () => {
       w.fx.slow(0.2, 0.55);
       audio.sfx('inhale');
+      audio.say(p.hero, 'end');
     });
   }
   /** まだ決めの一撃が出ていない。この間、相手はゆっくり動く */
@@ -68,27 +77,37 @@ export class Special {
     return !this.ended;
   }
 
+  /** 打ち出す場所。手の先 */
+  private palm(): Spot {
+    const p = this.p;
+    return { x: p.x + Math.sin(p.dir) * 0.72, y: this.y + 1.3, z: p.z + Math.cos(p.dir) * 0.72 };
+  }
   private at(t: number, run: () => void) {
     this.jobs.push({ t, run });
   }
-  /** 周りの全員に当てる */
+  /** 周りの全員に当てる。途中は手応えだけで、体力は決めの一撃で一度に減る */
   private hurt(dmg: number, last: boolean, small = false) {
     let any = false;
+    this.count++;
+    this.owed += dmg;
     const p = this.p,
-      T = this.target;
+      T = this.target,
+      F = this.fin,
+      // 真横へ飛ばすときは、押す側を横へずらす
+      a = dirTo(p.x, p.z, T.x, T.z) - (F.side ? 1.35 : 0);
     for (const f of this.w.living) {
       if (Math.min(Math.hypot(f.x - T.x, f.z - T.z), Math.hypot(f.x - p.x, f.z - p.z)) - f.radius > REACH) continue;
       const before = f.hp,
-        raw = dmg * this.share * p.might * p.bite(f),
-        total = last ? raw : Math.max(0, Math.min(raw, f.hp - 1)); // 倒すのは必ず決めの一撃
+        total = last ? this.owed * this.share * p.might * p.bite(f) : 0;
       if (
         f.takeHit(
           p.infuse({
             dmg: total,
-            sx: last ? this.sx : p.x,
-            sz: last ? this.sz : p.z,
-            knock: last ? 13 : 0.4,
-            crush: last ? 7 : 0.3,
+            sx: last && F.side ? f.x - Math.sin(a) : last ? this.sx : p.x,
+            sz: last && F.side ? f.z - Math.cos(a) : last ? this.sz : p.z,
+            knock: last ? F.knock : 0.4,
+            lift: last ? F.lift : undefined,
+            crush: last ? 7 + Math.min(6, this.count * 0.3) : 0,
             down: last,
             heavy: last,
           }),
@@ -96,25 +115,42 @@ export class Special {
       )
         continue;
       any = true;
-      if (last) p.afterglow(f, total);
       f.model.flash(0xffffff, last ? 0.3 : 0.1);
+      // 締めの光は武器ごとの finale が受け持つ。ここでは小さな火花だけ
+      this.w.fx.blaze.hit(f.x, 1.2 + f.y, f.z, false, this.el);
+      if (!last) continue;
+      p.afterglow(f, total, this.count);
+      if (F.numb) f.chill();
+      if (F.slam) this.slam(f);
       this.w.addCombo();
       this.w.events.popup(
         String(Math.max(1, Math.round(before - Math.max(0, f.hp)) || Math.round(total))),
-        f.x + rand(-0.5, 0.5) * (small ? 2.4 : 1),
-        (f.isBoss ? 2.8 : 2) + rand(0, small ? 1.5 : 0.5),
+        f.x,
+        f.isBoss ? 2.8 : 2.2,
         f.z,
-        last ? 'dmg big' : 'dmg',
+        'dmg big sum',
       );
-      this.w.fx.blaze.hit(f.x, 1.2, f.z, last, this.el);
     }
     if (any) {
-      this.w.fx.hitStop(last ? 0.13 : small ? 0 : 0.025);
+      this.w.fx.hitStop(last ? F.stop : small ? 0 : 0.025);
       audio.sfx(last ? 'heavy' : 'hit');
     }
     this.w.fx.addShake(last ? 0.7 : 0.16);
   }
 
+  /** 打ち上げた相手を、宙から床へ叩きつける */
+  private slam(f: Foe) {
+    this.at(this.t + 0.3, () => {
+      if (!f.plunge()) return;
+      this.w.fx.blaze.streak(f.x, 1.4, f.z, 3, 1.57, this.el, 0.2);
+      this.at(this.t + 0.08, () => {
+        this.w.fx.blaze.crack(f.x, f.z, 1.6, this.el, 1.3);
+        this.w.fx.blaze.smoke(f.x, 0.2, f.z, 8, this.el, 1, 1.2, 1);
+        this.w.fx.addShake(0.4);
+        audio.cue('land');
+      });
+    });
+  }
   private run(b: Beat) {
     const p = this.p,
       w = this.w,
@@ -195,6 +231,15 @@ export class Special {
             }
             B.drop(b.shape, from, [x, 0.2, z], b.own ? 0.22 : 0.3, b.size, el, () => {
               if (this.gone) return;
+              if (b.shape === 'card' || b.shape === 'arrow') {
+                // 刃物は破裂させず、刺さった所に筋と火花だけを残す
+                B.streak(x, 0.7, z, 1.7 * b.size, 1.57 + rand(-0.35, 0.35), el, 0.2);
+                B.sparks(x, 0.3, z, 9, el, 9, 1.1);
+                B.flare(x, 0.4, z, 0.55, el, 0.12);
+                audio.cue(b.shape === 'arrow' ? 'bow.hit' : 'cards.hit', 0.8);
+                this.hurt(b.dmg / b.n, false, true);
+                return;
+              }
               B.flare(x, 0.5, z, 1.2 * b.size, el, 0.2);
               B.dome(x, 0.1, z, 1.3 * b.size, el, 0.32);
               B.sparks(x, 0.3, z, 7, el, 8, 1.3);
@@ -202,7 +247,6 @@ export class Special {
                 B.crack(x, z, 1.3, el, 1);
                 B.smoke(x, 0.3, z, 3, el, 0.5, 1);
               }
-              if (b.shape === 'card') w.fx.papers(x, 0.5, z, 2);
               audio.sfx(b.size > 1.2 ? 'heavy' : 'hit');
               this.hurt(b.dmg / b.n, false, true);
             });
@@ -258,19 +302,25 @@ export class Special {
         this.press(b, T.x, T.z);
         audio.sfx('throw');
         break;
-      case 'boom':
-        B.boom(T.x, T.z, b.r, el);
+      case 'jab': {
+        const a = dirTo(p.x, p.z, T.x, T.z),
+          y = 1.05 + (this.count % 3) * 0.2;
+        B.ring(T.x, y, T.z, a, 0.55, el, 0.2);
+        B.flare(T.x, y, T.z, 0.7, el, 0.12);
+        audio.sfx('hit');
+        this.hurt(b.dmg, false);
+        break;
+      }
+      case 'end':
+        finale(this.fin.kind, w.fx, this.palm(), { x: T.x, y: mid, z: T.z }, b.r, el, (s, f) => this.at(b.t + s, f));
         this.hurt(b.dmg, !!b.last);
         w.hitProps(T.x, T.z, b.r * 0.6, 60);
-        w.fx.debris(T.x, T.z, 1.2, 14, 0xc8c0b8);
-        w.fx.papers(T.x, 1.2, T.z, 14, 0xffffff, 10);
-        audio.sfx('copier');
         vibrate([40, 30, 120]);
-        w.fx.flash = b.last ? 0.6 : 0.25;
+        w.fx.flash = b.last ? 0.5 : 0.25;
         w.fx.punch(b.last ? 1 : 0.5);
         if (b.last) {
           this.ended = true;
-          w.fx.slow(0.22, 0.7);
+          w.fx.slow(0.22, this.fin.slow);
           if (!this.d.cat) this.at(b.t + 0.2, () => w.cat.finish());
           w.events.popup(this.d.word, T.x, 4, T.z, 'word');
           this.at(b.t + 0.32, () => w.fx.blaze.mood(false));
@@ -295,14 +345,7 @@ export class Special {
     audio.sfx('break');
   }
   private press(b: Extract<Beat, { do: 'press' }>, x: number, z: number) {
-    const geo =
-        b.what === 'rock'
-          ? boulderBag().build()
-          : b.what === 'crystal'
-            ? crystalBag().build()
-            : this.p.weapon
-              ? weaponGeometry(this.p.weapon.id, this.p.arm.kind, this.p.arm.tier)
-              : weaponGeometry('harisen'),
+    const geo = crystalBag().build(),
       g = new THREE.Group();
     g.add(
       new THREE.Mesh(geo, metalMaterial()),
@@ -320,9 +363,8 @@ export class Special {
       t1: b.t + b.fall,
       x,
       z,
-      h: b.what === 'weapon' ? 0 : b.what === 'rock' ? 9 : 15,
+      h: 15,
       size: b.size,
-      flat: b.what === 'weapon',
     };
     this.moveThing(b.t);
   }
@@ -333,21 +375,12 @@ export class Special {
       el = this.el,
       B = this.w.fx.blaze,
       g = q.g;
-    if (q.flat) {
-      const a = dirTo(this.sx, this.sz, q.x, q.z),
-        L = Math.hypot(q.x - this.sx, q.z - this.sz),
-        fall = k < 0.6 ? -0.5 * ease(k / 0.6) : lerp(-0.5, 1.5, ((k - 0.6) / 0.4) ** 2);
-      g.position.set(q.x - Math.sin(a) * Math.max(4, L + 2), 0.6, q.z - Math.cos(a) * Math.max(4, L + 2));
-      g.rotation.set(fall, a, 0, 'YXZ');
-      if (k < 0.3) g.scale.setScalar(q.size * ease(k / 0.3) + 0.01);
-    } else {
-      g.position.set(
-        q.x,
-        k < 0.55 ? lerp(q.h, q.h * 0.62, ease(k / 0.55)) : lerp(q.h * 0.62, 0, ((k - 0.55) / 0.45) ** 2),
-        q.z,
-      );
-      g.rotation.y = this.yaw;
-    }
+    g.position.set(
+      q.x,
+      k < 0.55 ? lerp(q.h, q.h * 0.62, ease(k / 0.55)) : lerp(q.h * 0.62, 0, ((k - 0.55) / 0.45) ** 2),
+      q.z,
+    );
+    g.rotation.y = this.yaw;
     if (k < 1) B.aura(g.position.x + rand(-1.5, 1.5), g.position.y, g.position.z + rand(-1.5, 1.5), el, 1.2, 2);
     if (t > q.t1 + 0.4) this.drop();
   }
@@ -372,9 +405,12 @@ export class Special {
       d = this.d,
       T = this.target,
       B = w.fx.blaze;
+    this.t = t;
     while (this.i < this.beats.length && this.beats[this.i].t <= t) this.run(this.beats[this.i++]);
-    for (const j of this.jobs) if (j.t <= t) j.run();
+    // 動かした先で次の予定が増えることがある
+    const due = this.jobs.filter((j) => j.t <= t);
     this.jobs = this.jobs.filter((j) => j.t > t);
+    for (const j of due) j.run();
     // 姿勢
     let q = d.pose[0];
     for (const k of d.pose) if (k[0] <= t) q = k;
@@ -400,7 +436,7 @@ export class Special {
         this.ghostT = 0.05;
         B.ghost(p.model, 0.35);
       }
-      if (this.y > 0.5 && k < 1 && Z[1] < A[1]) B.smoke(p.x, this.y + 1, p.z, 3, this.el, 0.3, 1.1, 5);
+      if (this.y > 0.5 && k < 1 && Z[1] < A[1]) B.streak(p.x, this.y + 1.6, p.z, 2.2, 1.57, this.el, 0.12);
     }
     if (d.beats.every((b) => b.do !== 'dash') || t < 0.4)
       p.dir = Math.hypot(T.x - p.x, T.z - p.z) > 0.3 ? dirTo(p.x, p.z, T.x, T.z) : p.dir;
@@ -472,6 +508,7 @@ export class Special {
     this.w.fx.blaze.mood(false);
     if (this.d.cat) this.w.cat.leave();
     this.w.cam.shot = null;
+    if (this.w.living.length) this.p.weapon?.held.take();
     this.y = 0;
   }
 }

@@ -20,7 +20,7 @@ export type Beat =
   | {
       t: number;
       do: 'rain';
-      shape: 'spear' | 'needle' | 'card' | 'meteor' | 'bolt';
+      shape: 'spear' | 'needle' | 'card' | 'meteor' | 'bolt' | 'arrow';
       n: number;
       gap: number;
       dmg: number;
@@ -31,9 +31,11 @@ export type Beat =
   | { t: number; do: 'beam'; r: number; sec: number; n: number; dmg: number }
   | { t: number; do: 'twister'; r: number; sec: number; n: number; dmg: number }
   /** 巨大な物を落とす */
-  | { t: number; do: 'press'; what: 'rock' | 'crystal' | 'weapon'; fall: number; size: number }
-  /** 決めの爆発 */
-  | { t: number; do: 'boom'; r: number; dmg: number; last?: boolean }
+  | { t: number; do: 'press'; fall: number; size: number }
+  /** 密着して急所を打つ */
+  | { t: number; do: 'jab'; dmg: number }
+  /** 締め。形は武器ごとに config/finales.ts で決まる */
+  | { t: number; do: 'end'; r: number; dmg: number; last?: boolean }
   /** 周りの世界を塗り替える */
   | { t: number; do: 'realm'; kind: RealmKind; sec: number };
 export interface SpecialDef {
@@ -55,33 +57,53 @@ export interface SpecialDef {
     1?,
   ][];
 }
+/** 密着の連打 */
+const jabs = (at: number[], dmg: number): Beat[] => at.map((t) => ({ t, do: 'jab', dmg }));
+/** 術：両手を合わせて詠唱し、hit の瞬間に両手を前へ突き出して、そのまま支える */
+export const PALMS = (hit: number): SpecialDef['pose'] => [
+  [0, 'pray', 0, 1],
+  [hit - 0.36, 'swing:invokeBoth', -0.306, 0.85],
+  [hit + 0.06, 'swing:invokeBoth', 0.05, 0.05],
+];
 const rush = (from: number, n: number, gap: number, dmg: number): Beat[] =>
   Array.from({ length: n }, (_, i) => ({ t: from + i * gap, do: 'dash', dmg }));
 
 export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
   fists: [
     {
-      name: '闘神波動砲',
+      name: '闘神連牙・崩心',
       line: 'この拳に、全部のせる……ッ！！',
-      time: 2.75,
-      word: 'ズオォォ',
+      time: 2.6,
+      word: 'ドゴォォッ',
       beats: [
-        { t: 0.05, do: 'circle', r: 2.6, sec: 1.4 },
-        { t: 0.05, do: 'aura', sec: 1.1 },
-        { t: 0.1, do: 'orb', sec: 1.0, r: 1.1 },
-        { t: 1.15, do: 'beam', r: 1.35, sec: 1.15, n: 6, dmg: 72 },
-        { t: 2.2, do: 'boom', r: 3, dmg: 34, last: true },
+        { t: 0.05, do: 'circle', r: 2, sec: 0.8 },
+        { t: 0.05, do: 'aura', sec: 0.6 },
+        ...jabs([0.78, 0.95, 1.12, 1.29, 1.46, 1.62], 9),
+        { t: 2.02, do: 'end', r: 3, dmg: 52, last: true },
       ],
       pose: [
         [0, 'chargeRush', 0, 1],
-        [1.1, 'grab', 0.1, 1.6],
+        [0.48, 'windRush', 0.2, 1],
+        [0.66, 'swing:lead', -0.2, 1.7],
+        [0.86, 'swing:straight', -0.16, 1.8],
+        [1.03, 'swing:body', -0.16, 1.8],
+        [1.2, 'swing:chopL', -0.16, 1.8],
+        [1.37, 'swing:straight', -0.16, 1.8],
+        [1.54, 'swing:upper', -0.14, 1.8],
+        [1.72, 'swing:palm', -0.42, 1.4],
+      ],
+      fly: [
+        [0.46, 0],
+        [0.7, 0, 0.62],
       ],
       cam: [
         [0, 2.5, 2.6, 0.9, 1.0, 0],
-        [1.05, 2.2, 1.9, 1.0, 1.05, 0],
-        [1.1, 0.85, 6.4, 1.5, 1.4, 0.5, 1],
-        [2.1, 0.6, 7.6, 2.4, 1.4, 0.5],
-        [2.75, 0.15, 7.5, 3.6, 1.2, 0.5],
+        [0.46, 2.2, 1.9, 1.0, 1.05, 0],
+        [0.5, 1.4, 4.2, 0.9, 1.2, 0.6, 1],
+        [1.6, 1.0, 3.2, 1.1, 1.25, 0.6],
+        [1.72, 0.55, 2.9, 0.6, 1.3, 0.7, 1],
+        [2.0, 0.5, 3.4, 0.6, 1.3, 0.7],
+        [2.6, 0.2, 6.8, 2.6, 1.2, 1],
       ],
     },
     {
@@ -93,7 +115,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
         { t: 0.05, do: 'circle', r: 2.2, sec: 0.9 },
         { t: 0.0, do: 'aura', sec: 1.7 },
         { t: 0.8, do: 'orb', sec: 0.6, r: 1.6 },
-        { t: 1.7, do: 'boom', r: 4, dmg: 106, last: true },
+        { t: 1.7, do: 'end', r: 4, dmg: 106, last: true },
       ],
       pose: [
         [0, 'charge', 0, 1],
@@ -125,7 +147,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
         { t: 0.05, do: 'circle', r: 3, sec: 1.2 },
         { t: 0, do: 'aura', sec: 0.9 },
         { t: 0.85, do: 'rain', shape: 'spear', n: 22, gap: 0.05, dmg: 66, size: 1 },
-        { t: 2.3, do: 'boom', r: 3.6, dmg: 40, last: true },
+        { t: 2.3, do: 'end', r: 3.6, dmg: 40, last: true },
       ],
       pose: [
         [0, 'chargeRush', 0, 1],
@@ -156,7 +178,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
         { t: 0, do: 'aura', sec: 0.8 },
         { t: 0.82, do: 'dash', dmg: 14 },
         { t: 1.42, do: 'cut', dmg: 46, r: 4.5, n: 5 },
-        { t: 1.62, do: 'boom', r: 3.2, dmg: 46, last: true },
+        { t: 1.62, do: 'end', r: 3.2, dmg: 46, last: true },
       ],
       pose: [
         [0, 'chargeRush', 0, 1],
@@ -183,7 +205,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
         { t: 0, do: 'aura', sec: 0.5 },
         ...rush(0.5, 9, 0.105, 6),
         { t: 1.72, do: 'cut', dmg: 22, r: 4.2, n: 6 },
-        { t: 1.86, do: 'boom', r: 3.2, dmg: 34, last: true },
+        { t: 1.86, do: 'end', r: 3.2, dmg: 34, last: true },
       ],
       pose: [
         [0, 'charge', 0, 1],
@@ -212,18 +234,16 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
         { t: 0.05, do: 'circle', r: 3.4, sec: 1.3 },
         { t: 0, do: 'aura', sec: 0.7 },
         { t: 0.55, do: 'realm', kind: 'moon', sec: 2.1 },
-        { t: 1.15, do: 'rain', shape: 'bolt', n: 14, gap: 0.075, dmg: 66, size: 1 },
-        { t: 2.42, do: 'boom', r: 4, dmg: 40, last: true },
+        ...rush(1.1, 9, 0.12, 6),
+        { t: 2.3, do: 'cut', dmg: 12, r: 4.2, n: 8 },
+        { t: 2.42, do: 'end', r: 4, dmg: 40, last: true },
       ],
       pose: [
-        [0, 'shout', 0, 1],
-        [2.1, 'swing:heavy', -0.326, 1],
-      ],
-      fly: [
-        [0.6, 0],
-        [1.1, 2.6, 4],
-        [2.1, 3, 3.6],
-        [2.42, 0, 1.4],
+        [0, 'dual', 0, 1],
+        [1.0, 'swing:slashA', -0.119, 1],
+        [1.45, 'swing:rise', -0.152, 1],
+        [1.85, 'swing:slashB', -0.119, 1],
+        [2.15, 'swing:big', -0.27, 1],
       ],
       cam: [
         [0, 2.6, 2.4, 1.0, 1.25, 0],
@@ -236,52 +256,54 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
   ],
   harisen: [
     {
-      name: '冥府大旋風',
-      line: '闇ごと、薙ぎ払う！',
+      name: '冥府一閃',
+      line: '闇ごと、断つ',
       time: 2.6,
-      word: 'ゴオォォ',
+      word: 'キィィン',
       beats: [
-        { t: 0.05, do: 'circle', r: 2.6, sec: 1 },
-        { t: 0, do: 'aura', sec: 0.7 },
-        { t: 0.6, do: 'twister', r: 3.4, sec: 1.5, n: 7, dmg: 63 },
-        { t: 2.05, do: 'cut', dmg: 10, r: 4, n: 2 },
-        { t: 2.1, do: 'boom', r: 3.4, dmg: 32, last: true },
+        { t: 0.05, do: 'circle', r: 2.2, sec: 1 },
+        { t: 0, do: 'aura', sec: 0.9 },
+        { t: 1.15, do: 'dash', dmg: 10 },
+        { t: 1.85, do: 'end', r: 3.4, dmg: 96, last: true },
       ],
       pose: [
         [0, 'charge', 0, 1],
-        [0.45, 'swing:big', -0.386, 1],
-        [1.0, 'shout', 0, 1],
-        [1.85, 'swing:down', -0.266, 1],
+        [1.0, 'swing:flat', -0.15, 1],
+        [1.24, 'swing:flat', 0.09, 0.08],
       ],
       cam: [
-        [0, 0.7, 3.2, 0.8, 1.2, 0],
-        [0.6, 0.4, 7.6, 1.2, 2.6, 0.7],
-        [1.8, -0.7, 8.2, 1.0, 2.8, 0.7],
-        [2.05, -0.5, 6.4, 1.6, 1.4, 0.5],
-        [2.6, 0, 7.6, 3.4, 1.2, 0.5],
+        [0, 0.9, 3, 0.7, 1.1, 0],
+        [1.05, 0.7, 1.9, 0.8, 1.2, 0],
+        [1.1, 1.5, 6.2, 0.8, 1.2, 0.5, 1],
+        [1.6, 1.6, 5.2, 0.7, 1.2, 0.5],
+        [2.6, 0.9, 7, 2.2, 1.2, 0.6],
       ],
     },
     {
-      name: '断罪の巨剣',
+      name: '断罪の太刀',
       line: '裁きを、受けろォォ！！！',
       time: 2.5,
       word: 'ズバァァァン',
       beats: [
-        { t: 0.05, do: 'circle', r: 3, sec: 1.4 },
-        { t: 0, do: 'aura', sec: 1.2 },
-        { t: 0.5, do: 'press', what: 'weapon', fall: 1.05, size: 5 },
-        { t: 1.55, do: 'boom', r: 4.2, dmg: 106, last: true },
+        { t: 0.05, do: 'circle', r: 2.8, sec: 1.3 },
+        { t: 0, do: 'aura', sec: 1.3 },
+        { t: 1.6, do: 'end', r: 4, dmg: 106, last: true },
       ],
       pose: [
-        [0, 'shout', 0, 1],
-        [1.2, 'swing:flat', -0.345, 1],
+        [0, 'charge', 0, 1],
+        [0.4, 'lift', 0, 1],
+        [1.2, 'swing:cross', -0.4, 1],
+      ],
+      fly: [
+        [1.16, 0],
+        [1.46, 0, 1.2],
       ],
       cam: [
         [0, 2.7, 2.6, 0.9, 1.3, 0],
-        [0.5, 2.5, 2.4, 0.7, 1.5, 0],
-        [0.55, 1.0, 12.5, 1.2, 3.6, 0.3, 1],
-        [1.5, 0.8, 11, 1.4, 2.4, 0.5],
-        [2.5, 0.1, 7.8, 3.6, 1.2, 1],
+        [1.1, 2.4, 2.1, 0.6, 1.5, 0],
+        [1.16, 1.0, 4.6, 0.6, 1.5, 0.5, 1],
+        [1.62, 0.9, 4.0, 0.5, 1.4, 0.6],
+        [2.5, 0.2, 7.4, 3.0, 1.2, 1],
       ],
     },
   ],
@@ -295,8 +317,8 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
         { t: 0.05, do: 'circle', r: 3.4, sec: 1.3 },
         { t: 0, do: 'aura', sec: 0.7 },
         { t: 0.55, do: 'realm', kind: 'earth', sec: 2.2 },
-        { t: 0.95, do: 'press', what: 'crystal', fall: 1.35, size: 1 },
-        { t: 2.3, do: 'boom', r: 5, dmg: 106, last: true },
+        { t: 0.95, do: 'press', fall: 1.35, size: 1 },
+        { t: 2.3, do: 'end', r: 5, dmg: 106, last: true },
       ],
       pose: [
         [0, 'shout', 0, 1],
@@ -318,9 +340,9 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       beats: [
         { t: 0, do: 'aura', sec: 1.6 },
         { t: 0.05, do: 'circle', r: 2.4, sec: 0.8 },
-        { t: 1.55, do: 'boom', r: 3, dmg: 50 },
-        { t: 1.78, do: 'boom', r: 4, dmg: 26 },
-        { t: 2.0, do: 'boom', r: 5.2, dmg: 30, last: true },
+        { t: 1.55, do: 'end', r: 3, dmg: 50 },
+        { t: 1.78, do: 'end', r: 4, dmg: 26 },
+        { t: 2.0, do: 'end', r: 5.2, dmg: 30, last: true },
       ],
       pose: [
         [0, 'charge', 0, 1],
@@ -352,11 +374,11 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
         { t: 0.05, do: 'circle', r: 2.4, sec: 1 },
         { t: 0, do: 'aura', sec: 0.6 },
         { t: 0.75, do: 'rain', shape: 'needle', n: 30, gap: 0.042, dmg: 72, size: 1, own: true },
-        { t: 2.2, do: 'boom', r: 3.4, dmg: 34, last: true },
+        { t: 2.2, do: 'end', r: 3.4, dmg: 34, last: true },
       ],
       pose: [
         [0, 'gun', 0, 1],
-        [0.35, 'swing:push', -0.043, 0.05],
+        [0.35, 'swing:fire', -0.043, 0.05],
         [2.05, 'swing:fire', -0.05, 0.35],
       ],
       fly: [
@@ -383,7 +405,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
         { t: 0, do: 'aura', sec: 1.2 },
         { t: 0.1, do: 'orb', sec: 1.15, r: 1.5 },
         { t: 1.3, do: 'beam', r: 2.1, sec: 1.15, n: 7, dmg: 77 },
-        { t: 2.35, do: 'boom', r: 3.4, dmg: 30, last: true },
+        { t: 2.35, do: 'end', r: 3.4, dmg: 30, last: true },
       ],
       pose: [
         [0, 'gun', 0, 1],
@@ -401,21 +423,21 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
   ],
   cards: [
     {
-      name: 'アルカナメテオ',
-      line: '星よ、降りそそげ！！',
+      name: '千輪乱舞',
+      line: '千の刃、避けてみせろ！！',
       time: 2.9,
       word: 'ドドドドォン',
       beats: [
         { t: 0.05, do: 'circle', r: 2.8, sec: 1.1 },
         { t: 0, do: 'aura', sec: 0.9 },
         { t: 0.9, do: 'rain', shape: 'card', n: 16, gap: 0.075, dmg: 64, size: 1.5, own: true },
-        { t: 2.35, do: 'boom', r: 4, dmg: 42, last: true },
+        { t: 2.35, do: 'end', r: 4, dmg: 42, last: true },
       ],
       pose: [
         [0, 'chargeCard', 0, 1],
         [0.35, 'shout', 0, 1],
         [0.85, 'cards', 0, 0.9],
-        [2.1, 'swing:cast', -0.16, 0.72],
+        [2.1, 'swing:toss', -0.25, 1],
       ],
       fly: [
         [0.3, 0],
@@ -432,20 +454,22 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
     },
     {
-      name: '結界・天宮図',
-      line: '運命を、占います',
+      name: '秘印・追星輪',
+      line: '結んだ印から、逃げられない',
       time: 3.1,
       word: 'キラキラキラ',
       beats: [
         { t: 0.05, do: 'circle', r: 3.4, sec: 1.3 },
         { t: 0, do: 'aura', sec: 0.7 },
         { t: 0.55, do: 'realm', kind: 'star', sec: 2.1 },
-        { t: 1.0, do: 'rain', shape: 'card', n: 24, gap: 0.05, dmg: 72, size: 1 },
-        { t: 2.45, do: 'boom', r: 4, dmg: 34, last: true },
+        { t: 1.0, do: 'rain', shape: 'card', n: 24, gap: 0.05, dmg: 72, size: 1, own: true },
+        { t: 2.45, do: 'end', r: 4, dmg: 34, last: true },
       ],
       pose: [
-        [0, 'card', 0, 0.6],
-        [0.5, 'shout', 0, 1],
+        [0, 'pray', 0, 1],
+        [0.85, 'swing:toss', -0.2, 1.3],
+        [1.3, 'swing:slashA', -0.2, 1],
+        [1.75, 'swing:slashB', -0.2, 1],
         [2.2, 'swing:toss', -0.243, 1],
       ],
       cam: [
@@ -468,7 +492,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
         { t: 0, do: 'aura', sec: 0.6 },
         ...rush(0.55, 7, 0.12, 8),
         { t: 1.55, do: 'cut', dmg: 14, r: 3.6, n: 5 },
-        { t: 1.86, do: 'boom', r: 3.6, dmg: 36, last: true },
+        { t: 1.86, do: 'end', r: 3.6, dmg: 36, last: true },
       ],
       pose: [
         [0, 'charge', 0, 1],
@@ -499,7 +523,7 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
         { t: 0.05, do: 'circle', r: 2.4, sec: 0.9 },
         { t: 0, do: 'aura', sec: 1.6 },
         { t: 0.75, do: 'twister', r: 2.4, sec: 0.7, n: 4, dmg: 28 },
-        { t: 1.75, do: 'boom', r: 4.2, dmg: 78, last: true },
+        { t: 1.75, do: 'end', r: 4.2, dmg: 78, last: true },
       ],
       pose: [
         [0, 'charge', 0, 1],
@@ -521,35 +545,80 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       ],
     },
   ],
+  bow: [
+    {
+      name: '天穿・流星の矢',
+      line: '届かない場所なんて、ない',
+      time: 2.7,
+      word: 'シュパァァン',
+      beats: [
+        { t: 0.05, do: 'circle', r: 2.4, sec: 1.3 },
+        { t: 0, do: 'aura', sec: 1.4 },
+        { t: 0.7, do: 'orb', sec: 0.85, r: 0.7 },
+        { t: 1.75, do: 'end', r: 4, dmg: 106, last: true },
+      ],
+      pose: [
+        [0, 'nock', 0, 1],
+        [0.45, 'draw', 0, 1],
+        [1.7, 'loose', 0, 1],
+      ],
+      cam: [
+        [0, 2.4, 2.8, 1, 1.25, 0],
+        [0.6, 2.2, 1.9, 1.2, 1.35, 0],
+        [1.5, 2.5, 1.5, 1.3, 1.4, 0],
+        [1.62, 0.35, 7.6, 1.6, 1.4, 0.4, 1],
+        [2.7, 0.7, 8.4, 2.6, 1.3, 0.7],
+      ],
+    },
+    {
+      name: '千箭の驟雨',
+      line: '空を、矢で埋める！',
+      time: 2.8,
+      word: 'ザアァァッ',
+      beats: [
+        { t: 0.05, do: 'circle', r: 2.6, sec: 1 },
+        { t: 0, do: 'aura', sec: 0.9 },
+        { t: 1.0, do: 'rain', shape: 'arrow', n: 20, gap: 0.05, dmg: 66, size: 1 },
+        { t: 2.3, do: 'end', r: 3.6, dmg: 40, last: true },
+      ],
+      pose: [
+        [0, 'nock', 0, 1],
+        [0.3, 'draw', 0, 1],
+        [0.86, 'loose', 0, 1],
+        [1.25, 'nock', 0, 1],
+        [1.6, 'draw', 0, 1],
+        [2.25, 'loose', 0, 1],
+      ],
+      cam: [
+        [0, 0.9, 3.4, 0.7, 1.3, 0],
+        [0.86, 0.7, 2.6, 0.5, 1.5, 0],
+        [0.95, 0.2, 9.4, 5.2, 1.8, 0.6, 1],
+        [2.0, -0.3, 8.6, 4.2, 1.6, 0.6],
+        [2.05, 0.8, 5.6, 1.2, 1.4, 0.5, 1],
+        [2.8, 0.3, 7.6, 2.8, 1.2, 1],
+      ],
+    },
+  ],
   psy: [
     {
-      name: 'アストラルストーム',
+      name: 'アストラルゲート',
       line: '見えない手が、見えるか？',
       time: 2.9,
       word: 'ゴゴゴゴォン',
       beats: [
-        { t: 0.05, do: 'circle', r: 3, sec: 1.3 },
-        { t: 0, do: 'aura', sec: 1.8 },
-        { t: 0.6, do: 'twister', r: 3, sec: 1.1, n: 5, dmg: 30 },
-        { t: 0.9, do: 'rain', shape: 'meteor', n: 12, gap: 0.085, dmg: 40, size: 1.5 },
-        { t: 2.3, do: 'boom', r: 4.2, dmg: 38, last: true },
+        { t: 0.05, do: 'circle', r: 2.6, sec: 1.3 },
+        { t: 0, do: 'aura', sec: 1.2 },
+        { t: 0.7, do: 'orb', sec: 0.8, r: 0.9 },
+        { t: 1.55, do: 'beam', r: 0.9, sec: 0.7, n: 6, dmg: 60 },
+        { t: 2.32, do: 'end', r: 4, dmg: 48, last: true },
       ],
-      pose: [
-        [0, 'shout', 0, 1],
-        [1.95, 'swing:spell', -0.326, 1],
-      ],
-      fly: [
-        [0.4, 0],
-        [0.9, 2.6, 4.6],
-        [2, 3, 4.4],
-        [2.3, 0, 4],
-      ],
+      pose: PALMS(1.55),
       cam: [
         [0, 2.6, 2.4, 1, 1.25, 0],
-        [0.55, 2.4, 2, 1.1, 1.3, 0],
-        [0.6, 0.4, 11, 2, 2.8, 0.6, 1],
-        [2.1, -0.3, 10, 1.6, 2.4, 0.7],
-        [2.9, 0, 7.8, 3.6, 1.2, 1],
+        [1.2, 2.4, 1.7, 1.1, 1.3, 0],
+        [1.25, 0.9, 5.6, 1.2, 1.4, 0.4, 1],
+        [2.2, 0.5, 6.8, 1.5, 1.4, 0.6],
+        [2.9, 0, 7.8, 3.4, 1.2, 1],
       ],
     },
     {
@@ -558,22 +627,20 @@ export const SPECIALS: Record<StyleId, [SpecialDef, SpecialDef]> = {
       time: 3.2,
       word: 'バキィィン',
       beats: [
-        { t: 0.05, do: 'circle', r: 3.4, sec: 1.3 },
-        { t: 0, do: 'aura', sec: 0.7 },
+        { t: 0.05, do: 'circle', r: 3, sec: 1.6 },
+        { t: 0, do: 'aura', sec: 1.7 },
         { t: 0.55, do: 'realm', kind: 'void', sec: 2.2 },
-        { t: 0.9, do: 'press', what: 'crystal', fall: 1.4, size: 1 },
-        { t: 2.3, do: 'boom', r: 5, dmg: 106, last: true },
+        { t: 1.3, do: 'orb', sec: 0.9, r: 1.5 },
+        { t: 2.3, do: 'end', r: 5, dmg: 106, last: true },
       ],
-      pose: [
-        [0, 'shout', 0, 1],
-        [1.8, 'swing:push', -0.12, 0.2],
-      ],
+      pose: PALMS(2.3),
       cam: [
         [0, 2.6, 2.4, 1, 1.3, 0],
         [0.55, 2.4, 2, 1.1, 1.3, 0],
-        [0.6, 0.4, 12, 1.6, 5.4, 0.8, 1],
-        [2.2, 0.2, 11, 1.2, 3.4, 1],
-        [3.2, 0, 8.4, 3.8, 1.2, 1],
+        [0.6, 0.4, 8, 1.4, 2.4, 0.4, 1],
+        [1.9, 0.3, 5.6, 1.1, 1.6, 0.3],
+        [1.95, 0.8, 5.4, 1.2, 1.4, 0.5, 1],
+        [3.2, 0.1, 8.4, 3.4, 1.2, 1],
       ],
     },
   ],

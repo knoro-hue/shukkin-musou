@@ -4,6 +4,7 @@ import { draw } from '../life/gacha';
 import { furnish } from '../life/room';
 import { CAT_IDS, CATS, PAWS } from '../config/cats';
 import { feed, hasPerk, myCat, pat, pickCat, pickPaw } from '../life/cats';
+import { perfect } from '../life/plus';
 import { rankUp, unlock, useKind } from '../life/arms';
 import { buyOrb, setOrb } from '../life/orbs';
 import { audio, setVibrate, vibrate } from '../audio/audio';
@@ -111,7 +112,7 @@ export class Game extends MenuFlow {
       },
       act: (k) => {
         if (this.mode !== 'play' || this.paused || this.fighting) return;
-        if (k === 'punch') this.punch();
+        if (k === 'punch') this.ui.swing();
         else this.ui.onGrab();
       },
       look: (px) => {
@@ -167,10 +168,10 @@ export class Game extends MenuFlow {
 
   private createActions(): MenuActions {
     return {
-      start: () => {
+      start: (plus) => {
         const hero = HERO_IDS[0],
           weapon = HEROES[hero].weapon;
-        this.choose({ hero, weapon, element: elementOf(WEAPONS[weapon].style), outfit: 'suit', cat: CAT_IDS[0] });
+        this.choose({ hero, weapon, element: elementOf(WEAPONS[weapon].style), outfit: 'suit', cat: CAT_IDS[0], plus });
       },
       go: (c) => this.newRun(c),
       cat: {
@@ -233,8 +234,13 @@ export class Game extends MenuFlow {
         kind: (g, i) => this.forged(() => useKind(this.life, g, i)),
         orb: (g, slot, u) => this.forged(() => setOrb(this.life, g, slot, u)),
         buyOrb: (id) => this.forged(() => buyOrb(this.life, id)),
+        perfect: (g) => this.forged(() => perfect(this.life, g)),
       },
       continueRun: () => this.load(),
+      other: () => {
+        store.swap();
+        this.load();
+      },
       resume: () => this.resume(),
       retry: () => this.retry(),
       reload: () => this.load(),
@@ -361,6 +367,7 @@ export class Game extends MenuFlow {
   private applySettings() {
     const s = store.data.settings;
     audio.setVolume(s.volume);
+    audio.voice.on = s.voice;
     this.world.fx.shakeOn = s.shake;
     setVibrate(s.vibrate);
     this.ui.mirror(s.leftHand);
@@ -536,7 +543,7 @@ export class Game extends MenuFlow {
     const p = this.player;
     const playing = this.mode === 'play';
     const mv = this.input.move;
-    p.stick = playing ? { ...w.cam.toWorld(mv.x, mv.y), mag: mv.mag } : { x: 0, y: 0, mag: 0 };
+    p.stick = playing ? { ...w.cam.toWorld(mv.x, mv.y), mag: mv.mag, dash: mv.dash } : { x: 0, y: 0, mag: 0 };
     this.talkCd = Math.max(0, this.talkCd - real);
     this.blockT = Math.max(0, this.blockT - real);
     const dt = w.fx.tickTime(real);

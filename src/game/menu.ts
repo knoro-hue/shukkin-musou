@@ -4,7 +4,8 @@ import { STAGES } from '../config/stages';
 import { RETRY_MIN_HP } from '../config/tuning';
 import { dateOf, newLife, reviveLife, yen } from '../life/life';
 import type { Choice } from '../config/heroes';
-import { newStats, store } from '../save/save';
+import { empower } from '../life/plus';
+import { newStats, store, type RunSave } from '../save/save';
 import { opening } from '../story/script';
 import type { MoveDef } from '../config/moves';
 import { clone, STATION_SHOT } from './common';
@@ -32,21 +33,24 @@ export abstract class MenuFlow extends BattleFlow {
     this.player.reset(0, 6.5, this.player.maxHp, 0);
     this.world.cam.focus = STATION_SHOT;
     this.world.cam.snap();
-    const r = store.data.run;
-    this.ui.title(
-      this.actions,
-      r ? `${dateOf(r.life.day).text}・${r.life.day}日目　月給${yen(r.life.pay)}` : null,
-      store.data.settings,
-    );
+    const note = (r: RunSave | null) =>
+      r && {
+        note: `${r.life.plus ? '強くて　' : ''}${dateOf(r.life.day).text}・${r.life.day}日目　月給${yen(r.life.pay)}`,
+        plus: !!r.life.plus,
+      };
+    this.ui.title(this.actions, note(store.data.run), note(store.data.shelf), store.data.settings);
   }
 
   /** 選んでいる主人公を駅前に立たせ、その武器の攻撃と技を見せる */
+  private met = '';
   protected choose(choice: Choice) {
     this.token++;
     this.setMode('title');
     this.life = newLife(1, choice.hero, choice.weapon, choice.outfit, choice.element, choice.cat);
     this.grown();
     const p = this.player;
+    // 人を替えたときだけ、その人の一言
+    if (this.met !== choice.hero) audio.say((this.met = choice.hero), 'intro');
     p.reset(0, 6.5, p.maxHp, 0);
     p.dir = 0.35;
     p.draw();
@@ -89,12 +93,15 @@ export abstract class MenuFlow extends BattleFlow {
       outfit: this.life.outfit,
       element: this.life.element,
       cat: this.life.cat,
+      plus: this.life.plus,
     },
   ) {
     this.demo = null;
     this.world.salon(false);
     this.world.stats = newStats();
     this.life = newLife(undefined, c.hero, c.weapon, c.outfit, c.element, c.cat);
+    if (c.plus) empower(this.life);
+    store.shelve(!!c.plus);
     this.grown();
     this.player.reset(0, 6.5, this.player.maxHp, 0);
     this.clock = LIFE.startMin;

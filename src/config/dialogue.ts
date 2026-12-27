@@ -23,6 +23,10 @@ export const TEXT = {
     ['路面・壁・空', 'Poly Haven の写真素材（CC0）を加工<br>https://polyhaven.com'],
     ['効果音', 'OpenGameArt.org の CC0 の録音素材を重ねて加工（一覧は CREDITS.md）'],
     [
+      '声',
+      'VOICEVOX:中部つるぎ、VOICEVOX:玄野武宏、VOICEVOX:†聖騎士 紅桜†、VOICEVOX:黒沢冴白、VOICEVOX:白上虎太郎、VOICEVOX:麒ヶ島宗麟、VOICEVOX:雀松朱司、VOICEVOX:剣崎雌雄、VOICEVOX:離途<br>https://voicevox.hiroshiba.jp/',
+    ],
+    [
       '音楽',
       'OpenGameArt.org の CC0 楽曲を加工<br>MintoDog、nene、omfgdude（ループ編集 qubodup）<br>https://opengameart.org',
     ],
@@ -35,9 +39,9 @@ export const TEXT = {
     done: 'よし、これでいける！',
   },
   help: [
-    ['左側', '触れて倒すと移動。深く倒したまま走るとダッシュ'],
+    ['左側', '触れて倒すと移動。外側の輪まで大きく倒すとダッシュ'],
     ['右側をなぞる', '見回す。立ち止まったままでもよい'],
-    ['殴る', '近くの人に殴りかかると、戦いの場へ移る。戦いは順番に動くターン制'],
+    ['殴る', '2回押すと近くの人に殴りかかり、戦いの場へ移る。戦いは順番に動くターン制'],
     ['行動順', '左に並ぶ名前の順に動く。速さが高いほど、早く番が回ってくる'],
     ['攻撃', '渾身の1撃。当てると、やる気が大きくたまる。押すタイミングは関係ない'],
     ['技', 'やる気を使う。武器ごとに10種類あり、強い技ほど多く使う。武器のランクが上がると覚える'],

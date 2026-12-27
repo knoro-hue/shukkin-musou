@@ -12,14 +12,14 @@ const line = (d: string, w = 3, o = 1) =>
 const at = (s: string, r = 0, k = 1, x = 0, y = 0) =>
   `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})">${s}</g>`;
 const STAR = 'M0 -7 1.800 -2.200 7 -2.200 2.800 1 4.400 6 0 3 -4.400 6 -2.800 1 -7 -2.200 -1.800 -2.200z',
-  BACK = '<rect x="-8.500" y="-14" width="17" height="28" rx="1.500"/>',
-  CARD = BACK + cut('M0 -10v20M-3.500 -6h7M-3.500 6h7', 1.6);
+  /** 四方手裏剣 */
+  SHURIKEN =
+    '<path d="M0 -20 4.500 -4.500 20 0 4.500 4.500 0 20 -4.500 4.500 -20 0 -4.500 -4.500z"/><circle r="2.800" fill="var(--cut)"/>';
 /** 日本刀。反った刃・小さな鍔・長い柄 */
 const SWORD =
   '<path d="M-2.600 8C-3 -8 -0.500 -20 6 -30 5.500 -16 3 -4 2.600 8z"/><path d="M-6.500 9.500h13v2.600h-13zM-2.200 13.600h4.400l0.600 14h-5.600z"/>' +
   cut('M1 6C1 -6 2.500 -16 5 -24M-2 17.500l4.500 3M-2.400 22l5 3', 1.1);
 const BULLET = '<path d="M-3.500 6v-9l3.500 -7 3.500 7v9z"/>';
-const CRYSTAL = '<circle r="15"/>' + cut('M-8 -5a10 10 0 0 1 7 -5', 2.4);
 
 const WEAPON: Record<StyleId, string> = {
   fists:
@@ -40,15 +40,18 @@ const WEAPON: Record<StyleId, string> = {
     cut('M14 -22c4 7 4 13 0 20', 1.8),
   stapler: '<path d="M-27 -13h37v10h-3l5 18c0 2 -9 3 -10 0l-4 -13h-6v-5h-19z"/>' + cut('M-23 -8h26M-2 -3v4', 1.6),
   cards:
-    at(BACK, -24, 1, -9, 2) +
-    `<g stroke="var(--cut)" stroke-width="1.600">${at(BACK, 24, 1, 9, 2)}</g>` +
-    `<g stroke="var(--cut)" stroke-width="1.600">${at(BACK, 0, 1.08, 0, -3)}</g>` +
-    at(CARD, 0, 1.08, 0, -3),
+    at(SHURIKEN, -10, 1.15, -8, 6) +
+    `<g stroke="var(--cut)" stroke-width="1.600">${at(SHURIKEN, 20, 0.8, 13, -13)}</g>`,
+  bow:
+    line('M-6 -29C16 -18 16 18 -6 29', 4) +
+    line('M-6 -29 -14 0 -6 29', 1.4) +
+    '<path d="M-16 -1.300h34v2.600h-34zM17 -5.500l13 5.500 -13 5.500 3.500 -5.500z"/><path d="M-22 -4.500h6l4 4.500 -4 4.500h-6l4 -4.500z"/>',
+  // 開いた本
   psy:
-    at(CRYSTAL, 0, 0.86, 0, -2) +
-    at(CRYSTAL, 0, 0.38, -20, -10) +
-    at(CRYSTAL, 0, 0.38, 20, 2) +
-    line('M-15 11c-9 3 -13 7 -9 10 8 6 45 1 49 -7 1 -3 -3 -4 -9 -4', 2.6),
+    '<path d="M-1.200 -15C-8 -20 -18 -21 -28 -19v35c10 -2 20 -1 26.800 4zM1.200 -15C8 -20 18 -21 28 -19v35c-10 -2 -20 -1 -26.800 4z"/>' +
+    cut('M-23 -12c6 -1 12 0 17 2M-23 -5c6 -1 12 0 17 2M-23 2c6 -1 12 0 17 2', 1.8) +
+    '<circle cx="15" cy="-2" r="7.500" fill="none" stroke="var(--cut)" stroke-width="1.800"/>' +
+    cut('M15 -8l5 9h-10z', 1.4),
 };
 /** 技のボタンの絵 */
 const SKILL: Record<StyleId, string> = {
@@ -78,10 +81,23 @@ const SKILL: Record<StyleId, string> = {
     Array.from({ length: 5 }, (_, i) =>
       at(at('<rect x="-5.500" y="-8" width="11" height="16" rx="1.200"/>', 62, 1, 0, -20), i * 72),
     ).join(''),
-  // 浮かぶ瓦礫
+  // 降りそそぐ矢
+  bow: [-17, 0, 17]
+    .map((x, i) =>
+      at(
+        '<path d="M-1.400 -20h2.800v30h-2.800zM-5.500 8h11l-5.500 13z"/><path d="M-5 -26l5 5 5 -5v7l-5 5 -5 -5z"/>',
+        0,
+        1,
+        x,
+        i === 1 ? 4 : -4,
+      ),
+    )
+    .join(''),
+  // 手のひらの陣
   psy:
-    '<path d="M-6 -10 4 -13 12 -4 8 8 -5 9 -12 0z"/><path d="M-24 -18l8 -4 5 6 -5 6 -8 -1zM14 -25l8 1 2 8 -7 3 -6 -5zM-23 10l7 -3 6 6 -4 7 -8 -1zM15 11l8 -2 4 7 -6 6 -7 -4z"/>' +
-    cut('M-5 -9l5 8 -5 9M0 -1l11 -3', 1.8),
+    '<circle r="26" fill="none" stroke="currentColor" stroke-width="3"/><circle r="20" fill="none" stroke="currentColor" stroke-width="1.600"/>' +
+    line('M0 -20 17.300 10h-34.600zM0 20 17.300 -10h-34.600z', 2.2) +
+    '<circle r="5"/>',
 };
 /** 魔晶石の絵。種類ごとの印 */
 export const ORB: Record<OrbId, string> = {
@@ -124,7 +140,7 @@ const DODGE =
   line('M7 -8 17 0 24 -5M4 -9 -9 -8 -13 1', 4.6) +
   line('M-1 6 11 12 7 25M-3 7 -11 16 -23 15', 5.4) +
   line('M-28 -14h12M-30 -4h9', 3, 0.7);
-const RANGED = new Set<StyleId>(['stapler', 'cards', 'psy']);
+const RANGED = new Set<StyleId>(['stapler', 'cards', 'bow', 'psy']);
 
 export type PadIcon = 'light' | 'heavy' | 'skill' | 'dodge' | 'guard' | 'special';
 export function glyph(id: StyleId, k: PadIcon): string {
@@ -141,8 +157,8 @@ export function glyph(id: StyleId, k: PadIcon): string {
   else if (RANGED.has(id))
     s =
       k === 'light'
-        ? at(w, id === 'cards' ? 12 : 0, 0.8, 4, 3) + line('M-27 -7h-3M-25 -16l-3 -2', 3.4)
-        : at(w, id === 'cards' ? 12 : -10, 0.86, 6, 4) + line('M-24 -8h-6M-22 -18l-5 -4M-24 2l-5 3M-14 -23l-2 -6', 3.8);
+        ? at(w, 0, 0.8, 4, 3) + line('M-27 -7h-3M-25 -16l-3 -2', 3.4)
+        : at(w, -10, 0.86, 6, 4) + line('M-24 -8h-6M-22 -18l-5 -4M-24 2l-5 3M-14 -23l-2 -6', 3.8);
   else if (id === 'fists' || id === 'legs')
     s =
       k === 'light'

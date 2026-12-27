@@ -77,12 +77,15 @@ export const SWINGS = {
   flyKick: s('flyKick', 0.58, 0.54, 0.42, { ...acro, foot: true, leap: true }),
   tornado: s('tornado', 0.85, 0.76, 0.5, { ...acro, foot: true, leap: true }),
   crescent: s('crescent', 0.68, 0.56, 0.36, { ...acro, foot: true, tilt: 0.8 }),
-  // 銃・札・念
+  // 銃・手裏剣・両手の光
   fire: s('gunShot', 0.05, 0.05, 0.3, { rate: 0.7, shot: true }),
   toss: s('throw', 0.4, 0.34, 0.24, { shot: true, tilt: 0.3 }),
-  cast: s('shoot', 0.16, 0.16, 0.26, { rate: 0.55, shot: true }),
   push: s('push', 0.12, 0.12, 0.34, { rate: 0.4, shot: true }),
-  spell: s('zombieHit', 0.6, 0.45, 0.4, { shot: true }),
+  // 弓。左肩を前に出す動きで、引く間と放つ瞬間の腕は config/rites.ts の形で決める
+  loose: s('lead', 0.32, 0.28, 0.18, { left: true, shot: true, rate: 0.52 }),
+  // 術。足腰だけに深く踏み込む動きを使い、腕は config/rites.ts の形で決める（片手、両手）
+  invoke: s('palm', 0.52, 0.44, 0.36, { rate: 1, shot: true, deep: true }),
+  invokeBoth: s('palm', 0.52, 0.44, 0.36, { rate: 0.85, shot: true, deep: true }),
 } satisfies Record<string, Swing>;
 export type SwingId = keyof typeof SWINGS;
 

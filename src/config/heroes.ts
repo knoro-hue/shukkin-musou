@@ -186,6 +186,7 @@ export const STARTERS: GearId[] = [
   'hammer',
   'stapler',
   'cards',
+  'bow',
   'psy',
 ];
 /** 選ぶ画面で決めること */
@@ -195,5 +196,6 @@ export interface Choice {
   element: ElementId;
   outfit: OutfitId;
   cat: CatId;
+  /** 強くてニューゲーム */ plus?: boolean;
 }
 export const lookName = (hero: HeroId, outfit: OutfitId) => `${hero}-${outfit}`;

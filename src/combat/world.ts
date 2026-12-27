@@ -133,8 +133,10 @@ export class World {
     }
   }
   impact(x: number, y: number, z: number, heavy: boolean, stop: number, shake: number) {
-    this.fx.blaze.hit(x, y, z, heavy, this.player.element);
-    this.stage.lit?.glow(x, z, heavy ? 4.2 : 2.2, this.player.hue.a, heavy ? 1.9 : 0.7);
+    const p = this.player,
+      el = p.hue;
+    this.fx.blaze.hit(x, y, z, heavy, el);
+    this.stage.lit?.glow(x, z, heavy ? 4.2 : 2.2, el.a, heavy ? 1.9 : 0.7);
     if (heavy) {
       this.fx.punch(0.35);
       this.fx.shock(x, y, z);
@@ -143,17 +145,17 @@ export class World {
     this.fx.addShake(shake);
     if (this.fx.shakeOn) this.cam.hit(heavy);
     if (heavy) {
-      this.fx.ring(x, z, 2.6, this.player.element.b);
+      this.fx.ring(x, z, 2.6, el.b);
       vibrate(35);
     } else vibrate(12);
     audio.sfx(heavy ? 'heavy' : 'hit');
-    // 強い一撃には、属性の音を重ねる
-    if (heavy) audio.cue(`el.${ELEMENT_SOUND[this.player.element.kind]}`, 0.5, 1, 0.03);
+    // 技の強い一撃には、属性の音を重ねる
+    if (heavy && el === p.element) audio.cue(`el.${ELEMENT_SOUND[p.element.kind]}`, 0.5, 1, 0.03);
   }
 
   /** 吹き飛んだ敵が場の端に当たった */
   crash(x: number, z: number, dmg: number) {
-    const el = this.player.element;
+    const el = this.player.hue;
     this.fx.blaze.dome(x, 1.1, z, 1.9, el, 0.35);
     this.fx.blaze.crack(x, z, 1.8, el, 1.6);
     this.fx.debris(x, z, 1.6, 16, 0x9aa8c8);

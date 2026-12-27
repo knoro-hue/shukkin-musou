@@ -35,7 +35,9 @@ const STEEL = 0xb4bec8,
   /** 鍔・金具 */ IRON = 0x5c646f,
   /** 柄糸・塗り */ WRAP = 0x2b2f39,
   /** 柄糸の間からのぞく鮫皮 */ SKIN = 0xc9c2b0,
-  /** はばき・目貫 */ BRASS = 0x9c8350;
+  /** はばき・目貫 */ BRASS = 0x9c8350,
+  /** 紙と墨 */ PAPER = 0xe4dcc6,
+  INK = 0x3a3340;
 /** 種類ごとの色。どれも落ち着いた色だけを使い、柄糸と金具で見分ける。[基本, 2, 3, 福引の名品] */
 const TINTS: Record<number, number>[] = [
   {},
@@ -267,6 +269,59 @@ const worn: Record<'fists' | 'legs', (g: GeoBag, tier: number, tip: boolean) => 
       g.add(cyl(0.075, 0.074, 0.004), BRASS, { p: [0, -0.103 - i * 0.012, 0.005], line: 0 });
   },
 };
+/** 四方手裏剣の輪郭 */
+const star = (r: number, d: number) =>
+  blade(
+    Array.from({ length: 8 }, (_, i): [number, number] => {
+      const a = (i / 8) * PI * 2,
+        k = i % 2 ? r * 0.3 : r;
+      return [Math.sin(a) * k, Math.cos(a) * k];
+    }),
+    d,
+  );
+/** 弓の反り。k は握り（0）から端（±1）まで。端は射手の側（-z）へ寄り、先だけ反り返る */
+export const limb = (k: number) => {
+  const a = Math.abs(k);
+  return new THREE.Vector3(0, k * 0.6, -0.17 * a ** 1.8 + 0.05 * Math.max(0, a - 0.8) * 5 * (a - 0.8));
+};
+/** 本の片側。s は開いた向き。背が +y の軸、紙の面が -x（読む人の側）、上の端が -y */
+export const BOOK = { w: 0.158, h: 0.225, thick: 0.026 };
+const page = (g: GeoBag, s: 1 | -1, tier: number) => {
+  const { w, h, thick } = BOOK,
+    m = s * w * 0.5;
+  // 革の表紙と、角の金具
+  g.box(0.007, h + 0.016, w + 0.01, WRAP, { p: [0.004, 0, s * (w * 0.5 + 0.004)], line: 0.6 });
+  for (const y of [1, -1])
+    g.box(0.0085, 0.026, 0.026, BRASS, { p: [0.004, (y * (h - 0.012)) / 2, s * (w - 0.008)], line: 0.3 });
+  // 紙の束。背の近くで盛り上がる
+  const bump = (z: number) => thick * (0.42 + 0.58 * Math.sin(Math.min(1, (z / w) * 1.5 + 0.12) * PI) ** 0.8),
+    edge: [number, number][] = [[0, 0]];
+  for (let i = 0; i <= 12; i++) edge.push([(i / 12) * (w - 0.004), bump((i / 12) * w)]);
+  edge.push([w - 0.004, 0]);
+  const sheet = new THREE.ExtrudeGeometry(new THREE.Shape(edge.map(([a, b]) => new THREE.Vector2(a, b))), {
+    depth: h - 0.006,
+    bevelEnabled: false,
+  });
+  // (横, 厚み, 縦) → (z, -x, y)
+  sheet.applyMatrix4(
+    new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, s), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, s, 0)),
+  );
+  g.add(toCreasedNormals(sheet, 0.5), PAPER, { p: [0, (-s * (h - 0.006)) / 2, 0], line: 0.35 });
+  // 文字の行と、片側だけの陣
+  if (s > 0) {
+    const x = -bump(w * 0.5) - 0.0012;
+    for (const r of [0.05, 0.036])
+      g.add(new THREE.TorusGeometry(r, 0.0014, 4, 30), INK, { p: [x, 0, m], r: [0, PI / 2, 0], line: 0 });
+    for (let i = 0; i < 3; i++) g.box(0.0012, 0.0016, 0.086, INK, { p: [x, 0, m], r: [(i * PI) / 3, 0, 0], line: 0 });
+  } else
+    for (let i = 0; i < 9; i++)
+      g.box(0.0012, 0.003, w * (i % 4 === 3 ? 0.42 : 0.62), INK, {
+        p: [-bump(w * 0.5) - 0.0012, -h * 0.36 + i * h * 0.09, m],
+        line: 0,
+      });
+  for (let i = 0; i < tier; i++)
+    g.box(0.0095, 0.003, w * 0.8, BRASS, { p: [0.004, h * 0.5 - 0.03 - i * 0.008, m], line: 0 });
+};
 const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
   /** 槍：黒塗りの柄に、まっすぐな穂 */
   umbrella: (g) => {
@@ -347,30 +402,46 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
       .box(0.007, 0.006, 0.05, IRON, { p: [0, 0.082, 0.004], line: 0.3 })
       .box(0.007, 0.024, 0.008, BRASS, { p: [0, 0.046, 0.008], r: [0.3, 0, 0], line: 0 });
   },
-  /** 札：白い和紙に、墨の線だけ。扇に4枚 */
+  /** 手裏剣：黒鋼の四方の星。刃先だけを研ぎ、指の間に3枚 */
   cards: (g, tier) => {
-    for (let i = 0; i < 4; i++) {
-      const r: [number, number, number] = [0, 0, (i - 1.5) * 0.3],
-        x = 0.02 * (1.5 - i),
-        z = i * 0.006;
-      g.box(0.056, 0.135, 0.0026, 0xe9e4d6, { p: [x, 0.08, z], r, line: 0.5 })
-        .box(0.004, 0.09, 0.0034, WRAP, { p: [x, 0.08, z], r, line: 0 })
-        .add(new THREE.TorusGeometry(0.014, 0.002, 4, 18), 0x7a2a26, { p: [x, 0.08, z + 0.0016], r, line: 0 });
+    for (let i = 0; i < 3; i++) {
+      const o = { p: [0.028 * (1 - i), 0.07 - Math.abs(i - 1) * 0.012, i * 0.008] as [number, number, number] };
+      g.add(star(0.062, 0.006), IRON, { ...o, r: [0, 0, (i - 1) * 0.35], line: 0.5 }).add(star(0.05, 0.008), WRAP, {
+        ...o,
+        r: [0, 0, (i - 1) * 0.35],
+        line: 0,
+      });
     }
-    for (let i = 0; i < tier; i++) g.box(0.062, 0.004, 0.012, BRASS, { p: [0, 0.012 - i * 0.008, 0.009], line: 0 });
+    for (let i = 0; i < tier; i++) g.box(0.05, 0.004, 0.012, BRASS, { p: [0, 0.012 - i * 0.008, 0.009], line: 0 });
   },
-  /** 念晶：黒い玉が、体のまわりに静かに浮かぶ */
-  psy: (g, tier) => {
-    const n = 5 + tier;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * PI * 2,
-        p: [number, number, number] = [Math.sin(a) * 0.62, (i % 2) * 0.1, Math.cos(a) * 0.62];
-      g.add(new THREE.SphereGeometry(i % 2 ? 0.03 : 0.04, 20, 14), WRAP, { p, line: 0.6 }).add(
-        new THREE.TorusGeometry(i % 2 ? 0.0305 : 0.0405, 0.002, 5, 24),
-        STEEL,
-        { p, r: [PI / 2, 0, 0], line: 0 },
-      );
+  /** 弓：黒塗りの長い弓。握りが原点で、弦は -z の側。弦と矢は held.ts が張る */
+  bow: (g, tier) => {
+    const N = 22;
+    for (const s of [1, -1]) {
+      const at = (i: number) => limb((s * i) / N);
+      for (let i = 0; i < N; i++) {
+        const a = at(i),
+          b = at(i + 1),
+          k = 1 - (i / N) * 0.62;
+        g.box(0.03 * k + 0.004, a.distanceTo(b) + 0.004, 0.017 * k + 0.004, WRAP, {
+          p: a.clone().lerp(b, 0.5).toArray(),
+          r: [Math.atan2(b.z - a.z, b.y - a.y), 0, 0],
+          line: 0.6,
+        });
+      }
+      // 弦を掛ける所と、籐を巻いた飾り
+      const e = at(N);
+      g.box(0.016, 0.03, 0.016, IRON, { p: e.toArray(), line: 0.4 });
+      for (const i of [5, 11]) {
+        const q = at(i);
+        g.add(cyl(0.019 - i * 0.0005, 0.019 - i * 0.0005, 0.02), BRASS, { p: q.toArray(), line: 0 });
+      }
     }
+    g.add(cyl(R * 0.95, R * 0.95, H * 1.4).scale(1, 1, 0.9), IRON, { p: [0, 0, 0], line: 0.5 });
+    for (let i = 0; i < tier; i++) g.add(cyl(R, R, 0.004), BRASS, { p: [0, H * 0.8 + i * 0.009, 0], line: 0 });
+  },
+  psy: (g, tier) => {
+    for (const s of [1, -1] as const) page(g, s, tier);
   },
 };
 /** kind は武器の種類、tier は育ち具合（0〜3）。tip は身に着ける武器の先側（手の甲・足の甲） */
@@ -386,6 +457,27 @@ export function weaponGeometry(id: WeaponId, kind = 0, tier = 0, tip = false): T
       });
   if (id === 'fists' || id === 'legs') worn[id](g, tier, tip);
   else shapes[id]?.(g, tier);
+  return g.build();
+}
+
+/** 魔導書の片側だけ。開け閉めのために、左右を別々に動かす */
+export function bookHalf(s: 1 | -1, kind = 0, tier = 0): THREE.BufferGeometry {
+  const g = new Tinted(TINTS[kind] ?? {});
+  page(g, s, tier);
+  return g.build();
+}
+/** 矢。先が +z、筈（弦に掛ける所）が原点 */
+export function arrowGeometry(): THREE.BufferGeometry {
+  const g = new GeoBag(true);
+  g.add(cyl(0.0042, 0.0042, 0.74), WRAP, { p: [0, 0, 0.37], r: [PI / 2, 0, 0], line: 0.4 }).add(
+    new THREE.ConeGeometry(0.011, 0.07, 4),
+    EDGE,
+    { p: [0, 0, 0.77], r: [PI / 2, 0, 0], line: 0.4 },
+  );
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * PI * 2;
+    g.box(0.002, 0.024, 0.11, PAPER, { p: [Math.sin(a) * 0.014, Math.cos(a) * 0.014, 0.09], r: [0, 0, -a], line: 0.3 });
+  }
   return g.build();
 }
 
@@ -428,23 +520,21 @@ export function shotGeometry(kind: Exclude<ShotDef['kind'], 'gust' | 'thing'>): 
       g.add(gem(0.17, 1, 1, 2.6), 0xffffff).add(new THREE.TorusGeometry(0.24, 0.03, 6, 14), 0xe4eaf0);
       tail(0.16, 2.4, -1.3, 0xaab6c2);
       break;
+    // 光の弾。輪や欠片は付けない
     case 'orb':
-      g.add(new THREE.IcosahedronGeometry(0.15, 1), 0xffffff)
-        .add(new THREE.TorusGeometry(0.25, 0.022, 6, 16), 0xd4dae2, { r: [PI / 2, 0, 0] })
-        .add(new THREE.TorusGeometry(0.21, 0.018, 6, 16), 0xe8ecf0, { r: [0.5, 0.4, 0] });
-      tail(0.13, 1.1, -0.62, 0x98a2ae);
+      g.add(new THREE.IcosahedronGeometry(0.13, 2), 0xffffff);
+      tail(0.1, 0.8, -0.46, 0xc4ccd6);
       break;
-    case 'rock':
-      g.add(new THREE.DodecahedronGeometry(0.3, 0), 0x8a8290, { s: [1, 0.85, 1.15] })
-        .add(new THREE.DodecahedronGeometry(0.14, 0), 0xb0a8b8, { p: [0.17, 0.16, 0.1] })
-        .add(new THREE.TorusGeometry(0.42, 0.022, 6, 18), 0xc4ccd6, { r: [PI / 2, 0.3, 0] });
+    case 'arrow':
+      g.add(cyl(0.02, 0.02, 1.3), 0xe8eef4, { r: [PI / 2, 0, 0] }).add(new THREE.ConeGeometry(0.06, 0.2, 4), 0xffffff, {
+        p: [0, 0, 0.74],
+        r: [PI / 2, 0, 0],
+      });
+      tail(0.05, 2.6, -1.9, 0xa8c4dc);
       break;
-    default: {
-      const k = kind === 'card' ? 1.45 : 3.2;
-      g.box(0.15 * k, 0.012, 0.36 * k, 0xe9e4d6)
-        .box(0.011 * k, 0.018, 0.24 * k, WRAP)
-        .add(new THREE.TorusGeometry(0.038 * k, 0.006 * k, 5, 20), 0x7a2a26, { r: [PI / 2, 0, 0] });
-    }
+    // 手裏剣。飛んでいる間は、立てた軸で回る
+    default:
+      g.add(star(0.24, 0.03).rotateX(PI / 2), 0xdfe6ee).add(star(0.17, 0.05).rotateX(PI / 2), 0x59636f);
   }
   return g.build();
 }

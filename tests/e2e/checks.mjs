@@ -552,7 +552,7 @@ const groups = {
       w.cat.offer = () => false;
       p.maxHp = p.hp = 1e9;
       const has = p.has;
-      for (const id of ['fists', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'legs', 'psy']) {
+      for (const id of ['fists', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'bow', 'legs', 'psy']) {
         p.dropWeapon();
         p.own = id;
         p.draw(true);
@@ -567,22 +567,30 @@ const groups = {
             h0 = f.hp;
           let far = 0,
             moves = [];
-          const mv = w.events.move;
+          const mv = w.events.move,
+            pop = w.events.popup,
+            nums = [];
+          w.events.popup = (t, x, y, z, k) => (/^dmg/.test(k ?? '') && nums.push(+t), pop(t, x, y, z, k));
           w.events.move = (m, q) => (moves.push(m), mv(m, q));
           const no = act(c);
           w.events.move = mv;
+          w.events.popup = pop;
           far = Math.hypot(p.x - 0, p.z - 3.4);
-          return { no, dmg: h0 - f.hp, far, moves };
+          // 数字は1人に1回だけ。技の締めの爆発（派生能力）は別に出る
+          const one = nums.filter((v) => !/^\+/.test(v)).length <= w.living.length;
+          return { no, dmg: h0 - f.hp, far, moves, one, nums };
         };
         const S = p.style,
           blow = count({ kind: 'attack' });
         if (blow.no || !(blow.dmg > S.attack.dmg * 0.8)) out.push(`${id} 攻撃 ${JSON.stringify(blow)}`);
+        if (!blow.one) out.push(`${id} 攻撃の数字が${blow.nums.length}回`);
         if (blow.far > 0.3) out.push(`${id} 戻らない ${blow.far}`);
         if (F.techs.length !== 10) out.push(`${id} 技が${F.techs.length}種類`);
         for (const [i, m] of S.techs.entries()) {
           const t = count({ kind: 'tech', m });
           if (t.no || (m.buff ? !F.buffs[m.buff] : t.dmg < m.dmg * m.hits.length * 0.8) || t.far > 0.3)
             out.push(`${id}.${i} ${m.name} ${JSON.stringify(t)}`);
+          if (!t.one) out.push(`${id} ${m.name} 数字が${t.nums.length}回`);
           delete F.buffs[m.buff];
         }
       }
@@ -623,8 +631,16 @@ const groups = {
       F.choose({ kind: 'tech', m: p.style.techs[2] });
       let slip = 0,
         last = null,
+        struck = 0;
+      // 数字は最後にまとめて出るので、途中の打撃は手応え（graze）で数える
+      const reach = [],
+        graze = p.graze.bind(p);
+      p.graze = (...a) => {
+        struck++;
+        graze(...a);
+      };
+      let seen = 0,
         combo = g.world.combo;
-      const reach = [];
       for (let i = 0; i < 400 && (i < 20 || F.phase === 'attack'); i++) {
         g.tick(1 / 60);
         m.group.updateMatrixWorld(true);
@@ -635,7 +651,8 @@ const groups = {
           if (Math.max(now[s].y, last[s].y) < m.sole[0] * m.scale + 0.03)
             slip = Math.max(slip, Math.hypot(now[s].x - last[s].x, now[s].z - last[s].z) * 60);
         last = now;
-        if (g.world.combo !== combo) {
+        if (struck !== seen || g.world.combo !== combo) {
+          seen = struck;
           combo = g.world.combo;
           const f = F.target;
           reach.push(
@@ -862,7 +879,7 @@ const groups = {
       w.cat.offer = () => false;
       AUTO = { react: 'dodge' };
       const bones = () => Object.entries(p.model.bone).filter(([, b]) => b.isObject3D && b.quaternion);
-      for (const id of ['fists', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'legs', 'psy']) {
+      for (const id of ['fists', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'bow', 'legs', 'psy']) {
         p.dropWeapon();
         p.own = id;
         p.draw(true);
@@ -988,7 +1005,7 @@ const groups = {
         run(20, () => F.actor !== null || F.phase === 'command');
         return { no, name, hits, dmg: 1e6 - f.hp, end, left };
       };
-      for (const id of ['fists', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'legs', 'psy']) {
+      for (const id of ['fists', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'bow', 'legs', 'psy']) {
         const L = [];
         for (let k = 0; k < 4; k++) {
           p.dropWeapon();
@@ -996,7 +1013,15 @@ const groups = {
           p.draw(true);
           const e = go();
           L.push(e.name);
-          if (!e.name || !e.end || !e.hits || e.dmg < 60 || w.realm || p.state !== 'fight' || !w.stage.group.visible)
+          if (
+            !e.name ||
+            !e.end ||
+            e.hits !== 1 ||
+            e.dmg < 60 ||
+            w.realm ||
+            p.state !== 'fight' ||
+            !w.stage.group.visible
+          )
             out.push(`${id} ${JSON.stringify(e)}`);
           if (e.left > 99) out.push(`${id} ゲージが減らない`);
         }
@@ -1023,7 +1048,7 @@ const groups = {
       const clean = !w.realm && w.stage.group.visible && !p.special;
       return { out, safe, clean: clean && seen, calls, tri };
     });
-    ok(`${n} 全18種が出て当たり、続けて同じ技が出ない`, !r.out.length, r.out.join(' / '));
+    ok(`${n} 全20種が出て当たり、続けて同じ技が出ない`, !r.out.length, r.out.join(' / '));
     ok(`${n} 技の間は無敵`, r.safe);
     ok(`${n} 途中で場面が変わっても結界とカメラが残らない`, r.clean);
     ok(`${n} 必殺中の負荷 ${r.calls}回 ${r.tri}`, r.calls <= 200 && r.tri <= 200000);
@@ -1205,7 +1230,7 @@ const groups = {
     ok(`${n} 金曜の帰り道にいる`, !!r && r.near < 24 && r.name === 'ジョーカー 西尾', JSON.stringify(r));
     ok(`${n} 5つの技を使う`, r.used.length === 5, r.used.join());
     ok(`${n} 何もしなければ攻撃が当たる`, r.hurt > 100, r.hurt);
-    ok(`${n} 半分で切り札、倒すと賞金`, r.half && r.dead && r.prize === 100000 && r.count === 1, JSON.stringify(r));
+    ok(`${n} 半分で切り札、倒すと賞金`, r.half && r.dead && r.prize === 300000 && r.count === 1, JSON.stringify(r));
     ok(`${n} 負荷 ${r.calls}回`, r.calls <= 200);
     ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
@@ -1327,6 +1352,7 @@ const groups = {
         g.grown();
         p.hp = 50;
         p.gauge = 0;
+        p.vivid = true;
         const [a, b] = pair();
         p.addGauge(10);
         p.land(a, p, { dmg: 20, sx: p.x, sz: p.z, knock: 4, crush: 2 });
@@ -1756,7 +1782,18 @@ Object.assign(groups, {
       const g = __game,
         out = {},
         audio = window.__audio;
-      for (const arm of ['fists', 'legs', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'psy']) {
+      for (const arm of [
+        'fists',
+        'legs',
+        'umbrella',
+        'rulers',
+        'harisen',
+        'hammer',
+        'stapler',
+        'cards',
+        'bow',
+        'psy',
+      ]) {
         const seen = new Set();
         for (const id of ['swing', 'swingHeavy', 'hit', 'heavy']) {
           const from = window.__sfx.length;
@@ -1951,22 +1988,22 @@ groups['街の集団とダッシュ'] = async (n) => {
   await d.page.waitForFunction(() => __game.mode === 'play');
   await get(() => {
     __game.frame = () => {};
-    window.tilt = (m) =>
+    window.tilt = (m, dash = false) =>
       Object.defineProperty(__game.player, 'stick', {
         configurable: true,
-        get: () => ({ x: 0, y: -1, mag: m }),
+        get: () => ({ x: 0, y: -1, mag: m, dash }),
         set() {},
       });
   });
   const v = await get(() => {
     const g = __game,
       p = g.player,
-      sp = (m) => {
+      sp = (m, deep) => {
         tilt(0);
         run(0.4);
         p.x = -6;
         p.z = -5;
-        tilt(m);
+        tilt(m, deep);
         run(1.2);
         const z = p.z;
         run(0.5);
@@ -1975,10 +2012,13 @@ groups['街の集団とダッシュ'] = async (n) => {
       cam = () => Math.hypot(g.world.cam.cam.position.x - p.x, g.world.cam.cam.position.z - p.z),
       walk = sp(0.5),
       near = cam(),
-      dash = sp(1);
-    return { walk, dash, rush: p.rush, lag: cam() - near };
+      full = sp(1),
+      calm = p.rush,
+      dash = sp(1, true);
+    return { walk, full, calm, dash, rush: p.rush, lag: cam() - near };
   });
-  ok(`${n} 深く倒して走り続けるとダッシュになる`, v.rush === 1 && v.dash > 9.5 && v.walk < 4, JSON.stringify(v));
+  ok(`${n} 普通に倒すと移動のまま`, v.calm === 0 && v.full > 5 && v.full < 8.5, JSON.stringify(v));
+  ok(`${n} 大きく倒すとダッシュになる`, v.rush === 1 && v.dash > v.full * 1.4 && v.walk < 4, JSON.stringify(v));
   ok(`${n} ダッシュ中もカメラが離れない`, v.lag < 1.6, v.lag.toFixed(2));
   await get(() => tilt(0));
   for (const id of ['tour', 'pack']) {
@@ -2490,13 +2530,163 @@ groups['選択画面と画質'] = async (n) => {
   ok(`${n} エラーなし`, !d.errors.length && !e.errors.length, [...d.errors, ...e.errors].join());
   await e.browser.close();
 };
+groups['殴るの念押しと強くて'] = async (n) => {
+  const d = await open(runAt(2, [0, 0, 0], { phase: 'desk', hero: 'hayase', gear: 'rulers', owned: ['rulers'] }), {});
+  const r = await d.page.evaluate(async () => {
+    const g = __game,
+      wait = (ms) => new Promise((f) => setTimeout(f, ms)),
+      hit = document.querySelector('#punch'),
+      tap = () => hit.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })),
+      a = g.story.actors.find((q) => q.def.foe === 'chief' && q.shown);
+    g.player.x = a.x;
+    g.player.z = a.z + 1.2;
+    g.player.dir = Math.PI;
+    for (let i = 0; i < 40 && hit.classList.contains('hide'); i++) await wait(100);
+    const p = hit.getBoundingClientRect(),
+      q = document.querySelector('#grab').getBoundingClientRect(),
+      out = { shown: !hit.classList.contains('hide'), gap: q.top - p.bottom, size: p.width };
+    tap();
+    tap();
+    out.once = g.mode;
+    out.label = hit.textContent;
+    await wait(2900);
+    out.back = hit.textContent;
+    tap();
+    await wait(500);
+    tap();
+    out.twice = g.mode;
+    return out;
+  });
+  ok(`${n} 殴るボタンは話すから40px以上離れている`, r.shown && r.gap >= 40 && r.size >= 60, JSON.stringify(r));
+  ok(
+    `${n} 1回目と連打では殴らず、しばらくすると戻る`,
+    r.once === 'play' && r.label === 'もう一度' && r.back === '殴る',
+    JSON.stringify(r),
+  );
+  ok(`${n} 間を置いた2回目で殴る`, r.twice === 'encounter', JSON.stringify(r));
+  await d.page.evaluate(() => __game.toTitle());
+  await d.button('[data-a=plus]');
+  await d.page.waitForSelector('[data-a=go]');
+  const fit = await d.page.evaluate(() =>
+    [...document.querySelectorAll('.sheet .btn')].every((b) => {
+      const q = b.getBoundingClientRect();
+      return q.top >= 0 && q.bottom <= innerHeight;
+    }),
+  );
+  ok(`${n} 主人公選びのボタンが画面に収まる`, fit);
+  await d.button('[data-a=go]');
+  await d.page.waitForFunction(() => ['play', 'talk'].includes(__game.mode), null, { timeout: 40000 });
+  const k = await d.page.evaluate(() => {
+    const g = __game,
+      l = g.life,
+      full = l.money,
+      no = g.actions.forge.rank(l.gear),
+      max = g.actions.forge.perfect(l.gear),
+      out = { plus: l.plus, no, max, same: l.money === full, rank: l.arms[l.gear].rank, owned: l.owned.length };
+    g.toTitle();
+    out.titles = [...document.querySelectorAll('.sheet [data-a]')].map((b) => b.dataset.a);
+    g.actions.other();
+    out.old = [g.life.plus ?? false, g.life.day];
+    return out;
+  });
+  ok(
+    `${n} 強くて：全武器を持ち、鍛えても減らず、最高まで上がる`,
+    k.plus && !k.no && !k.max && k.same && k.rank === 30 && k.owned === 10,
+    JSON.stringify(k),
+  );
+  ok(
+    `${n} ふつうの続きが消えずに残る`,
+    k.titles.includes('other') && k.old[0] === false && k.old[1] === 3,
+    JSON.stringify(k),
+  );
+  ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+  await d.browser.close();
+};
+groups['魔導書の詠唱'] = async (n) => {
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumizuki', gear: 'psy', owned: ['psy', 'bow'] }), {});
+  const r = await d.page.evaluate(() => {
+    const g = __game,
+      p = g.player,
+      out = {};
+    g.frame = () => {};
+    duel(
+      g.story.actors.find((q) => q.def.foe === 'jerk'),
+      false,
+    );
+    const F = g.world.fight,
+      cuts = [],
+      cut = g.world.events.cutin;
+    g.world.events.cutin = (...a) => {
+      cuts.push(a[0]);
+      cut?.(...a);
+    };
+    AUTO = { react: 'dodge' };
+    p.mine = { ...p.mine, rank: 30 };
+    for (const [k, i] of [
+      ['one', F.techs.findIndex((m) => !m.grand && !m.buff)],
+      ['grand', F.techs.findIndex((m) => m.grand)],
+    ]) {
+      p.maxHp = p.hp = 1e5;
+      for (const f of g.world.living) f.maxHp = f.hp = 1e6;
+      until('command');
+      p.gauge = 100;
+      const m = F.techs[i],
+        L = [],
+        far = [];
+      F.choose({ kind: 'tech', m });
+      let two = 9;
+      for (let j = 0; j < 900 && (j < 20 || F.phase !== 'watch'); j++) {
+        g.tick(1 / 60);
+        const s = `${p.model.poseName}${p.weapon.held.stowed ? '（本なし）' : ''}`;
+        if (L.at(-1) !== s) L.push(s);
+        p.model.group.updateMatrixWorld(true);
+        const [a, b] = ['handL', 'handR'].map((q) =>
+          p.model.bone[q].localToWorld(p.model.group.position.clone().set(0, -0.09, 0)),
+        );
+        if (p.model.poseName === 'pray') two = Math.min(two, a.distanceTo(b));
+        if (p.model.poseName.startsWith('swing:')) far.push(Math.hypot(b.x - p.x, b.z - p.z));
+      }
+      out[k] = { name: m.name, L, two, far: Math.max(...far), cut: cuts.splice(0).includes(m.name) };
+      until('command');
+      out[k].back = !p.weapon.held.stowed;
+    }
+    return out;
+  });
+  const { one, grand } = r;
+  ok(
+    `${n} 術は、本を片手に詠唱→カットイン→片手を前へ`,
+    one.L.join().includes('chant,swing:invoke') && !one.L.join().includes('本なし') && one.cut && one.far > 0.45,
+    JSON.stringify(one),
+  );
+  ok(
+    `${n} 大魔法は、本をしまい、手を合わせ、両手で放ち、本を戻す`,
+    grand.L.join().includes('pray（本なし）,swing:invokeBoth（本なし）') &&
+      grand.cut &&
+      grand.two < 0.12 &&
+      grand.far > 0.45 &&
+      grand.back,
+    JSON.stringify(grand),
+  );
+  ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+  await d.browser.close();
+};
 groups['武器の持ち替えと勝利'] = async (n) => {
-  const PAIR = { umbrella: 'torso', harisen: 'torso', hammer: 'torso', rulers: 'hips', stapler: 'legR1', psy: null };
+  const PAIR = {
+    umbrella: 'torso',
+    harisen: 'torso',
+    hammer: 'torso',
+    rulers: 'hips',
+    stapler: 'legR1',
+    bow: 'torso',
+    psy: 'hips',
+  };
   const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'umbrella', owned: Object.keys(PAIR) }), {});
   const all = await d.page.evaluate((PAIR) => {
     const g = __game,
       p = g.player,
       out = {};
+    // 弓と本は左手に持つ
+    const HAND = (id) => (id === 'bow' || id === 'psy' ? 'handL' : 'handR');
     g.frame = () => {};
     Math.random = () => 0.99;
     for (const [id, bone] of Object.entries(PAIR)) {
@@ -2514,7 +2704,7 @@ groups['武器の持ち替えと勝利'] = async (n) => {
       const h = p.weapon.held,
         root = () => h.parts[0].parent?.parent,
         m = p.model,
-        r = { id: h.id, hand: id === 'psy' || root() === m.bone.handR, idle: m.poseName, hold: m.hold2, steps: [] };
+        r = { id: h.id, hand: root() === m.bone[HAND(id)], idle: m.poseName, hold: m.hold2, steps: [] };
       // 1撃の間に、関節が1コマで大きく飛ばない
       F.choose({ kind: 'attack' });
       let was = {},
@@ -2546,11 +2736,10 @@ groups['武器の持ち替えと勝利'] = async (n) => {
         if (s === 'RESULT_UI') ends = 1;
       }
       r.at = !bone || root() === m.bone[bone];
-      r.gone = id !== 'psy' || h.parts[0].scale.x < 0.01;
       // 次の戦いの前に、必ず手へ戻る
       p.fight();
       const n = p.weapon.held;
-      r.back = !n.stowed && (id === 'psy' || n.parts[0].parent.parent === m.bone.handR) && !m.smile && !p.blade;
+      r.back = !n.stowed && n.parts[0].parent.parent === m.bone[HAND(id)] && !m.smile && !p.blade;
       out[id] = r;
       g.ui.closeSheet();
       g.dropBattle();
@@ -2567,7 +2756,7 @@ groups['武器の持ち替えと勝利'] = async (n) => {
     ok(`${at} 5つの段階を通る`, r.phases >= 5, r.phases);
     ok(`${at} 関節が1コマで飛ばない`, r.jump < 50, r.jump);
     ok(`${at} しまう→姿勢→戦績の順に進む`, s === 'WAIT>VICTORY_SHEATHE>VICTORY_POSE>RESULT_UI', s);
-    ok(`${at} 決めの姿勢では、しまい終えて笑顔になる`, r.steps[2]?.[1] && r.smile && r.at && r.gone, JSON.stringify(r));
+    ok(`${at} 決めの姿勢では、しまい終えて笑顔になる`, r.steps[2]?.[1] && r.smile && r.at, JSON.stringify(r));
     ok(`${at} 次の戦いで手に戻る`, r.back, JSON.stringify(r));
   }
   for (const id of ['umbrella', 'harisen', 'hammer'])
@@ -2692,7 +2881,7 @@ groups['武器を順に切り替える確認用の表示'] = async (n) => {
     window.__panel(true);
     one();
     const out = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       const id = p.own;
       F.choose({ kind: 'attack' });
       until(() => F.phase !== 'command');
@@ -2738,8 +2927,8 @@ groups['武器を順に切り替える確認用の表示'] = async (n) => {
   });
   ok(`${n} はじめは出ていない`, r.hidden);
   ok(
-    `${n} 9つの武器を1周する`,
-    new Set(r.out.map((q) => q.id)).size === 9 && r.back === 'rulers',
+    `${n} 10種の武器を1周する`,
+    new Set(r.out.map((q) => q.id)).size === 10 && r.back === 'rulers',
     JSON.stringify(r.out),
   );
   ok(

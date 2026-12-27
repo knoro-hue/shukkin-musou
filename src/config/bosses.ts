@@ -55,7 +55,7 @@ export const BOSSES: Record<BossId, BossDef> = {
     track: 'boss',
     openLine: 'その呼吸、経費で落ちません',
     defeat: 'この出費は……認めます……',
-    hint: '盾は手数の多い技で削るか、崩し大の技で割れ！',
+    hint: '盾は、崩しの力が大きい技で割れ！',
     accent: '#ff3c78',
   },
   G: {
@@ -127,6 +127,7 @@ export const BOSS_RULE = {
     mul: 0.3,
     need: 7,
     heavy: 3,
+    /** 崩し大とみなす、合計の崩しの力 */ strong: 5,
   },
   /** 西村が仲間を呼ぶ体力と、その人数 */ call: { at: [0.72, 0.38], n: 2 },
   /** ハンコリオンの段階が変わる体力と、最終承認までの手番 */ phase: 0.5,

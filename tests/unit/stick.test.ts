@@ -9,8 +9,20 @@ describe('移動スティック', () => {
     s.move(1, 100 + STICK.deadPx - 1, 200);
     expect(s.value.mag).toBe(0);
     s.move(1, 100, 200 - STICK.fullPx);
-    expect(s.value).toEqual({ x: 0, y: -1, mag: 1 });
+    expect(s.value).toEqual({ x: 0, y: -1, mag: 1, dash: false });
     expect(s.value.mag).toBe(1);
+  });
+  it('最高速で歩く深さではダッシュせず、大きく倒したときだけダッシュし、戻せば歩きに戻る', () => {
+    const s = new Stick();
+    s.down(1, 100, 300);
+    s.move(1, 100, 300 - STICK.fullPx - 20);
+    expect(s.value).toMatchObject({ mag: 1, dash: false });
+    s.move(1, 100, 300 - STICK.dashPx);
+    expect(s.value.dash).toBe(true);
+    s.move(1, 100, 300 - STICK.walkPx - 1);
+    expect(s.value.dash).toBe(true);
+    s.move(1, 100, 300 - STICK.walkPx + 1);
+    expect(s.value).toMatchObject({ mag: 1, dash: false });
   });
   it('別の指には反応せず、離すと止まる', () => {
     const s = new Stick();

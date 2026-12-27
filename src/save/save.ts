@@ -24,6 +24,7 @@ export interface RunSave {
 }
 export interface Settings {
   volume: number;
+  /** 声 */ voice: boolean;
   shake: boolean;
   vibrate: boolean;
   leftHand: boolean;
@@ -34,6 +35,7 @@ export interface Settings {
 interface SaveData {
   version: 1;
   run: RunSave | null;
+  /** もう一方の続き。ふつうの始め方と「強くてニューゲーム」は、互いの保存を消さない */ shelf: RunSave | null;
   settings: Settings;
   tutorialDone: boolean;
   /** 過去に倒した幹部の最短時間 */
@@ -45,7 +47,17 @@ export const newStats = (): RunStats => ({ kills: 0, maxCombo: 0, damageCost: 0,
 const defaults = (): SaveData => ({
   version: 1,
   run: null,
-  settings: { volume: 0.7, shake: true, vibrate: true, leftHand: false, quality: 'auto', fxaa: true, gloss: [2, 2, 2] },
+  shelf: null,
+  settings: {
+    volume: 0.7,
+    voice: true,
+    shake: true,
+    vibrate: true,
+    leftHand: false,
+    quality: 'auto',
+    fxaa: true,
+    gloss: [2, 2, 2],
+  },
   tutorialDone: false,
   roster: {},
 });
@@ -79,7 +91,20 @@ class SaveStore {
     this.flush();
   }
   clearRun() {
-    this.data.run = null;
+    this.data.run = this.data.shelf;
+    this.data.shelf = null;
+    this.flush();
+  }
+  /** 新しく始める前に、始め方の違う続きを取っておく */
+  shelve(plus: boolean) {
+    const d = this.data;
+    if (d.run && !!d.run.life.plus !== plus) d.shelf = d.run;
+    d.run = null;
+  }
+  /** もう一方の続きと入れ替える */
+  swap() {
+    const d = this.data;
+    [d.run, d.shelf] = [d.shelf, d.run];
     this.flush();
   }
   recordBoss(id: BossId, sec: number) {

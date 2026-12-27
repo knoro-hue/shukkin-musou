@@ -199,6 +199,17 @@ for a, r in ((1, 1.0), (2, 0.9), (1, 0.8)):
 for a in (3, 5):
     cue('psy.smash', [L(f'bfh/bfh1_glass_breaking_0{a}.ogg', g=0.35, rate=0.8, cut=0.4), L('bang/bang_03.ogg', g=0.8, rate=0.7, cut=0.5), L('exp/earth.ogg', g=0.5, rate=1.2, at=0.1, cut=0.4, pre=0.1), sub(90, 26, 0.7, 1.4)], drive=2.4, room=0.28)
 
+# --- 弓：きしむ弓、弾ける弦、空を裂く矢 ---
+for r in (1.0, 1.1, 0.92):
+    cue('bow.swing', [L('rpg/cloth-heavy.wav', g=0.35, rate=1.4 * r, cut=0.16), L('rpg80/chain_01.ogg', g=0.06, rate=0.7, cut=0.1), air(0.16, 900 * r, 0.25)])
+cue('bow.big', [L('rpg/cloth-heavy.wav', g=0.5, rate=0.8, cut=0.4, pre=0.1), air(0.4, 420, 0.4)])
+for r in (1.0, 1.08, 0.93):
+    cue('bow.shot', [L('battle/Bow.wav', g=1, rate=r, cut=0.4), air(0.24, 2100 * r, 0.5), sub(190, 70, 0.1, 0.5)], kind='shot', room=0.16)
+for a, r in ((5, 1.25), (11, 1.35), (10, 1.15)):
+    cue('bow.hit', [L(f'bfh/bfh1_hit_{a:02d}.ogg', g=0.6, rate=r, cut=0.1), L('mw/wood_hit_06.ogg', g=0.7, rate=0.9 * r, cut=0.1), L(HIT % 17, g=0.6, rate=1.1, cut=0.14)])
+for a in (1, 4):
+    cue('bow.smash', [L('battle/Bow.wav', g=0.5, rate=0.8, cut=0.3), L(HIT % (12 + a), g=1, rate=0.82, cut=0.4), L('mw/wood_hit_06.ogg', g=0.6, rate=0.6, cut=0.2), L('s100/sfx100v2_air_02.ogg', g=0.5, rate=0.8, cut=0.4), sub(130, 36, 0.42, 1)], drive=2.0, room=0.24)
+
 # --- 武器によらない音 ---
 O = dict(kind='etc')
 for a, r in ((4, 0.95), (5, 1.0), (8, 0.9)):

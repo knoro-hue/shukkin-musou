@@ -42,6 +42,9 @@ export class Boss extends Foe {
     this.starsY = this.model.height + 0.35;
     this.model.pose(this.idlePose, 0, 99);
   }
+  get voice() {
+    return this.who;
+  }
   get idlePose() {
     return 'bossStand';
   }
@@ -108,7 +111,7 @@ class CostCutBoss extends Boss {
   }
   protected modify(h: Hit) {
     if (this.shield <= 0 || this.broken) return { mul: 1 };
-    this.shield -= h.close && h.crush >= 5 ? R.shield.heavy : h.close ? 1 : 0;
+    this.shield -= h.close && h.crush >= R.shield.strong ? R.shield.heavy : h.close ? 1 : 0;
     if (this.shield > 0) return { mul: R.shield.mul, guard: true };
     this.shield = 0;
     this.w.events.popup('盾が割れた！', this.x, 3.2, this.z, 'perfect');
@@ -259,7 +262,7 @@ export class Joker extends Mob {
     this.pace *= 1.15;
     this.say(J.phase2);
     const { fx } = this.w;
-    fx.blaze.boom(this.x, this.z, 2.6, ELEMENTS.rulers);
+    fx.blaze.slam(this.x, this.z, 2.8, ELEMENTS.rulers);
     fx.punch(0.9);
     fx.addShake(0.6);
     audio.sfx('shout');

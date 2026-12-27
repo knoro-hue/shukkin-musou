@@ -2,9 +2,10 @@ import { STYLES, type StyleId } from './moves';
 
 /**
  * 自分の武器。id は保存データに残るので、名前を変えても変えない。
- * fists=拳甲 legs=脚甲 umbrella=槍 rulers=忍者刀2本 harisen=大太刀 hammer=戦斧 stapler=銃 cards=星札 psy=念晶
+ * fists=拳甲 legs=脚甲 umbrella=槍 rulers=忍者刀2本 harisen=刀 hammer=戦斧 stapler=銃 cards=手裏剣 psy=魔導書 bow=弓
  */
-export type GearId = 'fists' | 'umbrella' | 'rulers' | 'harisen' | 'hammer' | 'stapler' | 'cards' | 'legs' | 'psy';
+export type GearId =
+  'fists' | 'umbrella' | 'rulers' | 'harisen' | 'hammer' | 'stapler' | 'cards' | 'legs' | 'psy' | 'bow';
 export type WeaponId = GearId;
 export interface WeaponDef {
   name: string;
@@ -23,4 +24,5 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   cards: own('cards'),
   legs: own('legs'),
   psy: own('psy'),
+  bow: own('bow'),
 };

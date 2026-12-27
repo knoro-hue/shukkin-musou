@@ -2,7 +2,7 @@ import type { StyleId } from './moves';
 import { SWINGS, type SwingId } from './swings';
 
 /** 武器の系統。姿勢の上限・武器の大きさの上限・使ってよい振りを、系統ごとに分ける */
-export type Category = 'unarmed' | 'blade' | 'great' | 'pole' | 'gun' | 'magic';
+export type Category = 'unarmed' | 'blade' | 'great' | 'pole' | 'gun' | 'bow' | 'magic';
 /** 角度は rad、長さは m */
 export interface Posture {
   /** 胸が前へ倒れてよい角度（まっすぐ立った姿勢から） */ trunk: number;
@@ -53,6 +53,7 @@ export const POSTURES: Record<Category, Posture> = {
     swings: [...TWO, ...THRUST, 'rise'],
   },
   gun: { trunk: 0.36, bend: 0.32, head: 0.2, size: [0.9, 1.1], reach: 0.4, clear: 0.18, swings: ['fire'] },
+  bow: { trunk: 0.34, bend: 0.3, head: 0.2, size: [0.9, 1.1], reach: 0.6, clear: 0, swings: ['loose'] },
   magic: {
     trunk: 0.42,
     bend: 0.36,
@@ -60,7 +61,7 @@ export const POSTURES: Record<Category, Posture> = {
     size: [0.9, 1.1],
     reach: 0.4,
     clear: 0.16,
-    swings: ['toss', 'cast', 'push', 'spell', 'palm', 'slashA', 'slashB'],
+    swings: ['toss', 'invoke', 'invokeBoth', 'slashA', 'slashB'],
   },
 };
 /** 全ての武器を必ずどれかの系統に入れる。書き忘れは型の検査で止まる */
@@ -74,6 +75,7 @@ export const CATEGORY: Record<StyleId, Category> = {
   stapler: 'gun',
   cards: 'magic',
   psy: 'magic',
+  bow: 'bow',
 };
 /** 系統の決まっていない武器は、ほかの武器の動きを借りずに素手として扱う */
 export const postureOf = (id: string): Posture => POSTURES[CATEGORY[id as StyleId] ?? 'unarmed'];

@@ -3,6 +3,7 @@ import { Bgm } from './bgm';
 import type { CueId } from './cues';
 import { Kit } from './kit';
 import type { TrackId } from './tracks';
+import { Voice, type Line } from './voice';
 
 type Sfx =
   | 'meow'
@@ -60,6 +61,8 @@ const RECORDED: Partial<Record<Sfx, [CueId | '~swing' | '~big' | '~hit' | '~smas
 
 /** BGM の大きさ（効果音に対して） */
 const MUSIC = 0.5;
+/** 声の大きさ（効果音に対して） */
+const SPEECH = 0.95;
 
 /** 戦いの音は録音（kit.ts）、画面の合図はその場で合成し、BGM は音源を流す。最初のタップまで何も鳴らさない */
 class AudioEngine {
@@ -70,6 +73,8 @@ class AudioEngine {
   private volume = 0.7;
   private bgm = new Bgm();
   private kit = new Kit();
+  readonly voice = new Voice();
+  private speech!: GainNode;
   /** 強い一撃の間だけ曲を下げる */ private dip!: GainNode;
   /** いま持っている武器。振りと当たりの音が変わる */ arm: StyleId = 'fists';
   private last = new Map<string, number>();
@@ -96,6 +101,9 @@ class AudioEngine {
       this.music.gain.value = MUSIC;
       this.dip = c.createGain();
       this.music.connect(this.dip).connect(this.master);
+      this.speech = c.createGain();
+      this.speech.gain.value = SPEECH;
+      this.speech.connect(this.master);
       this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -197,6 +205,14 @@ class AudioEngine {
     this.kit.play(c, this.master, id, gain, rate, delay);
     if (id.endsWith('.smash') || id === 'boom') this.duckFor(0.3);
     return true;
+  }
+  /** 声を出す。who は主人公か強敵の id */
+  say(who: string | undefined, line: Line) {
+    const c = this.ctx;
+    if (!who || !c || c.state !== 'running' || !this.voice.has(who)) return;
+    void this.voice.say(c, this.speech, who, line);
+    // 名乗りやセリフの間は、曲を少し下げる
+    if (line !== 'atk') this.duckFor(0.7);
   }
   /** 曲を一瞬だけ下げて、一撃を前に出す */
   private duckFor(sec: number) {

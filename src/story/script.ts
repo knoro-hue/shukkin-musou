@@ -15,6 +15,14 @@ const ME = WORLD.hero,
   P = Math.PI;
 const say = (who: string, text: string): Step => ({ k: 'say', who, text });
 const ask = (text: string, options: string[], who = ME): Step => ({ k: 'ask', who, text, options });
+/** 最後の選択肢が、手を出すもの */
+const fist = (text: string, options: string[], who = ME): Step => ({
+  k: 'ask',
+  who,
+  text,
+  options,
+  hit: options.length - 1,
+});
 const today = (c: Ctx, n: number, salt: number) => Math.floor(roll(c.life.seed, c.life.day, salt) * n);
 /** 日替わりの一言 */
 const chat = (name: string, salt: number, lines: string[]) =>
@@ -41,7 +49,7 @@ export const jerksOf = (seed: number, day: number, evening: boolean) =>
     .map((q) => q.id);
 function* jerk(c: Ctx, name: string, hello: string, opts: [string, string][], punch: string): Talk {
   yield say(name, hello);
-  const a = yield ask('どうする？', [...opts.map(([t]) => t), punch]);
+  const a = yield fist('どうする？', [...opts.map(([t]) => t), punch]);
   if (a === opts.length) c.after.hit = true;
   else yield say(name, opts[a][1]);
 }
@@ -93,7 +101,7 @@ const TOUR: [string, NpcDef['model'], string?][] = [
 /** 道いっぱいに広がる集団。どちらも、話して道をあけてもらうことも、実力でどかすこともできる */
 function* tourTalk(c: Ctx, n: string): Talk {
   yield say(n, '（英語で）ここが秋葉原か！ みんな横に並んで、もう一枚撮ろう！');
-  const a = yield ask(
+  const a = yield fist(
     '道がふさがっている。どうする？',
     ['シャッターを押してあげる', '通してください', '実力でどかす'],
     n,
@@ -108,7 +116,7 @@ function* tourTalk(c: Ctx, n: string): Talk {
 }
 function* packTalk(c: Ctx, n: string): Talk {
   yield say(n, 'でさー、昨日のあれ見た？ （四人で横一列。道が埋まっている）');
-  const a = yield ask(
+  const a = yield fist(
     '道がふさがっている。どうする？',
     ['会社員の圧で、咳払いする', '通してください', '実力でどかす'],
     n,
@@ -203,7 +211,7 @@ export const NPCS: NpcDef[] = [
           : 'よう。急な出費だったそうだな。気の毒に。で、返済だ。',
       );
       const all = l.money >= l.debt,
-        a = yield ask(
+        a = yield fist(
           `借金は${yen(l.debt)}。どうする？`,
           [all ? '全額返す' : `手持ちの${yen(l.money)}を渡す`, '待ってもらう（1割増し）', '殴って追い払う'],
           n,
@@ -620,7 +628,7 @@ export const offer = (job: Job) =>
   function* (c: Ctx): Talk {
     const who = nameOf(job.by);
     yield say(who, job.ask);
-    const a = yield ask(`【${job.title}】`, [job.kind === 'meeting' ? '会議に出る' : '引き受ける', '断る', '殴る']);
+    const a = yield fist(`【${job.title}】`, [job.kind === 'meeting' ? '会議に出る' : '引き受ける', '断る', '殴る']);
     if (a === 0) {
       c.after.take = true;
       yield say(
@@ -757,7 +765,7 @@ export const deliver = (job: Job) =>
       [line, ...o] = set[today(c, set.length, 60 + c.life.slot)];
     const opts = shuffle(o.map(([t, a], i) => ({ t, a, s: 2 - i })));
     yield say(ME, `${who}、${nameOf(job.by)}からです。`);
-    const pick = yield ask(line, [...opts.map((q) => q.t), '殴る'], who);
+    const pick = yield fist(line, [...opts.map((q) => q.t), '殴る'], who);
     if (pick === 3) {
       c.after.hit = true;
       return;
@@ -774,7 +782,7 @@ export const meeting = (job: Job) =>
     for (const r of job.rounds!) {
       const who = r.who ? nameOf(r.who) : boss,
         opts = shuffle(r.c),
-        pick = yield ask(r.q, [...opts.map((q) => q.t), '殴る'], who);
+        pick = yield fist(r.q, [...opts.map((q) => q.t), '殴る'], who);
       if (pick === opts.length) {
         c.after.hit = true;
         return;
@@ -790,11 +798,11 @@ export const overtime = (by: string) =>
     const who = nameOf(by),
       KO = '殴り倒して定時で帰る';
     yield say(who, '18時か。……ところで、帰る前に「ちょっとだけ」いいかな。');
-    let a = yield ask('残業を頼まれた。', ['21時まで残業する', '定時なので帰る', KO]);
+    let a = yield fist('残業を頼まれた。', ['21時まで残業する', '定時なので帰る', KO]);
     // 断っても食い下がられる日がある
     if (a === 1 && today(c, 2, 42)) {
       yield say(who, OVERTIME[today(c, OVERTIME.length, 43)]);
-      a = yield ask('食い下がられた。', ['仕方ない、残業する', 'それでも帰る', KO]);
+      a = yield fist('食い下がられた。', ['仕方ない、残業する', 'それでも帰る', KO]);
     }
     if (a === 0) c.after.take = true;
     else if (a === 1) {

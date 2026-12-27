@@ -5,7 +5,10 @@ export const STICK = {
   /** これ未満の動きでは歩かない / この距離まで倒すと最高速 / これ以上離れたら中心が指を追う */
   deadPx: 8,
   fullPx: 46,
-  leashPx: 64,
+  leashPx: 104,
+  /** これより大きく倒すとダッシュ / ここまで戻すと歩きに戻る */
+  dashPx: 84,
+  walkPx: 64,
   /** 倒し始めの速度割合 */
   minSpeed: 0.5,
   /** 画面の幅のうち、移動に使う割合 */
@@ -17,6 +20,8 @@ export const INPUT = {
   tapPx: 12,
   /** 話す・殴るボタンが現れてから有効になるまで（連打の誤爆防止） */
   buttonGuardMs: 260,
+  /** 殴るは2回押して決める。2回目を受け付ける間（続けて触れただけでは決まらない） */
+  sureMs: [320, 2600],
 };
 
 export const PLAYER = {
@@ -32,11 +37,9 @@ export const PLAYER = {
   damageTakenMul: 1,
 };
 
-/** ダッシュ：深く倒したまま after 秒走ると始まり、mul 倍の速さになる。倒し方が keep を下回るか、turn より急に曲がると終わる */
+/** ダッシュ：スティックを大きく倒す（STICK.dashPx）と after 秒後に始まり、mul 倍の速さになる。turn より急に曲がると終わる */
 export const DASH = {
-  after: 0.45,
-  start: 0.9,
-  keep: 0.7,
+  after: 0.1,
   mul: 1.5,
   /** 速さが上がりきるまでの勢い */ rise: 5,
   turn: 2,

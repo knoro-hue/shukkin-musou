@@ -1,13 +1,15 @@
 import { audio } from '../audio/audio';
+import { FINALES } from '../config/finales';
 import type { MoveDef } from '../config/moves';
 import { GRAND } from '../config/turns';
 import { dirTo, rand } from '../core/math';
+import { finale } from '../render/finale';
 import type { Fight } from './fight';
 import type { Foe } from './foe';
 
 /** 締めの光が続く長さ（秒）。この間に、multi 回に分けて当てる */
 export const showTime = (m: MoveDef) =>
-  !m.fx ? 0 : m.fx === 'storm' ? 0.55 : ['pillar', 'bloom', 'boom', 'quake', 'wave'].includes(m.fx) ? 0.25 : 0.45;
+  !m.fx ? 0 : m.fx === 'storm' ? 0.55 : ['pillar', 'bloom', 'end', 'quake', 'wave'].includes(m.fx) ? 0.25 : 0.45;
 /** 締めの光が相手に届くまで */
 export const showLag = (m: MoveDef) =>
   (m.way === 'stay' ? GRAND.fly : 0) + (m.fx === 'meteor' ? 0.26 : m.fx === 'spear' ? 0.12 : 0);
@@ -42,6 +44,7 @@ export function showpiece(F: Fight, m: MoveDef, f: Foe) {
     case 'spear':
     case 'needle':
     case 'card':
+    case 'arrow':
     case 'meteor': {
       const big = m.fx === 'meteor',
         n = big ? 1 : 10,
@@ -63,7 +66,7 @@ export function showpiece(F: Fight, m: MoveDef, f: Foe) {
               B.flare(x, 0.5, z, size, el, 0.18);
               B.sparks(x, 0.3, z, big ? 24 : 6, el, big ? 14 : 8, 1.3);
               if (big) {
-                B.boom(x, z, 1.9, el);
+                B.slam(x, z, 2.2, el);
                 w.fx.addShake(0.5);
                 audio.sfx('heavy');
               }
@@ -145,10 +148,20 @@ export function showpiece(F: Fight, m: MoveDef, f: Foe) {
       B.dome(f.x, y, f.z, 2.1, el, 0.36);
       B.shards(f.x, y, f.z, 34, el, 11);
       break;
-    case 'boom':
-      for (const o of foes) B.boom(o.x, o.z, foes.length > 1 ? 1.5 : 2.6, el);
-      w.fx.flash = Math.max(w.fx.flash, 0.5);
-      w.fx.addShake(0.6);
+    case 'end':
+      // 武器ごとの締め。必殺技と同じ形を、小さく出す
+      for (const o of foes)
+        finale(
+          FINALES[p.styleId].kind,
+          w.fx,
+          { ...along(0.72), y: 1.3 + p.y },
+          { x: o.x, y: y + o.y, z: o.z },
+          foes.length > 1 ? 1.8 : 2.6,
+          el,
+          (s, f) => F.later(s, f),
+        );
+      w.fx.flash = Math.max(w.fx.flash, 0.4);
+      w.fx.addShake(0.5);
       audio.sfx('heavy');
       break;
   }

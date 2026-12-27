@@ -1,7 +1,5 @@
 import { CUES, type CueId } from './cues';
-
-/** 目印の音より小さい値は、圧縮で出るにじみとみなす */
-const MARK = 0.35;
+import { openPack } from './pack';
 
 /** 録音から組んだ効果音。1つの音源に全部入っていて、位置の表（cues.ts）から切り出して鳴らす */
 export class Kit {
@@ -26,16 +24,8 @@ export class Kit {
     if (this.buffer || this.busy) return;
     this.busy = true;
     try {
-      const b = await ctx.decodeAudioData((await this.fetch()).slice(0)),
-        d = b.getChannelData(0),
-        end = Math.min(d.length, b.sampleRate * 0.4);
-      let i = 0;
-      while (i < end && Math.abs(d[i]) < MARK) i++;
-      // MP3 の先頭の空白は端末によって違う。目印が見つからない音源は使わない
-      if (i < end) {
-        this.zero = i / b.sampleRate;
-        this.buffer = b;
-      }
+      const p = await openPack(ctx, await this.fetch());
+      if (p) [this.buffer, this.zero] = [p.buffer, p.zero];
     } catch {
       // 読めなくても、合成した音で遊びは続く
     }

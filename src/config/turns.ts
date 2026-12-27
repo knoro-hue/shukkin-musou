@@ -41,6 +41,7 @@ export const GAP: Record<StyleId, number> = {
   stapler: 5.2,
   cards: 5,
   psy: 5.2,
+  bow: 5.6,
 };
 /** 素手と蹴りの間合い（m）。skin＝拳や足首から相手の体の中心まで、body＝人の体の半径、min＝近づく限度 */
 export const BARE = { skin: 0.2, body: 0.45, min: 0.5 };

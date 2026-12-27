@@ -51,7 +51,7 @@ export abstract class BattleUi extends SheetUi {
     b.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       e.preventDefault();
-      this.onPunch();
+      this.swing();
     });
     this.pane = document.createElement('canvas');
     this.pane.id = 'shatter';
@@ -73,7 +73,12 @@ export abstract class BattleUi extends SheetUi {
     this.foes([]);
   }
   punch(on: boolean) {
+    if (!on) this.unsure();
     this.button('punch', on && this.hudOn);
+  }
+  /** 殴るボタン。2回押して決める */
+  swing() {
+    if (!this.el.punch.classList.contains('hide') && this.sure(this.el.punch)) this.onPunch();
   }
 
   // --- 画面が割れる移行 ---

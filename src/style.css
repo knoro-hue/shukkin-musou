@@ -340,6 +340,9 @@ button {
     0 0 4px var(--void),
     0 0 16px #3d8fc4;
 }
+.pop.sum {
+  font-size: 60px;
+}
 .pop.ouch {
   color: var(--void);
   font: 400 30px var(--latin);
@@ -498,11 +501,16 @@ button {
 #stick::after {
   content: '';
   position: absolute;
-  inset: -64px;
+  inset: -84px;
   border-radius: 50%;
   background: var(--dial);
-  -webkit-mask: radial-gradient(circle, transparent 0 58px, #000 58.5px 64px, transparent 64.5px);
-  mask: radial-gradient(circle, transparent 0 58px, #000 58.5px 64px, transparent 64.5px);
+  opacity: 0.45;
+  -webkit-mask: radial-gradient(circle, transparent 0 78px, #000 78.5px 84px, transparent 84.5px);
+  mask: radial-gradient(circle, transparent 0 78px, #000 78.5px 84px, transparent 84.5px);
+}
+/* 大きく倒してダッシュしている間は、外側の輪が光る */
+#stick.deep::after {
+  opacity: 1;
 }
 #stick i {
   position: absolute;
@@ -615,10 +623,15 @@ button {
   --y: 22px;
   --d: 84px;
 }
+/* 殴るは、話すと間違えないように親指を伸ばす高さへ離す */
 #punch {
-  --x: 122px;
-  --y: 18px;
-  --d: 72px;
+  --x: 28px;
+  --y: 172px;
+  --d: 64px;
+}
+#punch.sure {
+  color: var(--void);
+  background: radial-gradient(circle, #fff 40%, var(--ice) 74%);
 }
 /* 敵の頭の上の体力 */
 .foe {
@@ -1155,9 +1168,20 @@ button {
   background: var(--ice);
   color: var(--void);
 }
+/* 手を出す選択肢は、枠の外の右上へ離す */
 #talk .btn[data-hit] {
+  position: absolute;
+  right: -1px;
+  bottom: calc(100% + 14px);
+  width: auto;
+  min-width: 150px;
+  padding: 3px 22px;
   background: var(--notch), repeating-linear-gradient(135deg, #9cc4dc30 0 2px, transparent 2px 7px), var(--glass);
   border-color: var(--ice);
+}
+#talk .btn[data-hit].sure {
+  background: var(--ice);
+  color: var(--void);
 }
 /* 集中ゲージ */
 #focus {
@@ -1348,6 +1372,11 @@ button {
 .row {
   display: flex;
   gap: 10px;
+}
+.row > [data-a='plus'] {
+  flex: 1.55;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 .row > * {
   flex: 1;
@@ -2178,22 +2207,22 @@ button {
     padding: 8px;
   }
 }
-.arms.n9 {
+.arms:is(.n9, .n10) {
   gap: 4px;
   grid-template-columns: repeat(5, 1fr);
 }
 /* 武器と服装は2段になるので、下の説明を詰める */
-.pick .arms:is(.n8, .n9) + .about {
+.pick .arms:is(.n8, .n9, .n10) + .about {
   min-height: 0;
   padding: 2px 14px 5px;
 }
-.pick .arms:is(.n8, .n9) + .about h3 {
+.pick .arms:is(.n8, .n9, .n10) + .about h3 {
   line-height: 1.25;
 }
-.pick .arms:is(.n8, .n9) + .about p {
+.pick .arms:is(.n8, .n9, .n10) + .about p {
   line-height: 1.25;
 }
-.arms.n9 + .about .meters {
+.arms:is(.n9, .n10) + .about .meters {
   grid-template-columns: auto 1fr auto 1fr auto 1fr;
   gap: 0 7px;
   margin-top: 0;

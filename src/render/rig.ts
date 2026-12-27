@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clampPosture } from './posture';
 import { CHECK, unblended, uncorrected } from '../config/check';
 import type { Posture } from '../config/posture';
+import { RITES, riteOf } from '../config/rites';
 import { CEL } from '../config/look';
 import { CHAIN, GRIP, type Stance } from '../config/stance';
 import { palmOf, type Palm } from './grip';
@@ -34,7 +35,9 @@ const LIMBS = ['L', 'R'].flatMap((s) => [
   ['hips', 'spine', 'torso', `arm${s}1`, `arm${s}2`, `hand${s}`].map(B),
   ['hips', `leg${s}1`, `leg${s}2`, `foot${s}`].map(B),
 ]);
-const RIGHT = new THREE.Vector3(1, 0, 0),
+const M4 = new THREE.Matrix4(),
+  /** 手のひらの表面までの深さ。柄の芯までの深さに対する割合 */ SURFACE = 0.3,
+  RIGHT = new THREE.Vector3(1, 0, 0),
   AHEAD = new THREE.Vector3(0, 0, 1),
   NECK = B('neck'),
   TRUNK = [B('spine'), B('torso'), B('neck'), B('head')],
@@ -251,6 +254,7 @@ export class CharModel {
   /** 構えの整え方。武器を持つと決まる */ stance: Stance | null = null;
   /** 体重。-1 で後ろ足、1 で前足に乗る */ load = 0;
   /** 両手で持つ柄。左手を guide の範囲に添える */ shaft: THREE.Object3D | null = null;
+  /** 右手が弓の弦をつまんでいる */ pinch = false;
   /** 手を運ぶ先（世界の座標）と、その強さ。[左, 右] */
   readonly carry = [0, 1].map(() => ({ to: new THREE.Vector3(), k: 0 }));
   /** 手の形。fist は握りこぶし、hilt は柄に巻き付ける */ grasp: 'open' | 'fist' | 'hilt' = 'open';
@@ -660,6 +664,8 @@ export class CharModel {
         if (snap) was.copy(q);
         else q.copy(was.rotateTowards(q, SWIVEL * dt));
       });
+    this.gesture(dt, snap);
+    this.calm(dt, snap);
     this.carry.forEach((c, i) => {
       if (c.k <= 0.001) return;
       // 人物の座標へ直す
@@ -675,6 +681,86 @@ export class CharModel {
     }
     this.fold(dt, snap);
   }
+  /** 術の手の形へ移る度合いと、いまの左右の手 [場所, 向き, ひじ, 指の曲げ] */ private riteK = 0;
+  /** 前のコマで、左右の前腕が受け持ったねじれ */ private wring = [0, 0];
+  private bow = 0;
+  private rite = [0, 1].map(() => ({
+    at: new THREE.Vector3(),
+    turn: new THREE.Quaternion(),
+    pole: new THREE.Vector3(),
+    curl: 0,
+    keep: false,
+  }));
+  /** 術の姿勢では、両腕を config/rites.ts の形へ運ぶ。形の間は、いまの場所からなめらかに移る */
+  private gesture(dt: number, snap: boolean) {
+    const id = riteOf(this.poseName, this.poseT),
+      r = id && RITES[id];
+    this.pinch = !!r?.pinch;
+    this.riteK = snap ? (r ? 1 : 0) : this.riteK + ((r ? 1 : 0) - this.riteK) * (1 - Math.exp(-(r ? 12 : 9) * dt));
+    if (this.riteK < 0.004) {
+      this.wring[0] = this.wring[1] = 0;
+      return;
+    }
+    const fresh = snap || (!!r && this.riteK < 0.25 && this.bow === 0),
+      e = r ? (fresh ? 1 : 1 - Math.exp(-r.rate * dt)) : 0,
+      arm = this.rest[ARM[0][5]].length() + this.rest[ARM[0][6]].length(),
+      mid = VH.set(0, 0, 0);
+    // 両肩の真ん中
+    for (const L of ARM) {
+      this.chainTo(L.slice(0, 4), VB, QB);
+      mid.add(V.copy(this.rest[L[4]]).applyQuaternion(QB).add(VB).multiplyScalar(0.5));
+    }
+    if (r) this.bow += (r.bow - this.bow) * e;
+    else this.bow *= Math.exp(-9 * dt);
+    this.bones[NECK].quaternion.premultiply(Q.setFromAxisAngle(RIGHT, this.bow * this.riteK));
+    this.rite.forEach((s, i) => {
+      if (r) {
+        const h = i ? r.R : r.L,
+          m = i ? -1 : 1,
+          // 手の骨の向き：+x が手のひら（左手は逆）、-y が指先
+          x = VD.set(h.palm[0] * m, h.palm[1], h.palm[2]).normalize(),
+          y = VE.set(h.tip[0] * m, h.tip[1], h.tip[2]).negate();
+        y.addScaledVector(x, -y.dot(x)).normalize();
+        if (!i) x.negate();
+        QE.setFromRotationMatrix(M4.makeBasis(x, y, V.crossVectors(x, y)));
+        s.turn.slerp(QE, e);
+        s.at.lerp(V.set(h.at[0] * m, h.at[1], h.at[2]).multiplyScalar(arm), e);
+        s.pole.lerp(V.set(h.elbow[0] * m, h.elbow[1], h.elbow[2]), e);
+        s.curl += ((h.curl ?? 0) - s.curl) * e;
+        s.keep = h.curl === undefined;
+      }
+      const p = this.palm.at;
+      // 手のひらの表面が、その場所に来るようにする
+      const to = VG.copy(s.at)
+        .add(VH)
+        .sub(V.set((i ? 1 : -1) * p.x * SURFACE, p.y, p.z).applyQuaternion(s.turn));
+      this.grab(i, to, s.turn, this.riteK, s.pole);
+      for (const [b, sg, n] of FINGERS)
+        if (!s.keep && sg === (i ? 1 : -1))
+          this.bones[b].quaternion.slerp(Q.setFromAxisAngle(AHEAD, sg * s.curl * (n ? 1.3 : 1)), this.riteK);
+    });
+  }
+  /** 術の形へ移る間と戻る間、腕の骨が1コマで大きく回らないようにする。まだ追いついていなければ続ける */
+  private calm(dt: number, snap: boolean) {
+    const top = Math.max(0.02, 26 * dt),
+      fresh = snap || !this.calming;
+    let late = false;
+    ARM.forEach((L, i) =>
+      [L[4], L[5], L[6]].forEach((b, j) => {
+        const q = this.bones[b].quaternion,
+          was = this.armWas[i * 3 + j],
+          far = was.angleTo(q);
+        if (!fresh && far > top) {
+          q.copy(was.slerp(q, top / far));
+          late = true;
+        }
+        was.copy(q);
+      }),
+    );
+    this.calming = late || this.riteK >= 0.004;
+  }
+  private calming = false;
+  private armWas = Array.from({ length: 6 }, () => new THREE.Quaternion());
   /** 腰から line の終わりの骨までたどった、付け根の位置と向き（人物の座標） */
   private chainTo(line: number[], at: THREE.Vector3, q: THREE.Quaternion) {
     at.copy(this.at);
@@ -686,8 +772,8 @@ export class CharModel {
       q.multiply(this.bones[line[i]].quaternion);
     }
   }
-  /** 腕を曲げ直して手首を to へ運び、手を turn の向きにする。k は強さ */
-  private grab(side: number, to: THREE.Vector3, turn: THREE.Quaternion, k: number) {
+  /** 腕を曲げ直して手首を to へ運び、手を turn の向きにする。k は強さ、pole はひじを逃がす向き */
+  private grab(side: number, to: THREE.Vector3, turn: THREE.Quaternion, k: number, pole?: THREE.Vector3) {
     const L = ARM[side],
       sho = this.bones[L[4]].quaternion,
       elb = this.bones[L[5]].quaternion,
@@ -713,9 +799,32 @@ export class CharModel {
     Q.setFromUnitVectors(C, V.copy(to).sub(from).normalize());
     u.premultiply(Q);
     d.premultiply(Q);
+    if (pole) {
+      // 肩から手首への線を軸に、ひじを pole の側へ回す
+      const line = V.copy(to).sub(from).normalize(),
+        now = A.copy(this.rest[L[5]]).applyQuaternion(u).projectOnPlane(line),
+        aim = C.copy(pole).projectOnPlane(line);
+      if (now.lengthSq() > 1e-8 && aim.lengthSq() > 1e-8) {
+        const a = now.angleTo(aim) * Math.sign(now.cross(aim).dot(line) || 1);
+        Q.setFromAxisAngle(line, a);
+        u.premultiply(Q);
+        d.premultiply(Q);
+      }
+    }
     sho.copy(base.invert().multiply(u));
     elb.copy(Q.copy(u).invert().multiply(d));
     wri.copy(Q.copy(d).invert().multiply(turn));
+    if (pole) {
+      // 手首のねじれの半分は、前腕で受け持つ
+      const bone = A.copy(this.rest[L[6]]).normalize(),
+        s = wri.w < 0 ? -1 : 1,
+        raw = Math.atan2((wri.x * bone.x + wri.y * bone.y + wri.z * bone.z) * s, wri.w * s),
+        // ねじれが半周を越えても、前のコマに近い側を選んで、前腕が急に裏返らないようにする
+        near = raw + Math.PI * Math.round((this.wring[side] - raw) / Math.PI),
+        half = (this.wring[side] = Math.abs(near) < 2.2 ? near : raw);
+      elb.multiply(Q.setFromAxisAngle(bone, half));
+      wri.premultiply(Q.invert());
+    }
     keep.forEach((q, i) => {
       const o = [sho, elb, wri][i];
       // 真後ろを向くほど離れた手の向きは、回る側が決まらず裏返って見えるので、合わせるのをやめる

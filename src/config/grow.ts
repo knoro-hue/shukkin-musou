@@ -27,6 +27,7 @@ export const SHOP: { id: GearId; price: number }[] = [
   { id: 'cards', price: 24_000 },
   { id: 'rulers', price: 36_000 },
   { id: 'harisen', price: 48_000 },
+  { id: 'bow', price: 54_000 },
   { id: 'psy', price: 60_000 },
   { id: 'stapler', price: 72_000 },
   { id: 'hammer', price: 98_000 },

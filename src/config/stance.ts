@@ -142,13 +142,27 @@ export const STANCES: Record<StyleId, Stance> = {
     cam: 1,
     holster: { bone: 'hips', p: [0.13, 0.02, 0.06], r: [0, PI / 2, 0], s: 0.55, clear: [0.04, 0, 0] },
   },
+  bow: {
+    idle: 'archer',
+    win: 'fold',
+    gripOffset: hand(0, 0, 0, PI / 2),
+    thrustGrip: hand(0, 0, 0, PI / 2),
+    hipsOffset: { z: 0.01, y: 0, pitch: 0.02 },
+    stanceWidth: 1.2,
+    kneeBendBias: 0.32,
+    cam: 1.02,
+    holster: { bone: 'torso', p: [-0.06, -0.04, -0.19], r: [0, -PI / 2, 0.4], s: 0.92, clear: [0, 0, -0.05] },
+  },
   psy: {
     idle: 'mind',
     win: 'fold',
+    gripOffset: { p: [0.004, 0, 0], r: [0, 0, 0] },
+    thrustGrip: { p: [0.004, 0, 0], r: [0, 0, 0] },
     hipsOffset: { z: 0.02, y: 0, pitch: 0 },
     stanceWidth: 1,
     kneeBendBias: 0.3,
     cam: 1.04,
+    holster: { bone: 'hips', p: [0.185, -0.02, -0.07], r: [0, PI / 2, 0], s: 0.8, clear: [0.045, 0, 0] },
   },
 };
 /** 腰まわりにふくらみのある上着 */

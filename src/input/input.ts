@@ -88,10 +88,10 @@ export class Input {
     const x = h('d', 'arrowright') - h('a', 'arrowleft'),
       y = h('s', 'arrowdown') - h('w', 'arrowup'),
       d = Math.hypot(x, y) || 1;
-    return { x: x / d, y: y / d, mag: x || y ? 1 : 0 };
+    return { x: x / d, y: y / d, mag: x || y ? 1 : 0, dash: this.keys.has('shift') };
   }
   get move() {
-    if (!this.enabled || !this.walking) return { x: 0, y: 0, mag: 0 };
+    if (!this.enabled || !this.walking) return { x: 0, y: 0, mag: 0, dash: false };
     const s = this.stick.value;
     return s.mag > 0 ? s : this.keyMove();
   }

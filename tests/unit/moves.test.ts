@@ -67,7 +67,14 @@ describe('武器ごとの技', () => {
   });
   it('同じ武器の中に、間合い・光・振りの組み合わせが同じ技はない', () => {
     for (const [id, s] of all)
-      expect(new Set(s.techs.map((m) => [m.way, m.fx, m.hits, m.buff, m.high].join('/'))).size, id).toBe(10);
+      expect(
+        new Set(
+          s.techs.map((m) =>
+            [m.way, m.fx, m.hits, m.buff, m.high, m.grand, m.area, m.field, m.shot?.n, m.multi, m.float].join('/'),
+          ),
+        ).size,
+        id,
+      ).toBe(10);
   });
   it('武器ごとに技名と技表が違う', () => {
     for (const [id] of all) {

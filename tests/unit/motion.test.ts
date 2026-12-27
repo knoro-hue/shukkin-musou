@@ -121,7 +121,7 @@ describe('構えと技の段階', () => {
     for (const [id, s] of Object.entries(STANCES)) {
       expect(MOVES, id).toContain(s.idle);
       if (id !== 'fists' && id !== 'legs') expect(s.idle, id).not.toBe('idle');
-      expect(!!s.gripOffset, id).toBe(!['fists', 'legs', 'psy'].includes(id));
+      expect(!!s.gripOffset, id).toBe(!['fists', 'legs'].includes(id));
     }
   });
   it('刃物の技は、続けて同じ向きに斬らない', () => {

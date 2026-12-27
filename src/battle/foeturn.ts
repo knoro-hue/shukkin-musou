@@ -104,6 +104,7 @@ export function* foeTurn(F: Fight, f: Foe): Script {
     return;
   }
   const side = f.slot % 2 ? 1 : -1;
+  if (a.heavy) audio.say(f.voice, 'big');
   if (a.heavy || f.poise) F.director.play(SHOTS.menace, f, p, side);
   else F.director.play(SHOTS.foe, p, f, side);
   yield* F.wait(a.heavy || f.poise ? 0.55 : STEP.think, () => {
@@ -406,7 +407,7 @@ function* retreat(F: Fight, f: Foe, D: Defence): Script {
     x0 = f.x,
     z0 = f.z,
     d = Math.hypot(f.home.x - x0, f.home.z - z0);
-  // 星札の陣は、襲ってきた相手を切る
+  // 旋輪の陣は、襲ってきた相手を切る
   if (F.buffs.orbit && f.alive && Math.hypot(p.x - x0, p.z - z0) < 4) {
     w.fx.blaze.circle(p.x, 0.4, p.z, 1.8, p.hue, 0.4, 5);
     p.land(f, f, { dmg: BUFFS.orbit.value, sx: p.x, sz: p.z, knock: 2, crush: 1, heavy: false });

@@ -11,6 +11,7 @@ import { PLAYER } from '../config/tuning';
 import { WORLD } from '../config/world';
 import { Input } from '../input/input';
 import { type Job } from '../life/jobs';
+import { refill } from '../life/plus';
 import { myCat } from '../life/cats';
 import { armOf, armState } from '../life/arms';
 import { spellsOf, traitsOf } from '../life/orbs';
@@ -93,6 +94,7 @@ export abstract class Flow {
   private dress() {
     const { hero, outfit } = this.life;
     const look = lookName(hero, outfit);
+    void audio.voice.load(hero, true);
     this.player.become(hero, hasLook(look) ? outfit : 'suit');
     if (hasLook(look)) return;
     const wanted = () => this.life.hero === hero && this.life.outfit === outfit;
@@ -286,6 +288,7 @@ export abstract class Flow {
 
   /** 能力と装備を体に反映する */
   protected grown() {
+    refill(this.life);
     const l = this.life,
       p = this.player,
       h = HEROES[l.hero];
@@ -343,6 +346,7 @@ export abstract class Flow {
   }
 
   protected save(fresh = false) {
+    refill(this.life);
     const p = this.player,
       // 戦いの途中なら、始める前の場所と体の具合を残す
       at = this.battle?.back ?? { x: p.x, z: p.z, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge };

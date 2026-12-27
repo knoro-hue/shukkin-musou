@@ -6,7 +6,8 @@ import type { CharModel } from '../render/rig';
 
 export type Step =
   | { k: 'say'; who: string; text: string }
-  | { k: 'ask'; who: string; text: string; options: string[] }
+  /** hit は手が出る選択肢の番号。離れた所に置き、2回押して選ぶ */
+  | { k: 'ask'; who: string; text: string; options: string[]; hit?: number }
   | { k: 'shout'; who: string; title: string; text: string };
 /** 会話。yield したものが画面に出て、ask なら選んだ番号が返る */
 export type Talk = Generator<Step, void, number>;

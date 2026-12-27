@@ -105,5 +105,6 @@ export const ELEMENTS: Record<StyleId, Element> = {
   stapler: { kind: 'plasma', a: 0x10d0e8, b: 0xd8ffff },
   cards: { kind: 'light', a: 0xff4c9c, b: 0xffe8c0 },
   legs: { kind: 'wind', a: 0x30d0a0, b: 0xe0fff0 },
+  bow: { kind: 'wind', a: 0x4aa8ff, b: 0xe8faff },
   psy: { kind: 'light', a: 0x8a5cff, b: 0xf0e0ff },
 };

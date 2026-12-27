@@ -29,6 +29,7 @@ export interface Blow extends Hit {
   /** 止め絵の長さ。省くと、強さに合わせる */ stop?: number;
   /** 数字と音だけの、おまけの一撃 */ quiet?: boolean;
   /** 必ず会心 */ sure?: boolean;
+  /** まとめた斬撃の数。1撃ごとに働く能力が、数字を1回にしても弱くならないように */ count?: number;
 }
 /** 刃先までの長さ */
 const TIP: Partial<Record<WeaponId, number>> = { cards: 0.4 };
@@ -64,7 +65,7 @@ export class Player {
   outfit: OutfitId = 'suit';
   model = heroModel('taira');
   readonly trails = [new Trail(), new Trail()];
-  stick = { x: 0, y: 0, mag: 0 };
+  stick: { x: number; y: number; mag: number; dash?: boolean } = { x: 0, y: 0, mag: 0 };
   weapon: { id: WeaponId; held: Held } | null = null;
   state: State = 'free';
   t = 0;
@@ -246,7 +247,6 @@ export class Player {
       if (k >= VICTORY.swap && !held.stowed) {
         held.stow();
         audio.cue('draw', 0.7);
-        if (this.own === 'psy') this.w.fx.blaze.circle(this.x, 0, this.z, 1.1, this.element, 0.5, 2);
       }
       return;
     }
@@ -276,6 +276,7 @@ export class Player {
     this.hp = Math.max(0, this.hp - dmg);
     this.model.flash(0xff3030, 0.14);
     audio.sfx('hurt');
+    audio.say(this.hero, 'hurt');
     vibrate(50);
     w.breakCombo();
     w.events.popup(`-${Math.max(1, Math.round(dmg))}`, this.x, 2.2, this.z, 'ouch');
@@ -322,6 +323,7 @@ export class Player {
     if (arte) w.cat.join(this.special.d.cat ?? 'ride', f, lastHit(this.special.d), this.special.d.time);
     w.events.arte(this.special.d.name, this.special.d.line, this.special.el);
     audio.sfx('special');
+    audio.say(this.hero, this.special.d.name);
     vibrate([20, 30, 60]);
     return true;
   }
@@ -448,7 +450,7 @@ export class Player {
   }
   private weakT = 0;
   /** 当たった後の効果 */
-  afterglow(f: Foe, dmg: number) {
+  afterglow(f: Foe, dmg: number, count = 1) {
     const w = this.w,
       el = this.element;
     if (w.practice) return;
@@ -458,8 +460,10 @@ export class Player {
     }
     if (el.kind === 'fire') f.ignite(dmg * INFUSE.burn * this.arm.elem);
     else if (el.kind === 'water') f.chill();
-    else if (el.kind === 'light') this.heal(Math.min(INFUSE.drainMax, dmg * INFUSE.drain) * this.arm.elem);
-    else if (el.kind === 'bolt') {
+    else if (el.kind === 'light')
+      this.heal(Math.min(INFUSE.drainMax * Math.min(4, count), dmg * INFUSE.drain) * this.arm.elem);
+    else if (el.kind === 'bolt' && (this.vivid || this.special)) {
+      // 電気が走るのは、技・魔法・必殺だけ
       const far = (o: Foe) => Math.hypot(o.x - f.x, o.z - f.z),
         next = w.living.filter((o) => o !== f && far(o) < INFUSE.chainR).sort((a, b) => far(a) - far(b))[0];
       if (!next) return;
@@ -468,6 +472,17 @@ export class Player {
       w.fx.blaze.bolt(next.x, next.z, 4, el, 1.1);
       w.events.popup(String(Math.max(1, Math.round(v))), next.x, 2.1, next.z, 'dmg');
     }
+  }
+  /** 途中の斬撃。相手をのけぞらせるだけで、体力は減らさず数字も出さない */
+  graze(f: Foe, from: { x: number; z: number }, knock = 0.8, stop = 0.02) {
+    const r = f.takeHit({ dmg: 0, sx: from.x, sz: from.z, knock, crush: 0 });
+    if (r === 'none') return;
+    const x = lerp(from.x, f.x, 0.75),
+      z = lerp(from.z, f.z, 0.75);
+    if (r === 'guard') {
+      this.w.fx.spark(x, 1.3, z, 5, 0xffffff);
+      audio.sfx('guard');
+    } else this.w.impact(x, 1.25, z, false, stop, FEEL.shakeLight * 0.6);
   }
   /** 1人に1回当てる。攻撃も魔法もここを通る。盾で止められたら false */
   land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
@@ -504,13 +519,14 @@ export class Player {
       w.events.popup(TEXT.crit, p.x + 0.5, tall + 0.4, p.z, 'perfect');
       w.fx.blaze.sparks(p.x, 1.3, p.z, 10, this.hue, 8);
       if (this.gift('thirst')) {
-        this.heal(GIFT.thirst.hp);
-        this.addGauge(GIFT.thirst.gauge);
+        const n = Math.min(GIFT.thirst.most, o.count ?? 1);
+        this.heal(GIFT.thirst.hp * n);
+        this.addGauge(GIFT.thirst.gauge * n);
       }
     }
     w.addCombo();
     const big = !!o.heavy || crit;
-    w.events.popup(n, p.x + rand(-0.25, 0.25), tall, p.z, big ? 'dmg big' : 'dmg');
+    w.events.popup(n, p.x + rand(-0.25, 0.25), tall, p.z, (o.count ?? 1) > 2 ? 'dmg big sum' : big ? 'dmg big' : 'dmg');
     w.impact(
       ix,
       1.25,
@@ -521,7 +537,7 @@ export class Player {
     );
     if (o.word) w.events.popup(o.word, ix, 3.1, iz, 'word');
     if (f.hp <= 0) this.addGauge(f.gaugeOnKill * arm.gauge);
-    this.afterglow(f, total);
+    this.afterglow(f, total, o.count);
     return true;
   }
 
@@ -530,9 +546,9 @@ export class Player {
     this.runT = 0;
     this.rush = Math.max(0, this.rush - dt * 6);
   }
-  /** 深く倒して走り続けると、ダッシュになる */
-  private dash(mag: number, off: number, dt: number) {
-    if (mag < (this.rush > 0 ? DASH.keep : DASH.start) || off > DASH.turn) {
+  /** 大きく倒している間は、ダッシュになる */
+  private dash(on: boolean, off: number, dt: number) {
+    if (!on || off > DASH.turn) {
       this.stopRush(dt);
       return;
     }
@@ -607,7 +623,7 @@ export class Player {
         const g = dirTo(this.x, this.z, this.guide.x, this.guide.z);
         if (angDiff(a, g) < PLAYER.assistAngle) a = turnTo(a, g, angDiff(a, g) * PLAYER.assistStrength);
       }
-      this.dash(m.mag, angDiff(a, this.dir), dt);
+      this.dash(!!m.dash, angDiff(a, this.dir), dt);
       const v = PLAYER.speed * this.speed * lerp(m.mag, DASH.mul, this.rush);
       wx = Math.sin(a) * v;
       wz = Math.cos(a) * v;
@@ -638,6 +654,7 @@ export class Player {
     g.rotation.y = this.dir;
     this.hold(dt);
     if (dt > 0) this.model.update(dt);
+    this.weapon?.held.string();
     this.streak(dt);
   }
   /** 主人公選びの見本。渡した技を順に見せる。終わったら true */

@@ -328,10 +328,11 @@ export class Fight {
     }
     spend(turn, weight);
   }
-  /** 構え・加速・星札の陣 */
+  /** 構え・加速・旋輪の陣 */
   private *raise(id: BuffId): Script {
     const { p, w } = this;
     this.buffs[id] = BUFFS[id].turns + 1;
+    audio.say(this.p.hero, BUFFS[id].name);
     this.director.play(SHOTS.parry, p, this.target);
     audio.sfx('charge');
     w.fx.blaze.circle(p.x, 0, p.z, 1.9, p.element, 1.1, 2);
@@ -352,6 +353,7 @@ export class Fight {
     fx.slow(0.3, 0.35);
     fx.punch(0.5);
     audio.sfx('break');
+    audio.say(f.voice, 'hurt');
   }
   /** 次の番を遅らせる */
   delay(part: number) {

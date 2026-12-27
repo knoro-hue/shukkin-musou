@@ -87,7 +87,7 @@ export const NODE_IDS = Object.keys(NODES) as NodeId[];
 export type GiftId = 'flow' | 'opener' | 'thirst' | 'wave' | 'after' | 'execute' | 'aegis' | 'split';
 export const GIFT = {
   /** やる気がこれ以上あると、速さと威力が上がる */ flow: { zeal: 50, atk: 1.12, speed: 1.12 },
-  /** 会心で戻る体力と、たまるやる気 */ thirst: { hp: 1.5, gauge: 3 },
+  /** 会心で戻る体力と、たまるやる気 */ thirst: { hp: 1.5, gauge: 3, /** 何回分までまとめるか */ most: 3 },
   /** 技の締めが、ほかの敵へ届く割合 */ wave: 0.35,
   /** 「技」の締めの爆発。割合と半径 */ after: { rate: 0.5, r: 3 },
   /** 体力がこの割合より低い相手への威力 */ execute: { at: 0.3, mul: 1.3 },
@@ -113,9 +113,10 @@ export const GIFTS: Record<GearId, { id: GiftId; name: string; note: string }[]>
   harisen: [gift('wave', '黒炎波'), gift('after', '冥王の怒り'), gift('execute', '断罪の刃')],
   hammer: [gift('aegis', '不動の戦気'), gift('after', '地脈噴出'), gift('execute', '処刑人の斧')],
   stapler: [gift('split', '双発機構'), gift('execute', '終末の魔弾'), gift('opener', '神速装填')],
-  cards: [gift('split', '双札'), gift('flow', '星の巡り'), gift('thirst', '星の加護')],
+  cards: [gift('split', '双輪'), gift('flow', '星の巡り'), gift('thirst', '星の加護')],
   legs: [gift('opener', '縮地'), gift('flow', '風神の追い風'), gift('after', '烈風炸裂')],
-  psy: [gift('split', '並列思念'), gift('aegis', '念動障壁'), gift('after', '虚空の残響')],
+  bow: [gift('opener', '鷹の眼'), gift('wave', '貫通の矢羽'), gift('execute', '止めの一矢')],
+  psy: [gift('split', '並列詠唱'), gift('aegis', '虚空障壁'), gift('after', '虚空の残響')],
 };
 
 /** 種類。能力値への足し引き。見た目は柄糸と金具の色だけが変わる（render/arsenal.ts の TINTS）。1つ目が基本の品 */
@@ -162,7 +163,7 @@ export const KINDS: Record<GearId, Kind[]> = {
     prize('名刀・双月', '会心の率も威力も高い', { crit: 0.14, burst: 0.4, atk: 0.06 }),
   ],
   harisen: [
-    base('黒曜大太刀'),
+    base('黒曜の太刀'),
     k('断罪の大太刀', '重い。相手がよく飛ぶ', { money: 32_000 }, { atk: 0.17, knock: 0.4, speed: -0.08 }),
     k('金象嵌の大太刀', '会心とやる気に優れる', { money: 68_000, guts: 3 }, { gauge: 0.35, crit: 0.1 }),
     prize('妖刀・冥王', '軽々と振れて、辺りごと薙ぎ払う', { atk: 0.14, knock: 0.5, speed: 0.06 }),
@@ -185,10 +186,10 @@ export const KINDS: Record<GearId, Kind[]> = {
     prize('神銃・天狼', '射程・会心・属性の三拍子', { reach: 0.25, crit: 0.1, elem: 0.35 }),
   ],
   cards: [
-    base('天宮星札'),
-    k('黒鉄の星札', '重くて崩しやすい', { money: 26_000 }, { atk: 0.14, stagger: 0.35, speed: -0.05 }),
-    k('金冠の星札', '「技」が早く戻り、属性も強い', { money: 58_000, meet: 3 }, { skill: 0.3, elem: 0.3 }),
-    prize('神札・極夜', '技がすぐ戻り、威力も高い', { atk: 0.12, skill: 0.35, crit: 0.08 }),
+    base('黒鋼手裏剣'),
+    k('重鋼の十字手裏剣', '重くて崩しやすい', { money: 26_000 }, { atk: 0.14, stagger: 0.35, speed: -0.05 }),
+    k('金環の八方手裏剣', '「技」が早く戻り、属性も強い', { money: 58_000, meet: 3 }, { skill: 0.3, elem: 0.3 }),
+    prize('神輪・極夜', '技がすぐ戻り、威力も高い', { atk: 0.12, skill: 0.35, crit: 0.08 }),
   ],
   legs: [
     base('疾風脚甲'),
@@ -201,11 +202,17 @@ export const KINDS: Record<GearId, Kind[]> = {
     ),
     prize('神脚・鳳凰', '速さと威力を両立した名品', { atk: 0.13, speed: 0.1, knock: 0.3 }),
   ],
+  bow: [
+    base('破邪の長弓'),
+    k('黒漆の強弓', '引きは重いが、威力と崩しに優れる', { money: 40_000 }, { atk: 0.15, stagger: 0.35, speed: -0.06 }),
+    k('白木の速弓', '番が早く、会心も出やすい', { money: 78_000, cost: 3 }, { speed: 0.12, crit: 0.09, atk: -0.04 }),
+    prize('神弓・破軍', '威力・射程・会心の三拍子', { atk: 0.12, reach: 0.25, crit: 0.08 }),
+  ],
   psy: [
-    base('虚空念晶'),
-    k('重玉の念晶', '威力と崩しに優れる', { money: 36_000 }, { atk: 0.14, stagger: 0.35, gauge: -0.1 }),
-    k('蒼氷の念晶', '「技」が早く戻り、属性も強い', { money: 82_000, meet: 3 }, { skill: 0.3, elem: 0.35 }),
-    prize('神晶・原初', '威力・間合い・属性の三拍子', { atk: 0.13, reach: 0.2, elem: 0.35 }),
+    base('虚空の魔導書'),
+    k('重圧の黒書', '威力と崩しに優れる', { money: 36_000 }, { atk: 0.14, stagger: 0.35, gauge: -0.1 }),
+    k('蒼氷の秘本', '「技」が早く戻り、属性も強い', { money: 82_000, meet: 3 }, { skill: 0.3, elem: 0.35 }),
+    prize('神典・原初', '威力・間合い・属性の三拍子', { atk: 0.13, reach: 0.2, elem: 0.35 }),
   ],
 };
 /** 系統ごとの得意な伸び（1ランクの伸びに掛ける） */
@@ -219,4 +226,5 @@ export const APTITUDE: Record<GearId, Partial<Stats>> = {
   cards: { elem: 1.5, skill: 1.4 },
   legs: { speed: 1.3, knock: 1.6 },
   psy: { elem: 1.6, stagger: 1.4 },
+  bow: { reach: 1.5, crit: 1.4 },
 };
