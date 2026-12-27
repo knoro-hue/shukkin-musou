@@ -990,6 +990,12 @@ const groups = {
         let i = 0,
           hits = 0,
           last = f.hp;
+        // 吹き飛んで壁に当たった分（激突）は、技の命中に数えない
+        const crash = w.crash;
+        w.crash = (...a) => {
+          last -= a[2];
+          crash.apply(w, a);
+        };
         const end = run(14, () => {
           if (!p.special) return true;
           if (i++ % 24 === 0) {
@@ -1001,6 +1007,7 @@ const groups = {
           last = f.hp;
           each?.(i);
         });
+        w.crash = crash;
         const left = p.gauge;
         run(20, () => F.actor !== null || F.phase === 'command');
         return { no, name, hits, dmg: 1e6 - f.hp, end, left };
@@ -2990,7 +2997,7 @@ groups['武器を順に切り替える確認用の表示'] = async (n) => {
         far = 0,
         clips = new Set();
       until(() => {
-        if (p.model.poseName.startsWith('swing:') && (p.phase === 'STRIKE' || p.phase === 'IMPACT')) {
+        if (/^(swing:|release$)/.test(p.model.poseName) && (p.phase === 'STRIKE' || p.phase === 'IMPACT')) {
           clips.add(text().split('動き ')[1]?.split('\n')[0]);
           const up = (b) => {
             const m = p.model.bone[b],
