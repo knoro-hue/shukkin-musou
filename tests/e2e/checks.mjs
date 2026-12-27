@@ -2572,6 +2572,81 @@ groups['武器の持ち替えと勝利'] = async (n) => {
   }
   for (const id of ['umbrella', 'harisen', 'hammer'])
     ok(`${n} ${id} は構えで両手を添える`, all[id].hold > 0.8, all[id].hold);
+  // 主人公ごとに手の大きさが違っても、柄の芯が手のひらの中心を通り、鍔と柄頭が手に触れない
+  const grips = await d.page.evaluate(() => {
+    const g = __game,
+      p = g.player,
+      V = g.world.cam.cam.position.constructor,
+      out = [];
+    for (const hero of ['taira', 'hayase', 'iwakura', 'matoba', 'fumizuki'])
+      for (const id of ['umbrella', 'rulers', 'harisen', 'hammer']) {
+        g.life.gear = id;
+        g.grown();
+        p.become(hero, 'suit');
+        p.fight();
+        const m = p.model,
+          h = p.weapon.held,
+          q = m.palm;
+        // 頂点側の親指の曲げと同じ式で、親指がどこまで出るかを測る
+        const G = m.near.attributes,
+          fing = m.bones.indexOf(m.bone.fingR1),
+          abs = new V();
+        for (let b = m.bone.handR; b?.isBone; b = b.parent) abs.add(m.rest[m.bones.indexOf(b)]);
+        const own = [m.bones.indexOf(m.bone.handR), fing, m.bones.indexOf(m.bone.fingR2)];
+        for (let i = 0; i < 30; i++) {
+          m.pose(m.stance.idle, i / 60, 0.1);
+          m.update(1 / 60);
+          p.hold(1 / 60);
+        }
+        const { x: R } = m.sway.thumb.value;
+        let far = 0;
+        for (let i = 0; i < G.position.count; i++) {
+          let s = 0;
+          for (let k = 0; k < 4; k++)
+            if (own.includes(G.skinIndex.getComponent(i, k))) s += G.skinWeight.getComponent(i, k);
+          const z = G.position.getZ(i) - abs.z - q.band[1],
+            x = G.position.getX(i) - abs.x,
+            y = G.position.getY(i) - abs.y;
+          if (s >= 0.5 && z > 0 && y < q.w * 0.3) {
+            far = Math.max(far, (R - x) * Math.sin((z * 0.62) / R));
+          }
+        }
+        m.group.updateMatrixWorld(true);
+        const part = h.parts[0],
+          at = part.worldToLocal(m.bone.handR.localToWorld(q.at.clone())),
+          // 刃の向きを上として、指が並ぶ範囲の両端
+          ends = q.band
+            .map((z) => part.worldToLocal(m.bone.handR.localToWorld(new V(q.at.x, q.at.y, z))).y)
+            .sort((a, b) => a - b),
+          // 芯の近くを除いた、手より上と下でいちばん近い出っ張り
+          P = part.children[0].geometry.attributes.position;
+        let up = 9,
+          down = -9;
+        for (let i = 0; i < P.count; i++)
+          if (Math.hypot(P.getX(i), P.getZ(i)) > q.r * 1.35) {
+            const y = P.getY(i);
+            if (y > at.y) up = Math.min(up, y);
+            else down = Math.max(down, y);
+          }
+        out.push({
+          hero,
+          id,
+          w: q.w,
+          off: Math.hypot(at.x, at.z),
+          at: at.y,
+          up: up - ends[1] - far,
+          down: ends[0] - down,
+          far: far / q.w,
+        });
+      }
+    return out;
+  });
+  const worst = (f) => grips.reduce((a, b) => (f(b) > f(a) ? b : a));
+  const off = worst((q) => Math.hypot(q.off, q.at));
+  ok(`${n} 柄の芯が手のひらの中心を通る`, off.off < 0.002 && Math.abs(off.at) < 0.002, JSON.stringify(off));
+  const near = worst((q) => -Math.min(q.up, q.down));
+  ok(`${n} 鍔と柄頭が、指・親指・手首に触れない`, Math.min(near.up, near.down) > near.w * 0.03, JSON.stringify(near));
+  if (process.env.SHOW) console.log(JSON.stringify(grips));
   ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
   await d.browser.close();
 };

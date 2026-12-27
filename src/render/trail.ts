@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SPARE, SPARE_GLSL } from './glare';
 
 const KEEP = 9,
   SUB = 4,
@@ -47,6 +48,17 @@ export class Trail {
         side: THREE.DoubleSide,
       }),
     );
+    // 握っている手の周りでは、軌跡も弱める
+    const m = this.mesh.material as THREE.MeshBasicMaterial;
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, SPARE);
+      s.fragmentShader =
+        SPARE_GLSL +
+        s.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          '#include <opaque_fragment>\ngl_FragColor.rgb *= spareAt(gl_FragCoord.xy / uFrame);',
+        );
+    };
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     this.group.add(this.mesh);

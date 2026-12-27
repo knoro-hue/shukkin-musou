@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { KINDS } from '../config/arms';
 import type { ShotDef } from '../config/moves';
+import { GRIP } from '../config/stance';
 import type { GearId, WeaponId } from '../config/weapons';
 import { GeoBag, type PartOpt } from './geo';
 
@@ -17,6 +18,29 @@ const PI = Math.PI,
       }),
       18,
     ).scale(x, y, z);
+
+/** 握りの寸法。形は GRIP.hand の幅の手に合わせて作り、人物の手に合わせて全体を等倍で変える */
+const H = GRIP.hand,
+  /** 柄の半径 */ R = H * GRIP.girth,
+  /** 手の中心から柄尻側の端まで。小指の外に隙間を取る */ END = H * (0.5 + GRIP.gap),
+  /** 手の中心から鍔まで。折り曲げた親指の外に隙間を取る */ GUARD = H * (0.5 + GRIP.thumb.out + GRIP.gap);
+/** 柄の範囲 [柄尻側, 鍔側]。手1つ分の長さは、手の幅の1.2〜1.5倍に収まる */
+export const HILT: Partial<Record<WeaponId, { span: [number, number]; hands: number }>> = {
+  rulers: { span: [-END, GUARD], hands: 1 },
+  harisen: { span: [-END - H * GRIP.pair, GUARD], hands: 2 },
+  stapler: { span: [-H * 0.7, H * 0.7], hands: 1 },
+};
+/** 鍔から柄尻までの柄。滑り止めの輪を巻く */
+const haft = (g: GeoBag, [a, b]: [number, number], color: number, wrapColor: number) => {
+  g.add(cyl(R, R, b - a), color, { p: [0, (a + b) / 2, 0] });
+  const n = Math.round((b - a) / 0.018);
+  for (let i = 1; i < n; i++)
+    g.add(new THREE.TorusGeometry(R, 0.0022, 5, 14), wrapColor, {
+      p: [0, a + ((b - a) * i) / n, 0],
+      r: [PI / 2, 0, 0],
+      line: 0,
+    });
+};
 
 /** 種類の色に置き換えながら組み立てる */
 class Tinted extends GeoBag {
@@ -85,10 +109,10 @@ const even = (pts: [number, number][], d: number) =>
 
 /** 育った武器に巻く金の輪の位置 [高さ, 太さ, 間隔]。10・20・30で1本ずつ増える */
 const BAND: Partial<Record<WeaponId, [number, number, number]>> = {
-  umbrella: [0.26, 0.026, 0.05],
-  rulers: [0.05, 0.03, -0.05],
-  harisen: [0.16, 0.036, -0.06],
-  hammer: [0.6, 0.036, -0.07],
+  umbrella: [0.26, 0.022, 0.05],
+  rulers: [-END - 0.012, 0.021, -0.012],
+  harisen: [-END - H * GRIP.pair - 0.012, 0.025, -0.013],
+  hammer: [0.6, 0.024, -0.07],
   stapler: [0.2, 0.034, 0.06],
 };
 const worn: Record<'fists' | 'legs', (g: GeoBag, tier: number, tip: boolean) => void> = {
@@ -139,8 +163,8 @@ const worn: Record<'fists' | 'legs', (g: GeoBag, tier: number, tip: boolean) => 
 const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
   /** 槍 */
   umbrella: (g) => {
-    g.add(cyl(0.017, 0.017, 1.5), 0x2c4a78, { p: [0, 0.18, 0] })
-      .add(cyl(0.023, 0.023, 0.34), 0x8a5a34, { p: [0, 0.02, 0] })
+    g.add(cyl(R * 0.86, R * 0.86, 1.5), 0x2c4a78, { p: [0, 0.18, 0] })
+      .add(cyl(R, R, 0.34), 0x8a5a34, { p: [0, 0.02, 0] })
       .add(cyl(0.032, 0.022, 0.07), 0xe8c040, { p: [0, 0.92, 0] })
       .add(gem(0.04), 0x3a62a0, { p: [0, 0.965, 0] })
       .add(gem(0.03, 1, 2.6, 1), 0xe8c040, { p: [0, -0.62, 0] })
@@ -176,8 +200,12 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
   },
   /** 双剣 */
   rulers: (g) => {
-    g.add(cyl(0.021, 0.021, 0.18), 0x2a3a4a, { p: [0, 0, 0] })
-      .add(gem(0.032), 0xe8c040, { p: [0, -0.115, 0] })
+    const { span } = HILT.rulers!,
+      // 鍔と刃は、柄の長さに合わせて動かすだけで、形は変えない
+      up = GUARD + 0.02;
+    haft(g, span, 0x2a3a4a, 0x46586a);
+    g.add(cyl(R, R * 0.9, 0.04), 0xe8c040, { p: [0, -END - 0.02, 0] })
+      .add(gem(0.028), 0xe8c040, { p: [0, -END - 0.058, 0] })
       .add(
         blade(
           [
@@ -189,7 +217,7 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
           0.03,
         ),
         0xe8c040,
-        { p: [0, 0.08, 0] },
+        { p: [0, up, 0] },
       )
       .add(
         blade(
@@ -205,7 +233,7 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
           0.016,
         ),
         0xdfe8f0,
-        { p: [0, 0.12, 0] },
+        { p: [0, up + 0.04, 0] },
       )
       .add(
         blade(
@@ -219,13 +247,16 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
           0.026,
         ),
         0x30404e,
-        { p: [0, 0.14, 0] },
+        { p: [0, up + 0.06, 0] },
       );
   },
   /** 大剣 */
   harisen: (g) => {
-    g.add(cyl(0.026, 0.026, 0.34), 0x4a3a30, { p: [0, 0.03, 0] })
-      .add(gem(0.05), 0xd8304a, { p: [0, -0.17, 0] })
+    const { span } = HILT.harisen!,
+      up = GUARD + 0.028;
+    haft(g, span, 0x4a3a30, 0x6e5a4a);
+    g.add(cyl(R * 1.05, R, 0.044), 0x9aa0b4, { p: [0, span[0] - 0.022, 0] })
+      .add(gem(0.042), 0xd8304a, { p: [0, span[0] - 0.072, 0] })
       .add(
         even(
           [
@@ -237,9 +268,9 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
           0.045,
         ),
         0x9aa0b4,
-        { p: [0, 0.18, 0] },
+        { p: [0, up, 0] },
       )
-      .add(gem(0.055, 1, 1, 0.9), 0xd8304a, { p: [0, 0.25, 0.01] })
+      .add(gem(0.055, 1, 1, 0.9), 0xd8304a, { p: [0, up + 0.07, 0.01] })
       .add(
         even(
           [
@@ -252,7 +283,7 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
           0.034,
         ),
         0x9aa0b4,
-        { p: [0, 0.28, 0] },
+        { p: [0, up + 0.1, 0] },
       )
       .add(
         even(
@@ -266,7 +297,7 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
           0.052,
         ),
         0x1e1a28,
-        { p: [0, 0.29, 0] },
+        { p: [0, up + 0.11, 0] },
       )
       .add(
         even(
@@ -278,12 +309,12 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
           0.068,
         ),
         0xd8304a,
-        { p: [0, 0.34, 0] },
+        { p: [0, up + 0.16, 0] },
       );
   },
   /** 両刃の戦斧 */
   hammer: (g) => {
-    g.add(cyl(0.024, 0.027, 1.16), 0x6a4a30, { p: [0, 0.38, 0] })
+    g.add(cyl(R * 0.96, R, 1.16), 0x6a4a30, { p: [0, 0.38, 0] })
       .add(cyl(0.034, 0.034, 0.06), 0xe0a030, { p: [0, -0.19, 0] })
       .add(cyl(0.045, 0.045, 0.3), 0xe0a030, { p: [0, 0.88, 0] })
       .add(gem(0.055, 1, 2.4, 1), 0x8a94a2, { p: [0, 1.1, 0] })
@@ -326,8 +357,8 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
     g.box(0.052, 0.3, 0.075, 0x2c3a58, { p: [0, 0.06, -0.055] })
       .add(cyl(0.024, 0.027, 0.4), 0xa8b4c4, { p: [0, 0.34, -0.07] })
       .add(cyl(0.034, 0.03, 0.05), 0xd8a030, { p: [0, 0.55, -0.07] })
-      .box(0.046, 0.07, 0.17, 0x2c3a58, { p: [0, -0.03, 0.05], r: [-0.25, 0, 0] })
-      .box(0.05, 0.03, 0.05, 0xd8a030, { p: [0, -0.01, 0.13], r: [-0.25, 0, 0] })
+      .box(0.032, 0.046, H * 1.4, 0x2c3a58, { p: [0, -0.03, 0.036], r: [-0.25, 0, 0] })
+      .box(0.038, 0.05, 0.012, 0xd8a030, { p: [0, -0.0165, 0.089], r: [-0.25, 0, 0] })
       .add(gem(0.04, 1, 2, 1), 0x30d8f0, { p: [0, 0.1, -0.11] })
       .box(0.06, 0.02, 0.085, 0xd8a030, { p: [0, 0.2, -0.055] })
       .box(0.06, 0.02, 0.085, 0xd8a030, { p: [0, -0.07, -0.055] })

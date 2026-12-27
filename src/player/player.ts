@@ -17,7 +17,7 @@ import { PLAIN, type Arm } from '../life/arms';
 import { ELEMENT, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
 import { Trail } from '../render/trail';
-import { Held } from '../render/held';
+import { graspOf, Held } from '../render/held';
 import { heroModel } from '../render/models';
 import { Magic } from './magic';
 
@@ -29,7 +29,7 @@ export interface Blow extends Hit {
   /** 必ず会心 */ sure?: boolean;
 }
 /** 刃先までの長さ */
-const TIP: Partial<Record<WeaponId, number>> = { umbrella: 1.4, rulers: 0.84, harisen: 1.3, hammer: 1.14, cards: 0.4 };
+const TIP: Partial<Record<WeaponId, number>> = { cards: 0.4 };
 /** 猫の応援による威力 */
 const CHEER = 1.2;
 /** free は街や会社を歩ける、fight は戦い（動きは battle/ が付ける） */
@@ -335,7 +335,7 @@ export class Player {
       held: new Held(this.model, this.own, this.mine.kind, this.mine.tier, BULKY.includes(this.outfit)),
     };
     this.model.stance = STANCES[this.styleId];
-    this.model.fist = this.own !== 'psy' && this.own !== 'cards';
+    this.model.grasp = graspOf(this.own);
     this.grip = 0;
     this.hold(0);
     if (!quiet) audio.sfx('pickup');
@@ -344,7 +344,7 @@ export class Player {
     this.weapon?.held.dispose();
     this.weapon = null;
     this.model.stance = this.model.shaft = null;
-    this.model.fist = false;
+    this.model.grasp = 'open';
   }
   private hold(dt: number) {
     const s = this.blade?.s,
@@ -367,7 +367,7 @@ export class Player {
       on = !!s && !s.shot && hot,
       id = this.weapon?.id ?? 'fists',
       hand = id === 'fists' || id === 'legs' || !!s?.foot,
-      L = hand ? 0.12 : (TIP[id] ?? 0.8),
+      L = hand ? 0.12 : (TIP[id] ?? this.weapon?.held.tip ?? 0.8),
       low = hand ? -0.18 : L * 0.45,
       c = this.element.b,
       B = this.model.bone,

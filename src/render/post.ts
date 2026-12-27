@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Grade } from '../config/look';
 import type { Level } from './tier';
+import { SPARE, SPARE_GLSL, spare } from './glare';
 
 const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const quad = (fs: string, u: Record<string, unknown>) =>
@@ -25,6 +26,8 @@ export class Post {
   flash = 0;
   /** 空気のゆがみ：中心、輪の半径、強さ */ readonly wave = new THREE.Vector4(0.5, 0.5, 0, 0);
   grade!: Grade;
+  /** 武器を握っている手の骨。この周りだけ光を弱める */ hands: THREE.Object3D[] = [];
+  private size = new THREE.Vector2();
   /** 背景のぼけの強さと、ピントの合う距離・ぼけ切る距離(m) */
   dof = 0;
   near = 6;
@@ -60,7 +63,7 @@ export class Post {
     { t: null, px: new THREE.Vector2(), clip: new THREE.Vector2(), tan2: new THREE.Vector2() },
   );
   private mix = quad(
-    `varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx, dpx; uniform float ink; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave; uniform float aspect;
+    `${SPARE_GLSL}varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx, dpx; uniform float ink; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave; uniform float aspect;
     // 明るすぎる色は、色味を残したまま抑え、ごく強い光の芯だけ白くする
     vec3 shoulder(vec3 c){ float m = max(c.r, max(c.g, c.b)); if (m < .78) return c; float n = .78 + .22 * (1. - exp(-(m - .78) / .7)); return mix(c * n / m, vec3(n), smoothstep(2.2, 11., m) * .85); }
     // 奥行きの逆数は、平らな面の上では画面に沿ってまっすぐ変わる。折れや段差の所だけに線が出る
@@ -73,10 +76,10 @@ export class Post {
         c = mix(c, texture2D(soft, v).rgb, smoothstep(dof.x, dof.y, z) * dof.z * solid); }
       if (blur > .01) { float e = blur * smoothstep(.08, .6, length(d)); for (int i = 1; i < 7; i++) c += texture2D(t, v - d * e * float(i) * .035).rgb; c /= 7.; }
       if (split > .01) { vec2 o = d * split * .03; c.r = texture2D(t, v - o).r; c.b = texture2D(t, v + o).b; }
-      c += texture2D(b, v).rgb * bloom; c = shoulder(c * high * expo);
+      float keep = spareAt(v); c += texture2D(b, v).rgb * bloom * keep; c = shoulder(c * high * expo);
       vec3 s = pow(max(c, 0.), vec3(1. / 2.2)); s = clamp((s - .5) * contrast + .5 + .015, 0., 1.); s += low * (1. - s);
       float l = dot(s, vec3(.3, .59, .11)); s = mix(vec3(l), s, sat);
-      vec2 q = (v - .5) * vec2(1.25, 1.1); s *= 1. - vig * smoothstep(.25, .95, length(q)); s = mix(s, vec3(1.), flash);
+      vec2 q = (v - .5) * vec2(1.25, 1.1); s *= 1. - vig * smoothstep(.25, .95, length(q)); s = mix(s, vec3(1.), flash * keep);
       gl_FragColor = vec4(s, 1.);
     }`,
     {
@@ -125,6 +128,7 @@ export class Post {
   private last: THREE.WebGLRenderTarget | null = null;
 
   constructor(private r: THREE.WebGLRenderer) {
+    Object.assign(this.mix.uniforms, SPARE);
     this.up.blending = THREE.AdditiveBlending;
     this.up.transparent = true;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mix);
@@ -238,6 +242,8 @@ export class Post {
     const r = this.r;
     r.info.autoReset = false;
     r.info.reset();
+    r.getDrawingBufferSize(this.size);
+    spare(this.hands, cam, this.size.x, this.size.y);
     if (this.level === 'off') {
       r.setRenderTarget(null);
       r.render(scene, cam);

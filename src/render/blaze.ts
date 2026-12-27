@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { ELEMENTS, type Element } from '../config/look';
 import { rand } from '../core/math';
+import { SPARE, SPARE_GLSL } from './glare';
 import type { CharModel } from './rig';
 import { makeCanvas } from './textures';
 
 /** 光る演出の部品：火花と炎・斬撃・閃光・衝撃の球・光の柱・稲妻・陣・地割れ・竜巻・残像。すべて使い回す */
 const N = 900,
-  NOISE = `float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+  NOISE = `${SPARE_GLSL}float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + vec2(1., 1.)), f.x), f.y); }
 float fbm(vec2 p){ return ns(p) * .55 + ns(p * 2.1) * .3 + ns(p * 4.3) * .15; }`;
 /** 光は足し算、煙は重ね塗り。どちらも1つの設定で描く（色×濃さを先に掛けておく） */
@@ -19,7 +20,7 @@ const BLEND = {
   blendDst: THREE.OneMinusSrcAlphaFactor,
   blendEquation: THREE.AddEquation,
 } as const;
-const END = '\n#include <colorspace_fragment>\n';
+const END = '\ngl_FragColor *= spareAt(gl_FragCoord.xy / uFrame);\n#include <colorspace_fragment>\n';
 type Kind =
   'slash' | 'flare' | 'dome' | 'pillar' | 'bolt' | 'circle' | 'crack' | 'twister' | 'beam' | 'streak' | 'halo';
 const BILL =
@@ -180,6 +181,7 @@ export class Blaze {
     g.instanceCount = 0;
     const pm = new THREE.ShaderMaterial({
       ...BLEND,
+      uniforms: { ...SPARE },
       vertexShader: `attribute vec3 iPos, iVel; attribute vec4 iCol, iDat; varying vec2 v; varying vec4 vC, vD;
       void main(){ v = uv; vC = iCol; vD = iDat; vec4 m = modelViewMatrix * vec4(iPos, 1.); vec2 p = position.xy; if (iDat.z < .5) { vec3 d = (modelViewMatrix * vec4(iVel, 0.)).xyz; float s = length(d.xy) + .001; vec2 a = d.xy / s, b = vec2(-a.y, a.x); m.xy += a * p.x * (iDat.x * 1.5 + s * .055) + b * p.y * iDat.x; } else { float a = iDat.w * 6.28 + iDat.y * (iDat.z > 1.5 ? 9. : 1.4), sq = iDat.z > 1.5 ? .25 + abs(cos(iDat.w * 40. + iDat.y * 11.)) : 1.; m.xy += mat2(cos(a), -sin(a), sin(a), cos(a)) * (p * vec2(sq, 1.)) * iDat.x * (iDat.z > 1.5 ? 1. : .5 + iDat.y * 1.3); } gl_Position = projectionMatrix * m; }`,
       fragmentShader: `varying vec2 v; varying vec4 vC, vD; ${NOISE} void main(){ vec2 p = v * 2. - 1.; float a; if (vD.z > 1.5) { float e = p.y + .75, f = min(e, 1.3 - abs(p.x) * 2.6 - e * .75); a = smoothstep(0., .06, f) * (.3 + smoothstep(.28, .0, f) * 1.6 + step(p.x, p.y * .3) * .5) * (1. - vD.y * vD.y); } else if (vD.z < .5) { a = pow(max(0., 1. - abs(p.y)), 2.) * smoothstep(1., .1, abs(p.x)) * (1. - vD.y * vD.y); } else { float n = fbm(p * 2.2 + vD.w * 37.); a = smoothstep(vD.y * .75, vD.y * .75 + .3, n * (1.25 - dot(p, p))) * smoothstep(1., .55, length(p)) * (1. - vD.y * .5); } if (a < .004) discard; gl_FragColor = vec4(vC.rgb * a, a * vC.a);${END}}`,
@@ -198,6 +200,7 @@ export class Blaze {
           vertexShader: `${vary}void main(){ v = uv; ${d.vs} }`,
           fragmentShader: `${vary}uniform vec3 uA, uB; uniform sampler2D uM;\n${NOISE}\nvoid main(){ ${d.fs}${END}}`,
           uniforms: {
+            ...SPARE,
             uK: { value: 0 },
             uT: { value: 0 },
             uS: { value: 0 },
@@ -246,7 +249,7 @@ export class Blaze {
       transparent: true,
       depthWrite: false,
       side: THREE.BackSide,
-      uniforms: { uK: { value: 0 }, uT: { value: 0 }, uA: { value: new THREE.Color() } },
+      uniforms: { ...SPARE, uK: { value: 0 }, uT: { value: 0 }, uA: { value: new THREE.Color() } },
       vertexShader:
         'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `varying vec3 p; uniform float uK, uT; uniform vec3 uA; ${NOISE} void main(){ vec3 d = normalize(p); float a = atan(d.x, d.z) * 3.; float n = fbm(vec2(a * 2. + d.y * 3., d.y * 4. - uT * 1.4)), s = pow(ns(vec2(a * 14., d.y * 1.5 - uT * 5.)), 9.); vec3 c = mix(vec3(.012, .01, .035), uA * .32, smoothstep(.35, .85, n) * smoothstep(-.1, .7, 1. - d.y)) + uA * s * 1.6; gl_FragColor = vec4(c, uK);${END}}`,
@@ -569,10 +572,10 @@ export class Blaze {
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        uniforms: { uA: { value: new THREE.Color() }, uO: { value: 0 } },
+        uniforms: { ...SPARE, uA: { value: new THREE.Color() }, uO: { value: 0 } },
         vertexShader:
           '#include <common>\n#include <skinning_pars_vertex>\nvarying vec3 vN, vE; void main(){\n#include <beginnormal_vertex>\n#include <skinbase_vertex>\n#include <skinnormal_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\nvN = normalMatrix * objectNormal; vec4 m = modelViewMatrix * vec4(transformed, 1.); vE = -m.xyz; gl_Position = projectionMatrix * m; }',
-        fragmentShader: `varying vec3 vN, vE; uniform vec3 uA; uniform float uO; void main(){ float f = pow(1. - abs(dot(normalize(vN), normalize(vE))), 1.4); gl_FragColor = vec4(uA * (.25 + f * 1.6) * uO, 1.);${END}}`,
+        fragmentShader: `${SPARE_GLSL}varying vec3 vN, vE; uniform vec3 uA; uniform float uO; void main(){ float f = pow(1. - abs(dot(normalize(vN), normalize(vE))), 1.4); gl_FragColor = vec4(uA * (.25 + f * 1.6) * uO, 1.);${END}}`,
       });
       const mesh = new THREE.SkinnedMesh(m.shape, mat);
       mesh.frustumCulled = false;

@@ -4,7 +4,7 @@ import { lookName, type HeroId, type OutfitId } from '../config/heroes';
 import type { Element } from '../config/look';
 import type { WeaponId } from '../config/weapons';
 import { rand } from '../core/math';
-import { Held } from './held';
+import { graspOf, Held } from './held';
 import { heroModel } from './models';
 import type { CharModel } from './rig';
 
@@ -160,7 +160,10 @@ export class Cinema {
     if (!weapon) return;
     this.held = new Held(this.model!, weapon, kind, tier);
     this.held.pose(0, false, 0);
-    this.model!.fist = weapon !== 'psy' && weapon !== 'cards';
+    this.model!.grasp = graspOf(weapon);
+  }
+  get hands() {
+    return this.held?.hands ?? [];
   }
   private dropHeld() {
     this.held?.dispose();

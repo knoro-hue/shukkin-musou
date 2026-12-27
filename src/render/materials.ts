@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { SPARE, SPARE_GLSL } from './glare';
 import { CEL, HAIR } from '../config/look';
+import { BONES } from './motion';
 import { painted } from './paint';
 import { CAST, caster, castUniforms } from './shade';
 import { HEMS, LOCKS, type Sway } from './spring';
@@ -56,20 +58,48 @@ const FINISH = `
   float hv = max(dot(rn, normalize(re + vec3(.35, .8, .45))), 0.);
   float gs = smoothstep(.45, .9, pow(hv, 22.)) * .22 * uGloss.x * skin, gc = (smoothstep(.5, .6, pow(hv, 34.)) * .3 + smoothstep(.55, .95, pow(hv, 9.)) * .1) * uGloss.z * (1. - skin) * (1. - hair);
   outgoingLight += ((diffuseColor.rgb + .05) * gc + (diffuseColor.rgb * .6 + .4) * gs) * (.25 + .75 * gLit);
-  outgoingLight += uRim * (pow(rf, 2.2) * 1.5 + smoothstep(.6, .8, rf) * .5) * (.35 + .65 * clamp(rn.y * .6 + .55, 0., 1.)); outgoingLight = mix(outgoingLight, uHot.rgb * (.3 + pow(rf, 1.5) * 2.2), uHot.a * (.12 + .88 * smoothstep(.15, .8, rf))); }
+  outgoingLight += uRim * (pow(rf, 2.2) * 1.5 + smoothstep(.6, .8, rf) * .5) * (.35 + .65 * clamp(rn.y * .6 + .55, 0., 1.)); outgoingLight = mix(outgoingLight, uHot.rgb * (.3 + pow(rf, 1.5) * 2.2), uHot.a * spareAt(gl_FragCoord.xy / uFrame) * (.12 + .88 * smoothstep(.15, .8, rf))); }
 #include <opaque_fragment>`;
 
+/** 握った手の形。骨のない親指と、第2関節から先の指を、柄の丸みに沿って曲げる。n は一緒に回す向き */
+const OWN = BONES.flatMap((b, i) => (/^(hand|fing)/.test(b) ? [`abs(skinIndex[i] - ${i}.) < .5`] : [])).join(' || ');
+const FOLD = `void foldHand(inout vec3 p, inout vec3 n) {
+  if (uHand.w < .001) return;
+  float own = 0.; for (int i = 0; i < 4; i++) if (${OWN}) own += skinWeight[i]; if (own < .5) return;
+  float s = p.x < 0. ? -1. : 1.; vec3 q = vec3(uHand.x - abs(p.x), p.y - uHand.y, p.z - uHand.z), m = vec3(-n.x * s, n.yz);
+  if (abs(q.x) > uThumb.y * .7 || q.y > uThumb.y * .3 || abs(q.z) > uThumb.y * 1.3) return;
+  if (q.z > -.004 && q.y > -uThumb.y * 1.35) {
+    // 人差し指の外へ伸びた親指を、手のひらの側へ丸める
+    float e = max(q.z, 0.), a = e * .62 / uThumb.x, k = uHand.w * smoothstep(-.004, .004, q.z), x = q.x - uThumb.x, c = cos(a), d = sin(a);
+    q = mix(q, vec3(x * c + uThumb.x, q.y + e * .78, -x * d), k); m = mix(m, vec3(m.x * c + m.z * d, m.y, m.z * c - m.x * d), k);
+  } else if (uRoll.w > .001 && q.y < uRoll.y) {
+    float a = (uRoll.y - q.y) / uRoll.x, x = uRoll.x - (q.x - uRoll.z), c = cos(a), d = sin(a);
+    q = mix(q, vec3(uRoll.z + uRoll.x - x * c, uRoll.y - x * d, q.z), uRoll.w); m = mix(m, vec3(m.x * c - m.y * d, m.x * d + m.y * c, m.z), uRoll.w);
+  } else return;
+  p = vec3((uHand.x - q.x) * s, q.y + uHand.y, q.z + uHand.z); n = vec3(-m.x * s, m.yz);
+}
+`;
 /** 揺れもの（spring.ts）のずれを頂点に掛ける。輪郭線にも同じ揺れを掛ける */
 const swayed = (sh: Shader, s: Sway) => {
   sh.uniforms.uHair = s.hair;
   sh.uniforms.uHem = s.hem;
   sh.uniforms.uBust = s.bust;
   sh.uniforms.uSpan = s.span;
+  sh.uniforms.uHand = s.hand;
+  sh.uniforms.uThumb = s.thumb;
+  sh.uniforms.uRoll = s.roll;
   sh.vertexShader =
-    `uniform vec4 uHair[${LOCKS * 2}], uHem[${HEMS}], uBust, uSpan;\n` +
-    sh.vertexShader.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
+    `uniform vec4 uHair[${LOCKS * 2}], uHem[${HEMS}], uBust, uSpan, uHand, uThumb, uRoll;\n` +
+    sh.vertexShader
+      .replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>\n${FOLD}`)
+      .replace(
+        '#include <beginnormal_vertex>',
+        '#include <beginnormal_vertex>\n{ vec3 q = position; foldHand(q, objectNormal); }',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vec3 foldN = vec3(0.); foldHand(transformed, foldN);
 { float lk = position.x * 23. + position.z * 17.; vec2 dir = normalize(position.xz + vec2(1e-4)); float wind = uBust.w;
 if (uv.x > .75 && uv.y < .5) {
   float k = clamp((uSpan.x - .07 - position.y) / .3, 0., 1.6), far = smoothstep(.35, 1.1, k); vec4 w = vec4(max(dir.y, 0.), max(dir.x, 0.), max(-dir.y, 0.), max(-dir.x, 0.)); w *= w; vec3 d = vec3(0.);
@@ -80,7 +110,7 @@ else {
     float a = fract(atan(dir.x, dir.y) / 6.28319 + 1.) * ${HEMS}., f = fract(a); int i = int(a) % ${HEMS}; vec3 d = mix(uHem[i].xyz, uHem[(i + 1) % ${HEMS}].xyz, f * f * (3. - 2. * f));
     transformed += (d + vec3(sin(wind + lk), 0., cos(wind + lk)) * .007 + vec3(dir.x, 0., dir.y) * min(length(d) * .4, .05)) * k; }
   float b = (position.y - uSpan.w) / .09; transformed += uBust.xyz * exp(-b * b) * smoothstep(.03, .1, position.z) * smoothstep(.17, .1, abs(position.x)); } }`,
-    );
+      );
 };
 
 /** 金属の照り。見る角度で動く明暗の帯と、刃を走る細い光 */
@@ -128,10 +158,11 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
     sh.uniforms.uFace = face;
     sh.uniforms.uRim = rim;
     sh.uniforms.uHot = hot;
+    Object.assign(sh.uniforms, SPARE);
     sh.uniforms.uShorts = shorts;
     sh.uniforms.uTop = { value: (map.userData.top as number) ?? 1.63 };
     sh.fragmentShader =
-      'uniform vec3 uRim; uniform vec4 uHot; uniform vec2 uShorts; varying vec2 vRest; varying vec3 vCrown;\n' +
+      `${SPARE_GLSL}uniform vec3 uRim; uniform vec4 uHot; uniform vec2 uShorts; varying vec2 vRest; varying vec3 vCrown;\n` +
       sh.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -275,7 +306,7 @@ export function outlineMaterial(width = 0.03, map?: THREE.Texture, sway?: Sway):
       'attribute vec3 aOut;\nuniform float uOutline;\n' +
       sh.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed += aOut * uOutline * clamp(length((modelViewMatrix * vec4(position, 1.)).xyz) * .28, .5, 3.);',
+        `#include <begin_vertex>\nvec3 lineTo = aOut;${sway ? ' { vec3 q = position; foldHand(q, lineTo); }' : ''}\ntransformed += lineTo * uOutline * clamp(length((modelViewMatrix * vec4(position, 1.)).xyz) * .28, .5, 3.);`,
       );
   };
   return m;

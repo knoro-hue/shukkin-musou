@@ -6,7 +6,23 @@ import type { StyleId } from './moves';
  * 長さは人物の骨の座標での m、角度は rad。骨の座標は、前が +z、上が +y、左手側が +x。武器は柄が原点、刃先が +y。
  */
 type V3 = [number, number, number];
-/** 骨に対する取り付け位置 */
+/**
+ * 握りの寸法。すべて「親指を除いた手のひらの幅」に対する割合で、幅は人物ごとにモデルから測る（render/grip.ts）。
+ * 武器は hand の幅の手に合わせて形を作り、持つ人の手の幅に比例して、縦横同じ倍率で大きさを変える
+ */
+export const GRIP = {
+  /** 武器の形を作るときの、手の幅（骨の座標での m） */ hand: 0.072,
+  /** 柄の半径 */ girth: 0.25,
+  /** 指の付け根から、柄の芯までの下がり */ seat: 0.12,
+  /** 手1つ分の柄の長さ。鍔から柄尻まで */ length: [1.2, 1.5] as [number, number],
+  /** 手と、鍔や柄尻との最小の隙間 */ gap: 0.06,
+  /** 両手で持つ剣の、手と手の間隔（中心どうし） */ pair: 1.3,
+  /** 槍と斧の、手と手の最小の間隔 */ pole: 2.4,
+  /** 親指を柄へ回す丸みの半径と、曲げた親指が人差し指の外へ出る長さ */ thumb: { bend: 0.2, out: 0.27 },
+  /** 突きや薙ぎで刃を前へ倒すとき、手首が受け持つ割合。残りは手の中で柄が傾く */ cock: 0.6,
+  /** 手の周りで光を弱める範囲（m）と強さ */ glare: { radius: 0.24, cut: 0.8 },
+};
+/** 骨に対する取り付け位置。握りでは、測った手のひらの中心からのずれ */
 export interface Socket {
   p: V3;
   r: V3;
@@ -21,6 +37,7 @@ export interface Stance {
   /** 構えの姿勢。motion.ts の MAP にある名前 */ idle: string;
   /** 勝ったときの姿勢 */ win: string;
   /** ふだんの握り。柄の中心を手のひらに合わせる */ gripOffset?: Socket;
+  /** 武器の側の、手のひらの中心に来る点。省くと原点 */ hold?: V3;
   /** 突くときの握り。腕の延長に向ける */ thrustGrip?: Socket;
   /** 薙ぎで手首を返す量（0〜1）。溜めでは刃を立てて遅らせ、当たる瞬間にこの分だけ突きの握りへ寄せて刃を相手へ届かせる */ snap?: number;
   /** 反対の手を添えてよい柄の範囲 [刃と逆の端, 刃の側]。主の手からの距離 */ guide?: [number, number];
@@ -31,8 +48,8 @@ export interface Stance {
   holster?: Holster;
 }
 const PI = Math.PI,
-  hand = (x = 0.01, y = -0.075, z = 0.02, tilt = PI / 2 + 0.12): Socket => ({ p: [x, y, z], r: [tilt, 0, 0] }),
-  thrust = hand(0.01, -0.075, 0.02, PI - 0.06);
+  hand = (x = 0, y = 0, z = 0, tilt = PI / 2 + 0.12): Socket => ({ p: [x, y, z], r: [tilt, 0, 0] }),
+  thrust = hand(0, 0, 0, PI - 0.06);
 
 export const STANCES: Record<StyleId, Stance> = {
   fists: {
@@ -82,7 +99,7 @@ export const STANCES: Record<StyleId, Stance> = {
     gripOffset: hand(),
     thrustGrip: thrust,
     snap: 0.72,
-    guide: [-0.15, -0.1],
+    guide: [-0.2, -0.05],
     hipsOffset: { z: 0.04, y: 0, pitch: 0.06 },
     stanceWidth: 1.25,
     kneeBendBias: 0.42,
@@ -105,8 +122,9 @@ export const STANCES: Record<StyleId, Stance> = {
   stapler: {
     idle: 'gun',
     win: 'fold',
-    gripOffset: hand(0.01, -0.075, 0.03, PI + 0.23),
-    thrustGrip: hand(0.01, -0.075, 0.03, PI + 0.23),
+    gripOffset: hand(0, 0, 0, PI + 0.23),
+    thrustGrip: hand(0, 0, 0, PI + 0.23),
+    hold: [0, -0.03, 0.036],
     hipsOffset: { z: 0.02, y: 0, pitch: 0.03 },
     stanceWidth: 1.05,
     kneeBendBias: 0.4,
@@ -116,8 +134,8 @@ export const STANCES: Record<StyleId, Stance> = {
   cards: {
     idle: 'deck',
     win: 'cheer',
-    gripOffset: hand(),
-    thrustGrip: hand(),
+    gripOffset: hand(-0.022, -0.01, 0.018),
+    thrustGrip: hand(-0.022, -0.01, 0.018),
     hipsOffset: { z: 0.02, y: 0, pitch: 0.03 },
     stanceWidth: 1,
     kneeBendBias: 0.35,

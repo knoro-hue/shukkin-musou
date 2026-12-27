@@ -11,6 +11,9 @@ export interface Sway {
   /** 髪。前・右・後・左の根元側、続けて毛先側 */ hair: { value: THREE.Vector4[] };
   /** 裾。前から右回り */ hem: { value: THREE.Vector4[] };
   /** 胸元。w は風の位相 */ bust: { value: THREE.Vector4 };
+  /** 手首の位置（右手。左は左右を入れ替える）と、親指を曲げる度合い */ hand: { value: THREE.Vector4 };
+  /** 親指の曲げの半径、手のひらの幅 */ thumb: { value: THREE.Vector4 };
+  /** 指先を柄に沿わせる半径、第2関節の y・x、度合い */ roll: { value: THREE.Vector4 };
   /** 頭のてっぺん、腰、裾（スカートは正、長い上着は負、0 なら揺らさない）、胸元の高さ */ span: {
     value: THREE.Vector4;
   };
@@ -19,6 +22,9 @@ export const still = (): Sway => ({
   hair: { value: Array.from({ length: LOCKS * 2 }, () => new THREE.Vector4()) },
   hem: { value: Array.from({ length: HEMS }, () => new THREE.Vector4()) },
   bust: { value: new THREE.Vector4() },
+  hand: { value: new THREE.Vector4() },
+  thumb: { value: new THREE.Vector4(1, 1, 0, 0) },
+  roll: { value: new THREE.Vector4(1, 0, 0, 0) },
   span: { value: new THREE.Vector4(9, 0, 0, 9) },
 });
 

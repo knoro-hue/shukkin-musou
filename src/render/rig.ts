@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { unblended, uncorrected } from '../config/check';
 import { CEL } from '../config/look';
-import { CHAIN, type Stance } from '../config/stance';
+import { CHAIN, GRIP, type Stance } from '../config/stance';
+import { palmOf, type Palm } from './grip';
 import { GeoBag, type PartOpt } from './geo';
 import { mirrorMaterial, outlineMaterial, toonMaterial } from './materials';
 import { caster } from './shade';
@@ -36,10 +37,10 @@ const RIGHT = new THREE.Vector3(1, 0, 0),
   NECK = B('neck'),
   /** 腰から手までの骨。[左, 右] */
   ARM = ['L', 'R'].map((s) => ['hips', 'spine', 'torso', `clav${s}`, `arm${s}1`, `arm${s}2`, `hand${s}`].map(B)),
-  /** 手首から見た右の手のひらの中心 */ PALM = new THREE.Vector3(0.01, -0.075, 0.02),
-  /** 両手の間の最小の幅 */ APART = 0.17,
-  /** 指を曲げる角度と、骨ごとの向き */ CURL = 1.35,
-  FINGERS = ['L', 'R'].flatMap((s, i) => [1, 2].map((n): [number, number] => [B(`fing${s}${n}`), i ? 1 : -1])),
+  /** 何も持たない握りこぶしの、指の曲げ */ CURL = [1.35, 1.35],
+  FINGERS = ['L', 'R'].flatMap((s, i) =>
+    [0, 1].map((n): [number, number, number] => [B(`fing${s}${n + 1}`), i ? 1 : -1, n]),
+  ),
   VD = new THREE.Vector3(),
   VE = new THREE.Vector3(),
   VF = new THREE.Vector3(),
@@ -140,7 +141,7 @@ export class CharModel {
     readonly height: number,
     private toon: THREE.MeshToonMaterial = toonMaterial(),
     private far?: THREE.BufferGeometry,
-    sway?: Sway,
+    private sway?: Sway,
   ) {
     this.line = outlineMaterial(outline * CEL.line, toon.map ?? undefined, sway);
     const mesh = new THREE.SkinnedMesh(geo, this.toon),
@@ -249,7 +250,32 @@ export class CharModel {
   /** 両手で持つ柄。左手を guide の範囲に添える */ shaft: THREE.Object3D | null = null;
   /** 手を運ぶ先（世界の座標）と、その強さ。[左, 右] */
   readonly carry = [0, 1].map(() => ({ to: new THREE.Vector3(), k: 0 }));
-  /** 指を握り込む */ fist = false;
+  /** 手の形。fist は握りこぶし、hilt は柄に巻き付ける */ grasp: 'open' | 'fist' | 'hilt' = 'open';
+  /** 刃を前へ倒すために、手首を曲げる角度。[左, 右] */ readonly cock = [0, 0];
+  private gauge: Palm | null = null;
+  /** モデルから測った手の寸法 */
+  get palm(): Palm {
+    if (this.gauge) return this.gauge;
+    const at = (n: string) => this.rest[B(n)],
+      abs = new THREE.Vector3();
+    for (const n of ARM[1]) abs.add(this.rest[n]);
+    return (this.gauge = palmOf(this.near, { f1: B('fingR1') }, abs, at('fingR1'), at('fingR2')));
+  }
+  private thumb = 0;
+  /** 親指を柄へ回す。骨がないので、頂点の側で曲げる（materials.ts の swayed） */
+  private fold(dt: number, snap: boolean) {
+    const s = this.sway;
+    if (!s) return;
+    const want = this.grasp === 'open' ? 0 : 1;
+    if (!want && this.thumb < 0.002) return;
+    this.thumb = snap ? want : this.thumb + (want - this.thumb) * (1 - Math.exp(-14 * dt));
+    const p = this.palm,
+      abs = V.set(0, 0, 0);
+    for (const n of ARM[1]) abs.add(this.rest[n]);
+    s.hand.value.set(Math.abs(abs.x), abs.y, abs.z + p.band[1], this.thumb);
+    s.thumb.value.set(p.w * GRIP.thumb.bend, p.w, 0, 0);
+    s.roll.value.set(...p.roll, this.grasp === 'fist' ? 0 : this.thumb);
+  }
   /** 大技のために重ねる姿勢 */ readonly brace: Brace = { low: 0, tuck: 0 };
   pose(name: string, t = 0, rate = 20) {
     this.poseName = name;
@@ -550,13 +576,20 @@ export class CharModel {
     const g = this.stance?.guide,
       ref = this.poseName,
       busy = !guardPose(ref) && !ref.startsWith('swing:') && ref !== 'parry' && ref !== 'charge';
+    const PALM = this.palm.at,
+      // 両手の間の最小の幅。長柄は広く、剣は手がそろう幅
+      APART = this.palm.w * (g && g[1] > 0.1 ? GRIP.pole : GRIP.pair);
+    this.cock.forEach((a, i) => {
+      if (a) this.bones[ARM[i][6]].quaternion.multiply(Q.setFromAxisAngle(RIGHT, a));
+    });
     let want = 0;
     // 離すときも、手を戻し切るまで続ける
     if (g && this.shaft && (!busy || this.hold2 > 0.01)) {
       // 主の手の先にある柄の、位置と向き（人物の座標）
       this.chainTo(ARM[1], VA, QA);
       const socket = this.shaft.parent!,
-        o = V.copy(socket.position).applyQuaternion(QA).add(VA),
+        // 柄の上で、主の手のひらの中心が来る点
+        o = V.copy(PALM).applyQuaternion(QA).add(VA),
         dir = VC.set(0, 1, 0).applyQuaternion(socket.quaternion).applyQuaternion(QA);
       const from = VD.copy(o);
       this.chainTo(ARM[0], VB, QB);
@@ -613,7 +646,11 @@ export class CharModel {
       at.sub(V.set(i ? PALM.x : -PALM.x, PALM.y, PALM.z).applyQuaternion(QB));
       this.grab(i, at, QB, c.k);
     });
-    if (this.fist) for (const [b, s] of FINGERS) this.bones[b].quaternion.setFromAxisAngle(AHEAD, s * CURL);
+    if (this.grasp !== 'open') {
+      const c = this.grasp === 'hilt' ? this.palm.curl : CURL;
+      for (const [b, s, n] of FINGERS) this.bones[b].quaternion.setFromAxisAngle(AHEAD, s * c[n]);
+    }
+    this.fold(dt, snap);
   }
   /** 腰から line の終わりの骨までたどった、付け根の位置と向き（人物の座標） */
   private chainTo(line: number[], at: THREE.Vector3, q: THREE.Quaternion) {

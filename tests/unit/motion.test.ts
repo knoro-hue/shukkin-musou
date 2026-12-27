@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { STYLES } from '../../src/config/moves';
 import { bladeOf, phaseOf, timeOf, type SwingRef } from '../../src/config/swings';
-import { RECOIL, STANCES, victoryAt } from '../../src/config/stance';
+import { GRIP, RECOIL, STANCES, victoryAt } from '../../src/config/stance';
+import { HILT, weaponGeometry } from '../../src/render/arsenal';
+import { palmOf } from '../../src/render/grip';
 import { describe, expect, it } from 'vitest';
 import { BONES, CLIP_INFO, clip, gait, motion, MOVES, sample, type Sample } from '../../src/render/motion';
 
@@ -161,5 +163,52 @@ describe('構えと技の段階', () => {
         for (const [b, most] of Object.entries(RECOIL))
           expect(e.setFromQuaternion(s.q[I(b)], 'XYZ').x, `${n} ${b}`).toBeGreaterThan(-most - 1e-3);
       }
+  });
+});
+
+describe('握り', () => {
+  const w = GRIP.hand,
+    thumb = GRIP.thumb.out;
+  it('柄の長さは、手1つにつき手のひらの幅の1.2〜1.5倍', () => {
+    for (const [id, { span, hands }] of Object.entries(HILT)) {
+      const k = (span[1] - span[0]) / w / hands;
+      expect(k, id).toBeGreaterThanOrEqual(GRIP.length[0]);
+      expect(k, id).toBeLessThanOrEqual(GRIP.length[1]);
+    }
+  });
+  it('指と親指が通る範囲に、鍔・柄頭・飾りの輪が入らない', () => {
+    // 武器の側の、握りの芯からの半径。どの種類・ランクでも確かめる
+    const holds = { rulers: [0], harisen: [0, -w * GRIP.pair], umbrella: [0], hammer: [0] } as const;
+    for (const [id, at] of Object.entries(holds))
+      for (let kind = 0; kind < 4; kind++)
+        for (let tier = 0; tier < 6; tier++) {
+          const P = weaponGeometry(id as 'rulers', kind, tier).attributes.position;
+          for (const y of at) {
+            // 親指は、いちばん鍔に近い手の外へ出る
+            const lo = y - w * (0.5 + GRIP.gap * 0.6),
+              hi = y + w * (0.5 + (y ? 0 : thumb));
+            let most = 0;
+            for (let i = 0; i < P.count; i++)
+              if (P.getY(i) > lo && P.getY(i) < hi) most = Math.max(most, Math.hypot(P.getX(i), P.getZ(i)));
+            expect(most, `${id} 種類${kind} 段階${tier}`).toBeLessThan(w * GRIP.girth * 1.35);
+          }
+        }
+  });
+  it('手の幅を頂点から測り、柄の芯を指の腹に乗せる', () => {
+    // 幅 0.08、厚み 0.02 の板を指に見立てる
+    const pos: number[] = [];
+    for (let y = -0.07; y > -0.12; y -= 0.005)
+      for (const z of [-0.04, 0, 0.04]) for (const x of [-0.01, 0.01]) pos.push(x, y, z);
+    const g = new THREE.BufferGeometry(),
+      n = pos.length / 3;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array(n * 4).fill(7), 4));
+    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Array(n).fill([1, 0, 0, 0]).flat(), 4));
+    const p = palmOf(g, { f1: 7 }, new THREE.Vector3(), new THREE.Vector3(0, -0.07, 0), new THREE.Vector3(0, -0.04, 0));
+    expect(p.w).toBeCloseTo(0.08, 4);
+    expect(p.r).toBeCloseTo(0.08 * GRIP.girth, 4);
+    // 芯から指の面までが、ちょうど柄の半径
+    expect(p.at.x - 0.01).toBeCloseTo(p.r, 4);
+    expect(p.at.z).toBeCloseTo(0, 4);
   });
 });

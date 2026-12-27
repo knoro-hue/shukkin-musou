@@ -485,6 +485,7 @@ export class Game extends MenuFlow {
       P.dof = 1;
       P.near = C.focus + 0.25;
       P.far = C.focus + 2.6;
+      P.hands = C.hands;
       P.render(C.scene, C.cam);
       P.grade = g;
       return;
@@ -494,6 +495,7 @@ export class Game extends MenuFlow {
     P.dof = near ? 0.95 : this.fighting ? 0.7 : 0.5;
     P.near = near ? q.dist + 0.9 : this.fighting ? 11 : 26;
     P.far = near ? q.dist + 9 : this.fighting ? 30 : 130;
+    P.hands = (this.fighting && this.player.weapon?.held.hands) || [];
     P.blur = Math.min(1, f.kick * 0.9 + this.player.rush * 0.16);
     P.split = Math.min(1, f.kick * 0.45 + (f.slowing ? 0.2 : 0));
     P.flash = store.data.settings.shake ? f.flash : f.flash * 0.35;

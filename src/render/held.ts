@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { STANCES, VICTORY, type Holster, type Socket } from '../config/stance';
+import { uncorrected } from '../config/check';
+import { GRIP, STANCES, VICTORY, type Holster, type Socket } from '../config/stance';
 import { WEAPONS, type WeaponId } from '../config/weapons';
 import { clamp } from '../core/math';
 import { wardGeometry, weaponGeometry } from './arsenal';
@@ -13,6 +14,7 @@ const E = new THREE.Euler(),
   QA = new THREE.Quaternion(),
   QB = new THREE.Quaternion(),
   P = new THREE.Vector3();
+const NONE: THREE.Object3D[] = [];
 const turn = (s: Socket, out: THREE.Quaternion) => out.setFromEuler(E.set(...s.r));
 
 /** 骨の下の取り付け口。武器はこの下にぶら下げ、持ち替えは口の間を移すだけにする */
@@ -25,13 +27,19 @@ interface Mount {
   q: THREE.Quaternion;
 }
 
+/** 武器ごとの手の形 */
+export const graspOf = (id: WeaponId): CharModel['grasp'] =>
+  id === 'psy' || id === 'cards' ? 'open' : id in WORN ? 'fist' : 'hilt';
+
 /** 人物が構えている武器。戦いと必殺の映像で共用する */
 export class Held {
   readonly parts: THREE.Group[] = [];
   private stance;
   private mounts: Mount[] = [];
+  /** 刃先までの長さ（骨の座標） */ readonly tip: number = 0;
   /** 槍の障壁 */ private ward: THREE.Group | null = null;
   private turn = 0;
+  /** 両手持ちと二刀は、両方の手 */ private gripping: THREE.Object3D[] = [];
   /** しまってからの秒数。-1 は手に持っている */ private stowT = -1;
   /** 念晶が消えていく度合い */ private fade = 0;
 
@@ -77,11 +85,17 @@ export class Held {
       });
       return;
     }
-    const g = weaponGeometry(id, kind, tier);
+    // 手の幅に合わせて、縦横同じ倍率で大きさを決める
+    const k = model.palm.w / GRIP.hand,
+      g = weaponGeometry(id, kind, tier).scale(k, k, k);
+    g.computeBoundingBox();
+    this.tip = g.boundingBox!.max.y;
     if (id === 'psy') {
       model.group.add(make(g));
       return;
     }
+    this.gripping = [model.bone.handR];
+    if (id === 'rulers' || this.stance.guide) this.gripping.push(model.bone.handL);
     const main = hang('R', g);
     if (id === 'rulers') hang('L', g);
     if (id === 'umbrella') {
@@ -113,6 +127,10 @@ export class Held {
   get stowed() {
     return this.stowT >= 0;
   }
+  /** 柄を握っている手の骨 */
+  get hands(): THREE.Object3D[] {
+    return this.stowed || graspOf(this.id) !== 'hilt' ? NONE : this.gripping;
+  }
   /** 主の手に持つ柄。両手持ちの手を添えるのに使う */
   get shaft(): THREE.Object3D | null {
     return this.stowed ? null : (this.mounts[0]?.part ?? null);
@@ -129,6 +147,7 @@ export class Held {
   stow() {
     if (this.stowed || !this.stows) return;
     this.stowT = 0;
+    this.model.cock.fill(0);
     this.model.group.updateMatrixWorld(true);
     for (const m of this.mounts) {
       if (!m.stow) continue;
@@ -170,9 +189,27 @@ export class Held {
     const a = this.stance.gripOffset,
       b = this.stance.thrustGrip ?? a;
     if (!a || !b) return;
-    for (const { equip, part } of this.mounts) {
-      equip.position.set(...a.p).lerp(P.set(...b.p), grip);
+    const palm = this.model.palm,
+      k = palm.w / GRIP.hand,
+      // 刃を前へ倒す角度の一部は、手首で受け持つ
+      cock = uncorrected() ? 0 : (b.r[0] - a.r[0]) * grip * GRIP.cock;
+    for (const { equip, part, side } of this.mounts) {
+      const m = side === 'R' ? 1 : -1;
+      this.model.cock[side === 'R' ? 1 : 0] = cock;
       equip.quaternion.copy(turn(a, QA)).slerp(turn(b, QB), grip);
+      equip.quaternion.premultiply(QB.setFromAxisAngle(P.set(1, 0, 0), -cock));
+      // 武器の hold の点を、手のひらの中心に重ねる
+      equip.position
+        .set(...a.p)
+        .lerp(P.set(...b.p), grip)
+        .add(palm.at);
+      equip.position.x *= m;
+      if (this.stance.hold)
+        equip.position.sub(
+          P.set(...this.stance.hold)
+            .multiplyScalar(k)
+            .applyQuaternion(equip.quaternion),
+        );
       equip.scale.setScalar(a.s ?? 1);
       part.position.set(0, 0, 0);
       part.quaternion.identity();
@@ -183,6 +220,7 @@ export class Held {
     }
   }
   dispose() {
+    this.model.cock.fill(0);
     for (const p of this.parts) {
       p.removeFromParent();
       p.traverse((c) => {
