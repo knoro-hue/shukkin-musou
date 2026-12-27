@@ -3,7 +3,7 @@ import { Bgm } from './bgm';
 import type { CueId } from './cues';
 import { Kit } from './kit';
 import type { TrackId } from './tracks';
-import { lineOf, NAMED, SLOTS } from '../config/voice';
+import { BUSES, DUCK, lineOf, NAMED, SLOTS, type Bus } from '../config/voice';
 import { VoiceController } from './voice';
 
 type Sfx =
@@ -55,15 +55,10 @@ const RECORDED: Partial<Record<Sfx, [CueId | '~swing' | '~big' | '~hit' | '~smas
   copier: ['boom', 0.9, 1.15],
   coin: ['coin', 0.6],
   heal: ['heal', 0.7],
-  paper: ['cards.swing', 0.8],
+  paper: ['paper.swing', 0.8],
   charge: ['psy.big', 0.8, 0.8],
   inhale: ['psy.big', 0.9, 0.55],
 };
-
-/** BGM の大きさ（効果音に対して） */
-const MUSIC = 0.5;
-/** 声の大きさ（効果音に対して） */
-const SPEECH = 0.9;
 
 /** 戦いの音は録音（kit.ts）、画面の合図はその場で合成し、BGM は音源を流す。最初のタップまで何も鳴らさない */
 class AudioEngine {
@@ -75,7 +70,7 @@ class AudioEngine {
   private bgm = new Bgm();
   private kit = new Kit();
   readonly voice = new VoiceController();
-  private speech!: GainNode;
+  /** 曲・効果音・声・カットインの声。別々の大きさで、master にまとまる */ private bus!: Record<Bus, GainNode>;
   /** 強い一撃の間だけ曲を下げる */ private dip!: GainNode;
   /** いま持っている武器。振りと当たりの音が変わる */ arm: StyleId = 'fists';
   private last = new Map<string, number>();
@@ -98,14 +93,18 @@ class AudioEngine {
       const comp = c.createDynamicsCompressor();
       this.master.connect(comp);
       comp.connect(c.destination);
+      this.bus = Object.fromEntries(
+        (Object.entries(BUSES) as [Bus, number][]).map(([k, v]) => {
+          const g = c.createGain();
+          g.gain.value = v;
+          g.connect(this.master);
+          return [k, g];
+        }),
+      ) as Record<Bus, GainNode>;
       this.music = c.createGain();
-      this.music.gain.value = MUSIC;
       this.dip = c.createGain();
-      this.music.connect(this.dip).connect(this.master);
-      this.speech = c.createGain();
-      this.speech.gain.value = SPEECH;
-      this.speech.connect(this.master);
-      this.voice.attach(c, this.speech);
+      this.music.connect(this.dip).connect(this.bus.BGM);
+      this.voice.attach(c, this.bus);
       this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -133,7 +132,7 @@ class AudioEngine {
   duck(on: boolean) {
     if (this.ctx && on !== this.ducked) {
       this.ducked = on;
-      this.music.gain.setTargetAtTime(on ? MUSIC * 0.25 : MUSIC, this.ctx.currentTime, 0.08);
+      this.music.gain.setTargetAtTime(on ? 0.25 : 1, this.ctx.currentTime, 0.08);
     }
   }
 
@@ -154,7 +153,7 @@ class AudioEngine {
     len: number,
     type: OscillatorType,
     g: number,
-    out: AudioNode = this.master,
+    out: AudioNode = this.bus.SFX,
   ) {
     const c = this.ctx!,
       o = c.createOscillator(),
@@ -175,7 +174,7 @@ class AudioEngine {
     freq: number,
     g: number,
     type: BiquadFilterType = 'bandpass',
-    out: AudioNode = this.master,
+    out: AudioNode = this.bus.SFX,
     freq1 = freq,
   ) {
     const c = this.ctx!,
@@ -204,24 +203,34 @@ class AudioEngine {
     // 同じ音の重なりすぎを防ぐ
     if (c.currentTime + delay - (this.last.get(id) ?? -1) < 0.035) return true;
     this.last.set(id, c.currentTime + delay);
-    this.kit.play(c, this.master, id, gain, rate, delay);
+    this.kit.play(c, this.bus.SFX, id, gain, rate, delay);
     if (id.endsWith('.smash') || id === 'boom') this.duckFor(0.3);
     return true;
   }
-  /** 声を出す。who は主人公か強敵の id、line は鍵か技の名前。音源の無い声は何も起きない */
+  /** 声を出す。who は主人公か強敵の id、line は鍵か必殺技の名前。音源の無い声は何も起きない */
   say(who: string | undefined, line: string) {
-    // 名乗りやセリフの間は、曲を少し下げる
-    if (!this.voice.say(who, line)) return;
-    const sec = SLOTS[lineOf(NAMED.get(line) ?? line).slot].duck;
-    if (sec) this.duckFor(sec);
+    // セリフの間は、曲を下げる
+    const sec = this.voice.say(who, line);
+    if (sec && SLOTS[lineOf(NAMED.get(line) ?? line).slot].duck) this.duckFor(sec);
   }
-  /** 曲を一瞬だけ下げて、一撃を前に出す */
-  private duckFor(sec: number) {
+  /** 顔のカットイン。曲を下げて、声と技名を前に出す */
+  cutin() {
+    if (this.running) this.duckFor(DUCK.cutin);
+  }
+  /** ほんの一瞬、曲を消して息をのませる */
+  hush(sec: number) {
+    if (this.running) this.duckFor(sec, 0.05);
+  }
+  private dipEnd = 0;
+  /** 曲を sec 秒だけ下げる。先に始まった、もっと長いものは縮めない */
+  private duckFor(sec: number, to = DUCK.to) {
     const g = this.dip.gain,
-      t = this.ctx!.currentTime;
+      t = this.ctx!.currentTime,
+      end = (this.dipEnd = Math.max(this.dipEnd, t + sec));
     g.cancelScheduledValues(t);
-    g.setTargetAtTime(0.45, t, 0.012);
-    g.setTargetAtTime(1, t + sec * 0.5, sec * 0.5);
+    g.setTargetAtTime(to, t, DUCK.into);
+    if (end > t + sec) g.setTargetAtTime(DUCK.to, t + sec, DUCK.into);
+    g.setTargetAtTime(1, end, DUCK.out / 3);
   }
 
   /** arm は、持っている武器と違う音で鳴らすとき */
@@ -235,10 +244,10 @@ class AudioEngine {
     this.last.set(id, t);
     switch (id) {
       case 'swing':
-        this.burst(t, 0.12, 900, 0.22, 'bandpass', this.master, 2400);
+        this.burst(t, 0.12, 900, 0.22, 'bandpass', this.bus.SFX, 2400);
         break;
       case 'swingHeavy':
-        this.burst(t, 0.22, 420, 0.4, 'bandpass', this.master, 1500);
+        this.burst(t, 0.22, 420, 0.4, 'bandpass', this.bus.SFX, 1500);
         break;
       case 'shoot':
         this.burst(t, 0.05, 3800, 0.55, 'highpass');
@@ -255,7 +264,7 @@ class AudioEngine {
         this.tone(t, 210, 70, 0.11, 'square', 0.35);
         break;
       case 'heavy':
-        this.burst(t, 0.28, 700, 0.9, 'lowpass', this.master, 120);
+        this.burst(t, 0.28, 700, 0.9, 'lowpass', this.bus.SFX, 120);
         this.tone(t, 150, 32, 0.34, 'sine', 1);
         this.tone(t, 320, 60, 0.12, 'sawtooth', 0.3);
         break;
@@ -264,7 +273,7 @@ class AudioEngine {
         this.burst(t, 0.1, 600, 0.5);
         break;
       case 'dodge':
-        this.burst(t, 0.2, 2600, 0.3, 'bandpass', this.master, 700);
+        this.burst(t, 0.2, 2600, 0.3, 'bandpass', this.bus.SFX, 700);
         break;
       case 'perfect':
         this.tone(t, 1300, 2600, 0.35, 'sine', 0.3);
@@ -275,7 +284,7 @@ class AudioEngine {
         this.burst(t, 0.06, 4200, 0.4);
         break;
       case 'break':
-        this.burst(t, 0.35, 3400, 0.55, 'highpass', this.master, 1200);
+        this.burst(t, 0.35, 3400, 0.55, 'highpass', this.bus.SFX, 1200);
         this.tone(t, 180, 50, 0.2, 'square', 0.3);
         break;
       case 'pickup':
@@ -286,7 +295,7 @@ class AudioEngine {
         this.tone(t + 0.05, 1980, 1980, 0.12, 'square', 0.12);
         break;
       case 'throw':
-        this.burst(t, 0.25, 500, 0.5, 'bandpass', this.master, 1800);
+        this.burst(t, 0.25, 500, 0.5, 'bandpass', this.bus.SFX, 1800);
         break;
       case 'special':
         [0, 4, 7, 12].forEach((n, i) =>
@@ -295,7 +304,7 @@ class AudioEngine {
         break;
       case 'stamp':
         this.tone(t, 110, 24, 0.55, 'sine', 1.1);
-        this.burst(t, 0.25, 380, 1, 'lowpass', this.master, 80);
+        this.burst(t, 0.25, 380, 1, 'lowpass', this.bus.SFX, 80);
         break;
       case 'warn':
         this.tone(t, 880, 880, 0.07, 'square', 0.1);
@@ -319,11 +328,11 @@ class AudioEngine {
         this.tone(t, 180, 60, 0.3, 'sine', 0.7);
         break;
       case 'shout':
-        this.burst(t, 0.7, 500, 1, 'bandpass', this.master, 200);
+        this.burst(t, 0.7, 500, 1, 'bandpass', this.bus.SFX, 200);
         this.tone(t, 180, 90, 0.7, 'sawtooth', 0.6);
         break;
       case 'inhale':
-        this.burst(t, 1.2, 300, 0.4, 'bandpass', this.master, 2600);
+        this.burst(t, 1.2, 300, 0.4, 'bandpass', this.bus.SFX, 2600);
         break;
       case 'paper':
         this.burst(t, 0.12, 5200, 0.24, 'highpass');
@@ -347,7 +356,7 @@ class AudioEngine {
         break;
       case 'copier':
         this.tone(t, 90, 30, 0.6, 'square', 0.6);
-        this.burst(t, 0.4, 900, 1, 'lowpass', this.master, 100);
+        this.burst(t, 0.4, 900, 1, 'lowpass', this.bus.SFX, 100);
         break;
       case 'push':
         this.tone(t, 240, 330, 0.07, 'square', 0.22);

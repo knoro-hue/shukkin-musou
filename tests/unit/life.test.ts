@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DELTA, FOCUS, LIFE } from '../../src/config/life';
+import { rankPrice } from '../../src/config/arms';
 import { BILLS, DEBT, lessonFee, SHOP, SKILL_MAX, SKILLS, type SkillId } from '../../src/config/grow';
 import { JOBS, pickJob } from '../../src/life/jobs';
 import { REST_IDS, restNeed, RESTS } from '../../src/config/rest';
@@ -94,7 +95,7 @@ describe('給料と評価', () => {
   it('増減は決めた幅に収まり、下限と上限を超えない', () => {
     for (const k of Object.keys(DELTA) as (keyof typeof DELTA)[])
       for (let i = 0; i < 200; i++) {
-        const l = newLife(1, 'taira', 'umbrella', 'coat'),
+        const l = newLife(1, 'taira', 'rulers', 'coat'),
           r = apply(l, k);
         expect(r.pay).toBeGreaterThanOrEqual(DELTA[k].pay[0]);
         expect(r.pay).toBeLessThanOrEqual(DELTA[k].pay[1]);
@@ -109,16 +110,14 @@ describe('給料と評価', () => {
   });
   it('スーツを着ていると、増える額は2割増え、減る額は2割減る', () => {
     for (const k of ['great', 'fail'] as const) {
-      const [a, b] = (['coat', 'suit'] as const).map(
-        (o) => apply(newLife(1, 'taira', 'umbrella', o), k, () => 0.5).pay,
-      );
+      const [a, b] = (['coat', 'suit'] as const).map((o) => apply(newLife(1, 'taira', 'rulers', o), k, () => 0.5).pay);
       expect(b / a).toBeCloseTo(k === 'great' ? 1.2 : 0.8, 1);
     }
   });
   it('属性を選べなかった頃の保存は、武器に合った属性になる', () => {
-    const { element: _e, ...old } = newLife(1, 'matoba');
+    const { element: _e, ...old } = newLife(1, 'matoba', 'stapler');
     expect(reviveLife(old).element).toBe('bolt');
-    expect(reviveLife({ ...old, element: 'light' }).element).toBe('light');
+    expect(reviveLife({ ...old, element: 'fire' }).element).toBe('fire');
   });
   it('マイナスのほうが大きく、殴って得をすることは少ない', () => {
     expect(-DELTA.fail.pay[0]).toBeGreaterThan(DELTA.great.pay[1]);
@@ -165,21 +164,37 @@ describe('成長と買い物', () => {
     for (let i = 0; i < SKILL_MAX; i++) n += lessonFee(i) * Object.keys(SKILLS).length;
     expect(n).toBeLessThan((LIFE.startPay / LIFE.payDays) * 261 * 0.6);
   });
-  it('武器は一度買えば持ち替え自由。最初の武器は主人公ごとに持っている', () => {
+  it('なくした武器は、買値と鍛えた分を返し、使っていた人には最初の武器を渡す', () => {
+    const old = {
+      ...newLife(1),
+      money: 1_000,
+      gear: 'bow',
+      owned: ['fists', 'bow', 'cards'],
+      arms: { bow: { rank: 3, kind: 1, kinds: [0, 1], nodes: ['zeal1'], slots: [1, 0] } },
+    };
+    const l = reviveLife(JSON.parse(JSON.stringify(old)));
+    expect(l.gear).toBe('psy');
+    expect(l.owned).toEqual(['fists', 'psy']);
+    // 弓と手裏剣の買値、ランク2回分、派生1つ
+    expect(l.money).toBe(1_000 + 54_000 + 24_000 + rankPrice(1).money! + rankPrice(2).money! + 4_000);
+    expect(Object.keys(l.arms)).not.toContain('bow');
+    expect(reviveLife(JSON.parse(JSON.stringify(l))).money).toBe(l.money);
+  });
+  it('武器は一度買えば持ち替え自由。最初の武器は、全員が超能力', () => {
     const l = { ...newLife(1), money: 60_000 };
-    expect(l.gear).toBe('umbrella');
-    expect(equip(l, 'cards', 24_000)).toBe(true);
+    expect(l.gear).toBe('psy');
+    expect(equip(l, 'stapler', 24_000)).toBe(true);
     expect(l.money).toBe(36_000);
-    expect(equip(l, 'umbrella', 12_000)).toBe(true);
+    expect(equip(l, 'psy', 12_000)).toBe(true);
     expect(l.money).toBe(36_000);
-    expect(l.gear).toBe('umbrella');
-    expect(equip(l, 'hammer', 98_000)).toBe(false);
+    expect(l.gear).toBe('psy');
+    expect(equip(l, 'harisen', 98_000)).toBe(false);
     SHOP.forEach((s, i) => {
       if (i) expect(s.price).toBeGreaterThan(SHOP[i - 1].price);
     });
-    expect(newLife(1, 'matoba').owned).toEqual(['fists', 'stapler']);
-    const l2 = reviveLife(newLife(1, 'matoba', 'hammer', 'hoodie' as never));
-    expect([l2.owned, l2.gear, l2.outfit]).toEqual([['fists', 'hammer'], 'hammer', 'tweed']);
+    expect(newLife(1, 'matoba').owned).toEqual(['fists', 'psy']);
+    const l2 = reviveLife(newLife(1, 'matoba', 'harisen', 'hoodie' as never));
+    expect([l2.owned, l2.gear, l2.outfit]).toEqual([['fists', 'harisen'], 'harisen', 'tweed']);
     expect(reviveLife({ ...newLife(1), outfit: 'x' } as never).outfit).toBe('suit');
   });
   it('武器を選べなかった頃の保存も読み込める', () => {
@@ -187,8 +202,8 @@ describe('成長と買い物', () => {
     const l = reviveLife({ ...old, day: 40, owned: ['harisen'], gear: null } as never);
     expect(l.hero).toBe('taira');
     expect(l.day).toBe(40);
-    expect(l.owned.sort()).toEqual(['fists', 'harisen', 'umbrella']);
-    expect(l.gear).toBe('umbrella');
+    expect(l.owned.sort()).toEqual(['fists', 'harisen', 'psy']);
+    expect(l.gear).toBe('psy');
   });
   it('急な出費は最初の2日と最終日には来ず、年に数十回。文面が収まる', () => {
     let n = 0;

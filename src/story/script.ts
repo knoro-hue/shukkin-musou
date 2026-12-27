@@ -1,3 +1,4 @@
+import { STORES, type StoreId } from '../config/items';
 import { EXEC, MEET } from '../config/office';
 import { MY_SEAT } from '../config/stages';
 import { JOKER } from '../config/rivals';
@@ -53,6 +54,26 @@ function* jerk(c: Ctx, name: string, hello: string, opts: [string, string][], pu
   if (a === opts.length) c.after.hit = true;
   else yield say(name, opts[a][1]);
 }
+/** 店員。声を掛けると売り場が開く */
+const clerk = (id: StoreId, name: string, model: NpcDef['model'], lines: string[], buy = '買い物をする'): NpcDef => {
+  const [x, z, dir] = STORES[id].at,
+    // 売り台の横、正面寄りに立つ
+    u = 1.95,
+    o = 0.75;
+  return {
+    id: `shop-${id}`,
+    stage: 'akiba',
+    name,
+    x: x + Math.cos(dir) * u + Math.sin(dir) * o,
+    z: z - Math.sin(dir) * u + Math.cos(dir) * o,
+    dir,
+    model,
+    foe: 'mate',
+    *talk(c) {
+      if ((yield ask(lines[today(c, lines.length, 20)], [buy, 'また今度'], name)) === 0) c.after.store = id;
+    },
+  };
+};
 const jerkNpc = (
   id: string,
   name: string,
@@ -392,6 +413,30 @@ export const NPCS: NpcDef[] = [
       ['並んでください', '並ぶとか、昭和？'],
     ],
     '列の最後尾まで飛ばす',
+  ),
+  // --- 店 ---
+  clerk('drug', '薬局 早川', LOOKS.clerkA, [
+    'いらっしゃいませ。二日酔いですか、喧嘩ですか。',
+    '無理は禁物ですよ。……と、毎朝言っています。',
+  ]),
+  clerk('burger', '店員 丸山', LOOKS.clerkB, [
+    'ご一緒に、有休はいかがですか？',
+    '定時までに食べきれるサイズ、ございます。',
+  ]),
+  clerk('cafe', '店主 織部', LOOKS.clerkC, [
+    '急ぎの人ほど、座っていくものですよ。',
+    '今日の豆は深煎りです。あなたの目の下と同じ色。',
+  ]),
+  clerk(
+    'dark',
+    '闇商人',
+    LOOKS.dealer,
+    [
+      '……見ない顔だね。いや、いい顔だ。力に飢えた顔だ。',
+      '表の店じゃ扱えない石がある。値段？ 聞いてから腰を抜かしな。',
+      'この石で会社が傾いたことがある。もちろん、買った側のね。',
+    ],
+    '石を見せてもらう',
   ),
   // --- ビルの1階と3階 ---
   {

@@ -1,13 +1,14 @@
 import type { Room } from '../life/room';
 import * as THREE from 'three';
 import { floorAt } from '../config/hall';
-import type { PropKind, AnyStage } from '../config/stages';
+import type { PropKind, StageDef } from '../config/stages';
 import { outlineMaterial, toonMaterial } from '../render/materials';
 import { caster } from '../render/shade';
 import { resolve, type Box, type Point } from './collision';
 import { vendingModel } from './models';
 import { PROPS, type PropSpec } from './props';
-import { ARENA_R } from '../config/arenas';
+import { ARENA_R, CLEAR_R, type Site } from '../config/arenas';
+import { FloorGlow } from './glow';
 import { buildScenery, type View } from './scenery';
 
 export interface Prop {
@@ -46,9 +47,11 @@ export class Stage {
   private toon = toonMaterial();
   private line = outlineMaterial(0.012);
   private o = new THREE.Object3D();
+  /** 技の光を受ける床 */ readonly lit = new FloorGlow();
+  /** 戦っている間の、場の中心 */ site: Site | null = null;
 
   constructor(
-    readonly def: AnyStage,
+    readonly def: StageDef,
     evening = false,
     room?: Room,
   ) {
@@ -57,7 +60,7 @@ export class Stage {
     this.group.add(this.scenery.group);
     this.boxes.push(...this.scenery.boxes);
 
-    const list: AnyStage['props'] = [];
+    const list: StageDef['props'] = [];
     for (const p of def.props) {
       list.push(p);
       if (p.kind === 'desk') list.push({ ...p, kind: 'monitor' });
@@ -97,6 +100,7 @@ export class Stage {
       this.inst.set(kind, [a, b, c]);
     }
     this.fill();
+    this.group.add(this.lit.mesh);
 
     const vending = def.vending.length ? vendingModel() : null!;
     for (const v of def.vending) {
@@ -126,7 +130,7 @@ export class Stage {
 
   /** 床の高さ。街のビルの中だけ 0 以外になる */
   level(x: number, z: number) {
-    return this.def.theme === 'akiba' ? floorAt(x, z) : 0;
+    return this.def.theme === 'akiba' ? floorAt(x + (this.site?.x ?? 0), z + (this.site?.z ?? 0)) : 0;
   }
   /**
    * 主人公のいる階。人・技・カメラは常に高さ0を床として動かし、代わりに景色を下げる。
@@ -135,7 +139,15 @@ export class Stage {
   base = 0;
   rise(x: number, z: number) {
     this.base = this.level(x, z);
-    this.group.position.y = -this.base;
+    this.group.position.set(-(this.site?.x ?? 0), -this.base, -(this.site?.z ?? 0));
+  }
+  /** ここで戦う。場の中心が原点に来るよう景色をずらし、中の物と人をどける。null で元へ戻す */
+  fight(site: Site | null) {
+    this.site = site;
+    this.lit.mesh.visible = !!site;
+    if (site) this.lit.mesh.position.set(site.x, this.level(0, 0) + 0.03, site.z);
+    this.scenery.loft?.(!!site);
+    this.rise(0, 0);
   }
   /** 主人公の床から見た、その場所の床の高さ */
   lift(x: number, z: number) {
@@ -147,10 +159,10 @@ export class Stage {
   private fill(v?: View) {
     // 近い順に並べ、輪郭線の形は 7m まで、影の形は 10m までの分だけ描く。遠くの線は画面全体の線描きが受け持つ
     const far = (p: Prop) => (v ? Math.hypot(p.x - v.x, p.z - v.z) : 0),
-      list = this.props.filter((p) => p.alive).sort((p, q) => far(p) - far(q));
+      list = this.props.filter((p) => p.alive && !this.inRing(p)).sort((p, q) => far(p) - far(q));
     for (const q of v ? this.vendings : []) {
       const d = Math.hypot(q.x - v!.x, q.z - v!.z);
-      q.mesh.visible = d > this.clear;
+      q.mesh.visible = d > this.clear && !this.inRing(q);
       q.mesh.children[1].visible = d < 7;
       q.mesh.children[2].visible = d < 10;
     }
@@ -177,6 +189,10 @@ export class Stage {
       for (const m of [a, b, c]) m.visible = m.count > 0;
       a.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  private inRing(p: Point) {
+    return !!this.site && Math.hypot(p.x - this.site.x, p.z - this.site.z) < CLEAR_R;
   }
 
   /** 壊れたら true */
@@ -207,23 +223,20 @@ export class Stage {
     return this.doorState === 'closed' || this.doorState === 'opening' ? { ...b, minZ: this.def.crestDoorZ! + 0.3 } : b;
   }
   move(p: Point, r: number) {
-    const h = resolve(p, r, this.boxes, this.area());
-    if (this.scenery.ground?.push(p, r)) h.wall = true;
-    if (this.def.arena) {
+    if (this.site) {
       // 戦いの場は丸い
       const d = Math.hypot(p.x, p.z),
-        R = ARENA_R - r;
-      if (d > R) {
+        R = ARENA_R - r,
+        wall = d > R;
+      if (wall) {
         p.x *= R / d;
         p.z *= R / d;
-        h.wall = true;
       }
+      return { wall, box: null };
     }
+    const h = resolve(p, r, this.boxes, this.area());
+    if (this.scenery.ground?.push(p, r)) h.wall = true;
     return h;
-  }
-  /** 戦いの場の、光を受ける床 */
-  get lit() {
-    return this.scenery.lit;
   }
   /** 街の建物の中か */
   get ground() {
@@ -258,7 +271,10 @@ export class Stage {
     } else if (this.doorState === 'closed') this.doorState = 'opening';
   }
 
-  update(t: number, dt: number, view?: View) {
+  update(t: number, dt: number, v?: View) {
+    const c = this.site,
+      view = v && c ? { ...v, x: v.x + c.x, z: v.z + c.z, px: v.px + c.x, pz: v.pz + c.z, ring: c } : v;
+    this.lit.update(dt);
     this.scenery.update(t, dt, view);
     for (const p of this.props) if (p.wobble > 0) p.wobble = Math.max(0, p.wobble - dt);
     this.fill(view);

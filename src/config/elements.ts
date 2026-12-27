@@ -1,6 +1,6 @@
 import type { BossId } from './bosses';
 import type { EnemyId } from './enemies';
-import { ELEMENTS, type Element } from './look';
+import { ELEMENTS, FROST, HOLY, STONE, type Element } from './look';
 import type { StyleId } from './moves';
 
 /** 武器と別に選べる属性 */
@@ -12,11 +12,11 @@ export interface ElementDef extends Element {
 }
 export const ELEMENT: Record<ElementId, ElementDef> = {
   fire: { ...ELEMENTS.fists, mark: '炎', name: 'ファイア', note: '当てた相手が燃え、2手番のあいだ体力が減る' },
-  water: { ...ELEMENTS.umbrella, mark: '氷', name: 'ブリザード', note: '当てた相手の番が、2手番のあいだ遅くなる' },
+  water: { ...FROST, mark: '氷', name: 'ブリザード', note: '当てた相手の番が、2手番のあいだ遅くなる' },
   bolt: { ...ELEMENTS.rulers, mark: '雷', name: 'サンダー', note: '技が当たると、近くのもう1人にも電気が走る' },
   wind: { ...ELEMENTS.harisen, mark: '風', name: 'エアロ', note: '遠くへ吹き飛ばし、やる気が3割多くたまる' },
-  earth: { ...ELEMENTS.hammer, mark: '地', name: 'ストーン', note: '威力が1割上がり、相手の体勢を崩しやすい' },
-  light: { ...ELEMENTS.cards, mark: '光', name: 'ホーリー', note: '当てるたびに体力が少し戻る' },
+  earth: { ...STONE, mark: '地', name: 'ストーン', note: '威力が1割上がり、相手の体勢を崩しやすい' },
+  light: { ...HOLY, mark: '光', name: 'ホーリー', note: '当てるたびに体力が少し戻る' },
 };
 export const ELEMENT_IDS = Object.keys(ELEMENT) as ElementId[];
 

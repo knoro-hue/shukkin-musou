@@ -108,14 +108,9 @@ const gift = (id: GiftId, name: string) => ({ id, name, note: NOTE[id] });
 /** 武器ごとの派生能力（gift1〜3） */
 export const GIFTS: Record<GearId, { id: GiftId; name: string; note: string }[]> = {
   fists: [gift('flow', '龍の呼吸'), gift('opener', '後の先'), gift('thirst', '龍脈の息吹')],
-  umbrella: [gift('opener', '竜眼'), gift('wave', '竜牙飛ばし'), gift('after', '逆鱗爆破')],
   rulers: [gift('flow', '月光加速'), gift('thirst', '月の雫'), gift('wave', '影刃飛ばし')],
   harisen: [gift('wave', '黒炎波'), gift('after', '冥王の怒り'), gift('execute', '断罪の刃')],
-  hammer: [gift('aegis', '不動の戦気'), gift('after', '地脈噴出'), gift('execute', '処刑人の斧')],
   stapler: [gift('split', '双発機構'), gift('execute', '終末の魔弾'), gift('opener', '神速装填')],
-  cards: [gift('split', '双輪'), gift('flow', '星の巡り'), gift('thirst', '星の加護')],
-  legs: [gift('opener', '縮地'), gift('flow', '風神の追い風'), gift('after', '烈風炸裂')],
-  bow: [gift('opener', '鷹の眼'), gift('wave', '貫通の矢羽'), gift('execute', '止めの一矢')],
   psy: [gift('split', '並列詠唱'), gift('aegis', '虚空障壁'), gift('after', '虚空の残響')],
 };
 
@@ -145,17 +140,6 @@ export const KINDS: Record<GearId, Kind[]> = {
     k('白虎の爪甲', '速くて会心が出やすい', { money: 42_000, post: 4 }, { speed: 0.12, crit: 0.1, knock: -0.2 }),
     prize('天帝の拳甲', '威力・速さ・やる気がそろって高い', { atk: 0.14, speed: 0.08, gauge: 0.3 }),
   ],
-  umbrella: [
-    base('蒼竜槍'),
-    k(
-      '紅蓮の重槍',
-      '重く、崩しと吹き飛ばしに優れる',
-      { money: 24_000 },
-      { atk: 0.14, stagger: 0.3, knock: 0.25, speed: -0.07 },
-    ),
-    k('翠風の短槍', '短いが、とても速い', { money: 52_000, post: 4 }, { speed: 0.15, crit: 0.08, reach: -0.18 }),
-    prize('神槍・天穿', '間合いと属性に優れた名品', { atk: 0.12, reach: 0.25, elem: 0.4 }),
-  ],
   rulers: [
     base('月影双刀'),
     k('風切の忍者刀', '軽くて速い。やる気もたまる', { money: 28_000 }, { speed: 0.12, gauge: 0.25, atk: -0.05 }),
@@ -168,45 +152,11 @@ export const KINDS: Record<GearId, Kind[]> = {
     k('金象嵌の大太刀', '会心とやる気に優れる', { money: 68_000, guts: 3 }, { gauge: 0.35, crit: 0.1 }),
     prize('妖刀・冥王', '軽々と振れて、辺りごと薙ぎ払う', { atk: 0.14, knock: 0.5, speed: 0.06 }),
   ],
-  hammer: [
-    base('崩岳戦斧'),
-    k('疾風の軽戦斧', '軽くて速い。遠くへ飛ばす', { money: 40_000 }, { speed: 0.16, knock: 0.5, atk: -0.06 }),
-    k(
-      '古竜の大戦斧',
-      'さらに重い。当たれば崩れる',
-      { money: 88_000, top: 2 },
-      { atk: 0.24, stagger: 0.4, speed: -0.09 },
-    ),
-    prize('神斧・地母神', '重い一撃なのに、遅くならない', { atk: 0.22, stagger: 0.5 }),
-  ],
   stapler: [
     base('雷鳴魔銃'),
     k('翠晶の魔銃', '属性の力が強い', { money: 34_000 }, { elem: 0.5, speed: 0.06, atk: -0.05 }),
     k('蒼雷の長銃', '射程と会心に優れる', { money: 76_000, cost: 3 }, { reach: 0.3, crit: 0.12, gauge: -0.1 }),
     prize('神銃・天狼', '射程・会心・属性の三拍子', { reach: 0.25, crit: 0.1, elem: 0.35 }),
-  ],
-  cards: [
-    base('黒鋼手裏剣'),
-    k('重鋼の十字手裏剣', '重くて崩しやすい', { money: 26_000 }, { atk: 0.14, stagger: 0.35, speed: -0.05 }),
-    k('金環の八方手裏剣', '「技」が早く戻り、属性も強い', { money: 58_000, meet: 3 }, { skill: 0.3, elem: 0.3 }),
-    prize('神輪・極夜', '技がすぐ戻り、威力も高い', { atk: 0.12, skill: 0.35, crit: 0.08 }),
-  ],
-  legs: [
-    base('疾風脚甲'),
-    k('玄鋼の脚甲', '重い蹴り。相手がよく飛ぶ', { money: 30_000 }, { atk: 0.15, knock: 0.35, speed: -0.06 }),
-    k(
-      '羽衣の脚甲',
-      'とても速く、会心も出やすい',
-      { money: 64_000, guts: 3 },
-      { speed: 0.13, crit: 0.09, stagger: -0.1 },
-    ),
-    prize('神脚・鳳凰', '速さと威力を両立した名品', { atk: 0.13, speed: 0.1, knock: 0.3 }),
-  ],
-  bow: [
-    base('破邪の長弓'),
-    k('黒漆の強弓', '引きは重いが、威力と崩しに優れる', { money: 40_000 }, { atk: 0.15, stagger: 0.35, speed: -0.06 }),
-    k('白木の速弓', '番が早く、会心も出やすい', { money: 78_000, cost: 3 }, { speed: 0.12, crit: 0.09, atk: -0.04 }),
-    prize('神弓・破軍', '威力・射程・会心の三拍子', { atk: 0.12, reach: 0.25, crit: 0.08 }),
   ],
   psy: [
     base('虚空の魔導書'),
@@ -218,13 +168,8 @@ export const KINDS: Record<GearId, Kind[]> = {
 /** 系統ごとの得意な伸び（1ランクの伸びに掛ける） */
 export const APTITUDE: Record<GearId, Partial<Stats>> = {
   fists: { speed: 1.5, gauge: 1.4 },
-  umbrella: { reach: 1.6, skill: 1.3 },
   rulers: { speed: 1.5, crit: 1.5 },
   harisen: { knock: 2, gauge: 1.3 },
-  hammer: { atk: 1.15, stagger: 1.8, speed: 0.6 },
   stapler: { crit: 1.4, elem: 1.3 },
-  cards: { elem: 1.5, skill: 1.4 },
-  legs: { speed: 1.3, knock: 1.6 },
   psy: { elem: 1.6, stagger: 1.4 },
-  bow: { reach: 1.5, crit: 1.4 },
 };

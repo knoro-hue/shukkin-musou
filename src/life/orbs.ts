@@ -1,5 +1,14 @@
-import { ELEMENT, type ElementDef } from '../config/elements';
-import { ORB_IDS, ORBS, SOCKET, type LinkId, type OrbId, type SpellId, type TraitId } from '../config/orbs';
+import {
+  FOUND_IDS,
+  NO_TRAITS,
+  ORBS,
+  RETIRED,
+  SOCKET,
+  TRAIT_IDS,
+  TRAIT_MAX,
+  type OrbId,
+  type Traits,
+} from '../config/orbs';
 import type { GearId } from '../config/weapons';
 import { armState, type ArmState } from './arms';
 import type { Life } from './life';
@@ -16,7 +25,6 @@ export const orbNext = (o: Orb) => {
   const lv = orbLv(o);
   return lv === 3 ? 1 : (o.xp - SOCKET.xp[lv - 1]) / (SOCKET.xp[lv] - SOCKET.xp[lv - 1]);
 };
-export const orbName = (o: Orb) => ORBS[o.id].spell?.[orbLv(o) - 1] ?? ORBS[o.id].name;
 export const socketsOf = (rank: number) => SOCKET.at.filter((r) => rank >= r).length;
 const uid = (l: Life) => Math.max(0, ...l.orbs.map((o) => o.uid)) + 1;
 const find = (l: Life, u: number | undefined) => (u ? l.orbs.find((o) => o.uid === u) : undefined);
@@ -37,7 +45,7 @@ export function buyOrb(l: Life, id: OrbId): string {
 }
 /** 強敵が落とす石 */
 export function dropOrb(l: Life, r: () => number = Math.random): Orb | null {
-  return r() < SOCKET.drop ? addOrb(l, ORB_IDS[Math.floor(r() * ORB_IDS.length)]) : null;
+  return r() < SOCKET.drop ? addOrb(l, FOUND_IDS[Math.floor(r() * FOUND_IDS.length)]) : null;
 }
 /** どの武器にはめてあるか */
 export const wornOn = (l: Life, u: number) =>
@@ -63,52 +71,11 @@ export function setOrbs(l: Life, g: GearId): (Orb | null)[] {
   return Array.from({ length: socketsOf(s.rank) }, (_, i) => find(l, s.slots[i]) ?? null);
 }
 
-/** 戦いで使う魔法。支援の効き目まで計算してある */
-export interface Spell {
-  uid: number;
-  id: SpellId;
-  name: string;
-  lv: number;
-  /** 癒しでは null */ el: ElementDef | null;
-  value: number;
-  r: number;
-  hits: number;
-  cd: number;
-  /** 0 なら効き目なし */
-  all: number;
-  twin: number;
-  drain: number;
-}
-export function spellsOf(l: Life, g: GearId): Spell[] {
-  const S = setOrbs(l, g);
-  return S.flatMap((o, i) => {
-    if (!o || ORBS[o.id].kind !== 'magic') return [];
-    const d = ORBS[o.id],
-      lv = orbLv(o),
-      pair = S[i ^ 1],
-      link = (id: LinkId) => (pair?.id === id ? ORBS[id].value[orbLv(pair) - 1] : 0);
-    return [
-      {
-        uid: o.uid,
-        id: o.id as SpellId,
-        name: orbName(o),
-        lv,
-        el: d.el ? ELEMENT[d.el] : null,
-        value: d.value[lv - 1],
-        r: d.r?.[lv - 1] ?? 0,
-        hits: d.hits?.[lv - 1] ?? 1,
-        cd: d.cd! * (link('swift') || 1),
-        all: link('all'),
-        twin: link('twin'),
-        drain: link('drain'),
-      },
-    ];
-  });
-}
-/** 能力の石の効き目の合計 */
-export function traitsOf(l: Life, g: GearId): Record<TraitId, number> {
-  const out: Record<TraitId, number> = { power: 0, keen: 0, life: 0, zeal: 0, haste: 0, guard: 0 };
-  for (const o of setOrbs(l, g)) if (o && o.id in out) out[o.id as TraitId] += ORBS[o.id].value[orbLv(o) - 1];
+/** はめた石の効き目の合計 */
+export function traitsOf(l: Life, g: GearId): Traits {
+  const out = { ...NO_TRAITS };
+  for (const o of setOrbs(l, g)) if (o) for (const k of TRAIT_IDS) out[k] += ORBS[o.id].fx[k]?.[orbLv(o) - 1] ?? 0;
+  for (const k of TRAIT_IDS) out[k] = Math.min(out[k], TRAIT_MAX[k] ?? Infinity);
   return out;
 }
 /** はめてある石を育てる。レベルが上がった石を返す */
@@ -120,11 +87,11 @@ export function growOrbs(l: Life, g: GearId, xp: number): Orb[] {
     return orbLv(o) > was;
   });
 }
-/** はじめに持っている石。炎と拡散を、つながった穴にはめておく */
+/** はじめに持っている石。2つとも穴にはめておく */
 export function starterOrbs(l: Life) {
   l.orbs = [
-    { uid: 1, id: 'fire', xp: 0 },
-    { uid: 2, id: 'all', xp: 0 },
+    { uid: 1, id: 'power', xp: 0 },
+    { uid: 2, id: 'life', xp: 0 },
   ];
   armState(l, l.gear).slots = [1, 2];
 }
@@ -135,6 +102,8 @@ export function reviveOrbs(l: Life) {
     starterOrbs(l);
     return;
   }
+  // 今は無い魔法と支援の石は、買ったときの値段で引き取る
+  for (const o of l.orbs as { id: string }[]) l.money += (o && RETIRED[o.id]) || 0;
   const seen = new Set<number>();
   l.orbs = l.orbs
     .filter((o) => o && o.id in ORBS && o.uid > 0 && !seen.has(o.uid) && !!seen.add(o.uid))

@@ -2,7 +2,7 @@ import { audio, vibrate } from '../audio/audio';
 import { TEXT } from '../config/dialogue';
 import type { FoeAct } from '../config/enemies';
 import { ELEMENTS, type Element } from '../config/look';
-import { BUFFS, STYLES } from '../config/moves';
+import { STYLES } from '../config/moves';
 import { bladeOf, timeOf, windup, type SwingRef } from '../config/swings';
 import { BARE, AILMENT, COUNTER, GUARD, HOME, REACT, STEP, ZEAL } from '../config/turns';
 import { clamp, dirTo, lerp, pick, rand } from '../core/math';
@@ -40,7 +40,6 @@ class Defence {
       this.pose = 'parry';
       this.len = 0.45;
       this.sx = this.sz = this.back = 0;
-      p.ward(true);
       return;
     }
     // 見切ると身を沈めてかわす。広がる攻撃は跳んで、突進は側転でよける
@@ -69,7 +68,6 @@ class Defence {
       d = dirTo(p.x, p.z, this.f.x, this.f.z);
     if (!this.pose || k >= 1) {
       this.pose = '';
-      p.ward(false);
       p.model.pose(p.stance, w.time, 14);
       p.x += (HOME.x - p.x) * Math.min(1, 6 * dt);
       p.z += (HOME.z - p.z) * Math.min(1, 6 * dt);
@@ -188,7 +186,8 @@ export function* foeTurn(F: Fight, f: Foe): Script {
     if (r === 'parry') parried++;
     if (r === 'hurt') D.hurt();
     clean &&= r !== 'hurt';
-    if (p.isDown) {
+    // 倒れた。相手が反射で沈んだときも、そこで終わる
+    if (p.isDown || !f.alive) {
       f.acting = false;
       return;
     }
@@ -215,7 +214,6 @@ export function* foeTurn(F: Fight, f: Foe): Script {
   }
   f.acted(a);
   if (parried && f.alive) yield* counter(F, f, a, parried, D);
-  p.ward(false);
   yield* retreat(F, f, D);
   f.acting = false;
 }
@@ -276,7 +274,7 @@ function strikeFx(F: Fight, f: Foe, a: FoeAct, el: Element, i: number) {
   const { p, w } = F,
     B = w.fx.blaze;
   if (a.kind === 'swing') {
-    audio.sfx('swingHeavy', 'legs');
+    audio.sfx('swingHeavy', 'fists');
     B.slash(f.x, 1.15, f.z, f.dir, 1.9, 1.3, i % 2 ? -0.5 : 0.5, el, 0.24, 0.6);
   } else if (a.kind === 'beam') {
     audio.sfx('special');
@@ -285,7 +283,7 @@ function strikeFx(F: Fight, f: Foe, a: FoeAct, el: Element, i: number) {
     w.fx.punch(0.4);
   } else if (a.kind === 'quake' || a.kind === 'shout' || a.kind === 'final') {
     const big = a.kind === 'final' ? 7 : 4.4;
-    audio.sfx(a.kind === 'shout' ? 'shout' : 'heavy', 'hammer');
+    audio.sfx(a.kind === 'shout' ? 'shout' : 'heavy', 'fists');
     B.slam(f.x, f.z, big * 0.6, el);
     B.dome(f.x, 0.2, f.z, big, el, 0.5);
     w.fx.ring(f.x, f.z, big * 1.6, el.b, 0.5);
@@ -333,7 +331,15 @@ function settle(F: Fight, f: Foe, a: FoeAct, r: React): React {
     F.opened = true;
     return r;
   }
+  const was = p.hp;
   p.receive(a.dmg * f.power * GUARD.might, f.x, f.z, F.guarding);
+  // 鏡面の魔晶石：減らされた体力の何倍かを返す
+  if (p.traits.thorns && was > p.hp && !p.isDown) {
+    const back = (was - p.hp) * p.traits.thorns;
+    w.fx.blaze.sparks(f.x, 1.3, f.z, 14, p.hue, 8);
+    w.events.popup(String(Math.round(back)), f.x, f.model.height + 0.4, f.z, 'dmg');
+    f.takeHit({ dmg: back, sx: p.x, sz: p.z, knock: 1, crush: 0 });
+  }
   if (a.root && !p.isDown) {
     F.delay(AILMENT.root);
     w.events.toast(TEXT.rootedTip, 1.4);
@@ -353,7 +359,7 @@ function* counter(F: Fight, f: Foe, a: FoeAct, n: number, D: Defence): Script {
     ref: SwingRef = far && !S.far ? 'whirl' : S.counter,
     b = bladeOf(ref),
     t = timeOf(b, 1.15),
-    boost = (1 + 0.25 * (n - 1)) * (F.buffs.ward ? BUFFS.ward.value : 1),
+    boost = 1 + 0.25 * (n - 1),
     at = F.clock + t.lead;
   F.director.play(SHOTS.parry, p, f);
   F.engage([f]);
@@ -403,15 +409,10 @@ function* counter(F: Fight, f: Foe, a: FoeAct, n: number, D: Defence): Script {
 
 /** 元の位置へ跳び下がる */
 function* retreat(F: Fight, f: Foe, D: Defence): Script {
-  const { w, p } = F,
+  const { w } = F,
     x0 = f.x,
     z0 = f.z,
     d = Math.hypot(f.home.x - x0, f.home.z - z0);
-  // 旋輪の陣は、襲ってきた相手を切る
-  if (F.buffs.orbit && f.alive && Math.hypot(p.x - x0, p.z - z0) < 4) {
-    w.fx.blaze.circle(p.x, 0.4, p.z, 1.8, p.hue, 0.4, 5);
-    p.land(f, f, { dmg: BUFFS.orbit.value, sx: p.x, sz: p.z, knock: 2, crush: 1, heavy: false });
-  }
   if (!f.alive) {
     if (w.living.length) yield* F.wait(0.35, () => D.step());
     return;
@@ -459,7 +460,7 @@ function* prelude(F: Fight, f: Foe, a: FoeAct): Script {
       m.lv = f.lv;
       m.power = f.power;
       m.maxHp = m.hp = Math.round(m.hp * (0.6 + f.lv * 0.05));
-      m.model.mirror(true);
+      m.model.closeup = true;
       m.sync(0);
       w.foes.push(m);
       w.fx.blaze.pillar(m.x, m.z, 0.7, 4, glow(f), 0.6);

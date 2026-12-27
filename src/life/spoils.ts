@@ -3,13 +3,13 @@ import { DROPS, type ShardId } from '../config/arms';
 import { COMMON_SHARDS, PARTY_BONUS, RARES, REWARD, type RareId, type Reward, type SpoilId } from '../config/battle';
 import { CAT } from '../config/cats';
 import { DROP_ARM, GACHA } from '../config/gacha';
-import { ORB_IDS, SOCKET } from '../config/orbs';
+import { FOUND_IDS, SOCKET } from '../config/orbs';
 import { loot } from './arms';
 import { growCat, myCat } from './cats';
 import { armsOf, giveArm, type Prize } from './gacha';
 import { foeScale, gainExp } from './level';
 import type { Life } from './life';
-import { addOrb, dropOrb, growOrbs, type Orb } from './orbs';
+import { addOrb, dropOrb, growOrbs, traitsOf, type Orb } from './orbs';
 
 type Rnd = () => number;
 /** 倒した相手 */
@@ -45,7 +45,7 @@ export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.ra
       s.yen += Math.round(((q.yen[0] + (q.yen[1] - q.yen[0]) * r()) * k.yen * (rare?.yen ?? 1)) / 100) * 100;
       if (r() < q.shard) shard(any(COMMON_SHARDS), q.n);
       if (rare?.shard) shard(any(COMMON_SHARDS), rare.shard);
-      if (r() < q.orb + (rare?.orb ?? 0)) orb(addOrb(l, any(ORB_IDS)));
+      if (r() < q.orb + (rare?.orb ?? 0)) orb(addOrb(l, any(FOUND_IDS)));
       if (rare && r() < rare.arm) armed();
     },
     armed = () => {
@@ -73,6 +73,10 @@ export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.ra
   // 服装の能力
   if (l.outfit === 'blazer') s.yen = Math.round((s.yen * OUTFITS.blazer.value) / 100) * 100;
   if (l.outfit === 'knit') s.exp = Math.round(s.exp * OUTFITS.knit.value);
+  // 魔晶石の能力
+  const t = traitsOf(l, l.gear);
+  s.yen = Math.round((s.yen * (1 + t.money)) / 100) * 100;
+  s.exp = Math.round(s.exp * (1 + t.exp));
   l.money += s.yen;
   l.gems += s.gems;
   for (const [id, n] of Object.entries(s.shards) as [ShardId, number][]) l.shards[id] = (l.shards[id] ?? 0) + n;

@@ -4,7 +4,9 @@ import { STAGES } from '../config/stages';
 import { RETRY_MIN_HP } from '../config/tuning';
 import { dateOf, newLife, reviveLife, yen } from '../life/life';
 import type { Choice } from '../config/heroes';
-import { empower } from '../life/plus';
+import { ITEMS, type StoreId } from '../config/items';
+import { buyItem, spendItem } from '../life/items';
+import { empower, refill } from '../life/plus';
 import { newStats, store, type RunSave } from '../save/save';
 import { opening } from '../story/script';
 import type { MoveDef } from '../config/moves';
@@ -42,15 +44,12 @@ export abstract class MenuFlow extends BattleFlow {
   }
 
   /** 選んでいる主人公を駅前に立たせ、その武器の攻撃と技を見せる */
-  private met = '';
   protected choose(choice: Choice) {
     this.token++;
     this.setMode('title');
     this.life = newLife(1, choice.hero, choice.weapon, choice.outfit, choice.element, choice.cat);
     this.grown();
     const p = this.player;
-    // 人を替えたときだけ、その人の一言
-    if (this.met !== choice.hero) audio.say((this.met = choice.hero), 'intro');
     p.reset(0, 6.5, p.maxHp, 0);
     p.dir = 0.35;
     p.draw();
@@ -179,6 +178,54 @@ export abstract class MenuFlow extends BattleFlow {
     this.input.setEnabled(false);
     audio.suspend();
     this.ui.pauseMenu(this.actions, store.data.settings, !!this.battle, !!this.battle?.flee && this.mode === 'play');
+  }
+
+  /** 店の売り場。買い終わるまで、街の時間は止まる */
+  protected shopping(id: StoreId) {
+    this.paused = true;
+    this.input.setEnabled(false);
+    this.ui.hud(false);
+    const leave = () => {
+      this.resume();
+      this.ui.hud(true);
+    };
+    if (id === 'dark') {
+      this.ui.orbShop(this.life, this.actions.forge.buyOrb, leave, true);
+      return;
+    }
+    const open = () =>
+      this.ui.store(
+        this.life,
+        id,
+        (i) => {
+          const no = buyItem(this.life, i);
+          if (!no) {
+            refill(this.life);
+            audio.sfx('coin');
+            this.save();
+          }
+          return no;
+        },
+        () => this.openBag(open),
+        leave,
+      );
+    open();
+  }
+  protected openBag(back: () => void) {
+    const p = this.player;
+    this.ui.bag(
+      this.life,
+      () => `体力 ${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}　やる気 ${Math.floor(p.gauge)}`,
+      (id) => {
+        const d = ITEMS[id];
+        if (p.hp >= p.maxHp && (!d.zeal || p.gauge >= p.gaugeTop)) return 'いまは使わなくてよい';
+        if (!spendItem(this.life, id)) return '持っていない';
+        p.restore(d.heal, d.zeal);
+        this.save();
+        return '';
+      },
+      back,
+    );
   }
 
   protected resume() {

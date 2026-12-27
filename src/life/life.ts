@@ -6,6 +6,8 @@ import { HEROES, OUTFITS, type HeroId, type OutfitId } from '../config/heroes';
 import type { GearId } from '../config/weapons';
 import type { ShardId } from '../config/arms';
 import { reviveArms, type ArmState } from './arms';
+import { reviveBag, type Bag } from './items';
+import { STARTER_BAG } from '../config/items';
 import { reviveOrbs, starterOrbs, type Orb } from './orbs';
 import { CAT_IDS, type CatId } from '../config/cats';
 import { reviveLevel } from './level';
@@ -69,6 +71,7 @@ export interface Life {
   shards: Partial<Record<ShardId, number>>;
   felled: Partial<Record<string, number>>;
   /** 持っている魔晶石 */ orbs: Orb[];
+  /** 持っている道具 */ bag: Bag;
   /** 迎えた猫、連れて行く猫、最後に食べた日・なでた日・身代わりになった日 */
   cats: Partial<Record<CatId, CatState>>;
   cat: CatId;
@@ -126,6 +129,7 @@ export const newLife = (
     shards: {},
     felled: {},
     orbs: [],
+    bag: { ...STARTER_BAG },
     cats: { [cat]: freshCat(cat) },
     cat,
     fed: 0,
@@ -154,14 +158,21 @@ export function reviveLife(old: Partial<Life>): Life {
   l.owned = [
     ...new Set<GearId>(['fists', ...(old.owned ?? []), ...(old.hero && old.owned ? [] : [HEROES[hero].weapon])]),
   ];
+  l.arms = { ...old.arms };
+  l.shards = { ...old.shards };
+  // 使っていた武器がなくなっていたら、主人公の最初の武器を渡す
+  if (!(l.gear in WEAPONS)) l.owned.push((l.gear = HEROES[hero].weapon));
+  reviveArms(l);
+  l.owned = [...new Set(l.owned)];
   if (!l.owned.includes(l.gear)) l.gear = l.owned.at(-1)!;
   // 前の服装（夏服・パーカー・黒服）は、能力の近いものに替える
   l.outfit = ({ shirt: 'vest', hoodie: 'tweed', black: 'three' } as Record<string, OutfitId>)[l.outfit] ?? l.outfit;
   if (!(l.outfit in OUTFITS)) l.outfit = 'suit';
   if (!old.element || !(old.element in ELEMENT)) l.element = elementOf(WEAPONS[l.gear].style);
+  l.bag = old.bag as Bag;
   if (!old.orbs) l.orbs = undefined as unknown as Orb[];
-  reviveArms(l);
   reviveOrbs(l);
+  reviveBag(l);
   reviveCats(l);
   reviveRoom(l);
   reviveSaga(l);

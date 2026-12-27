@@ -1,5 +1,5 @@
-"""配布されている録音から、掛け声を1つずつ切り出して public/voice/<人物>/<鍵>-<番号>.mp3 に書き出す。
-使い方: python3 -I tools/voice/build.py <素材フォルダ> public/voice
+"""配布されている録音から、掛け声を1つずつ切り出して voice/<人物>/<鍵>-<番号>.mp3 に書き出す。
+使い方: python3 -I tools/voice/build.py <素材フォルダ> voice
 素材フォルダ: yell/（Male grunt/yelling sounds の wav）、rpg/（RPG Voice Starter Pack の Type 1〜3）、warrior.mp3（Female Warrior Grunts）
 出どころと条件は CREDITS.md。書き出す人物のフォルダに自分で置いた別の名前の音源は、消さずに残す"""
 import os
@@ -14,12 +14,12 @@ Y = lambda *names: [(f'yell/{n}.wav', None) for n in names]
 W = lambda *spans: [('warrior.mp3', s) for s in spans]
 # 人物: (高さの倍率、鍵ごとの録音)。声の持ち主は1人につき1人に決め、混ぜない（吉田の被弾だけ別の録音）
 CAST = {
-    'taira': (1, dict(atk=W((0.28, 0.5), (1.03, 1.26), (2.64, 2.9)), end=W((1.72, 2.08), (4.49, 4.84)), special=W((3.45, 4.3)),
+    'taira': (1, dict(atk=W((0.28, 0.5), (1.03, 1.26), (2.64, 2.9)), end=W((1.72, 2.08), (4.49, 4.84)),
                       hurt=[(f'rpg/Type 3/damaged{i}.wav', None) for i in (1, 2, 3)])),
-    'hayase': (1, dict(atk=Y('1yell9', '1yell15', '1yell6'), end=Y('1yell10', '1yell5'), special=Y('1yell4', '1yell3'), hurt=Y('1yell7', '1yell14'))),
-    'iwakura': (0.94, dict(atk=Y('3yell3', '3yell4', '3grunt4'), end=Y('3yell12', '3yell11'), special=Y('3yell2', '3yell9'), hurt=Y('3grunt1', '3grunt3'))),
-    'matoba': (0.97, dict(atk=Y('2yell1', '2yell10'), end=Y('2yell7', '2yell11'), special=Y('2yell3', '2yell8'), hurt=Y('2yell9'))),
-    'fumizuki': (1.04, dict(atk=Y('yell12', 'yell13', 'yell7'), end=Y('yell8', 'yell9'), special=Y('yell4', 'yell1'), hurt=Y('yell3', 'yell6'))),
+    'hayase': (1, dict(atk=Y('1yell9', '1yell15', '1yell6'), end=Y('1yell10', '1yell5'), hurt=Y('1yell7', '1yell14'))),
+    'iwakura': (0.94, dict(atk=Y('3yell3', '3yell4', '3grunt4'), end=Y('3yell12', '3yell11'), hurt=Y('3grunt1', '3grunt3'))),
+    'matoba': (0.97, dict(atk=Y('2yell1', '2yell10'), end=Y('2yell7', '2yell11'), hurt=Y('2yell9'))),
+    'fumizuki': (1.04, dict(atk=Y('yell12', 'yell13', 'yell7'), end=Y('yell8', 'yell9'), hurt=Y('yell3', 'yell6'))),
     'president': (0.86, dict(big=Y('yell10', 'yell11'), hurt=Y('yell7'), down=Y('yell2'))),
     'M': (0.92, dict(big=Y('2yell11', '2yell3'), hurt=Y('2yell9'), down=Y('2yell5'))),
     'C': (0.95, dict(big=Y('1yell5', '1yell4'), hurt=Y('1yell14'), down=Y('1yell3'))),

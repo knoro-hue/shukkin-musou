@@ -13,6 +13,7 @@ import {
   STROLL,
   TABLE,
 } from '../config/office';
+import { CLEAR_R, LOFT } from '../config/arenas';
 import type { StageDef } from '../config/stages';
 import { crowdGeometry, walkerGeometry } from '../render/figure';
 import { chairModel, stationModel } from './models';
@@ -141,6 +142,17 @@ export function office(def: StageDef, night: boolean): Scenery {
   lamp.frustumCulled = false;
   lamp.userData.roof = true;
   group.add(lamp);
+  // 戦いの間だけ天井を上げ、その分の壁を足す
+  const band = new GeoBag(false, false),
+    tall = LOFT - WALL;
+  for (const s of [1, -1]) band.box(0.2, tall, len, PALE, { p: [s * (H + 0.1), WALL + tall / 2, mid] });
+  band
+    .box(H * 2, tall, 0.2, PALE, { p: [0, WALL + tall / 2, zA - 0.1] })
+    .box(H * 2, 0.16, 0.3, BLUE, { p: [0, WALL + 0.08, zA] });
+  for (const s of [1, -1]) band.box(0.3, 0.16, len, BLUE, { p: [s * H, WALL + 0.08, mid] });
+  const loft = new THREE.Mesh(band.build(), painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.5));
+  loft.visible = false;
+  group.add(loft);
 
   // --- 外周の窓と街の眺め。下に木の植栽箱、間に青い柱 ---
   const view = (seed: number) =>
@@ -607,6 +619,11 @@ export function office(def: StageDef, night: boolean): Scenery {
   return {
     group,
     boxes,
+    loft(on) {
+      loft.visible = on;
+      ceil.position.y = on ? LOFT : WALL;
+      lamp.position.y = on ? LOFT - WALL : 0;
+    },
     /** いちばん近い社員を席から立たせる */
     takeWalker(x, z, r, peek) {
       let best: { off: boolean; x: number; z: number } | null = null,
@@ -638,12 +655,14 @@ export function office(def: StageDef, night: boolean): Scenery {
       const reach = (p.px - p.x) * fx + (p.pz - p.z) * fz - 0.35;
       /** 0 近い 1 中ほど 2 遠い。画面の外なら -1 */
       const level = (x: number, z: number) => {
+        if (p.ring && Math.hypot(x - p.ring.x, z - p.ring.z) < CLEAR_R) return -1;
         const ahead = (x - p.x) * fx + (z - p.z) * fz,
           side = Math.abs((x - p.x) * fz - (z - p.z) * fx);
         if (v && (ahead < 0.2 || side > ahead * p.wide + 0.9 || (side < 0.55 && ahead < reach))) return -1;
         return ahead < 2.1 ? 0 : ahead < 7 ? 1 : 2;
       };
       for (const q of seats) {
+        if (p.ring && Math.hypot(q.x - p.ring.x, q.z - p.ring.z) < CLEAR_R) continue;
         const ahead = (q.x - p.x) * fx + (q.z - p.z) * fz,
           side = Math.abs((q.x - p.x) * fz - (q.z - p.z) * fx);
         if (v && (ahead < -1.8 || side > Math.max(0, ahead) * p.wide + 2.2)) continue;

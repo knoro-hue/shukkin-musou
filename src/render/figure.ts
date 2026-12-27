@@ -16,6 +16,7 @@ export interface FigureOpt {
   cap?: number;
   /** 野球帽の低い形にする */ sporty?: boolean;
   glasses?: boolean;
+  /** 頭巾の色。口元も布で隠す */ hood?: number;
   /** 口ひげの色 */ mustache?: number;
   extra?: (b: Props) => void;
 }
@@ -84,6 +85,25 @@ function shape(o: FigureOpt): Shape {
         r: [0, -0.26 * q, 0],
       });
     t.box('head', 0.018, 0.003, 0.003, 0x2a2430, { line: 0.1, p: at(0, ey + 0.004, ez + 0.023) });
+  }
+  if (o.hood !== undefined) {
+    const w = m.wide + 0.05,
+      y = m.eye[1],
+      top = m.top[1] - y + 0.05,
+      gap = 0.95;
+    // 顔の前だけ開いた頭巾と、鼻から下の布
+    t.add('head', new THREE.SphereGeometry(1, 30, 18, gap - PI * 1.5, PI * 2 - gap * 2, 0, PI * 0.78), o.hood, {
+      p: at(0, y, hz - 0.01),
+      s: [w, top, w * 1.12],
+    })
+      .add('head', new THREE.SphereGeometry(1, 30, 8, 0, PI * 2, 0, PI * 0.3), o.hood, {
+        p: at(0, y + 0.004, hz + 0.004),
+        s: [w * 1.02, top * 1.01, w * 1.2],
+      })
+      .add('head', new THREE.CylinderGeometry(1, 0.86, 0.1, 24, 1, true, -1.35, 2.7), 0x4a2c6e, {
+        p: at(0, y - 0.088, hz),
+        s: [m.wide + 0.012, 1, m.eye[2] - hz + 0.04],
+      });
   }
   if (o.cap !== undefined) {
     // 頭の幅と奥行きに合わせた制帽

@@ -1,6 +1,7 @@
 import { KINDS, NODE_IDS, RANK_MAX, SHARD_IDS } from '../config/arms';
 import { CAT, CAT_IDS } from '../config/cats';
-import { ORB_IDS, SOCKET } from '../config/orbs';
+import { BAG_MAX, ITEM_IDS } from '../config/items';
+import { ORB_IDS, ORBS, SOCKET } from '../config/orbs';
 import { PLUS } from '../config/plus';
 import { SHOP } from '../config/grow';
 import type { GearId } from '../config/weapons';
@@ -23,7 +24,8 @@ export function empower(l: Life): Life {
   // 始めからはめてある2つは残し、足りない分を足す
   let uid = Math.max(0, ...l.orbs.map((o) => o.uid));
   for (const id of ORB_IDS)
-    while (l.orbs.filter((o) => o.id === id).length < PLUS.orbs) l.orbs.push({ uid: ++uid, id, xp: 0 });
+    while (l.orbs.filter((o) => o.id === id).length < (ORBS[id].dark ? PLUS.dark : PLUS.orbs))
+      l.orbs.push({ uid: ++uid, id, xp: 0 });
   for (const o of l.orbs) o.xp = SOCKET.xp[2];
   refill(l);
   l.start.money = l.money;
@@ -35,6 +37,7 @@ export function refill(l: Life) {
   l.money = Math.max(l.money, PLUS.money);
   l.gems = Math.max(l.gems, PLUS.gems);
   for (const id of SHARD_IDS) l.shards[id] = Math.max(l.shards[id] ?? 0, PLUS.shards);
+  for (const id of ITEM_IDS) l.bag[id] = BAG_MAX;
   l.debt = 0;
   // 一晩に1つ・1日1回の決まりも無い
   l.trained = false;

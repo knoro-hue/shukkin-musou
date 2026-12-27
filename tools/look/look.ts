@@ -43,7 +43,7 @@ names.forEach((n, row) => {
   s.add(m.group);
   const wp = q.get('weapon');
   if (wp) {
-    const w = new THREE.Mesh(weaponGeometry(wp as 'umbrella'), new THREE.MeshToonMaterial({ vertexColors: true }));
+    const w = new THREE.Mesh(weaponGeometry(wp as 'harisen'), new THREE.MeshToonMaterial({ vertexColors: true }));
     w.position.set(0.01, -0.07, 0.02);
     w.rotation.x = Math.PI / 2 + +(q.get('tilt') ?? 0.4);
     m.bone.handR.add(w);

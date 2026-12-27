@@ -8,7 +8,8 @@ export interface HeroDef {
   job: string;
   /** 部署の欧文。名札に添える */ en: string;
   line: string;
-  /** はじめに薦める武器。選ぶ画面で替えられる */
+  /** 勝ったときの一言（声だけ）。声の鍵は win-<番号> */ win: string[];
+  /** はじめに薦める武器。全員が超能力（魔導書）。選ぶ画面で替えられる */
   weapon: GearId;
   /** 最大体力（足し算）、足の速さと威力（倍率） */
   hp: number;
@@ -21,8 +22,9 @@ export const HEROES: Record<HeroId, HeroDef> = {
     name: '吉田 つむぎ',
     job: '営業・三年目',
     en: 'Sales',
-    line: 'この槍で、定時までの道を貫く。',
-    weapon: 'umbrella',
+    line: 'この一頁で、定時までの道を開く。',
+    win: ['今日の頁は、ここで閉じます', '見えました。定時の光が'],
+    weapon: 'psy',
     hp: 0,
     speed: 1,
     power: 1,
@@ -31,8 +33,9 @@ export const HEROES: Record<HeroId, HeroDef> = {
     name: '情野 進一',
     job: '設計・二年目',
     en: 'Design',
-    line: '影も残さず、斬り抜けます。',
-    weapon: 'rulers',
+    line: '影も残さず、終わらせます。',
+    win: ['影は、影に還れ', 'これで、済みました'],
+    weapon: 'psy',
     hp: -10,
     speed: 1.1,
     power: 1,
@@ -41,8 +44,9 @@ export const HEROES: Record<HeroId, HeroDef> = {
     name: '藤原 大吾',
     job: '総務・五年目',
     en: 'General affairs',
-    line: 'でかい壁ほど、叩き割りがいがある。',
-    weapon: 'hammer',
+    line: 'でかい壁ほど、崩しがいがある。',
+    win: ['また一つ、壁を越えたな', 'いい勝負だった。胸が、熱い'],
+    weapon: 'psy',
     hp: 30,
     speed: 0.93,
     power: 1.05,
@@ -52,7 +56,8 @@ export const HEROES: Record<HeroId, HeroDef> = {
     job: '経理・四年目',
     en: 'Accounting',
     line: '一発も、無駄にはしない。',
-    weapon: 'stapler',
+    win: ['計算どおりの幕切れだ', '一手も、無駄は無い'],
+    weapon: 'psy',
     hp: -10,
     speed: 1,
     power: 1,
@@ -62,7 +67,8 @@ export const HEROES: Record<HeroId, HeroDef> = {
     job: '広報・新人',
     en: 'Public relations',
     line: '今日の星は、わたしの味方です！',
-    weapon: 'cards',
+    win: ['星が、味方してくれました！', '今日のわたし、輝いてます！'],
+    weapon: 'psy',
     hp: 0,
     speed: 1.06,
     power: 0.95,
@@ -177,18 +183,7 @@ export const OUTFITS: Record<OutfitId, OutfitDef> = {
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS) as OutfitId[];
 /** はじめに選べる武器 */
-export const STARTERS: GearId[] = [
-  'fists',
-  'legs',
-  'umbrella',
-  'rulers',
-  'harisen',
-  'hammer',
-  'stapler',
-  'cards',
-  'bow',
-  'psy',
-];
+export const STARTERS: GearId[] = ['psy', 'fists', 'rulers', 'harisen', 'stapler'];
 /** 選ぶ画面で決めること */
 export interface Choice {
   hero: HeroId;

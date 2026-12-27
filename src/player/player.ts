@@ -16,12 +16,12 @@ import { GIFT, type GiftId, type NodeId } from '../config/arms';
 import { lastHit, SPECIALS } from '../config/specials';
 import { PLAIN, type Arm } from '../life/arms';
 import { PLAIN_LIGHT, type Element } from '../config/look';
+import { NO_TRAITS, SOCKET, type Traits } from '../config/orbs';
 import { ELEMENT, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
 import { Trail } from '../render/trail';
 import { graspOf, Held } from '../render/held';
 import { heroModel } from '../render/models';
-import { Magic } from './magic';
 
 /** 相手に当てる一撃 */
 export interface Blow extends Hit {
@@ -32,11 +32,16 @@ export interface Blow extends Hit {
   /** まとめた斬撃の数。1撃ごとに働く能力が、数字を1回にしても弱くならないように */ count?: number;
 }
 /** 刃先までの長さ */
-const TIP: Partial<Record<WeaponId, number>> = { cards: 0.4 };
 /** 猫の応援による威力 */
 const CHEER = 1.2;
 /** free は街や会社を歩ける、fight は戦い（動きは battle/ が付ける） */
 type State = 'free' | 'fight' | 'special' | 'down';
+
+/** 当たった場所。どこから撃っても、相手の体のすぐ手前になる */
+const touch = (x: number, z: number, p: { x: number; z: number }): [number, number] => {
+  const k = Math.max(0.75, 1 - 0.45 / Math.max(0.45, Math.hypot(p.x - x, p.z - z)));
+  return [lerp(x, p.x, k), lerp(z, p.z, k)];
+};
 
 /** 主人公の体：歩く、装備を持つ、威力を計算する */
 export class Player {
@@ -53,8 +58,10 @@ export class Player {
   /** 受けるダメージの倍率、技に使うやる気の倍率、番の回る速さの倍率 */ taken = 1;
   thrift = 1;
   nimble = 1;
+  /** 武器にはめた魔晶石の効き目と、この戦いで起き上がれる残りの回数 */ traits: Traits = NO_TRAITS;
+  lives = 0;
   /** 技に乗せる属性（色と効果） */ element: ElementDef = ELEMENT.fire;
-  /** 技・魔法・必殺の間だけ、光に属性の色を付ける。体そのものには付けない */ vivid = false;
+  /** 技・必殺の間だけ、光に属性の色を付ける。体そのものには付けない */ vivid = false;
   get hue(): Element {
     return this.vivid || this.special ? this.element : PLAIN_LIGHT;
   }
@@ -76,18 +83,15 @@ export class Player {
   private phaseT = 0;
   /** 手首の返し具合（0〜1） */ private snap = 0;
   private grip = 0;
-  private shielding = false;
   /** ダッシュ：深く倒している時間、進み具合（0〜1） */
   private runT = 0;
   rush = 0;
   private stepT = 0;
   /** 敵がいないときに向かう先 */
   guide: { x: number; z: number } | null = null;
-  /** 魔晶石の魔法 */ readonly magic: Magic;
 
   constructor(private w: World) {
     w.scene.add(this.model.group, ...this.trails.map((q) => q.group));
-    this.magic = new Magic(this, w);
   }
 
   get styleId(): StyleId {
@@ -128,13 +132,13 @@ export class Player {
   become(id: HeroId, outfit: OutfitId) {
     if (this.hero === id && this.outfit === outfit) return;
     const armed = !!this.weapon,
-      glass = this.model.mirrored;
+      closeup = this.model.closeup;
     this.dropWeapon();
     this.model.dispose();
     this.hero = id;
     this.outfit = outfit;
     this.model = heroModel(id, outfit);
-    this.model.mirror(glass);
+    this.model.closeup = closeup;
     this.w.scene.add(this.model.group);
     if (armed) this.draw(true);
     this.sync(0);
@@ -154,8 +158,6 @@ export class Player {
     this.gauge = gauge;
     this.cheerN = 0;
     this.rest();
-    this.shielding = false;
-    this.magic.reset();
     this.dropWeapon();
     this.sync(0);
   }
@@ -185,10 +187,10 @@ export class Player {
     m.load = 0;
     for (const c of m.carry) c.k = 0;
   }
-  /** その振りで届く、相手の中心までの距離。素手と蹴りは手足の長さ、武器は武器の長さで決まる */
+  /** その振りで届く、相手の中心までの距離。素手は腕の長さ、武器は武器の長さで決まる */
   reachOf(ref: SwingRef, radius: number) {
     const body = Math.min(1.1, radius);
-    if (this.styleId === 'fists' || this.styleId === 'legs' || bladeOf(ref).s.foot)
+    if (this.styleId === 'fists' || bladeOf(ref).s.foot)
       return Math.max(BARE.min, this.model.ahead(`swing:${ref}`) + BARE.skin) + Math.max(0, body - BARE.body);
     return Math.min(1.5, GAP[this.styleId]) * (STYLES[this.styleId].far ? 0.7 : 1) + body;
   }
@@ -258,10 +260,6 @@ export class Player {
   face(dir: number, max: number) {
     this.dir = turnTo(this.dir, dir, max);
   }
-  /** 受け流しの構え。槍は障壁を出す */
-  ward(on: boolean) {
-    this.shielding = on;
-  }
 
   // --- 被弾 ---
   receive(dmg: number, sx: number, sz: number, guarding: boolean) {
@@ -284,6 +282,16 @@ export class Player {
     w.fx.hitStop(0.045);
     w.fx.spark(this.x, 1.2, this.z, 6, 0xff4030);
     if (this.hp > 0) return;
+    if (this.lives > 0) {
+      this.lives--;
+      this.hp = this.maxHp;
+      this.model.flash(0xffc060, 0.4);
+      w.fx.ring(this.x, this.z, 3.4, 0xffa040, 0.7);
+      w.fx.spark(this.x, 1.2, this.z, 24, 0xffc060);
+      w.events.popup(TEXT.reborn, this.x, 2.8, this.z, 'perfect');
+      audio.sfx('perfect');
+      return;
+    }
     if (w.events.rescue()) {
       this.hp = 45;
       this.model.flash(0x60ffb0, 0.3);
@@ -303,6 +311,18 @@ export class Player {
     // 風の属性は、やる気がたまりやすい
     const add = v * (this.element.kind === 'wind' ? INFUSE.gauge : 1) * (this.has('zeal2') ? BOOST.gain : 1);
     this.gauge = Math.min(Math.max(this.gauge, this.gaugeTop), this.gauge + add);
+  }
+  /** 道具の効き目。heal は最大体力に対する割合 */
+  restore(heal: number, zeal: number) {
+    const { w } = this,
+      hp = Math.min(this.maxHp - this.hp, this.maxHp * heal);
+    this.heal(hp);
+    this.gauge = Math.max(this.gauge, Math.min(this.gaugeTop, this.gauge + zeal));
+    w.fx.ring(this.x, this.z, 2.2, 0x60ff90, 0.6);
+    w.fx.spark(this.x, 1, this.z, 16, 0x60ff90);
+    if (hp >= 1) w.events.popup(`+${Math.round(hp)}`, this.x, 2.4, this.z, 'item');
+    if (zeal) w.events.popup(`やる気+${zeal}`, this.x, 2.75, this.z, 'word');
+    audio.sfx('heal');
   }
   heal(v: number) {
     this.hp = Math.min(this.maxHp, this.hp + v);
@@ -344,15 +364,14 @@ export class Player {
 
   // --- 武器 ---
   /** 鞄の武器を構える */
-  draw(quiet = false) {
+  draw(quiet = false, id: WeaponId = this.own) {
     if (this.weapon) return;
-    this.weapon = {
-      id: this.own,
-      held: new Held(this.model, this.own, this.mine.kind, this.mine.tier, BULKY.includes(this.outfit)),
-    };
+    // 突入の刀は借りものなので、育てた姿にはしない
+    const { kind, tier } = id === this.own ? this.mine : PLAIN;
+    this.weapon = { id, held: new Held(this.model, id, kind, tier, BULKY.includes(this.outfit)) };
     this.model.stance = STANCES[this.styleId];
     this.model.posture = postureOf(this.styleId);
-    this.model.grasp = graspOf(this.own);
+    this.model.grasp = graspOf(id);
     this.grip = 0;
     this.hold(0);
     if (!quiet) audio.sfx('pickup');
@@ -380,7 +399,7 @@ export class Player {
         ? Math.max(this.snap * most, damp(this.grip, 0, 26, dt))
         : damp(this.grip, s?.thrust ? 1 : 0, 26, dt);
     if (this.weapon) this.weapon.held.eye = this.w.cam.cam.position;
-    this.weapon?.held.pose(this.grip, this.shielding, dt, this.phase === 'STRIKE' || this.phase === 'IMPACT');
+    this.weapon?.held.pose(this.grip, dt, this.phase === 'STRIKE' || this.phase === 'IMPACT');
     this.model.shaft = this.weapon?.held.shaft ?? null;
   }
   /** 武器の軌跡。振り抜きから、当たった直後までだけ出す */
@@ -392,8 +411,8 @@ export class Player {
         (!!this.phase && this.phaseT > 0 && this.phaseT < PHASES.trail),
       on = !!s && !s.shot && hot,
       id = this.weapon?.id ?? 'fists',
-      hand = id === 'fists' || id === 'legs' || !!s?.foot,
-      L = hand ? 0.12 : (TIP[id] ?? this.weapon?.held.tip ?? 0.8),
+      hand = id === 'fists' || !!s?.foot,
+      L = hand ? 0.12 : (this.weapon?.held.tip ?? 0.8),
       low = hand ? -0.18 : L * 0.45,
       c = this.hue.b,
       B = this.model.bone,
@@ -409,8 +428,7 @@ export class Player {
   arc(b: Blade, big: boolean, n = 0) {
     const B = this.w.fx.blaze,
       el = this.hue,
-      r =
-        (this.styleId === 'umbrella' ? 2.3 : b.s.foot ? 1.5 : this.styleId === 'fists' ? 1.25 : 1.9) * (big ? 1.15 : 1),
+      r = (b.s.foot ? 1.5 : this.styleId === 'fists' ? 1.25 : 1.9) * (big ? 1.15 : 1),
       y = 1.1 + this.y,
       sx = Math.sin(this.dir),
       sz = Math.cos(this.dir);
@@ -463,7 +481,7 @@ export class Player {
     else if (el.kind === 'light')
       this.heal(Math.min(INFUSE.drainMax * Math.min(4, count), dmg * INFUSE.drain) * this.arm.elem);
     else if (el.kind === 'bolt' && (this.vivid || this.special)) {
-      // 電気が走るのは、技・魔法・必殺だけ
+      // 電気が走るのは、技・必殺だけ
       const far = (o: Foe) => Math.hypot(o.x - f.x, o.z - f.z),
         next = w.living.filter((o) => o !== f && far(o) < INFUSE.chainR).sort((a, b) => far(a) - far(b))[0];
       if (!next) return;
@@ -477,29 +495,36 @@ export class Player {
   graze(f: Foe, from: { x: number; z: number }, knock = 0.8, stop = 0.02) {
     const r = f.takeHit({ dmg: 0, sx: from.x, sz: from.z, knock, crush: 0 });
     if (r === 'none') return;
-    const x = lerp(from.x, f.x, 0.75),
-      z = lerp(from.z, f.z, 0.75);
+    const [x, z] = touch(from.x, from.z, f);
     if (r === 'guard') {
       this.w.fx.spark(x, 1.3, z, 5, 0xffffff);
       audio.sfx('guard');
     } else this.w.impact(x, 1.25, z, false, stop, FEEL.shakeLight * 0.6);
   }
-  /** 1人に1回当てる。攻撃も魔法もここを通る。盾で止められたら false */
+  /** 1人に1回当てる。どの攻撃もここを通る。盾で止められたら false */
   land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
     const { w, arm } = this,
       crit = !!o.sure || (!o.quiet && Math.random() < arm.crit),
+      // 滅殺の魔晶石：強敵のほかは一撃で沈める
+      reap = !o.quiet && !f.isBoss && !w.practice && Math.random() < this.traits.exec,
       total =
+        (reap ? f.maxHp * 9 : 0) +
         o.dmg *
-        this.might *
-        this.bite(f) *
-        (crit ? arm.burst : 1) *
-        (this.flowing ? GIFT.flow.atk : 1) *
-        (f.hp / f.maxHp < GIFT.execute.at && this.gift('execute') ? GIFT.execute.mul : 1),
+          this.might *
+          this.bite(f) *
+          (crit ? arm.burst : 1) *
+          (this.flowing ? GIFT.flow.atk : 1) *
+          (f.hp / f.maxHp < GIFT.execute.at && this.gift('execute') ? GIFT.execute.mul : 1),
       before = f.hp,
       r = f.takeHit(this.infuse({ ...o, dmg: total, knock: o.knock * arm.knock, crush: o.crush * arm.stagger }));
     if (r === 'none') return false;
-    const ix = lerp(o.sx, p.x, 0.75),
-      iz = lerp(o.sz, p.z, 0.75),
+    // 吸命の魔晶石
+    const suck = Math.min((before - Math.max(0, f.hp)) * this.traits.leech, this.maxHp * SOCKET.leech);
+    if (suck >= 1 && this.hp < this.maxHp) {
+      this.heal(suck);
+      w.events.popup(`+${Math.round(suck)}`, this.x, 2.4, this.z, 'item');
+    }
+    const [ix, iz] = touch(o.sx, o.sz, p),
       tall = f.isBoss ? 2.8 : 2.1,
       n = String(Math.max(1, Math.round(before - Math.max(0, f.hp)) || Math.round(total)));
     if (r === 'guard') {
@@ -515,6 +540,7 @@ export class Player {
       w.fx.blaze.sparks(p.x, 1.3, p.z, 8, this.hue, 7);
       return true;
     }
+    if (reap) w.events.popup(TEXT.reap, p.x, tall + 0.8, p.z, 'word');
     if (crit) {
       w.events.popup(TEXT.crit, p.x + 0.5, tall + 0.4, p.z, 'perfect');
       w.fx.blaze.sparks(p.x, 1.3, p.z, 10, this.hue, 8);
@@ -649,12 +675,11 @@ export class Player {
     }
   }
   sync(dt: number) {
-    const g = this.model.group;
-    g.position.set(this.x, this.y + (this.special?.y ?? 0), this.z);
-    g.rotation.y = this.dir + this.model.veer;
+    const foe = this.special?.foe ?? this.w.fight?.target ?? null,
+      y = this.y + (this.special?.y ?? 0);
+    this.model.place(this.x, y, this.z, this.dir + this.model.veer, y, foe, dt);
     this.hold(dt);
     if (dt > 0) this.model.update(dt);
-    this.weapon?.held.string();
     this.streak(dt);
   }
   /** 主人公選びの見本。渡した技を順に見せる。終わったら true */

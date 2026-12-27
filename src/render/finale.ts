@@ -43,14 +43,6 @@ export function finale(
       for (const a of [-0.8, -0.3, 0.3, 0.8]) fx.dust(x, z, dir + a);
       B.sparks(x, y, z, 18, el, 15, 0.5);
       break;
-    case 'kick':
-      // 風圧の輪が立ち上り、落ちた相手が床を叩く
-      for (let i = 0; i < 4; i++)
-        later(i * 0.05, () => {
-          B.slash(x, 0.4 + i * 0.6, z, i * 1.9, r * (0.8 - i * 0.1), 3.1, 0.12, el, 0.34, 0.86);
-          B.smoke(x, 0.3 + i * 0.4, z, 4, el, r * 0.35, 1, 4);
-        });
-      break;
     case 'iai':
       // 一筋の線だけが残り、少し遅れて切れる
       for (let i = -2; i <= 2; i++)
@@ -68,19 +60,6 @@ export function finale(
       B.streak(x, y, z, r * 2.4, 1.57, el, 0.36);
       B.shards(x, y, z, 26, el, 10);
       break;
-    case 'stars':
-      // 刺さった星が、1つずつ光って痺れさせる
-      for (let i = 0; i < 9; i++)
-        later(i * 0.035, () => {
-          const a = i * 2.4,
-            px = x + Math.cos(a) * 0.42,
-            py = y + ((i * 0.37) % 1) - 0.45,
-            pz = z + Math.sin(a) * 0.42;
-          B.flare(px, py, pz, 0.6, el, 0.16);
-          B.streak(px, py, pz, 1.1, a, el, 0.16);
-          if (i % 3 === 0) audio.cue('cards.hit', 0.7);
-        });
-      break;
     case 'shell':
       // 弾道の線が重なり、薬莢が足元に散る
       for (let i = 0; i < 6; i++)
@@ -92,37 +71,12 @@ export function finale(
           fx.debris(from.x, from.z, from.y, 1, SHELL);
         });
       break;
-    case 'pierce':
-      // 矢の光が、相手の後ろまで弱まらずに抜ける
-      B.beam(from.x, from.y, from.z, dir, 26, r * 0.07, el, 0.5);
-      for (let i = 0; i < 3; i++)
-        later(0.03 + i * 0.05, () =>
-          B.ring(x + (dx / far) * i * 1.8, y, z + (dz / far) * i * 1.8, dir, r * (0.3 - i * 0.05), el, 0.32),
-        );
-      B.sparks(x, y, z, 20, el, 16, 0.3);
-      break;
     case 'seal':
       // 手のひらの前に開いた陣から、光が集まって届く
       B.ring(from.x, from.y, from.z, dir, r * 0.24, el, 0.5, true);
       B.beam(from.x, from.y, from.z, dir, far, r * 0.05, el, 0.3);
       B.converge(x, y, z, 26, r * 0.6, el);
       later(0.1, () => B.flare(x, y, z, r * 0.55, el, 0.3));
-      break;
-    case 'thrust':
-      // 穂先の一線と、床に残る深い溝
-      B.beam(from.x, from.y, from.z, dir, far + 6, r * 0.05, el, 0.26);
-      B.streak(x, y, z, r * 1.8, 0.1, el, 0.3);
-      for (let i = 0; i < 4; i++) B.crack(x + (dx / far) * i * 1.1, z + (dz / far) * i * 1.1, 0.7, el, 1.1);
-      B.sparks(x, y, z, 24, el, 14, 0.6);
-      break;
-    case 'quake':
-      // 地面が割れて、岩の粉が上がる
-      B.slam(x, z, r * 0.85, el);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * 6.283;
-        B.crack(x + Math.cos(a) * r * 0.6, z + Math.sin(a) * r * 0.6, r * 0.45, el, 1.5);
-      }
-      fx.debris(x, z, 1, 14, 0xc8c0b8);
       break;
   }
 }

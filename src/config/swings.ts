@@ -31,7 +31,7 @@ const s = (clip: string, hit: number, pre: number, post: number, o: Partial<Swin
   acro = { air: true, rate: 1.05 } as const;
 
 export const SWINGS = {
-  // 剣・大剣・斧：両手で振る。cross は肩に担いで踏み込み、斜めに斬り下ろす袈裟斬り
+  // 剣・大剣：両手で振る。cross は肩に担いで踏み込み、斜めに斬り下ろす袈裟斬り
   down: s('cutDown', 0.77, 0.52, 0.3, { tilt: 1.35, body: 'slashB' }),
   back: s('cutBack', 0.8, 0.5, 0.28, { tilt: -0.55, body: 'slashA' }),
   cross: s('heavy', 0.433, 0.4, 0.34, { rate: 1.05, tilt: 0.75, deep: true }),
@@ -59,30 +59,19 @@ export const SWINGS = {
   chopL: s('chopL', 0.36, 0.32, 0.2, { left: true, tilt: 0.9 }),
   palm: s('palm', 0.52, 0.44, 0.36, { leap: true, deep: true }),
   dive: s('dive', 0.49, 0.44, 0.44, { leap: true, tilt: 1.2 }),
-  // 蹴り
-  front: s('kickFront', 0.42, 0.36, 0.26, { foot: true, tilt: 1.3 }),
-  round: s('kickRound', 0.42, 0.36, 0.26, { foot: true }),
-  side: s('kickSide', 0.42, 0.36, 0.26, { foot: true, left: true }),
-  kick: s('kick', 0.42, 0.36, 0.26, { foot: true, tilt: 0.4 }),
   // 体操と演武：宙返り、側宙、旋回、飛び蹴り
   flip: s('kickFlip', 0.29, 0.27, 0.5, { ...acro, foot: true, tilt: -1.4 }),
   somer: s('flipSide', 0.45, 0.42, 0.42, { ...acro, foot: true, tilt: 1.4, leap: true }),
-  over: s('kickOver', 0.37, 0.35, 0.44, { ...acro, foot: true, tilt: 1.4 }),
   wheel: s('wheel', 0.52, 0.48, 0.42, { ...acro, foot: true, tilt: 1.2 }),
-  fly: s('kickFly', 0.73, 0.62, 0.38, { ...acro, foot: true, left: true, leap: true }),
   whirl: s('kickSpin', 0.4, 0.36, 0.34, { ...acro, foot: true }),
   twist: s('twist', 0.5, 0.46, 0.46, { ...acro, foot: true, tilt: 0.4 }),
-  scythe: s('kickSweep', 0.5, 0.46, 0.42, { ...acro, foot: true, tilt: 0.1 }),
   butterfly: s('butterfly', 0.78, 0.66, 0.6, { ...acro, foot: true, tilt: 0.3 }),
-  flyKick: s('flyKick', 0.58, 0.54, 0.42, { ...acro, foot: true, leap: true }),
   tornado: s('tornado', 0.85, 0.76, 0.5, { ...acro, foot: true, leap: true }),
   crescent: s('crescent', 0.68, 0.56, 0.36, { ...acro, foot: true, tilt: 0.8 }),
   // 銃・手裏剣・両手の光
   fire: s('gunShot', 0.05, 0.05, 0.3, { rate: 0.7, shot: true }),
   toss: s('throw', 0.4, 0.34, 0.24, { shot: true, tilt: 0.3 }),
   push: s('push', 0.12, 0.12, 0.34, { rate: 0.4, shot: true }),
-  // 弓。左肩を前に出す動きで、引く間と放つ瞬間の腕は config/rites.ts の形で決める
-  loose: s('lead', 0.32, 0.28, 0.18, { left: true, shot: true, rate: 0.52 }),
   // 術。腕は config/rites.ts の形で決める。片手の術は踏み込まず、立ったまま左手で放つ。大魔法だけ深く踏み込む
   invoke: s('lead', 0.32, 0.28, 0.18, { left: true, shot: true, rate: 0.52 }),
   invokeBoth: s('palm', 0.52, 0.44, 0.36, { rate: 0.85, shot: true, deep: true }),

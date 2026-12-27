@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DROPS, SHARD_IDS } from '../../src/config/arms';
 import { ARENAS, ARENA_R } from '../../src/config/arenas';
+import { STAGES, stageIndex } from '../../src/config/stages';
 import { COMMON_SHARDS, FRIENDS, LEVEL, RARES, RARE_IDS, REWARD, type SpoilId } from '../../src/config/battle';
 import { ENEMIES, type EnemyId } from '../../src/config/enemies';
 import { MAX_FOES } from '../../src/config/tuning';
@@ -103,10 +104,14 @@ describe('戦いの場', () => {
   it('加勢を足しても人数の上限を超えない', () => {
     for (const v of Object.values(FRIENDS)) expect(1 + v[1]).toBeLessThanOrEqual(MAX_FOES);
   });
-  it('置いてある物は丸い場の中に収まる', () => {
+  it('戦う場所は、駅前と18階の2つ。どちらも歩ける範囲に収まる', () => {
+    expect(Object.keys(ARENAS)).toEqual(['street', 'office']);
     for (const a of Object.values(ARENAS)) {
-      for (const p of a.stage.props ?? []) expect(Math.hypot(p.x, p.z)).toBeLessThan(ARENA_R);
-      expect(a.stage.id).toBe('arena');
+      const d = STAGES[stageIndex(a.theme)];
+      expect(a.x - ARENA_R).toBeGreaterThan(d.minX ?? -d.half);
+      expect(a.x + ARENA_R).toBeLessThan(d.half);
+      expect(a.z - ARENA_R).toBeGreaterThan(d.zMin);
+      expect(a.z + ARENA_R).toBeLessThan(d.zMax);
     }
   });
 });

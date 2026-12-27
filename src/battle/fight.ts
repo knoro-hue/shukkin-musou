@@ -1,7 +1,7 @@
 import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
 import type { FoeAct } from '../config/enemies';
-import type { Spell } from '../life/orbs';
+import { ITEMS, type ItemId } from '../config/items';
 import { BUFFS, techsOf, type BuffId, type MoveDef } from '../config/moves';
 import { CHECK } from '../config/check';
 import { TEXT } from '../config/dialogue';
@@ -15,13 +15,13 @@ import { Director, SHOTS } from '../render/director';
 import { Bolts } from './bolts';
 import type { Foe } from './foe';
 import { foeTurn } from './foeturn';
-import { castMagic, performMove, performSpecial } from './heroturn';
+import { performMove, performSpecial, recite } from './heroturn';
 import { forecast, nextTurn, spend, type Turn } from './order';
 
 /** 手番の進行。1回進むごとに、戦いの時計が1コマ進む */
 export type Script = Generator<void, void, void>;
 export type Command =
-  { kind: 'attack' | 'guard' | 'special' | 'flee' } | { kind: 'tech'; m: MoveDef } | { kind: 'magic'; s: Spell };
+  { kind: 'attack' | 'guard' | 'special' | 'flee' } | { kind: 'tech'; m: MoveDef } | { kind: 'item'; id: ItemId };
 /** command 命令待ち、attack 主人公が攻撃中、defend 敵が攻撃中、watch その間 */
 export type Phase = 'command' | 'attack' | 'defend' | 'watch';
 /** 敵の1撃への反応 */
@@ -41,7 +41,7 @@ export class Fight {
   /** 構えと、残りの手番 */ readonly buffs: Partial<Record<BuffId, number>> = {};
   /** 防御を選んだ */ guarding = false;
   /** 見切り・受け流しの後で、次の攻撃が必ず会心になる */ opened = false;
-  /** 魔法の石ごとの、残りの手番 */ readonly cools = new Map<number, number>();
+  /** 道具を1つ減らす。無ければ false */ onItem: (id: ItemId) => boolean = () => false;
   /** 経過した主人公の手番 */ rounds = 0;
   /** 背後へ回っている。相手はまだ気づかず、振り向かない */ lurking = false;
   /** 締めを待って宙に残る、斬り跡 */ readonly sealed: (() => void)[] = [];
@@ -86,7 +86,8 @@ export class Fight {
       const f = t.key ? this.foeOf(t.key)! : null;
       t.pace = f
         ? (f.pace * crowd) / (f.chillN ? AILMENT.slow : 1)
-        : (this.p.arm.speed * this.p.nimble * (this.p.flowing ? 1.12 : 1)) / (this.buffs.haste ? BUFFS.haste.value : 1);
+        : (this.p.arm.speed * this.p.nimble * (1 + this.p.traits.swift) * (this.p.flowing ? 1.12 : 1)) /
+          (this.buffs.haste ? BUFFS.haste.value : 1);
     }
     if (!this.target.alive && live.length) this.target = this.nearest();
   }
@@ -130,7 +131,6 @@ export class Fight {
   blocked(c: Command): string {
     const p = this.p;
     if (c.kind === 'tech' && !this.w.practice && p.gauge < this.cost(c.m)) return 'やる気が足りない';
-    if (c.kind === 'magic' && this.cools.get(c.s.uid)) return `あと${this.cools.get(c.s.uid)}手番で使える`;
     if (c.kind === 'special' && (p.gauge < PLAYER.gaugeMax || this.w.practice)) return 'やる気が最大になると使える';
     if (c.kind === 'flee' && !this.canFlee) return 'この相手からは逃げられない';
     return '';
@@ -214,6 +214,7 @@ export class Fight {
   get over() {
     return !this.w.living.length;
   }
+  /** いま唱えている詠唱の番号 */ verse = -1;
   later(sec: number, run: () => void) {
     if (sec <= 0) run();
     else this.jobs.push({ at: this.clock + sec, run });
@@ -259,9 +260,14 @@ export class Fight {
     const { p, w } = this;
     this.guarding = false;
     this.rounds++;
-    for (const [k, v] of this.cools) this.cools.set(k, Math.max(0, v - 1));
     for (const k of Object.keys(this.buffs) as BuffId[]) if (--this.buffs[k]! <= 0) delete this.buffs[k];
     p.addGauge(ZEAL.turn);
+    // 霊泉の魔晶石
+    const well = Math.min(p.maxHp - p.hp, p.maxHp * p.traits.regen);
+    if (well >= 1) {
+      p.heal(well);
+      w.events.popup(`+${Math.round(well)}`, p.x, 2.4, p.z, 'item');
+    }
     this.cmd = null;
     this.phase = 'command';
     w.events.myTurn();
@@ -279,7 +285,7 @@ export class Fight {
     const c = this.cmd as Command,
       f = this.target;
     this.phase = 'watch';
-    p.vivid = c.kind !== 'attack' && c.kind !== 'guard';
+    p.vivid = c.kind === 'tech' || c.kind === 'special';
     let weight: number = WEIGHT.attack;
     if (c.kind === 'attack') {
       w.events.tutorial('command');
@@ -296,9 +302,9 @@ export class Fight {
         p.addGauge(cost * BOOST.refund);
         w.events.popup(TEXT.refund, p.x, 2.6, p.z, 'perfect');
       }
-    } else if (c.kind === 'magic') {
-      weight = WEIGHT.magic;
-      yield* castMagic(this, c.s, f);
+    } else if (c.kind === 'item') {
+      weight = WEIGHT.item;
+      yield* this.consume(c.id);
     } else if (c.kind === 'special') {
       weight = WEIGHT.special;
       yield* performSpecial(this, f);
@@ -326,13 +332,29 @@ export class Fight {
         yield;
       }
     }
+    // 双星の魔晶石：間を空けずに、もう一度動く
+    if (w.living.length && Math.random() < p.traits.again) {
+      weight = 0;
+      w.events.popup(TEXT.again, p.x, 2.7, p.z, 'perfect');
+    }
     spend(turn, weight);
+  }
+  /** 道具を使う。取り出して、口へ運ぶか手当てする */
+  private *consume(id: ItemId): Script {
+    const { p, w } = this,
+      d = ITEMS[id];
+    if (!this.onItem(id)) return;
+    w.events.move(d.name, true);
+    this.director.play(SHOTS.parry, p, this.target);
+    yield* this.wait(0.34, () => p.model.pose('grab', w.time, 12));
+    p.restore(d.heal, d.zeal);
+    yield* this.wait(0.5, () => p.model.pose('cheer', w.time, 14));
   }
   /** 構え・加速・旋輪の陣 */
   private *raise(id: BuffId): Script {
     const { p, w } = this;
     this.buffs[id] = BUFFS[id].turns + 1;
-    audio.say(this.p.hero, BUFFS[id].name);
+    recite(this);
     this.director.play(SHOTS.parry, p, this.target);
     audio.sfx('charge');
     w.fx.blaze.circle(p.x, 0, p.z, 1.9, p.element, 1.1, 2);
@@ -368,8 +390,7 @@ export class Fight {
 
   /** 敵の1撃に、自動でどう反応するか。大技は受け流せない */
   react(a: FoeAct): React {
-    const of = (q: { base: number; guard: number; ward: number }) =>
-        q.base * this.p.nimble + (this.guarding ? q.guard : 0) + (this.buffs.ward ? q.ward : 0),
+    const of = (q: { base: number; guard: number }) => q.base * this.p.nimble + (this.guarding ? q.guard : 0),
       r = Math.random(),
       parry = a.heavy ? 0 : of(REACT.parry);
     return r < parry ? 'parry' : r < parry + of(REACT.dodge) ? 'dodge' : 'hurt';

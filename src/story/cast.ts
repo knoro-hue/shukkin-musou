@@ -71,6 +71,34 @@ export const LOOKS = {
   packB: make('phone', { variant: 'packB', scale: 1.08, extra: (b) => bag(b, 0xc8483c) }),
   packC: make('tamura', { variant: 'packC', scale: 1.06, extra: (b) => bag(b, 0x4a5a9c) }),
   packD: make('noguchi', { variant: 'packD', scale: 1.04, extra: (b) => bag(b, 0xe0b040) }),
+  clerkA: make('reception', { variant: 'clerkA', scale: 1.05, glasses: true, extra: lanyard }),
+  clerkB: make('student', { variant: 'clerkB', scale: 1.06, cap: 0xc8281c }),
+  clerkC: make('uncle', { variant: 'clerkC', scale: 1.12, mustache: 0x6a5a50 }),
+  // 頭巾と口布と長外套の闇商人。首から魔晶石を下げている
+  dealer: make('uncle', {
+    variant: 'dealer',
+    scale: 1.14,
+    extra: (b) => {
+      const cloak = (r0: number, r1: number, h: number, y: number, c: number, gap: number) =>
+        b.add('torso', new THREE.CylinderGeometry(r0, r1, h, 28, 4, true, gap, Math.PI * 2 - gap * 2), c, {
+          p: [0, y, -0.02],
+          s: [1, 1, 0.76],
+        });
+      cloak(0.225, 0.37, 1.04, -0.09, 0x1b1826, 0.5);
+      cloak(0.222, 0.364, 1.038, -0.09, 0x4a2c6e, 0.52);
+      b.add('torso', new THREE.TorusGeometry(0.135, 0.05, 10, 26).rotateX(Math.PI / 2), 0x241f33, {
+        p: [0, 0.45, 0],
+        s: [1, 1.1, 0.95],
+      });
+      for (const [i, c] of [0x7ad0ff, 0xff6a7a, 0xb07aff, 0x6affb0, 0xffd45a].entries())
+        b.add('torso', new THREE.OctahedronGeometry(0.026), c, {
+          line: 0.3,
+          p: [(i - 2) * 0.062, 0.3 - 0.035 * (2 - Math.abs(i - 2)), 0.175],
+          s: [1, 1.35, 1],
+        });
+    },
+    hood: 0x1b1826,
+  }),
   collector: make('uncle', { variant: 'collector', scale: 1.22, glasses: true, mustache: 0x2c2420 }),
   oda: make('oda', { scale: 1.06, extra: lanyard }),
   guard: make('guard', { scale: 1.16, cap: 0x1e2c48, extra: badge }),

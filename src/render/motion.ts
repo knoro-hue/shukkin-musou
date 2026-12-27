@@ -147,16 +147,8 @@ const MAP: Record<string, (t: number) => Play> = {
   idle: ready('lead', 0, 0.22),
   charge: windup('heavy', 0.2),
   windRush: windup('sdash', 0.25, 0.7),
-  spear: ready('stabB', 0.02, 0.12),
   great: ready('lead', 0, 0.22, { clip: 'cutDown', t: 0.62 }),
-  axe: ready('lead', 0, 0.22, { clip: 'cutDown', t: 0.52 }),
   dual: (t) => ({ ...ready('guard', 0.2, 0.5, { clip: 'combat' })(t), twin: true }),
-  deck: ready('guard', 0.2, 0.5),
-  // 弓
-  archer: ready('lead', 0, 0.16),
-  nock: ready('lead', 0.04, 0.05),
-  draw: ready('lead', 0.06, 0.05),
-  loose: ready('lead', 0.1, 0.03),
   // 魔導書。腕は rig が config/rites.ts の形に合わせる
   mind: ready('lead', 0, 0.22),
   chant: ready('lead', 0.04, 0.1),
@@ -269,25 +261,7 @@ export const clipName = (name: string) => {
   return p.over ? `${p.clip}＋${p.over.clip}` : p.clip;
 };
 /** 主人公と敵の構え。腰の位置と足を整える対象 */
-const GUARDS = new Set([
-  'idle',
-  'spear',
-  'great',
-  'axe',
-  'dual',
-  'deck',
-  'archer',
-  'nock',
-  'draw',
-  'loose',
-  'mind',
-  'chant',
-  'aim',
-  'release',
-  'pray',
-  'gun',
-  'sword',
-]);
+const GUARDS = new Set(['idle', 'great', 'dual', 'mind', 'chant', 'aim', 'release', 'pray', 'gun', 'sword']);
 export const guardPose = (name: string) => GUARDS.has(name);
 /** 元の動きの深いしゃがみを、どこまで残すか。1 で元のまま、0 で脚を伸ばし切る。宙返りなどは元のまま */
 export const crouch = (name: string, bias = 0.32): number => {

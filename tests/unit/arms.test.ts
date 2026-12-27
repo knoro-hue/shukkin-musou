@@ -109,7 +109,7 @@ describe('武器の成長', () => {
     // 魔晶石のなかった頃の保存には、はじめの2つを配る
     const o = reviveLife({ day: 3 });
     expect(o.arms[o.gear]!.slots).toEqual([1, 2]);
-    expect(o.orbs.map((q) => q.id)).toEqual(['fire', 'all']);
+    expect(o.orbs.map((q) => q.id)).toEqual(['power', 'life']);
   });
   it('派生に必要なランクは上限以内', () => {
     for (const n of NODE_IDS) expect(NODES[n].rank).toBeLessThanOrEqual(RANK_MAX);

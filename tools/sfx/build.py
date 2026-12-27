@@ -123,24 +123,6 @@ for a, b, r in ((12, 1, 1.0), (17, 8, 1.06), (31, 3, 0.96)):
 for a, b in ((10, 12), (23, 6)):
     cue('fists.smash', [L(HIT % a, g=1, rate=0.86, cut=0.3), L(HIT % 28, g=0.8, rate=0.8, cut=0.3), L(f'bfh/bfh1_hit_{b:02d}.ogg', g=0.5, cut=0.14), L('bang/bang_05.ogg', g=0.35, rate=0.8, cut=0.25), sub(110, 36, 0.4, 0.9)], drive=2.2, room=0.16)
 
-# --- 脚：布と風を引きずる、しなった打撃 ---
-for r in (1.0, 1.14, 0.9):
-    cue('legs.swing', [L('battle/swish_2.wav', g=0.6, rate=r), L('rpg/cloth.wav', g=0.4, rate=r), air(0.26, 760 * r, 0.6)])
-cue('legs.big', [L('battle/swish_3.wav', g=0.9, rate=0.95), air(0.38, 560, 0.8), L('rpg/cloth-heavy.wav', g=0.5)])
-for a, r in ((4, 1.05), (5, 1.0), (14, 0.94)):
-    cue('legs.hit', [L(HIT % a, g=1, rate=r, cut=0.24), L('mw/wood_hit_07.ogg', g=0.35, rate=r, cut=0.08), sub(130, 50, 0.18, 0.6)])
-for a, r in ((25, 0.9), (37, 0.84)):
-    cue('legs.smash', [L(HIT % a, g=1, rate=r, cut=0.34), L(HIT % 14, g=0.6, rate=0.9, cut=0.2), L('mw/wood_hammer_01.ogg', g=0.5, rate=0.8, cut=0.14), L('bang/bang_08.ogg', g=0.3, rate=0.8, cut=0.25), sub(105, 36, 0.4, 0.9)], drive=2.2, room=0.16)
-
-# --- 槍：長い柄のうなりと、細く刺さる金属 ---
-for r, s in ((1.0, 3), (1.08, 4), (0.92, 7)):
-    cue('umbrella.swing', [air(0.3, 520 * r, 0.8), L(f'sw/sword.{s}.ogg', g=0.3, rate=r, cut=0.16, pre=0.06)])
-cue('umbrella.big', [L('battle/swish_3.wav', g=0.9, rate=0.8), air(0.4, 400, 0.8), L('sw/sword.10.ogg', g=0.4, rate=0.9, cut=0.3, pre=0.1)])
-for a, b, r in ((3, 4, 1.0), (5, 13, 1.06), (6, 9, 0.95)):
-    cue('umbrella.hit', [L(f'cl/sword_clash.{a}.ogg', g=0.5, rate=r, cut=0.12), L(f'bfh/bfh1_hit_{b:02d}.ogg', g=0.7, rate=r, cut=0.1), L(HIT % 18, g=0.8, cut=0.16), sub(140, 60, 0.13, 0.4)])
-for a, r in ((7, 0.86), (1, 0.8)):
-    cue('umbrella.smash', [L(f'cl/sword_clash.{a}.ogg', g=0.6, rate=r, cut=0.4), L(HIT % 13, g=1, rate=0.86, cut=0.3), L('bfh/bfh1_breaking_02.ogg', g=0.45, rate=0.85, cut=0.2), sub(110, 38, 0.36, 0.8)], drive=2, room=0.18)
-
 # --- 双剣：速い刃の擦れと、澄んだ斬れ ---
 for r, s in ((1.12, 1), (1.24, 3), (1.0, 2)):
     cue('rulers.swing', [L(f'rpg80/blade_0{s}.ogg', g=0.55, rate=r), L('swish/swish-10.wav', g=0.5, rate=r), air(0.18, 1500 * r, 0.4)])
@@ -159,15 +141,6 @@ for a, b, r in ((1, 2, 0.78), (6, 3, 0.72), (9, 12, 0.8)):
 for a, b in ((7, 1), (3, 5)):
     cue('harisen.smash', [L(f'cl/sword_clash.{a}.ogg', g=0.6, rate=0.62, cut=0.5), L('mw/metal_slam_01.ogg', g=0.8, rate=0.75, cut=0.3), L(HIT % 24, g=0.9, rate=0.8, cut=0.4), L('bfh/bfh1_rock_breaking_01.ogg', g=0.45, rate=0.8, at=0.03, cut=0.5), L(f'bang/cannon_0{b}.ogg', g=0.4, rate=0.75, cut=0.4), sub(95, 30, 0.55, 1.1)], drive=2.4, room=0.22)
 
-# --- 斧：鈍い鉄塊。割れる木と石 ---
-for r in (0.7, 0.62, 0.76):
-    cue('hammer.swing', [L('battle/swish_4.wav', g=0.9, rate=r), air(0.42, 300 * r + 60, 0.9), L('rpg80/chain_01.ogg', g=0.12, cut=0.12)])
-cue('hammer.big', [L('battle/swish_4.wav', g=0.9, rate=0.5), air(0.56, 200, 1.1), L('rpg/cloth-heavy.wav', g=0.4, rate=0.7)])
-for a, b, r in ((2, 3, 0.8), (4, 1, 0.86), (6, 4, 0.76)):
-    cue('hammer.hit', [L(f'bfh/bfh1_metal_hit_{a:02d}.ogg', g=0.75, rate=r, cut=0.2), L(f'bfh/bfh1_wood_breaking_0{b}.ogg', g=0.4, rate=0.8, cut=0.14), L(HIT % 22, g=1, rate=0.86, cut=0.3), sub(100, 38, 0.3, 0.9)], drive=1.9)
-for a, b in ((1, 2), (3, 4)):
-    cue('hammer.smash', [L('mw/metal_slam_01.ogg', g=0.9, rate=0.62, cut=0.4), L(HIT % 20, g=1, rate=0.72, cut=0.5), L(f'bfh/bfh1_rock_breaking_0{a}.ogg', g=0.6, rate=0.68, at=0.03, cut=0.6), L(f'bang/cannon_0{b}.ogg', g=0.6, rate=0.62, cut=0.5), sub(85, 26, 0.7, 1.3)], drive=2.6, room=0.24)
-
 # --- 銃：撃鉄、発射、着弾 ---
 for f in ('mw/metal_spring_02.ogg', 'mw/keys_03.ogg', 'rpg80/lock_01.ogg'):
     cue('stapler.swing', [L(f, g=0.7, rate=1.1, cut=0.12)])
@@ -181,14 +154,9 @@ for a, r in ((5, 1.0), (11, 1.1), (10, 0.9)):
 for a in (3, 6):
     cue('stapler.smash', [L('bfh/bfh1_rock_breaking_03.ogg', g=0.6, rate=0.9, cut=0.4), L(HIT % (19 + a), g=1, rate=0.85, cut=0.4), L('bang/cannon_04.ogg', g=0.6, rate=0.8, cut=0.5), sub(110, 34, 0.4, 1)], drive=2.2, room=0.22)
 
-# --- 札：紙の切れ味と、鈴のような光 ---
+# --- 敵が投げる書類：紙の切れ味 ---
 for i, r in ((1, 1.2), (2, 1.3), (4, 1.1)):
-    cue('cards.swing', [L(f'rpg80/book_0{i}.ogg', g=0.6, rate=r, cut=0.16), L('s100/sfx100v2_air_03.ogg', g=0.35, rate=1.2), air(0.2, 1900, 0.4)])
-cue('cards.big', [L('rpg80/book_03.ogg', g=0.7, rate=0.95, cut=0.3), L('s100/sfx100v2_air_02.ogg', g=0.4, rate=1.2, cut=0.3, pre=0.1), air(0.34, 1300, 0.6)])
-for a, r in ((2, 1.2), (3, 1.35), (1, 1.1)):
-    cue('cards.hit', [L(f'rpg80/blade_0{a}.ogg', g=0.6, rate=r, cut=0.12), L(f'rpg80/item_gem_0{a}.ogg', g=0.25, rate=1.1, cut=0.2), L(HIT % 17, g=0.55, rate=1.25, cut=0.12), L('mw/wood_hit_06.ogg', g=0.3, cut=0.06)])
-for a in (1, 4):
-    cue('cards.smash', [L('cl/sword_clash.2.ogg', g=0.45, rate=1.1, cut=0.3), L(f'rpg80/item_gem_0{a}.ogg', g=0.35, rate=0.8, cut=0.5), L(HIT % 13, g=0.9, rate=0.9, cut=0.3), L('bfh/bfh1_glass_hit_02.ogg', g=0.3, cut=0.2), sub(120, 42, 0.32, 0.8)], drive=1.9, room=0.24)
+    cue('paper.swing', [L(f'rpg80/book_0{i}.ogg', g=0.6, rate=r, cut=0.16), L('s100/sfx100v2_air_03.ogg', g=0.35, rate=1.2), air(0.2, 1900, 0.4)])
 
 # --- 念：空間がたわむ低いうなりと、割れる結晶 ---
 for r in (1.0, 1.15, 0.88):
@@ -198,17 +166,6 @@ for a, r in ((1, 1.0), (2, 0.9), (1, 0.8)):
     cue('psy.hit', [L(f'bfh/bfh1_glass_hit_0{a}.ogg', g=0.3, rate=r, cut=0.16), L('rpg80/spell_01.ogg', g=0.5, rate=r, cut=0.2), L(HIT % 28, g=0.9, rate=r, cut=0.24), sub(150, 45, 0.24, 0.8)])
 for a in (3, 5):
     cue('psy.smash', [L(f'bfh/bfh1_glass_breaking_0{a}.ogg', g=0.35, rate=0.8, cut=0.4), L('bang/bang_03.ogg', g=0.8, rate=0.7, cut=0.5), L('exp/earth.ogg', g=0.5, rate=1.2, at=0.1, cut=0.4, pre=0.1), sub(90, 26, 0.7, 1.4)], drive=2.4, room=0.28)
-
-# --- 弓：きしむ弓、弾ける弦、空を裂く矢 ---
-for r in (1.0, 1.1, 0.92):
-    cue('bow.swing', [L('rpg/cloth-heavy.wav', g=0.35, rate=1.4 * r, cut=0.16), L('rpg80/chain_01.ogg', g=0.06, rate=0.7, cut=0.1), air(0.16, 900 * r, 0.25)])
-cue('bow.big', [L('rpg/cloth-heavy.wav', g=0.5, rate=0.8, cut=0.4, pre=0.1), air(0.4, 420, 0.4)])
-for r in (1.0, 1.08, 0.93):
-    cue('bow.shot', [L('battle/Bow.wav', g=1, rate=r, cut=0.4), air(0.24, 2100 * r, 0.5), sub(190, 70, 0.1, 0.5)], kind='shot', room=0.16)
-for a, r in ((5, 1.25), (11, 1.35), (10, 1.15)):
-    cue('bow.hit', [L(f'bfh/bfh1_hit_{a:02d}.ogg', g=0.6, rate=r, cut=0.1), L('mw/wood_hit_06.ogg', g=0.7, rate=0.9 * r, cut=0.1), L(HIT % 17, g=0.6, rate=1.1, cut=0.14)])
-for a in (1, 4):
-    cue('bow.smash', [L('battle/Bow.wav', g=0.5, rate=0.8, cut=0.3), L(HIT % (12 + a), g=1, rate=0.82, cut=0.4), L('mw/wood_hit_06.ogg', g=0.6, rate=0.6, cut=0.2), L('s100/sfx100v2_air_02.ogg', g=0.5, rate=0.8, cut=0.4), sub(130, 36, 0.42, 1)], drive=2.0, room=0.24)
 
 # --- 武器によらない音 ---
 O = dict(kind='etc')

@@ -51,6 +51,7 @@ export interface MenuActions {
   /** 猫の世話 */ cat: CatActions;
   /** 部屋の模様替え */ room: RoomActions;
   /** 福引 */ gacha: GachaActions;
+  /** 持ち物を開く */ bag(back: () => void): void;
   /** 主人公選びへ / 選んで始める / 武器を持ち替える */ start(plus?: boolean): void;
   go(c: Choice): void;
   /** 着替える */ wear(id: OutfitId): void;
@@ -258,11 +259,12 @@ export class Ui extends GachaUi {
   pauseMenu(a: MenuActions, s: Settings, fight = false, flee = false) {
     const again = () => this.pauseMenu(a, s, fight, flee);
     this.open(
-      `<h2>小休憩</h2><button class="btn main" data-a="res">${fight ? '戦いに戻る' : '仕事に戻る'}</button>${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="cat">猫</button></div><div class="row"><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="saga">物語</button><button class="btn" data-a="q">状況</button><button class="btn" data-a="help">操作</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>`,
+      `<h2>小休憩</h2><button class="btn main" data-a="res">${fight ? '戦いに戻る' : '仕事に戻る'}</button>${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}${fight ? '' : '<button class="btn" data-a="bag">持ち物</button>'}<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="cat">猫</button></div><div class="row"><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="saga">物語</button><button class="btn" data-a="q">状況</button><button class="btn" data-a="help">操作</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>`,
       'dim',
       {
         res: () => a.resume(),
         flee: () => a.flee(),
+        bag: () => a.bag(again),
         mv: () => this.moves(again),
         arm: () => this.carry(a, again),
         wear: () => this.wear(a, again),

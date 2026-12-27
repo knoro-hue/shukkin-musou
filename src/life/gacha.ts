@@ -1,7 +1,7 @@
 import { KINDS, RANK_MAX, SHARDS } from '../config/arms';
 import { GACHA, GOODS3, GOODS4, type Goods } from '../config/gacha';
 import { WEAPONS, type GearId } from '../config/weapons';
-import { ORB_IDS, ORBS, type OrbId } from '../config/orbs';
+import { FOUND_IDS, orbName, type OrbId } from '../config/orbs';
 import { armState } from './arms';
 import { addOrb } from './orbs';
 import { yen, type Life } from './life';
@@ -45,8 +45,8 @@ const goods = (l: Life, list: Goods[], star: 3 | 4, r: Rnd): Prize => {
   let v = r() * list.reduce((n, q) => n + q.w, 0);
   const d = list.find((q) => (v -= q.w) < 0) ?? list[0];
   if (d.orb) {
-    const id = ORB_IDS[Math.min(ORB_IDS.length - 1, Math.floor(r() * ORB_IDS.length))];
-    if (addOrb(l, id)) return { star, goods: d, orb: id, name: ORBS[id].name, note: '魔晶石' };
+    const id = FOUND_IDS[Math.min(FOUND_IDS.length - 1, Math.floor(r() * FOUND_IDS.length))];
+    if (addOrb(l, id)) return { star, goods: d, orb: id, name: orbName(id), note: '魔晶石' };
     // もう持てないときは、星晶のカケラに替わる
     l.shards.trump = (l.shards.trump ?? 0) + 1;
     return { star, goods: { shard: 'trump', n: 1, w: 0 }, name: SHARDS.trump.name, note: '石がいっぱい：×1' };

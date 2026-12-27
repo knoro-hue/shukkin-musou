@@ -1,6 +1,5 @@
 import type { TrackId } from '../audio/tracks';
 import { HALL, HALL_IN, HALL_OUT } from './hall';
-import type { ArenaId } from './arenas';
 
 export type Theme = 'akiba' | 'office' | 'top' | 'home';
 export type PropKind =
@@ -11,10 +10,9 @@ export interface PosterDef {
   z: number;
   text: string;
 }
-export interface StageDef<T extends Theme | 'arena' = Theme> {
-  id: T;
-  theme: T;
-  /** 戦いの場の種類 */ arena?: ArenaId;
+export interface StageDef {
+  id: Theme;
+  theme: Theme;
   name: string;
   floor: string;
   /** 左端。省略すると -half */ minX?: number;
@@ -99,8 +97,6 @@ const AKIBA: StageDef = {
 };
 
 /** 保存データは番号で場所を覚える。1 は以前のロビーで、いまは街とひと続き */
-/** 戦いの場も含めた、全ての場所 */
-export type AnyStage = StageDef<Theme | 'arena'>;
 export const STAGES: StageDef[] = [
   AKIBA,
   AKIBA,

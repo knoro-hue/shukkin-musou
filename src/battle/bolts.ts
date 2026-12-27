@@ -14,13 +14,13 @@ interface Bolt {
   rise: number;
   size: number;
 }
-const KINDS: BoltKind[] = ['bullet', 'slug', 'card', 'orb', 'arrow', 'paper'],
+const KINDS: BoltKind[] = ['bullet', 'slug', 'orb', 'paper'],
   MAX = 36,
   A = new THREE.Vector3(),
   B = new THREE.Vector3(),
   Z = new THREE.Vector3(0, 0, 1);
 
-/** 飛んでいく弾・手裏剣・矢・書類。当たる時刻は決まっていて、必ずその瞬間に相手へ届く */
+/** 飛んでいく弾・光・書類。当たる時刻は決まっていて、必ずその瞬間に相手へ届く */
 export class Bolts {
   readonly group = new THREE.Group();
   private mesh = {} as Record<BoltKind, THREE.InstancedMesh>;
@@ -71,7 +71,7 @@ export class Bolts {
         this.at(b, Math.min(1, q + 0.03), B).sub(A);
         this.o.position.copy(A);
         if (B.lengthSq() > 1e-8) this.o.quaternion.setFromUnitVectors(Z, B.normalize());
-        if (k === 'card' || k === 'paper') this.o.rotateY(this.time * 22 + n);
+        if (k === 'paper') this.o.rotateY(this.time * 22 + n);
         this.o.scale.setScalar(b.size);
         this.o.updateMatrix();
         m.setMatrixAt(n++, this.o.matrix);

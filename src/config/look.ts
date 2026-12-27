@@ -4,15 +4,12 @@ import type { StyleId } from './moves';
 export const LIGHT = {
   street: { sky: 1.25, sun: 3.9, from: [62, 180, 52] },
   indoor: { sky: 1.1, sun: 3.1, from: [6, 8, 5] },
-  arena: { sky: 0.9, sun: 3.5, from: [-6, 8, 5] },
 } as const;
 /** 人物のセル塗り。dark＝影側に残す主な光の割合、line＝輪郭線の太さの倍率、rim＝斜め後ろから縁に当てる光の強さ */
 export const CEL = { dark: 0.24, line: 1.4, rim: 0.85 };
 /** 髪の塗り。sat＝影の色の鮮やかさ、dark＝影の暗さ、rim＝毛束の縁の光、gloss＝天使の輪の明るさ */
 export const HAIR = { sat: 1.45, dark: 0.8, rim: 1.1, gloss: 0.7 };
 
-/** 戦いの背景を人物より引っ込める。light＝明るさ、sat＝鮮やかさ（1 で元のまま） */
-export const BACKDROP = { light: 0.8, sat: 0.84 };
 /** 画質の段ごとの、飛び散る粒の量 */
 export const SPRAY = { full: 1, mid: 0.8, lite: 0.55, off: 0.4 } as const;
 
@@ -96,15 +93,14 @@ export interface Element {
 }
 /** 属性をのせない「攻撃」の光。鋼の白 */
 export const PLAIN_LIGHT: Element = { kind: 'light', a: 0xb9c4d0, b: 0xffffff };
+/** 武器の色とは別に持つ、属性「氷」「地」「光」の色 */
+export const FROST: Element = { kind: 'water', a: 0x1e8cff, b: 0xa8f0ff };
+export const STONE: Element = { kind: 'earth', a: 0xffa010, b: 0xfff0a0 };
+export const HOLY: Element = { kind: 'light', a: 0xff4c9c, b: 0xffe8c0 };
 export const ELEMENTS: Record<StyleId, Element> = {
   fists: { kind: 'fire', a: 0xff5a14, b: 0xffd060 },
-  umbrella: { kind: 'water', a: 0x1e8cff, b: 0xa8f0ff },
   rulers: { kind: 'bolt', a: 0x8a4cff, b: 0xe8d8ff },
   harisen: { kind: 'wind', a: 0x24d890, b: 0xe0ffd0 },
-  hammer: { kind: 'earth', a: 0xffa010, b: 0xfff0a0 },
   stapler: { kind: 'plasma', a: 0x10d0e8, b: 0xd8ffff },
-  cards: { kind: 'light', a: 0xff4c9c, b: 0xffe8c0 },
-  legs: { kind: 'wind', a: 0x30d0a0, b: 0xe0fff0 },
-  bow: { kind: 'wind', a: 0x4aa8ff, b: 0xe8faff },
   psy: { kind: 'light', a: 0x8a5cff, b: 0xf0e0ff },
 };

@@ -22,16 +22,20 @@ export const lessonFee = (lv: number) => Math.round((6_000 * (1 + lv * 0.9)) / 1
 /** 自分の武器は壊れない。最初の武器は主人公ごとに違い、ほかは給料で買い足す */
 export const SHOP: { id: GearId; price: number }[] = [
   { id: 'fists', price: 0 },
-  { id: 'umbrella', price: 12_000 },
-  { id: 'legs', price: 18_000 },
-  { id: 'cards', price: 24_000 },
   { id: 'rulers', price: 36_000 },
   { id: 'harisen', price: 48_000 },
-  { id: 'bow', price: 54_000 },
   { id: 'psy', price: 60_000 },
   { id: 'stapler', price: 72_000 },
-  { id: 'hammer', price: 98_000 },
 ];
+
+/** なくした武器と、その買値。古い保存で持っていれば、鍛えた分も合わせて返す */
+export const RETIRED_GEAR: Record<string, number> = {
+  legs: 18_000,
+  cards: 24_000,
+  bow: 54_000,
+  umbrella: 12_000,
+  hammer: 98_000,
+};
 
 export const DEBT = {
   /** 急な出費が起こる確率（1晩）と、起こらない最初の日数 */

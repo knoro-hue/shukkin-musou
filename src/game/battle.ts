@@ -6,6 +6,7 @@ import { DROPS } from '../config/arms';
 import { ARENAS, type ArenaId } from '../config/arenas';
 import { ENCOUNTER, FIGHT_MIN, FRIENDS, LUNGE, RARES, type RareId, type SpoilId } from '../config/battle';
 import { BOSSES, FINISHER, type BossId } from '../config/bosses';
+import { STAGES, stageIndex } from '../config/stages';
 import { TEXT } from '../config/dialogue';
 import type { EnemyId } from '../config/enemies';
 import { DEBT } from '../config/grow';
@@ -18,6 +19,7 @@ import { dirTo, pick } from '../core/math';
 import { victoryAt } from '../config/stance';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
 import { SHOTS } from '../render/director';
+import { spendItem } from '../life/items';
 import { foeLevel, foeScale, rollRare } from '../life/level';
 import { collect, type Fallen, type Spoils } from '../life/spoils';
 import { figure } from '../render/figure';
@@ -76,7 +78,7 @@ export abstract class BattleFlow extends HomeFlow {
     const d = a.def;
     if (this.seated) this.stand();
     if (d.boss) {
-      this.meet({ arena: 'top', boss: d.boss, team: [], lead: { who: d.boss, foe: 'boss' } }, a);
+      this.meet({ arena: 'office', boss: d.boss, team: [], lead: { who: d.boss, foe: 'boss' } }, a);
       return;
     }
     const team: Fighter[] = [
@@ -101,7 +103,7 @@ export abstract class BattleFlow extends HomeFlow {
     const office = this.def.theme === 'office';
     this.meet(
       {
-        arena: d.foe === 'joker' ? 'void' : d.foe === 'maid' ? 'cafe' : office ? 'office' : 'street',
+        arena: office ? 'office' : 'street',
         team,
         crowd: d.foe === 'tourist' || d.foe === 'pack',
         flee: !office && !this.sagaFight && d.foe !== 'collector',
@@ -112,7 +114,7 @@ export abstract class BattleFlow extends HomeFlow {
   }
   /** 最上階で待つ相手に挑む */
   protected challenge() {
-    this.meet({ arena: 'top', boss: 'H', team: [], lead: { who: 'H', foe: 'boss' } }, null);
+    this.meet({ arena: 'office', boss: 'H', team: [], lead: { who: 'H', foe: 'boss' } }, null);
   }
   /** 名前のない通行人や社員に殴りかかる */
   protected punchWalker(q: { look: string; x: number; z: number }) {
@@ -182,8 +184,10 @@ export abstract class BattleFlow extends HomeFlow {
       // 足先から武器の先まで入るよう、真横に近い低い所から写す
       const yaw = p.dir + Math.PI * 0.56;
       this.world.cam.focus = { x: (p.x + q.x) / 2, y: 1, z: (p.z + q.z) / 2, dist: 3.5, height: 0.8, yaw };
-      p.draw();
-      const ref = p.style.open,
+      p.dropWeapon();
+      p.draw(true, ENCOUNTER.arm);
+      audio.cue('draw', 0.9);
+      const ref = ENCOUNTER.swing,
         blade = bladeOf(ref),
         pace = timeOf(blade, p.style.quick * LUNGE.quick),
         go = Math.hypot(q.x - p.x, q.z - p.z) - p.reachOf(ref, 0.45);
@@ -212,7 +216,7 @@ export abstract class BattleFlow extends HomeFlow {
       // 溜めの終わりで止まり、当たった瞬間にも止まる
       t =
         past > 0
-          ? Math.max(0, past - LUNGE.stop)
+          ? Math.max(0, past - ENCOUNTER.stop)
           : past > -q.whip
             ? past
             : past > -q.whip - ENCOUNTER.hold
@@ -238,11 +242,17 @@ export abstract class BattleFlow extends HomeFlow {
   private shut() {
     this.battle!.step = 'shut';
     this.modeT = 0;
-    audio.sfx('break');
-    this.ui.shatter(true);
+    audio.sfx('swingHeavy', ENCOUNTER.arm);
+    this.cutOut();
   }
 
-  /** 出会いの場面：殴る → 画面が割れる → 敵の紹介 */
+  /** いまの画面を一閃で切り裂いて、幕を閉じる */
+  private cutOut() {
+    this.draw();
+    this.ui.slash(true, this.display.canvas);
+  }
+
+  /** 出会いの場面：刀で斬りかかる → 画面が切り裂かれる → 敵の紹介 */
   protected updateEncounter() {
     const b = this.battle!,
       w = this.world,
@@ -253,19 +263,19 @@ export abstract class BattleFlow extends HomeFlow {
       const at = this.lunge!.at;
       if (this.modeT >= at - 0.13 && this.swing === 0) {
         this.swing = 1;
-        audio.sfx('swingHeavy');
+        audio.sfx('swingHeavy', T.arm);
       }
       if (this.modeT >= at && this.swing === 1) {
         this.swing = 2;
         p.arc(this.lunge!.blade, true);
         const x = p.x + (q.x - p.x) * 0.75,
           z = p.z + (q.z - p.z) * 0.75;
-        w.fx.blaze.hit(x, 1.3, z, true, p.hue);
-        w.fx.flash = 0.8;
-        w.fx.shock(x, 1.3, z);
-        w.fx.addShake(0.45);
+        w.fx.blaze.streak(x, 1.3, z, 7, 0.34, p.hue, 0.3);
+        w.fx.blaze.sparks(x, 1.3, z, 18, p.hue, 11, 1);
+        w.fx.flash = 0.3;
+        w.fx.addShake(0.3);
         this.story.struck = q.a;
-        audio.sfx('heavy');
+        audio.sfx('heavy', T.arm);
         vibrate([30, 20, 60]);
       }
       if (this.modeT >= at + T.keep) this.shut();
@@ -276,8 +286,14 @@ export abstract class BattleFlow extends HomeFlow {
       this.stage(b);
       if (b.boss) this.bossIntro(b.boss);
       else this.show(b);
-      this.ui.shatter(false);
+      this.ui.slash(false);
     } else {
+      // ここから先が武器ごとの違い。しまっておいた自分の武器を抜いて構える
+      if (this.swing === 0 && this.modeT >= T.take) {
+        this.swing = 1;
+        p.weapon?.held.take();
+        audio.cue('draw', 0.7);
+      }
       // 敵の前から主人公の後ろへ、カメラが回り込む
       const k = Math.min(1, this.modeT / T.show),
         e = k * k * (3 - 2 * k);
@@ -302,25 +318,28 @@ export abstract class BattleFlow extends HomeFlow {
     w.clearCombat();
     w.fx.clear();
     w.loot.clear();
-    b.field.group.visible = false;
     this.story.group.visible = false;
-    const s = (w.stage = new Stage(A.stage));
-    w.scene.add(s.group);
-    w.arena(A.look);
-    this.display.post.grade = A.look.grade;
+    // 最上階だけは狭いので、18階へ下りて戦う
+    if (b.field.def.theme !== A.theme) {
+      b.field.group.visible = false;
+      w.stage = new Stage(STAGES[stageIndex(A.theme)], this.evening);
+      w.scene.add(w.stage.group);
+    }
+    w.arena(A);
     w.practice = b.practice ? 'calm' : null;
     b.fallen = [];
     b.limit = 0;
     p.reset(0, 3.4, p.hp, p.gauge);
     this.display.enter('fight');
-    p.model.mirror(true);
-    p.draw();
+    p.model.closeup = true;
+    p.draw(true);
+    p.weapon?.held.stow();
     if (b.boss) this.summon(b.boss);
     else b.team.forEach((f, i) => this.place(f, i, b));
     w.cat.come();
     const c = w.cam;
     c.battle = true;
-    c.boxes = s.boxes;
+    c.boxes = [];
     c.ground = null;
     c.room = null;
     c.lift = () => 0;
@@ -358,7 +377,7 @@ export abstract class BattleFlow extends HomeFlow {
       m.shine = rare.color;
       b.limit = rare.limit;
     }
-    m.model.mirror(true);
+    m.model.closeup = true;
     m.dir = m.dirToPlayer;
     m.sync(0);
     w.foes.push(m);
@@ -372,7 +391,7 @@ export abstract class BattleFlow extends HomeFlow {
     b.step = 'show';
     for (const o of this.world.foes) if (o.voice) void audio.voice.load(o.voice);
     this.modeT = 0;
-    audio.play(b.arena === 'void' ? 'joker' : 'fight');
+    audio.play(b.lead.foe === 'joker' ? 'joker' : 'fight');
     audio.sfx(rare ? 'perfect' : 'warn');
     this.input.setEnabled(true);
     this.ui.versus({
@@ -386,7 +405,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.world.cam.focus = { x: 0, y: 1.25, z: -2.6, dist: 3, height: 0.75, yaw: 0.95 };
     this.world.cam.cut();
     const aura = rare ? { kind: 'light' as const, a: rare.color, b: 0xffffff } : ELEMENTS.rulers;
-    if (rare || b.arena === 'void') {
+    if (rare || b.lead.foe === 'joker') {
       // 相手の姿を隠さないよう、足元と背中から光らせる
       const B = this.world.fx.blaze;
       B.circle(0, 0, -2.6, 2.4, aura, 1.8, 1.4);
@@ -405,14 +424,11 @@ export abstract class BattleFlow extends HomeFlow {
     this.begin();
     this.player.fight();
     this.warned = false;
-    this.quiet = 0;
-    // 名のある相手は相手が、そうでなければ主人公が一声かけて始まる
-    const who = this.world.foes[0]?.voice;
-    if (audio.voice.has(who, 'start')) audio.say(who, 'start');
-    else audio.say(this.player.hero, 'start');
+    this.quiet = this.swing = 0;
     const f = this.world.startFight();
     f.canFlee = b.flee;
     f.onFlee = () => this.flee();
+    f.onItem = (id) => !!b.practice || spendItem(this.life, id);
     this.world.fx.ring(this.player.x, this.player.z, 3, 0xffffff, 0.4);
     if (b.practice) this.tutorial.start();
   }
@@ -572,6 +588,7 @@ export abstract class BattleFlow extends HomeFlow {
   protected rematch() {
     const b = this.battle;
     if (!b) return;
+    audio.voice.stopAll();
     this.ui.closeSheet();
     this.boss = null;
     this.ui.boss(null);
@@ -594,7 +611,9 @@ export abstract class BattleFlow extends HomeFlow {
   /** 戦いの場を片づける。元の場所はまだ隠れたまま */
   private clearArena() {
     const b = this.battle;
-    if (!b || this.world.stage === b.field) return;
+    if (!b) return;
+    this.world.arena(null);
+    if (this.world.stage === b.field) return;
     this.world.stage.dispose();
     this.world.stage = b.field;
   }
@@ -603,34 +622,36 @@ export abstract class BattleFlow extends HomeFlow {
     const b = this.battle,
       w = this.world;
     if (!b) return;
+    audio.voice.release();
     this.battle = null;
     this.swing = 0;
     this.lunge = null;
     this.story.struck = null;
     this.aimed = null;
+    w.arena(null);
     if (w.stage !== b.field) w.stage.dispose();
     w.stage = b.field;
     w.clearCombat();
     w.fx.clear();
     w.loot.clear();
     w.stage.group.visible = this.story.group.visible = true;
-    w.arena(null);
     w.practice = null;
     w.cam.battle = false;
     w.cam.shot = w.cam.focus = null;
-    this.player.model.mirror(false);
+    this.player.model.closeup = false;
     this.player.dropWeapon();
     this.boss = null;
     this.ui.boss(null);
     this.stageLight();
     this.ui.foes([]);
     this.ui.versus(null);
-    this.ui.shatter(null);
+    this.ui.slash(null);
   }
   /** 幕を閉じて元の場所へ戻り、結果を反映する */
   protected leave() {
     const b = this.battle!,
       tk = ++this.token;
+    audio.voice.stopAll();
     this.ui.closeSheet();
     this.setMode('lift');
     this.hush();
@@ -640,7 +661,7 @@ export abstract class BattleFlow extends HomeFlow {
       this.startEnding();
       return;
     }
-    this.ui.shatter(true);
+    this.cutOut();
     window.setTimeout(
       () => {
         if (tk !== this.token) return;
@@ -652,7 +673,7 @@ export abstract class BattleFlow extends HomeFlow {
         this.world.stage.rise(p.x, p.z);
         this.world.cat.come();
         this.world.cam.snap(b.back.yaw);
-        this.ui.shatter(false);
+        this.ui.slash(false);
         audio.play(this.def.track);
         this.begin();
         this.input.setEnabled(!this.paused);
@@ -731,7 +752,7 @@ export abstract class BattleFlow extends HomeFlow {
       k = foeScale(lv);
     b.toughen(lv, k.hp, k.power);
     w.foes.push(b);
-    b.model.mirror(true);
+    b.model.closeup = true;
     b.sync(1);
   }
   private bossIntro(id: BossId) {
@@ -760,7 +781,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.token++;
     b.model.silhouette(false);
     this.ui.introOff();
-    this.world.arena(ARENAS[this.battle!.arena].look);
+    this.stageLight();
     audio.play(b.boss.track);
     this.engage();
     this.ui.toast(b.boss.hint, 3);

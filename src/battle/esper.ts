@@ -11,9 +11,9 @@ export class EsperCastController {
     readonly line: CastLine,
     private cue: (key: CastKey) => void,
   ) {}
-  /** k は全体を 0〜1 とした時刻 */
-  update(k: number) {
-    for (let q; (q = this.line.keys[this.next]) && q.at <= k;) {
+  /** t は詠唱を始めてからの秒数 */
+  update(t: number) {
+    for (let q; (q = this.line.keys[this.next]) && q.at <= t;) {
       this.next++;
       this.pose = q.pose ?? this.pose;
       this.cue(q);

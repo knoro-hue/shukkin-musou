@@ -20,9 +20,22 @@ import { STYLES, TIERS } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { armOf, armState } from '../life/arms';
 import { yen, type Life } from '../life/life';
-import { KIND_NAME, ORB_IDS, ORBS, SOCKET, type OrbId } from '../config/orbs';
-import { orbLv, orbName, orbNext, setOrbs, socketsOf, wornOn, type Orb } from '../life/orbs';
-import { glyph, orbGlyph } from './glyphs';
+import {
+  ORB_IDS,
+  ORB_KINDS,
+  orbName,
+  ORBS,
+  SOCKET,
+  TRAIT_IDS,
+  TRAITS,
+  type OrbId,
+  type OrbKind,
+  type Traits,
+} from '../config/orbs';
+import { orbLv, orbNext, setOrbs, socketsOf, traitsOf, wornOn } from '../life/orbs';
+import { ITEM_IDS, ITEMS, STORES, type ItemId, type StoreId } from '../config/items';
+import { held, itemNote } from '../life/items';
+import { glyph, itemGlyph, orbGlyph } from './glyphs';
 import { CommandUi } from './command';
 
 /** 武器を育てる操作。できたら空文字、できなければ理由が返る */
@@ -123,18 +136,27 @@ export abstract class ForgeUi extends CommandUi {
       }[this.sheetTab]();
     const tab = (id: Tab, t: string) =>
       `<button class="btn tab${this.sheetTab === id ? ' on' : ''}" data-a="tab-${id}">${t}</button>`;
+    const orb = this.sheetTab === 'orb',
+      side = orb
+        ? `${this.fitted(l, g)}`
+        : `<div class="to-side purse"><b>${yen(l.money)}</b><div>${SHARD_IDS.map((id) => `<span><i class="shard">${MARK[id]}</i>${l.shards[id] ?? 0}</span>`).join('')}</div></div>`,
+      head = `<div class="arm-head">${glyph(w.style, 'light')}<div><b>${KINDS[g][s.kind].name}</b><u><s style="width:${(s.rank / RANK_MAX) * 100}%"></s></u></div><em>ランク<strong>${s.rank}</strong>/${RANK_MAX}</em></div>`,
+      main = orb
+        ? '<button class="btn main" data-a="shop">魔晶石の店</button>'
+        : `<button class="btn main" data-a="rank">${top ? '最高ランク' : `ランクを上げる<small>${this.price(l, rankPrice(s.rank))}</small>`}</button>${l.plus ? '<button class="btn" data-a="max">最高まで鍛える</button>' : '<button class="btn" data-a="where">カケラの集め方</button>'}`;
     this.open(
-      `<div class="arm-head">${glyph(w.style, 'light')}<div><b>${KINDS[g][s.kind].name}</b><u><s style="width:${(s.rank / RANK_MAX) * 100}%"></s></u></div><em>ランク<strong>${s.rank}</strong>/${RANK_MAX}</em></div>${body}<div class="to-side purse"><b>${yen(l.money)}</b><div>${SHARD_IDS.map((id) => `<span><i class="shard">${MARK[id]}</i>${l.shards[id] ?? 0}</span>`).join('')}</div></div><div class="to-side tabs">${tab('stat', '能力')}${tab('node', '派生')}${tab('kind', '種類')}${tab('orb', '魔晶')}</div><button class="btn main" data-a="${this.sheetTab === 'orb' ? 'shop' : 'rank'}">${this.sheetTab === 'orb' ? '魔晶石の店' : top ? '最高ランク' : `ランクを上げる<small>${this.price(l, rankPrice(s.rank))}</small>`}</button>${l.plus ? '<button class="btn" data-a="max">最高まで鍛える</button>' : '<button class="btn" data-a="where">カケラの集め方</button>'}<button class="btn" data-a="back">もどる</button>`,
+      `${orb ? '' : head}${body}${side}<div class="to-side tabs">${tab('stat', '能力')}${tab('node', '派生')}${tab('kind', '種類')}${tab('orb', '魔晶')}</div>${main}<button class="btn" data-a="back">もどる</button>`,
       'dark forge',
       {
         ...acts,
         where: () => this.where(l, again),
-        shop: () => this.orbShop(l, a, again),
+        shop: () => this.orbShop(l, (id) => a.buyOrb(id), again),
       },
     );
   }
   private hole = 0;
-  /** 魔晶石をはめる1枚。穴を選んでから、下の石を押す */
+  private orbKind: OrbKind | 'all' = 'all';
+  /** 魔晶石をはめる1枚。穴と分類は動かず、下の表だけが送れる */
   private sockets(
     l: Life,
     g: GearId,
@@ -146,90 +168,185 @@ export abstract class ForgeUi extends CommandUi {
     const S = setOrbs(l, g),
       n = socketsOf(armState(l, g).rank);
     if (this.hole >= n) this.hole = 0;
-    const hole = (i: number) => {
-        const o = S[i];
-        acts[`hole${i}`] = () => {
-          if (i >= n) {
-            this.toast(`ランク${SOCKET.at[i]}で開く`, 1.6);
-            return;
-          }
-          this.hole = i;
-          again();
-        };
-        return `<button class="hole${o ? ` ${ORBS[o.id].kind}` : ''}${i === this.hole ? ' on' : ''}${i >= n ? ' shut' : ''}" data-a="hole${i}" aria-label="穴${i + 1}">${o ? orbGlyph(o.id) : i >= n ? `<small>ランク<br>${SOCKET.at[i]}</small>` : ''}</button>`;
-      },
-      now = S[this.hole],
-      list = [...l.orbs].sort((p, q) => ORB_IDS.indexOf(p.id) - ORB_IDS.indexOf(q.id) || q.xp - p.xp);
-    if (now) act('off', () => a.orb(g, this.hole, 0), '外した');
-    return `<div class="holes">${[0, 2, 4].map((i) => `<div class="pair">${hole(i)}<u></u>${hole(i + 1)}</div>`).join('')}</div><p class="hint">${
-      now ? this.effect(now) : '空いている穴。下の石を押すとはまる。線でつながった支援石は、隣の魔法を強くする'
-    }${now ? '　<button class="link" data-a="off">外す</button>' : ''}</p><div class="grid orbs">${list
-      .map((o) => {
-        const on = wornOn(l, o.uid),
-          here = now?.uid === o.uid;
-        act(
-          `orb${o.uid}`,
-          () => {
-            const no = a.orb(g, this.hole, here ? 0 : o.uid);
-            // はめたら、次の空いた穴へ進む
-            if (!no && !here) {
-              const free = setOrbs(l, g).findIndex((q) => !q);
-              if (free >= 0) this.hole = free;
+    const holes = SOCKET.at
+        .map((rank, i) => {
+          const o = S[i];
+          acts[`hole${i}`] = () => {
+            if (i >= n) {
+              this.toast(`ランク${rank}で開く`, 1.6);
+              return;
             }
-            return no;
-          },
-          here ? '外した' : `${ORBS[o.id].name}をはめた`,
-        );
-        return `<button class="btn item orb${on === g ? ' got' : ''}" data-a="orb${o.uid}">${orbGlyph(o.id)}<b>${ORBS[o.id].name}</b><em>Lv${orbLv(o)}</em><small>${this.effect(o)}</small><u><s style="width:${orbNext(o) * 100}%"></s></u>${on ? `<small>装着中：${KINDS[on][armState(l, on).kind].name}</small>` : ''}</button>`;
+            this.hole = i;
+            again();
+          };
+          return `<button class="hole${o ? ' set' : ''}${i === this.hole ? ' on' : ''}${i >= n ? ' shut' : ''}" data-a="hole${i}" aria-label="穴${i + 1}">${o ? orbGlyph(o.id) : i >= n ? `<small>ランク<br>${rank}</small>` : ''}</button>`;
+        })
+        .join(''),
+      now = S[this.hole];
+    if (now) act('off', () => a.orb(g, this.hole, 0), '外した');
+    // 同じ石・同じ育ち・同じ付け先は、1行にまとめて個数で見せる
+    const rows = new Map<string, { uids: number[]; id: OrbId; lv: number; next: number; on: GearId | null }>();
+    for (const o of l.orbs) {
+      const on = wornOn(l, o.uid),
+        key = [o.id, o.xp, on ? o.uid : 0].join(),
+        r = rows.get(key);
+      if (r) r.uids.push(o.uid);
+      else rows.set(key, { uids: [o.uid], id: o.id, lv: orbLv(o), next: orbNext(o), on });
+    }
+    const list = [...rows.values()]
+      .filter((r) => this.orbKind === 'all' || ORBS[r.id].kind === this.orbKind)
+      // いまの武器にはめてある石を先頭に、あとは値の張る順
+      .sort(
+        (p, q) =>
+          Number(q.on === g) - Number(p.on === g) ||
+          ORBS[q.id].price - ORBS[p.id].price ||
+          q.lv - p.lv ||
+          q.next - p.next,
+      );
+    return `<div class="holes">${holes}</div>${this.kinds(acts, again)}<div class="ledger bag"><p><span>魔晶石</span><span>効果</span><span>Lv</span><span>装着先</span><span>数</span></p><div class="scroller">${
+      list
+        .map((r) => {
+          const u = r.uids[0],
+            here = now?.uid === u;
+          act(
+            `orb${u}`,
+            () => {
+              const no = a.orb(g, this.hole, here ? 0 : u);
+              // はめたら、次の空いた穴へ進む
+              if (!no && !here) {
+                const free = setOrbs(l, g).findIndex((q) => !q);
+                if (free >= 0) this.hole = free;
+              }
+              return no;
+            },
+            here ? '外した' : `${orbName(r.id)}をはめた`,
+          );
+          return `<button class="line${r.on === g ? ' got' : ''}${here ? ' on' : ''}" data-a="orb${u}"><b>${orbGlyph(r.id)}${ORBS[r.id].name}</b><span>${this.effect(r.id, r.lv)}</span><em>${r.lv}<u><s style="width:${r.next * 100}%"></s></u></em><span>${r.on === g ? `穴${S.findIndex((q) => q?.uid === u) + 1}` : r.on ? KINDS[r.on][armState(l, r.on).kind].name : 'なし'}</span><em>${r.uids.length}</em></button>`;
+        })
+        .join('') || '<p class="none">この分類の石は、まだ持っていない</p>'
+    }</div></div>`;
+  }
+  /** 魔晶石の画面の右側：選んでいる穴と、はめた石の合計 */
+  private fitted(l: Life, g: GearId) {
+    const o = setOrbs(l, g)[this.hole];
+    return `<div class="to-side fitted"><p><b>穴${this.hole + 1}　${o ? `${ORBS[o.id].name}　Lv${orbLv(o)}` : '空き'}</b>${o ? '<button class="link" data-a="off">外す</button>' : ''}</p><small>${o ? '表の石を押すと入れ替わる' : '表の石を押すとはまる'}</small><p class="sum"><b>合計</b>${this.traits(traitsOf(l, g)) || 'なし'}</p></div>`;
+  }
+  /** 分類の札 */
+  private kinds(acts: Record<string, () => void>, again: () => void) {
+    return `<div class="tabs kinds">${(['all', ...Object.keys(ORB_KINDS)] as (OrbKind | 'all')[])
+      .map((k) => {
+        acts[`kind-${k}`] = () => {
+          this.orbKind = k;
+          again();
+          this.scroll = 0;
+        };
+        return `<button class="tab${this.orbKind === k ? ' on' : ''}" data-a="kind-${k}">${k === 'all' ? '全部' : ORB_KINDS[k]}</button>`;
       })
       .join('')}</div>`;
   }
-  /** その石の、いまの効き目 */
-  private effect(o: Orb) {
-    const d = ORBS[o.id],
-      v = d.value[orbLv(o) - 1],
-      p = (n: number) => `${Math.round(n * 100)}%`;
-    if (d.kind === 'magic')
-      return o.id === 'cure'
-        ? `${orbName(o)}：体力を${v}回復`
-        : `${orbName(o)}：威力${v}${d.hits![orbLv(o) - 1] > 1 ? `×${d.hits![orbLv(o) - 1]}` : ''}`;
-    return (
-      {
-        all: `周りの敵にも、${p(v)}の威力で届く`,
-        twin: `続けて${p(v)}の威力で放つ`,
-        drain: `与えた分の${p(v)}を回復`,
-        swift: `待つ手番が${p(1 - v)}減る`,
-        power: `攻撃力+${p(v)}`,
-        keen: `会心率+${p(v)}`,
-        life: `最大体力+${v}`,
-        zeal: `やる気のたまり+${p(v)}`,
-        haste: `技の消費と魔法の待ち−${p(v)}`,
-        guard: `受けるダメージ−${p(v)}`,
-      } as Partial<Record<OrbId, string>>
-    )[o.id]!;
+  /** 効き目を文字にする。0 のものは出さない */
+  private traits(t: Partial<Traits>) {
+    return TRAIT_IDS.filter((k) => t[k])
+      .map((k) => {
+        const { name, unit, cut } = TRAITS[k],
+          v = t[k]!,
+          n = unit === '%' ? Math.round(Math.abs(v) * 100) : Math.abs(v);
+        return `<i>${name}${v < 0 !== !!cut ? '−' : '+'}${n.toLocaleString()}${unit}</i>`;
+      })
+      .join('');
   }
-  private orbShop(l: Life, a: ForgeActions, back: () => void) {
-    const acts: Record<string, () => void> = { back };
+  private effect(id: OrbId, lv: number) {
+    return this.traits(
+      Object.fromEntries(TRAIT_IDS.map((k) => [k, ORBS[id].fx[k]?.[lv - 1] ?? 0])) as unknown as Partial<Traits>,
+    );
+  }
+  private pick: OrbId = 'ruin';
+  /** 魔晶石の売り場。dark は闇商人で、禁断の石も並ぶ */
+  orbShop(l: Life, buy: (id: OrbId) => string, back: () => void, dark = false) {
+    const again = () => {
+        const y = this.scroll;
+        this.orbShop(l, buy, back, dark);
+        this.scroll = y;
+      },
+      acts: Record<string, () => void> = { back },
+      goods = ORB_IDS.filter((id) => dark || !ORBS[id].dark)
+        .filter((id) => this.orbKind === 'all' || ORBS[id].kind === this.orbKind)
+        .sort((p, q) => ORBS[q].price - ORBS[p].price);
+    if (!goods.includes(this.pick)) this.pick = goods[0] ?? 'power';
+    const own = (id: OrbId) => l.orbs.filter((o) => o.id === id).length,
+      d = ORBS[this.pick],
+      poor = l.money < d.price;
+    acts.buy = () => {
+      const no = buy(this.pick);
+      again();
+      this.toast(no || `${orbName(this.pick)}を手に入れた`, 1.8);
+    };
     this.open(
-      `<h2>魔晶石の店</h2><p>武器の穴にはめると、魔法や能力が使える。敵を倒すと石も育つ。強敵がまれに落とす</p><div class="grid orbs">${ORB_IDS.map(
-        (id) => {
-          const d = ORBS[id],
-            n = l.orbs.filter((o) => o.id === id).length;
-          acts[id] = () => {
-            const y = this.scroll,
-              no = a.buyOrb(id);
-            this.orbShop(l, a, back);
-            this.scroll = y;
-            this.toast(no || `${d.name}を手に入れた`, 1.8);
-          };
-          return `<button class="btn item orb" data-a="${id}">${orbGlyph(id)}<b>${d.name}</b><em class="${l.money < d.price ? 'no' : ''}">${yen(d.price)}</em><small>${KIND_NAME[d.kind]}　${d.note}${n ? `　所持${n}` : ''}</small></button>`;
-        },
-      ).join(
-        '',
-      )}</div><div class="to-side purse"><b>${yen(l.money)}</b></div><button class="btn main" data-a="back">もどる</button>`,
-      'dark forge',
+      `${dark ? `<h2>${STORES.dark.name}</h2>` : '<h2>魔晶石の店</h2>'}${this.kinds(acts, again)}<div class="ledger"><p><span>魔晶石</span><span>効果（Lv1）</span><span>値段</span><span>所持</span></p><div class="scroller">${
+        goods
+          .map((id) => {
+            acts[id] = () => {
+              this.pick = id;
+              again();
+            };
+            return `<button class="line${id === this.pick ? ' on' : ''}" data-a="${id}"><b>${orbGlyph(id)}${ORBS[id].name}</b><span>${this.effect(id, 1)}</span><em class="${l.money < ORBS[id].price ? 'no' : ''}">${yen(ORBS[id].price)}</em><em>${own(id)}</em></button>`;
+          })
+          .join('') || '<p class="none">この分類の石は、置いていない</p>'
+      }</div></div><div class="to-side purse"><b>${yen(l.money)}</b></div>${
+        goods.length
+          ? `<div class="to-side fitted"><p><b>${orbName(this.pick)}</b></p><small>${d.note}</small><p class="sum"><b>育つと（Lv3）</b>${this.effect(this.pick, 3)}</p></div><button class="btn main${poor ? ' off' : ''}" data-a="buy">買う<small>${yen(d.price)}</small></button>`
+          : ''
+      }<button class="btn" data-a="back">${dark ? '店を出る' : 'もどる'}</button>`,
+      `dark forge${dark ? ' black' : ''}`,
       acts,
     );
+  }
+  /** 店の売り場。買うたびに描き直す */
+  store(l: Life, id: StoreId, buy: (i: ItemId) => string, bag: () => void, back: () => void) {
+    const s = STORES[id],
+      acts: Record<string, () => void> = { back, bag };
+    this.open(
+      `<h2>${s.name}</h2><p>${s.note}</p><div class="grid">${ITEM_IDS.filter((i) => ITEMS[i].store === id)
+        .map((i) => {
+          acts[i] = () => {
+            const no = buy(i);
+            this.store(l, id, buy, bag, back);
+            this.toast(no || `${ITEMS[i].name}を買った`, 1.4);
+          };
+          return this.good(
+            i,
+            `<em class="${l.money < ITEMS[i].price ? 'no' : ''}">${yen(ITEMS[i].price)}</em>`,
+            l.bag[i] ?? 0,
+          );
+        })
+        .join(
+          '',
+        )}</div><div class="to-side purse"><b>${yen(l.money)}</b></div><button class="btn main" data-a="back">店を出る</button><button class="btn" data-a="bag">持ち物</button>`,
+      'dark',
+      acts,
+    );
+  }
+  /** 持ち物。その場で使える */
+  bag(l: Life, body: () => string, use: (i: ItemId) => string, back: () => void) {
+    const acts: Record<string, () => void> = { back },
+      L = held(l);
+    this.open(
+      `<h2>持ち物</h2><p>${body()}</p><div class="grid">${
+        L.map(({ id, n }) => {
+          acts[id] = () => {
+            const no = use(id);
+            this.bag(l, body, use, back);
+            this.toast(no || `${ITEMS[id].name}を使った`, 1.4);
+          };
+          return this.good(id, '<em>使う</em>', n);
+        }).join('') || '<p>何も持っていない。街の薬局・バーガー店・喫茶店で買える</p>'
+      }</div><button class="btn main" data-a="back">もどる</button>`,
+      'dark',
+      acts,
+    );
+  }
+  private good(id: ItemId, right: string, n: number) {
+    return `<button class="btn item orb" data-a="${id}">${itemGlyph(id)}<b>${ITEMS[id].name}</b>${right}<small>${itemNote(id)}　×${n}</small></button>`;
   }
   /** 派生の名前と説明 */
   private node(g: GearId, id: NodeId): [string, string] {

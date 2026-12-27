@@ -8,7 +8,7 @@ import type { SwingRef } from './swings';
 export type Area = 'one' | 'side' | 'all';
 /** 飛び道具の見た目。n は1回に出す数 */
 export interface ShotDef {
-  kind: 'bullet' | 'slug' | 'card' | 'orb' | 'arrow';
+  kind: 'bullet' | 'slug' | 'orb';
   n: number;
   /** 光や弾が届くまでの秒数 */ fly: number;
 }
@@ -19,11 +19,7 @@ export type Show =
   /** 全方向からの斬撃 */
   | 'storm'
   /** 空から降るもの */
-  | 'spear'
   | 'needle'
-  | 'arrow'
-  | 'card'
-  | 'meteor'
   | 'bolt'
   /** 前へ伸びるもの */
   | 'beam'
@@ -58,21 +54,9 @@ export interface MoveDef {
   /** 途中は斬り跡だけを残し、締めで全部まとめて弾ける */ seal?: boolean;
 }
 /** 攻撃の代わりに使う構え。turns は続く手番の数 */
-export type BuffId = 'ward' | 'haste' | 'orbit';
+export type BuffId = 'haste';
 export const BUFFS: Record<BuffId, { name: string; note: string; turns: number; value: number }> = {
-  /** 切り返しの威力の倍率 */ ward: {
-    name: '竜鱗の構え',
-    note: '3手番、受け流しやすくなり、返しも強い',
-    turns: 3,
-    value: 1.5,
-  },
   /** 待ち時間の倍率 */ haste: { name: '月光の印', note: '4手番、番が早く回ってくる', turns: 4, value: 0.62 },
-  /** 切る威力 */ orbit: {
-    name: '旋輪の陣',
-    note: '3手番、襲ってきた相手を手裏剣が切る',
-    turns: 3,
-    value: 16,
-  },
 };
 export interface Style {
   name: string;
@@ -81,7 +65,6 @@ export interface Style {
   /** 振りの速さの倍率 */ quick: number;
   /** 命令の「攻撃」。1撃だけ */ attack: MoveDef;
   /** 弱い順に10種類 */ techs: MoveDef[];
-  /** 街で殴りかかる一撃と、受け流した後の切り返し */ open: SwingRef;
   counter: SwingRef;
 }
 /** 技の10段。上の段ほど、必要なランク・やる気・威力（合計）が大きい */
@@ -112,9 +95,6 @@ const hit = (name: string, dmg: number, ref: SwingRef, crush: number, o: Opt = {
   }),
   /** 技の中身。威力とやる気は、並べた段（TIERS）で決まる */
   tech = (name: string, hits: SwingRef[], crush: number, o: Opt = {}): Opt => ({ name, hits, crush, ...o }),
-  /** 弓。n 回、引いて放つ */
-  shoot = (name: string, n: number, crush: number, o: Opt = {}): Opt =>
-    tech(name, Array<SwingRef>(n).fill('loose'), crush, { way: 'stay', shot: ARROW, ...o }),
   /** 魔導書の術。片手で放つもの */
   spell = (name: string, crush: number, o: Opt = {}): Opt => tech(name, ['invoke'], crush, { way: 'stay', ...o }),
   /** 魔導書の大魔法。両手で放ち、全員に届く */
@@ -136,13 +116,10 @@ const hit = (name: string, dmg: number, ref: SwingRef, crush: number, o: Opt = {
       };
     });
 
-export type StyleId =
-  'fists' | 'umbrella' | 'rulers' | 'harisen' | 'hammer' | 'stapler' | 'cards' | 'legs' | 'psy' | 'bow';
+export type StyleId = 'fists' | 'rulers' | 'harisen' | 'stapler' | 'psy';
 const BULLET: ShotDef = { kind: 'bullet', n: 1, fly: 0.09 },
   SLUG: ShotDef = { kind: 'slug', n: 1, fly: 0.08 },
-  CARD: ShotDef = { kind: 'card', n: 1, fly: 0.2 },
-  ORB: ShotDef = { kind: 'orb', n: 1, fly: 0.24 },
-  ARROW: ShotDef = { kind: 'arrow', n: 1, fly: 0.12 };
+  ORB: ShotDef = { kind: 'orb', n: 1, fly: 0.24 };
 
 export const STYLES: Record<StyleId, Style> = {
   fists: {
@@ -174,87 +151,7 @@ export const STYLES: Record<StyleId, Style> = {
         word: 'ズガァァン',
       }),
     ]),
-    open: 'lunge',
     counter: 'butterfly',
-  },
-  legs: {
-    name: '疾風脚甲',
-    note: '蹴りだけで戦う。遠くまで届き、よく跳ぶ',
-    far: false,
-    quick: 1.08,
-    attack: hit('烈風脚', 45, 'round', 4, { word: 'シュバッ' }),
-    techs: ladder(1, [
-      tech('天衝脚', ['flip'], 5, { word: 'ドガッ' }),
-      tech('烈風三段', ['front', 'round', 'side'], 2, { tempo: 1.3, word: 'ダダダッ' }),
-      tech('竜巻旋蹴', ['scythe', 'whirl'], 2, { area: 'all', multi: 2, fx: 'twister', word: 'ゴォォッ' }),
-      tech('落鳳踵', ['fly', 'over'], 4, { ring: 2.8, word: 'ドゴォ' }),
-      tech('影渡り', ['crescent'], 6, { way: 'behind', word: 'ズバッ' }),
-      tech('疾風十文字', ['round', 'whirl', 'crescent'], 3, { way: 'cross', tempo: 1.2, word: 'シュバババッ' }),
-      tech('迅雷千裂脚', ['front', 'round', 'side', 'crescent', 'tornado'], 2, {
-        tempo: 1.5,
-        multi: 2,
-        float: true,
-        fx: 'bolt',
-        word: 'バリバリッ',
-      }),
-      tech('真空鎌鼬', ['scythe', 'tornado'], 3, {
-        way: 'stay',
-        area: 'all',
-        multi: 2,
-        fx: 'wave',
-        word: 'ビュオオ',
-      }),
-      tech('隕星踵落とし', ['butterfly', 'flyKick'], 7, { high: 2.2, fx: 'end', ring: 3.6, word: 'ドゴォォ' }),
-      tech('鳳凰天翔脚', ['flip', 'butterfly', 'tornado', 'flyKick'], 5, {
-        tempo: 1.2,
-        multi: 2,
-        float: true,
-        high: 1.6,
-        fx: 'end',
-        word: 'ズガァァン',
-      }),
-    ]),
-    open: 'round',
-    counter: 'tornado',
-  },
-  umbrella: {
-    name: '蒼竜槍',
-    note: '長い突きと、受け流しの反撃',
-    far: false,
-    quick: 1,
-    attack: hit('蒼牙突', 44, 'stabDeep', 4, { word: 'ズバッ' }),
-    techs: ladder(1, [
-      stand('ward'),
-      tech('昇竜撃', ['flip+rise'], 5, { word: 'ズバッ' }),
-      tech('蒼牙三段', ['stab', 'stabB', 'stabDeep'], 2, { tempo: 1.3, word: 'ズドドッ' }),
-      tech('竜巻旋槍', ['sweepB', 'tornado+sweepA'], 2, { area: 'all', fx: 'twister', word: 'ブオン' }),
-      tech('背面穿ち', ['stabDeep'], 6, { way: 'behind', word: 'ズンッ' }),
-      tech('天竜落とし', ['somer+down'], 8, { high: 3, fx: 'pillar', ring: 2.8, word: 'ズドォン' }),
-      tech('流星六連突', ['stab', 'stabB', 'stab', 'stabB', 'stab', 'stabDeep'], 2, {
-        tempo: 1.7,
-        multi: 2,
-        fx: 'spear',
-        word: 'ズドドド',
-      }),
-      tech('大輪竜舞', ['sweepA', 'butterfly+sweepB', 'somer+down'], 3, {
-        area: 'all',
-        fx: 'storm',
-        ring: 3.4,
-        word: 'ブオオン',
-      }),
-      tech('蒼竜の咆哮', ['stabDeep'], 5, { way: 'stay', area: 'all', multi: 6, fx: 'beam', word: 'ゴォォォ' }),
-      tech('神槍・万竜雨', ['stab', 'stabB', 'twist+rise', 'stabDeep'], 5, {
-        seal: true,
-        tempo: 1.3,
-        multi: 5,
-        float: true,
-        fx: 'spear',
-        ring: 3.6,
-        word: 'ズバァァン',
-      }),
-    ]),
-    open: 'cross',
-    counter: 'tornado+sweepB',
   },
   rulers: {
     name: '月影双刀',
@@ -303,7 +200,6 @@ export const STYLES: Record<StyleId, Style> = {
         word: 'ズババババァン',
       }),
     ]),
-    open: 'cross',
     counter: 'butterfly+sweepA',
   },
   harisen: {
@@ -342,44 +238,6 @@ export const STYLES: Record<StyleId, Style> = {
         word: 'ドゴォォォン',
       }),
     ]),
-    open: 'cross',
-    counter: 'tornado+sweepB',
-  },
-  hammer: {
-    name: '崩岳戦斧',
-    note: '遅いが重い。体勢を崩す力がいちばん強い',
-    far: false,
-    quick: 0.9,
-    attack: hit('兜割り', 52, 'down', 7, { word: 'ズガン' }),
-    techs: ladder(1.16, [
-      tech('地裂斧', ['down'], 8, { ring: 2.4, word: 'ズガン' }),
-      tech('岩砕き', ['sweepA', 'sweepB'], 5, { word: 'ガガッ' }),
-      tech('暴風薙ぎ', ['sweepB', 'whirl+sweepA'], 3, { area: 'all', fx: 'twister', word: 'ブオン' }),
-      tech('太古の剛撃', ['somer+down'], 10, { high: 1.9, ring: 3, word: 'ズドォン' }),
-      tech('地走り', ['down'], 5, { way: 'stay', area: 'all', fx: 'quake', word: 'ゴゴゴォ' }),
-      tech('背面崩し', ['big'], 12, { way: 'behind', word: 'ドゴッ' }),
-      tech('天墜大地斧', ['flip+down'], 7, { area: 'all', high: 2.4, fx: 'pillar', ring: 4.2, word: 'ズッドォン' }),
-      tech('大地裂震', ['low', 'tornado+sweepB', 'somer+down'], 5, {
-        multi: 2,
-        fx: 'quake',
-        ring: 4,
-        word: 'ドゴゴォン',
-      }),
-      tech('雷神の鉄槌', ['tornado+sweepB', 'somer+down'], 6, {
-        area: 'all',
-        high: 3,
-        fx: 'bolt',
-        ring: 3.6,
-        word: 'バリバリィ',
-      }),
-      tech('巨神崩界', ['sweepA', 'sweepB', 'tornado+sweepA', 'somer+down'], 8, {
-        high: 2.8,
-        fx: 'meteor',
-        ring: 4.4,
-        word: 'ズドォォン',
-      }),
-    ]),
-    open: 'cross',
     counter: 'tornado+sweepB',
   },
   stapler: {
@@ -418,93 +276,7 @@ export const STYLES: Record<StyleId, Style> = {
         word: 'ズドォォン',
       }),
     ]),
-    open: 'fire',
     counter: 'wheel+fire',
-  },
-  cards: {
-    name: '黒鋼手裏剣',
-    note: '離れた所から、曲がる星で囲む',
-    far: true,
-    quick: 1.1,
-    attack: hit('三連手裏剣', 43, 'toss', 4, { shot: { ...CARD, n: 3 }, multi: 3, word: 'シュルル' }),
-    techs: ladder(0.98, [
-      stand('orbit'),
-      tech('月輪手裏剣', ['toss'], 5, { shot: CARD, fx: 'bloom', word: 'シュルル' }),
-      tech('散華投げ', ['wheel+slashA', 'flip+toss'], 2, {
-        area: 'all',
-        shot: { ...CARD, n: 5 },
-        multi: 2,
-        word: 'シュババ',
-      }),
-      tech('双燕', ['toss', 'slashB'], 3, { shot: { ...CARD, n: 4 }, multi: 3, word: 'シュババ' }),
-      tech('影渡し', ['slashA'], 7, { way: 'behind', shot: CARD, fx: 'storm', word: 'ズバッ' }),
-      tech('日輪車', ['toss', 'slashA', 'twist+toss'], 4, {
-        shot: { ...CARD, n: 3 },
-        fx: 'pillar',
-        ring: 2.6,
-        word: 'ギュルル',
-      }),
-      tech('星時雨', ['wheel+toss'], 4, {
-        area: 'all',
-        shot: { ...CARD, n: 5 },
-        multi: 4,
-        fx: 'card',
-        word: 'ズドドド',
-      }),
-      tech('円環乱舞', ['whirl+slashA', 'butterfly+slashB'], 3, {
-        area: 'all',
-        shot: { ...CARD, n: 6 },
-        multi: 3,
-        fx: 'twister',
-        word: 'ギュオオ',
-      }),
-      tech('影縫い連星', ['toss', 'slashB', 'slashA', 'twist+toss'], 5, {
-        seal: true,
-        shot: { ...CARD, n: 3 },
-        multi: 4,
-        fx: 'storm',
-        word: 'パリィン',
-      }),
-      tech('終幕・千手星', ['whirl+slashA', 'butterfly+slashB', 'flip+toss'], 5, {
-        shot: { ...CARD, n: 8 },
-        multi: 4,
-        float: true,
-        fx: 'end',
-        ring: 3.8,
-        word: 'ズガガガン',
-      }),
-    ]),
-    open: 'slashB',
-    counter: 'wheel+toss',
-  },
-  // 弓を引く動きは1つ。引く長さ（tempo）と、射る回数・矢の数・光で違いを出す
-  bow: {
-    name: '破邪の長弓',
-    note: '引き絞った矢が、遠くまで突き抜ける',
-    far: true,
-    quick: 1,
-    attack: hit('一矢', 45, 'loose', 4, { way: 'stay', shot: ARROW, word: 'シュッ' }),
-    techs: ladder(1, [
-      shoot('貫き矢', 1, 6, { fx: 'bloom', word: 'ズバッ' }),
-      shoot('二連射', 2, 4, { tempo: 1.35, word: 'シュシュッ' }),
-      shoot('散らし矢', 1, 4, { area: 'all', shot: { ...ARROW, n: 5 }, multi: 2, word: 'シュババ' }),
-      shoot('強弓・岩穿ち', 1, 9, { tempo: 0.8, ring: 2.6, fx: 'quake', word: 'ドゴォ' }),
-      tech('背渡りの矢', ['loose'], 8, { way: 'behind', shot: ARROW, fx: 'storm', word: 'ズドッ' }),
-      shoot('三日月射ち', 3, 4, { tempo: 1.4, float: true, shot: { ...ARROW, n: 2 }, word: 'シュパパッ' }),
-      shoot('天墜の矢', 1, 6, { area: 'all', multi: 4, fx: 'arrow', word: 'ズドドド' }),
-      shoot('光条一矢', 1, 12, { tempo: 0.75, multi: 5, fx: 'beam', word: 'ズオォォ' }),
-      shoot('驟雨連射', 3, 5, {
-        area: 'all',
-        tempo: 1.5,
-        shot: { ...ARROW, n: 5 },
-        multi: 4,
-        fx: 'arrow',
-        word: 'ザアァァ',
-      }),
-      shoot('終弓・暁星', 2, 9, { tempo: 0.9, seal: true, multi: 5, fx: 'end', ring: 3.6, word: 'シュパァァン' }),
-    ]),
-    open: 'loose',
-    counter: 'loose',
   },
   // 術の動きは2つだけ。本を片手に片手で放つか、大魔法（grand）は本をしまって両手で放つ
   psy: {
@@ -525,7 +297,6 @@ export const STYLES: Record<StyleId, Style> = {
       grand('虚空の大渦', 12, { multi: 4, field: 'pull', fx: 'twister', ring: 4, word: 'ゴォォォ' }),
       grand('星間崩落', 16, { float: true, multi: 3, field: 'press', fx: 'end', ring: 4.4, word: 'ズドォォン' }),
     ]),
-    open: 'invoke',
     counter: 'invoke',
   },
 };
@@ -538,7 +309,7 @@ const AREA: Record<Area, string> = { one: '1人', side: '1人と隣', all: '全�
 export const describe = (m: MoveDef): string =>
   m.buff
     ? BUFFS[m.buff].note
-    : `${AREA[m.area]}　威力 ${Math.round(m.dmg * m.hits.length)}${m.way === 'behind' ? '　背後・必ず会心' : m.crush >= 6 ? '　崩し大' : ''}`;
+    : `${AREA[m.area]}　威力 ${Math.round(m.dmg * m.hits.length)}${m.way === 'behind' ? '　背後・会心' : m.crush >= 6 ? '　崩し大' : ''}`;
 /** 技表 [使い方, 技の名前, 説明, 使えるようになるランク] */
 export const moveList = (id: StyleId): [string, string, string, number][] => [
   ['攻撃', STYLES[id].attack.name, describe(STYLES[id].attack), 1],

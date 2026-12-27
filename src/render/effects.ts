@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rand } from '../core/math';
+import { CELFX } from '../config/celfx';
 import { ELEMENTS } from '../config/look';
 import { Blaze } from './blaze';
 import { Realm } from './realm';
@@ -23,6 +24,23 @@ const MAX = 260,
   SHADOWS = 14,
   STARS = 18;
 
+/** 目が回った相手の頭を巡る星。面と縁の2色 */
+function starGeometry() {
+  const s = new THREE.Shape(
+      Array.from({ length: 10 }, (_, i) => {
+        const a = (i / 10) * Math.PI * 2,
+          r = i % 2 ? 0.045 : 0.1;
+        return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r);
+      }),
+    ),
+    g = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false }).translate(0, 0, -0.015),
+    c = new Float32Array(g.attributes.position.count * 3),
+    n = g.attributes.normal;
+  for (let i = 0; i < n.count; i++) c.set(Math.abs(n.getZ(i)) > 0.5 ? [1, 0.8, 0.16] : [0.62, 0.36, 0.04], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return g;
+}
+
 /** 粒子・丸影・火花・画面揺れ・時間停止。全て使い回しで確保し直さない */
 export class Effects {
   readonly group = new THREE.Group();
@@ -39,7 +57,12 @@ export class Effects {
   /** 光る演出と、必殺技の結界 */ readonly blaze = new Blaze();
   readonly realm = new Realm();
   /** 白く飛ばす量と、画面が前へ跳ねる量（0〜1） */ flash = 0;
+  /** 必殺技の映像から戻る所だけは、白く飛ばしきってつなぐ */ white = false;
   kick = 0;
+  /** 術や大技を放った瞬間：画角が外へ広がる勢いと、明暗を強める量（0〜1） */ out = 0;
+  drama = 0;
+  /** 解放の瞬間からの残り秒数。明暗の反転と集中線に使う */ peak = 0;
+  /** その光の出どころ */ readonly source = { x: 0, y: 1.3, z: 0 };
   private rings: { m: THREE.Mesh; t: number; max: number; r: number }[] = [];
   /** 空気のゆがみが広がる輪。t は進み具合（0〜1） */ readonly wave = { x: 0, y: 0, z: 0, t: 1 };
   shock(x: number, y: number, z: number) {
@@ -67,11 +90,7 @@ export class Effects {
       new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.32, depthWrite: false }),
       SHADOWS,
     );
-    this.stars = new THREE.InstancedMesh(
-      new THREE.OctahedronGeometry(0.12, 0),
-      new THREE.MeshBasicMaterial({ color: 0xffe030 }),
-      STARS,
-    );
+    this.stars = new THREE.InstancedMesh(starGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true }), STARS);
     for (const m of [this.pm, this.shadows, this.stars]) {
       m.frustumCulled = false;
       this.group.add(m);
@@ -103,6 +122,13 @@ export class Effects {
   /** 画面を前へ跳ねさせる */
   punch(v: number) {
     if (this.shakeOn) this.kick = Math.max(this.kick, v);
+  }
+  /** 溜めた力を一気に放つ */
+  release(x: number, y: number, z: number, kick: number, drama: number) {
+    Object.assign(this.source, { x, y, z });
+    this.drama = Math.max(this.drama, this.shakeOn ? drama : drama * 0.4);
+    if (this.shakeOn) this.out = Math.max(this.out, kick);
+    if (drama > 0.5) this.peak = CELFX.peak.negative + CELFX.peak.lines;
   }
   hitStop(s: number) {
     this.stop = Math.max(this.stop, s);
@@ -251,8 +277,8 @@ export class Effects {
     for (let i = 0; i < 3 && this.nStar < STARS; i++) {
       const a = t * 6 + i * 2.09;
       this.o.position.set(x + Math.cos(a) * r, y, z + Math.sin(a) * r);
-      this.o.rotation.set(t * 5, t * 4, 0);
-      this.o.scale.setScalar(r * 2.4);
+      this.o.rotation.set(0, t * 4 + i, 0);
+      this.o.scale.setScalar(0.6 + r * 0.6);
       this.o.updateMatrix();
       this.stars.setMatrixAt(this.nStar++, this.o.matrix);
     }
@@ -304,19 +330,23 @@ export class Effects {
     this.realm.update(dt);
     this.wave.t = Math.min(1, this.wave.t + dt * 2.6);
     this.flash = Math.max(0, this.flash - dt * 3.2);
+    if (!this.flash) this.white = false;
     this.kick *= Math.exp(-7 * dt);
+    this.out *= Math.exp(-5 * dt);
+    this.drama *= Math.exp(-6 * dt);
+    this.peak = Math.max(0, this.peak - dt);
     for (const r of this.rings)
       if (r.t > 0) {
         r.t -= dt;
         const k = 1 - Math.max(0, r.t) / r.max;
         r.m.scale.setScalar(0.3 + r.r * (1 - (1 - k) ** 2));
-        (r.m.material as THREE.MeshBasicMaterial).opacity = 1 - k;
+        (r.m.material as THREE.MeshBasicMaterial).opacity = k < 0.45 ? 0.9 : k < 0.75 ? 0.5 : 0.2;
         if (r.t <= 0) r.m.visible = false;
       }
   }
   clear() {
     for (const p of this.parts) if (p.life > 0) p.life = 0.0001;
-    this.stop = this.slowT = this.shake = this.impact = this.flash = this.kick = 0;
+    this.stop = this.slowT = this.shake = this.impact = this.flash = this.kick = this.out = this.drama = this.peak = 0;
     this.blaze.clear();
     this.realm.close();
   }

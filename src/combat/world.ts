@@ -6,7 +6,7 @@ import { MAX_FOES } from '../config/tuning';
 import { Effects } from '../render/effects';
 import { CameraRig } from '../render/camera';
 import { TEXT } from '../config/dialogue';
-import type { ArenaLook } from '../config/arenas';
+import type { Site } from '../config/arenas';
 import { LIGHT, type Element, type ElementKind } from '../config/look';
 import { CASTER, type Shade } from '../render/shade';
 import { audio, vibrate } from '../audio/audio';
@@ -34,7 +34,7 @@ export type Practice = 'command' | 'skill' | 'guard';
 export interface WorldEvents {
   popup(text: string, x: number, y: number, z: number, cls?: string): void;
   toast(text: string, sec?: number): void;
-  cutin(title: string, line: string, el: Element): void;
+  cutin(title: string, line: string, el: Element, sec?: number): void;
   /** 詠唱と決め台詞の字幕。hit は決め台詞 */
   verse(text: string, hit: boolean): void;
   /** 必殺技の前の映像 */
@@ -84,7 +84,7 @@ export class World {
     this.sun.layers.enable(CASTER);
     this.hemi.layers.enable(CASTER);
     this.scene.add(this.hemi, this.sun, this.fx.group, this.loot.group, this.room.group);
-    this.fx.blaze.light = (x, z, r, c, k) => this.stage?.lit?.glow(x, z, r, c, k);
+    this.fx.blaze.light = (x, z, r, c, k) => this.stage?.lit.add(x, z, r, c, k);
     this.scene.background = new THREE.Color(0x88c8f0);
     this.scene.fog = new THREE.Fog(0x88c8f0, 30, 90);
   }
@@ -98,6 +98,7 @@ export class World {
 
   // --- 器物 ---
   hitProps(x: number, z: number, r: number, dmg: number) {
+    if (this.stage.site) return;
     for (const p of this.stage.props) {
       if (!p.alive) continue;
       const hx = p.box ? Math.max(p.box.minX, Math.min(x, p.box.maxX)) : p.x,
@@ -138,7 +139,7 @@ export class World {
     const p = this.player,
       el = p.hue;
     this.fx.blaze.hit(x, y, z, heavy, el);
-    this.stage.lit?.glow(x, z, heavy ? 4.2 : 2.2, el.a, heavy ? 1.9 : 0.7);
+    this.stage.lit.add(x, z, heavy ? 4.2 : 2.2, el.a, heavy ? 1.9 : 0.7);
     if (heavy) {
       this.fx.punch(0.35);
       this.fx.shock(x, y, z);
@@ -164,7 +165,7 @@ export class World {
     this.fx.shock(x, 1.1, z);
     this.fx.hitStop(0.07);
     this.fx.addShake(0.4);
-    this.stage.lit?.glow(x, z, 4, el.b, 1.8);
+    this.stage.lit.add(x, z, 4, el.b, 1.8);
     if (dmg >= 1) this.events.popup(String(Math.round(dmg)), x, 2.4, z, 'dmg big');
     this.events.popup(TEXT.crash, x, 3.1, z, 'perfect');
     audio.sfx('break');
@@ -176,7 +177,6 @@ export class World {
     this.time += dt;
     audio.arm = this.player.styleId;
     this.fight?.update(dt);
-    this.player.magic.update(dt);
     this.player.update(dt);
     // 必殺技の間、相手はゆっくり動く
     const slow = this.player.special?.pending ? dt * 0.3 : dt;
@@ -201,7 +201,6 @@ export class World {
     this.fight = null;
     this.cam.shot = null;
     this.player.blade = null;
-    this.player.ward(false);
   }
   /** 登場中の敵を全て片付ける */
   clearCombat() {
@@ -261,10 +260,11 @@ export class World {
       this.shadowM.copy(this.sun.shadow.matrix);
       this.shadowAt = this.stage.base;
     }
-    // 戦いの場は街の影の外に置いたことにする。影の設定を変えずに済み、材質を作り直さなくてよい
     this.sun.shadow.matrix
       .copy(this.shadowM)
-      .multiply(this.drop.makeTranslation(this.indoor ? 9999 : 0, this.stage.base - this.shadowAt, 0));
+      .multiply(
+        this.drop.makeTranslation(this.stage.site?.x ?? 0, this.stage.base - this.shadowAt, this.stage.site?.z ?? 0),
+      );
   }
   private ray = new THREE.Vector3();
   private spot = new THREE.Vector3();
@@ -273,47 +273,18 @@ export class World {
     const p = this.player.model.group.position,
       c = this.cam.cam;
     this.ray.copy(this.sun.position).sub(this.sun.target.position).normalize();
-    if (this.indoor) this.spot.set(0, 0.6, 0);
-    else {
-      if (this.sun.castShadow) this.ray.set(this.ray.x * 1.9, 0.8, this.ray.z * 1.9);
+    if (this.sun.castShadow) this.ray.set(this.ray.x * 1.9, 0.8, this.ray.z * 1.9);
+    if (this.stage.site) this.spot.set(0, 0.6, 0);
+    else
       this.spot
         .set(p.x - c.position.x, 0, p.z - c.position.z)
         .setLength(2.6)
         .add(p);
-    }
-    shade.render(this.scene, this.spot, this.indoor ? 8 : 7, this.ray);
+    shade.render(this.scene, this.spot, this.stage.site ? 8 : 7, this.ray);
   }
-  private indoor: { sun: THREE.Vector3; aim: THREE.Vector3; base: World['base'] } | null = null;
-  /** 戦いの場の光に替える。null で元の場所の光へ戻す */
-  arena(L: ArenaLook | null) {
-    const s = this.sun,
-      was = this.indoor;
-    if (!L) {
-      if (!was) return;
-      this.indoor = null;
-      s.position.copy(was.sun);
-      s.target.position.copy(was.aim);
-      this.base = was.base;
-    } else {
-      this.indoor ??= {
-        sun: s.position.clone(),
-        aim: s.target.position.clone(),
-        base: { ...this.base, fog: this.base.fog.clone() },
-      };
-      s.position.set(...LIGHT.arena.from);
-      s.target.position.set(0, 0, 0);
-      this.base.sun = LIGHT.arena.sun;
-      this.base.sky = LIGHT.arena.sky;
-      this.setLight(
-        L.sky,
-        L.ground,
-        L.key,
-        new THREE.Color(L.horizon).lerp(new THREE.Color(L.zenith), 0.6).getHex(),
-        14,
-        62,
-      );
-    }
-    s.target.updateMatrixWorld();
+  /** 今いる街や部屋の、開けた所で戦う。null で元へ戻す */
+  arena(site: Site | null) {
+    this.stage.fight(site);
     this.shade();
   }
   outdoor(on: boolean) {

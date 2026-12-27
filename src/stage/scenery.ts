@@ -2,9 +2,8 @@ import type { Room } from '../life/room';
 import * as THREE from 'three';
 import { caster } from '../render/shade';
 import { akiba } from './akiba';
-import { arena, type Lit } from './arena';
 import { BOSSES } from '../config/bosses';
-import type { AnyStage, StageDef } from '../config/stages';
+import type { StageDef } from '../config/stages';
 import { GeoBag } from '../render/geo';
 import { toonMaterial } from '../render/materials';
 import { painted } from '../render/paint';
@@ -24,6 +23,7 @@ export interface View {
   /** カメラの向き（水平） */ fx: number;
   fz: number;
   /** 画面の半分の幅÷奥行き */ wide: number;
+  /** 戦いの場の中心。この周りには人を置かない */ ring?: { x: number; z: number };
 }
 export interface Scenery {
   group: THREE.Group;
@@ -31,7 +31,7 @@ export interface Scenery {
   update(t: number, dt: number, v?: View): void;
   dispose(): void;
   /** 実測データの歩ける範囲 */ ground?: Ground;
-  /** 技の光を受ける床 */ lit?: Lit;
+  /** 戦いの間だけ天井を上げる */ loft?(on: boolean): void;
   takeWalker?(x: number, z: number, r: number, peek?: boolean): { look: string; x: number; z: number } | null;
 }
 
@@ -43,7 +43,7 @@ function floorMesh(w: number, d: number, x: number, z: number, tex: THREE.Textur
   m.position.set(x, y, z);
   return m;
 }
-function interior(def: AnyStage): Scenery {
+function interior(def: StageDef): Scenery {
   const group = new THREE.Group(),
     boxes: Box[] = [],
     bag = new GeoBag(false, false),
@@ -263,16 +263,14 @@ function interior(def: AnyStage): Scenery {
 }
 
 export const buildScenery = (
-  def: AnyStage,
+  def: StageDef,
   evening = false,
   room?: Room,
 ): Scenery & { crests?: THREE.MeshBasicMaterial[]; door?: THREE.Mesh | null } =>
   def.theme === 'akiba'
-    ? akiba(def as StageDef, evening)
+    ? akiba(def, evening)
     : def.theme === 'home'
-      ? home(def as StageDef, evening, room)
+      ? home(def, evening, room)
       : def.theme === 'office'
-        ? office(def as StageDef, evening)
-        : def.arena
-          ? arena(def.arena)
-          : interior(def);
+        ? office(def, evening)
+        : interior(def);

@@ -18,6 +18,7 @@ import {
   type ShardId,
   type Stats,
 } from '../config/arms';
+import { RETIRED_GEAR } from '../config/grow';
 import type { GearId } from '../config/weapons';
 import type { Life } from './life';
 
@@ -122,11 +123,31 @@ export function loot(l: Life, who: string | undefined): { id: ShardId; n: number
   l.felled[who!] = was + 1;
   return { id: d[0], n };
 }
+const repay = (l: Life, p: Price) => {
+  l.money += p.money ?? 0;
+  for (const id of SHARD_IDS) if (p[id]) l.shards[id] = (l.shards[id] ?? 0) + p[id]!;
+};
+/** なくした武器を引き取る。買値と、ランク・派生に使った分を返す。強くてニューゲームは、もともと全て持っている */
+function retire(l: Life) {
+  const owned = l.owned as string[],
+    arms = l.arms as Record<string, Partial<ArmState> | undefined>;
+  for (const [g, money] of Object.entries(RETIRED_GEAR)) {
+    const s = arms[g];
+    if (owned.includes(g) && !l.plus) {
+      l.money += money;
+      for (let r = 1; r < Math.min(RANK_MAX, Number(s?.rank) || 1); r++) repay(l, rankPrice(r));
+      for (const n of Array.isArray(s?.nodes) ? s.nodes : []) if (NODES[n]) repay(l, NODES[n].price);
+    }
+    delete arms[g];
+  }
+  l.owned = l.owned.filter((g) => g in KINDS);
+}
 /** 古い保存に無い項目を補い、壊れた値を直す */
 export function reviveArms(l: Life) {
   l.arms ??= {};
   l.shards ??= {};
   l.felled ??= {};
+  retire(l);
   for (const g of Object.keys(l.arms) as GearId[]) {
     const s = { ...freshArm(), ...l.arms[g] };
     if (!KINDS[g]) delete l.arms[g];

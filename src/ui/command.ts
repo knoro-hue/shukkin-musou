@@ -1,9 +1,9 @@
 import type { Command, Phase } from '../battle/fight';
 import type { MoveDef, StyleId } from '../config/moves';
-import type { Spell } from '../life/orbs';
+import type { ItemId } from '../config/items';
 import type { CameraRig } from '../render/camera';
 import { BattleUi } from './battleui';
-import { glyph, orbGlyph } from './glyphs';
+import { glyph, itemGlyph } from './glyphs';
 import type { Screen } from './screen';
 
 /** 画面に出す、戦いの今の状態 */
@@ -14,12 +14,12 @@ export interface FightView {
   many: boolean;
   attack: string;
   techs: { m: MoveDef; note: string; cost: number; ok: boolean }[];
-  spells: { s: Spell; note: string; left: number }[];
+  items: { id: ItemId; name: string; note: string; n: number }[];
   /** 0 使えない、1 必殺、2 奥義 */ special: 0 | 1 | 2;
   flee: boolean;
   /** この先の順番 */ order: { name: string; me: boolean }[];
 }
-type Page = 'main' | 'tech' | 'magic';
+type Page = 'main' | 'tech' | 'item';
 
 /** ターン制の操作：命令の一覧、行動順 */
 export abstract class CommandUi extends BattleUi {
@@ -92,7 +92,7 @@ export abstract class CommandUi extends BattleUi {
       v.special,
       v.flee,
       v.techs.map((t) => t.m.name + t.ok + t.cost).join(),
-      v.spells.map((s) => s.s.name + s.left).join(),
+      v.items.map((s) => s.id + s.n).join(),
     ].join('/');
     this.set('cmdKey', key, () => this.draw(v));
   }
@@ -116,12 +116,12 @@ export abstract class CommandUi extends BattleUi {
         b('attack', glyph(v.style, 'light'), '攻撃', v.attack, go({ kind: 'attack' }), 'main'),
         b('tech', glyph(v.style, 'skill'), '技', `${v.techs.length}種`, page('tech')),
         b(
-          'magic',
-          v.spells[0] ? orbGlyph(v.spells[0].s.id) : '',
-          '魔法',
-          v.spells.length ? `${v.spells.length}種` : '石なし',
-          v.spells.length ? page('magic') : () => this.toast('武器に魔晶石をはめると使える', 1.6),
-          v.spells.length ? '' : 'off',
+          'item',
+          itemGlyph('bag'),
+          '道具',
+          v.items.length ? `${v.items.reduce((n, q) => n + q.n, 0)}個` : 'なし',
+          v.items.length ? page('item') : () => this.toast('街の薬局や喫茶店で買える', 1.6),
+          v.items.length ? '' : 'off',
         ),
         b(
           'special',
@@ -141,14 +141,15 @@ export abstract class CommandUi extends BattleUi {
               A[`t${i}`] = go({ kind: 'tech', m: t.m });
               return `<button data-k="t${i}" class="row${t.ok ? '' : ' off'}"><b>${t.m.name}</b><em>${t.cost}</em><small>${t.note}</small></button>`;
             })
-          : v.spells.map((t, i) => {
-              A[`s${i}`] = go({ kind: 'magic', s: t.s });
-              return `<button data-k="s${i}" class="row${t.left ? ' off' : ''}"><b>${t.s.name}</b><em>${t.left ? `あと${t.left}` : ''}</em><small>${t.note}</small></button>`;
+          : v.items.map((t) => {
+              A[t.id] = go({ kind: 'item', id: t.id });
+              return `<button data-k="${t.id}" class="row"><b>${t.name}</b><em>${t.n}</em><small>${t.note}</small></button>`;
             });
       A.back = page('main');
-      html = `<div class="rows">${rows.join('')}</div><button data-k="back" class="back">もどる</button>`;
+      html = `<button data-k="back" class="back">もどる</button><div class="rows">${rows.join('')}</div>`;
     }
     A.aim = () => this.onTarget();
+    this.el.cmd.classList.toggle('wide', this.page !== 'main');
     this.el.cmd.innerHTML = `<button data-k="aim" class="aim${v.many ? '' : ' one'}"><small>狙い</small><b></b>${v.many ? '<em>替える</em>' : ''}</button>${html}`;
     this.el.cmd.querySelector('.aim b')!.textContent = v.target;
   }
@@ -156,7 +157,7 @@ export abstract class CommandUi extends BattleUi {
   /** キーボードの 1〜6 で選ぶ */
   commandKey(n: number) {
     if (this.view?.phase !== 'command') return;
-    const L = [...this.el.cmd.querySelectorAll<HTMLElement>('[data-k]:not(.aim)')];
+    const L = [...this.el.cmd.querySelectorAll<HTMLElement>('[data-k]:not(.aim):not(.back)')];
     this.acts[L[n]?.dataset.k ?? '']?.();
   }
   /** 敵が出す技の名前。null で消す */

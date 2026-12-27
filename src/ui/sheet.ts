@@ -42,12 +42,16 @@ export abstract class SheetUi extends Hud {
     this.sheet?.el.remove();
     this.sheet = null;
   }
+  /** 送れる所。表のある画面では、見出しを残して表の中だけが動く */
+  private get roll() {
+    return this.sheet?.el.querySelector('.scroller') ?? this.sheet?.el.querySelector('.main');
+  }
   /** 送った位置。描き直しても同じ所を見せる */
   protected get scroll() {
-    return this.sheet?.el.querySelector('.main')?.scrollTop ?? 0;
+    return this.roll?.scrollTop ?? 0;
   }
   protected set scroll(y: number) {
-    this.sheet?.el.querySelector('.main')?.scrollTo(0, y);
+    this.roll?.scrollTo(0, y);
   }
   protected open(html: string, cls: string, acts: Record<string, () => void>) {
     this.closeSheet();
@@ -64,7 +68,7 @@ export abstract class SheetUi extends Hud {
     side.className = 'side';
     for (const c of [...el.children]) (c.matches('.btn, .row, .to-side') ? side : main).append(c);
     el.append(main, side);
-    this.drag(main);
+    this.drag(el.querySelector<HTMLElement>('.scroller') ?? main);
     this.root.append(el);
     this.sheet = { el };
     // 直前の連打がそのままボタンを押してしまうのを防ぐ

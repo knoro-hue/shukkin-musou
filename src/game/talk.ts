@@ -1,4 +1,5 @@
 import { audio } from '../audio/audio';
+import type { StoreId } from '../config/items';
 import { WORLD } from '../config/world';
 import { dirTo } from '../core/math';
 import { dunning, repay, yen } from '../life/life';
@@ -13,6 +14,7 @@ import { Flow } from './flow';
 export abstract class TalkFlow extends Flow {
   /** 話した相手を怒らせる（battle.ts） */
   protected abstract enrage(a: Actor): void;
+  /** 店の売り場を開く */ protected abstract shopping(id: StoreId): void;
   /** 仕事の結果を出す（work.ts） */
   protected abstract finishJob(r: 'great' | 'ok' | 'fail', call: boolean): void;
 
@@ -110,6 +112,7 @@ export abstract class TalkFlow extends Flow {
           this.ui.toast('道があいた', 1.6);
         }
         if (r.hit) this.enrage(a);
+        else if (r.store) this.shopping(r.store);
         else this.save();
       },
     );

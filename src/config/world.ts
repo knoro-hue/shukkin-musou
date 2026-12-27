@@ -1,6 +1,6 @@
 /** 会社名・地名はここだけを変えれば全体に反映される（すべて架空の設定） */
 export const WORLD = {
-  title: '出勤無双',
+  title: '出勤戦記',
   titleNote: '（仮）',
   building: 'ベルサール秋葉原',
   company: 'カエリタイ商事',

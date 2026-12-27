@@ -1,3 +1,5 @@
+import type { SwingRef } from './swings';
+import type { GearId } from './weapons';
 import type { ShardId } from './arms';
 import type { EnemyId } from './enemies';
 
@@ -126,9 +128,21 @@ export const RARE_IDS = Object.keys(RARES) as RareId[];
 
 /** 1戦で進む時刻（分）。朝に寄り道しすぎると遅刻する */
 export const FIGHT_MIN = 6;
-/** 場面の長さ（秒）：斬りかかる前のため、振り抜いて残る間、幕が閉じる、幕が開く、敵の紹介、決着から戦績まで */
 /** 斬りかかる前に引く距離の下限（m）。近すぎる相手には、溜めで一歩下がってから踏み込む */
-export const LUNGE = { step: 0.85, back: 0.6, quick: 1.12, stop: 0.08 };
-export const ENCOUNTER = { hold: 0.12, keep: 0.42, shut: 0.45, open: 0.5, show: 1.9 };
+export const LUNGE = { step: 0.85, back: 0.6, quick: 1.12 };
+/** 戦いへの突入。どの武器を持っていても、刀の一閃で画面を切り裂く。武器ごとの違いは、戦いの場で構える所から出す */
+export const ENCOUNTER = {
+  /** 使う刀と振り */ arm: 'harisen' as GearId,
+  swing: 'cross' as SwingRef,
+  /** 振りかぶって止まる / 当たった瞬間に止まる / 止まってから画面が切れるまで（秒） */ hold: 0.12,
+  stop: 0.1,
+  keep: 0.16,
+  /** 切れて閉じる / 開く / 敵の紹介（秒） */ shut: 0.5,
+  open: 0.42,
+  show: 1.9,
+  /** 紹介の途中で、自分の武器を抜く時刻 */ take: 0.8,
+  /** 斬る線の傾き（度）。閉じるときと開くときで交差させる */ tilt: [-24, 21],
+  /** 閉じる長さのうち、線が走って画面が止まっている割合 */ freeze: 0.3,
+};
 /** 吹き飛んだ敵が場の端に当たったときの、追加の威力（最大体力に対する割合）と上限、必要な勢い */
 export const CRASH = { rate: 0.08, max: 60, speed: 5.5 };

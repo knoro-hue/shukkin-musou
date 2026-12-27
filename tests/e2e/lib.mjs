@@ -74,7 +74,7 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
       g.updateEncounter();
       if (g.mode === 'intro') g.endIntro();
       else g.engage();
-      g.ui.shatter(null);
+      g.ui.slash(null);
       if (solo) for (const f of w.foes.splice(1)) f.dispose();
       return w.living;
     };

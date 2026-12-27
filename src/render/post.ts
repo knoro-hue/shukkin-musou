@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Grade } from '../config/look';
 import type { Level } from './tier';
+import { CELFX } from '../config/celfx';
 import { SPARE, SPARE_GLSL, spare } from './glare';
 
 const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
@@ -24,6 +25,9 @@ export class Post {
   blur = 0;
   split = 0;
   flash = 0;
+  /** 放った瞬間の、明暗の強さ。中心から光が差し、周りが落ちる */ drama = 0;
+  /** 解放の瞬間：明暗の反転（0か1）と、集中線の濃さ（0〜1） */ negative = 0;
+  lines = 0;
   /** 空気のゆがみ：中心、輪の半径、強さ */ readonly wave = new THREE.Vector4(0.5, 0.5, 0, 0);
   grade!: Grade;
   /** 武器を握っている手の骨。この周りだけ光を弱める */ hands: THREE.Object3D[] = [];
@@ -63,7 +67,7 @@ export class Post {
     { t: null, px: new THREE.Vector2(), clip: new THREE.Vector2(), tan2: new THREE.Vector2() },
   );
   private mix = quad(
-    `${SPARE_GLSL}varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx, dpx; uniform float ink; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave; uniform float aspect;
+    `${SPARE_GLSL}varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx, dpx; uniform float ink; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash, drama, neg, lines; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave; uniform float aspect;
     // 明るすぎる色は、色味を残したまま抑え、ごく強い光の芯だけ白くする
     vec3 shoulder(vec3 c){ float m = max(c.r, max(c.g, c.b)); if (m < .78) return c; float n = .78 + .22 * (1. - exp(-(m - .78) / .7)); return mix(c * n / m, vec3(n), smoothstep(2.2, 11., m) * .85); }
     // 奥行きの逆数は、平らな面の上では画面に沿ってまっすぐ変わる。折れや段差の所だけに線が出る
@@ -78,8 +82,13 @@ export class Post {
       if (split > .01) { vec2 o = d * split * .03; c.r = texture2D(t, v - o).r; c.b = texture2D(t, v + o).b; }
       float keep = spareAt(v); c += texture2D(b, v).rgb * bloom * keep; c = shoulder(c * high * expo);
       vec3 s = pow(max(c, 0.), vec3(1. / 2.2)); s = clamp((s - .5) * contrast + .5 + .015, 0., 1.); s += low * (1. - s);
+      if (drama > .01) { float r = length(d * vec2(aspect, 1.)), y = dot(s, vec3(.3, .59, .11)); vec3 hard = clamp((s - .42) * 1.7 + .42, 0., 1.) * mix(1.12, .34, smoothstep(.1, .95, r)); s = mix(s, hard, drama); s += vec3(.62, .74, .9) * exp(-r * r * 9.) * drama * .07 * keep; }
       float l = dot(s, vec3(.3, .59, .11)); s = mix(vec3(l), s, sat);
       vec2 q = (v - .5) * vec2(1.25, 1.1); s *= 1. - vig * smoothstep(.25, .95, length(q)); s = mix(s, vec3(1.), flash * keep);
+      // 解放の瞬間。2色に塗り分けて明暗を返し、続けて集中線を重ねる
+      if (neg > .5) { float y = dot(s, vec3(.3, .59, .11)), w = fwidth(y) + .01; s = mix(vec3(.93, .97, 1.), vec3(.03, .06, .14), smoothstep(.36 - w, .36 + w, y)) ; }
+      if (lines > .01) { vec2 g = d * vec2(aspect, 1.); float r = length(g), a = (atan(g.y, g.x) / 6.2832 + .5) * 84., i = floor(a), sd = floor(lines * 4.), h1 = fract(sin(i * 91.7 + sd * 17.3) * 43758.5), h2 = fract(sin(i * 37.1 + sd * 5.1) * 9631.7);
+        float w = (r - mix(.42, .95, h1)) * mix(.5, 1.6, h2), e = fwidth(a) + .01, k = (1. - smoothstep(w - e, w + e, abs(fract(a) - .5))) * step(.35, h2) * step(fract(h1 * 7.3), lines * 1.6); s = mix(s, h2 > .72 ? vec3(.95, .98, 1.) : vec3(.04, .07, .15), k * .88); }
       gl_FragColor = vec4(s, 1.);
     }`,
     {
@@ -101,6 +110,9 @@ export class Post {
       blur: 0,
       split: 0,
       flash: 0,
+      drama: 0,
+      neg: 0,
+      lines: 0,
       low: new THREE.Vector3(),
       high: new THREE.Vector3(1, 1, 1),
       mid: this.center,
@@ -291,7 +303,10 @@ export class Post {
     const u = this.mix.uniforms,
       g = this.grade;
     u.b.value = C[0].texture;
-    u.bloom.value = g.bloom;
+    // 解放の瞬間は、にじみを抑えて形を立たせる
+    u.bloom.value = g.bloom * (1 - CELFX.peak.bloom * Math.min(1, Math.max(this.drama, this.lines, this.negative)));
+    u.neg.value = this.negative;
+    u.lines.value = this.lines;
     u.expo.value = g.expo;
     u.contrast.value = g.contrast;
     u.sat.value = g.sat;
@@ -301,6 +316,7 @@ export class Post {
     u.blur.value = this.blur;
     u.split.value = this.split;
     u.flash.value = this.flash;
+    u.drama.value = this.drama;
     u.aspect.value = cam.aspect;
     if (this.smooth) {
       this.last ??= new THREE.WebGLRenderTarget(this.main!.width, this.main!.height, { depthBuffer: false });

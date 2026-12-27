@@ -4,14 +4,14 @@ import { postureOf } from '../config/posture';
 import { GRIP, STANCES, VICTORY, type Holster, type Socket } from '../config/stance';
 import { WEAPONS, type WeaponId } from '../config/weapons';
 import { clamp } from '../core/math';
-import { arrowGeometry, BOOK, bookHalf, limb, wardGeometry, weaponGeometry } from './arsenal';
+import { BOOK, bookHalf, weaponGeometry } from './arsenal';
 import { shun } from './posture';
 import { metalMaterial, outlineMaterial } from './materials';
 import { caster } from './shade';
 import type { CharModel } from './rig';
 
-/** 左右の手や足に着ける武器の、着ける骨 [根元側, 先側] */
-const WORN: Partial<Record<WeaponId, [string, string]>> = { fists: ['arm*2', 'hand*'], legs: ['leg*2', 'foot*'] };
+/** 左右の手に着ける武器の、着ける骨 [根元側, 先側] */
+const WORN: Partial<Record<WeaponId, [string, string]>> = { fists: ['arm*2', 'hand*'] };
 const E = new THREE.Euler(),
   QA = new THREE.Quaternion(),
   QB = new THREE.Quaternion(),
@@ -25,8 +25,6 @@ const QC = new THREE.Quaternion(),
   HAND = new THREE.Vector3(),
   DIR = new THREE.Vector3();
 const NONE: THREE.Object3D[] = [],
-  UP = new THREE.Vector3(0, 1, 0),
-  AHEAD = new THREE.Vector3(0, 0, 1),
   /** 本を閉じる長さ（秒） */ SHUT = 0.22;
 const turn = (s: Socket, out: THREE.Quaternion) => out.setFromEuler(E.set(...s.r));
 
@@ -41,10 +39,7 @@ interface Mount {
 }
 
 /** 武器ごとの手の形 */
-export const graspOf = (id: WeaponId): CharModel['grasp'] =>
-  id === 'psy' || id === 'cards' ? 'open' : id in WORN ? 'fist' : 'hilt';
-/** 左手に持つ武器 */
-const LEFT: readonly WeaponId[] = ['bow'];
+export const graspOf = (id: WeaponId): CharModel['grasp'] => (id === 'psy' ? 'open' : id in WORN ? 'fist' : 'hilt');
 
 /** 人物が構えている武器。戦いと必殺の映像で共用する */
 export class Held {
@@ -55,14 +50,11 @@ export class Held {
   /** 形に掛けた倍率 */ readonly size: number = 1;
   /** 見ている人（カメラ）の場所 */ eye: THREE.Vector3 | null = null;
   /** 顔から逃がす回転（手の座標の、軸×角度） */ private away = new THREE.Vector3();
-  /** 槍の障壁 */ private ward: THREE.Group | null = null;
   /** 両手持ちと二刀は、両方の手 */ private gripping: THREE.Object3D[] = [];
   /** しまってからの秒数。-1 は手に持っている */ private stowT = -1;
   /** 手に戻してからの秒数。戻し終えると -1 */ private takeT = -1;
   /** 本の左右 */ private halves: THREE.Group[] = [];
   /** 本の閉じ具合（0〜1） */ private shut = 0;
-  /** 弦の上半分と下半分、つがえた矢 */ private cord: THREE.Mesh[] = [];
-  private arrow: THREE.Group | null = null;
 
   constructor(
     private model: CharModel,
@@ -105,7 +97,7 @@ export class Held {
         for (const s of ['R', 'L']) {
           const m = make(g);
           // 左右で手の甲の向きが逆になる
-          if (s === 'L') m.rotation.y = Math.PI * (id === 'fists' ? 1 : 0);
+          if (s === 'L') m.rotation.y = Math.PI;
           model.bone[name.replace('*', s)].add(m);
         }
       });
@@ -137,32 +129,10 @@ export class Held {
       this.fold(0);
       return;
     }
-    if (LEFT.includes(id)) {
-      this.gripping = [model.bone.handL];
-      const part = hang('L', g),
-        line = new THREE.CylinderGeometry(0.0022, 0.0022, 1, 5).translate(0, 0.5, 0),
-        n = line.attributes.position.count,
-        a = arrowGeometry();
-      line.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(0.85), 3));
-      this.cord = [0, 1].map(() => new THREE.Mesh(line, metalMaterial()));
-      this.arrow = new THREE.Group();
-      this.arrow.add(new THREE.Mesh(a, metalMaterial()), new THREE.Mesh(a, outlineMaterial(0.005)));
-      this.arrow.visible = false;
-      part.add(...this.cord, this.arrow);
-      this.string();
-      return;
-    }
     this.gripping = [model.bone.handR];
     if (id === 'rulers' || this.stance.guide) this.gripping.push(model.bone.handL);
-    const main = hang('R', g);
+    hang('R', g);
     if (id === 'rulers') hang('L', g);
-    if (id === 'umbrella') {
-      const w = wardGeometry();
-      this.ward = new THREE.Group();
-      this.ward.add(new THREE.Mesh(w, metalMaterial(THREE.DoubleSide)), new THREE.Mesh(w, outlineMaterial(0.01)));
-      this.ward.visible = false;
-      main.add(this.ward);
-    }
   }
   /** しまう口。右側は左右を入れ替え、厚い上着では体から離す */
   private holster(h: Holster, side: 'L' | 'R', bulky: boolean, s: THREE.Group) {
@@ -198,7 +168,7 @@ export class Held {
     this.stowT = this.takeT = -1;
     this.shut = 0;
     for (const m of this.mounts) m.equip.add(m.part);
-    this.pose(0, false, 0);
+    this.pose(0, 0);
   }
   /** 戦いの途中で、しまった物を手へ戻す。見た目の位置から、なめらかに握りへ寄せる */
   take() {
@@ -219,32 +189,6 @@ export class Held {
       h.rotation.y = -s * (0.16 + (Math.PI / 2 - 0.16) * shut);
       h.position.z = s * (0.001 + BOOK.thick * this.size * 1.1 * shut);
     });
-  }
-  /** 弦を張る。右手がつまんでいる間は、その手まで引く。人物の骨を動かした後に呼ぶ */
-  string() {
-    if (!this.arrow) return;
-    const part = this.parts[0],
-      k = this.size,
-      top = limb(1).multiplyScalar(k),
-      low = limb(-1).multiplyScalar(k),
-      nock = P.set(0, 0, top.z),
-      on = this.model.pinch && !this.stowed;
-    if (on) {
-      this.model.group.updateMatrixWorld(true);
-      const { at } = this.model.palm;
-      part.worldToLocal(this.model.bone.handR.localToWorld(HAND.set(at.x * 0.6, at.y - 0.02, at.z)));
-      // 弦より前へは押せない
-      nock.set(HAND.x, HAND.y, Math.min(top.z, HAND.z));
-    }
-    this.cord.forEach((c, i) => {
-      const e = i ? low : top;
-      c.position.copy(nock);
-      c.scale.y = e.distanceTo(nock);
-      c.quaternion.setFromUnitVectors(UP, DIR.copy(e).sub(nock).normalize());
-    });
-    this.arrow.visible = on;
-    this.arrow.position.copy(nock);
-    this.arrow.quaternion.setFromUnitVectors(AHEAD, DIR.set(0.012, 0.03, 0).sub(nock).normalize());
   }
   /** 手から鞘へ移す。見た目の位置は変えず、続きの pose で少しずつ収める */
   stow() {
@@ -267,7 +211,7 @@ export class Held {
     return true;
   }
   /** grip は突きの握り（0〜1）。突きでは腕の延長へ、ふだんは親指の側へ向ける */
-  pose(grip: number, guard: boolean, dt: number, hot = false) {
+  pose(grip: number, dt: number, hot = false) {
     if (this.fixed) return;
     if (this.halves.length) {
       this.shut = clamp(this.shut + (this.stowed ? dt : -dt) / SHUT, 0, 1);
@@ -322,10 +266,6 @@ export class Held {
       part.scale.setScalar(1);
     }
     if (this.takeT >= 0 && (this.takeT += dt) > VICTORY.settle) this.takeT = -1;
-    if (this.ward) {
-      this.ward.visible = guard;
-      this.ward.rotation.y += dt * 5;
-    }
   }
   /** 溜めと余韻で、武器が顔と目線をふさがないように傾ける。振り抜く一瞬（hot）は軌道を変えない */
   private avert(equip: THREE.Group, dt: number, hot: boolean) {

@@ -7,11 +7,12 @@ import { CEL } from '../config/look';
 import { CHAIN, GRIP, type Stance } from '../config/stance';
 import { palmOf, type Palm } from './grip';
 import { GeoBag, type PartOpt } from './geo';
-import { mirrorMaterial, outlineMaterial, toonMaterial } from './materials';
+import { outlineMaterial, toonMaterial } from './materials';
 import { caster } from './shade';
 import { Springs, type Sway } from './spring';
 import { smoothShape } from './smooth';
 import { FINE } from './tier';
+import { DIVE } from '../config/turns';
 /** 1秒に足が回る数の上限 */
 const CADENCE_MAX = 2.05;
 /** 走る姿勢へ移る速さの上限（脚の長さ/秒²）。立ち姿から離れる所がいちばん遅い */
@@ -29,6 +30,12 @@ const UP = new THREE.Vector3(0, 1, 0),
   wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)),
   B = (n: string) => BONES.indexOf(n),
   LEGS = ['L', 'R'].map((s) => [`leg${s}1`, `leg${s}2`, `foot${s}`, `toe${s}`].map(B));
+/** 狙う相手の足元 */
+export interface Aim {
+  x: number;
+  y: number;
+  z: number;
+}
 export type BoneDefs = Record<string, { parent?: string; p: [number, number, number] }>;
 
 const LIMBS = ['L', 'R'].flatMap((s) => [
@@ -188,32 +195,10 @@ export class CharModel {
     }
   }
 
-  private glass: THREE.SkinnedMesh | null = null;
-  get mirrored() {
-    return !!this.glass;
-  }
-  /** 床への映り込みを付ける・外す */
-  mirror(on: boolean) {
-    if (on === !!this.glass) return;
-    if (!on) {
-      this.glass!.removeFromParent();
-      (this.glass!.material as THREE.Material).dispose();
-      this.glass = null;
-      this.refine();
-      return;
-    }
-    const src = this.group.children[0] as THREE.SkinnedMesh,
-      m = new THREE.SkinnedMesh(this.shape, mirrorMaterial(this.toon.map));
-    m.bind(src.skeleton, src.bindMatrix);
-    m.frustumCulled = false;
-    this.glass = m;
-    this.group.add(m);
-    this.refine();
-  }
-
+  /** 戦いで大きく写る。最高段では細かい形にする */ closeup = false;
   /** 戦いの最高段では、面を細かくした形に差し替える */
   private refine() {
-    const on = FINE.on && !!this.glass && !!this.far;
+    const on = FINE.on && this.closeup && !!this.far;
     if (on === this.fine) return;
     this.fine = on;
     const g = on ? smoothShape(this.near) : this.near;
@@ -254,7 +239,6 @@ export class CharModel {
   /** 構えの整え方。武器を持つと決まる */ stance: Stance | null = null;
   /** 体重。-1 で後ろ足、1 で前足に乗る */ load = 0;
   /** 両手で持つ柄。左手を guide の範囲に添える */ shaft: THREE.Object3D | null = null;
-  /** 右手が弓の弦をつまんでいる */ pinch = false;
   /** 手を運ぶ先（世界の座標）と、その強さ。[左, 右] */
   readonly carry = [0, 1].map(() => ({ to: new THREE.Vector3(), k: 0 }));
   /** 手の形。fist は握りこぶし、hilt は柄に巻き付ける */ grasp: 'open' | 'fist' | 'hilt' = 'open';
@@ -303,6 +287,23 @@ export class CharModel {
     else this.toon.color.copy(WHITE);
     this.line.color.set(on ? rim : 0xffffff);
     this.edge.visible = true;
+  }
+
+  private dive = 0;
+  /** 場所と向きを決める。air は床からの高さ、to は狙う相手。宙にいる間は、体ごと相手のほうへ傾ける */
+  place(x: number, y: number, z: number, dir: number, air = 0, to: Aim | null = null, dt = 0) {
+    const g = this.group,
+      hip = this.rest[0].y * this.scale,
+      k = Math.min(1, Math.max(0, (air - DIVE.from) / (DIVE.full - DIVE.from))),
+      want =
+        to && k
+          ? k * Math.min(DIVE.max, Math.max(0, Math.atan2(air - to.y, Math.max(0.35, Math.hypot(to.x - x, to.z - z)))))
+          : 0;
+    this.dive = dt ? this.dive + (want - this.dive) * (1 - Math.exp(-DIVE.rate * dt)) : want;
+    if (this.dive < 0.002) this.dive = 0;
+    const back = -Math.sin(this.dive) * hip;
+    g.rotation.set(this.dive, dir, 0, 'YXZ');
+    g.position.set(x + Math.sin(dir) * back, y + hip * (1 - Math.cos(this.dive)), z + Math.cos(dir) * back);
   }
 
   update(dt: number) {
@@ -713,7 +714,6 @@ export class CharModel {
   private gesture(dt: number, snap: boolean) {
     const id = riteOf(this.poseName, this.poseT),
       r = id && RITES[id];
-    this.pinch = !!r?.pinch;
     this.riteK = snap ? (r ? 1 : 0) : this.riteK + ((r ? 1 : 0) - this.riteK) * (1 - Math.exp(-(r ? 12 : 9) * dt));
     if (this.riteK < 0.004) {
       this.wring[0] = this.wring[1] = 0;
@@ -989,7 +989,6 @@ export class CharModel {
   }
 
   dispose() {
-    this.mirror(false);
     this.group.removeFromParent();
     const m = this.group.children[0] as THREE.SkinnedMesh;
     if (!m.geometry.userData.shared) m.geometry.dispose();

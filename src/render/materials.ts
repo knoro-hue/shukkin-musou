@@ -265,25 +265,6 @@ export function walkerCaster(
   return c;
 }
 
-/** 床に映る逆さの姿。戦いの場の、半透明の床の下に描く */
-export function mirrorMaterial(map: THREE.Texture | null): THREE.MeshBasicMaterial {
-  const m = new THREE.MeshBasicMaterial({
-    map,
-    vertexColors: true,
-    color: 0x9a9ab0,
-    side: THREE.DoubleSide,
-    alphaTest: map ? 0.5 : 0,
-  });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace(
-      '#include <project_vertex>',
-      'vec4 mw = modelMatrix * vec4(transformed, 1.); mw.y = -max(mw.y, 0.); vec4 mvPosition = viewMatrix * mw; gl_Position = projectionMatrix * mvPosition;',
-    );
-  };
-  m.customProgramCacheKey = () => 'mirror';
-  return m;
-}
-
 /** 裏面を膨らませて描く輪郭線。線の色は塗りの色を濃くしたもので、太さは画面上でほぼ一定に保つ */
 export function outlineMaterial(width = 0.03, map?: THREE.Texture, sway?: Sway): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true });

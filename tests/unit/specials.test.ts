@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SWINGS } from '../../src/config/swings';
 import { ARTES } from '../../src/config/artes';
 import { ELEMENTS } from '../../src/config/look';
 import { STYLES } from '../../src/config/moves';
@@ -88,20 +89,40 @@ describe('魔導書の術', () => {
     const [x, , z] = release.L.at;
     expect(Math.abs(Math.atan2(x, z) + release.veer!) * deg).toBeLessThan(5);
   });
-  it('時間割の合図は、詠唱 → カットイン → 回頭 → 左手 → 発動の順に、1度ずつ出る', () => {
+  it('時間割の合図は、詠唱 → カットイン → 回頭 → 左手 → 収束 → 溜め → 発動の順に、1度ずつ出る', () => {
     const run = (line: CastLine, step: number) => {
       const out: string[] = [],
         go = new EsperCastController(line, (q) => out.push(q.cue));
-      for (let k = 0; k < 1; k += step) go.update(k);
-      go.update(1);
+      for (let t = 0; t < line.sec; t += step) go.update(t);
+      go.update(line.sec);
       expect(go.pose).toBe('release');
       return out;
     };
-    const all = ['ON_CAST_START', 'CHANT_VOICE', 'CUTIN', 'TORSO_TURN', 'LEFT_HAND', 'ON_SPECIAL_RELEASE'];
+    const all = [
+      'ON_CAST_START',
+      'CHANT_VOICE',
+      'CUTIN',
+      'TORSO_TURN',
+      'LEFT_HAND',
+      'CONVERGE',
+      'HOLD',
+      'ON_SPECIAL_RELEASE',
+    ];
     // コマ落ちして一度に進んでも、抜けず、増えない
-    for (const step of [0.005, 0.09, 0.6]) expect(run(CASTS.tech, step)).toEqual(all);
+    for (const step of [0.005, 0.25, 2]) expect(run(CASTS.tech, step)).toEqual(all);
     expect(run(CASTS.attack, 0.01)).toEqual(all.filter((c) => c !== 'CHANT_VOICE' && c !== 'CUTIN'));
-    expect(CASTS.tech.keys.find((q) => q.cue === 'TORSO_TURN')!.at).toBeCloseTo(0.7);
+    // カットインが終わる前に、構えへ移り終える時間がある。溜めは 0.08〜0.15 秒
+    const at = (cue: string, L: CastLine = CASTS.tech) => L.keys.find((q) => q.cue === cue)!,
+      cut = at('CUTIN'),
+      open = cut.at + cut.sec!;
+    expect(at('TORSO_TURN').at).toBeGreaterThan(cut.at + 0.2);
+    expect(open - at('LEFT_HAND').at).toBeGreaterThanOrEqual(0.5);
+    expect(at('CONVERGE').at).toBeCloseTo(open);
+    for (const L of Object.values(CASTS)) {
+      const still = at('ON_SPECIAL_RELEASE', L).at - at('HOLD', L).at;
+      expect(still).toBeGreaterThanOrEqual(0.079);
+      expect(still).toBeLessThanOrEqual(0.151);
+    }
     for (const L of Object.values(CASTS)) {
       const t = L.keys.map((q) => q.at);
       expect(t).toEqual([...t].sort((a, b) => a - b));
@@ -125,13 +146,15 @@ describe('魔導書の術', () => {
       'pray',
       'both',
     ]);
-    // 弓は、つがえる → 引く → 放つ
-    expect([riteOf('swing:loose', -0.3), riteOf('swing:loose', -0.1), riteOf('swing:loose', 0)]).toEqual([
-      'nock',
-      'draw',
-      'loose',
-    ]);
-    expect(Object.values(RITES).filter((r) => r.pinch)).toHaveLength(2);
+  });
+});
+describe('台本の動き', () => {
+  it('必殺技と奥義の姿勢は、すべて用意された振りを使う', () => {
+    for (const d of [...Object.values(SPECIALS).flat(), ...Object.values(ARTES)])
+      for (const [, name] of d.pose)
+        if (name.startsWith('swing:'))
+          for (const k of name.slice(6).replace('~', '').split('+'))
+            expect(Object.keys(SWINGS), `${d.name} ${k}`).toContain(k);
   });
 });
 describe('武器ごとの見た目', () => {

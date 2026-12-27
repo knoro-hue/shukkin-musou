@@ -1,17 +1,30 @@
 import { defineConfig } from 'vitest/config';
-import { listVoices } from './tools/voice/list.ts';
+import { packVoices } from './tools/voice/pack.ts';
+
+let voices: ReturnType<typeof packVoices> | null = null;
+const packs = () => (voices ??= packVoices('voice'));
 
 // base を相対パスにして GitHub Pages のサブディレクトリでも動くようにする
 export default defineConfig({
   base: './',
   assetsInclude: ['**/*.bin'],
   build: { target: 'es2021', chunkSizeWarningLimit: 9000 },
-  // 置いてある声の一覧。public/voice に音源を足したら、ビルドし直すだけで鳴る
+  // 声の束と、その一覧。voice に音源を足したら、ビルドし直すだけで鳴る
   plugins: [
     {
       name: 'voices',
       resolveId: (id) => (id === 'virtual:voices' ? '\0voices' : undefined),
-      load: (id) => (id === '\0voices' ? `export default ${JSON.stringify(listVoices('public/voice'))}` : undefined),
+      load: (id) => (id === '\0voices' ? `export default ${JSON.stringify(packs().index)}` : undefined),
+      generateBundle() {
+        for (const [name, source] of packs().files) this.emitFile({ type: 'asset', fileName: `voice/${name}`, source });
+      },
+      configureServer(server) {
+        server.middlewares.use((q, r, next) => {
+          const b = packs().files.get(/\/voice\/([^/?]+)/.exec(q.url ?? '')?.[1] ?? '');
+          if (b) r.end(b);
+          else next();
+        });
+      },
     },
   ],
   test: { css: true, include: ['tests/unit/**/*.test.ts'] },

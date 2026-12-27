@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { KINDS, RANK_MAX } from '../../src/config/arms';
-import { HEROES, HERO_IDS } from '../../src/config/heroes';
 import { moveList, STYLES, techsOf, TIERS, type MoveDef, type StyleId } from '../../src/config/moves';
 import { bladeOf, SWINGS, timeOf } from '../../src/config/swings';
 import { GAP } from '../../src/config/turns';
-import { WEAPONS } from '../../src/config/weapons';
 import { CLIP_INFO } from '../../src/render/motion';
 
 const all = Object.entries(STYLES) as [StyleId, (typeof STYLES)[StyleId]][],
@@ -87,12 +85,5 @@ describe('武器ごとの技', () => {
   it('間合いと種類が全ての武器にある', () => {
     expect(Object.keys(GAP).sort()).toEqual(Object.keys(STYLES).sort());
     expect(Object.keys(KINDS).length).toBeGreaterThanOrEqual(all.length);
-  });
-});
-describe('主人公', () => {
-  it('全員が違う武器を持ち、遠隔が2人以上いる', () => {
-    const w = HERO_IDS.map((h) => HEROES[h].weapon);
-    expect(new Set(w).size).toBe(HERO_IDS.length);
-    expect(w.filter((g) => STYLES[WEAPONS[g].style].far).length).toBeGreaterThanOrEqual(2);
   });
 });

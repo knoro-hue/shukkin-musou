@@ -3,8 +3,8 @@ import type { StyleId } from './moves';
 /** ターン制の戦いの数値。時間は全て秒 */
 /** 主人公の1撃：威力と体勢を崩す力の倍率 */
 export const POWER = { dmg: 1.8, crush: 1.6 };
-/** 攻撃、魔法、守りの成功ごとなどにたまる、やる気。技は使うだけでたまらない */
-export const ZEAL = { attack: 18, magic: 5, dodge: 7, parry: 11, turn: 5, guard: 16, start: 25 };
+/** 攻撃、守りの成功ごとなどにたまる、やる気。技は使うだけでたまらない */
+export const ZEAL = { attack: 18, dodge: 7, parry: 11, turn: 5, guard: 16, start: 25 };
 /** 能力解放によるやる気の後押し：始めの値と上限に足す量、たまる量と消費の倍率、技で倒したときに戻る割合 */
 export const BOOST = { start: 25, cap: 50, gain: 1.35, thrift: 0.82, refund: 0.5 };
 /** 必殺技・奥義の威力の倍率 */
@@ -14,10 +14,10 @@ export const GUARD = {
   /** 回復する割合 */ heal: 0.06,
   /** 敵の威力の倍率 */ might: 1.2,
 };
-/** 自動でかわす・受け流す確率。base はふだん、guard は防御を選んでいる間に足す分、ward は竜鱗の構えで足す分 */
+/** 自動でかわす・受け流す確率。base はふだん、guard は防御を選んでいる間に足す分 */
 export const REACT = {
-  dodge: { base: 0.2, guard: 0.2, ward: 0 },
-  parry: { base: 0.12, guard: 0.38, ward: 0.3 },
+  dodge: { base: 0.2, guard: 0.2 },
+  parry: { base: 0.12, guard: 0.38 },
   /** 攻撃が当たる何秒前に動き出すか */ lead: 0.14,
 };
 /** 体勢：満ちると1手番休み、その間のダメージが増える */
@@ -27,27 +27,27 @@ export const AILMENT = { burn: 2, chill: 2, slow: 1.45, root: 0.45 };
 /** 相手が多いほど、1人あたりの番は減る */
 export const CROWD = [1, 0.78, 0.66, 0.58, 0.52];
 /** 次の番までの待ち。攻撃を1とする */
-export const WEIGHT = { attack: 1, tech: 1.1, magic: 0.95, special: 1.25, guard: 0.7 };
+export const WEIGHT = { attack: 1, tech: 1.1, item: 0.8, special: 1.25, guard: 0.7 };
 /** 切り返しの威力 */
 export const COUNTER = { dmg: 26, crush: 3 };
 /** 武器ごとの、相手との間合い */
 export const GAP: Record<StyleId, number> = {
   fists: 0.72,
-  legs: 0.92,
-  umbrella: 1.5,
   rulers: 1,
   harisen: 1.3,
-  hammer: 1.2,
   stapler: 5.2,
-  cards: 5,
   psy: 5.2,
-  bow: 5.6,
 };
 /** 素手と蹴りの間合い（m）。skin＝拳や足首から相手の体の中心まで、body＝人の体の半径、min＝近づく限度 */
 export const BARE = { skin: 0.2, body: 0.45, min: 0.5 };
 /** 走り込み、元の位置へ戻る時間 */
 export const STEP = { dash: { base: 0.24, perM: 0.08, max: 0.85 }, back: 0.5, foe: 0.32, think: 0.28 };
 /** 主人公の立ち位置 */
+/**
+ * 宙にいる間、腰を中心に体ごと相手へ傾ける。from〜full の高さ(m)で効き始め、max(rad)まで。
+ * 突き・蹴り・構えた武器が、そのまま斜め下の相手へ向く
+ */
+export const DIVE = { from: 0.25, full: 0.9, max: 1.05, rate: 20, turn: 16 };
 export const HOME = { x: 0, z: 3.4 };
 
 /** 締めの1撃で飛ばす勢い（m/秒）。fling は後ろへ大きく、launch は蹴り上げ・斬り上げで真上へ。宙では勢いが落ちにくく、床で1度弾む */
@@ -63,7 +63,7 @@ export const FLING = {
 
 /** 大技の見せ方。溜めて止まり、一気に振り抜き、決めの形で残る */
 export const GRAND = {
-  /** 技の名乗り（秒） */ pose: 0.46,
+  /** 技の前に、構えて詠唱を言う間（秒） */ pose: 1.25,
   /** 振りかぶって止まる長さ。技の締め、攻撃、離れて撃つ技 */ hold: { tech: 0.34, attack: 0.24, far: 0.24 },
   /** 跳び上がる高さ。重い技ほど高い */ jump: { base: 0.7, perCrush: 0.1, max: 1.5 },
   /** 突きの前に身を引く距離 */ recoil: 0.7,

@@ -120,12 +120,12 @@ describe('構えと技の段階', () => {
   it('武器の構えは、素手の構えを流用しない', () => {
     for (const [id, s] of Object.entries(STANCES)) {
       expect(MOVES, id).toContain(s.idle);
-      if (id !== 'fists' && id !== 'legs') expect(s.idle, id).not.toBe('idle');
-      expect(!!s.gripOffset, id).toBe(!['fists', 'legs'].includes(id));
+      if (id !== 'fists') expect(s.idle, id).not.toBe('idle');
+      expect(!!s.gripOffset, id).toBe(!['fists'].includes(id));
     }
   });
   it('刃物の技は、続けて同じ向きに斬らない', () => {
-    for (const id of ['rulers', 'harisen', 'hammer'] as const)
+    for (const id of ['rulers', 'harisen'] as const)
       for (const m of STYLES[id].techs) {
         const cuts = m.hits.map((h) => bladeOf(h)).map((b) => (b.flip ? -b.s.tilt : b.s.tilt));
         for (let i = 1; i < cuts.length; i++)
@@ -179,7 +179,7 @@ describe('握り', () => {
   });
   it('指と親指が通る範囲に、鍔・柄頭・飾りの輪が入らない', () => {
     // 武器の側の、握りの芯からの半径。どの種類・ランクでも確かめる
-    const holds = { rulers: [0], harisen: [0, -w * GRIP.pair], umbrella: [0], hammer: [0] } as const;
+    const holds = { rulers: [0], harisen: [0, -w * GRIP.pair] } as const;
     for (const [id, at] of Object.entries(holds))
       for (let kind = 0; kind < 4; kind++)
         for (let tier = 0; tier < 6; tier++) {

@@ -1,17 +1,15 @@
 import * as THREE from 'three';
+import { CELFX, onTwos } from '../config/celfx';
 import { SPARE, SPARE_GLSL } from './glare';
 
 const KEEP = 9,
   SUB = 4,
   ROWS = (KEEP - 1) * SUB + 1,
   a = new THREE.Vector3(),
-  b = new THREE.Vector3(),
-  c = new THREE.Color();
+  b = new THREE.Vector3();
 /** 帯が残る秒数 */
 const LIFE = 0.15,
-  GHOSTS = 3,
-  /** 刃先側の明るさ */ EDGE = 1.15,
-  /** 残光の明るさ。人物の姿が透けて見える濃さにする */ GLOW = 0.38;
+  GHOSTS = 3;
 interface Cut {
   base: THREE.Vector3;
   tip: THREE.Vector3;
@@ -23,6 +21,7 @@ export class Trail {
   /** 場面に置く入れ物 */ readonly group = new THREE.Group();
   private mesh: THREE.Mesh;
   /** 当たった瞬間の帯を写し取り、その場で広がって消える残光 */ private ghosts: Ghost[] = [];
+  private tint = { value: new THREE.Color() };
   private cuts: Cut[] = [];
   private pos: THREE.BufferAttribute;
   private col: THREE.BufferAttribute;
@@ -38,27 +37,28 @@ export class Trail {
     g.setIndex(idx);
     g.setAttribute('position', this.pos);
     g.setAttribute('color', this.col);
+    // color.r＝その場所の新しさ（1→0）、g＝刃の根元(0)から先(1)、b＝残光が欠けた割合
     this.mesh = new THREE.Mesh(
       g,
-      new THREE.MeshBasicMaterial({
-        vertexColors: true,
+      new THREE.ShaderMaterial({
         transparent: true,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor,
+        uniforms: { ...SPARE, uTint: this.tint },
+        vertexShader:
+          'attribute vec3 color; varying vec3 k, w; void main(){ k = color; w = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+        fragmentShader: `${SPARE_GLSL}varying vec3 k, w; uniform vec3 uTint; float h(vec3 p){ return fract(sin(dot(floor(p), vec3(41.3, 289.1, 97.7))) * 43758.5453); }
+        float ed(float e, float x){ float q = fwidth(x) * .75 + 1e-4; return smoothstep(e - q, e + q, x); }
+        void main(){ float a = ed(mix(.96, .12, k.r), k.g) * step(k.b, h(w * vec3(9., 26., 9.)) + .001) * step(.02, k.r); if (a < .01) discard;
+        vec3 c = uTint / max(.001, max(uTint.r, max(uTint.g, uTint.b))); c = mix(c * ${CELFX.tone.shade}, c * ${CELFX.tone.main}, ed(mix(1., .42, k.r), k.g)); c = mix(c, mix(c, vec3(1.), .7) * ${CELFX.tone.core}, ed(mix(1.01, .84, k.r), k.g));
+        gl_FragColor = vec4(c * a, a) * (${CELFX.alpha.trail} - k.b * ${(CELFX.alpha.trail - CELFX.alpha.ghost).toFixed(3)} ) * spareAt(gl_FragCoord.xy / uFrame);
+        #include <colorspace_fragment>
+        }`,
       }),
     );
-    // 握っている手の周りでは、軌跡も弱める
-    const m = this.mesh.material as THREE.MeshBasicMaterial;
-    m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, SPARE);
-      s.fragmentShader =
-        SPARE_GLSL +
-        s.fragmentShader.replace(
-          '#include <opaque_fragment>',
-          '#include <opaque_fragment>\ngl_FragColor.rgb *= spareAt(gl_FragCoord.xy / uFrame);',
-        );
-    };
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     this.group.add(this.mesh);
@@ -87,7 +87,7 @@ export class Trail {
     const n = this.cuts.length;
     this.mesh.visible = n > 1;
     if (n < 2) return;
-    c.set(color);
+    this.tint.value.set(color);
     for (let r = 0; r < ROWS; r++) {
       const f = Math.min(n - 1.0001, r / SUB),
         i = Math.floor(f),
@@ -114,8 +114,8 @@ export class Trail {
       this.pos.setXYZ(r * 2, a.x, a.y, a.z);
       this.pos.setXYZ(r * 2 + 1, b.x, b.y, b.z);
       const v = Math.max(0, 1 - (at(i).age * (1 - k) + at(i + 1).age * k) / LIFE);
-      this.col.setXYZ(r * 2, c.r * v * 0.15, c.g * v * 0.15, c.b * v * 0.15);
-      this.col.setXYZ(r * 2 + 1, c.r * v * EDGE, c.g * v * EDGE, c.b * v * EDGE);
+      this.col.setXYZ(r * 2, v, 0, 0);
+      this.col.setXYZ(r * 2 + 1, v, 1, 0);
     }
     this.pos.needsUpdate = this.col.needsUpdate = true;
   }
@@ -168,14 +168,14 @@ class Ghost {
       inner = 0.62 + k * 0.36,
       P = this.pos.array as Float32Array,
       C = this.col.array as Float32Array;
+    C.set(this.tint);
+    for (let i = 2; i < C.length; i += 3) C[i] = onTwos(k, 12);
     for (let r = 0; r < ROWS; r++)
       for (let j = 0; j < 3; j++) {
         const a = this.from[r * 6 + j],
           d = this.from[r * 6 + 3 + j] - a;
         P[r * 6 + j] = a + d * inner * out;
         P[r * 6 + 3 + j] = a + d * out;
-        C[r * 6 + j] = this.tint[r * 6 + j] * (1 - k) * GLOW;
-        C[r * 6 + 3 + j] = this.tint[r * 6 + 3 + j] * (1 - k) ** 1.4 * GLOW;
       }
     this.pos.needsUpdate = this.col.needsUpdate = true;
   }

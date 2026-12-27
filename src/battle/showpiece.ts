@@ -11,8 +11,7 @@ import type { Foe } from './foe';
 export const showTime = (m: MoveDef) =>
   !m.fx ? 0 : m.fx === 'storm' ? 0.55 : ['pillar', 'bloom', 'end', 'quake', 'wave'].includes(m.fx) ? 0.25 : 0.45;
 /** 締めの光が相手に届くまで */
-export const showLag = (m: MoveDef) =>
-  (m.way === 'stay' ? GRAND.fly : 0) + (m.fx === 'meteor' ? 0.26 : m.fx === 'spear' ? 0.12 : 0);
+export const showLag = (m: MoveDef) => (m.way === 'stay' ? GRAND.fly : 0);
 
 /** 技の締めの光。技ごとに形を変え、同じ見た目を続けない */
 export function showpiece(F: Fight, m: MoveDef, f: Foe) {
@@ -41,40 +40,18 @@ export function showpiece(F: Fight, m: MoveDef, f: Foe) {
         });
       F.later(sec, () => B.dome(f.x, y, f.z, 2.6, el, 0.4));
       break;
-    case 'spear':
     case 'needle':
-    case 'card':
-    case 'arrow':
-    case 'meteor': {
-      const big = m.fx === 'meteor',
-        n = big ? 1 : 10,
-        shape = m.fx;
-      for (let i = 0; i < n; i++)
-        F.later(big ? 0 : (i / n) * sec, () => {
+      for (let i = 0; i < 10; i++)
+        F.later((i / 10) * sec, () => {
           const o = foes[i % foes.length],
-            x = o.x + (big ? 0 : rand(-0.9, 0.9)),
-            z = o.z + (big ? 0 : rand(-0.9, 0.9)),
-            size = big ? 2.4 : shape === 'spear' ? 1.2 : 0.8;
-          B.drop(
-            shape,
-            [x + rand(-2, 2), big ? 9 : 6.5, z + rand(-2, 1)],
-            [x, 0.2, z],
-            big ? 0.26 : 0.14,
-            size,
-            el,
-            () => {
-              B.flare(x, 0.5, z, size, el, 0.18);
-              B.sparks(x, 0.3, z, big ? 24 : 6, el, big ? 14 : 8, 1.3);
-              if (big) {
-                B.slam(x, z, 2.2, el);
-                w.fx.addShake(0.5);
-                audio.sfx('heavy');
-              }
-            },
-          );
+            x = o.x + rand(-0.9, 0.9),
+            z = o.z + rand(-0.9, 0.9);
+          B.drop('needle', [x + rand(-2, 2), 6.5, z + rand(-2, 1)], [x, 0.2, z], 0.14, 0.8, el, () => {
+            B.flare(x, 0.5, z, 0.8, el, 0.18);
+            B.sparks(x, 0.3, z, 6, el, 8, 1.3);
+          });
         });
       break;
-    }
     case 'bolt':
       for (let i = 0; i < 6; i++)
         F.later((i / 6) * sec, () => {

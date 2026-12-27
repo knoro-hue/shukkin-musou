@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CELFX } from '../config/celfx';
 import { elementOf } from '../config/elements';
 import { draw } from '../life/gacha';
 import { furnish } from '../life/room';
@@ -6,6 +7,8 @@ import { CAT_IDS, CATS, PAWS } from '../config/cats';
 import { feed, hasPerk, myCat, pat, pickCat, pickPaw } from '../life/cats';
 import { perfect } from '../life/plus';
 import { rankUp, unlock, useKind } from '../life/arms';
+import { ITEMS } from '../config/items';
+import { held, itemNote } from '../life/items';
 import { buyOrb, setOrb } from '../life/orbs';
 import { audio, setVibrate, vibrate } from '../audio/audio';
 import type { BossId } from '../config/bosses';
@@ -32,11 +35,9 @@ import { TIER } from '../render/tier';
 import { store } from '../save/save';
 import { jokerOut } from '../story/script';
 import { Story, type Actor } from '../story/story';
-import { ARENAS } from '../config/arenas';
 import { CHECK, CHECKS, type Check } from '../config/check';
 import { CATEGORY } from '../config/posture';
 import { clipName } from '../render/motion';
-import { Stage } from '../stage/stage';
 import { Tutorial } from '../tutorial';
 import { Screen } from '../ui/screen';
 import { Ui, type MenuActions } from '../ui/ui';
@@ -236,6 +237,7 @@ export class Game extends MenuFlow {
         buyOrb: (id) => this.forged(() => buyOrb(this.life, id)),
         perfect: (g) => this.forged(() => perfect(this.life, g)),
       },
+      bag: (back) => this.openBag(back),
       continueRun: () => this.load(),
       other: () => {
         store.swap();
@@ -308,7 +310,10 @@ export class Game extends MenuFlow {
     this.world.events = {
       popup: (t, x, y, z, c) => this.ui.popup(t, x, y, z, c),
       toast: (t, s) => this.ui.toast(t, s),
-      cutin: (a, b) => this.ui.cutin(a, b, this.face()),
+      cutin: (a, b, _, sec) => {
+        audio.cutin();
+        this.ui.cutin(a, b, this.face(), sec && sec * 1000);
+      },
       verse: (t, hit) => this.ui.verse(t, hit),
       arte: (a, b, el) => {
         this.cinema.play(
@@ -319,6 +324,7 @@ export class Game extends MenuFlow {
           this.player.arm,
           this.player.special?.d.cat ? this.world.cat.model : null,
         );
+        audio.cutin();
         this.ui.cutin(a, b, null);
       },
       combo: (n) => this.ui.combo(n),
@@ -415,18 +421,6 @@ export class Game extends MenuFlow {
     return group;
   }
 
-  /** 戦いの場と映り込みの塗りを、先に組み立てておく */
-  private async rehearse() {
-    const { world: w, display } = this,
-      s = new Stage(ARENAS.street.stage);
-    this.player.model.mirror(true);
-    w.scene.add(s.group);
-    await display.prepare(w.scene, w.cam.cam);
-    display.upload(w.scene, w.cam.cam);
-    this.player.model.mirror(false);
-    s.dispose();
-  }
-
   /** 起動時の先行読み込み。全部の場所と必殺の映像を一度組み立てる */
   async start(progress: (k: number, what: string) => void) {
     const { world, cinema, display } = this;
@@ -451,7 +445,6 @@ export class Game extends MenuFlow {
       ['18階', place('office')],
       ['最上階', place('top')],
       ['自宅', place('home')],
-      ['戦いの場', () => this.rehearse()],
       ['秋葉原', place('akiba')],
       [
         '必殺技',
@@ -492,7 +485,7 @@ export class Game extends MenuFlow {
     if (!this.display.probing) this.draw();
   };
 
-  private draw() {
+  protected draw() {
     const w = this.world,
       P = this.post,
       f = w.fx,
@@ -503,6 +496,7 @@ export class Game extends MenuFlow {
       P.grade = CINEMA_GRADE;
       P.blur = C.flash * 0.6;
       P.split = 0.12 + C.flash * 0.6;
+      P.drama = P.negative = P.lines = 0;
       P.flash = C.flash * (store.data.settings.shake ? 0.8 : 0.3);
       P.center.set(0.5, 0.5);
       P.dof = 1;
@@ -519,10 +513,16 @@ export class Game extends MenuFlow {
     P.near = near ? q.dist + 0.9 : this.fighting ? 11 : 26;
     P.far = near ? q.dist + 9 : this.fighting ? 30 : 130;
     P.hands = (this.fighting && this.player.weapon?.held.hands) || [];
-    P.blur = Math.min(1, f.kick * 0.9 + this.player.rush * 0.16);
+    P.blur = Math.min(1, f.kick * 0.9 + f.out * 0.8 + this.player.rush * 0.16);
     P.split = Math.min(1, f.kick * 0.45 + (f.slowing ? 0.2 : 0));
-    P.flash = store.data.settings.shake ? f.flash : f.flash * 0.35;
-    const c = s ? w.cam.project(this.player.x, 1.2 + s.y, this.player.z) : null;
+    P.flash = Math.min(f.white ? 1 : CELFX.white, store.data.settings.shake ? f.flash : f.flash * 0.35);
+    P.drama = f.drama;
+    // 画面の揺れを切っているときは、明暗の反転も出さない
+    P.negative = f.peak > CELFX.peak.lines && store.data.settings.shake ? 1 : 0;
+    P.lines = Math.min(1, f.peak / CELFX.peak.lines);
+    // 放った瞬間は、術の出どころから光が差す
+    const g = f.drama > 0.01 ? f.source : null,
+      c = g ? w.cam.project(g.x, g.y, g.z) : s ? w.cam.project(this.player.x, 1.2 + s.y, this.player.z) : null;
     P.center.set(c && !c.behind ? clamp(c.x, 0.2, 0.8) : 0.5, c && !c.behind ? clamp(1 - c.y, 0.2, 0.8) : 0.5);
     const v = f.wave,
       o = v.t < 1 ? w.cam.project(v.x, v.y, v.z) : null;
@@ -567,7 +567,7 @@ export class Game extends MenuFlow {
     if (w.fight && !p.special)
       w.cam.shot = this.mode === 'play' || this.mode === 'dead' ? w.fight.director.update(real) : null;
     w.cam.rush = p.rush;
-    w.cam.update(real, p, w.living, w.fx.shake, turn, w.fx.kick);
+    w.cam.update(real, p, w.living, w.fx.shake, turn, w.fx.kick - w.fx.out * 1.7);
     w.fight?.clearView(w.cam.cam.position.x, w.cam.cam.position.z);
     w.mood(real);
     this.menace();
@@ -583,6 +583,7 @@ export class Game extends MenuFlow {
     this.ui.cinema(true);
     if (!this.cinema.update(real, this.world.cam.cam.aspect)) return;
     this.world.fx.flash = 0.9;
+    this.world.fx.white = true;
     this.world.fx.slow(0.4, 0.3);
   }
 
@@ -763,14 +764,7 @@ export class Game extends MenuFlow {
         cost: F.cost(m),
         ok: !F.blocked({ kind: 'tech', m }),
       })),
-      spells: p.magic.spells.map((s) => ({
-        s,
-        note:
-          s.id === 'cure'
-            ? `体力を${s.value}回復`
-            : `威力${s.value}${s.hits > 1 ? `×${s.hits}` : ''}${s.all ? '　全員' : ''}`,
-        left: F.cools.get(s.uid) ?? 0,
-      })),
+      items: held(this.life).map(({ id, n }) => ({ id, n, name: ITEMS[id].name, note: itemNote(id) })),
       special: F.blocked({ kind: 'special' }) ? 0 : p.arteReady ? 2 : 1,
       flee: F.canFlee,
       order: F.order(6).map((f) => ({ name: f ? f.name : '自分', me: !f })),

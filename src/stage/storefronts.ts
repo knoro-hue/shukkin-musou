@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { STORES, type StoreId } from '../config/items';
 import type { GeoBag } from '../render/geo';
 import { overlay } from '../render/paint';
-import { Atlas, fitText, verticalText } from '../render/textures';
+import { Atlas, fitText, verticalText, type UV } from '../render/textures';
 import type { Front } from './city';
 import type { Box } from './collision';
 import { billboard, seeded, vsign } from './facade';
@@ -392,6 +393,44 @@ function pawn(k: number) {
 export function storefronts(bag: GeoBag, boxes: Box[]) {
   const at = new Atlas(2048, 2048),
     pn = new Panels();
+  // 1つの枠に、入口の奥の絵と、屋台の看板4枚を縦に並べる
+  const CELL = 464,
+    STAND = [
+      ['drug', '薬', '#2c8a5a'],
+      ['burger', '食', '#c83a2c'],
+      ['cafe', '茶', '#5a3c2c'],
+      ['dark', '闇', '#2a1e40'],
+    ] as const;
+  let cell: UV | null = null;
+  const part = (y: number, h: number): UV => {
+    cell ??= at.add(620, CELL, (g, w) => {
+      const q = g.createLinearGradient(0, 0, 0, 120);
+      q.addColorStop(0, '#20282c');
+      q.addColorStop(1, '#4a5658');
+      g.fillStyle = q;
+      g.fillRect(0, 0, w, 120);
+      for (let x = 0; x < w; x += 62) {
+        g.fillStyle = '#11161a';
+        g.fillRect(x, 0, 5, 120);
+        g.fillStyle = 'rgba(255,236,190,.4)';
+        g.fillRect(x + 20, 10, 24, 5);
+      }
+      STAND.forEach(([id, mark, c], i) => {
+        const y = 124 + i * 85;
+        g.fillStyle = c;
+        g.fillRect(0, y, w, 81);
+        g.fillStyle = '#fff';
+        g.beginPath();
+        g.ellipse(110, y + 40, 44, 33, 0, 0, 7);
+        g.fill();
+        text(g, mark, 110, y + 43, 74, 50, c);
+        text(g, STORES[id].name, 375, y + 42, 420, 48, '#fff');
+      });
+    });
+    const [u0, v0, u1, v1] = cell,
+      v = (k: number) => v1 - ((v1 - v0) * k) / CELL;
+    return [u0, v(y + h), u1, v(y)];
+  };
   const U = {
     station: at.add(1000, 1090, station),
     denki: at.add(600, 1040, denki),
@@ -429,19 +468,12 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
         g.fillRect(0, h * y, w, 4);
       }
     }),
-    lobby: at.add(620, 120, (g, w, h) => {
-      const q = g.createLinearGradient(0, 0, 0, h);
-      q.addColorStop(0, '#20282c');
-      q.addColorStop(1, '#4a5658');
-      g.fillStyle = q;
-      g.fillRect(0, 0, w, h);
-      for (let x = 0; x < w; x += 62) {
-        g.fillStyle = '#11161a';
-        g.fillRect(x, 0, 5, h);
-        g.fillStyle = 'rgba(255,236,190,.4)';
-        g.fillRect(x + 20, 10, 24, 5);
-      }
-    }),
+    lobby: part(0, 120),
+    // 屋台の看板
+    drug: part(124, 81),
+    stand: part(209, 81),
+    cafe: part(294, 81),
+    dark: part(379, 81),
     stone: at.add(150, 420, (g, w, h) => {
       g.fillStyle = '#c2bfb8';
       g.fillRect(0, 0, w, h);
@@ -483,6 +515,54 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
     bag.box(1.7, 13.6, 3, 0xb4b0a8, { p: [X + 0.1, 6.8, z] });
     pn.add(X + 0.97, 6.8, z, 3, 13.6, U.stone, Math.PI / 2);
     boxes.push({ minX: X - 1, maxX: X + 0.98, minZ: z - 1.5, maxZ: z + 1.5 });
+  }
+
+  // --- 薬局・バーガー・喫茶の売り場：日よけの付いた屋台。看板は遠くからも読める大きさにする ---
+  for (const id of Object.keys(STORES) as StoreId[]) {
+    const [x, z, ry] = STORES[id].at,
+      c = Math.cos(ry),
+      s = Math.sin(ry),
+      [main, pale] = {
+        drug: [0x2c8a5a, 0xf0f8f2],
+        burger: [0xc83a2c, 0xfbe8c0],
+        cafe: [0x5a3c2c, 0xf0e2cc],
+        dark: [0x2a1e40, 0x5c4a78],
+      }[id],
+      p = (u: number, y: number, o: number): [number, number, number] => [x + c * u + s * o, y, z - s * u + c * o],
+      b = (u: number, y: number, o: number, w: number, h: number, d: number, col: number, tilt = 0) =>
+        bag.box(w, h, d, col, { p: p(u, y, o), r: [tilt, ry, 0] });
+    b(0, 0.5, 0.1, 3, 1, 0.8, pale);
+    b(0, 0.28, 0.52, 3.04, 0.56, 0.06, main);
+    b(0, 1.04, 0.1, 3.2, 0.09, 1, 0x4a3a32);
+    b(0, 1.3, -1, 3.2, 2.6, 0.12, pale);
+    for (const u of [-1.55, 1.55]) for (const o of [-0.95, 0.75]) b(u, 1.35, o, 0.1, 2.7, 0.1, 0x3a4048);
+    for (let i = 0; i < 9; i++) b((i - 4) * 0.38, 2.62, 0.15, 0.38, 0.06, 2, i % 2 ? pale : main, 0.16);
+    b(0, 3.25, 0.35, 3.3, 1.1, 0.18, main);
+    for (const q of [0, Math.PI]) {
+      const [a, , d] = p(0, 0, 0.35 + (q ? -0.11 : 0.11));
+      pn.add(a, 3.25, d, 3.14, 0.96, U[id === 'burger' ? 'stand' : id], ry + q);
+    }
+    // 棚と、台に並べた品物
+    for (let r = 0; r < 3; r++) {
+      b(0, 1.45 + r * 0.42, -0.82, 2.9, 0.04, 0.26, 0x6a5a4c);
+      for (let i = 0; i < 12; i++)
+        b(
+          (i - 5.5) * 0.23,
+          1.57 + r * 0.42,
+          -0.82,
+          0.14,
+          0.2,
+          0.14,
+          (id === 'dark' ? [0x7ad0ff, 0xff6a7a, 0xb07aff, 0x6affb0] : [0xffffff, main, 0xe8b84a, 0x7ab0d0])[
+            (i * 5 + r) % 4
+          ],
+        );
+    }
+    for (let i = 0; i < 5; i++) b((i - 2) * 0.5, 1.16, 0.25, 0.24, 0.16, 0.24, [main, 0xe8b84a, 0xffffff][i % 3]);
+    const hw = 1.65 * Math.abs(c) + 1.05 * Math.abs(s),
+      hd = 1.65 * Math.abs(s) + 1.05 * Math.abs(c),
+      [mx, , mz] = p(0, 0, -0.3);
+    boxes.push({ minX: mx - hw, maxX: mx + hw, minZ: mz - hd, maxZ: mz + hd });
   }
 
   const put = (f: Front) => {

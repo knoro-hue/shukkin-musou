@@ -3,13 +3,12 @@ import { audio } from '../audio/audio';
 import { GIFT } from '../config/arms';
 import { FINALES } from '../config/finales';
 import { STYLES, type MoveDef } from '../config/moves';
-import { CASTING } from '../config/orbs';
-import { CASTS, VERSES, type CastCue, type CastLine } from '../config/esper';
+import { CASTS, PUNCH, type CastCue, type CastLine } from '../config/esper';
+import { VERSES } from '../config/verses';
 import { CHANT, WORDS } from '../config/rites';
 import { bladeOf, phaseOf, timeOf, type Blade, type SwingRef } from '../config/swings';
 import { FLING, GAP, GRAND, HOME, POWER, STEP, ZEAL } from '../config/turns';
 import { dirTo, lerp } from '../core/math';
-import type { Spell } from '../life/orbs';
 import { SHOTS } from '../render/director';
 import { finale } from '../render/finale';
 import { stride } from '../render/motion';
@@ -35,6 +34,21 @@ interface Beat {
 const ease = (k: number) => k * k * (3 - 2 * k),
   /** 上へ打ち上げる振り */ RISING = /^(flip|upper|rise)/;
 
+/** 詠唱を1つ選んで、声と字幕に出す。続けて同じものは選ばない */
+export function recite(F: Fight) {
+  const { p, w } = F,
+    L = VERSES[p.styleId];
+  F.verse = (F.verse + 1 + Math.floor(Math.random() * (L.length - 1))) % L.length;
+  audio.say(p.hero, `chant-${p.styleId}-${F.verse + 1}`);
+  w.events.verse(L[F.verse].chant[0], false);
+  return L[F.verse];
+}
+/** 詠唱と対になる決め台詞。最初の一言が、放つ瞬間に重なる */
+function decree(F: Fight) {
+  const { p, w } = F;
+  audio.say(p.hero, `release-${p.styleId}-${F.verse + 1}`);
+  w.events.verse(VERSES[p.styleId][F.verse].release, true);
+}
 const dashTime = (m: number) => (m < 0.5 ? 0 : Math.min(STEP.dash.max, STEP.dash.base + m * STEP.dash.perM));
 /** 走り込む。相手の手前 gap で止まる */
 function* dashTo(F: Fight, f: Foe, gap: number): Script {
@@ -151,24 +165,24 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
   w.events.move(m.name, true);
   const esper = p.styleId === 'psy' && !m.grand;
   if (tech && m.grand) yield* chant(F, m.name, f);
-  else if (tech && !esper) {
-    audio.say(p.hero, m.name);
-    yield* declare(F, m.hits[0], f);
-  }
+  else if (tech && !esper) yield* declare(F, m.hits[0], f);
   const side = Math.random() < 0.5 ? 1 : -1;
   if (esper) {
     // 術は、時間割どおりに1回だけ放つ
     lay();
+    const fist = tech ? PUNCH.tech : PUNCH.attack;
     yield* esperCast(F, m.name, f, tech ? CASTS.tech : CASTS.attack, {
       aim: () => m.float && f.juggle(true),
       release: () => {
         if (m.float) f.juggle(false);
         blow(F, beats[0], 0, f, tech);
-        // 左手を見せてから、着弾を見せる
-        F.later(0.3, () => F.director.play(all ? SHOTS.wide : m.fx === 'storm' ? SHOTS.top : SHOTS.last, p, f, -side));
+        // 放った手元から弾を追い、届く直前に着弾の側へ切り替える
+        F.later(fist.fly - 0.05, () =>
+          F.director.play(all ? SHOTS.wide : m.fx === 'storm' ? SHOTS.top : SHOTS.last, p, f, -side),
+        );
       },
     });
-    yield* F.wait(tech ? GRAND.keep.tech + showTime(m) + showLag(m) : GRAND.keep.attack, () =>
+    yield* F.wait(fist.fly + (tech ? GRAND.keep.tech + showTime(m) : GRAND.keep.attack), () =>
       p.model.pose('release', w.time, 14),
     );
     beats.length = 0;
@@ -254,7 +268,8 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
       // 風切りのいちばん強い所が、当たる直前に来る
       if (!swung && rem < 0.145) {
         swung = true;
-        if (q.close) audio.say(p.hero, tech ? 'end' : 'atk');
+        if (q.close && tech) decree(F);
+        else if (q.close) audio.say(p.hero, 'atk');
         if (!s.shot) audio.sfx(q.hold || q.m.crush >= 3 ? 'swingHeavy' : 'swing');
       }
       yield;
@@ -273,6 +288,7 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
     if (final && !all && m.way !== 'cross')
       F.director.play(m.fx === 'storm' ? SHOTS.top : stay ? SHOTS.last : SHOTS.impact, p, f, -side);
     F.lurking = false;
+    if (final && tech) w.fx.release(...front(F), 0.6, 0.6);
     blow(F, q, i, f, tech);
     const end =
         q.at +
@@ -327,44 +343,64 @@ function* esperCast(
 ): Script {
   const { p, w } = F,
     B = w.fx.blaze,
-    pick = Math.floor(Math.random() * VERSES.length),
-    { chant, release } = VERSES[pick],
     full = line === CASTS.tech,
-    at = (cue: CastCue) => line.keys.find((q) => q.cue === cue)!.at * line.sec,
+    fist = full ? PUNCH.tech : PUNCH.attack,
+    at = (cue: CastCue) => line.keys.find((q) => q.cue === cue)!.at,
     hit = at('ON_SPECIAL_RELEASE'),
+    still = at('HOLD'),
+    pull = at('CONVERGE'),
     go = new EsperCastController(line, (q) => {
       if (q.shot) F.director.play(SHOTS[q.shot], p, f, 1);
       if (q.cue === 'ON_CAST_START') {
         audio.sfx('charge');
         B.circle(p.x, 0, p.z, full ? 1.6 : 1.1, p.hue, hit, 2);
-      } else if (q.cue === 'CHANT_VOICE') {
-        audio.say(p.hero, `chant-${pick + 1}`);
-        w.events.verse(chant[0], false);
-      } else if (q.cue === 'CUTIN') {
-        w.events.cutin(name, chant[1], p.hue);
+      } else if (q.cue === 'CHANT_VOICE') recite(F);
+      else if (q.cue === 'CUTIN') w.events.cutin(name, VERSES.psy[F.verse].chant[1], p.hue, q.sec);
+      else if (q.cue === 'TORSO_TURN') on.aim?.();
+      else if (q.cue === 'CONVERGE') {
         audio.sfx('inhale');
-      } else if (q.cue === 'TORSO_TURN') on.aim?.();
-      else if (q.cue === 'ON_SPECIAL_RELEASE') {
-        audio.say(p.hero, full ? `release-${pick + 1}` : 'atk');
-        if (full) w.events.verse(release, true);
+        B.ring(...handOf(F, 'handL'), p.dir, full ? 0.5 : 0.34, p.hue, hit - pull, true);
+      } else if (q.cue === 'HOLD') {
+        // 音も光も一度止めて、次の一瞬を立たせる
+        if (full) audio.hush(hit - still);
+        B.flare(...handOf(F, 'handL'), full ? 0.34 : 0.2, p.hue, hit - still);
+      } else if (q.cue === 'ON_SPECIAL_RELEASE') {
+        if (full) decree(F);
+        else audio.say(p.hero, 'atk');
+        w.fx.release(...handOf(F, 'handL'), fist.kick, fist.drama);
+        w.fx.hitStop(fist.stop);
+        w.fx.addShake(fist.shake);
+        if (full) {
+          audio.cue('boom', 0.7, 1.25);
+          w.fx.shock(...handOf(F, 'handL'));
+          for (let k = 0; k < 4; k++) w.fx.dust(p.x, p.z, p.dir + k * 1.57 + 0.7);
+        }
         on.release();
       }
     });
   let spark = 0;
   yield* F.wait(line.sec, (k) => {
+    const t = k * line.sec;
     if (f.alive) p.face(dirTo(p.x, p.z, f.x, f.z), 14 * F.dt);
-    p.phase = phaseOf(k * line.sec - hit, hit - at('LEFT_HAND'), line.sec - hit);
-    go.update(k);
+    p.phase = phaseOf(t - hit, hit - still, line.sec - hit);
+    go.update(t);
     p.model.pose(go.pose, w.time, 14);
-    // 本へ、回った後は左手へ、光が集まる
-    if (go.pose !== 'release' && (spark -= F.dt) <= 0) {
-      spark = 0.09;
+    // 読む間は本へ、わずかな光が集まる。唱え終わると、遠くから左手へ一気に吸い込まれ、溜めの間は止まる
+    if (t < still && (spark -= F.dt) <= 0) {
+      const rush = t >= pull;
+      spark = rush ? 0.025 : 0.09;
       const [x, y, z] = handOf(F, go.pose === 'chant' ? 'handR' : 'handL');
-      B.converge(x, y, z, 3, 0.7, p.hue);
+      B.converge(x, y, z, rush ? (full ? 9 : 4) : 3, rush ? (full ? 2.4 : 1.2) : 0.7, p.hue);
     }
   });
-  go.update(1);
+  go.update(line.sec);
 }
+/** 胸の前。両手で放つ技の、光の出どころ */
+const front = ({ p }: Fight): [number, number, number] => [
+  p.x + Math.sin(p.dir) * 0.7,
+  1.32 + p.y,
+  p.z + Math.cos(p.dir) * 0.7,
+];
 const HAND = new Vector3();
 /** 手のひらの、世界での場所 */
 function handOf(F: Fight, hand: 'handL' | 'handR'): [number, number, number] {
@@ -389,6 +425,9 @@ function* chant(F: Fight, name: string, f: Foe): Script {
   audio.say(p.hero, `grand-${pick + 1}`);
   B.circle(p.x, 0, p.z, 2.4, p.hue, CHANT.sec + CHANT.cutin, 2);
   B.mood(true, FINALES.psy.dark);
+  // 大魔法は言葉が別。放つときの決め台詞は、ふつうの術と同じ中から選ぶ
+  F.verse = Math.floor(Math.random() * VERSES.psy.length);
+  w.events.verse(WORDS[pick], false);
   yield* F.wait(CHANT.sec, (k) => {
     hold();
     if (!stowed && k * CHANT.sec > CHANT.stow) {
@@ -403,7 +442,6 @@ function* chant(F: Fight, name: string, f: Foe): Script {
     }
   });
   w.events.cutin(name, WORDS[pick], p.hue);
-  audio.say(p.hero, name);
   audio.sfx('inhale');
   yield* F.wait(CHANT.cutin, hold);
   B.mood(false);
@@ -419,20 +457,21 @@ function sigil(F: Fight, grand: boolean) {
   w.fx.blaze.flare(X, y, Z, r * 1.2, p.hue, 0.2);
 }
 
-/** 技の名乗り。構えて、武器に光が走る */
+/** 技の前の詠唱。構えて言葉を唱えると、武器に光が走る */
 function* declare(F: Fight, ref: SwingRef, f: Foe): Script {
   const { p, w } = F,
     s = bladeOf(ref).s;
   F.director.play(SHOTS.open, p, f, 1);
+  recite(F);
   audio.cue('draw', 0.8);
   audio.sfx('charge');
   w.fx.blaze.circle(p.x, 0, p.z, 1.5, p.hue, GRAND.pose + 0.2, 2);
   let shone = false;
   yield* F.wait(GRAND.pose, (k) => {
     p.face(dirTo(p.x, p.z, f.x, f.z), 14 * F.dt);
-    p.model.brace.low = ease(Math.min(1, k * 1.8)) * 0.8;
+    p.model.brace.low = ease(Math.min(1, k * 3)) * 0.8;
     p.model.pose(`swing:${ref}`, -s.pre * (1 - 0.25 * ease(k)), 16);
-    if (!shone && k > 0.55) {
+    if (!shone && k > 0.8) {
       shone = true;
       w.fx.blaze.flare(p.x + Math.sin(p.dir) * 0.3, 1.45, p.z + Math.cos(p.dir) * 0.3, 0.4, p.hue, 0.16);
     }
@@ -469,7 +508,9 @@ function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean) {
     big = q.close && (m.crush >= 3 || !!m.ring || !!m.word),
     split = !tech && final && p.gift('split') ? 1 : 0,
     shoot = !!m.shot && (b.s.shot || STYLES[p.styleId].far),
-    fly = (shoot ? m.shot!.fly : 0) + (q.close ? showLag(m) : 0),
+    // 片手の術は、放ってから届くまでの間合いと、届いたときの止め・揺れを別に決める
+    fist = p.styleId === 'psy' && !m.grand ? (tech ? PUNCH.tech : PUNCH.attack) : null,
+    fly = fist ? fist.fly : (shoot ? m.shot!.fly : 0) + (q.close ? showLag(m) : 0),
     span = q.close ? showTime(m) : 0;
   p.arc(b, big);
   if (p.styleId === 'psy' && b.s.shot) sigil(F, !!m.grand);
@@ -485,7 +526,7 @@ function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean) {
   F.sealed.length = 0;
   if (q.hold && !b.s.shot && m.way !== 'stay') grandCut(F, q, f);
   if (shoot && !m.field) volley(F, m, f, fly);
-  if (tech && q.close && m.fx) showpiece(F, m, f);
+  if (tech && q.close && m.fx) F.later(fist ? fist.fly - 0.04 : 0, () => showpiece(F, m, f));
   const others = w.living.filter((o) => o !== f),
     near = [...others].sort((x, y) => Math.hypot(x.x - f.x, x.z - f.z) - Math.hypot(y.x - f.x, y.z - f.z))[0],
     targets: [Foe, number][] = [[f, 1]];
@@ -512,24 +553,32 @@ function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean) {
         knock: way ? way.knock : big ? 5.5 : 3.2,
         lift: way?.lift,
         crush: m.crush * m.hits.length * POWER.crush * k,
-        heavy: big,
+        // 離れて撃つ通常攻撃は毎回見るので、着弾の光を抑える
+        heavy: big && (tech || !fist),
         down: final,
         close: true,
         word: o === f ? m.word : undefined,
         sure: m.way === 'behind' || (F.opened && p.gift('opener')),
       });
     }
+    if (fist) {
+      w.fx.hitStop(fist.hit);
+      w.fx.addShake(fist.quake);
+      w.fx.punch(fist.kick);
+      if (tech) {
+        audio.cue('boom', 0.9);
+        w.fx.shock(f.x, y, f.z);
+        w.fx.debris(f.x, f.z, 0.4, 8, 0xd8ccb8);
+      }
+    }
     finish();
   };
   const finish = () => {
     if (m.field) pressField(F, m, f);
     if (m.ring) {
-      // 地面を割って柱を立てるのは戦斧だけ。ほかは床のひびと、広がる輪で見せる
-      if (p.styleId === 'hammer') w.fx.blaze.slam(f.x, f.z, m.ring, p.hue);
-      else {
-        w.fx.blaze.crack(f.x, f.z, m.ring * 0.6, p.hue, 1.2);
-        w.fx.ring(f.x, f.z, m.ring, p.hue.b, 0.4);
-      }
+      // 床のひびと、広がる輪で見せる
+      w.fx.blaze.crack(f.x, f.z, m.ring * 0.6, p.hue, 1.2);
+      w.fx.ring(f.x, f.z, m.ring, p.hue.b, 0.4);
       w.fx.punch(0.55);
       w.fx.addShake(0.32);
       w.fx.debris(f.x, f.z, 0.4, 10, 0xd8ccb8);
@@ -554,7 +603,7 @@ function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
   const from: [number, number, number] =
       p.styleId === 'psy' && !m.grand
         ? handOf(F, 'handL')
-        : [p.x + Math.sin(p.dir) * 0.75, (d.kind === 'arrow' ? 1.5 : 1.36) + p.y, p.z + Math.cos(p.dir) * 0.75],
+        : [p.x + Math.sin(p.dir) * 0.75, 1.36 + p.y, p.z + Math.cos(p.dir) * 0.75],
     L = m.area === 'all' ? w.living : [f],
     n = Math.max(d.n, L.length);
   for (let r = 0; r < Math.min(3, m.multi ?? 1); r++)
@@ -562,7 +611,7 @@ function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
       for (let i = 0; i < n; i++) {
         const o = L[i % L.length],
           s = n > 1 ? i / (n - 1) - 0.5 : r % 2 ? 0.2 : -0.2,
-          bend = d.kind === 'card' || d.kind === 'orb' ? s * 3.4 : s * 0.5;
+          bend = d.kind === 'orb' ? s * 3.4 : s * 0.5;
         F.bolts.fire(
           d.kind,
           from,
@@ -570,7 +619,6 @@ function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
           fly,
           bend,
           Math.abs(s) * 0.6,
-          d.kind === 'card' && m.crush >= 4 ? 2 : 1,
         );
       }
       if (d.kind === 'bullet' || d.kind === 'slug') {
@@ -578,7 +626,6 @@ function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
         w.fx.spark(from[0], from[1], from[2], 5, 0xfff0a0);
         w.fx.addShake(d.kind === 'slug' ? 0.22 : 0.06);
       }
-      if (d.kind === 'arrow' && audio.cue('bow.shot')) return;
       if (d.kind === 'slug' && audio.cue('stapler.cannon')) return;
       audio.sfx(d.kind === 'bullet' || d.kind === 'slug' ? 'shoot' : 'swing');
     });
@@ -621,59 +668,6 @@ function burst(F: Fight, f: Foe, m: MoveDef) {
         quiet: true,
       });
   });
-}
-
-/** 魔法。詠唱し、放つ */
-export function* castMagic(F: Fight, s: Spell, f: Foe): Script {
-  const { p, w } = F,
-    at = F.clock + 0.95;
-  F.cools.set(s.uid, w.practice ? 0 : p.magic.waitOf(s) + 1);
-  F.phase = 'attack';
-  F.engage(w.living);
-  w.events.move(s.name, true);
-  if (p.styleId === 'psy') {
-    yield* castByBook(F, s, f);
-    return;
-  }
-  F.director.play(SHOTS.parry, p, f);
-  audio.sfx('charge');
-  if (s.el) w.fx.blaze.circle(p.x, 0, p.z, 1.7, s.el, 1.1, 2);
-  while (F.clock < at) {
-    const k = 1 - (at - F.clock) / 0.95;
-    p.model.pose(k < 0.78 ? 'cheer' : 'cast', k < 0.78 ? w.time : ((k - 0.78) / 0.22) * CASTING.at, 20);
-    yield;
-  }
-  p.magic.cast(s, f.alive ? f : null, 1.1);
-  w.fx.punch(0.4);
-  p.addGauge(ZEAL.magic * p.arm.gauge);
-  if (s.el) F.director.play(SHOTS.wide, p, f);
-  yield* F.wait(0.42, (k) => p.model.pose('cast', CASTING.at + k * 0.3, 20));
-  yield* settle(F);
-}
-/** 魔法が消えるまで待つ */
-function* settle(F: Fight): Script {
-  const { p, w } = F;
-  F.phase = 'watch';
-  while (p.magic.busy) {
-    p.model.pose(p.stance, w.time, 12);
-    yield;
-  }
-  yield* F.wait(0.45, () => p.model.pose(p.stance, w.time, 12));
-}
-
-/** 魔導書を持つときの魔法。技と同じ時間割で、左手から放つ */
-function* castByBook(F: Fight, s: Spell, f: Foe): Script {
-  const { p, w } = F;
-  yield* esperCast(F, s.name, f, CASTS.tech, {
-    release: () => {
-      sigil(F, false);
-      p.magic.cast(s, f.alive ? f : null, 1.1);
-      w.fx.punch(0.4);
-      p.addGauge(ZEAL.magic * p.arm.gauge);
-      if (s.el) F.later(0.3, () => F.director.play(SHOTS.wide, p, f));
-    },
-  });
-  yield* settle(F);
 }
 
 /** 必殺技・奥義。カメラは台本に任せる */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { KINDS, NODE_IDS, RANK_MAX, SHARD_IDS } from '../../src/config/arms';
 import { REWARD } from '../../src/config/battle';
 import { DELTA, LIFE } from '../../src/config/life';
-import { ORB_IDS, SOCKET } from '../../src/config/orbs';
+import { ORB_IDS, ORBS, SOCKET } from '../../src/config/orbs';
 import { PLUS } from '../../src/config/plus';
 import { SHOP } from '../../src/config/grow';
 import type { Step, Talk } from '../../src/story/types';
@@ -22,7 +22,8 @@ describe('強くてニューゲーム', () => {
       expect(l.owned).toContain(id);
       expect(armState(l, id).kinds.length).toBe(KINDS[id].length);
     }
-    for (const id of ORB_IDS) expect(l.orbs.filter((o) => o.id === id).length).toBe(PLUS.orbs);
+    for (const id of ORB_IDS)
+      expect(l.orbs.filter((o) => o.id === id).length).toBe(ORBS[id].dark ? PLUS.dark : PLUS.orbs);
     expect(l.orbs.every((o) => orbLv(o) === 3)).toBe(true);
     expect(l.orbs.length).toBeLessThanOrEqual(SOCKET.max);
     expect(new Set(l.orbs.map((o) => o.uid)).size).toBe(l.orbs.length);

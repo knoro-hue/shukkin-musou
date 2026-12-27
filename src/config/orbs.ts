@@ -1,179 +1,293 @@
-import type { ElementId } from './elements';
-
-/**
- * 魔晶石。武器の穴にはめると、魔法・支援・能力が使えるようになる。
- * 隣り合う2つの穴はつながっていて、支援の石は、つながった相手の魔法だけを強くする。
- */
-export type SpellId = 'fire' | 'ice' | 'bolt' | 'wind' | 'earth' | 'light' | 'cure';
-export type LinkId = 'all' | 'twin' | 'drain' | 'swift';
-export type TraitId = 'power' | 'keen' | 'life' | 'zeal' | 'haste' | 'guard';
-export type OrbId = SpellId | LinkId | TraitId;
+/** 魔晶石。武器の穴にはめると、体の能力が上がる */
+export type OrbId =
+  | 'power'
+  | 'keen'
+  | 'life'
+  | 'zeal'
+  | 'haste'
+  | 'guard'
+  // --- ここから下は、闇商人だけが売る「禁断」の石 ---
+  | 'ruin'
+  | 'tyrant'
+  | 'ogre'
+  | 'reaper'
+  | 'truth'
+  | 'heaven'
+  | 'aurora'
+  | 'phoenix'
+  | 'ocean'
+  | 'fount'
+  | 'fang'
+  | 'adamant'
+  | 'mirror'
+  | 'sun'
+  | 'nought'
+  | 'epoch'
+  | 'gemini'
+  | 'midas'
+  | 'sage';
 type Three<T> = [T, T, T];
+
+/** 石の効き目の種類。はめた石のぶんを足し合わせて使う */
+export type TraitId =
+  | 'power'
+  | 'exec'
+  | 'keen'
+  | 'burst'
+  | 'life'
+  | 'regen'
+  | 'leech'
+  | 'revive'
+  | 'guard'
+  | 'thorns'
+  | 'zeal'
+  | 'start'
+  | 'haste'
+  | 'swift'
+  | 'again'
+  | 'money'
+  | 'exp';
+export type Traits = Record<TraitId, number>;
+/** 名前と、数の見せ方。% は割合、数字はそのまま。cut は減らす効き目 */
+export const TRAITS: Record<TraitId, { name: string; unit: '%' | '' | '回'; cut?: boolean }> = {
+  power: { name: '攻撃力', unit: '%' },
+  exec: { name: '即撃破', unit: '%' },
+  keen: { name: '会心率', unit: '%' },
+  burst: { name: '会心ダメージ', unit: '%' },
+  life: { name: '最大体力', unit: '' },
+  regen: { name: '手番ごとに回復', unit: '%' },
+  leech: { name: '与ダメージ吸収', unit: '%' },
+  revive: { name: '全回復で復活', unit: '回' },
+  guard: { name: '受けるダメージ', unit: '%', cut: true },
+  thorns: { name: 'ダメージ反射', unit: '%' },
+  zeal: { name: 'やる気のたまり', unit: '%' },
+  start: { name: '開戦時のやる気', unit: '' },
+  haste: { name: '技の消費', unit: '%', cut: true },
+  swift: { name: '行動速度', unit: '%' },
+  again: { name: '連続行動', unit: '%' },
+  money: { name: 'もらえるお金', unit: '%' },
+  exp: { name: '経験値', unit: '%' },
+};
+export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
+export const NO_TRAITS = Object.fromEntries(TRAIT_IDS.map((k) => [k, 0])) as Traits;
+/** 足し合わせても、ここまでしか効かない */
+export const TRAIT_MAX: Partial<Traits> = { guard: 0.95, haste: 1, again: 0.8, exec: 0.95, revive: 3 };
+
+/** 一覧の分類 */
+export type OrbKind = 'atk' | 'crit' | 'hp' | 'def' | 'act' | 'etc';
+export const ORB_KINDS: Record<OrbKind, string> = {
+  atk: '攻撃',
+  crit: '会心',
+  hp: '体力',
+  def: '守り',
+  act: '行動',
+  etc: '特殊',
+};
+
 export interface OrbDef {
-  kind: 'magic' | 'link' | 'trait';
-  /** 石の名前。魔法は、レベルごとの技の名前を spell に持つ */ name: string;
+  /** 一覧に出す短い名前。後ろに「の魔晶石」が付く */ name: string;
+  kind: OrbKind;
   note: string;
   /** 店の値段 */ price: number;
-  /** レベルごとの効き目。魔法では1発の威力か、回復する体力 */ value: Three<number>;
-  spell?: Three<string>;
-  /** 届く半径 / 次に使えるまで / 何発か */
-  r?: Three<number>;
-  cd?: number;
-  hits?: Three<number>;
-  el?: ElementId;
+  /** 闇商人だけが売る。拾うことも、福引で当たることもない */ dark?: boolean;
+  /** レベルごとの効き目 */ fx: Partial<Record<TraitId, Three<number>>>;
 }
-const magic = (
-  el: ElementId,
-  name: string,
-  note: string,
-  price: number,
-  spell: Three<string>,
-  value: Three<number>,
-  r: Three<number>,
-  cd: number,
-  hits: Three<number>,
-): OrbDef => ({ kind: 'magic', el, name, note, price, spell, value, r, cd, hits });
 
+const dark = true;
 export const ORBS: Record<OrbId, OrbDef> = {
-  fire: magic(
-    'fire',
-    '炎の魔晶石',
-    '足元から火柱を上げ、燃やす',
-    14_000,
-    ['ファイア', 'ファイアストーム', 'インフェルノ'],
-    [30, 48, 72],
-    [1.9, 2.5, 3.2],
-    7,
-    [1, 1, 1],
-  ),
-  ice: magic(
-    'water',
-    '氷の魔晶石',
-    '氷柱を落とし、相手の番を遅らせる',
-    14_000,
-    ['ブリザード', 'アイスランス', 'アブソリュートゼロ'],
-    [14, 16, 18],
-    [1.7, 2.1, 2.6],
-    7,
-    [2, 3, 4],
-  ),
-  bolt: magic(
-    'bolt',
-    '雷の魔晶石',
-    '稲妻を落とす。早くまた使える',
-    16_000,
-    ['サンダー', 'ライトニング', 'ジャッジメントボルト'],
-    [26, 21, 23],
-    [1.5, 1.8, 2.2],
-    6,
-    [1, 2, 3],
-  ),
-  wind: magic(
-    'wind',
-    '風の魔晶石',
-    '竜巻で引き寄せ、切り刻む',
-    16_000,
-    ['エアロ', 'トルネード', 'テンペスト'],
-    [8, 10, 12],
-    [2.4, 3, 3.8],
-    8,
-    [4, 5, 6],
-  ),
-  earth: magic(
-    'earth',
-    '地の魔晶石',
-    '岩を落として、体勢を崩しやすくする',
-    22_000,
-    ['ストーン', 'アースクエイク', 'メテオ'],
-    [38, 60, 92],
-    [2, 2.8, 3.8],
-    10,
-    [1, 1, 1],
-  ),
-  light: magic(
-    'light',
-    '光の魔晶石',
-    '光の柱で焼き、体力を少し吸う',
-    28_000,
-    ['ホーリー', 'ホーリーレイ', 'ホーリーノヴァ'],
-    [15, 18, 21],
-    [2, 2.5, 3.2],
-    9,
-    [2, 3, 4],
-  ),
-  cure: {
-    kind: 'magic',
-    name: '癒しの魔晶石',
-    note: '自分の体力を回復する',
-    price: 24_000,
-    spell: ['キュア', 'ハイキュア', 'エクスキュア'],
-    value: [22, 38, 60],
-    cd: 18,
+  power: { name: '剛力', kind: 'atk', note: '攻撃力が上がる', price: 20_000, fx: { power: [0.15, 0.25, 0.4] } },
+  keen: { name: '鷹の目', kind: 'crit', note: '会心率が上がる', price: 20_000, fx: { keen: [0.1, 0.18, 0.3] } },
+  life: { name: '生命', kind: 'hp', note: '最大体力が増える', price: 18_000, fx: { life: [30, 60, 100] } },
+  zeal: { name: '闘志', kind: 'act', note: 'やる気がよくたまる', price: 18_000, fx: { zeal: [0.25, 0.45, 0.7] } },
+  haste: { name: '刻', kind: 'act', note: '技で使うやる気が減る', price: 22_000, fx: { haste: [0.12, 0.18, 0.25] } },
+  guard: { name: '守護', kind: 'def', note: '受けるダメージが減る', price: 22_000, fx: { guard: [0.1, 0.15, 0.22] } },
+
+  ruin: {
+    name: '終焉',
+    kind: 'etc',
+    note: '全てを終わらせる石。値段も終わっている',
+    price: 100_000_000,
+    dark,
+    fx: {
+      power: [5, 7.5, 10],
+      keen: [1, 1, 1],
+      burst: [2, 3, 4],
+      guard: [0.5, 0.6, 0.7],
+      swift: [0.5, 0.75, 1],
+    },
   },
-  all: {
-    kind: 'link',
-    name: '拡散の支援石',
-    note: 'つながった魔法が、周りの敵全員に届く',
-    price: 30_000,
-    value: [0.6, 0.75, 0.9],
+  tyrant: {
+    name: '覇王',
+    kind: 'atk',
+    note: 'ただひたすらに、強い',
+    price: 12_000_000,
+    dark,
+    fx: { power: [3, 4, 5] },
   },
-  twin: {
-    kind: 'link',
-    name: '連唱の支援石',
-    note: 'つながった魔法を、続けてもう一度放つ',
-    price: 36_000,
-    value: [0.5, 0.65, 0.8],
+  ogre: {
+    name: '鬼神',
+    kind: 'atk',
+    note: '守りを捨てて、鬼になる',
+    price: 3_800_000,
+    dark,
+    fx: { power: [2, 2.5, 3], guard: [-0.5, -0.4, -0.3] },
   },
-  drain: {
-    kind: 'link',
-    name: '吸命の支援石',
-    note: 'つながった魔法で与えた分、体力が戻る',
-    price: 26_000,
-    value: [0.08, 0.12, 0.18],
+  reaper: {
+    name: '滅殺',
+    kind: 'atk',
+    note: '当てた相手を一撃で沈める。強敵には効かない',
+    price: 9_800_000,
+    dark,
+    fx: { exec: [0.25, 0.4, 0.6] },
   },
-  swift: {
-    kind: 'link',
-    name: '速唱の支援石',
-    note: 'つながった魔法が、早くまた使える',
-    price: 26_000,
-    value: [0.75, 0.65, 0.55],
+  truth: {
+    name: '心眼',
+    kind: 'crit',
+    note: '全ての攻撃が、必ず会心になる',
+    price: 8_000_000,
+    dark,
+    fx: { keen: [1, 1, 1], burst: [0, 0.5, 1] },
   },
-  power: { kind: 'trait', name: '剛力の能力石', note: '攻撃力が上がる', price: 20_000, value: [0.06, 0.1, 0.15] },
-  keen: { kind: 'trait', name: '鷹の目の能力石', note: '会心率が上がる', price: 20_000, value: [0.04, 0.07, 0.11] },
-  life: { kind: 'trait', name: '生命の能力石', note: '最大体力が増える', price: 18_000, value: [10, 20, 35] },
-  zeal: {
-    kind: 'trait',
-    name: '闘志の能力石',
-    note: 'やる気がたまりやすくなる',
-    price: 18_000,
-    value: [0.1, 0.18, 0.28],
+  heaven: {
+    name: '天眼',
+    kind: 'crit',
+    note: '会心の数も、重さも上がる',
+    price: 6_500_000,
+    dark,
+    fx: { keen: [0.5, 0.6, 0.75], burst: [1, 1.25, 1.5] },
   },
-  haste: {
-    kind: 'trait',
-    name: '刻の能力石',
-    note: '技のやる気が減り、魔法が早く戻る',
-    price: 22_000,
-    value: [0.1, 0.18, 0.28],
+  aurora: {
+    name: '極光',
+    kind: 'crit',
+    note: '会心の一撃が、別物の重さになる',
+    price: 10_000_000,
+    dark,
+    fx: { burst: [3, 4, 5] },
   },
-  guard: {
-    kind: 'trait',
-    name: '守護の能力石',
-    note: '受けるダメージが減る',
-    price: 22_000,
-    value: [0.05, 0.09, 0.14],
+  phoenix: {
+    name: '不死鳥',
+    kind: 'hp',
+    note: '倒れても、体力満タンで起き上がる。1戦ごと',
+    price: 15_000_000,
+    dark,
+    fx: { revive: [1, 2, 3] },
+  },
+  ocean: {
+    name: '大海',
+    kind: 'hp',
+    note: '底の見えない体力',
+    price: 7_500_000,
+    dark,
+    fx: { life: [500, 750, 1_000] },
+  },
+  fount: {
+    name: '霊泉',
+    kind: 'hp',
+    note: '自分の番が来るたびに、体力が湧く',
+    price: 6_800_000,
+    dark,
+    fx: { regen: [0.15, 0.2, 0.3] },
+  },
+  fang: {
+    name: '吸命',
+    kind: 'hp',
+    note: '与えたダメージの分だけ、体力が戻る',
+    price: 8_800_000,
+    dark,
+    fx: { leech: [0.1, 0.15, 0.25] },
+  },
+  adamant: {
+    name: '金剛',
+    kind: 'def',
+    note: 'ほとんど何も効かなくなる',
+    price: 14_000_000,
+    dark,
+    fx: { guard: [0.8, 0.85, 0.9] },
+  },
+  mirror: {
+    name: '鏡面',
+    kind: 'def',
+    note: '受けた痛みを、何倍にもして返す',
+    price: 5_500_000,
+    dark,
+    fx: { thorns: [3, 5, 8] },
+  },
+  sun: {
+    name: '烈日',
+    kind: 'act',
+    note: '戦いの始めから、やる気が満ちている',
+    price: 7_200_000,
+    dark,
+    fx: { start: [100, 150, 200], zeal: [2, 2.5, 3] },
+  },
+  nought: {
+    name: '無我',
+    kind: 'act',
+    note: '技のやる気が、ほぼ要らなくなる',
+    price: 18_000_000,
+    dark,
+    fx: { haste: [0.8, 0.9, 1] },
+  },
+  epoch: {
+    name: '時の王',
+    kind: 'act',
+    note: '自分だけ、番が何度も回ってくる',
+    price: 16_000_000,
+    dark,
+    fx: { swift: [1, 1.5, 2] },
+  },
+  gemini: {
+    name: '双星',
+    kind: 'act',
+    note: '動いた後、続けてもう一度動ける',
+    price: 13_000_000,
+    dark,
+    fx: { again: [0.35, 0.45, 0.6] },
+  },
+  midas: {
+    name: '黄金',
+    kind: 'etc',
+    note: '喧嘩でもらえるお金が跳ね上がる',
+    price: 3_000_000,
+    dark,
+    fx: { money: [4, 6, 9] },
+  },
+  sage: {
+    name: '叡智',
+    kind: 'etc',
+    note: 'もらえる経験値が跳ね上がる',
+    price: 4_500_000,
+    dark,
+    fx: { exp: [3, 5, 8] },
   },
 };
 export const ORB_IDS = Object.keys(ORBS) as OrbId[];
-export const KIND_NAME = { magic: '魔法', link: '支援', trait: '能力' } as const;
+/** 拾える石。禁断の石は入らない */
+export const FOUND_IDS = ORB_IDS.filter((id) => !ORBS[id].dark);
+export const orbName = (id: OrbId) => `${ORBS[id].name}の魔晶石`;
+
+/** 魔法と支援の石があった頃の保存を開いたとき、代わりに返すお金 */
+export const RETIRED: Record<string, number> = {
+  fire: 14_000,
+  ice: 14_000,
+  bolt: 16_000,
+  wind: 16_000,
+  earth: 22_000,
+  light: 28_000,
+  cure: 24_000,
+  all: 30_000,
+  twin: 36_000,
+  drain: 26_000,
+  swift: 26_000,
+};
 
 export const SOCKET = {
-  /** 穴が増えるランク。並びの2つずつがつながる */ at: [1, 1, 6, 12, 18, 25],
+  /** 穴が増えるランク */ at: [1, 1, 6, 12, 18, 25],
   /** 次のレベルに要る経験（累計） */ xp: [0, 25, 90],
   /** 倒した相手でもらえる経験：ふつうの相手、強敵 */ mob: 1,
   boss: 12,
   /** 強敵が石を落とす確率 */ drop: 0.35,
   /** 同じ石を持てる数と、全部で持てる数 */ same: 4,
-  max: 48,
+  max: 100,
+  /** 吸い取れる体力の、1撃あたりの上限（最大体力に対する割合） */ leech: 0.5,
 };
-/** 魔法を放つ：届く距離、放つ瞬間、全体の長さ、2度目までの間、待ち時間を手番に直すときの1手番、拡散が届く距離と人数 */
-export const CASTING = { range: 12, at: 0.2, time: 0.46, again: 0.38, turn: 5, spreadR: 11, spreadMax: 5 };

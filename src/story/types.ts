@@ -1,5 +1,6 @@
 import type { BossId } from '../config/bosses';
 import type { EnemyId } from '../config/enemies';
+import type { StoreId } from '../config/items';
 import type { Theme } from '../config/stages';
 import type { Life } from '../life/life';
 import type { CharModel } from '../render/rig';
@@ -20,6 +21,7 @@ export interface After {
   practice?: boolean;
   /** 帰り方 */ home?: boolean;
   /** メインストーリーの結末 */ end?: boolean;
+  /** 店の売り場を開く */ store?: StoreId;
   /** 取り立てへの返事 */ debt?: 'pay' | 'wait';
 }
 /** 会話の中から見えるものと、起こせること */

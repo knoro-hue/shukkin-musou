@@ -1,3 +1,4 @@
+import { WEAPONS } from '../config/weapons';
 import { audio, vibrate } from '../audio/audio';
 import { Boss } from '../battle/bosses';
 import { World } from '../combat/world';
@@ -14,7 +15,7 @@ import { type Job } from '../life/jobs';
 import { refill } from '../life/plus';
 import { myCat } from '../life/cats';
 import { armOf, armState } from '../life/arms';
-import { spellsOf, traitsOf } from '../life/orbs';
+import { traitsOf } from '../life/orbs';
 import { apply, Focus, newLife, type Life } from '../life/life';
 import { SKILL_UP } from '../config/grow';
 import { ELEMENT } from '../config/elements';
@@ -94,7 +95,6 @@ export abstract class Flow {
   private dress() {
     const { hero, outfit } = this.life;
     const look = lookName(hero, outfit);
-    void audio.voice.load(hero, true);
     this.player.become(hero, hasLook(look) ? outfit : 'suit');
     if (hasLook(look)) return;
     const wanted = () => this.life.hero === hero && this.life.outfit === outfit;
@@ -140,6 +140,7 @@ export abstract class Flow {
 
   /** 戦いをやめて元の場所を出す（battle.ts） */
   protected abstract dropBattle(): void;
+  /** いまの場面を1コマ描く（game.ts） */ protected abstract draw(): void;
 
   /** 戦っている最中か */
   get fighting() {
@@ -171,6 +172,7 @@ export abstract class Flow {
   }
 
   protected begin() {
+    this.voices();
     this.cinema.prepare(this.player.hero, this.player.outfit, this.life.gear, this.player.mine);
     this.setMode('play');
     this.ui.closeSheet();
@@ -287,8 +289,14 @@ export abstract class Flow {
   }
 
   /** 能力と装備を体に反映する */
+  /** 主人公と、いま持っている武器の声を先に読む */
+  private voices() {
+    void audio.voice.equip(this.life.hero, WEAPONS[this.life.gear].style);
+  }
+
   protected grown() {
     refill(this.life);
+    if (this.mode !== 'title') this.voices();
     const l = this.life,
       p = this.player,
       h = HEROES[l.hero];
@@ -312,18 +320,18 @@ export abstract class Flow {
       p.own = l.gear;
     }
     p.mine = arm;
-    // 魔晶石：能力の石と、使える魔法
+    // 魔晶石
     const t = traitsOf(l, l.gear);
     p.maxHp += t.life;
     p.hp = Math.min(p.hp, p.maxHp);
     p.power *= 1 + t.power;
     p.taken *= 1 - t.guard;
-    p.thrift /= 1 + t.haste;
+    p.thrift *= 1 - t.haste;
+    p.traits = t;
+    arm.burst += t.burst;
     arm.crit += t.keen + (l.outfit === 'coat' ? o.value : 0);
     if (l.outfit === 'double') arm.stagger *= o.value;
     arm.gauge += t.zeal;
-    p.magic.haste = 1 / (1 + t.haste);
-    p.magic.spells = spellsOf(l, l.gear);
     this.world.cat.become(l.cat, myCat(l));
     this.ui.hero = h.name;
   }
@@ -339,6 +347,10 @@ export abstract class Flow {
     const p = this.player,
       { outfit } = this.life,
       o = OUTFITS[outfit];
+    if (on) {
+      p.lives = p.traits.revive;
+      p.addGauge(p.traits.start);
+    }
     if (on && outfit === 'three') p.addGauge(o.value);
     else if (!on && outfit === 'tweed' && !p.isDown && p.hp < p.maxHp) p.heal(o.value);
     else return;
