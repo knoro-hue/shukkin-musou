@@ -81,6 +81,7 @@ export interface Sample {
   root: number[];
 }
 export const sample = (): Sample => ({ q: BONES.map(() => new THREE.Quaternion()), root: [0, 0, 0] });
+const S3 = sample();
 type Rot = [number, number, number];
 /** ground：planted は低い方の足を必ず床に置く。air は床にめり込んだときだけ持ち上げる。free は触らない */
 interface Play {
@@ -112,6 +113,15 @@ const once =
 const seated =
   (clip: string) =>
   (t: number): Play => ({ clip, t, loop: true, seat: true, ground: 'planted' });
+/** 戦いの構え。arms があれば、腕だけ武器の構えにする */
+const ready =
+  (arms?: string, bones?: number[]) =>
+  (t: number): Play => ({
+    clip: 'lead',
+    t: 0.11 - Math.cos(t * 2.3) * 0.11,
+    ground: 'planted',
+    over: arms && bones ? { clip: arms, t, bones, loop: true } : undefined,
+  });
 const MAP: Record<string, (t: number) => Play> = {
   // ふだん
   stand: loop('stand'),
@@ -129,12 +139,13 @@ const MAP: Record<string, (t: number) => Play> = {
     add: { head: [0.1 + S(t * 0.7) * 0.05, S(t * 0.5) * 0.08, 0] },
   }),
   // 攻撃と、その構え
-  idle: (t) => ({ clip: 'combat', t, loop: true, over: { clip: 'jab', t: 0, bones: ARMS } }),
+  // 立ち方は突きの素材の出だしから取る。打つ前の小さな揺れを行き来させ、そのまま突きへつながる
+  idle: ready(),
   charge: windup('heavy', 0.2),
   windRush: windup('sdash', 0.25, 0.7),
   // 武器の構え
-  sword: loop('combat'),
-  dual: (t) => ({ clip: 'combat', t, loop: true, twin: true }),
+  sword: ready('combat', ARMS),
+  dual: (t) => ({ ...ready('combat', ARMS)(t), twin: true }),
   gun: loop('gun'),
   chargeCard: windup('throw', 0.24),
   cast: once('shoot', 1.1),
@@ -147,33 +158,11 @@ const MAP: Record<string, (t: number) => Play> = {
   knock: once('knock', 1.5, 0.06, 'air'),
   getUp: once('getUp', 2.1, 0.14, 'air'),
   dizzy: loop('zombieIdle'),
-  // 回避：宙返り、側転、身を沈める。見切ると、弾をかわすように大きくのけぞる
+  // 回避：宙返り、側転、身を沈める
   dodgeBack: once('kickFlip', 1, 0.02, 'air'),
   dodgeSide: once('wheel', 1.15, 0.06, 'air'),
   duck: once('duck', 1.25, 0.18),
   hop: once('hop', 1.2, 0.12, 'air'),
-  lean: (t) => {
-    const k = S(up(t * 4.2) * Math.PI * 0.5) * (1 - up((t - 0.62) / 0.3)),
-      w = S(t * 14) * 0.1 * k;
-    return {
-      clip: 'stand',
-      t: 0,
-      stay: true,
-      ground: 'planted',
-      add: {
-        hips: [-1.12 * k, 0, 0],
-        spine: [-0.16 * k, 0, 0],
-        torso: [-0.2 * k, 0, 0],
-        head: [0.3 * k, 0, 0],
-        legL1: [0.35 * k, 0, 0.16 * k],
-        legR1: [0.35 * k, 0, -0.16 * k],
-        legL2: [1.05 * k, 0, 0],
-        legR2: [1.05 * k, 0, 0],
-        armL1: [0.5 * k + w, 0, 1.25 * k],
-        armR1: [0.5 * k - w, 0, -1.25 * k],
-      },
-    };
-  },
   grab: (t) => ({ clip: 'push', t: 0.1 + t * 0.2, stay: true }),
   lift: (t) => ({ clip: 'heavy', t: 0.24 + S(t * 9) * 0.01, stay: true }),
   // 必殺と幹部
@@ -191,45 +180,28 @@ const MAP: Record<string, (t: number) => Play> = {
 /** 引きつけでためて、当たる瞬間へ一気に加速する。振り抜きは速く出て、最後に決めの形で残る */
 const snap = (t: number, pre: number) =>
   t < 0 ? (t < -pre ? t : -pre * (-t / pre) ** 0.98) : t < 0.5 ? 0.5 * (1 - (1 - t / 0.5) ** 1.06) : t;
-/** 胴のひねりを元の動きより大きくして、絵の決めポーズに近づける */
-const COIL = ['hips', 'spine', 'torso'].map(id),
-  coil = (out: Sample, more = 0) => {
-    for (const i of COIL) {
-      const q = out.q[i];
-      if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
-      const n = Math.hypot(q.x, q.y, q.z),
-        half = Math.atan2(n, q.w) * (1.1 + more);
-      if (n > 1e-5 && half < 1.4) {
-        const k = S(half) / n;
-        q.set(q.x * k, q.y * k, q.z * k, Math.cos(half));
-      }
-    }
-  };
-/** 大技のための姿勢。どれも 0〜1 */
+/** 大技の溜めと跳躍で、足腰に重ねる素材の強さ。どれも 0〜1 */
 export interface Brace {
-  /** 腰を落として、体を深くひねる */ low: number;
-  /** 宙で足をたたむ */ tuck: number;
+  /** 腰を深く落とす（着地して沈んだ瞬間の足腰） */ low: number;
+  /** 宙で足をたたむ（跳び上がりの足腰） */ tuck: number;
 }
+const LOWER = BONES.flatMap((b, i) => (/^(leg|foot|toe)/.test(b) ? [i] : [])),
+  CROUCH = 0.16,
+  SOAR = 0.8;
 const brace = (out: Sample, { low, tuck }: Brace) => {
-  const a = low * 0.42,
-    b = tuck;
-  add(out, {
-    spine: [0.12 * low - 0.1 * b, 0, 0],
-    legL1: [-a - 0.95 * b, 0, 0.1 * low],
-    legR1: [-a - 0.1 * b, 0, -0.1 * low],
-    legL2: [a * 2 + 1.35 * b, 0, 0],
-    legR2: [a * 2 + 1.05 * b, 0, 0],
-    footL: [-a + 0.3 * b, 0, 0],
-    footR: [-a + 0.4 * b, 0, 0],
-  });
+  for (const [clip, t, k] of [
+    ['land', CROUCH, low * 0.55],
+    ['leap', SOAR, tuck * 0.85],
+  ] as const) {
+    if (k <= 0) continue;
+    read(clip, t, false, S3);
+    for (const i of LOWER) out.q[i].slerp(S3.q[i], k);
+  }
 };
 const swing = (ref: SwingRef): ((t: number) => Play) => {
   const { s, flip, arms } = bladeOf(ref);
   return (raw) => {
     const t = s.shot ? raw : snap(raw, s.pre);
-    // 撃った瞬間に跳ね上がり、すぐ戻る
-    const gun = (arms ?? s).clip === 'gunShot',
-      r = gun && t >= 0 ? 1.2 * Math.exp(-t * 9) : 0;
     return {
       clip: s.clip,
       t: s.hit + t,
@@ -237,7 +209,6 @@ const swing = (ref: SwingRef): ((t: number) => Play) => {
       flip,
       ground: s.air ? 'air' : 'planted',
       over: arms ? { clip: arms.clip, t: arms.hit + t * (arms.rate / s.rate), bones: ARMS } : undefined,
-      add: r ? { spine: [-0.16 * r, 0, 0], torso: [-0.2 * r, 0, 0], head: [0.2 * r, 0, 0] } : undefined,
     };
   };
 };
@@ -266,6 +237,14 @@ const read1 = (c: Clip, t: number) => {
   return (at(i) + (at(i + 1) - at(i)) * (f - i)) / 10000;
 };
 export const MOVES = Object.keys(MAP);
+/** 元の動きの深いしゃがみを、どこまで起こすか。1 で元のまま、0 で脚を伸ばし切る。宙返りなどは元のまま */
+const TALL: Record<string, number> = { idle: 0.32, sword: 0.32, dual: 0.32, charge: 0.45, parry: 0.5 };
+export const crouch = (name: string): number => {
+  if (!name.startsWith('swing:')) return TALL[name] ?? 1;
+  return bladeOf(name.slice(6) as SwingRef).s.air ? 1 : 0.45;
+};
+/** 床についた足を、その場に留める動きか */
+export const rooted = (name: string) => name.startsWith('swing:') || name in TALL;
 /** 足を運ぶ動き。位相は実際に動いた距離から決めるので、足が滑らない */
 export const MOVING = new Set(['walk', 'run', 'rush', 'zombie', 'carry', 'phone', 'leave']);
 
@@ -346,14 +325,15 @@ export function motion(name: string, t: number, out: Sample, more?: Brace): NonN
     out.root[0] *= 0.3;
     out.root[2] = Math.tanh(out.root[2] * 3) / 3;
   }
+  // 踏み込みで進む距離は、戦いの側（heroturn / foeturn）だけが決める。素材には重心の揺れだけを残し、二重に進ませない
+  if (name.startsWith('swing:')) out.root[2] *= 0.4;
   if (p.seat) {
     out.root[0] = 0;
     out.root[2] = -0.04;
   }
-  if (name.startsWith('swing:')) coil(out, more ? more.low * 0.16 : 0);
   if (p.flip) mirror(out);
-  if (p.twin) mirror(out, ARM_L);
   if (p.over) read(p.over.clip, p.over.t, !!p.over.loop, out, p.over.bones);
+  if (p.twin) mirror(out, ARM_L);
   if (p.add) add(out, p.add);
   if (more && (more.low || more.tuck)) brace(out, more);
   return p.ground ?? 'planted';

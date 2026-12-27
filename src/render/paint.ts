@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LIGHT } from '../config/look';
 import { CAST, castUniforms } from './shade';
 import { photo, photoTexture, SKY, SKY_AT } from './photo';
 import { makeCanvas } from './textures';
@@ -31,7 +32,7 @@ export function overlay(g: G, w: number, h: number, name: Paint, k: number, size
 }
 
 /** 太陽の向き（world.ts の outdoor と同じ） */
-const SUN_DIR = 'normalize(vec3(.32, .88, .27))';
+const SUN_DIR = `normalize(vec3(${LIGHT.street.from.map((v) => v.toFixed(1)).join(', ')}))`;
 export interface Finish {
   /** 模様なし */ flat?: boolean;
   /** セル塗りの材質。動く影は塗りの側で受ける */ cel?: boolean;

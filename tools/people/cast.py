@@ -1,6 +1,8 @@
 """登場人物の組み合わせ表。body（顔・体・服）と hair を CC0 の VRoid サンプルから選び、色を替える（すべて架空の人物）
 hairc/iris/vest/tie/bottom は色、mood は (表情の名前, 強さ)、cap は帽子に髪を収める指定、tris は面の数"""
 FU, HM, HF, SB, SN, DK, VR, VV, VT = 'Sakurada_Fumiriya', 'HairSample_Male', 'HairSample_Female', 'Sendagaya_Shibu', 'Sendagaya_Shino', 'Darkness_Shibu', 'Victoria_Rubin', 'Vivi', 'Vita'
+# VRoid の公式サンプル（正式版）。CC0 ではないが、改変・商用・再配布が許可されている。顔と髪に使う（条件は CREDITS.md）
+AA, AC = 'AvatarSample_A', 'AvatarSample_C'
 CAST = {
     # 敵
     'tout': dict(body=HM, hair=FU, hairc=(236, 184, 92), iris=(150, 110, 40), vest=(250, 178, 60), mood=('Fun', .7), cap=1),
@@ -37,11 +39,11 @@ CAST = {
 # 選べる主人公。頭（顔・髪）と服を掛け合わせる。名前は「主人公-服」
 TRIS, SIZE = 11800, 1536
 HEADS = {
-    'taira': dict(face=SB, hair=VR, hairc=(118, 72, 58), iris=(60, 150, 160), mood=('Joy', .2)),
-    'hayase': dict(face=FU, hair=HM, hairc=(74, 50, 44), iris=(150, 92, 52)),
-    'iwakura': dict(face=FU, hair=FU, hairc=(58, 52, 50), iris=(120, 84, 50), mood=('Fun', .3)),
-    'matoba': dict(face=HM, hair=VT, hairc=(120, 128, 152), iris=(90, 120, 190)),
-    'fumizuki': dict(face=HM, hair=FU, hairc=(236, 178, 92), iris=(110, 160, 80), mood=('Joy', .4)),
+    'taira': dict(face=AA, hair=AA, hairc=(118, 72, 58), iris=(60, 150, 160)),
+    'hayase': dict(face=AC, hair=AC, hairc=(74, 50, 44), iris=(150, 92, 52)),
+    'iwakura': dict(face=AC, hair=FU, hairc=(58, 52, 50), iris=(120, 84, 50)),
+    'matoba': dict(face=AC, hair=VT, hairc=(120, 128, 152), iris=(90, 120, 190)),
+    'fumizuki': dict(face=AC, hair=FU, hairc=(236, 178, 92), iris=(110, 160, 80), mood=('Joy', .1)),
 }
 # 服。素材（cloth）と形（ゆとり・丈・肩・襟・ズボンの太さ）を変えて、遠目でも見分けられるようにする
 WHITE, GOLD, HORN, DARK = (240, 242, 247), (226, 184, 92), (92, 66, 44), (38, 38, 46)
@@ -90,7 +92,10 @@ WORK = {
     'uncle': ('knit', (146, 112, 84)), 'student': ('blazer', (92, 116, 72)), 'alex': ('tweed', (92, 104, 134), (226, 222, 212)),
     'walk1': ('suit', (74, 84, 106)), 'walk2': ('coat', (206, 180, 140)), 'walk3': ('knit', (98, 146, 166)),
 }
+# 会社の人にも公式サンプルの顔を混ぜる。似すぎないよう、髪・瞳の色・表情は1人ずつ変えてある
+FRESH = dict(reception=AA, morishita=AA, sakura=AA, oda=AC, kuroki=AC, tamura=AC, kawabe=AC)
 for who, w in WORK.items():
+    if who in FRESH: CAST[who]['face'] = FRESH[who]
     c = CAST[who]; girl = who in ('C', 'reception', 'morishita', 'sakura', 'ichinose', 'walk2'); c.setdefault('face', c['body'])
     for k in ('vest', 'tie', 'bottom'): c.pop(k, None)
     c.update(body=HF if girl else HM, wear=wear(*w), tris=round(c.get('tris', 6400) * .9), **(dict(shoes=SB) if girl else {}))

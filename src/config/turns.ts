@@ -40,10 +40,23 @@ export const GAP: Record<StyleId, number> = {
   cards: 5,
   psy: 5.2,
 };
+/** 素手と蹴りの間合い（m）。skin＝拳や足首から相手の体の中心まで、body＝人の体の半径、min＝近づく限度 */
+export const BARE = { skin: 0.2, body: 0.45, min: 0.5 };
 /** 走り込み、元の位置へ戻る時間 */
-export const STEP = { dash: { base: 0.2, perM: 0.05, max: 0.62 }, back: 0.5, foe: 0.32, think: 0.28 };
+export const STEP = { dash: { base: 0.24, perM: 0.08, max: 0.85 }, back: 0.5, foe: 0.32, think: 0.28 };
 /** 主人公の立ち位置 */
 export const HOME = { x: 0, z: 3.4 };
+
+/** 締めの1撃で飛ばす勢い（m/秒）。fling は後ろへ大きく、launch は蹴り上げ・斬り上げで真上へ。宙では勢いが落ちにくく、床で1度弾む */
+export const FLING = {
+  fling: { knock: 7.2, lift: 6.8 },
+  launch: { knock: 2, lift: 10.5 },
+  /** 宙と床での、勢いの落ちる速さ */ air: 0.5,
+  floor: 5.5,
+  /** 床で弾み返る割合と、弾むために必要な落ちる速さ */ bounce: 0.36,
+  hard: 5,
+  gravity: 24,
+};
 
 /** 大技の見せ方。溜めて止まり、一気に振り抜き、決めの形で残る */
 export const GRAND = {

@@ -3,7 +3,7 @@ import type { World } from '../combat/world';
 import { CRASH } from '../config/battle';
 import { ELEMENT, WEAK, WEAK_RIVAL, type ElementId } from '../config/elements';
 import { ENEMIES, type EnemyDef, type EnemyId, type FoeAct } from '../config/enemies';
-import { AILMENT, BREAK } from '../config/turns';
+import { AILMENT, BREAK, FLING } from '../config/turns';
 import { angDiff, damp, dirTo, pick, turnTo } from '../core/math';
 import { enemyModel } from '../render/models';
 import type { CharModel } from '../render/rig';
@@ -15,6 +15,7 @@ export interface Hit {
   /** 押し出す勢い（m/秒） */ knock: number;
   /** 体勢を崩す強さ */ crush: number;
   /** 吹き飛ばして倒す */ down?: boolean;
+  /** 打ち上げる勢い（m/秒） */ lift?: number;
   heavy?: boolean;
   /** 連続技の、1つの技を締める1撃 */ close?: boolean;
 }
@@ -193,13 +194,33 @@ export class Foe {
     const a = dirTo(this.x, this.z, h.sx, h.sz);
     if (angDiff(a, this.dir) > 0.2) this.dir = a;
     this.push(h.sx, h.sz, h.knock);
-    if (h.down) this.vy = h.heavy ? 5.4 : 3.6;
+    if (h.down) this.toss(h.lift ?? (h.heavy ? 5.4 : 3.6));
     this.setState(h.down && !this.juggled ? 'down' : 'hurt');
   }
   protected fall(h: Hit): HitResult {
     this.push(h.sx, h.sz, Math.max(5, h.knock));
-    this.leave();
+    this.leave(h.lift);
     return 'hit';
+  }
+  /** 宙にいる長さ（秒） */ private flight = 0;
+  private toss(lift: number) {
+    this.vy = lift;
+    this.flight = (2 * lift) / FLING.gravity;
+  }
+  /** 吹き飛ぶ動きの時刻。高く飛ぶほどゆっくり回り、床に着くころ倒れ切る */
+  private get tumble() {
+    return this.since * Math.min(1, 0.46 / Math.max(0.1, this.flight));
+  }
+  /** 床に落ちた。勢いがあれば1度弾み、土ぼこりを上げて滑る */
+  private thud() {
+    const v = -this.vy;
+    this.vy = 0;
+    if (v < FLING.hard || this.isBoss) return;
+    this.vy = v * FLING.bounce;
+    const a = Math.atan2(this.kx, this.kz);
+    for (const d of [-0.7, 0, 0.7]) this.w.fx.dust(this.x, this.z, a + d);
+    this.w.fx.addShake(0.12);
+    audio.cue('land', 0.7);
   }
   /** 倒される前に逃げ出す */
   escape() {
@@ -208,11 +229,13 @@ export class Foe {
     this.leave();
   }
   /** 倒した敵は目を回して早退する */
-  private leave() {
+  private leave(lift = 6.2) {
     this.hp = 0;
     this.setState('leave');
-    this.leaveT = this.away ? 1.35 : 0;
-    this.vy = this.away ? 0 : 6.2;
+    if (this.away) this.vy = this.flight = 0;
+    else this.toss(lift);
+    // 高く飛んだぶん、起き上がるのも遅らせる
+    this.leaveT = this.away ? 1.35 : Math.min(0, 0.6 - this.flight);
     if (this.away) return;
     this.w.stats.kills++;
     this.w.events.foeDown(this);
@@ -224,16 +247,16 @@ export class Foe {
     this.crashT -= dt;
     this.x += this.kx * dt;
     this.z += this.kz * dt;
-    const f = Math.exp(-5.5 * dt);
+    const f = Math.exp(-(this.y > 0.02 && !this.juggled ? FLING.air : FLING.floor) * dt);
     this.kx *= f;
     this.kz *= f;
     if (this.juggled && this.state !== 'leave') {
       this.y = damp(this.y, 0.75 + Math.sin(this.t * 9) * 0.05, 9, dt);
       this.vy = 0;
     } else if (this.y > 0 || this.vy > 0) {
-      this.vy -= 24 * dt;
+      this.vy -= FLING.gravity * dt;
       this.y = Math.max(0, this.y + this.vy * dt);
-      if (this.y === 0) this.vy = 0;
+      if (this.y === 0) this.thud();
     }
     if (this.state === 'leave') this.leaving(dt);
     else {
@@ -258,15 +281,21 @@ export class Foe {
   /** 手番以外の姿勢：打たれる、倒れる、起き上がる、元の位置へ戻る */
   protected rest(dt: number) {
     const m = this.model;
+    // 追撃で浮いている間は、のけぞったまま宙に留まる
+    if (this.juggled && (this.state !== 'hurt' || this.since > 0.26)) {
+      m.pose('knock', 0.17 + Math.sin(this.t * 5) * 0.03, 12);
+      return;
+    }
     if (this.state === 'hurt') {
       m.pose(this.hits % 2 ? 'hurt' : 'hurt2', this.since, 34);
       if (this.since > 0.42 && !this.juggled) this.setState('stand');
       return;
     }
     if (this.state === 'down') {
-      if (this.since < DOWN.lie) m.pose('knock', this.since, 30);
-      else m.pose('getUp', this.since - DOWN.lie, 24);
-      if (this.since > DOWN.lie + DOWN.rise) this.setState('stand');
+      const t = this.since - this.flight;
+      if (t < DOWN.lie) m.pose('knock', this.tumble, 30);
+      else m.pose('getUp', t - DOWN.lie, 24);
+      if (t > DOWN.lie + DOWN.rise) this.setState('stand');
       return;
     }
     if (this.broken) {
@@ -289,7 +318,7 @@ export class Foe {
     const m = this.model,
       t = (this.leaveT += dt);
     if (t < 0.6) {
-      m.pose('knock', t, 30);
+      m.pose('knock', this.tumble, 30);
       this.w.stage.move(this, this.radius);
     } else if (t < 1.35) {
       m.pose('getUp', t - 0.6, 24);

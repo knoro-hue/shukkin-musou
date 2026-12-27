@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CEL, HAIR } from '../config/look';
 import { painted } from './paint';
 import { CAST, caster, castUniforms } from './shade';
 import { HEMS, LOCKS, type Sway } from './spring';
@@ -41,13 +42,18 @@ export const GLOSS = { value: new THREE.Vector3(1, 1, 1) };
 /** 人物の仕上げ。影は肌なら赤み、布と髪なら青紫へ寄せ、縁に光を回す */
 const FINISH = `
 { vec2 cu = vMapUv; float skin = max(step(.4375, cu.x) * step(cu.x, .75) * step(cu.y, .3125), step(cu.x, .25) * step(.4375, cu.y) * step(cu.y, .6875));
-  outgoingLight *= mix(mix(vec3(.80, .78, 1.02), vec3(1.04, .80, .82), skin), vec3(1.04, 1.01, .97), gLit);
+  outgoingLight *= mix(mix(vec3(.80, .78, 1.02), vec3(1.42, 1.22, 1.24), skin), vec3(1.04, 1.01, .97), gLit); float hair = step(.75, cu.x) * step(cu.y, .5);
+  // 瞳と白目は、前髪の影の中でも沈ませない
+  outgoingLight *= 1. + .45 * (1. - gLit) * max(step(.75, cu.x) * step(.5, cu.y) * step(cu.y, .75), step(.25, cu.x) * step(cu.x, .4375) * step(.625, cu.y) * step(cu.y, .6875));
   outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, 1.1);
   vec3 rn = normalize(normal), re = normalize(vViewPosition); float rf = 1. - abs(dot(rn, re)), side = clamp(rn.x * .55 + rn.y * .75 + .35, 0., 1.);
   float rl = smoothstep(.66, .72, rf) * side * (.35 + .65 * gLit);
-  outgoingLight += (diffuseColor.rgb * .8 + .08) * vec3(1.05, 1., .92) * rl * .5;
+  outgoingLight += (diffuseColor.rgb * .8 + .08) * vec3(1.05, 1., .92) * rl * .3;
+  // 斜め後ろからの光。影の側でも縁をくっきり光らせ、背景から浮かせる
+  float bk = smoothstep(.1, .16, dot(rn, normalize(vec3(-.8, .45, -.4)))) * smoothstep(.5, .56, rf);
+  outgoingLight += (diffuseColor.rgb * .7 + .22) * vec3(.9, .97, 1.12) * bk * mix(${CEL.rim.toFixed(2)}, ${HAIR.rim.toFixed(2)}, hair);
   // 肌は頬や腕にやわらかく、服は折り目に沿って広めに、光を乗せる
-  float hair = step(.75, cu.x) * step(cu.y, .5), hv = max(dot(rn, normalize(re + vec3(.35, .8, .45))), 0.);
+  float hv = max(dot(rn, normalize(re + vec3(.35, .8, .45))), 0.);
   float gs = smoothstep(.45, .9, pow(hv, 22.)) * .22 * uGloss.x * skin, gc = (smoothstep(.5, .6, pow(hv, 34.)) * .3 + smoothstep(.55, .95, pow(hv, 9.)) * .1) * uGloss.z * (1. - skin) * (1. - hair);
   outgoingLight += ((diffuseColor.rgb + .05) * gc + (diffuseColor.rgb * .6 + .4) * gs) * (.25 + .75 * gLit);
   outgoingLight += uRim * (pow(rf, 2.2) * 1.5 + smoothstep(.6, .8, rf) * .5) * (.35 + .65 * clamp(rn.y * .6 + .55, 0., 1.)); outgoingLight = mix(outgoingLight, uHot.rgb * (.3 + pow(rf, 1.5) * 2.2), uHot.a * (.12 + .88 * smoothstep(.15, .8, rf))); }
@@ -88,7 +94,7 @@ const METAL = `
 /** 物・備品のセル塗り */
 export function toonMaterial(side: THREE.Side = THREE.FrontSide): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, side });
-  m.onBeforeCompile = (sh) => celled(sh, -0.06, 0.16, 0.5);
+  m.onBeforeCompile = (sh) => celled(sh, 0.02, 0.05, 0.34);
   m.userData.key = 'cel';
   return painted(m, 0.5, { flat: true, cel: true });
 }
@@ -96,7 +102,7 @@ export function toonMaterial(side: THREE.Side = THREE.FrontSide): THREE.MeshToon
 export function metalMaterial(side: THREE.Side = THREE.FrontSide): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, side });
   m.onBeforeCompile = (sh) => {
-    celled(sh, -0.02, 0.06, 0.55);
+    celled(sh, 0, 0.03, 0.4);
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', METAL);
   };
   m.customProgramCacheKey = () => 'metal';
@@ -145,17 +151,21 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
         '#include <opaque_fragment>',
         `if (vMapUv.x > .75 && vMapUv.y < .5) {
         vec2 rnd = fract(sin(vec2(floor(vMapUv.x * 90.), floor(vMapUv.x * 300.)) * vec2(12.9898, 78.233)) * 43758.5453);
-        vec3 hd = normalize(vCrown); float saw = (rnd.x - .5) * .15 + (rnd.y - .5) * .05, el = hd.y;
-        float ring = smoothstep(.4, .425, el + saw) * (1. - smoothstep(.6, .625, el - saw * .5)), soft = smoothstep(.2, .45, el) * (1. - smoothstep(.55, .85, el));
-        float seen = smoothstep(.05, .35, abs(dot(normalize(normal), normalize(vViewPosition)))), g = uGloss.y * (.55 + .45 * gLit) * seen;
+        vec3 hd = normalize(vCrown); float saw = (rnd.x - .5) * .17 + (rnd.y - .5) * .07, el = hd.y;
+        // 影は、元の色より鮮やかで暗い色に寄せる
+        float hl = dot(outgoingLight, vec3(.3, .59, .11));
+        outgoingLight = mix(max(mix(vec3(hl), outgoingLight, ${HAIR.sat.toFixed(2)}), 0.) * ${HAIR.dark.toFixed(2)}, outgoingLight, gLit);
+        // 天使の輪。細く、毛束ごとに途切れさせ、日なただけに強く出す
+        float mid = .5 + saw, wide = .012 + .038 * rnd.y, ring = smoothstep(wide, wide - .012, abs(el - mid)) * step(.22, fract(rnd.x * 7.3 + rnd.y));
+        float seen = smoothstep(.25, .5, abs(dot(normalize(normal), normalize(vViewPosition))));
         vec3 tint = diffuseColor.rgb / max(.02, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
-        outgoingLight += outgoingLight * soft * g * .3 + mix(tint, vec3(1.), .45) * ring * g * (.42 + .16 * rnd.y);
+        outgoingLight += mix(tint, vec3(1.), .4) * ring * seen * uGloss.y * (.12 + .88 * gLit) * ${HAIR.gloss.toFixed(2)};
       }
       #include <opaque_fragment>`,
       );
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', FINISH);
     if (sway) swayed(sh, sway);
-    celled(sh, -0.01, 0.035, 0.42);
+    celled(sh, 0.005, 0.022, CEL.dark);
   };
   m.customProgramCacheKey = () => (sway ? 'character-sway' : 'character');
   return m;
@@ -256,7 +266,7 @@ export function outlineMaterial(width = 0.03, map?: THREE.Texture, sway?: Sway):
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace(
       '#include <opaque_fragment>',
-      `{ vec3 k = diffuseColor.rgb; float top = max(k.r, max(k.g, k.b)); outgoingLight = mix(k * k * .42 + k * .05, diffuse, step(diffuse.r + diffuse.g + diffuse.b, 2.9)) + vec3(.012, .006, .014) * step(top, 1.); }
+      `{ vec3 k = diffuseColor.rgb; float top = max(k.r, max(k.g, k.b)); outgoingLight = mix(k * k * .3 + k * .03, diffuse, step(diffuse.r + diffuse.g + diffuse.b, 2.9)) + vec3(.012, .006, .014) * step(top, 1.); }
       #include <opaque_fragment>`,
     );
     sh.uniforms.uOutline = w;

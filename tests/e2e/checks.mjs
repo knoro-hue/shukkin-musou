@@ -596,6 +596,67 @@ const groups = {
     await d.browser.close();
   },
 
+  打撃の姿勢: async (n) => {
+    const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'fists', owned: ['fists'] }), {});
+    const o = await d.page.evaluate(() => {
+      const g = __game;
+      g.frame = () => {};
+      duel(
+        g.story.actors.find((q) => q.def.foe === 'jerk'),
+        false,
+      );
+      const F = g.world.fight,
+        p = g.player,
+        m = p.model,
+        at = (b) => m.bone[b].getWorldPosition(m.group.position.clone());
+      for (const f of g.world.living) f.maxHp = f.hp = 1e6;
+      p.maxHp = p.hp = 1e4;
+      Math.random = () => 0.99;
+      until('command');
+      for (let i = 0; i < 60; i++) g.tick(1 / 60);
+      m.group.updateMatrixWorld(true);
+      const feet = [at('footL'), at('footR')],
+        leg = at('legL1').distanceTo(at('legL2')) + at('legL2').distanceTo(feet[0]),
+        // 腰の高さ（脚の長さに対する割合）と、足首の床からの高さ
+        tall = (at('legL1').y - Math.min(feet[0].y, feet[1].y)) / leg,
+        float = Math.min(feet[0].y, feet[1].y) - m.sole[0] * m.scale;
+      F.choose({ kind: 'attack' });
+      let slip = 0,
+        last = null,
+        combo = g.world.combo;
+      const reach = [];
+      for (let i = 0; i < 400 && (i < 20 || F.phase === 'attack'); i++) {
+        g.tick(1 / 60);
+        m.group.updateMatrixWorld(true);
+        const now = { pose: m.poseName, L: at('footL'), R: at('footR') },
+          s = now.L.y < now.R.y ? 'L' : 'R';
+        if (last && now.pose === last.pose && /^swing:(lead|straight|body)$/.test(now.pose))
+          // 低いままの足だけを見る。踏みかえで持ち上げた足は数えない
+          if (Math.max(now[s].y, last[s].y) < m.sole[0] * m.scale + 0.03)
+            slip = Math.max(slip, Math.hypot(now[s].x - last[s].x, now[s].z - last[s].z) * 60);
+        last = now;
+        if (g.world.combo !== combo) {
+          combo = g.world.combo;
+          const f = F.target;
+          reach.push(
+            Math.min(
+              ...['handL', 'handR', 'footL', 'footR'].map((b) => {
+                const v = at(b);
+                return (f.x - v.x) * Math.sin(p.dir) + (f.z - v.z) * Math.cos(p.dir);
+              }),
+            ),
+          );
+        }
+      }
+      return { style: p.styleId, tall, float, slip, reach };
+    });
+    ok(`${n} 構えで腰が落ちない`, o.tall > 0.88, o.tall);
+    ok(`${n} 構えで足が浮かない`, Math.abs(o.float) < 0.06, o.float);
+    ok(`${n} 突きで足が滑らない`, o.slip < 0.6, o.slip);
+    ok(`${n} 当たる瞬間に手足が届く`, o.reach.length > 2 && o.reach.every((v) => v < 0.45), JSON.stringify(o));
+    ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
+  },
   手番の戦い: async (n) => {
     const d = await open(runAt(0, [-6, -40, 0]), {}),
       get = (f, a) => d.page.evaluate(f, a);

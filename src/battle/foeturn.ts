@@ -4,7 +4,7 @@ import type { FoeAct } from '../config/enemies';
 import { ELEMENTS, type Element } from '../config/look';
 import { BUFFS, STYLES } from '../config/moves';
 import { bladeOf, timeOf, windup, type SwingRef } from '../config/swings';
-import { AILMENT, COUNTER, GUARD, HOME, REACT, STEP, ZEAL } from '../config/turns';
+import { BARE, AILMENT, COUNTER, GUARD, HOME, REACT, STEP, ZEAL } from '../config/turns';
 import { clamp, dirTo, lerp, pick, rand } from '../core/math';
 import { SHOTS } from '../render/director';
 import type { Fight, React, Script } from './fight';
@@ -43,16 +43,9 @@ class Defence {
       p.ward(true);
       return;
     }
-    // 見切ると、弾をかわすように大きくのけぞる。広がる攻撃は跳んでよける
-    this.pose =
-      !out && this.n % 3 !== 0 && this.a.kind !== 'rush'
-        ? 'lean'
-        : out
-          ? 'dodgeBack'
-          : near && this.n % 2
-            ? 'duck'
-            : 'dodgeSide';
-    this.len = this.pose === 'lean' ? 0.8 : this.pose === 'dodgeSide' ? 0.85 : this.pose === 'dodgeBack' ? 0.8 : 0.6;
+    // 見切ると身を沈めてかわす。広がる攻撃は跳んで、突進は側転でよける
+    this.pose = out ? 'dodgeBack' : near && this.a.kind !== 'rush' && this.n % 3 ? 'duck' : 'dodgeSide';
+    this.len = this.pose === 'dodgeSide' ? 0.85 : this.pose === 'dodgeBack' ? 0.8 : 0.7;
     const d = dirTo(p.x, p.z, this.f.x, this.f.z),
       s = this.n % 2 ? 1 : -1,
       side = this.pose === 'dodgeSide' ? 1.15 : 0;
@@ -121,7 +114,13 @@ export function* foeTurn(F: Fight, f: Foe): Script {
 
   // 近づく
   const close = a.kind === 'swing' || a.kind === 'slam',
-    gap = f.radius + (a.kind === 'slam' ? 2.1 : 0.95),
+    // 素手の敵は、手足が届く所まで踏み込む
+    bare = a.kind === 'swing' && !f.model.bone.armA1,
+    gapOf = (ref: SwingRef) =>
+      bare
+        ? Math.max(BARE.min, f.model.ahead(`swing:${ref}`) + BARE.skin) + Math.max(0, f.radius - BARE.body) * 0.5
+        : f.radius + (a.kind === 'slam' ? 2.1 : 0.95),
+    gap = gapOf(a.poses?.[0] ?? 'toss'),
     x0 = f.x,
     z0 = f.z,
     far = Math.hypot(p.x - x0, p.z - z0) - gap;
@@ -156,10 +155,20 @@ export function* foeTurn(F: Fight, f: Foe): Script {
       pose = attackPose(f, a, ref, i);
     let shot = false,
       moved = c.react === 'hurt';
+    // 2撃目からも、次の技が届く間合いへ詰める
+    const sx = f.x,
+      sz = f.z,
+      ahead = bare && i ? Math.hypot(p.x - sx, p.z - sz) - gapOf(ref) : 0,
+      toward = f.dirToPlayer;
     while (F.clock < c.at) {
       const k = clamp((F.clock - from) / wind, 0, 1);
       if (k < 0.6 && a.kind !== 'rush') f.dir = f.dirToPlayer;
       pose(k, F.clock - c.at, wind);
+      if (ahead) {
+        const e = ease(Math.min(1, k / 0.85));
+        f.x = sx + Math.sin(toward) * ahead * e;
+        f.z = sz + Math.cos(toward) * ahead * e;
+      }
       if (a.kind === 'rush') run(F, f, F.clock - c.at, x0, z0, fx, fz);
       if (a.kind === 'shot' && !shot && c.at - F.clock < 0.3) {
         shot = true;

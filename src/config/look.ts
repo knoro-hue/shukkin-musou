@@ -1,5 +1,16 @@
 import type { StyleId } from './moves';
 
+/** 場所ごとの光。sky＝環境光（全体を底上げする光）、sun＝斜め上からの強い光、from＝光の来る向き */
+export const LIGHT = {
+  street: { sky: 1.25, sun: 3.9, from: [62, 180, 52] },
+  indoor: { sky: 1.1, sun: 3.1, from: [6, 8, 5] },
+  arena: { sky: 0.9, sun: 3.5, from: [-6, 8, 5] },
+} as const;
+/** 人物のセル塗り。dark＝影側に残す主な光の割合、line＝輪郭線の太さの倍率、rim＝斜め後ろから縁に当てる光の強さ */
+export const CEL = { dark: 0.24, line: 1.4, rim: 0.85 };
+/** 髪の塗り。sat＝影の色の鮮やかさ、dark＝影の暗さ、rim＝毛束の縁の光、gloss＝天使の輪の明るさ */
+export const HAIR = { sat: 1.45, dark: 0.8, rim: 1.1, gloss: 0.7 };
+
 /** 画面全体の色調。場所ごとに変える */
 export interface Grade {
   /** にじむ光の強さ */ bloom: number;

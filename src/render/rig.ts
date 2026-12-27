@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CEL } from '../config/look';
 import { GeoBag, type PartOpt } from './geo';
 import { mirrorMaterial, outlineMaterial, toonMaterial } from './materials';
 import { caster } from './shade';
@@ -9,7 +10,7 @@ import { FINE } from './tier';
 const CADENCE_MAX = 2.05;
 /** 走る姿勢へ移る速さの上限（脚の長さ/秒²）。立ち姿から離れる所がいちばん遅い */
 const ACCEL_MAX = (v: number) => 12 + 9 * v;
-import { BONES, gait, mix, motion, MOVING, sample, type Brace } from './motion';
+import { BONES, crouch, gait, mix, motion, MOVING, rooted, sample, type Brace } from './motion';
 import { POSES, type Pose } from './poses';
 
 const UP = new THREE.Vector3(0, 1, 0),
@@ -24,8 +25,29 @@ const UP = new THREE.Vector3(0, 1, 0),
   LEGS = ['L', 'R'].map((s) => [`leg${s}1`, `leg${s}2`, `foot${s}`, `toe${s}`].map(B));
 export type BoneDefs = Record<string, { parent?: string; p: [number, number, number] }>;
 
+const LIMBS = ['L', 'R'].flatMap((s) => [
+  ['hips', 'spine', 'torso', `arm${s}1`, `arm${s}2`, `hand${s}`].map(B),
+  ['hips', `leg${s}1`, `leg${s}2`, `foot${s}`].map(B),
+]);
+const HIP = [new THREE.Vector3(), new THREE.Vector3()],
+  FOOT = [new THREE.Vector3(), new THREE.Vector3()],
+  VA = new THREE.Vector3(),
+  VB = new THREE.Vector3(),
+  VC = new THREE.Vector3(),
+  QA = new THREE.Quaternion(),
+  QB = new THREE.Quaternion(),
+  QC = new THREE.Quaternion(),
+  /** 留めた足が、これより離れたら踏みかえる（m） */ STRIDE_MAX = 0.34;
+const WAS = [0, 1, 2].map(() => new THREE.Quaternion()),
+  /** 足の踏みかえにかける秒数 */ STEP_TIME = 0.17;
 const NEXT = sample(),
   /** 切り替えのずれが消えるまでの速さの上限（rad/秒）。突飛な勢いは持ち越さない */ SPIN = 16;
+/** 脚が伸び切る手前で、ひざがカクンと折れないよう、限りの長さへなめらかに近づける */
+const soft = (full: number, d: number) => {
+  const a = full * 0.955,
+    r = full - a;
+  return d < a ? d : a + r * (1 - Math.exp((a - d) / r));
+};
 /** 向きの差を、軸×角度の3つの数にする */
 const log = (q: THREE.Quaternion, out: THREE.Vector3) => {
   const s = q.w < 0 ? -1 : 1,
@@ -100,7 +122,7 @@ export class CharModel {
     private far?: THREE.BufferGeometry,
     sway?: Sway,
   ) {
-    this.line = outlineMaterial(outline, toon.map ?? undefined, sway);
+    this.line = outlineMaterial(outline * CEL.line, toon.map ?? undefined, sway);
     const mesh = new THREE.SkinnedMesh(geo, this.toon),
       edge = new THREE.SkinnedMesh((geo.userData.line as THREE.BufferGeometry | undefined) ?? geo, this.line);
     mesh.add(bones[0]);
@@ -359,6 +381,134 @@ export class CharModel {
       (Math.max(-0.35, Math.min(0.35, want)) - this.drop) * (1 - Math.exp(-(want > this.drop ? 45 : 16) * dt));
     if (snap) this.drop = want;
     this.at.y += this.drop;
+    this.stand(dt, snap, jumped);
+  }
+  /** 腰を起こした高さ */ private tall = 0;
+  /** 脚の補正の効き具合。動きが替わる所で、少しずつ入れたり切ったりする */ private firm = 0;
+  /** 左右の足：留めた場所（世界）と、元の動きからのずれ */
+  private feet = [0, 1].map(() => ({ on: false, step: 0, x: 0, z: 0, dx: 0, dz: 0, sx: 0, sz: 0 }));
+  /**
+   * 腰を起こし、床についた足をその場に留める。足首の場所と向きを決めてから、太ももとすねの角度を合わせる。
+   * 元の動きは腰を深く落としたものが多く、脚の長い体型ではへっぴり腰に見えるため
+   */
+  private stand(dt: number, snap: boolean, jumped: boolean) {
+    const hold = rooted(this.poseName),
+      k = crouch(this.poseName);
+    if (!hold && this.tall < 0.002 && !this.feet.some((f) => f.on || Math.abs(f.dx) + Math.abs(f.dz) > 0.002)) return;
+    const g = this.group,
+      s = Math.sin(g.rotation.y),
+      c = Math.cos(g.rotation.y),
+      hip: THREE.Vector3[] = [],
+      foot: THREE.Vector3[] = [],
+      full: number[] = [];
+    let raise = 9,
+      low = 9;
+    LEGS.forEach(([h, n, f], i) => {
+      const o = (hip[i] = HIP[i].copy(this.rest[h]).applyQuaternion(this.lean).add(this.at));
+      o.y += this.rest[0].y;
+      Q.copy(this.lean).multiply(this.bones[h].quaternion);
+      const a = (foot[i] = FOOT[i].copy(this.rest[n]).applyQuaternion(Q).add(o));
+      Q.multiply(this.bones[n].quaternion);
+      a.add(V.copy(this.rest[f]).applyQuaternion(Q));
+      full[i] = this.rest[n].length() + this.rest[f].length();
+      low = Math.min(low, a.y);
+    });
+    LEGS.forEach((_, i) => {
+      const F = this.feet[i],
+        a = foot[i],
+        // 床についているか。跳んでいる間は留めない
+        down = hold && !jumped && a.y < this.sole[0] + (F.on ? 0.05 : 0.03) && g.position.y < 0.05;
+      const wx = g.position.x + (a.x * c + a.z * s) * this.scale,
+        wz = g.position.z + (-a.x * s + a.z * c) * this.scale;
+      if (down && !F.on && !F.step) {
+        F.on = true;
+        F.x = wx + F.dx;
+        F.z = wz + F.dz;
+      }
+      if (F.on && down && Math.hypot(F.x - wx, F.z - wz) > STRIDE_MAX) [F.step, F.sx, F.sz] = [STEP_TIME, F.dx, F.dz];
+      if (F.on && (!down || F.step)) F.on = false;
+      if (F.on) {
+        F.dx = F.x - wx;
+        F.dz = F.z - wz;
+      } else {
+        // 踏みかえは、ゆっくり出てゆっくり着く。床を引きずらず、山なりに運ぶ
+        F.step = snap || jumped ? 0 : Math.max(0, F.step - dt);
+        const x = F.step / STEP_TIME,
+          e = snap || jumped ? 0 : Math.exp(-13 * dt);
+        if (F.step) {
+          const k = x * x * (3 - 2 * x);
+          F.dx = F.sx * k;
+          F.dz = F.sz * k;
+          a.y += 0.28 * k * (1 - k);
+        } else {
+          F.dx *= e;
+          F.dz *= e;
+        }
+      }
+      a.x += (F.dx * c - F.dz * s) / this.scale;
+      a.z += (F.dx * s + F.dz * c) / this.scale;
+      // 脚の届く高さまで
+      if (a.y < low + 0.09) {
+        const d = Math.hypot(a.x - hip[i].x, a.z - hip[i].z),
+          v = hip[i].y - a.y,
+          r = full[i] * 0.985;
+        raise = Math.min(raise, Math.sqrt(Math.max(0, r * r - d * d)) - v, (full[i] - v) * (1 - k));
+      }
+    });
+    // 宙返りなど元の動きのまま見せる技では、足が床にある間だけ効かせる
+    const use = hold && (k < 1 || this.feet.some((f) => f.on)) ? 1 : 0;
+    this.firm = snap ? use : this.firm + (use - this.firm) * (1 - Math.exp(-(use ? 16 : 24) * dt));
+    const to = Math.max(-0.12, raise > 8 ? 0 : k < 1 ? raise : Math.min(0, raise));
+    this.tall = snap ? to : this.tall + (to - this.tall) * (1 - Math.exp(-(to < this.tall ? 22 : 12) * dt));
+    this.at.y += this.tall;
+    LEGS.forEach((l, i) => {
+      hip[i].y += this.tall;
+      const was = l.slice(0, 3).map((b, j) => WAS[j].copy(this.bones[b].quaternion));
+      this.reach(l, hip[i], foot[i]);
+      was.forEach((q, j) => this.bones[l[j]].quaternion.copy(q.slerp(this.bones[l[j]].quaternion, this.firm)));
+    });
+  }
+  /** その姿勢で、手足の先が体の中心より前へどこまで届くか（m）。踏み込む場所を決めるのに使う */
+  ahead(name: string, t = 0) {
+    motion(name, t, NEXT);
+    let far = 0;
+    for (const line of LIMBS) {
+      const p = VA.set(0, 0, 0);
+      Q.identity();
+      line.forEach((b, i) => {
+        if (i) p.add(V.copy(this.rest[b]).applyQuaternion(Q));
+        Q.multiply(NEXT.q[b]);
+      });
+      far = Math.max(far, p.z);
+    }
+    return (far + NEXT.root[2] * this.leg) * this.scale;
+  }
+  /** 太ももとすねを、足首が to に来る角度にする。ひざの向きと足裏の向きは変えない */
+  private reach([h, n, f]: number[], from: THREE.Vector3, to: THREE.Vector3) {
+    const thigh = this.bones[h].quaternion,
+      shin = this.bones[n].quaternion,
+      sole = this.bones[f].quaternion,
+      a = this.rest[n].length(),
+      b = this.rest[f].length(),
+      up = QA.copy(this.lean).multiply(thigh),
+      dn = QB.copy(up).multiply(shin),
+      keep = QC.copy(dn).multiply(sole),
+      A = VA.copy(this.rest[n]).applyQuaternion(up),
+      C = VB.copy(this.rest[f]).applyQuaternion(dn),
+      axis = VC.crossVectors(A, C);
+    if (axis.lengthSq() < 1e-8) axis.set(1, 0, 0).applyQuaternion(up);
+    axis.normalize();
+    const d = Math.max(Math.abs(a - b) + 0.02, soft((a + b) * 0.995, V.copy(to).sub(from).length())),
+      bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - d * d) / (2 * a * b))));
+    // ひざの曲がりを合わせてから、脚全体を足首の向きへ振る
+    dn.premultiply(Q.setFromAxisAngle(axis, bend - A.angleTo(C)));
+    C.copy(this.rest[f]).applyQuaternion(dn).add(A).normalize();
+    Q.setFromUnitVectors(C, V.copy(to).sub(from).normalize());
+    up.premultiply(Q);
+    dn.premultiply(Q);
+    thigh.copy(Q.copy(this.lean).invert().multiply(up));
+    shin.copy(Q.copy(up).invert().multiply(dn));
+    sole.copy(Q.copy(dn).invert().multiply(keep));
   }
   /** 切り替わる瞬間に、いまの姿勢と勢いを引き継ぐ。TO には新しい動きの最初の姿勢が入っている */
   private inherit(move: boolean, step: number, dt: number) {

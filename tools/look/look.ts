@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { CLIP_INFO, clip, sample } from '../../src/render/motion';
-import { bossModel, enemyModel, heroModel, weaponGeometry } from '../../src/render/models';
-import { loadPeople } from '../../src/render/people';
+import { weaponGeometry } from '../../src/render/arsenal';
+import { bossModel, enemyModel, heroModel } from '../../src/render/models';
+import { loadLook, loadPeople } from '../../src/render/people';
 import type { CharModel } from '../../src/render/rig';
 
 /**
@@ -18,6 +19,7 @@ const q = new URLSearchParams(location.search),
   len = +(q.get('len') ?? 0),
   from = +(q.get('from') ?? 0);
 await loadPeople();
+await loadLook('taira-suit');
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 r.setSize(W * cols, H * names.length);
 document.body.append(r.domElement);

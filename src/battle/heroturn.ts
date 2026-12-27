@@ -4,7 +4,7 @@ import { TEXT } from '../config/dialogue';
 import { STYLES, type MoveDef } from '../config/moves';
 import { CASTING } from '../config/orbs';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
-import { GAP, GRAND, HOME, POWER, STEP, ZEAL } from '../config/turns';
+import { BARE, FLING, GAP, GRAND, HOME, POWER, STEP, ZEAL } from '../config/turns';
 import { dirTo, lerp, rand } from '../core/math';
 import type { Spell } from '../life/orbs';
 import { SHOTS } from '../render/director';
@@ -27,7 +27,8 @@ interface Beat {
   /** 振りかぶって止まる秒数。0 なら流れのまま打つ */ hold: number;
   /** 跳び上がる高さ */ jump: number;
 }
-const ease = (k: number) => k * k * (3 - 2 * k);
+const ease = (k: number) => k * k * (3 - 2 * k),
+  /** 上へ打ち上げる振り */ RISING = /^(flip|upper|rise)/;
 
 const dashTime = (m: number) => (m < 0.5 ? 0 : Math.min(STEP.dash.max, STEP.dash.base + m * STEP.dash.perM));
 /** 走り込む。相手の手前 gap で止まる */
@@ -83,7 +84,14 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
     S = STYLES[p.styleId],
     // 連続技を増やしても1撃は軽くしすぎない
     quick = S.quick * (p.flowing ? GIFT.flow.speed : 1),
-    gap = GAP[p.styleId] + Math.min(1.1, f.radius) + (S.far ? 0 : p.arm.reach * 0.3),
+    // 素手と蹴りは、その技の手足が届く所まで踏み込む。武器は長さで決まる
+    bare = p.styleId === 'fists' || p.styleId === 'legs',
+    gapOf = (ref: SwingRef, f: Foe) =>
+      bare
+        ? Math.max(BARE.min, p.model.ahead(`swing:${ref}`) + BARE.skin) +
+          Math.max(0, Math.min(1.1, f.radius) - BARE.body)
+        : GAP[p.styleId] + Math.min(1.1, f.radius) + (S.far ? 0 : p.arm.reach * 0.3),
+    gap = gapOf(moves[0].hits[0], f),
     foes = () => w.living,
     all = moves.some((m) => m.area === 'all'),
     beats: Beat[] = [],
@@ -138,6 +146,7 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
       z0 = p.z,
       turn0 = p.dir,
       start = F.clock,
+      near = gapOf(q.ref, f),
       span = Math.max(0.02, q.at - start);
     p.blade = q.b;
     let swung = false,
@@ -148,13 +157,15 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
     while (F.clock < q.at) {
       const rem = q.at - F.clock,
         // 振りかぶり → 止まる → 振り抜き
-        t = q.read(!q.hold || rem <= free ? -rem : rem < free + q.hold ? -free : q.hold - rem),
+        // 止まっている間も、わずかに引き続ける
+        creep = q.hold ? s.pre * 0.14 * ease(Math.min(1, Math.max(0, (rem - free) / (q.hold + 0.12)))) : 0,
+        t = q.read(!q.hold || rem <= free ? -rem : rem < free + q.hold ? -free : q.hold - rem) - creep,
         up = Math.min(1, Math.max(0, 1 - (rem - q.hold - free) / Math.max(0.05, span - q.hold - free))),
         down = Math.min(1, rem / free),
         a = dirTo(x0, z0, f.x, f.z),
         k = Math.min(1, (F.clock - start) / span),
         e = S.far ? ease(k) : stride(q.ref, Math.max(-s.pre, t), s.pre),
-        d = Math.hypot(f.x - x0, f.z - z0) - gap;
+        d = Math.hypot(f.x - x0, f.z - z0) - near;
       // 相手が下がった分だけ、振りの踏み込みで追いつく
       let go = S.far ? d * 0.5 : d;
       if (q.hold) {
@@ -167,7 +178,7 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
         } else if (s.thrust && e > 0) go -= (GRAND.recoil * tight) / Math.max(0.2, e);
         if (!freed && rem <= free) {
           freed = true;
-          F.director.play(final && all ? SHOTS.wide : final ? SHOTS.strike : SHOTS.last, p, f, -side);
+          if (final && all) F.director.play(SHOTS.wide, p, f, -side);
           w.fx.punch(0.45);
           if (!q.jump) w.fx.dust(p.x, p.z, p.dir + Math.PI);
         }
@@ -200,6 +211,8 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
       }
     }
     if (q.chase === 3) f.juggle(false);
+    // 当たった瞬間に、見上げる構図へ切り替える
+    if (final && !(all && q.hold)) F.director.play(S.far ? SHOTS.last : SHOTS.impact, p, f, -side);
     blow(F, q, f, final, tech);
     const end = q.at + q.tail * (final ? 1.5 : 1) + (final && q.hold ? (tech ? GRAND.keep.tech : GRAND.keep.chain) : 0);
     while (F.clock < end) {
@@ -214,6 +227,8 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
         const n = q.chase + 1;
         put(S.chase[n - 1], n);
         f.juggle(true);
+        // 浮いた相手の全身が入る、引いた構図へ
+        F.director.play(SHOTS.chase, p, f, side, 0.22);
         w.events.popup(`${TEXT.just} ${n}`, p.x, 2.8, p.z, 'perfect');
         audio.sfx('perfect');
         w.fx.ring(p.x, p.z, 2 + n * 0.5, p.element.b, 0.4);
@@ -225,10 +240,12 @@ export function* performMoves(F: Fight, moves: MoveDef[], f: Foe, tech: boolean)
   p.y = p.model.brace.low = p.model.brace.tuck = 0;
   for (const o of w.foes) o.juggle(false);
   F.phase = 'watch';
-  if (w.living.length) F.director.play(SHOTS.after, p, f, side);
+  if (w.living.length) F.director.play(SHOTS.after, p, f, -side, 0.35);
   // 振り抜きから、流れるように離れる
   yield* F.wait(0.12);
   if (!w.living.length) return;
+  // 元の構図へ、切らずに滑らかに戻す
+  F.director.play(SHOTS.think, p, F.target.alive ? F.target : foes()[0], 1, 0.8);
   yield* goHome(F);
   F.opened = false;
 }
@@ -297,6 +314,7 @@ function blow(F: Fight, q: Beat, f: Foe, final: boolean, tech: boolean) {
     for (const o of others) if (!targets.some((t) => t[0] === o)) targets.push([o, GIFT.wave]);
   // 相手が多いほど、全体への技の1人あたりは軽くする
   const share = m.area === 'all' && targets.length > 1 ? 0.8 : 1;
+  const way = final ? (RISING.test(q.ref) ? FLING.launch : FLING.fling) : null;
   const strike = (mul: number, part: number, last: boolean) => {
     for (const [o, k] of targets) {
       if (!o.alive) continue;
@@ -304,10 +322,11 @@ function blow(F: Fight, q: Beat, f: Foe, final: boolean, tech: boolean) {
         dmg: (m.dmg / n) * mul * k * share,
         sx: p.x,
         sz: p.z,
-        knock: last ? (final ? 9 : big ? 5.5 : 3.2) : 0.8,
+        knock: last ? (way ? way.knock : big ? 5.5 : 3.2) : 0.8,
+        lift: last && way ? way.lift : undefined,
         crush: ((m.crush * POWER.crush) / n) * k,
         heavy: big && last,
-        down: last && ((final && (tech || !!m.word)) || q.chase === 3),
+        down: last && final,
         close: q.close && last,
         word: last && o === f && q.close ? m.word : undefined,
         stop: last ? undefined : 0,

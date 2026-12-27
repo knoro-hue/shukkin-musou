@@ -7,7 +7,7 @@ import { Effects } from '../render/effects';
 import { CameraRig } from '../render/camera';
 import { TEXT } from '../config/dialogue';
 import type { ArenaLook } from '../config/arenas';
-import type { Element, ElementKind } from '../config/look';
+import { LIGHT, type Element, type ElementKind } from '../config/look';
 import { CASTER, type Shade } from '../render/shade';
 import { audio, vibrate } from '../audio/audio';
 import type { Foe } from '../battle/foe';
@@ -296,10 +296,10 @@ export class World {
         aim: s.target.position.clone(),
         base: { ...this.base, fog: this.base.fog.clone() },
       };
-      s.position.set(-4, 9, 6);
+      s.position.set(...LIGHT.arena.from);
       s.target.position.set(0, 0, 0);
-      this.base.sun = 2.5;
-      this.base.sky = 1.75;
+      this.base.sun = LIGHT.arena.sun;
+      this.base.sky = LIGHT.arena.sky;
       this.setLight(
         L.sky,
         L.ground,
@@ -316,15 +316,17 @@ export class World {
     this.shadowNew = true;
     const s = this.sun;
     s.castShadow = on;
-    this.base.sun = s.intensity = on ? 2.5 : 1.9;
-    this.base.sky = this.hemi.intensity = on ? 2.5 : 2.2;
+    const L = on ? LIGHT.street : LIGHT.indoor;
+    this.base.sun = s.intensity = L.sun;
+    this.base.sky = this.hemi.intensity = L.sky;
     if (!on) {
-      s.position.set(4, 9, 6);
+      s.position.set(...LIGHT.indoor.from);
       s.target.position.set(0, 0, 0);
       s.target.updateMatrixWorld();
       return;
     }
-    s.position.set(-60 + 62, 180, -86 + 52);
+    const [x, y, z] = LIGHT.street.from;
+    s.position.set(-60 + x, y, -86 + z);
     s.target.position.set(-60, 0, -86);
     s.target.updateMatrixWorld();
     const c = s.shadow.camera;

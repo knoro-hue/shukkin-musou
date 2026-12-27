@@ -31,8 +31,8 @@ interface Feel {
   inner: number;
 }
 const FEEL: Record<'root' | 'tip' | 'hem' | 'bust', Feel> = {
-  root: { k: 300, drag: 15, most: 0.06, droop: 0.012, inner: 0.012 },
-  tip: { k: 125, drag: 7, most: 0.17, droop: 0.06, inner: 0.03 },
+  root: { k: 235, drag: 13, most: 0.065, droop: 0.012, inner: 0.012 },
+  tip: { k: 82, drag: 5.4, most: 0.2, droop: 0.06, inner: 0.03 },
   hem: { k: 170, drag: 9, most: 0.13, droop: 0.05, inner: 0.03 },
   bust: { k: 480, drag: 17, most: 0.012, droop: 0, inner: 0.004 },
 };

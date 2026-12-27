@@ -1,12 +1,12 @@
-"""CC0 の VRoid サンプル（.vrm）から、ゲーム用の人物（形・骨の重み・表情の差分・貼り絵）を作る。
+"""VRoid のサンプル（.vrm。CC0 と公式サンプル）から、ゲーム用の人物（形・骨の重み・表情の差分・貼り絵）を作る。
 
 使い方: python3 -I bake.py <vrm のフォルダ> <出力フォルダ> [名前...]
 """
 import io, json, os, struct, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cast import CAST, DK, FU, HF, HM, SB, SN, VR, VT, VV
+from cast import AA, AC, CAST, DK, FU, HF, HM, SB, SN, VR, VT, VV
 from tailor import Body, Tailor
 
 SRC, OUT, ONLY = sys.argv[1], sys.argv[2], sys.argv[3:]
@@ -40,7 +40,7 @@ FLIP = np.array([-1.0, 1, -1])  # VRM 0.x は後ろ向き。正面を +Z にそ�
 class Vrm:
     def __init__(s, name):
         b = open(f'{SRC}/{name}.vrm', 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; s.j = json.loads(b[20:20 + n]); s.b = b[28 + n:]; V = s.j['extensions']['VRM']
-        assert V['meta']['licenseName'] == 'CC0', name
+        assert V['meta']['licenseName'] == 'CC0' or name in (AA, AC), name
         s.img = {}; N = s.j['nodes']; up = {c: i for i, q in enumerate(N) for c in q.get('children', [])}; s.hb = {h['node']: h['bone'] for h in V['humanoid']['humanBones']}; s.node = {b: i for i, b in s.hb.items()}
         pos = {}
         def at(i):
@@ -100,6 +100,15 @@ _v = {}
 def load(n):
     if n not in _v: _v[n] = Vrm(n); _v[n].hair = next(p['tex'] for p in _v[n].parts if p['mesh'] == 'Hair')
     return _v[n]
+
+def flesh(q, k):
+    """貼り絵の肌の色。顔は頬から顎、体は全体の明るい所の真ん中"""
+    p = next(p for p in q.parts if kind(p['mat']) == k); a = np.asarray(q.tex(p['tex'])).astype(float); a = a[int(a.shape[0] * .8):int(a.shape[0] * .86), int(a.shape[1] * .3):int(a.shape[1] * .7)] if k == 'face' else a
+    a = a[(a[..., 3] > 200) & (lum(a) > 150)][:, :3]; return np.median(a, 0)
+def scalp(im, col):
+    """額の生え際に描かれた地毛を、髪の色へ替える"""
+    a = np.asarray(im).astype(float); y = np.arange(a.shape[0])[:, None] / a.shape[0]; m = (np.clip((150 - lum(a)) / 40, 0, 1) * (y < .66) * (np.abs(np.arange(a.shape[1]) / a.shape[1] - .5) > np.clip((y - .42) * 9, 0, .28)))[..., None]
+    a[..., :3] = a[..., :3] * (1 - m) + np.array(col) * .55 * m; return Image.fromarray(a.clip(0, 255).astype('uint8'))
 
 _b = {}
 def solid(n):
@@ -198,10 +207,12 @@ def bake(name, c):
         im = (load(FU) if key == 'hair' and c['hair'] == HM else q).tex(load(FU).hair if key == 'hair' and c['hair'] == HM else p['tex']); uv = p['uv'].copy(); uv -= np.floor(uv.min(0) + 1e-4); lo, hi = np.maximum(box[id(q), p['mat']][0] - .004, 0), np.minimum(box[id(q), p['mat']][1] + .004, 1); x, y, w, h = RECT[key]
         im = times(im, np.array(p['col'][:3]) ** (1 / 2.2) * 255) if min(p['col'][:3]) < .99 else im
         im = im.crop((int(lo[0] * im.width), int(lo[1] * im.height), int(np.ceil(hi[0] * im.width)), int(np.ceil(hi[1] * im.height))))
+        if key == 'body' and q is not Fc and c.get('face') in (AA, AC): im = times(im, np.minimum(flesh(Fc, 'face') / flesh(q, 'body'), 1.12) * 255)
+        if key == 'face' and c.get('face') in (AA, AC): im = scalp(im, c['hairc'])
         if key in ('face', 'body', 'mouth'): im = times(im, skin)
-        if (key in ('hair', 'back') or key == 'hair2' and c['hair'] in (FU, VR, VT, VV)) and 'hairc' in c: im = dye(im, c['hairc'])
+        if (key in ('hair', 'back') or key == 'hair2' and c['hair'] in (FU, VR, VT, VV, AA)) and 'hairc' in c: im = dye(im, c['hairc'])
         if key == 'brow' and 'hairc' in c: im = dye(im, np.array(c['hairc']) * .6)
-        if key == 'iris' and 'iris' in c: im = dye(im, c['iris'], lo=.12, hi=1.05)
+        if key == 'iris' and 'iris' in c: im = dye(im, c['iris'], lo=.34 if c.get('face') in (AA, AC) else .12, hi=1.05)
         if key == 'tops' and 'vest' in c: im = dye(im, c['vest'], shirt if c['body'] in (FU, SB, SN) and not c.get('all') else None, *((.55, .55) if c['body'] in (FU, SB, SN) else (.62, .46)))
         if key == 'acc' and 'tie' in c: im = dye(im, c['tie'])
         if key == 'bottom' and 'bottom' in c: im = dye(im, c['bottom'])
@@ -215,6 +226,9 @@ def bake(name, c):
         if key == 'body' and wear: bare = tailor.body(p['rv0']); T3 = p['idx'].reshape(-1, 3); p = {**p, 'idx': T3[bare[T3].any(1)].ravel()}
         elif key == 'body' and c['body'] in (FU, HM): # ズボンに隠れる脚は描かない
             leg = p['g'][:, LL:].sum(1) > .3; p = {**p, 'idx': p['idx'].reshape(-1, 3)[~leg[p['idx'].reshape(-1, 3)].any(1)].ravel()}
+        if key == 'body' and 'hairc' in c and not c.get('cap'): # 頭の後ろは体の側にある。髪の間から肌が見えないよう、地毛の色で塗る
+            pen = ImageDraw.Draw(atlas); T3 = p['idx'].reshape(-1, 3); T3 = T3[(v[T3, 1] > B.P['head'][1] + .075).all(1)]; at = np.stack([x + 4 + t[:, 0] * (w - 8), y + 4 + t[:, 1] * (h - 8)], 1)
+            for q3 in at[T3]: pen.polygon([tuple(z) for z in q3], fill=tuple(int(z * .55) for z in c['hairc']) + (255,), outline=tuple(int(z * .55) for z in c['hairc']) + (255,))
         if mv: v = (v - mv[0]) * mv[2] + mv[1]
         if key == 'hair': locks.append(dict(v=v, uv=p['uv'], g=p['g']))
         mor = {k: m * (mv[2] if mv else 1) for k, m in p['mor'].items()}

@@ -77,10 +77,11 @@ export const QUALITY = {
 export const GLOSS_STEPS = [0, 0.5, 1, 1.7];
 
 export const FEEL = {
-  hitStopLight: 0.055,
+  /** 当たった瞬間に時間を止める秒数。軽い1撃と、締めの1撃 */
+  hitStopLight: 0.08,
   hitStopHeavy: 0.12,
-  shakeLight: 0.1,
-  shakeHeavy: 0.38,
+  shakeLight: 0.16,
+  shakeHeavy: 0.46,
 };
 
 /** 再挑戦時に保証する最低体力 */

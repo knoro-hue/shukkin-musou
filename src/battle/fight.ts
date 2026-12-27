@@ -226,7 +226,7 @@ export class Fight {
     this.cmd = null;
     this.phase = 'command';
     w.events.myTurn();
-    this.director.play(SHOTS.think, p, this.target);
+    this.director.play(SHOTS.think, p, this.target, 1, this.director.on ? 0.55 : 0);
     while (!this.cmd) {
       if (!this.target.alive) {
         if (!w.living.length) return;

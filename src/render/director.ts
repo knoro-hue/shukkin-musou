@@ -53,28 +53,28 @@ export const SHOTS = {
     roll: [0.1, 0],
     sec: 0.4,
   }),
-  /** 技の名乗り。構えた姿を、低い所から近く */
+  /** 技の名乗り。引いた所から、溜める姿へ一気に寄る */
   open: s({
-    yaw: [2.5, 2.15],
-    dist: [2.5, 2.05],
-    height: [0.62, 0.82],
-    on: [0, 0],
-    look: [1.18, 1.22],
-    fov: [50, 42],
-    roll: [0.09, 0.03],
-    sec: 0.5,
+    yaw: [2.75, 2.2],
+    dist: [5, 1.75],
+    height: [0.5, 0.95],
+    on: [0.2, 0],
+    look: [1.1, 1.3],
+    fov: [60, 38],
+    roll: [0.14, 0.02],
+    sec: 0.36,
     hand: 0.6,
   }),
   /** 大技のため。背中ごしに見上げ、手前の体を大きく、相手を奥に置く */
   brace: s({
-    yaw: [0.62, 0.5],
-    dist: [3.1, 2.7],
+    yaw: [1.05, 0.88],
+    dist: [3.9, 2.4],
     height: [0.34, 0.42],
-    on: [0.12, 0.16],
+    on: [0.12, 0.1],
     look: [1.3, 1.35],
-    fov: [66, 72],
-    roll: [0.12, 0.07],
-    sec: 0.6,
+    fov: [66, 60],
+    roll: [0.12, 0.05],
+    sec: 0.45,
     hand: 0.5,
   }),
   /** 跳び上がって構える。同じ高さの斜め前から */
@@ -89,21 +89,29 @@ export const SHOTS = {
     sec: 0.55,
     hand: 0.5,
   }),
-  /** 振り抜き。横から大きく */
-  strike: s({
+  /** 当たった瞬間。地面すれすれから見上げ、吹き飛ぶ相手を追う */
+  impact: s({
     yaw: [1.35, 1.6],
-    dist: [3.9, 3.5],
-    height: [0.6, 0.72],
-    on: [0.55, 0.6],
-    look: [1.15, 1.1],
-    fov: [66, 50],
-    roll: [-0.12, -0.02],
-    sec: 0.7,
+    dist: [2.7, 4.3],
+    height: [0.24, 0.5],
+    on: [0.5, 0.72],
+    look: [1.4, 1.2],
+    fov: [72, 54],
+    roll: [-0.2, -0.03],
+    sec: 0.8,
     hand: 0.6,
   }),
   /** 連続技。順に切り替える */
   hits: [
-    s({ yaw: [1.15, 1.75], dist: [3.3, 2.9], height: [1.15, 1], fov: [52, 48], sec: 0.95 }),
+    s({
+      yaw: [1.15, 1.75],
+      dist: [3.2, 2.7],
+      height: [0.4, 0.6],
+      look: [1.2, 1.12],
+      fov: [60, 50],
+      roll: [-0.08, 0],
+      sec: 0.95,
+    }),
     s({ yaw: [2.55, 2.15], dist: [3.1, 2.8], height: [0.5, 0.62], fov: [58, 52], roll: [0.1, 0.03], sec: 0.95 }),
     s({
       yaw: [0.35, 0.85],
@@ -156,6 +164,17 @@ export const SHOTS = {
     roll: [-0.13, 0.02],
     sec: 0.75,
   }),
+  /** 追撃。浮いた相手と主人公の全身を、横から */
+  chase: s({
+    yaw: [1.25, 1.65],
+    dist: [4.6, 3.9],
+    height: [1.1, 0.8],
+    on: [0.5, 0.5],
+    look: [1.35, 1.35],
+    fov: [58, 52],
+    roll: [0.08, 0],
+    sec: 0.9,
+  }),
   /** 決まった後の余韻 */
   after: s({ yaw: [1.5, 1.95], dist: [3, 3.7], height: [0.5, 0.8], look: [1.1, 1], fov: [46, 50], sec: 1.1 }),
   /** 全体への技 */
@@ -194,6 +213,7 @@ export const SHOTS = {
   }),
 };
 
+const KEYS = ['x', 'y', 'z', 'dist', 'height', 'yaw', 'fov', 'roll', 'shift'] as const;
 /** 戦いのカメラ。攻める側と相手を結ぶ線を基準に、カットを切り替えて動かす */
 export class Director {
   private q: Shot | null = null;
@@ -211,7 +231,14 @@ export class Director {
   }
   /** 切り替わった直後か */ fresh = false;
   /** すれ違っても、向きの基準を変えない */ hold = false;
-  play(shot: Shot, a: Who, b: Who, side = this.side) {
+  /** 前の構図から移る残り時間と、その長さ。0 なら切り替え */ private left = 0;
+  private long = 1;
+  private from = { x: 0, y: 1, z: 0, dist: 4, height: 1.5, yaw: 0, fov: 50, roll: 0, shift: 0 };
+  /** blend 秒かけて、いまの構図から滑らかに移る */
+  play(shot: Shot, a: Who, b: Who, side = this.side, blend = 0) {
+    this.left = this.q ? blend : 0;
+    this.long = blend || 1;
+    if (this.left) for (const k of KEYS) this.from[k] = this.focus[k] ?? this.from[k];
     this.q = shot;
     this.a = a;
     this.b = b;
@@ -219,7 +246,7 @@ export class Director {
     this.t = 0;
     this.axis = dirTo(a.x, a.z, b.x, b.z);
     [this.x, this.z] = this.mid(shot.on[0]);
-    this.fresh = true;
+    this.fresh = !this.left;
     this.hold = false;
   }
   stop() {
@@ -264,6 +291,12 @@ export class Director {
     f.fov = v(q.fov);
     f.shift = q.shift ?? 0;
     f.roll = q.roll ? v(q.roll) * this.side : 0;
+    if (this.left > 0) {
+      this.left -= dt;
+      const r = Math.max(0, this.left / this.long),
+        m = r * r * (3 - 2 * r);
+      for (const k of KEYS) f[k] = f[k]! + (k === 'yaw' ? wrap(this.from.yaw - f.yaw!) : this.from[k] - f[k]!) * m;
+    }
     return f;
   }
 }

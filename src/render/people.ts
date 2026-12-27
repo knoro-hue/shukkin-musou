@@ -3,7 +3,7 @@ import LOW from '../people/crowd.json';
 import { PARENT } from './motion';
 import type { BoneDefs } from './rig';
 
-/** 人物素材の読み込み。VRoid Studio のサンプルモデル（CC0）から tools/people で作った形・表情・貼り絵を使う */
+/** 人物素材の読み込み。VRoid Studio のサンプルモデルから tools/people で作った形・表情・貼り絵を使う */
 const BINS = import.meta.glob<string>('../people/*.bin', { query: '?inline', import: 'default', eager: true });
 const PICS = import.meta.glob<string>('../people/*.webp', { query: '?inline', import: 'default', eager: true });
 const id = (p: string) => p.slice(p.lastIndexOf('/') + 1, p.lastIndexOf('.'));

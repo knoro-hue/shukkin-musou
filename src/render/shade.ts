@@ -21,7 +21,7 @@ float castAt(vec3 p, vec3 n) {
   q.z -= .0006;
   vec2 t = 1.1 / vec2(textureSize(uCast, 0));
   float s = texture(uCast, q + vec3(-t.x, -t.y * .4, 0.)) + texture(uCast, q + vec3(t.x * .4, -t.y, 0.)) + texture(uCast, q + vec3(t.x, t.y * .4, 0.)) + texture(uCast, q + vec3(-t.x * .4, t.y, 0.));
-  return mix(smoothstep(.12, .88, s * .25), 1., smoothstep(.86, .99, edge));
+  return mix(smoothstep(.36, .64, s * .25), 1., smoothstep(.86, .99, edge));
 }
 `;
 export const castUniforms = (u: Record<string, THREE.IUniform>) => {

@@ -50,9 +50,13 @@ export class Boss extends Foe {
     this.hp = this.maxHp = Math.round(this.maxHp * hp);
     this.power = power;
   }
-  /** 直前と違う技を選ぶ */
+  /** この周で、もう使った技 */ private done = new Set<string>();
+  /** 直前と違う技を選ぶ。ひととおり使うまで、同じ技は繰り返さない */
   protected other(L: FoeAct[]): FoeAct {
-    const a = pick(L.filter((q) => q.name !== this.last));
+    if (L.every((q) => this.done.has(q.name))) this.done.clear();
+    const rest = L.filter((q) => !this.done.has(q.name) && q.name !== this.last),
+      a = pick(rest.length ? rest : L.filter((q) => q.name !== this.last));
+    this.done.add(a.name);
     this.last = a.name;
     this.n++;
     return a;
