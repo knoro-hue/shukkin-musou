@@ -147,6 +147,11 @@ export class Stage {
     // 近い順に並べ、輪郭線の形は 7m まで、影の形は 10m までの分だけ描く。遠くの線は画面全体の線描きが受け持つ
     const far = (p: Prop) => (v ? Math.hypot(p.x - v.x, p.z - v.z) : 0),
       list = this.props.filter((p) => p.alive).sort((p, q) => far(p) - far(q));
+    for (const q of v ? this.vendings : []) {
+      const d = Math.hypot(q.x - v!.x, q.z - v!.z);
+      q.mesh.children[1].visible = d < 7;
+      q.mesh.children[2].visible = d < 10;
+    }
     for (const [kind, [a, b, c]] of this.inst) {
       let n = 0,
         line = 0,

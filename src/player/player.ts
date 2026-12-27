@@ -54,7 +54,7 @@ export class Player {
   /** 自分の武器の育ち具合 */ mine: Arm = PLAIN;
   own: GearId = 'fists';
   hero: HeroId = 'taira';
-  outfit: OutfitId = 'vest';
+  outfit: OutfitId = 'suit';
   model = heroModel('taira');
   readonly trails = [new Trail(), new Trail()];
   stick = { x: 0, y: 0, mag: 0 };
@@ -541,7 +541,7 @@ export class Player {
       }
       const at = end + q.lead;
       this.blade = b;
-      this.model.pose(`swing:${ref}`, (t - at) * q.rate, 26);
+      this.model.pose(`swing:${ref}`, q.read(t - at), 26);
       if (t >= at && t - dt < at) this.arc(b, last && m.crush >= 3);
       break;
     }

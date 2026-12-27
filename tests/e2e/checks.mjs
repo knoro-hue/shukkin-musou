@@ -1,4 +1,5 @@
 /** 表示・タッチ・保存・終盤の確認。npm run build && npm run test:checks */
+import { chromium } from 'playwright';
 import { freshSave, life, phone, runAt, serve, sleep, SHOTS } from './lib.mjs';
 
 const s = await serve();
@@ -188,8 +189,8 @@ const groups = {
         await look('hero-mix-mark');
         await d.button('[data-a=tab-wear]');
         await sleep(200);
-        await d.button('[data-a=hoodie]');
-        await d.page.waitForFunction(() => __game.player.outfit === 'hoodie');
+        await d.button('[data-a=tweed]');
+        await d.page.waitForFunction(() => __game.player.outfit === 'tweed');
         await look('hero-mix');
         await d.button('[data-a=tab-cat]');
         await sleep(200);
@@ -200,7 +201,7 @@ const groups = {
           `${n} 主人公・武器・属性・服装を別々に選べる`,
           await d.page.evaluate(() => {
             const l = __game.life;
-            return [l.hero, l.gear, l.element, l.outfit, l.owned.length].join() === 'taira,hammer,light,hoodie,2';
+            return [l.hero, l.gear, l.element, l.outfit, l.owned.length].join() === 'taira,hammer,light,tweed,2';
           }),
         );
         await sleep(300);
@@ -244,6 +245,10 @@ const groups = {
           await d.button('#cmd [data-k=back]');
           await sleep(150);
         }
+        // 最初の一手で倒しきると、相手の番が来ない
+        await d.page.evaluate(() => {
+          for (const f of __game.world.living) f.maxHp = f.hp = 1e5;
+        });
         await d.button('#cmd [data-k=attack]');
         ok(
           `${n} 攻撃を選ぶと、命令が消えて技が出る`,
@@ -275,8 +280,8 @@ const groups = {
         await sleep(300);
         await d.button('[data-a=wear]');
         await look('wear');
-        await d.button('[data-a=black]');
-        await d.page.waitForFunction(() => __game.player.outfit === 'black');
+        await d.button('[data-a=three]');
+        await d.page.waitForFunction(() => __game.player.outfit === 'three');
         await sleep(300);
         await d.button('[data-a=back]');
         await sleep(300);
@@ -351,7 +356,7 @@ const groups = {
         const g1 = await d.page.evaluate(() =>
           [__game.life.skill.power, __game.player.power.toFixed(3), __game.life.money].join(),
         );
-        // 鍛えた 1.08 倍に、途中で着替えた黒服の 1.15 倍と、レベルの分が掛かる
+        // 鍛えた 1.08 倍に、途中で着替えた三つ揃いの 1.15 倍と、レベルの分が掛かる
         const up = await d.page.evaluate(() => 1 + 0.025 * (__game.life.lv - 1));
         ok(`${n} 腕力を鍛えられる`, g1 === `1,${(1.08 * 1.15 * up).toFixed(3)},64000`, g1);
         await d.button('[data-a=back]');
@@ -1313,7 +1318,7 @@ const groups = {
         w = g.world,
         out = {},
         B = g.battle;
-      for (const id of ['vest', 'shirt', 'hoodie', 'black']) {
+      for (const id of ['suit', 'three', 'double', 'blazer', 'tweed', 'knit', 'vest', 'coat']) {
         for (const f of w.foes) f.dispose();
         w.foes = [];
         g.life.outfit = id;
@@ -1336,7 +1341,7 @@ const groups = {
       }
       return out;
     });
-    const { vest: V, shirt: H, hoodie: P, black: B } = s;
+    const { suit: V, vest: H, tweed: P, three: B } = s;
     ok(
       `${n} 服装で体力・足・威力・守りが変わる`,
       P.max > V.max && B.max < V.max && H.speed > V.speed && B.power > V.power && P.taken < V.taken,
@@ -1344,7 +1349,7 @@ const groups = {
     );
     ok(
       `${n} 服装の能力が働く`,
-      H.thrift < 1 && P.rest === 15 && B.gauge === 30 && V.gauge === 0 && V.rest === 0,
+      H.thrift < 1 && Math.round(P.rest) === 15 && B.gauge === 30 && V.gauge === 0 && V.rest === 0,
       JSON.stringify(s),
     );
     ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
@@ -1639,6 +1644,7 @@ Object.assign(groups, {
       const A = AudioContext;
       window.__ctx = [];
       window.__bgm = [];
+      window.__sfx = [];
       window.AudioContext = class extends A {
         constructor() {
           super();
@@ -1647,9 +1653,10 @@ Object.assign(groups, {
         createBufferSource() {
           const q = super.createBufferSource(),
             start = q.start.bind(q);
-          // 長い曲だけを数える（効果音の素は1秒）
+          // 繰り返す曲と、録音の効果音を分けて数える
           q.start = (...a) => {
-            if (q.buffer.duration > 20) window.__bgm.push(Math.round(q.loopEnd - q.loopStart));
+            if (q.loop && q.buffer.duration > 20) window.__bgm.push(Math.round(q.loopEnd - q.loopStart));
+            else if (q.buffer.duration > 40) window.__sfx.push(+(a[1] ?? 0).toFixed(2));
             start(...a);
           };
           return q;
@@ -1676,6 +1683,28 @@ Object.assign(groups, {
     await d.page.evaluate(() => __game.enrage(__game.story.actors.find((a) => a.def.foe === 'jerk')));
     ok(`${n} 喧嘩で速い曲に変わる`, await music(89));
     await d.page.waitForFunction(() => __game.mode === 'play' && __game.battle);
+    const hits = await d.page.evaluate(async () => {
+      const g = __game,
+        out = {},
+        audio = window.__audio;
+      for (const arm of ['fists', 'legs', 'umbrella', 'rulers', 'harisen', 'hammer', 'stapler', 'cards', 'psy']) {
+        const seen = new Set();
+        for (const id of ['swing', 'swingHeavy', 'hit', 'heavy']) {
+          const from = window.__sfx.length;
+          await new Promise((q) => setTimeout(q, 60));
+          audio.sfx(id, arm);
+          for (const t of window.__sfx.slice(from)) seen.add(t);
+        }
+        out[arm] = [...seen];
+      }
+      return out;
+    });
+    const spots = Object.values(hits).flat();
+    ok(
+      `${n} 振り・当たりの音が武器ごとに違う録音`,
+      Object.values(hits).every((v) => v.length >= 4) && new Set(spots).size === spots.length,
+      JSON.stringify(hits),
+    );
     await d.page.evaluate(() => kill());
     await d.button('[data-a=ok]');
     ok(`${n} 片づくと街の曲に戻る`, await music(88));
@@ -1684,6 +1713,34 @@ Object.assign(groups, {
     ok(`${n} 一時停止で止まる`, (await d.page.evaluate(() => window.__ctx[0].state)) === 'suspended');
     ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
+  },
+  起動の向き: async (n) => {
+    // 本体の読み込みを止めて、起動中の画面だけを見る
+    for (const [w, h, turned] of [
+      [390, 844, true],
+      [844, 390, false],
+    ]) {
+      const browser = await chromium.launch(),
+        page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+      await page.route('**/*.js', () => {});
+      await page.goto(s.url, { waitUntil: 'commit' });
+      await page.waitForSelector('#boot b');
+      const r = await page.evaluate(() => {
+        const b = document.querySelector('#boot b').getBoundingClientRect(),
+          a = document.getElementById('boot').getBoundingClientRect();
+        return {
+          tall: b.height > b.width,
+          full: Math.abs(a.width - innerWidth) < 2 && Math.abs(a.height - innerHeight) < 2,
+          left: a.left,
+        };
+      });
+      ok(
+        `${n} ${w}×${h} 読み込み中の画面も横向き`,
+        r.tall === turned && r.full && Math.abs(r.left) < 1,
+        JSON.stringify(r),
+      );
+      await browser.close();
+    }
   },
   PCと負荷: async (n) => {
     const d = await phone(s.url, { w: 1280, h: 800, save: freshSave(), pc: true });
@@ -1771,6 +1828,12 @@ Object.assign(groups, {
         go(...v);
         await wait(450);
         out[k] = [I.render.calls, I.render.triangles];
+        // 歩く社員の並びで変わるので、しばらく動かして一番多いときを見る
+        for (let i = 0; v[0] === 'office' && i < 15; i++) {
+          for (let j = 0; j < 120; j++) g.tick(1 / 60);
+          g.draw();
+          out[k] = out[k].map((x, q) => Math.max(x, [I.render.calls, I.render.triangles][q]));
+        }
       }
       for (const id of ['M', 'C', 'G', 'H']) {
         go(id === 'H' ? 'top' : 'office', [0, -5, 0]);
@@ -1936,15 +1999,23 @@ groups['狙いと魔法'] = async (n) => {
     return [q.x, q.y, w.living.length];
   });
   await sleep(900); // 溜まった描画を先に済ませる
+  await d.page.evaluate(() => {
+    window.T = [];
+    for (const k of ['pointerdown', 'pointerup']) addEventListener(k, (e) => T.push(Math.round(e.timeStamp)), true);
+  });
   await d.touch.tap(at[0] * d.w, at[1] * d.h);
-  await sleep(60);
+  await d.page.waitForFunction(() => __game.world.fight.target === want, null, { timeout: 3000 }).catch(() => {});
   const tap = await get(() => {
     const F = __game.world.fight;
     const a = F.target === want;
     F.aim(null);
     return [a, F.target !== want];
   });
-  ok(`${n} 触れた相手へ狙いが替わり、次の相手へも送れる`, tap.every(Boolean), tap.join() + at.join());
+  ok(
+    `${n} 触れた相手へ狙いが替わり、次の相手へも送れる`,
+    tap.every(Boolean),
+    tap.join() + at.join() + ' 押した時間 ' + (await get(() => T.join())),
+  );
   const M = await get(() => {
     const g = __game,
       p = g.player,

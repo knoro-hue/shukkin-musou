@@ -641,7 +641,7 @@ export function office(def: StageDef, night: boolean): Scenery {
         const ahead = (x - p.x) * fx + (z - p.z) * fz,
           side = Math.abs((x - p.x) * fz - (z - p.z) * fx);
         if (v && (ahead < 0.2 || side > ahead * p.wide + 0.9 || (side < 0.55 && ahead < reach))) return -1;
-        return ahead < 2.6 ? 0 : ahead < 8 ? 1 : 2;
+        return ahead < 2.1 ? 0 : ahead < 7 ? 1 : 2;
       };
       for (const q of seats) {
         const ahead = (q.x - p.x) * fx + (q.z - p.z) * fz,

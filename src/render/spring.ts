@@ -11,7 +11,9 @@ export interface Sway {
   /** 髪。前・右・後・左の根元側、続けて毛先側 */ hair: { value: THREE.Vector4[] };
   /** 裾。前から右回り */ hem: { value: THREE.Vector4[] };
   /** 胸元。w は風の位相 */ bust: { value: THREE.Vector4 };
-  /** 頭のてっぺん、腰、裾（0 なら裾は揺らさない）、胸元の高さ */ span: { value: THREE.Vector4 };
+  /** 頭のてっぺん、腰、裾（スカートは正、長い上着は負、0 なら揺らさない）、胸元の高さ */ span: {
+    value: THREE.Vector4;
+  };
 }
 export const still = (): Sway => ({
   hair: { value: Array.from({ length: LOCKS * 2 }, () => new THREE.Vector4()) },
@@ -81,7 +83,7 @@ export class Springs {
         r = add(bone.head, [x * 0.1, 0.05, z * 0.1], [x, 0, z], FEEL.root, s.hair.value[i]);
       add(bone.head, [x * 0.12, -0.17, z * 0.12], [x, 0, z], FEEL.tip, s.hair.value[LOCKS + i], r);
     }
-    if (s.span.value.z > 0)
+    if (s.span.value.z)
       for (let i = 0; i < HEMS; i++) {
         const a = (i / HEMS) * Math.PI * 2;
         add(

@@ -21,6 +21,7 @@ export const TEXT = {
       'Zen角ゴシック New・Zenオールド明朝（The Zen Kaku Gothic・Zen Old Mincho Project Authors）、Rajdhani（Indian Type Foundry）。SIL Open Font License 1.1',
     ],
     ['路面・壁・空', 'Poly Haven の写真素材（CC0）を加工<br>https://polyhaven.com'],
+    ['効果音', 'OpenGameArt.org の CC0 の録音素材を重ねて加工（一覧は CREDITS.md）'],
     [
       '音楽',
       'OpenGameArt.org の CC0 楽曲を加工<br>MintoDog、nene、omfgdude（ループ編集 qubodup）<br>https://opengameart.org',

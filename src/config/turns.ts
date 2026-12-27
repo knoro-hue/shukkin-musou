@@ -44,3 +44,12 @@ export const GAP: Record<StyleId, number> = {
 export const STEP = { dash: { base: 0.2, perM: 0.05, max: 0.62 }, back: 0.5, foe: 0.32, think: 0.28 };
 /** 主人公の立ち位置 */
 export const HOME = { x: 0, z: 3.4 };
+
+/** 大技の見せ方。溜めて止まり、一気に振り抜き、決めの形で残る */
+export const GRAND = {
+  /** 技の名乗り（秒） */ pose: 0.46,
+  /** 振りかぶって止まる長さ。技の締め、攻撃の締め、離れて撃つ技 */ hold: { tech: 0.34, chain: 0.2, far: 0.24 },
+  /** 跳び上がる高さ。重い技ほど高い */ jump: { base: 0.7, perCrush: 0.1, max: 1.5 },
+  /** 突きの前に身を引く距離 */ recoil: 0.7,
+  /** 振り抜いた形で残る長さ */ keep: { tech: 0.36, chain: 0.2 },
+};

@@ -17,9 +17,11 @@ const SHARE = {
   brow: 0.014,
   iris: 0.016,
   light: 0.01,
-  body: 0.13,
-  tops: 0.24,
-  bottom: 0.11,
+  body: 0.12,
+  tops: 0.25,
+  vest: 0.09,
+  inner: 0.09,
+  bottom: 0.13,
   acc: 0.025,
   shoe: 0.055,
   back: 0.02,
@@ -29,6 +31,50 @@ const SHARE = {
 };
 const FACE = ['face', 'mouth', 'eyewhite', 'line', 'lash', 'brow', 'iris', 'light'],
   FLAT = [...FACE.slice(1), 'back', 'wisp'];
+// 遠くで使う粗い形の配分。まとめて減らすと、面の多い服に取られて髪や手が消える
+const COARSE = {
+  face: 0.13,
+  hair: 0.25,
+  hair2: 0.05,
+  body: 0.1,
+  tops: 0.22,
+  vest: 0.12,
+  bottom: 0.15,
+  inner: 0.05,
+  shoe: 0.05,
+  eyewhite: 0.008,
+  iris: 0.012,
+  line: 0.012,
+  lash: 0.016,
+  brow: 0.01,
+};
+// 大勢を描く人物。いちばん粗い形を crowd.json に分けて持つ
+const CROWD = [
+    'ichinose',
+    'tamura',
+    'oda',
+    'kuroki',
+    'reception',
+    'sakura',
+    'morishita',
+    'noguchi',
+    'walk1',
+    'walk2',
+    'walk3',
+  ],
+  low = {};
+/** 部位ごとに面を減らす。形を保って減らしきれない部位は、細部を捨てて減らす */
+const coarse = (parts, pos, at, tris, keys) => {
+  const use = keys.filter((k) => parts[k]?.length),
+    sum = use.reduce((a, k) => a + COARSE[k], 0);
+  return use.flatMap((k) => {
+    const src = new Uint32Array(parts[k]),
+      want = Math.min(src.length, Math.max(4, Math.round((tris * COARSE[k]) / sum)) * 3);
+    let [q] = M.simplifyWithAttributes(src, pos, 3, at, 5, [0.1, 0.1, 0.1, 0.4, 0.4], null, want, 0.3, []);
+    if (q.length > want * 1.25) [q] = M.simplifySloppy(q, pos, 3, null, want, 1);
+    return [...q];
+  });
+};
 fs.mkdirSync(out, { recursive: true });
 let total = 0;
 for (const f of fs.readdirSync(src).filter((x) => x.endsWith('.json'))) {
@@ -42,7 +88,9 @@ for (const f of fs.readdirSync(src).filter((x) => x.endsWith('.json'))) {
     const n = p.pos.length / 3,
       pos = new Float32Array(p.pos),
       nor = new Float32Array(p.nor),
-      want = Math.min(p.idx.length, Math.round(d.mark.tris * SHARE[p.key]) * 3),
+      // 上着なしのベストは、上着の分の面を使う
+      share = p.key === 'vest' && !d.parts.some((q) => q.key === 'tops') ? 0.22 : SHARE[p.key],
+      want = Math.min(p.idx.length, Math.round(d.mark.tris * share) * 3),
       at = new Float32Array(n * 5);
     for (let i = 0; i < n; i++)
       at.set([nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], p.uv[i * 2], p.uv[i * 2 + 1]], i * 5);
@@ -76,10 +124,12 @@ for (const f of fs.readdirSync(src).filter((x) => x.endsWith('.json'))) {
     if (FACE.includes(p.key)) faceCount = P.length;
   }
   // 遠くで使う粗い面。頂点は近くの形と共有する
-  const far = Math.round(Math.max(420, Math.min(2600, d.mark.tris * 0.24))) * 3,
+  const far = Math.round(Math.max(900, Math.min(2600, d.mark.tris * 0.25))),
     fp = new Float32Array(P.flatMap((v) => v.p)),
     fa = new Float32Array(P.flatMap((v) => [...v.n, ...v.u]));
-  let [L] = M.simplifyWithAttributes(new Uint32Array(I), fp, 3, fa, 5, [0.1, 0.1, 0.1, 0.6, 0.6], null, far, 0.2, []);
+  const parts = {};
+  for (let i = 0; i < I.length; i += 3) (parts[P[I[i]].k] ??= []).push(I[i], I[i + 1], I[i + 2]);
+  let L = coarse(parts, fp, fa, far, Object.keys(COARSE));
   // 頂点を続けて使い回せる順に並べる
   const tidy = (idx) => {
     const a = new Uint32Array(idx),
@@ -112,10 +162,15 @@ for (const f of fs.readdirSync(src).filter((x) => x.endsWith('.json'))) {
   for (const v of P.slice(0, faceCount))
     for (const x of v.m) o = b.writeInt8(Math.max(-127, Math.min(127, Math.round(x * 4000))), o);
   const name = f.slice(0, -5);
+  if (CROWD.includes(name)) {
+    const q = coarse(parts, fp, fa, 400, ['face', 'hair', 'hair2', 'body', 'tops', 'bottom', 'inner', 'shoe']);
+    low[name] = Buffer.from(Uint16Array.from(q).buffer).toString('base64');
+  }
   fs.writeFileSync(path.join(out, name + '.bin'), b);
   fs.copyFileSync(path.join(src, name + '.webp'), path.join(out, name + '.webp'));
   const kb = (b.length + fs.statSync(path.join(src, name + '.webp')).size) / 1024;
   total += kb;
   console.log(name, V, 'v', I.length / 3, 't', L.length / 3, '遠', Math.round(kb), 'KB');
 }
+if (Object.keys(low).length === CROWD.length) fs.writeFileSync(path.join(out, 'crowd.json'), JSON.stringify(low));
 console.log('合計', Math.round(total), 'KB');

@@ -193,18 +193,36 @@ const snap = (t: number, pre: number) =>
   t < 0 ? (t < -pre ? t : -pre * (-t / pre) ** 0.98) : t < 0.5 ? 0.5 * (1 - (1 - t / 0.5) ** 1.06) : t;
 /** 胴のひねりを元の動きより大きくして、絵の決めポーズに近づける */
 const COIL = ['hips', 'spine', 'torso'].map(id),
-  coil = (out: Sample) => {
+  coil = (out: Sample, more = 0) => {
     for (const i of COIL) {
       const q = out.q[i];
       if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
       const n = Math.hypot(q.x, q.y, q.z),
-        half = Math.atan2(n, q.w) * 1.1;
+        half = Math.atan2(n, q.w) * (1.1 + more);
       if (n > 1e-5 && half < 1.4) {
         const k = S(half) / n;
         q.set(q.x * k, q.y * k, q.z * k, Math.cos(half));
       }
     }
   };
+/** 大技のための姿勢。どれも 0〜1 */
+export interface Brace {
+  /** 腰を落として、体を深くひねる */ low: number;
+  /** 宙で足をたたむ */ tuck: number;
+}
+const brace = (out: Sample, { low, tuck }: Brace) => {
+  const a = low * 0.42,
+    b = tuck;
+  add(out, {
+    spine: [0.12 * low - 0.1 * b, 0, 0],
+    legL1: [-a - 0.95 * b, 0, 0.1 * low],
+    legR1: [-a - 0.1 * b, 0, -0.1 * low],
+    legL2: [a * 2 + 1.35 * b, 0, 0],
+    legR2: [a * 2 + 1.05 * b, 0, 0],
+    footL: [-a + 0.3 * b, 0, 0],
+    footR: [-a + 0.4 * b, 0, 0],
+  });
+};
 const swing = (ref: SwingRef): ((t: number) => Play) => {
   const { s, flip, arms } = bladeOf(ref);
   return (raw) => {
@@ -321,7 +339,7 @@ export function mix(out: Sample, b: Sample, k: number) {
 }
 
 /** 名前と時刻の姿勢を out に書く。返り値は床の扱い */
-export function motion(name: string, t: number, out: Sample): NonNullable<Play['ground']> {
+export function motion(name: string, t: number, out: Sample, more?: Brace): NonNullable<Play['ground']> {
   const p = find(name)(t);
   read(p.clip, p.t, !!p.loop, out);
   if (p.stay) {
@@ -332,11 +350,12 @@ export function motion(name: string, t: number, out: Sample): NonNullable<Play['
     out.root[0] = 0;
     out.root[2] = -0.04;
   }
-  if (name.startsWith('swing:')) coil(out);
+  if (name.startsWith('swing:')) coil(out, more ? more.low * 0.16 : 0);
   if (p.flip) mirror(out);
   if (p.twin) mirror(out, ARM_L);
   if (p.over) read(p.over.clip, p.over.t, !!p.over.loop, out, p.over.bones);
   if (p.add) add(out, p.add);
+  if (more && (more.low || more.tuck)) brace(out, more);
   return p.ground ?? 'planted';
 }
 

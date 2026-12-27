@@ -94,7 +94,7 @@ describe('給料と評価', () => {
   it('増減は決めた幅に収まり、下限と上限を超えない', () => {
     for (const k of Object.keys(DELTA) as (keyof typeof DELTA)[])
       for (let i = 0; i < 200; i++) {
-        const l = newLife(1, 'taira', 'umbrella', 'shirt'),
+        const l = newLife(1, 'taira', 'umbrella', 'coat'),
           r = apply(l, k);
         expect(r.pay).toBeGreaterThanOrEqual(DELTA[k].pay[0]);
         expect(r.pay).toBeLessThanOrEqual(DELTA[k].pay[1]);
@@ -107,9 +107,9 @@ describe('給料と評価', () => {
     for (let i = 0; i < 80; i++) apply(l, 'great');
     expect(l.rating).toBe(100);
   });
-  it('ベストを着ていると、増える額は2割増え、減る額は2割減る', () => {
+  it('スーツを着ていると、増える額は2割増え、減る額は2割減る', () => {
     for (const k of ['great', 'fail'] as const) {
-      const [a, b] = (['shirt', 'vest'] as const).map(
+      const [a, b] = (['coat', 'suit'] as const).map(
         (o) => apply(newLife(1, 'taira', 'umbrella', o), k, () => 0.5).pay,
       );
       expect(b / a).toBeCloseTo(k === 'great' ? 1.2 : 0.8, 1);
@@ -178,9 +178,9 @@ describe('成長と買い物', () => {
       if (i) expect(s.price).toBeGreaterThan(SHOP[i - 1].price);
     });
     expect(newLife(1, 'matoba').owned).toEqual(['fists', 'stapler']);
-    const l2 = reviveLife(newLife(1, 'matoba', 'hammer', 'hoodie'));
-    expect([l2.owned, l2.gear, l2.outfit]).toEqual([['fists', 'hammer'], 'hammer', 'hoodie']);
-    expect(reviveLife({ ...newLife(1), outfit: 'x' } as never).outfit).toBe('vest');
+    const l2 = reviveLife(newLife(1, 'matoba', 'hammer', 'hoodie' as never));
+    expect([l2.owned, l2.gear, l2.outfit]).toEqual([['fists', 'hammer'], 'hammer', 'tweed']);
+    expect(reviveLife({ ...newLife(1), outfit: 'x' } as never).outfit).toBe('suit');
   });
   it('武器を選べなかった頃の保存も読み込める', () => {
     const { hero: _h, ...old } = newLife(4);

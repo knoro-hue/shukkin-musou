@@ -21,6 +21,7 @@ export interface Mark {
 }
 export interface Person {
   /** スカートの人物か */ skirt: boolean;
+  /** 裾の長い上着の人物か */ long: boolean;
   geo: THREE.BufferGeometry;
   bones: Record<string, V3>;
   mark: Mark;
@@ -28,7 +29,9 @@ export interface Person {
 }
 
 /** スカートの人物。蹴りや転倒で足が上がっても困らないよう、下に黒いショートパンツを履かせる */
-const SKIRTS = new Set(['taira-vest', 'reception', 'morishita', 'sakura', 'ichinose', 'walk2', 'mint']);
+const SKIRTS = new Set(['mint']);
+/** コートと長いカーディガンの人物。裾が揺れる（tools/people/cast.py） */
+const LONG = /-(coat|knit)$|^(kuroki|morishita|uncle|walk2|walk3)$/;
 const maps = new Map<string, THREE.Texture>(),
   people = new Map<string, Person>(),
   files = new Map<string, Uint8Array>(),
@@ -94,7 +97,11 @@ function bytes(name: string): Uint8Array<ArrayBuffer> {
 /** 貼り絵の中で、顔の肌と、目や口などの部品が置いてある所か */
 const isSkin = (u: number, v: number) => u > 0.4375 && u < 0.75 && v < 0.3125,
   isPart = (u: number, v: number) =>
-    v > 0.5 && !(u > 0.4375 && u < 0.75 && v < 0.6875) && !(u < 0.4375 && v < 0.625) && !(u < 0.25 && v < 0.6875);
+    v > 0.5 &&
+    (v < 0.875 || (u > 0.9375 && v > 0.9375)) &&
+    !(u > 0.4375 && u < 0.75 && v < 0.6875) &&
+    !(u < 0.4375 && v < 0.625) &&
+    !(u < 0.25 && v < 0.6875);
 export const isFace = (u: number, v: number) => isSkin(u, v) || isPart(u, v);
 
 export function person(name: string): Person {
@@ -188,7 +195,14 @@ export function person(name: string): Person {
     maps.get(name)!.userData.shorts = [hip - (hip - h.bones.legR2[1]) * 0.45, hip + 0.08];
   }
   maps.get(name)!.userData.top = h.mark.top[1];
-  const out = { skirt: SKIRTS.has(name), geo, bones: h.bones, mark: h.mark, map: maps.get(name)! };
+  const out = {
+    skirt: SKIRTS.has(name),
+    long: LONG.test(name),
+    geo,
+    bones: h.bones,
+    mark: h.mark,
+    map: maps.get(name)!,
+  };
   people.set(name, out);
   return out;
 }

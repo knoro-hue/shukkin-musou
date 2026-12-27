@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { STYLES } from '../../src/config/moves';
-import { bladeOf, type SwingRef } from '../../src/config/swings';
+import { bladeOf, timeOf, type SwingRef } from '../../src/config/swings';
 import { describe, expect, it } from 'vitest';
 import { BONES, CLIP_INFO, clip, gait, motion, MOVES, sample, type Sample } from '../../src/render/motion';
 
@@ -54,14 +54,18 @@ describe('人物の動き', () => {
     for (const k of seen) {
       const [ref, quick] = k.split('|'),
         d = bladeOf(ref as SwingRef),
-        dt = (d.s.rate * Number(quick)) / 60;
+        T = timeOf(d, Number(quick));
       expect(d.s.rate * Number(quick), `${k} 速すぎる早回し`).toBeLessThan(1.45);
-      motion(`swing:${ref}`, -d.s.pre, a);
-      for (let t = -d.s.pre + dt; t < d.s.post; t += dt) {
-        motion(`swing:${ref}`, t, b);
+      motion(`swing:${ref}`, T.read(-T.lead), a);
+      for (let t = -T.lead; t < T.tail; t += 1 / 60) {
+        motion(`swing:${ref}`, T.read(t + 1 / 60), b);
         expect(jump(a, b), `${k} ${t.toFixed(2)}`).toBeLessThan(50);
-        motion(`swing:${ref}`, t, a);
+        motion(`swing:${ref}`, T.read(t + 1 / 60), a);
       }
+      // 引きつけの前半は、振り抜きよりずっとゆっくり動く
+      expect((T.read(-T.whip) - T.read(-T.lead)) / (T.lead - T.whip), `${k} ため`).toBeLessThan(
+        (-T.read(-T.whip) / T.whip) * 0.8,
+      );
     }
   });
   it('歩き・走りの継ぎ目が飛ばない', () => {

@@ -1,4 +1,7 @@
+import type { StyleId } from '../config/moves';
 import { Bgm } from './bgm';
+import type { CueId } from './cues';
+import { Kit } from './kit';
 import type { TrackId } from './tracks';
 
 type Sfx =
@@ -33,10 +36,32 @@ type Sfx =
   | 'copier'
   | 'push';
 
+/** 録音の音に置き換えるもの [音, 大きさ, 高さ]。~ は、いま持っている武器の音になる */
+const RECORDED: Partial<Record<Sfx, [CueId | '~swing' | '~big' | '~hit' | '~smash', number, number?]>> = {
+  swing: ['~swing', 0.9],
+  swingHeavy: ['~big', 1],
+  hit: ['~hit', 1],
+  heavy: ['~smash', 1],
+  shoot: ['stapler.shot', 0.9],
+  throw: ['leap', 1],
+  dodge: ['dash', 0.9],
+  hurt: ['hurt', 1],
+  guard: ['guard', 0.9],
+  perfect: ['parry', 0.75],
+  break: ['smash', 0.8],
+  stamp: ['boom', 1],
+  copier: ['boom', 0.9, 1.15],
+  coin: ['coin', 0.6],
+  heal: ['heal', 0.7],
+  paper: ['cards.swing', 0.8],
+  charge: ['psy.big', 0.8, 0.8],
+  inhale: ['psy.big', 0.9, 0.55],
+};
+
 /** BGM の大きさ（効果音に対して） */
 const MUSIC = 0.5;
 
-/** 効果音をその場で合成し、BGM は音源を流す。最初のタップまで何も鳴らさない */
+/** 戦いの音は録音（kit.ts）、画面の合図はその場で合成し、BGM は音源を流す。最初のタップまで何も鳴らさない */
 class AudioEngine {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -44,7 +69,10 @@ class AudioEngine {
   private noise!: AudioBuffer;
   private volume = 0.7;
   private bgm = new Bgm();
-  private last = new Map<Sfx, number>();
+  private kit = new Kit();
+  /** 強い一撃の間だけ曲を下げる */ private dip!: GainNode;
+  /** いま持っている武器。振りと当たりの音が変わる */ arm: StyleId = 'fists';
+  private last = new Map<string, number>();
   private paused = false;
 
   /** ユーザー操作の中から呼ぶこと（iOS の制限対策） */
@@ -66,12 +94,14 @@ class AudioEngine {
       comp.connect(c.destination);
       this.music = c.createGain();
       this.music.gain.value = MUSIC;
-      this.music.connect(this.master);
+      this.dip = c.createGain();
+      this.music.connect(this.dip).connect(this.master);
       this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       this.bgm.attach(c, this.music);
     }
+    void this.kit.open(this.ctx);
     if (!this.paused && this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
   }
   get running() {
@@ -103,6 +133,7 @@ class AudioEngine {
   }
   /** まだ使っていない曲も、裏で先に読み込む */
   preload() {
+    void this.kit.fetch().catch(() => undefined);
     this.bgm.preload();
   }
 
@@ -156,11 +187,33 @@ class AudioEngine {
     s.stop(at + len + 0.02);
   }
 
-  sfx(id: Sfx) {
+  /** 録音の音を鳴らす。まだ読めていなければ false */
+  cue(id: CueId, gain = 1, rate = 1, delay = 0): boolean {
+    const c = this.ctx;
+    if (!c || c.state !== 'running' || !this.kit.ready) return false;
+    // 同じ音の重なりすぎを防ぐ
+    if (c.currentTime + delay - (this.last.get(id) ?? -1) < 0.035) return true;
+    this.last.set(id, c.currentTime + delay);
+    this.kit.play(c, this.master, id, gain, rate, delay);
+    if (id.endsWith('.smash') || id === 'boom') this.duckFor(0.3);
+    return true;
+  }
+  /** 曲を一瞬だけ下げて、一撃を前に出す */
+  private duckFor(sec: number) {
+    const g = this.dip.gain,
+      t = this.ctx!.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(0.45, t, 0.012);
+    g.setTargetAtTime(1, t + sec * 0.5, sec * 0.5);
+  }
+
+  /** arm は、持っている武器と違う音で鳴らすとき */
+  sfx(id: Sfx, arm: StyleId = this.arm) {
     const c = this.ctx;
     if (!c || c.state !== 'running') return;
+    const r = RECORDED[id];
+    if (r && this.cue((r[0][0] === '~' ? `${arm}.${r[0].slice(1)}` : r[0]) as CueId, r[1], r[2])) return;
     const t = c.currentTime;
-    // 同じ音の重なりすぎを防ぐ
     if (t - (this.last.get(id) ?? -1) < 0.035) return;
     this.last.set(id, t);
     switch (id) {

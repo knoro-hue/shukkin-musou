@@ -235,7 +235,7 @@ export class Cat {
     w.events.popup(String(Math.round(dmg)), f.x + rand(-0.3, 0.3), f.isBoss ? 2.8 : 2, f.z, big ? 'dmg big' : 'dmg');
     w.fx.blaze.slash(f.x, 1.1, f.z, rand(0, 6.28), big ? 1.8 : 1.1, 1.2, rand(-1, 1), el, 0.24, 0.6);
     w.fx.blaze.hit(f.x, 1.1, f.z, big, el);
-    audio.sfx(big ? 'heavy' : 'hit');
+    audio.sfx(big ? 'heavy' : 'hit', 'rulers');
     w.fx.hitStop(big ? 0.05 : 0.015);
     w.fx.addShake(big ? 0.25 : 0.06);
   }
@@ -318,7 +318,7 @@ export class Cat {
       w.fx.blaze.aura(this.x, this.y, this.z, p.element, 0.5, 1);
       if (s.role === 'orbit' && Math.floor(t * 8) !== Math.floor((t - dt) * 8)) {
         w.fx.blaze.slash(T.x, rand(0.7, 1.7), T.z, q, 2, 1.4, rand(-1, 1), p.element, 0.26, 0.7);
-        audio.sfx('swing');
+        audio.sfx('swing', 'rulers');
       }
     } else if (t < s.last) {
       const k = (t - from) / DROP.sec;

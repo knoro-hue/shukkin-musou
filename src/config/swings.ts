@@ -111,8 +111,36 @@ export const bladeOf = (ref: SwingRef): Blade => {
     arms,
   };
 };
+/** ひと振りの緩急。ゆっくり引きつけ、ほとんど止まってから振り抜き、余韻を残す */
+export const PACE = {
+  /** 元の動きに対する、ひと振りの長さ */ long: 1.5,
+  /** 引きつけのうち、振り抜きに使う割合 */ whip: 0.5,
+  /** 振り抜きの速さ（元の動きに対する倍率） */ speed: 0.85,
+  /** 当たった後の減速の強さ。大きいほど、はじめ速く後で止まる */ settle: 1.4,
+};
+/** 引きつけの読み方。remain は当たるまでの秒、lead は引きつけ全体の秒。返すのは素材の秒（当たる瞬間が 0） */
+export const windup = (b: Blade, remain: number, lead: number, quick = 1) => {
+  const cut = b.s.pre * PACE.whip,
+    whip = Math.min(cut / (b.s.rate * quick * PACE.speed), lead * 0.6);
+  if (remain <= whip) return (-cut * remain) / whip;
+  const k = Math.min(1, (remain - whip) / Math.max(0.001, lead - whip));
+  return -cut - (b.s.pre - cut) * k ** 1.8;
+};
 /** 始まりから当たるまでと、当たってから次へ移るまでの秒数。quick は技の速さの倍率 */
 export const timeOf = (b: Blade, quick = 1) => {
-  const r = b.s.rate * quick;
-  return { rate: r, lead: b.s.pre / r, tail: b.s.post / r };
+  const r = b.s.rate * quick,
+    lead = (b.s.pre / r) * PACE.long,
+    tail = (b.s.post / r) * PACE.long;
+  return {
+    lead,
+    tail,
+    /** 振り抜きにかかる秒 */ whip: (b.s.pre * PACE.whip) / (r * PACE.speed),
+    /** 当たる瞬間からの秒を、素材の秒にする */
+    read: (t: number) =>
+      t < 0
+        ? windup(b, -t, lead, quick)
+        : t < tail
+          ? b.s.post * (1 - (1 - t / tail) ** PACE.settle)
+          : b.s.post + (t - tail) * r * 0.25,
+  };
 };

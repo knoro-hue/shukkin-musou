@@ -35,7 +35,7 @@ CAST = {
 }
 
 # 選べる主人公。頭（顔・髪）と服を掛け合わせる。名前は「主人公-服」
-TRIS, SIZE = 12000, 1536
+TRIS, SIZE = 11800, 1536
 HEADS = {
     'taira': dict(face=SB, hair=VR, hairc=(118, 72, 58), iris=(60, 150, 160), mood=('Joy', .2)),
     'hayase': dict(face=FU, hair=HM, hairc=(74, 50, 44), iris=(150, 92, 52)),
@@ -43,13 +43,54 @@ HEADS = {
     'matoba': dict(face=HM, hair=VT, hairc=(120, 128, 152), iris=(90, 120, 190)),
     'fumizuki': dict(face=HM, hair=FU, hairc=(236, 178, 92), iris=(110, 160, 80), mood=('Joy', .4)),
 }
-# 服ごとの体と色。主人公ごとの色は COLOR（ベスト、ネクタイ）
-COLOR = {'taira': ((70, 150, 150), (248, 206, 96)), 'hayase': ((46, 74, 132), (222, 52, 58)), 'iwakura': ((150, 98, 54), (72, 96, 66)), 'matoba': ((92, 84, 140), (240, 200, 90)), 'fumizuki': ((226, 176, 62), (60, 110, 170))}
+# 服。素材（cloth）と形（ゆとり・丈・肩・襟・ズボンの太さ）を変えて、遠目でも見分けられるようにする
+WHITE, GOLD, HORN, DARK = (240, 242, 247), (226, 184, 92), (92, 66, 44), (38, 38, 46)
+tone = lambda c, k: tuple(min(255, max(0, round(x * k))) for x in c)
+blend = lambda a, b, k: tuple(round(x + (y - x) * k) for x, y in zip(a, b))
+GREY, NAVY = (150, 156, 168), (38, 52, 92)
+def wear(kind, main, accent=(230, 226, 216), art='reg'):
+    """kind は服装、main は布の色、accent は首の高いニットの色。ネクタイは絹で、布が青いか暗いならグレー、ほかは紺"""
+    silk = NAVY if sum(main) > 330 and main[2] < main[0] + 24 else GREY; tie = dict(col=silk, col2=tone(silk, 1.75 if silk == NAVY else 1.32), art=art); shirt = dict(form='collar', cloth='plain', col=WHITE)
+    if kind == 'suit': # 細身の2つボタン。濃い無地の毛織り
+        return dict(inner=shirt, tie=tie, over=dict(form='jacket', cloth='twill', col=main, long=.1, slim=.9, stance=.2, rows=2, lapel=.044, pad=.005, ease=.001, flare=.006, button=tone(main, .55), chief=WHITE), pants=dict(cloth='twill', col=main, wide=.05, ease=.001, hem=.002))
+    if kind == 'three': # 三つ揃い。縦縞、張った肩、剣先の襟
+        return dict(inner=dict(shirt, col=(222, 230, 244)), tie=tie, vest=dict(form='vest', cloth='pin', col=tone(main, 1.12), long=-.045, slim=1, stance=.42, rows=5, step=.052, away=2.6, last=.2, button=tone(main, .5)),
+            over=dict(form='jacket', cloth='pin', col=main, long=.125, slim=.75, stance=.1, rows=1, lapel=.056, collar='peak', pad=.016, ease=.003, flare=.008, button=tone(main, .5), chief=WHITE), pants=dict(cloth='pin', col=main, wide=.25, ease=.003, hem=.006, cuff=1))
+    if kind == 'double': # 4つボタンのダブル。四角い箱形、広い襟、太いズボン
+        return dict(inner=dict(shirt, col=(46, 46, 56), cloth='satin', button=(120, 120, 130)), tie=dict(tie, art='plain'), over=dict(form='jacket', cloth='glen', col=main, long=.15, slim=.15, stance=.12, over=.075, rows=2, step=.105, away=0, straight=1, lapel=.066, collar='peak', pad=.017, ease=.007, flare=.004, arm=.009, button=GOLD, chief=WHITE), pants=dict(cloth='glen', col=main, wide=.42, ease=.005, hem=.008, cuff=1))
+    if kind == 'blazer': # 紺の上着に金ボタン、貼り付けポケット、明るい綿のズボン
+        return dict(inner=dict(shirt, cloth='stripe', col=(236, 242, 252)), tie=dict(tie, art='knit'), over=dict(form='jacket', cloth='flannel', col=main, long=.08, slim=.6, stance=.3, rows=3, step=.085, lapel=.04, patch=1, pad=.002, ease=.003, flare=.006, button=GOLD), pants=dict(cloth='twill', col=(206, 184, 146), wide=.25, ease=.004, hem=.001, belt=(112, 66, 36)))
+    if kind == 'tweed': # ざっくりした毛織りの上着に、首の高いニット
+        return dict(inner=dict(form='turtle', cloth='cable', col=accent, loose=.005), over=dict(form='jacket', cloth='tweed', col=main, long=.09, slim=.4, stance=.28, rows=3, step=.088, lapel=.046, patch=1, pad=.004, ease=.006, flare=.008, arm=.008, button=HORN), pants=dict(cloth='cord', col=(96, 72, 52), wide=.45, ease=.006, hem=.008, crease=0))
+    if kind == 'knit': # 長めの編みの羽織り。落ちた肩、開いた襟元
+        return dict(inner=dict(shirt, cloth='linen', open=.075, col=(244, 240, 230)), over=dict(form='cardigan', cloth='knit', col=main, long=.17, slim=.2, stance=.34, rows=4, step=.085, away=.7, last=.26, pad=0, ease=.01, flare=.012, arm=.013, bell=.004, patch=1, button=HORN, curve=.8, stand=.02), pants=dict(cloth='twill', col=(74, 78, 92), wide=.1, ease=.002, hem=.0))
+    if kind == 'vest': # 上着なし。体に沿うベストと、袖に張りのある長袖シャツ
+        return dict(inner=dict(shirt, cloth='stripe', col=(232, 238, 250), loose=.008), tie=tie, vest=dict(form='vest', cloth='herring', col=main, long=-.03, slim=1, stance=.36, rows=5, step=.054, away=2.6, last=.215, button=GOLD), pants=dict(cloth='herring', col=tone(main, .72), wide=.2, ease=.003, hem=.004))
+    if kind == 'coat': # ひざまでの長い外套。大きな襟と、広がる裾
+        return dict(inner=shirt, tie=dict(tie, art='plain'), over=dict(form='coat', cloth='flannel', col=main, long=.42, slim=.25, stance=.2, rows=3, step=.1, away=.12, last=.24, lapel=.066, pad=.01, ease=.009, flare=.032, arm=.011, bell=.004, sway=.97, button=tone(main, .5), short=-.014), pants=dict(cloth='plain', col=(44, 46, 58), wide=.1, ease=.002, hem=.002))
+WEARS = ('suit', 'three', 'double', 'blazer', 'tweed', 'knit', 'vest', 'coat')
+# 主人公ごとの色。服ごとの布の色と、首の高いニットの色
+COLOR = {
+    'taira': (dict(suit=(58, 92, 116), three=(74, 58, 84), double=(150, 138, 128), blazer=(40, 58, 104), tweed=(112, 128, 116), knit=(92, 160, 156), vest=(64, 122, 126), coat=(206, 172, 128)), (236, 226, 208)),
+    'hayase': (dict(suit=(42, 58, 104), three=(48, 52, 72), double=(108, 116, 136), blazer=(34, 48, 92), tweed=(98, 104, 122), knit=(58, 78, 130), vest=(56, 76, 122), coat=(56, 60, 78)), (178, 186, 204)),
+    'iwakura': (dict(suit=(92, 70, 56), three=(74, 54, 46), double=(142, 118, 92), blazer=(36, 66, 60), tweed=(138, 100, 66), knit=(134, 88, 54), vest=(122, 84, 56), coat=(110, 78, 54)), (226, 206, 172)),
+    'matoba': (dict(suit=(74, 74, 88), three=(62, 56, 92), double=(112, 108, 130), blazer=(48, 44, 88), tweed=(110, 104, 128), knit=(112, 100, 156), vest=(88, 80, 128), coat=(78, 82, 100)), (62, 60, 80)),
+    'fumizuki': (dict(suit=(94, 108, 142), three=(52, 74, 104), double=(188, 172, 140), blazer=(44, 78, 132), tweed=(164, 134, 88), knit=(222, 176, 84), vest=(186, 146, 66), coat=(178, 146, 98)), (244, 238, 224)),
+}
 for who, head in HEADS.items():
-    vest, tie = COLOR[who]; girl = who == 'taira'; big = dict(big=1.06) if girl else {}
-    CAST[f'{who}-vest'] = dict(body=SB, vest=vest, tie=tie, bottom=(54, 66, 98)) if girl else dict(body=FU, vest=vest, tie=tie)
-    CAST[f'{who}-shirt'] = dict(body=FU, vest=(236, 238, 244), tie=tie, bottom=(120, 112, 104), **big)
-    CAST[f'{who}-hoodie'] = dict(body=HM, vest=vest, **big)
-    CAST[f'{who}-black'] = dict(body=FU, vest=(44, 44, 56), tie=(196, 34, 48), all=1, **big)
-    for k in ('vest', 'shirt', 'hoodie', 'black'): CAST[f'{who}-{k}'].update(head, tris=TRIS, size=SIZE, wisps=84)
-CAST['taira-hoodie']['hair'] = SB  # 長い髪はフードに埋まるので、短い髪にする
+    cols, soft = COLOR[who]; girl = who == 'taira'
+    for k in WEARS: CAST[f'{who}-{k}'] = dict(head, body=HF if girl else HM, wear=wear(k, cols[k], soft, 'dot' if k == 'three' else 'reg'), tris=TRIS, size=SIZE, wisps=84, **(dict(shoes=SB) if girl else {}))
+
+# 会社の人と通行人にも、同じ仕立ての服を着せる（服装、布の色、首の高いニットの色）
+WORK = {
+    'M': ('three', (92, 64, 48)), 'C': ('double', (74, 58, 104)), 'G': ('blazer', (42, 84, 66)),
+    'ghost': ('suit', (92, 88, 130)), 'ghostPaper': ('vest', (118, 92, 142)), 'oda': ('suit', (96, 116, 150)),
+    'reception': ('suit', (84, 124, 176)), 'kawabe': ('three', (92, 96, 92)), 'morishita': ('knit', (214, 138, 142)), 'kuroki': ('coat', (58, 60, 80)),
+    'sakura': ('tweed', (196, 168, 132), (244, 238, 228)), 'noguchi': ('vest', (72, 92, 86)), 'tamura': ('blazer', (62, 86, 134)), 'ichinose': ('double', (90, 90, 108)),
+    'uncle': ('knit', (146, 112, 84)), 'student': ('blazer', (92, 116, 72)), 'alex': ('tweed', (92, 104, 134), (226, 222, 212)),
+    'walk1': ('suit', (74, 84, 106)), 'walk2': ('coat', (206, 180, 140)), 'walk3': ('knit', (98, 146, 166)),
+}
+for who, w in WORK.items():
+    c = CAST[who]; girl = who in ('C', 'reception', 'morishita', 'sakura', 'ichinose', 'walk2'); c.setdefault('face', c['body'])
+    for k in ('vest', 'tie', 'bottom'): c.pop(k, None)
+    c.update(body=HF if girl else HM, wear=wear(*w), tris=round(c.get('tris', 6400) * .9), **(dict(shoes=SB) if girl else {}))

@@ -137,7 +137,7 @@ export class Ui extends GachaUi {
       ],
       wear: [
         OUTFIT_IDS.map((k) => cell(k, k === c.outfit, OUTFITS[k].name, OUTFITS[k].name)),
-        `<h3>${wear.name}「${wear.skill}」</h3><p class="say">${wear.note}</p><div class="meters">${this.body(
+        `<h3>${wear.name}「${wear.skill}」</h3><p class="say">${wear.cloth}</p><p class="say">${wear.note}</p><div class="meters">${this.body(
           c.hero,
           c.outfit,
         )
@@ -215,7 +215,7 @@ export class Ui extends GachaUi {
         this.wear(a, back);
       };
     this.open(
-      `<h2>着替え</h2><p>${OUTFITS[now].name}：${stats(OUTFITS[now])}</p><div class="grid">${OUTFIT_IDS.map((id) => `<button class="btn item" data-a="${id}"><b>${OUTFITS[id].name}</b><em>${now === id ? '着用中' : OUTFITS[id].skill}</em><small>${OUTFITS[id].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>着替え</h2><p>${OUTFITS[now].name}：${stats(OUTFITS[now])}</p><div class="grid">${OUTFIT_IDS.map((id) => `<button class="btn item" data-a="${id}"><b>${OUTFITS[id].name}</b><em>${now === id ? '着用中' : OUTFITS[id].skill}</em><small>${OUTFITS[id].cloth}<br>${OUTFITS[id].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       acts,
     );

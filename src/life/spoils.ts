@@ -1,3 +1,4 @@
+import { OUTFITS } from '../config/heroes';
 import { DROPS, type ShardId } from '../config/arms';
 import { COMMON_SHARDS, PARTY_BONUS, RARES, REWARD, type RareId, type Reward, type SpoilId } from '../config/battle';
 import { CAT } from '../config/cats';
@@ -69,6 +70,9 @@ export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.ra
     if (r() < DROP_ARM) armed();
   }
   if (crowd) take(PARTY_BONUS, foeScale(1), null);
+  // 服装の能力
+  if (l.outfit === 'blazer') s.yen = Math.round((s.yen * OUTFITS.blazer.value) / 100) * 100;
+  if (l.outfit === 'knit') s.exp = Math.round(s.exp * OUTFITS.knit.value);
   l.money += s.yen;
   l.gems += s.gems;
   for (const [id, n] of Object.entries(s.shards) as [ShardId, number][]) l.shards[id] = (l.shards[id] ?? 0) + n;

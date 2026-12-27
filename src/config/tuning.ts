@@ -77,8 +77,8 @@ export const QUALITY = {
 export const GLOSS_STEPS = [0, 0.5, 1, 1.7];
 
 export const FEEL = {
-  hitStopLight: 0.03,
-  hitStopHeavy: 0.08,
+  hitStopLight: 0.055,
+  hitStopHeavy: 0.12,
   shakeLight: 0.1,
   shakeHeavy: 0.38,
 };

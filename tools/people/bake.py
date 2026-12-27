@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cast import CAST, DK, FU, HF, HM, SB, SN, VR, VT, VV
+from tailor import Body, Tailor
 
 SRC, OUT, ONLY = sys.argv[1], sys.argv[2], sys.argv[3:]
 os.makedirs(OUT, exist_ok=True)
@@ -54,7 +55,7 @@ class Vrm:
         for b in s.hb.values(): R[b] = np.eye(3)
         for q, side in ((1, 'left'), (-1, 'right')):
             R[side + 'Shoulder'] = rz(-q * .16)
-            for n in ('UpperArm', 'LowerArm', 'Hand'): R[side + n] = rz(-q * (1.46 if n == 'UpperArm' else 1.53))
+            for n in ('UpperArm', 'LowerArm', 'Hand'): R[side + n] = rz(-q * ((1.46 if n == 'UpperArm' else 1.53) - (.07 if name == HF else 0)))
             for f in ('Thumb', 'Index', 'Middle', 'Ring', 'Little'):
                 for k, seg in enumerate(('Proximal', 'Intermediate', 'Distal')):
                     if side + f + seg in R: R[side + f + seg] = rz(-q * (1.5 if f == 'Thumb' else 1.62 + .22 * k))
@@ -73,11 +74,11 @@ class Vrm:
             for pr in me['primitives']:
                 A = pr['attributes']; mat = s.j['materials'][pr['material']]; idx = s.acc(pr['indices']).astype(int).ravel(); use = np.unique(idx); re = np.full(use.max() + 1, -1); re[use] = np.arange(len(use))
                 v, nn, uv, jj, ww = (s.acc(A[k])[use] for k in ('POSITION', 'NORMAL', 'TEXCOORD_0', 'JOINTS_0', 'WEIGHTS_0')); v, nn = v * FLIP, nn * FLIP
-                own = [owner(i) for i in J]; skirt = np.array(['kirt' in N[i].get('name', '') for i in J]); g = np.zeros((len(v), NB)); q = np.zeros_like(v); qn = np.zeros_like(v); ww = ww / ww.sum(1, keepdims=True)
+                own = [owner(i) for i in J]; skirt = np.array(['kirt' in N[i].get('name', '') for i in J]); g = np.zeros((len(v), NB)); Mv = np.zeros((len(v), 3, 4)); q = np.zeros_like(v); qn = np.zeros_like(v); ww = ww / ww.sum(1, keepdims=True)
                 for k in range(4):
                     w, bi = ww[:, k], jj[:, k].astype(int)
                     for x in np.unique(bi[w > 0]):
-                        m = (bi == x) & (w > 0); b = own[x]; q[m] += w[m, None] * ((v[m] - s.at[b]) @ R[b].T + P[b]); qn[m] += w[m, None] * (nn[m] @ R[b].T)
+                        m = (bi == x) & (w > 0); b = own[x]; Mv[m, :, :3] += w[m, None, None] * R[b]; Mv[m, :, 3] += w[m, None] * (P[b] - R[b] @ s.at[b]); q[m] += w[m, None] * ((v[m] - s.at[b]) @ R[b].T + P[b]); qn[m] += w[m, None] * (nn[m] @ R[b].T)
                         if skirt[x] or (b == 'hips' and me['name'].startswith('Body') and False): # 裾は脚について動く
                             t = np.clip((P['leftUpperLeg'][1] + .02 - q[m][:, 1]) / .34, 0, .62); l = np.clip(.5 + v[m][:, 0] / .14, 0, 1); g[m, 0] += w[m] * (1 - t); g[m, LL] += w[m] * t * l; g[m, LR] += w[m] * t * (1 - l)
                         else:
@@ -88,7 +89,7 @@ class Vrm:
                     for bd in binds:
                         if bd['mesh'] == nd['mesh'] and bd['index'] < len(pr.get('targets', [])): d += s.acc(pr['targets'][bd['index']]['POSITION'])[use] * FLIP * bd['weight'] / 100
                     if np.abs(d).max() > 1e-5: mor[nm] = d
-                s.parts.append(dict(mesh=me['name'][:4], mat=mat['name'], tex=mat['pbrMetallicRoughness'].get('baseColorTexture', {}).get('index'), col=mat['pbrMetallicRoughness'].get('baseColorFactor', [1, 1, 1, 1]), v=q, n=qn / np.maximum(np.linalg.norm(qn, axis=1, keepdims=True), 1e-6), uv=uv, g=g, idx=re[idx], mor=mor))
+                s.parts.append(dict(rv=v, M=Mv, cloth=me['name'].startswith('Body') and '_Body_' not in mat['name'], mesh=me['name'][:4], mat=mat['name'], tex=mat['pbrMetallicRoughness'].get('baseColorTexture', {}).get('index'), col=mat['pbrMetallicRoughness'].get('baseColorFactor', [1, 1, 1, 1]), v=q, n=qn / np.maximum(np.linalg.norm(qn, axis=1, keepdims=True), 1e-6), uv=uv, g=g, idx=re[idx], mor=mor))
     def acc(s, i):
         a = s.j['accessors'][i]; bv = s.j['bufferViews'][a['bufferView']]; n = NC[a['type']]; t = np.dtype(CT[a['componentType']]); o = bv.get('byteOffset', 0) + a.get('byteOffset', 0); st = bv.get('byteStride') or n * t.itemsize
         return np.ndarray((a['count'], n), t, s.b, o, (st, t.itemsize)).astype(float)
@@ -99,6 +100,18 @@ _v = {}
 def load(n):
     if n not in _v: _v[n] = Vrm(n); _v[n].hair = next(p['tex'] for p in _v[n].parts if p['mesh'] == 'Hair')
     return _v[n]
+
+_b = {}
+def solid(n):
+    if n not in _b: _b[n] = Body(load(n), GB)
+    return _b[n]
+
+def shoes(n, B):
+    """別の体の靴を、足首の骨に合わせて持ってくる"""
+    S, out = load(n), []
+    for p in S.parts:
+        if kind(p['mat']) == 'shoe': v = p['v'].copy(); l = v[:, 0] > 0; v[l] += B.P['leftFoot'] - S.P['leftFoot']; v[~l] += B.P['rightFoot'] - S.P['rightFoot']; out.append({**p, 'v': v})
+    return out
 
 def lum(a): return a[..., 0] * .3 + a[..., 1] * .59 + a[..., 2] * .11
 def dye(img, col, keep=None, lo=.5, hi=.62):
@@ -113,7 +126,7 @@ def times(img, col): a = np.asarray(img).astype(float); a[..., :3] *= np.array(c
 
 A = 2048  # 貼り絵の作業用の大きさ。書き出すときに size へ縮める
 RECT = {'tops': (0, 0, 448, 448), 'face': (448, 0, 320, 320), 'hair': (768, 0, 256, 256), 'hair2': (768, 256, 256, 256), 'bottom': (448, 320, 320, 256), 'body': (0, 448, 256, 256), 'shoe': (256, 448, 192, 192), 'acc': (448, 576, 160, 128), 'back': (608, 576, 160, 128),
-        'iris': (768, 512, 256, 128), 'light': (768, 640, 256, 128), 'mouth': (0, 704, 256, 160), 'eyewhite': (256, 640, 192, 64), 'line': (256, 704, 256, 112), 'lash': (512, 704, 256, 112), 'brow': (512, 816, 256, 80), 'extra': (256, 816, 128, 80), 'white': (960, 960, 64, 64)}
+        'iris': (768, 512, 256, 128), 'light': (768, 640, 256, 128), 'mouth': (0, 704, 256, 160), 'eyewhite': (256, 640, 192, 64), 'line': (256, 704, 256, 112), 'lash': (512, 704, 256, 112), 'brow': (512, 816, 256, 80), 'extra': (256, 816, 128, 80), 'white': (960, 960, 64, 64), 'inner': (0, 896, 480, 128), 'inner2': (480, 896, 480, 128)}
 KIND = [('FaceMouth', 'mouth'), ('EyeWhite', 'eyewhite'), ('FaceEyeline', 'line'), ('FaceEyelash', 'lash'), ('FaceBrow', 'brow'), ('EyeIris', 'iris'), ('EyeHighlight', 'light'), ('Face_00_SKIN', 'face'), ('EyeExtra', None), ('_Body_', 'body'), ('Tops', 'tops'), ('Onepiece', 'tops'), ('Bottoms', 'bottom'), ('Shoes', 'shoe'), ('Accessory', 'acc'), ('HairBack', 'back')]
 RECT = {k: tuple(x * 2 for x in v) for k, v in RECT.items()}
 def kind(m):
@@ -128,7 +141,7 @@ def smooth(p):
     # 折り目や薄い縁で膨らみすぎないように抑える
     lim = np.linalg.norm(d, axis=1, keepdims=True) * .12; size = np.maximum(np.linalg.norm(bend, axis=1, keepdims=True), 1e-9); flat = np.clip((dot(n[a], n[b]) - .2) / .4, 0, 1); bend = bend * np.minimum(1, lim / size) * flat
     nn = n[a] + n[b]; nn -= 1.5 * d * dot(d, nn) / np.maximum(dot(d, d), 1e-12) * .5 * flat; nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); F = len(idx); m = inv + len(v); m0, m1, m2 = m[:F], m[F:2 * F], m[2 * F:]; mid = lambda x: np.concatenate([x, (x[a] + x[b]) / 2])
-    return {**p, 'v': np.concatenate([v, (v[a] + v[b]) / 2 + bend]), 'n': np.concatenate([n, nn]), 'uv': mid(p['uv']), 'g': mid(p['g']), 'mor': {k: mid(x) for k, x in p['mor'].items()}, 'idx': np.concatenate([np.stack(q, 1) for q in ((idx[:, 0], m0, m2), (m0, idx[:, 1], m1), (m2, m1, idx[:, 2]), (m0, m1, m2))]).ravel()}
+    return {**p, 'v': np.concatenate([v, (v[a] + v[b]) / 2 + bend]), 'n': np.concatenate([n, nn]), 'uv': mid(p['uv']), 'rv': mid(p['rv']), 'g': mid(p['g']), 'mor': {k: mid(x) for k, x in p['mor'].items()}, 'idx': np.concatenate([np.stack(q, 1) for q in ((idx[:, 0], m0, m2), (m0, idx[:, 1], m1), (m2, m1, idx[:, 2]), (m0, m1, m2))]).ravel()}
 
 def strands(im, w, h, seed):
     """髪の絵に毛筋を描き込む。太い房・毛束・細い毛の3段階を重ね、流れは少しだけうねらせる"""
@@ -170,16 +183,17 @@ def bake(name, c):
     def head_size(q): f = [p for p in q.parts if kind(p['mat']) == 'face'][0]['v']; return np.ptp(f[:, 0]), f
     # 顔は、首の付け根の骨に合わせて載せ替える。big は体に対する頭の大きさ
     kb, fb = head_size(Fc); kh, _ = head_size(Hr); big = c.get('big', 1); kf = kb / kh * big; hb, hh, hf = B.P['head'], Hr.P['head'], Fc.P['head']
-    src = [(p, B, None) for p in B.parts if p['mesh'] not in ('Hair', 'Face')] + [(p, Fc, (hf, hb, big)) for p in Fc.parts if p['mesh'] == 'Face'] + [(p, Hr, (hh, hb, kf)) for p in Hr.parts if p['mesh'] == 'Hair']
+    src = [(p, B, None) for p in B.parts if p['mesh'] not in ('Hair', 'Face')] + ([(p, load(c['shoes']), None) for p in shoes(c['shoes'], B)] if 'shoes' in c else []) + [(p, Fc, (hf, hb, big)) for p in Fc.parts if p['mesh'] == 'Face'] + [(p, Hr, (hh, hb, kf)) for p in Hr.parts if p['mesh'] == 'Hair']
     # 同じ材質に分かれた面は、貼り絵の切り出し範囲をそろえるため先にまとめる
     box = {}
     for p, q, _ in src:
         u = p['uv'] - np.floor(p['uv'].min(0) + 1e-4); a = box.setdefault((id(q), p['mat']), [u.min(0), u.max(0)]); a[0] = np.minimum(a[0], u.min(0)); a[1] = np.maximum(a[1], u.max(0))
-    locks = []; seed = sum(map(ord, name.split('-')[0]))
+    wear = c.get('wear'); tailor = Tailor(solid(c['body']), wear, c['body'] == HF) if wear else None; locks = []; seed = sum(map(ord, name.split('-')[0]))
     skin = np.array(c.get('tone', (255, 255, 255)), float)
     for p, q, mv in src:
         key = kind(p['mat'])
         if key is None or p['tex'] is None: continue
+        if wear and key in ('tops', 'bottom', 'acc') and p['mesh'] == 'Body' or key == 'shoe' and q is B and 'shoes' in c: continue
         if p['mat'].endswith('HAIR_03') and c['hair'] == VT: continue # 耳の形の飾りは使わない
         im = (load(FU) if key == 'hair' and c['hair'] == HM else q).tex(load(FU).hair if key == 'hair' and c['hair'] == HM else p['tex']); uv = p['uv'].copy(); uv -= np.floor(uv.min(0) + 1e-4); lo, hi = np.maximum(box[id(q), p['mat']][0] - .004, 0), np.minimum(box[id(q), p['mat']][1] + .004, 1); x, y, w, h = RECT[key]
         im = times(im, np.array(p['col'][:3]) ** (1 / 2.2) * 255) if min(p['col'][:3]) < .99 else im
@@ -197,8 +211,9 @@ def bake(name, c):
         if key in ('hair', 'hair2'): im = strands(im, w - 8, h - 8, seed)
         im = im.resize((w - 8, h - 8), Image.LANCZOS); atlas.paste(im.resize((w, h)), (x, y)); atlas.paste(im, (x + 4, y + 4)); t = np.clip((uv - lo) / (hi - lo), 0, 1)
         if c.get('sub', 1) and key not in ('hair', 'hair2', 'back'): p = smooth({**p, 'uv': t}); t = p['uv']
-        v = p['v'].copy()
-        if key == 'body' and c['body'] in (FU, HM): # ズボンに隠れる脚は描かない
+        v = p['v'].copy(); p['rv0'] = p.get('rv')
+        if key == 'body' and wear: bare = tailor.body(p['rv0']); T3 = p['idx'].reshape(-1, 3); p = {**p, 'idx': T3[bare[T3].any(1)].ravel()}
+        elif key == 'body' and c['body'] in (FU, HM): # ズボンに隠れる脚は描かない
             leg = p['g'][:, LL:].sum(1) > .3; p = {**p, 'idx': p['idx'].reshape(-1, 3)[~leg[p['idx'].reshape(-1, 3)].any(1)].ravel()}
         if mv: v = (v - mv[0]) * mv[2] + mv[1]
         if key == 'hair': locks.append(dict(v=v, uv=p['uv'], g=p['g']))
@@ -210,20 +225,24 @@ def bake(name, c):
         if key in ('face', 'mouth', 'eyewhite', 'iris', 'light', 'line', 'lash', 'brow'): # 顔の陰は、鼻や口で乱れないよう丸い面として付ける
             hc = np.array([0, B.P['head'][1] + .07, B.P['head'][2] - .02]); q2 = (v - hc) * [1, .45, 1]; q2[:, 2] += .03; q2 /= np.linalg.norm(q2, axis=1, keepdims=True); n = n * .1 + q2 * .9; n /= np.linalg.norm(n, axis=1, keepdims=True)
         parts.append(dict(key=key, v=v, n=n, g=p['g'], idx=p['idx'], uv=np.stack([(x + 4 + t[:, 0] * (w - 8)) / A, (y + 4 + t[:, 1] * (h - 8)) / A], 1), blink=mor.get('Blink', np.zeros_like(v)) * less, talk=mor.get('A', np.zeros_like(v)) * .7))
+    if wear: # 仕立てた服を着せる
+        made, art = tailor.all({q: RECT[q] for q in ('tops', 'inner', 'inner2', 'bottom', 'acc')})
+        for im, at in art: atlas.paste(im, at)
+        parts += [{**p, 'blink': np.zeros_like(p['v']), 'talk': np.zeros_like(p['v'])} for p in made]
     if not c.get('cap') and c.get('wisps', 44): parts += wisps(locks, B.P['head'] + [0, .09 * big, .01], c.get('wisps', 44), RECT['hair'], seed)
     # 同じ種類の部品を1つにまとめる
     merged = []
     for key in dict.fromkeys(p['key'] for p in parts):
         q = [p for p in parts if p['key'] == key]; o = np.cumsum([0] + [len(p['v']) for p in q]); merged.append(dict(key=key, idx=np.concatenate([p['idx'] + b for p, b in zip(q, o)]), **{f: np.concatenate([p[f] for p in q]) for f in ('v', 'n', 'g', 'uv', 'blink', 'talk')}))
     parts = merged; x, y, w, h = RECT['white']; atlas.paste((255, 255, 255, 255), (x, y, x + w, y + h))
-    allv = np.concatenate([p['v'] for p in parts if p['key'] not in ('hair', 'hair2', 'wisp')]); floor = allv[:, 1].min(); face = np.concatenate([p['v'] for p in parts if p['key'] == 'face']); k = c.get('h', 1.72 if c.get('face', c['body']) in (FU, HM) else 1.6) / (face[:, 1].max() - floor)
+    allv = np.concatenate([p['v'] for p in parts if p['key'] not in ('hair', 'hair2', 'wisp')]); floor = allv[:, 1].min(); face = np.concatenate([p['v'] for p in parts if p['key'] == 'face']); k = c.get('h', 1.72 if (c['body'] if wear else c.get('face', c['body'])) in (FU, HM) else 1.6) / (face[:, 1].max() - floor)
     f = lambda q: (np.asarray(q) - [0, floor, 0]) * k
     if c.get('cap'): # 帽子の下に髪を収める
         face2 = face[face[:, 1] > np.percentile(face[:, 1], 5)]; top = face[:, 1].max(); line = top - .085; cz = (face[:, 2].max() + face[:, 2].min()) / 2 - .01
         for p in parts:
             if p['key'] in ('hair', 'hair2', 'back'): m = p['v'][:, 1] > line - .02; s = np.clip((p['v'][:, 1] - line + .02) / .03, 0, 1)[:, None]; r = p['v'] - [0, line, cz]; d = np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-4); p['v'] = p['v'] * (1 - s) + ([0, line, cz] + r * np.minimum(1, .082 / d)) * s
     r4 = lambda q: [round(float(x), 4) for x in q]; F = f(face); E = f(np.concatenate([p['v'] for p in parts if p['key'] == 'iris'])); E = E[E[:, 0] > 0]; mid = F[np.abs(F[:, 0]) < .01]; nose = mid[(mid[:, 1] < E[:, 1].mean()) & (mid[:, 1] > E[:, 1].mean() - .09)]; nose = nose[nose[:, 2].argmax()]
-    Hv = f(np.concatenate([p['v'] for p in parts if p['key'] in ('hair', 'hair2', 'back')])); up = Hv[Hv[:, 1] > E[:, 1].mean() - .02]; T = f(np.concatenate([p['v'] for p in parts if p['key'] in ('tops', 'acc')])); fz = lambda y: float(T[(np.abs(T[:, 1] - y) < .04) & (np.abs(T[:, 0]) < .07), 2].max(initial=.09))
+    Hv = f(np.concatenate([p['v'] for p in parts if p['key'] in ('hair', 'hair2', 'back')])); up = Hv[Hv[:, 1] > E[:, 1].mean() - .02]; T = f(np.concatenate([p['v'] for p in parts if p['key'] in ('tops', 'acc', 'vest', 'inner')])); fz = lambda y: float(T[(np.abs(T[:, 1] - y) < .04) & (np.abs(T[:, 0]) < .07), 2].max(initial=.09))
     P = B.P; j = lambda b: r4(f(P[b]));
     J = {'hips': 'hips', 'spine': 'spine', 'torso': 'chest', 'neck': 'neck', 'head': 'head'}
     for q, side in (('L', 'left'), ('R', 'right')): J.update({f'clav{q}': side + 'Shoulder', f'arm{q}1': side + 'UpperArm', f'arm{q}2': side + 'LowerArm', f'hand{q}': side + 'Hand', f'fing{q}1': side + 'MiddleProximal', f'fing{q}2': side + 'MiddleIntermediate', f'leg{q}1': side + 'UpperLeg', f'leg{q}2': side + 'LowerLeg', f'foot{q}': side + 'Foot', f'toe{q}': side + 'Toes'})

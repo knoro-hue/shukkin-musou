@@ -157,7 +157,7 @@ export function figure(o: FigureOpt): CharModel {
   sway.span.value.set(
     p.mark.top[1],
     hip + 0.06,
-    p.skirt ? hip - (hip - p.bones.legR2[1]) * 0.62 : 0,
+    (p.skirt ? 1 : p.long ? -1 : 0) * (hip - (hip - p.bones.legR2[1]) * (p.long ? 0.85 : 0.62)),
     p.bones.torso[1] + 0.12,
   );
   return new CharModel(

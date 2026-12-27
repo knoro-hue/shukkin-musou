@@ -93,7 +93,7 @@ export abstract class Flow {
   private dress() {
     const { hero, outfit } = this.life;
     const look = lookName(hero, outfit);
-    this.player.become(hero, hasLook(look) ? outfit : 'vest');
+    this.player.become(hero, hasLook(look) ? outfit : 'suit');
     if (hasLook(look)) return;
     const wanted = () => this.life.hero === hero && this.life.outfit === outfit;
     loadLook(look).then(
@@ -298,7 +298,7 @@ export abstract class Flow {
     p.power *= o.power;
     p.speed = h.speed * o.speed;
     p.taken = o.taken;
-    p.thrift = l.outfit === 'shirt' ? o.value : 1;
+    p.thrift = l.outfit === 'vest' ? o.value : 1;
     // 足の速さは、番の早さにも効く
     p.nimble = 1 + (p.speed - 1) * 0.6;
     p.element = ELEMENT[l.element];
@@ -316,7 +316,8 @@ export abstract class Flow {
     p.power *= 1 + t.power;
     p.taken *= 1 - t.guard;
     p.thrift /= 1 + t.haste;
-    arm.crit += t.keen;
+    arm.crit += t.keen + (l.outfit === 'coat' ? o.value : 0);
+    if (l.outfit === 'double') arm.stagger *= o.value;
     arm.gauge += t.zeal;
     p.magic.haste = 1 / (1 + t.haste);
     p.magic.spells = spellsOf(l, l.gear);
@@ -335,8 +336,8 @@ export abstract class Flow {
     const p = this.player,
       { outfit } = this.life,
       o = OUTFITS[outfit];
-    if (on && outfit === 'black') p.addGauge(o.value);
-    else if (!on && outfit === 'hoodie' && !p.isDown && p.hp < p.maxHp) p.heal(o.value);
+    if (on && outfit === 'three') p.addGauge(o.value);
+    else if (!on && outfit === 'tweed' && !p.isDown && p.hp < p.maxHp) p.heal(o.value);
     else return;
     this.ui.toast(`${o.name}「${o.skill}」`, 1.3);
   }

@@ -70,7 +70,7 @@ if (uv.x > .75 && uv.y < .5) {
   for (int i = 0; i < ${LOCKS}; i++) d += mix(uHair[i].xyz, uHair[i + ${LOCKS}].xyz, far) * w[i];
   transformed += (d * (.8 + .35 * sin(lk)) + vec3(sin(wind + lk), 0., cos(wind * .8 + lk)) * .006) * k * min(k, 1.); }
 else {
-  if (uSpan.z > 0. && uv.x > .4375 && uv.x < .75 && uv.y > .3125 && uv.y < .5625) { float k = clamp((uSpan.y - position.y) / (uSpan.y - uSpan.z), 0., 1.2); k *= k;
+  if (uSpan.z > 0. ? uv.x > .4375 && uv.x < .75 && uv.y > .3125 && uv.y < .5625 : uSpan.z < 0. && uv.x < .4375 && uv.y < .325) { float k = clamp((uSpan.y - position.y) / (uSpan.y - abs(uSpan.z)), 0., 1.2); k *= k;
     float a = fract(atan(dir.x, dir.y) / 6.28319 + 1.) * ${HEMS}., f = fract(a); int i = int(a) % ${HEMS}; vec3 d = mix(uHem[i].xyz, uHem[(i + 1) % ${HEMS}].xyz, f * f * (3. - 2. * f));
     transformed += (d + vec3(sin(wind + lk), 0., cos(wind + lk)) * .007 + vec3(dir.x, 0., dir.y) * min(length(d) * .4, .05)) * k; }
   float b = (position.y - uSpan.w) / .09; transformed += uBust.xyz * exp(-b * b) * smoothstep(.03, .1, position.z) * smoothstep(.17, .1, abs(position.x)); } }`,

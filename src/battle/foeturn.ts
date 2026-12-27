@@ -3,7 +3,7 @@ import { TEXT } from '../config/dialogue';
 import type { FoeAct } from '../config/enemies';
 import { ELEMENTS, type Element } from '../config/look';
 import { BUFFS, STYLES } from '../config/moves';
-import { bladeOf, timeOf, type SwingRef } from '../config/swings';
+import { bladeOf, timeOf, windup, type SwingRef } from '../config/swings';
 import { AILMENT, COUNTER, GUARD, HOME, REACT, STEP, ZEAL } from '../config/turns';
 import { clamp, dirTo, lerp, pick, rand } from '../core/math';
 import { SHOTS } from '../render/director';
@@ -224,17 +224,13 @@ function attackPose(f: Foe, a: FoeAct, ref: SwingRef, i: number): (k: number, t:
   if (a.kind === 'rush') return (_, t) => m.pose(t < -0.34 ? 'windRush' : 'rush', f.t, 20);
   if (a.kind === 'shout') return (_, t) => m.pose(t < -0.12 ? 'inhale' : 'shout', f.t, 18);
   const use: SwingRef = a.kind === 'quake' ? 'dive' : a.kind === 'beam' ? 'push' : ref,
-    b = bladeOf(use),
-    { lead } = timeOf(b);
+    b = bladeOf(use);
   return (_, t, wind) => {
     if (t >= 0) {
       m.pose(`swing:${use}`, Math.min(b.s.post, t * b.s.rate), 24);
       return;
     }
-    // 振りかぶりは長く、振り始めたら元の速さ。当たる瞬間の勢いは変えない
-    const q = Math.min(1, -t / wind),
-      n = Math.max(1, wind / lead);
-    m.pose(`swing:${use}`, -b.s.pre * (1 - (1 - q) ** n), 24);
+    m.pose(`swing:${use}`, windup(b, -t, wind), 24);
   };
 }
 /** 突進：走り抜ける。t=0 で主人公の位置を通る */
@@ -269,7 +265,7 @@ function strikeFx(F: Fight, f: Foe, a: FoeAct, el: Element, i: number) {
   const { p, w } = F,
     B = w.fx.blaze;
   if (a.kind === 'swing') {
-    audio.sfx('swingHeavy');
+    audio.sfx('swingHeavy', 'legs');
     B.slash(f.x, 1.15, f.z, f.dir, 1.9, 1.3, i % 2 ? -0.5 : 0.5, el, 0.24, 0.6);
   } else if (a.kind === 'beam') {
     audio.sfx('special');
@@ -278,7 +274,7 @@ function strikeFx(F: Fight, f: Foe, a: FoeAct, el: Element, i: number) {
     w.fx.punch(0.4);
   } else if (a.kind === 'quake' || a.kind === 'shout' || a.kind === 'final') {
     const big = a.kind === 'final' ? 7 : 4.4;
-    audio.sfx(a.kind === 'shout' ? 'shout' : 'heavy');
+    audio.sfx(a.kind === 'shout' ? 'shout' : 'heavy', 'hammer');
     B.slam(f.x, f.z, big * 0.6, el);
     B.dome(f.x, 0.2, f.z, big, el, 0.5);
     w.fx.ring(f.x, f.z, big * 1.6, el.b, 0.5);
@@ -362,7 +358,7 @@ function* counter(F: Fight, f: Foe, a: FoeAct, n: number, D: Defence): Script {
       p.x = x0 + Math.sin(p.dir) * d * k;
       p.z = z0 + Math.cos(p.dir) * d * k;
     }
-    p.model.pose(`swing:${ref}`, (F.clock - at) * t.rate, 26);
+    p.model.pose(`swing:${ref}`, t.read(F.clock - at), 26);
     yield;
   }
   p.arc(b, true);
@@ -381,7 +377,7 @@ function* counter(F: Fight, f: Foe, a: FoeAct, n: number, D: Defence): Script {
     w.fx.slow(0.25, 0.3);
     w.fx.punch(0.5);
   });
-  yield* F.wait(t.tail, () => p.model.pose(`swing:${ref}`, (F.clock - at) * t.rate, 26));
+  yield* F.wait(t.tail, () => p.model.pose(`swing:${ref}`, t.read(F.clock - at), 26));
   p.blade = null;
   F.engage([]);
   const x1 = p.x,

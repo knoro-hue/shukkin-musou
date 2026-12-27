@@ -37,7 +37,7 @@ try {
       if (text) text.textContent = `準備中　${what}`;
     };
   show(0.02, '人物');
-  await Promise.all([loadFonts(), loadPeople(), loadPhotos(), ...HERO_IDS.map((h) => loadLook(lookName(h, 'vest')))]);
+  await Promise.all([loadFonts(), loadPeople(), loadPhotos(), ...HERO_IDS.map((h) => loadLook(lookName(h, 'suit')))]);
   await new Game(root).start((k, what) => show(0.1 + k * 0.9, what));
   boot?.remove();
 } catch (err) {

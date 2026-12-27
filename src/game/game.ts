@@ -79,6 +79,7 @@ export class Game extends MenuFlow {
     const q = new URLSearchParams(location.search);
     if (q.has('debug')) {
       (window as unknown as { __game: Game }).__game = this;
+      (window as unknown as { __audio: typeof audio }).__audio = audio;
       const r = parseFloat(q.get('ratio') ?? '');
       if (r > 0) this.display.fixedRatio = r;
     }
@@ -152,7 +153,7 @@ export class Game extends MenuFlow {
       start: () => {
         const hero = HERO_IDS[0],
           weapon = HEROES[hero].weapon;
-        this.choose({ hero, weapon, element: elementOf(WEAPONS[weapon].style), outfit: 'vest', cat: CAT_IDS[0] });
+        this.choose({ hero, weapon, element: elementOf(WEAPONS[weapon].style), outfit: 'suit', cat: CAT_IDS[0] });
       },
       go: (c) => this.newRun(c),
       cat: {
@@ -430,7 +431,7 @@ export class Game extends MenuFlow {
       [
         '必殺技',
         () => {
-          cinema.prepare(store.data.run?.life.hero ?? HERO_IDS[0], 'vest', null);
+          cinema.prepare(store.data.run?.life.hero ?? HERO_IDS[0], 'suit', null);
           return display.prepare(cinema.scene, cinema.cam);
         },
       ],

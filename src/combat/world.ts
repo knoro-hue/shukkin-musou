@@ -7,7 +7,7 @@ import { Effects } from '../render/effects';
 import { CameraRig } from '../render/camera';
 import { TEXT } from '../config/dialogue';
 import type { ArenaLook } from '../config/arenas';
-import type { Element } from '../config/look';
+import type { Element, ElementKind } from '../config/look';
 import { CASTER, type Shade } from '../render/shade';
 import { audio, vibrate } from '../audio/audio';
 import type { Foe } from '../battle/foe';
@@ -15,6 +15,17 @@ import type { Player } from '../player/player';
 import type { Stage, Prop } from '../stage/stage';
 import { Fight } from '../battle/fight';
 import type { RunStats } from '../save/save';
+
+/** 属性の見た目と、強い一撃に重ねる音 */
+const ELEMENT_SOUND = {
+  fire: 'fire',
+  water: 'ice',
+  bolt: 'bolt',
+  wind: 'wind',
+  earth: 'earth',
+  plasma: 'bolt',
+  light: 'light',
+} as const satisfies Record<ElementKind, string>;
 
 const DARK = new THREE.Color(0x0a0818);
 /** 練習で数える操作 */
@@ -102,7 +113,7 @@ export class World {
       audio.sfx('break');
       this.fx.papers(p.x, p.spec.h, p.z, 6);
       this.addCost(p.spec.cost, p.x, p.spec.h, p.z);
-    } else audio.sfx('hit');
+    } else audio.sfx('break');
   }
   addCost(yen: number, x: number, y: number, z: number) {
     this.stats.damageCost += yen;
@@ -136,6 +147,8 @@ export class World {
       vibrate(35);
     } else vibrate(12);
     audio.sfx(heavy ? 'heavy' : 'hit');
+    // 強い一撃には、属性の音を重ねる
+    if (heavy) audio.cue(`el.${ELEMENT_SOUND[this.player.element.kind]}`, 0.5, 1, 0.03);
   }
 
   /** 吹き飛んだ敵が場の端に当たった */
@@ -151,11 +164,13 @@ export class World {
     if (dmg >= 1) this.events.popup(String(Math.round(dmg)), x, 2.4, z, 'dmg big');
     this.events.popup(TEXT.crash, x, 3.1, z, 'perfect');
     audio.sfx('break');
+    audio.cue('crack', 0.9);
     vibrate(40);
   }
 
   update(dt: number) {
     this.time += dt;
+    audio.arm = this.player.styleId;
     this.fight?.update(dt);
     this.player.magic.update(dt);
     this.player.update(dt);

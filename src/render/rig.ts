@@ -9,7 +9,7 @@ import { FINE } from './tier';
 const CADENCE_MAX = 2.05;
 /** 走る姿勢へ移る速さの上限（脚の長さ/秒²）。立ち姿から離れる所がいちばん遅い */
 const ACCEL_MAX = (v: number) => 12 + 9 * v;
-import { BONES, gait, mix, motion, MOVING, sample } from './motion';
+import { BONES, gait, mix, motion, MOVING, sample, type Brace } from './motion';
 import { POSES, type Pose } from './poses';
 
 const UP = new THREE.Vector3(0, 1, 0),
@@ -200,6 +200,7 @@ export class CharModel {
   private say = Math.random() * 9;
   /** 目を閉じたままにする */
   shut = false;
+  /** 大技のために重ねる姿勢 */ readonly brace: Brace = { low: 0, tuck: 0 };
   pose(name: string, t = 0, rate = 20) {
     this.poseName = name;
     this.poseT = t;
@@ -313,7 +314,7 @@ export class CharModel {
       // 足の回転は人の限界まで。それより速い踏み込みは、滑るように進む
       if (!jumped) this.phase += back * Math.min(d / (go * this.leg * this.scale), CADENCE_MAX * dt);
       ground = this.speed > 2 ? 'air' : 'planted';
-    } else ground = motion(this.poseName, this.poseT, TO);
+    } else ground = motion(this.poseName, this.poseT, TO, this.brace);
     this.twist += (Math.max(-1.1, Math.min(1.1, turn)) * 0.85 - this.twist) * (1 - Math.exp(-9 * dt));
     if (snap) this.gapT = 9;
     else if (fresh) this.inherit(move, step, dt);
@@ -366,7 +367,7 @@ export class CharModel {
     const h = this.wasDt,
       lim = (v: THREE.Vector3, m: number) => (v.length() > m ? v.setLength(m) : v);
     // 新しい動きの勢いを引いておくと、つないだ直後の速さが、直前の速さと一致する
-    if (!move) motion(this.poseName, this.poseT + 1 / 60, NEXT);
+    if (!move) motion(this.poseName, this.poseT + 1 / 60, NEXT, this.brace);
     const pace = step > 0 && dt > 0 && step < 0.1 ? step / dt : 1;
     for (let i = 0; i < BONES.length; i++) {
       const now = this.now.q[i];

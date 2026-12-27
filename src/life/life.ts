@@ -94,7 +94,7 @@ export const newLife = (
   seed = Math.floor(Math.random() * 1e9),
   hero: HeroId = 'taira',
   weapon: GearId = HEROES[hero].weapon,
-  outfit: OutfitId = 'vest',
+  outfit: OutfitId = 'suit',
   element: ElementId = elementOf(WEAPONS[weapon].style),
   cat: CatId = CAT_IDS[0],
 ): Life => {
@@ -154,7 +154,9 @@ export function reviveLife(old: Partial<Life>): Life {
     ...new Set<GearId>(['fists', ...(old.owned ?? []), ...(old.hero && old.owned ? [] : [HEROES[hero].weapon])]),
   ];
   if (!l.owned.includes(l.gear)) l.gear = l.owned.at(-1)!;
-  if (!(l.outfit in OUTFITS)) l.outfit = 'vest';
+  // 前の服装（夏服・パーカー・黒服）は、能力の近いものに替える
+  l.outfit = ({ shirt: 'vest', hoodie: 'tweed', black: 'three' } as Record<string, OutfitId>)[l.outfit] ?? l.outfit;
+  if (!(l.outfit in OUTFITS)) l.outfit = 'suit';
   if (!old.element || !(old.element in ELEMENT)) l.element = elementOf(WEAPONS[l.gear].style);
   if (!old.orbs) l.orbs = undefined as unknown as Orb[];
   reviveArms(l);
@@ -207,7 +209,7 @@ export function apply(l: Life, kind: Outcome, r: () => number = Math.random): Lo
     ease = 1 - l.skill.talk * SKILL_UP.relief,
     soft = (v: number) => (v < 0 ? v * ease : v),
     at = ([a, b]: [number, number], step: number) => Math.round((a + (b - a) * r()) / step) * step,
-    fine = l.outfit === 'vest' ? OUTFITS.vest.value : 0,
+    fine = l.outfit === 'suit' ? OUTFITS.suit.value : 0,
     raw = soft(at(d.pay, 100)),
     pay = Math.max(-l.pay, Math.round((raw * (raw < 0 ? 1 - fine : 1 + fine)) / 100) * 100),
     was = l.rating;

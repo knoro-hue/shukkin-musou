@@ -178,9 +178,10 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
       return send('touchCancel');
     },
     async tap(x = W * 0.6, y = H * 0.55, id = 1) {
-      await this.down(x, y, id);
+      // 画面の応答を待ってから離すと、機械が混んでいるときに長押しになる
+      const down = this.down(x, y, id);
       await sleep(25);
-      await this.up(id);
+      await Promise.all([down, this.up(id)]);
     },
   };
   /** 要素の中心（横画面の座標） */

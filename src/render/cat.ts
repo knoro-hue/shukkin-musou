@@ -168,15 +168,17 @@ interface Skin {
   sw: number[];
   /** 毛束の陰影。根元は暗く、先は明るい */ tone: number[];
 }
-const skins: Partial<Record<Shape, Skin>> = {};
+const skins: Record<string, Skin | undefined> = {};
 /** 式の値が0になる面を拾って網目にする（品種ごとに最初の1回だけ） */
-function surface(breed: Shape): Skin {
+function surface(breed: Shape, rough = false): Skin {
   RODS = rods(BUILD[breed]);
-  const made = skins[breed];
+  const key = breed + (rough ? '~' : ''),
+    made = skins[key];
   if (made) return made;
-  const H = 0.0145,
+  const K = rough ? 1.7 : 1,
+    H = 0.0145 * K,
     lo = [-0.166, -0.095, -0.42],
-    N = [24, 49, 55],
+    N = [24, 49, 55].map((n) => Math.ceil(n / K) + (rough ? 1 : 0)),
     at = (i: number, j: number, k: number) => i + N[0] * (j + N[1] * k),
     v = new Float32Array(N[0] * N[1] * N[2]),
     cell = new Int32Array(v.length).fill(-1),
@@ -239,7 +241,7 @@ function surface(breed: Shape): Skin {
           quad(cell[at(i - 1, j - 1, k)], cell[at(i, j - 1, k)], cell[at(i, j, k)], cell[at(i - 1, j, k)], o);
       }
   comb(out, BUILD[breed]);
-  return (skins[breed] = out);
+  return (skins[key] = out);
 }
 /**
  * 長い毛。表面に、毛の流れに沿った先細りの毛束を植える。
@@ -475,7 +477,13 @@ function coat(id: CatId, collar: number) {
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(s.sw, 4));
   g.setAttribute('aOut', new THREE.Float32BufferAttribute(s.nor, 3));
   g.setIndex(s.idx);
-  return { body: g, face: details(id, collar) };
+  const q = surface(shape(id), true),
+    cast = new THREE.BufferGeometry();
+  cast.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3));
+  cast.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(q.si, 4));
+  cast.setAttribute('skinWeight', new THREE.Float32BufferAttribute(q.sw, 4));
+  cast.setIndex(q.idx);
+  return { cast, body: g, face: details(id, collar) };
 }
 
 export type CatPose = 'stand' | 'walk' | 'run' | 'sit' | 'leap' | 'swipe' | 'cheer' | 'sleep';
@@ -634,7 +642,7 @@ export class CatModel {
       this.bones[i].position.set(at[0] - o[0], at[1] - o[1], at[2] - o[2]);
       if (p >= 0) this.bones[p].add(this.bones[i]);
     });
-    const { body, face } = coat(id, collar),
+    const { body, face, cast } = coat(id, collar),
       root = new THREE.Group();
     root.scale.setScalar(SIZE);
     root.add(this.bones[0]);
@@ -654,7 +662,7 @@ export class CatModel {
     add(body, m);
     add(face, m);
     add(body, outlineMaterial(0.005));
-    add(body, m);
+    add(cast, m);
     caster(this.parts.pop()!);
     this.group.add(root);
     this.pose('stand', 0);
