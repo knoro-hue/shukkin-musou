@@ -95,6 +95,7 @@ export abstract class Hud {
     this.pauseBtn = add('<button id="pause" class="hide" aria-label="一時停止"></button>') as HTMLButtonElement;
     add('<button id="skip" class="hide">練習をスキップ</button>');
     add('<div id="verse"></div>');
+    add('<div id="banner" class="hide"><b></b><small></small></div>');
     add(
       '<div id="cut" class="hide"><div class="band"><u></u><img alt=""><div class="tx"><b></b><span></span></div></div></div>',
     );
@@ -609,6 +610,36 @@ export abstract class Hud {
         { duration: hit ? 130 : 180, delay: hit ? 0 : (i / n) * 520, fill: 'both' },
       ),
     );
+  }
+  /** 暗転して、技名を画面いっぱいに出す */
+  banner(name: string, read: string, sec: number) {
+    const e = this.el.banner,
+      ms = sec * 1000;
+    // 途中で打ち切るときは、すぐに消す
+    for (const a of e.getAnimations({ subtree: true })) a.cancel();
+    e.classList.toggle('hide', !name);
+    if (!name) return;
+    e.style.setProperty('--n', String(name.length));
+    e.querySelector('b')!.innerHTML = [...name].map((c) => `<i>${c}</i>`).join('');
+    e.querySelector('small')!.textContent = read;
+    e.animate([{ opacity: 0 }, { opacity: 1, offset: 0.07 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], {
+      duration: ms,
+      fill: 'both',
+    }).onfinish = () => e.classList.add('hide');
+    e.querySelectorAll('b i').forEach((c, i) =>
+      c.animate(
+        [
+          { opacity: 0, transform: 'scale(2.6)', filter: 'blur(6px)' },
+          { opacity: 1, transform: 'none', filter: 'none' },
+        ],
+        { duration: 170, delay: ms * 0.1 + i * 90, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'both' },
+      ),
+    );
+    e.querySelector('small')!.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 260,
+      delay: ms * 0.12 + name.length * 90,
+      fill: 'both',
+    });
   }
   /** 必殺技のカットイン。顔の帯が走り、技名が叩きつけられる */
   cutin(title: string, line: string, face: string | null, long = 1150) {

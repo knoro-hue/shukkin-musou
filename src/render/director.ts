@@ -20,6 +20,8 @@ export interface Shot {
   /** ボタンの反対側へ寄せる割合 */ shift?: number;
   sec: number;
   /** 手持ちの揺れ */ hand?: number;
+  /** そのとき、カメラ自身が昇る割合 */ lift?: number;
+  /** 宙にいる人を、どこまで追って見上げるか */ rise?: number;
 }
 const s = (q: Partial<Shot> & Pick<Shot, 'yaw' | 'dist' | 'height'>): Shot => ({
   look: [1.05, 1.05],
@@ -366,6 +368,225 @@ export const SHOTS = {
       hand: 0.5,
     }),
   },
+  /** 双刀の舞台。駆け抜けても、始めの向きを基準に、主人公の右側から写し続ける */
+  blade: {
+    /** 低い所から、踏み込みを見上げる */ low: s({
+      yaw: [1.25, 1.5],
+      dist: [3.4, 3.1],
+      height: [0.35, 0.4],
+      on: [0.5, 0.6],
+      look: [1.05, 1.15],
+      fov: [54, 48],
+      roll: [0.06, -0.02],
+      sec: 0.4,
+      hand: 0.4,
+    }),
+    side: s({
+      yaw: [1.35, 1.6],
+      dist: [3.3, 3.1],
+      height: [0.8, 0.9],
+      on: [0.5, 0.52],
+      look: [1, 1],
+      fov: [50, 46],
+      sec: 0.5,
+      hand: 0.4,
+    }),
+    /** すれ違い。真横から、抜ける先まで広く */ pass: s({
+      yaw: [1.5, 1.72],
+      dist: [4.3, 4.6],
+      height: [0.55, 0.65],
+      on: [0.5, 0.42],
+      look: [0.95, 0.98],
+      fov: [54, 50],
+      roll: [-0.05, 0.02],
+      sec: 0.6,
+      hand: 0.4,
+    }),
+    /** 溜め。正面寄りの低い所から、奥に相手を置かずに寄る */ charge: s({
+      yaw: [2.35, 2.1],
+      dist: [3.2, 2.3],
+      height: [0.55, 0.6],
+      on: [0.02, 0.04],
+      look: [0.85, 0.82],
+      fov: [50, 42],
+      roll: [0.07, 0.02],
+      sec: 0.7,
+      hand: 0.6,
+    }),
+    /** 見下ろして、往復の筋を見せる */ top: s({
+      yaw: [1.3, 1.8],
+      dist: [4.4, 4.3],
+      height: [2.9, 2.6],
+      on: [1, 1],
+      look: [0.8, 0.8],
+      fov: [56, 54],
+      roll: [0.08, -0.04],
+      sec: 0.6,
+      hand: 0.5,
+    }),
+    /** 跳び上がりを、正面寄りの下から */ front: s({
+      yaw: [1.9, 2.05],
+      dist: [4.1, 4.2],
+      height: [0.6, 0.7],
+      on: [0.4, 0.4],
+      look: [1.1, 1.3],
+      fov: [58, 54],
+      roll: [0.06, 0],
+      sec: 0.5,
+      rise: 0.5,
+      hand: 0.4,
+    }),
+    over: s({
+      yaw: [1.1, 1.75],
+      dist: [3.7, 3.4],
+      height: [1.7, 1.5],
+      on: [0.5, 0.5],
+      look: [0.98, 1],
+      fov: [52, 50],
+      roll: [-0.05, 0.04],
+      sec: 0.7,
+      hand: 0.4,
+    }),
+    /** 背を向けた決めの姿を手前に、崩れる相手を奥に */ calm: s({
+      yaw: [2.5, 2.7],
+      dist: [2.9, 2.7],
+      height: [0.7, 0.8],
+      on: [0.1, 0.1],
+      look: [1.05, 1.1],
+      fov: [50, 46],
+      sec: 1,
+      hand: 0.5,
+    }),
+    stab: s({
+      yaw: [1.55, 1.75],
+      dist: [2.9, 2.7],
+      height: [0.45, 0.42],
+      on: [0.5, 0.5],
+      look: [0.75, 0.72],
+      fov: [52, 46],
+      roll: [-0.05, 0.02],
+      sec: 0.7,
+      hand: 0.4,
+    }),
+    /** 竜巻の根元から、空を見上げる */ tower: s({
+      yaw: [1.0, 1.35],
+      dist: [6.2, 7.4],
+      height: [0.45, 0.4],
+      on: [0.6, 0.85],
+      look: [1.6, 3.4],
+      fov: [58, 70],
+      roll: [0.05, -0.02],
+      sec: 0.9,
+      rise: 0.35,
+      lift: 0,
+      hand: 0.8,
+    }),
+    /** 巻き上げられる相手と一緒に昇る */ climb: s({
+      yaw: [1.35, 1.9],
+      dist: [6, 4.4],
+      height: [0.4, 0.6],
+      on: [1, 1],
+      look: [1, 1.1],
+      fov: [66, 58],
+      roll: [-0.06, 0.05],
+      sec: 0.8,
+      rise: 1,
+      lift: 0.82,
+      hand: 0.8,
+    }),
+    /** 地上から、落ちて来る相手を見上げる */ drop: s({
+      yaw: [1.35, 1.45],
+      dist: [5.6, 5.2],
+      height: [0.4, 0.45],
+      on: [0.8, 0.6],
+      look: [1, 0.95],
+      fov: [58, 52],
+      roll: [0.04, 0],
+      sec: 1,
+      rise: 1,
+      lift: 0,
+      hand: 0.6,
+    }),
+    /** 気合いの溜め。正面の足元から見上げ、じわりと寄る */ power: s({
+      yaw: [2.75, 2.5],
+      dist: [3.6, 2.7],
+      height: [0.28, 0.34],
+      on: [0, 0],
+      look: [1.15, 1.2],
+      fov: [58, 50],
+      roll: [0.05, -0.03],
+      sec: 1.3,
+      hand: 1.4,
+    }),
+    /** 宙の相手へ昇る一閃 */ air: s({
+      yaw: [1.35, 1.6],
+      dist: [4.6, 3.9],
+      height: [0.6, 0.6],
+      on: [0.5, 0.55],
+      look: [1, 1.1],
+      fov: [58, 52],
+      roll: [0.08, -0.05],
+      sec: 0.5,
+      rise: 1,
+      lift: 0.8,
+      hand: 0.5,
+    }),
+    airX: s({
+      yaw: [2.2, 1.9],
+      dist: [3.7, 3.7],
+      height: [0.5, 0.6],
+      on: [0.4, 0.55],
+      look: [1.15, 1.1],
+      fov: [56, 50],
+      roll: [-0.05, 0.04],
+      sec: 0.4,
+      rise: 1,
+      lift: 0.85,
+      hand: 0.5,
+    }),
+    /** 背を向けて降りた姿を手前に、宙に残した相手を奥に見上げる */ land: s({
+      yaw: [2.75, 2.88],
+      dist: [3.8, 4],
+      height: [0.35, 0.35],
+      on: [0, 0],
+      look: [1.95, 2.25],
+      fov: [66, 70],
+      sec: 1.2,
+      hand: 0.5,
+    }),
+    blast: s({
+      yaw: [2.8, 2.9],
+      dist: [4.6, 5.6],
+      height: [0.4, 0.45],
+      on: [0, 0],
+      look: [2, 2.3],
+      fov: [64, 72],
+      sec: 0.7,
+      hand: 1.2,
+    }),
+    /** X に交差した刃を、正面から */ hail: s({
+      yaw: [2.25, 2.4],
+      dist: [2.9, 2.5],
+      height: [0.7, 0.8],
+      on: [0.03, 0.03],
+      look: [1.3, 1.5],
+      fov: [54, 48],
+      roll: [0.06, 0],
+      sec: 0.6,
+      hand: 0.5,
+    }),
+    /** 両手で振り下ろす所を、斜め前から */ cross: s({
+      yaw: [2.0, 1.75],
+      dist: [3, 3],
+      height: [0.6, 0.6],
+      on: [0.45, 0.55],
+      look: [1.15, 1.1],
+      fov: [52, 48],
+      roll: [0.04, -0.04],
+      sec: 0.3,
+      hand: 0.4,
+    }),
+  },
   /** 敵の手番。主人公の肩越しに、迫る相手を正面から見る */
   foe: s({
     yaw: [0.62, 0.5],
@@ -423,7 +644,7 @@ export class Director {
   private long = 1;
   private from = { x: 0, y: 1, z: 0, dist: 4, height: 1.5, yaw: 0, fov: 50, roll: 0, shift: 0 };
   /** blend 秒かけて、いまの構図から滑らかに移る */
-  play(shot: Shot, a: Who, b: Who, side = this.side, blend = 0) {
+  play(shot: Shot, a: Who, b: Who, side = this.side, blend = 0, axis?: number) {
     this.left = this.q ? blend : 0;
     this.long = blend || 1;
     if (this.left) for (const k of KEYS) this.from[k] = this.focus[k] ?? this.from[k];
@@ -436,6 +657,11 @@ export class Director {
     [this.x, this.z] = this.mid(shot.on[0]);
     this.fresh = !this.left;
     this.hold = false;
+    // 駆け抜けて左右が入れ替わる技では、始めの向きを基準にし続ける
+    if (axis !== undefined) {
+      this.axis = axis;
+      this.hold = true;
+    }
   }
   stop() {
     this.q = null;
@@ -469,13 +695,15 @@ export class Director {
         (q.on[1] > 0.15 && q.on[1] < 0.85 ? 1 : 0.15),
       h = q.hand ?? 0,
       c = this.clock,
-      up = Math.max(this.a.y, 0) * (1 - v(q.on)) * 0.6 + Math.max(this.b.y, 0) * v(q.on) * 0.6;
+      rise = q.rise ?? 0.6,
+      up = (Math.max(this.a.y, 0) * (1 - v(q.on)) + Math.max(this.b.y, 0) * v(q.on)) * rise;
     f.x = this.x + Math.sin(c * 1.7) * 0.025 * h;
     f.z = this.z + Math.sin(c * 1.3 + 1) * 0.025 * h;
     f.y = v(q.look) * (0.35 + big * 0.65) + up + Math.sin(c * 2.1) * 0.015 * h;
     f.yaw = this.axis + Math.PI + v(q.yaw) * this.side;
     f.dist = (v(q.dist) + far) * big * this.zoom;
-    f.height = v(q.height) * (0.5 + big * 0.5) + up * 0.5;
+    // 見上げる構図では、カメラは低い所に残す
+    f.height = v(q.height) * (0.5 + big * 0.5) + (q.rise === undefined ? up * 0.5 : (q.lift ?? 0) * up);
     f.fov = v(q.fov);
     f.shift = q.shift ?? 0;
     f.roll = q.roll ? v(q.roll) * this.side : 0;

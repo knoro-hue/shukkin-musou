@@ -23,8 +23,19 @@ export interface Hit {
   /** 背後からの一撃。振り向かずに、前へ崩れる */ behind?: boolean;
   /** 当たってから、体が動き出すまで（秒）。省くと、当たったその歩から動く */ delay?: number;
   /** 手付けのやられ動作 */ show?: KeyId;
+  /** 倒れている相手への一撃。起こさず、その場で受けさせる */ lie?: boolean;
+  /** とどめを後に残す。体力を1より下げない */ spare?: boolean;
   /** 数字や一言を遅らせる秒数 */ hush?: number;
   /** 体力だけを減らし、体は動かさない */ soft?: boolean;
+}
+/** 舞台の技の間、台本が決める相手の場所と姿勢 */
+export interface Puppet {
+  x: number;
+  y: number;
+  z: number;
+  dir: number;
+  /** 省くと、いまの姿勢のまま */ key?: KeyId;
+  t: number;
 }
 export type HitResult = 'hit' | 'guard' | 'none';
 /** 元は街や会社の人だった敵。見た目と名前を引き継ぐ */
@@ -34,7 +45,7 @@ export interface Civil {
   /** 物語の人物 id */ who?: string;
 }
 /** 倒れてから立ち上がるまで */
-const DOWN = { lie: 0.5, rise: 0.75 },
+const DOWN = { lie: 0.5, stay: 1.3, rise: 0.75 },
   /** のけぞりの長さ */ FLINCH = 0.42;
 /**
  * 敵の状態。必ずどれか1つだけで、姿勢と座標を書けるのは、その状態の処理だけ
@@ -218,6 +229,7 @@ export class Foe {
     const was = this.state;
     this.state = s;
     this.since = 0;
+    this.lain = false;
     // 打たれ終えたら、勢い・回転・光を必ず初めの値へ戻す
     if (s === 'idle' && (was === 'hit' || was === 'recover')) this.settle();
     return true;
@@ -226,7 +238,7 @@ export class Foe {
   private settle() {
     this.y = this.vy = this.kx = this.kz = this.flight = this.spin = 0;
     this.juggled = this.rolled = false;
-    this.late = this.aim = this.show = null;
+    this.late = this.aim = this.show = this.puppet = null;
     this.model.neutral();
   }
   /** 自分の手番の姿勢。打たれて手番の動きが止まっている間は、何もしない */
@@ -261,11 +273,11 @@ export class Foe {
     if (!this.alive) return 'none';
     const m = this.modify(h);
     // 手付けの動作では、白く塗りつぶさずに、体の形を見せる
-    this.model.flash(m.guard ? 0x8090a0 : 0xffffff, m.guard ? 0.05 : h.show ? 0.03 : 0.1);
+    this.model.flash(m.guard ? 0x8090a0 : 0xffffff, m.guard ? 0.05 : h.show || this.puppet ? 0.03 : 0.1);
     this.show = h.show ?? null;
     this.hush = h.hush ?? 0;
     this.taken = h.dmg * m.mul * (this.broken ? BREAK.mul : 1);
-    if (!this.w.practice) this.hp = Math.max(this.floor, this.hp - this.taken);
+    if (!this.w.practice) this.hp = Math.max(h.spare ? Math.min(1, this.hp) : this.floor, this.hp - this.taken);
     if (this.hp > 0 && m.guard) return 'guard';
     if (this.hp > 0 && !this.broken && !this.w.practice && (this.guard -= h.crush) <= 0) this.crumble();
     // 前の一撃の反応がまだなら、いまの一撃とまとめて1回だけ反応する
@@ -301,6 +313,22 @@ export class Foe {
     this.broken = true;
     this.w.fight?.onBreak(this);
   }
+  /** 台本に動かされている間の、場所と姿勢 */ puppet: Puppet | null = null;
+  /** 台本に預ける */
+  hang(q: Puppet | null) {
+    if (this.isBoss) return;
+    if (q && !this.puppet && this.alive) {
+      if (this.state !== 'hit') this.enter('hit');
+      this.kx = this.kz = this.vy = 0;
+      this.aim = null;
+    }
+    this.puppet = this.alive ? q : null;
+  }
+  /** 倒れ込んだら、その場で起き上がらせない */
+  keepDown() {
+    if (this.isBoss || this.state !== 'down' || this.puppet) return;
+    if (this.y === 0 && this.since > this.flight) this.since = Math.min(this.since, this.flight + 0.3);
+  }
   /** いまのやられ動作 */ private show: KeyId | null = null;
   /** 倒れたときの一言を遅らせる秒数 */ hush = 0;
   private late: { t: number; h: Hit } | null = null;
@@ -309,6 +337,15 @@ export class Foe {
   /** 前へ一回転して倒れる */ private rolled = false;
   /** 打たれた動き */
   protected react(h: Hit) {
+    if (this.puppet) {
+      if (!h.down) return;
+      this.puppet = null;
+    }
+    if (h.lie) {
+      this.enter('down');
+      this.flat();
+      return;
+    }
     this.hits++;
     const a = dirTo(this.x, this.z, h.sx, h.sz) + (h.behind ? Math.PI : 0);
     if (angDiff(a, this.dir) > 0.2) this.aim = a;
@@ -318,7 +355,13 @@ export class Foe {
     this.enter(h.down && !this.juggled ? 'down' : 'hit');
   }
   protected fall(h: Hit): HitResult {
-    this.push(h.sx, h.sz, Math.max(5, h.knock));
+    this.puppet = null;
+    if (h.lie) {
+      this.leave(0);
+      this.flat();
+      return 'hit';
+    }
+    this.push(h.sx, h.sz, h.show ? h.knock : Math.max(5, h.knock));
     this.rolled = !!h.behind;
     this.leave(h.lift);
     return 'hit';
@@ -326,17 +369,27 @@ export class Foe {
   /** 宙にいる長さ（秒） */ private flight = 0;
   private toss(lift: number) {
     this.vy = lift;
-    this.flight = (2 * lift) / FLING.gravity;
+    // 高い所から落ちるときは、その分だけ長い
+    this.flight = (lift + Math.sqrt(lift * lift + 2 * FLING.gravity * this.y)) / FLING.gravity;
+  }
+  /** 倒れたまま、とどめを受けた */ private lain = false;
+  /** 倒れ切った姿のままにする */
+  private flat() {
+    this.y = this.vy = this.kx = this.kz = this.flight = this.since = 0;
+    this.lain = true;
+    this.rolled = false;
+    this.show = null;
   }
   /** 宙から床へ、一気に落とす。床にいれば false */
   plunge(): boolean {
     if (this.y < 0.2) return false;
     this.vy = -26;
+    this.flight = this.since + this.y / 26;
     return true;
   }
   /** 吹き飛ぶ動きの時刻。高く飛ぶほどゆっくり回り、床に着くころ倒れ切る */
   private get tumble() {
-    return this.since * Math.min(1, 0.46 / Math.max(0.1, this.flight));
+    return this.lain ? 1 + this.since : this.since * Math.min(1, 0.46 / Math.max(0.1, this.flight));
   }
   /** 床に落ちた。勢いがあれば1度弾み、土ぼこりを上げて滑る */
   private thud() {
@@ -378,6 +431,13 @@ export class Foe {
       const { h } = this.late;
       this.late = null;
       this.answer(h);
+    }
+    const q = this.puppet;
+    if (q) {
+      [this.x, this.y, this.z, this.dir] = [q.x, q.y, q.z, q.dir];
+      if (q.key) this.model.pose(`key:${q.key}`, q.t, 34);
+      this.sync(dt);
+      return;
     }
     if (this.aim !== null) {
       this.dir = turnTo(this.dir, this.aim, 22 * dt);
@@ -439,7 +499,7 @@ export class Foe {
     }
     if (this.state === 'down') {
       this.reel();
-      if (this.since > this.flight + DOWN.lie && this.y === 0) this.enter('recover');
+      if (this.since > this.flight + (this.lain ? DOWN.stay : DOWN.lie) && this.y === 0) this.enter('recover');
       return;
     }
     if (this.state === 'recover') {

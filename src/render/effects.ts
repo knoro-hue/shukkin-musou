@@ -4,6 +4,7 @@ import { CELFX } from '../config/celfx';
 import { ELEMENTS } from '../config/look';
 import { Blaze } from './blaze';
 import { FinishVFXRunner } from './finishvfx';
+import { Petals } from './petals';
 import { Realm } from './realm';
 
 interface P {
@@ -57,6 +58,7 @@ export class Effects {
   private nStar = 0;
   /** 光る演出と、必殺技の結界 */ readonly blaze = new Blaze();
   readonly realm = new Realm();
+  readonly petals = new Petals();
   /** 技の締めの光。進み具合1つで、形・画角・暗転・止めを動かす */ readonly finish: FinishVFXRunner;
   /** 締めの光が決める、背景を沈める量（0〜1）と、画角を広げる角度（度） */ duck = 0;
   fov = 0;
@@ -117,7 +119,7 @@ export class Effects {
       this.group.add(m);
     }
     this.finish = new FinishVFXRunner(this);
-    this.group.add(this.blaze.group, this.realm.group, this.finish.group);
+    this.group.add(this.blaze.group, this.realm.group, this.finish.group, this.petals.mesh);
     for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(
         new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2),
@@ -350,6 +352,7 @@ export class Effects {
   /** ヒットストップ中も動かす分。game は体と同じ時計の経過 */
   updateReal(dt: number, game = dt) {
     this.blaze.updateReal(dt, game);
+    this.petals.update(game);
     this.realm.update(dt);
     this.wave.t = Math.min(1, this.wave.t + dt * 2.6);
     this.flash = Math.max(0, this.flash - dt * 3.2);
@@ -386,5 +389,6 @@ export class Effects {
     this.finish.clear();
     this.blaze.clear();
     this.realm.close();
+    this.petals.clear();
   }
 }

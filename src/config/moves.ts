@@ -8,6 +8,7 @@ import { WEAPON_SKILLS_50, type FinishVfx } from './finish';
 import { NODES } from './arms';
 import { ARTES } from './artes';
 import type { CraftId } from './crafts';
+import type { StageId } from './acts';
 import { SPECIALS } from './specials';
 import type { SwingRef } from './swings';
 
@@ -63,6 +64,8 @@ export interface MoveDef {
   /** 締めまでに、体ごと回る回数 */ spin?: number;
   /** 銃口を左から右へ薙ぐ角度（rad） */ fan?: number;
   /** 手付けの動きと時間割（config/crafts.ts）で見せる */ craft?: CraftId;
+  /** 立ち位置ごと動く、手付けの舞台（config/acts.ts）で見せる */ stage?: StageId;
+  /** 振り終えた後の、とどめの舞台 */ tail?: StageId;
   /** 痺れさせ、次の番を遅らせる */ stun?: boolean;
 }
 export interface Style {
@@ -176,15 +179,25 @@ export const STYLES: Record<StyleId, Style> = {
         via: 'low',
         tempo: 1.25,
         word: 'ザシュッ',
+        stage: 'kagekari',
       }),
       tech('螺旋・双刃舞', 'らせん・そうじんぶ', ['slashA', 'slashB', 'cross', 'back'], 2, 'helix', {
         via: 'helix',
         tempo: 1.45,
         spin: 1,
         word: 'ザザザンッ',
+        stage: 'rasen',
       }),
-      tech('挟撃・顎砕', 'きょうげき・がくさい', ['xcut'], 9, 'scissor', { hold: 0.12, word: 'ガキンッ' }),
-      tech('緋燕・双翼揚', 'ひえん・そうよくあげ', ['wings'], 5, 'wings', { launch: true, word: 'ザァンッ' }),
+      tech('挟撃・顎砕', 'きょうげき・がくさい', ['xcut'], 9, 'scissor', {
+        hold: 0.12,
+        word: 'ガキンッ',
+        stage: 'kyogeki',
+      }),
+      tech('緋燕・双翼揚', 'ひえん・そうよくあげ', ['wings'], 5, 'wings', {
+        launch: true,
+        word: 'ザァンッ',
+        stage: 'hien',
+      }),
       tech('夜叉・空中乱斬', 'やしゃ・くうちゅうらんざん', ['slashA', 'slashB', 'xcut'], 3, 'talon', {
         via: 'whirl',
         float: 1.5,
@@ -200,17 +213,20 @@ export const STYLES: Record<StyleId, Style> = {
         way: 'behind',
         late: 0.15,
         word: 'ザシュッ',
+        tail: 'todome',
       }),
       tech('千刃・旋風輪', 'せんじん・せんぷうりん', ['flat'], 6, 'ribbons', {
         area: 'all',
         spin: 3,
         multi: 6,
         word: 'ギュルルッ',
+        stage: 'senjin',
       }),
       tech('十字・封殺陣', 'じゅうじ・ふうさつじん', ['open'], 9, 'open', {
-        way: 'counter',
+        way: 'cross',
         omen: 'bar',
         word: 'キィンッ',
+        stage: 'fusatsu',
       }),
     ]),
     counter: 'xcut',

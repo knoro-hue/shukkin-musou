@@ -619,6 +619,9 @@ export function office(def: StageDef, night: boolean): Scenery {
   return {
     group,
     boxes,
+    open(on) {
+      ceil.visible = lamp.visible = !on;
+    },
     loft(on) {
       loft.visible = on;
       ceil.position.y = on ? LOFT : WALL;

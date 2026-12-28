@@ -147,7 +147,11 @@ export class Stage {
     this.lit.mesh.visible = !!site;
     if (site) this.lit.mesh.position.set(site.x, this.level(0, 0) + 0.03, site.z);
     this.scenery.loft?.(!!site);
+    this.open(false);
     this.rise(0, 0);
+  }
+  open(on: boolean) {
+    this.scenery.open?.(on);
   }
   /** 主人公の床から見た、その場所の床の高さ */
   lift(x: number, z: number) {

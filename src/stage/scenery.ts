@@ -31,6 +31,7 @@ export interface Scenery {
   update(t: number, dt: number, v?: View): void;
   dispose(): void;
   /** 実測データの歩ける範囲 */ ground?: Ground;
+  /** 天井と明かりを外す。空へ抜ける技に使う */ open?(on: boolean): void;
   /** 戦いの間だけ天井を上げる */ loft?(on: boolean): void;
   takeWalker?(x: number, z: number, r: number, peek?: boolean): { look: string; x: number; z: number } | null;
 }

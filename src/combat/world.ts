@@ -37,6 +37,7 @@ export interface WorldEvents {
   cutin(title: string, line: string, el: Element, sec?: number): void;
   /** 詠唱と決め台詞の字幕。hit は決め台詞 */
   verse(text: string, hit: boolean): void;
+  /** 画面を暗転させ、技名を画面いっぱいに出す */ banner(name: string, read: string, sec: number): void;
   /** 必殺技の前の映像 */
   arte(title: string, line: string, el: Element): void;
   combo(n: number): void;

@@ -55,6 +55,10 @@ function bend(
     axis = vec().crossVectors(out, line);
   return [aim(a, hinge, mid, axis), aim(b, hinge, end, axis)] as const;
 }
+/** 手の骨から見た、握った刃の向き。stance.ts の握りと同じ */
+const BLADE = new THREE.Vector3(0, Math.cos(Math.PI / 2 + 0.12), Math.sin(Math.PI / 2 + 0.12)),
+  /** 手首だけで曲げてよい角度 */ WRIST = 2.1,
+  /** 前腕を、自然な向きへ引き戻す強さ。1 でねじりの半分 */ EASE = 1.05;
 const ELBOW = new THREE.Vector3(-1, 0, 0),
   KNEE = new THREE.Vector3(1, 0, 0);
 
@@ -116,8 +120,35 @@ export function solve(id: KeyId, t: number, rest: readonly THREE.Vector3[], leg:
     const sho = base.add(V.copy(rest[a1]).applyQuaternion(world[c])),
       [ua, fa] = bend(rest[a2], rest[hand], ELBOW, sho, to, vec().set(e[0] * m, e[1], e[2]));
     set(a1, world[c], ua);
+    const b = V.set(...(n === 'L' ? k.bL : k.bR)),
+      wrist = fa.clone();
+    if (b.lengthSq() > 0.04) {
+      b.normalize();
+      // まず前腕をねじり、残りを手首で合わせる
+      const bone = vec().copy(rest[hand]).applyQuaternion(fa).normalize(),
+        now = vec().copy(BLADE).applyQuaternion(fa),
+        u = now.clone().projectOnPlane(bone),
+        v = b.clone().projectOnPlane(bone);
+      // 自然な向きへ半分だけ引き戻し、刃が腕と重なる所を通っても、前腕が裏返らないようにする
+      v.addScaledVector(u.normalize(), EASE);
+      if (v.lengthSq() > 1e-4) {
+        const roll = u.angleTo(v) * Math.sign(u.cross(v).dot(bone) || 1);
+        fa.premultiply(quat().setFromAxisAngle(bone, roll));
+        wrist.copy(fa);
+        now.applyAxisAngle(bone, roll);
+      }
+      const bend = quat().setFromUnitVectors(now, b),
+        much = 2 * Math.acos(Math.min(1, Math.abs(bend.w)));
+      wrist.premultiply(quat().slerp(bend, Math.min(1, WRIST / Math.max(0.01, much))));
+    }
     set(a2, ua, fa);
-    set(hand, fa, fa.clone());
+    set(hand, fa, wrist);
   });
+  if (k.tilt[0] || k.tilt[1])
+    out.q[HIPS].premultiply(
+      quat()
+        .setFromAxisAngle(KNEE, k.tilt[0])
+        .multiply(quat().setFromAxisAngle(V.set(0, 1, 0), k.tilt[1])),
+    );
   return out;
 }

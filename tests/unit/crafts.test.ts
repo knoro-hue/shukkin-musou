@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { BLADE_KEYS } from '../../src/config/bladekeys';
+import { STAGES, track, type Stage } from '../../src/config/acts';
+import { SPECIALS } from '../../src/config/specials';
 import { CRAFT, CRAFTS, type CraftHit } from '../../src/config/crafts';
 import { KEYS, poseAt, type Key, type KeyId } from '../../src/config/keys';
 import { FLING } from '../../src/config/turns';
@@ -47,7 +50,7 @@ const place = (id: KeyId, t: number) => {
   });
   return { at, o };
 };
-const IDS = Object.keys(KEYS) as KeyId[];
+const IDS = Object.keys(KEYS) as (keyof typeof KEYS)[];
 
 describe('手付けの姿勢', () => {
   it('要所の姿勢を通る。部位ごとの時間のずれは、わずかな差に収まる', () => {
@@ -63,7 +66,9 @@ describe('手付けの姿勢', () => {
       for (let t = 0; t < 1.7; t += 1 / 60) {
         const { at, o } = place(id, t);
         for (const q of o.q) expect(q.length(), `${id} ${t}`).toBeCloseTo(1, 3);
-        for (const s of ['L', 'R']) expect(at[`toe${s}`].y, `${id} ${t}`).toBeGreaterThan(SOLE[1] - 0.02);
+        for (const s of ['L', 'R'])
+          // 横倒しで回る間は、体ごと宙にいる
+          if (!poseAt(id, t).tilt[0]) expect(at[`toe${s}`].y, `${id} ${t}`).toBeGreaterThan(SOLE[1] - 0.02);
       }
   });
   it('1コマで関節が飛ばない', () => {
@@ -71,7 +76,12 @@ describe('手付けの姿勢', () => {
       let was = place(id, 0).o;
       for (let t = 1 / 60; t < 1.7; t += 1 / 60) {
         const { o } = place(id, t);
-        o.q.forEach((q, i) => expect(q.angleTo(was.q[i]), `${id} ${t.toFixed(2)} ${BONES[i]}`).toBeLessThan(1.4));
+        // 双刀は、振り抜きの数コマで腕の向きが大きく返る。胴と脚だけを確かめる
+        o.q.forEach(
+          (q, i) =>
+            (id in BLADE_KEYS && /^(arm|hand|fing)/.test(BONES[i])) ||
+            expect(q.angleTo(was.q[i]), `${id} ${t.toFixed(2)} ${BONES[i]}`).toBeLessThan(1.4),
+        );
         was = o;
       }
     }
@@ -124,6 +134,71 @@ describe('手付けの技', () => {
     for (const { hits, end } of Object.values(CRAFTS)) {
       for (let i = 1; i < hits.length; i++) expect(hits[i].at - hits[i - 1].at).toBeLessThan(CRAFT.hold);
       expect(end).toBeGreaterThan(hits[hits.length - 1].at);
+    }
+  });
+});
+
+describe('舞台の技', () => {
+  const every = Object.entries(STAGES) as [string, Stage][],
+    rulers = STYLES.rulers.techs;
+  it('感想をもらった双刀の技と必殺が、全て舞台で動く', () => {
+    expect(rulers.map((m) => m.stage ?? m.tail ?? null)).toEqual([
+      'kagekari',
+      'rasen',
+      'kyogeki',
+      'hien',
+      null,
+      'todome',
+      'senjin',
+      'fusatsu',
+    ]);
+    expect(SPECIALS.rulers.stage).toBe('soei');
+  });
+  it('印・当たり・カット・光は時刻の順に並び、終わりまでに収まる', () => {
+    for (const [id, s] of every)
+      for (const L of [s.path, s.foe ?? [], s.hits.map((h) => ({ t: h.at })), s.cuts, s.cues.map(([t]) => ({ t }))]) {
+        for (let i = 1; i < L.length; i++) expect(L[i].t, `${id} ${i}`).toBeGreaterThanOrEqual(L[i - 1].t);
+        expect(L[L.length - 1]?.t ?? 0, id).toBeLessThanOrEqual(s.end);
+      }
+  });
+  it('走り込みを終えた所から始まり、床に潜らない', () => {
+    for (const [id, s] of every) {
+      if (!s.pin) expect(track(s.path, 0, 'z'), id).toBeCloseTo(-s.gap, 5);
+      for (let t = 0; t < s.end; t += 1 / 60) {
+        expect(track(s.path, t, 'y'), `${id} ${t}`).toBeGreaterThanOrEqual(0);
+        if (s.foe) expect(track(s.foe, t, 'y'), `${id} ${t}`).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+  it('近くで打つ一撃は、刃の届く距離で当たる', () => {
+    for (const [id, s] of every)
+      for (const h of s.hits) {
+        if (id === 'soei' && h.at > 5) continue;
+        if (id === 'senjin' && h.lie) continue;
+        const lift = s.foe && h.at >= s.foe[0].t ? s.foe : null,
+          d = Math.hypot(
+            track(s.path, h.at, 'z') - (lift ? track(lift, h.at, 'z') : 0),
+            track(s.path, h.at, 'x') - (lift ? track(lift, h.at, 'x') : 0),
+          );
+        expect(d, `${id} ${h.at}`).toBeLessThan(1.6);
+      }
+  });
+  it('千刃・旋風輪は、相手を20mの高さまで巻き上げる', () => {
+    const s: Stage = STAGES.senjin;
+    expect(Math.max(...s.foe!.map((m) => m.y ?? 0))).toBeGreaterThanOrEqual(20);
+  });
+  it('十字・封殺陣は5回斬り、そのたびに相手の反対側へ抜ける', () => {
+    expect(STAGES.fusatsu.hits.length).toBe(5);
+    const at = (t: number) => [track(STAGES.fusatsu.path, t, 'x'), track(STAGES.fusatsu.path, t, 'z')];
+    for (const [a, b] of [
+      [0.7, 0.94],
+      [1.08, 1.26],
+      [1.36, 1.52],
+      [1.6, 1.76],
+      [1.88, 2.08],
+    ]) {
+      const [p, q] = [at(a), at(b)];
+      expect(p[0] * q[0] + p[1] * q[1], `${a}`).toBeLessThan(0);
     }
   });
 });

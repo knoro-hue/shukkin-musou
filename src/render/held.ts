@@ -134,6 +134,7 @@ export class Held {
     hang('R', g);
     if (id === 'rulers') hang('L', g);
   }
+  /** 手付けの技の間、刃を台本どおりに向ける */ strict = false;
   /** 手に持ったまま本を閉じる */ sealing = false;
   /** 閉じ終えた本を持った所から始める。閉じる手元は、直前の映像で見せている */
   seal() {
@@ -281,7 +282,7 @@ export class Held {
       hand = equip.parent!,
       clear = postureOf(this.id).clear;
     if (dt > 0) {
-      if (hot || !clear || uncorrected()) AWAY.set(0, 0, 0);
+      if (hot || !clear || this.strict || uncorrected()) AWAY.set(0, 0, 0);
       else {
         const s = m.scale,
           q = hand.getWorldQuaternion(QC),
@@ -306,7 +307,7 @@ export class Held {
         }
         AWAY.applyQuaternion(q.invert());
       }
-      this.away.lerp(AWAY, 1 - Math.exp(-(hot ? 18 : 10) * dt));
+      this.away.lerp(AWAY, 1 - Math.exp(-(hot || this.strict ? 18 : 10) * dt));
     }
     const a = this.away.length();
     if (a > 1e-3) equip.quaternion.premultiply(QB.setFromAxisAngle(P.copy(this.away).divideScalar(a), a));

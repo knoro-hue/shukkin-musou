@@ -328,6 +328,7 @@ export class Game extends MenuFlow {
         this.ui.cutin(a, b, this.face(), sec && sec * 1000);
       },
       verse: (t, hit) => this.ui.verse(t, hit),
+      banner: (n, r, sec) => this.ui.banner(n, r, sec),
       arte: (a, b, el) => {
         this.cinema.play(
           this.player.hero,
@@ -493,7 +494,7 @@ export class Game extends MenuFlow {
     this.inspect();
     if (!this.paused) {
       if (this.world.time > 1.5) this.display.watch(ms, this.battle ? 'fight' : this.def.theme);
-      this.world.fx.blaze.spray = SPRAY[this.post.level];
+      this.world.fx.blaze.spray = this.world.fx.petals.spray = SPRAY[this.post.level];
       this.advanceTime(CHECK.now === 'slow' ? real * 0.5 : real);
       this.ui.update(real);
     }
@@ -594,7 +595,7 @@ export class Game extends MenuFlow {
     this.outfitTurn();
 
     const turn = this.mode === 'play' && mv.mag > 0 ? mv.x * mv.mag : 0;
-    if (w.fight && !p.special)
+    if (w.fight && (!p.special || p.special.staged))
       w.cam.shot = this.mode === 'play' || this.mode === 'dead' ? w.fight.director.update(real) : null;
     w.cam.rush = p.rush;
     w.cam.update(real, p, w.living, w.fx.shake, turn, w.fx.kick - w.fx.out * 1.7, w.fx.fov);

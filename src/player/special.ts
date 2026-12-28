@@ -78,6 +78,7 @@ export class Special {
     // 猫と一緒に出す技は、猫が育つほど強い
     if (d.cat) this.share *= 1 + w.cat.s.lv * 0.02;
     w.fx.blaze.mood(true, this.fin.dark);
+    if (this.staged) return;
     this.arm();
     // カットインの後のためと、決めの直前をゆっくり見せる
     this.at(0.07, () => w.fx.slow(0.5, 0.45));
@@ -119,9 +120,12 @@ export class Special {
   get foe() {
     return this.target;
   }
+  /** 舞台（battle/stage.ts）が進める */ get staged() {
+    return !!this.d.stage && !this.target.isBoss;
+  }
   /** まだ決めの一撃が出ていない。この間、相手はゆっくり動く */
   get pending() {
-    return !this.ended;
+    return !this.ended && !this.staged;
   }
 
   /** 打ち出す場所。手の先 */
@@ -526,6 +530,7 @@ export class Special {
     this.ended = true;
     this.jobs = [];
     this.p.line.end();
+    if (this.staged) this.w.events.banner('', '', 0);
     this.p.model.brace.low = 0;
     this.closeRealm();
     this.w.fx.finish.cancel();

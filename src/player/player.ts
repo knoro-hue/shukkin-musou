@@ -235,8 +235,16 @@ export class Player {
           : Math.max(0, 1 - Math.max(0, t / q.tail - 0.25) / 0.6);
     this.model.pose(`swing:${ref}`, at, rate);
   }
+  /** 手付けの姿勢で振る。握りと体重の補正を止め、書いた向きのまま見せる */
+  keyed(pose: string, t: number) {
+    this.snap = 0;
+    this.model.load = 0;
+    if (this.weapon) this.weapon.held.strict = true;
+    this.model.pose(pose, t, 40);
+  }
   /** 振り終わった */
   sheer() {
+    if (this.weapon) this.weapon.held.strict = false;
     this.snap = this.twirl = 0;
     this.blade = null;
     this.limb = null;

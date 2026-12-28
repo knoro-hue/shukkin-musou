@@ -1,40 +1,17 @@
+import { BLADE_BEATS, BLADE_KEYS } from './bladekeys';
+import { chain, DOWN, OUT, type Key, type V3 } from './key';
+export type { Key } from './key';
+
 /**
  * 手付けの姿勢。配布モーションでは形の合わない技とやられ動作を、要所の姿勢（キー）だけで決める。
  * 長さは「脚の長さが 0.85m の人」のメートルで書き、体格に合わせて伸び縮みさせる。
  * 向きは、左が +x、上が +y、前が +z。角度は rad で、[左へ回す, 前へ倒す, 右へ傾ける]。
  * 倒す・傾けるは、体のひねりに関わらず、進む方向を前とする
  */
-type V3 = readonly [number, number, number];
-export interface Key {
-  /** 時刻（秒） */ t: number;
-  /** 腰の、立ち姿からのずれ */ hip: V3;
-  /** 腰の向き */ turn: V3;
-  /** 腰から上に、さらに足す向き。背骨と胸で半分ずつ受け持つ */ chest: V3;
-  /** 頭の向き。体がどちらを向いていても、この向きになる */ head: V3;
-  /** 左右の拳の場所（床の中心から） */ L: V3;
-  R: V3;
-  /** 左右の足。[左右, 前後, かかとを上げる角度] と、床からの高さ */ fL: V3;
-  fR: V3;
-  up?: number;
-  /** 左右の足の、床からの高さと、外へ開く向き */ lift?: readonly [number, number];
-  toe?: readonly [number, number];
-  /** ひじを逃がす向き。左右とも、外側を +x と書く */ eL?: V3;
-  eR?: V3;
-  /**
-   *  この姿勢へ入る速さのくせ。1 で均等、大きいほど終わりに加速（打つ）、負なら終わりに減速（残る）。
-   *  'spring' は、行き過ぎてから戻って落ち着く
-   */
-  e?: number | 'spring';
-}
-const DOWN: V3 = [0.5, -1, -0.35],
-  OUT: V3 = [1, -0.25, -0.35];
 export const ELBOW = DOWN;
 
-/** 書いていない所は、1つ前の姿勢のまま。速さのくせだけは引き継がない */
-const chain = (first: Key, ...rest: (Partial<Key> & { t: number })[]): Key[] =>
-  rest.reduce<Key[]>((L, k) => [...L, { ...L[L.length - 1], e: undefined, ...k }], [first]);
-
 export const KEYS = {
+  ...BLADE_KEYS,
   /** 名乗り。足を開いて腰を落とし、右の拳を引き絞る */
   vow: chain(
     {
@@ -497,7 +474,9 @@ export const KEYS = {
     },
   ),
 } satisfies Record<string, Key[]>;
-export type KeyId = keyof typeof KEYS;
+type Named = keyof typeof KEYS;
+/** ~ を付けると、左右を入れ替える */
+export type KeyId = Named | `${Named}~`;
 
 /**
  * 部位ごとの時間のずれ（秒）。正なら先に動く。腰が先に出て、胸、腕の順に付いて来る。
@@ -514,23 +493,28 @@ const LEAD = {
   fR: 0.01,
   eL: 0,
   eR: 0,
+  bL: -0.02,
+  bR: -0.02,
 };
-const BEATS: Partial<Record<KeyId, readonly number[]>> = {
+const BEATS: Partial<Record<Named, readonly number[]>> = {
+  ...BLADE_BEATS,
   kaijin: [0, 0.34, 0.94],
   vow: [0],
   gut: [0],
   chin: [0, 1],
   hop: [0],
 };
-const drift = (id: KeyId, t: number) =>
+const drift = (id: Named, t: number) =>
   (BEATS[id] ?? []).reduce((w, b) => Math.min(w, Math.min(1, Math.abs(t - b) / 0.06)), 1);
-const ALL = ['hip', 'turn', 'chest', 'head', 'L', 'R', 'fL', 'fR', 'eL', 'eR'] as const;
+const ALL = ['hip', 'turn', 'chest', 'head', 'L', 'R', 'fL', 'fR', 'eL', 'eR', 'bL', 'bR'] as const;
 export type KeyPose = Record<(typeof ALL)[number], [number, number, number]> & {
   up: number;
   lift: [number, number];
   toe: [number, number];
+  tilt: [number, number];
 };
-const read = (k: Key, n: (typeof ALL)[number]): V3 => k[n] ?? DOWN;
+const read = (k: Key, n: (typeof ALL)[number]): V3 => k[n] ?? (n[0] === 'b' ? NONE : DOWN);
+const NONE: V3 = [0, 0, 0];
 /** 速さのくせを、区間の中の進み方に直す */
 const warp = (u: number, e: Key['e'] = 1) =>
   e === 'spring' ? 1 - Math.exp(-5 * u) * Math.cos(u * 7.4) * (1 - u) : e >= 1 ? u ** e : e < 0 ? 1 - (1 - u) ** -e : u;
@@ -559,17 +543,40 @@ function curve(K: readonly Key[], t: number, of: (k: Key) => number) {
   return y0 * (2 * u3 - 3 * u2 + 1) + m0 * (u3 - 2 * u2 + u) + y1 * (3 * u2 - 2 * u3) + m1 * (u3 - u2);
 }
 /** その時刻の姿勢 */
-export function poseAt(id: KeyId, t: number): KeyPose {
-  const K: readonly Key[] = KEYS[id],
+export function poseAt(name: KeyId, t: number): KeyPose {
+  const flip = name.endsWith('~'),
+    id = (flip ? name.slice(0, -1) : name) as Named,
+    K: readonly Key[] = KEYS[id],
     w = drift(id, t),
-    pair = (n: 'lift' | 'toe'): [number, number] => [
+    pair = (n: 'lift' | 'toe' | 'tilt'): [number, number] => [
       curve(K, t, (k) => k[n]?.[0] ?? 0),
       curve(K, t, (k) => k[n]?.[1] ?? 0),
     ],
-    out = { up: curve(K, t, (k) => k.up ?? 0), lift: pair('lift'), toe: pair('toe') } as KeyPose;
+    out = { up: curve(K, t, (k) => k.up ?? 0), lift: pair('lift'), toe: pair('toe'), tilt: pair('tilt') } as KeyPose;
   for (const n of ALL)
     out[n] = [0, 1, 2].map((j) => curve(K, t + LEAD[n] * w, (k) => read(k, n)[j])) as [number, number, number];
-  return out;
+  if (!flip) return out;
+  // 左右を入れ替える。場所は横だけ、向きはひねりと傾きだけが逆になる
+  const side = (v: number[]) => [-v[0], v[1], v[2]] as [number, number, number],
+    spin = (v: number[]) => [-v[0], v[1], -v[2]] as [number, number, number];
+  return {
+    ...out,
+    hip: side(out.hip),
+    turn: spin(out.turn),
+    chest: spin(out.chest),
+    head: spin(out.head),
+    L: side(out.R),
+    R: side(out.L),
+    bL: side(out.bR),
+    bR: side(out.bL),
+    fL: side(out.fR),
+    fR: side(out.fL),
+    eL: out.eR,
+    eR: out.eL,
+    lift: [out.lift[1], out.lift[0]],
+    toe: [out.toe[1], out.toe[0]],
+    tilt: [out.tilt[0], -out.tilt[1]],
+  };
 }
 /** 「key:」で始まる姿勢の名前から、手付けの姿勢の id を取り出す。それ以外は null */
 export const keyOf = (pose: string): KeyId | null => (pose.startsWith('key:') ? (pose.slice(4) as KeyId) : null);

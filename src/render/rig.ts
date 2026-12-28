@@ -52,6 +52,7 @@ const M4 = new THREE.Matrix4(),
   TRUNK = [B('spine'), B('torso'), B('neck'), B('head')],
   /** 腰から手までの骨。[左, 右] */
   ARM = ['L', 'R'].map((s) => ['hips', 'spine', 'torso', `clav${s}`, `arm${s}1`, `arm${s}2`, `hand${s}`].map(B)),
+  /** 手付けの姿勢で、腕の骨が1コマ（60分の1秒）に回れる角度 */ FLIP = 1.1,
   /** 何も持たない握りこぶしの、指の曲げ */ CURL = [1.35, 1.35],
   FINGERS = ['L', 'R'].flatMap((s, i) =>
     [0, 1].map((n): [number, number, number] => [B(`fing${s}${n + 1}`), i ? 1 : -1, n]),
@@ -437,6 +438,15 @@ export class CharModel {
       ground = this.speed > 2 ? 'air' : 'planted';
     } else ground = this.read(this.poseName, this.poseT, TO, this.eased(dt));
     this.twist += (Math.max(-1.1, Math.min(1.1, turn)) * 0.85 - this.twist) * (1 - Math.exp(-9 * dt));
+    // 手付けの姿勢で腕の向きが裏返る所は、数コマに分けて回す。前の動きから移る途中のずれとは、別に数える
+    if (keyOf(this.poseName))
+      for (const L of ARM)
+        for (const b of L.slice(4)) {
+          const to = TO.q[b],
+            was = (this.held[b] ??= to.clone());
+          if (fresh || snap) was.copy(to);
+          else to.copy(was.rotateTowards(to, FLIP * dt * 60));
+        }
     if (snap) this.gapT = 9;
     else if (fresh) this.inherit(move, step, dt);
     this.gapT += dt;
@@ -664,6 +674,7 @@ export class CharModel {
       was.forEach((q, j) => this.bones[l[j]].quaternion.copy(q.slerp(this.bones[l[j]].quaternion, this.firm)));
     });
   }
+  /** 手付けの姿勢の、腕の骨のいまの向き */ private held: THREE.Quaternion[] = [];
   /** 構えの整え具合（0〜1）と、体重の移り具合 */ private neat = 0;
   private lean2 = 0;
   private pitch = 0;
