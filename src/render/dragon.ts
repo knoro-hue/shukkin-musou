@@ -277,6 +277,13 @@ export class Dragon {
     R(11, 8.7, r * 0.95, b.y + 2.0);
     R(12, 9.7, r * 0.35, b.y + 2.3);
     this.way[13].set(b.x, b.y + 0.55, b.z);
+    this.spine();
+    this.u.uEat.value.set(b.x, b.y, b.z);
+    this.u.uFat.value = 0.34 * size;
+    this.group.visible = true;
+  }
+  /** 道筋から、背骨の点と横向きの軸を作る */
+  private spine() {
     const P = this.u.uP.value,
       Q = this.u.uQ.value;
     for (let i = 0; i < N; i++) this.curve.getPoint(i / (N - 1), P[i]);
@@ -293,7 +300,18 @@ export class Dragon {
         .normalize();
       if (W.lengthSq() > 0.05) Q[i].lerp(W.normalize(), Q[i].dot(W) > 0 ? 0.35 : 0).normalize();
     }
-    this.u.uEat.value.set(b.x, b.y, b.z);
+  }
+  /** 床の下から渦を巻いて昇り、相手をくわえて天へ抜ける道筋 */
+  ascend(b: THREE.Vector3Like, size: number, high: number) {
+    this.size = size;
+    for (let i = 0; i < 14; i++) {
+      const k = i / 13,
+        a = 2.4 + k * 11,
+        r = (i < 2 ? 0.3 + i * 0.6 : 1.5 - k * 0.7) * size;
+      this.way[i].set(b.x + Math.sin(a) * r, -4.2 * size + k * (high + 4.2 * size), b.z + Math.cos(a) * r);
+    }
+    this.spine();
+    this.u.uEat.value.set(b.x, 0, b.z);
     this.u.uFat.value = 0.34 * size;
     this.group.visible = true;
   }

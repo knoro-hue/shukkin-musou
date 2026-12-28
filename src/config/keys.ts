@@ -1,4 +1,7 @@
 import { BLADE_BEATS, BLADE_KEYS } from './bladekeys';
+import { FIST_BEATS, FIST_KEYS } from './fistkeys';
+import { GREAT_BEATS, GREAT_KEYS } from './greatkeys';
+import { GUN_BEATS, GUN_KEYS } from './gunkeys';
 import { chain, DOWN, OUT, type Key, type V3 } from './key';
 export type { Key } from './key';
 
@@ -12,6 +15,9 @@ export const ELBOW = DOWN;
 
 export const KEYS = {
   ...BLADE_KEYS,
+  ...FIST_KEYS,
+  ...GREAT_KEYS,
+  ...GUN_KEYS,
   /** 名乗り。足を開いて腰を落とし、右の拳を引き絞る */
   vow: chain(
     {
@@ -498,6 +504,9 @@ const LEAD = {
 };
 const BEATS: Partial<Record<Named, readonly number[]>> = {
   ...BLADE_BEATS,
+  ...FIST_BEATS,
+  ...GREAT_BEATS,
+  ...GUN_BEATS,
   kaijin: [0, 0.34, 0.94],
   vow: [0],
   gut: [0],
@@ -578,5 +587,7 @@ export function poseAt(name: KeyId, t: number): KeyPose {
     tilt: [out.tilt[0], -out.tilt[1]],
   };
 }
+/** 銃の姿勢か。刃と銃では、握りから見た向きが違う */
+export const gunned = (id: KeyId) => id in GUN_KEYS;
 /** 「key:」で始まる姿勢の名前から、手付けの姿勢の id を取り出す。それ以外は null */
 export const keyOf = (pose: string): KeyId | null => (pose.startsWith('key:') ? (pose.slice(4) as KeyId) : null);

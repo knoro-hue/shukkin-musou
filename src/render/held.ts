@@ -133,6 +133,19 @@ export class Held {
     if (id === 'rulers' || this.stance.guide) this.gripping.push(model.bone.handL);
     hang('R', g);
     if (id === 'rulers') hang('L', g);
+    // 二丁拳銃の技のときだけ見せる、左手の銃
+    if (id === 'stapler') hang('L', g).visible = false;
+  }
+  /** 左手にも銃を持つ */
+  pairUp(on: boolean) {
+    if (this.id !== 'stapler') return;
+    this.parts[1].visible = on;
+    this.gripping = on ? [this.model.bone.handR, this.model.bone.handL] : [this.model.bone.handR];
+  }
+  /** いま持っている、全ての刃先・銃口の場所 */
+  get muzzles() {
+    this.model.group.updateMatrixWorld(true);
+    return this.parts.filter((q) => q.visible).map((q) => q.localToWorld(new THREE.Vector3(0, this.tip, 0)));
   }
   /** 手付けの技の間、刃を台本どおりに向ける */ strict = false;
   /** 手に持ったまま本を閉じる */ sealing = false;

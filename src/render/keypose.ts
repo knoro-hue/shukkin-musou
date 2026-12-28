@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { poseAt, type KeyId } from '../config/keys';
+import { gunned, poseAt, type KeyId } from '../config/keys';
 import { BONES, type Sample } from './motion';
 
 /**
@@ -57,6 +57,7 @@ function bend(
 }
 /** 手の骨から見た、握った刃の向き。stance.ts の握りと同じ */
 const BLADE = new THREE.Vector3(0, Math.cos(Math.PI / 2 + 0.12), Math.sin(Math.PI / 2 + 0.12)),
+  /** 手の骨から見た、銃口の向き */ MUZZLE = new THREE.Vector3(0, Math.cos(Math.PI + 0.23), Math.sin(Math.PI + 0.23)),
   /** 手首だけで曲げてよい角度 */ WRIST = 2.1,
   /** 前腕を、自然な向きへ引き戻す強さ。1 でねじりの半分 */ EASE = 1.05;
 const ELBOW = new THREE.Vector3(-1, 0, 0),
@@ -126,7 +127,9 @@ export function solve(id: KeyId, t: number, rest: readonly THREE.Vector3[], leg:
       b.normalize();
       // まず前腕をねじり、残りを手首で合わせる
       const bone = vec().copy(rest[hand]).applyQuaternion(fa).normalize(),
-        now = vec().copy(BLADE).applyQuaternion(fa),
+        now = vec()
+          .copy(gunned(id) ? MUZZLE : BLADE)
+          .applyQuaternion(fa),
         u = now.clone().projectOnPlane(bone),
         v = b.clone().projectOnPlane(bone);
       // 自然な向きへ半分だけ引き戻し、刃が腕と重なる所を通っても、前腕が裏返らないようにする

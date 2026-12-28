@@ -324,6 +324,10 @@ export class Foe {
     }
     this.puppet = this.alive ? q : null;
   }
+  /** しばらく、壁に当たっても激突の追加ダメージを受けない */
+  unwall() {
+    this.crashT = 2.5;
+  }
   /** 倒れ込んだら、その場で起き上がらせない */
   keepDown() {
     if (this.isBoss || this.state !== 'down' || this.puppet) return;

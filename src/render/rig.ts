@@ -133,6 +133,8 @@ export class RigBuilder {
   }
 }
 
+/** 手付けの姿勢で、1コマに回る角度を抑える骨 */
+const FLAIL = [...ARM.map((L) => L.slice(4)), ...LEGS.map((L) => L.slice(0, 3))];
 export class CharModel {
   readonly group = new THREE.Group();
   readonly bone: Record<string, THREE.Bone> = {};
@@ -438,10 +440,10 @@ export class CharModel {
       ground = this.speed > 2 ? 'air' : 'planted';
     } else ground = this.read(this.poseName, this.poseT, TO, this.eased(dt));
     this.twist += (Math.max(-1.1, Math.min(1.1, turn)) * 0.85 - this.twist) * (1 - Math.exp(-9 * dt));
-    // 手付けの姿勢で腕の向きが裏返る所は、数コマに分けて回す。前の動きから移る途中のずれとは、別に数える
+    // 手付けの姿勢で腕や脚の向きが裏返る所は、数コマに分けて回す。前の動きから移る途中のずれとは、別に数える
     if (keyOf(this.poseName))
-      for (const L of ARM)
-        for (const b of L.slice(4)) {
+      for (const L of FLAIL)
+        for (const b of L) {
           const to = TO.q[b],
             was = (this.held[b] ??= to.clone());
           if (fresh || snap) was.copy(to);

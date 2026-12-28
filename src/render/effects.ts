@@ -4,6 +4,10 @@ import { CELFX } from '../config/celfx';
 import { ELEMENTS } from '../config/look';
 import { Blaze } from './blaze';
 import { FinishVFXRunner } from './finishvfx';
+import { Board } from './board';
+import { Dragon } from './dragon';
+import { Ice } from './ice';
+import { Spirit } from './spirit';
 import { Petals } from './petals';
 import { Realm } from './realm';
 
@@ -59,6 +63,41 @@ export class Effects {
   /** 光る演出と、必殺技の結界 */ readonly blaze = new Blaze();
   readonly realm = new Realm();
   readonly petals = new Petals();
+  readonly spirit = new Spirit();
+  readonly ice = new Ice();
+  readonly board = new Board();
+  /** 床から昇る龍 */ private wyrm = new Dragon();
+  private wyrmT = -1;
+  private wyrmSec = 1;
+  /** 光だけを残して、周りを真っ黒にする幕 */ private veil = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: { uK: { value: 0 } },
+      vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: 'uniform float uK; void main(){ gl_FragColor = vec4(.004, .006, .014, uK); }',
+    }),
+  );
+  private darkT = 0;
+  /** 白黒の画面の、残り秒数 */ private monoT = 0;
+  get mono() {
+    return this.monoT > 0 ? Math.min(1, this.monoT / 0.2) : 0;
+  }
+  bleach(sec: number) {
+    this.monoT = Math.max(this.monoT, sec);
+  }
+  /** sec 秒だけ暗転する。技の光は見え続ける。0 で、すぐに明ける */
+  blackout(sec: number) {
+    this.darkT = sec;
+  }
+  /** 床から龍を昇らせる */
+  ascend(x: number, z: number, size: number, high: number, sec: number) {
+    this.wyrm.ascend({ x, y: 0, z }, size, high);
+    this.wyrmT = 0;
+    this.wyrmSec = sec;
+  }
   /** 技の締めの光。進み具合1つで、形・画角・暗転・止めを動かす */ readonly finish: FinishVFXRunner;
   /** 締めの光が決める、背景を沈める量（0〜1）と、画角を広げる角度（度） */ duck = 0;
   fov = 0;
@@ -119,7 +158,19 @@ export class Effects {
       this.group.add(m);
     }
     this.finish = new FinishVFXRunner(this);
-    this.group.add(this.blaze.group, this.realm.group, this.finish.group, this.petals.mesh);
+    this.group.add(
+      this.blaze.group,
+      this.realm.group,
+      this.finish.group,
+      this.petals.mesh,
+      this.spirit.mesh,
+      this.ice.group,
+      this.board.mesh,
+      this.wyrm.group,
+      this.veil,
+    );
+    this.veil.frustumCulled = this.veil.visible = false;
+    this.veil.renderOrder = 3.5;
     for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(
         new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2),
@@ -225,6 +276,10 @@ export class Effects {
         rand(0.1, 0.28),
         i % 4 ? color : 0x282c34,
       );
+  }
+  /** 銃から飛び出す薬莢 */
+  shell(x: number, y: number, z: number) {
+    this.emit(x, y, z, [rand(-1.6, 1.6), rand(1.6, 3), rand(-1.6, 1.6)], rand(0.5, 0.8), rand(0.028, 0.045), 0xd8b050);
   }
   /** 走る足元の土ぼこり。a は流れる向き */
   dust(x: number, z: number, a: number) {
@@ -353,6 +408,23 @@ export class Effects {
   updateReal(dt: number, game = dt) {
     this.blaze.updateReal(dt, game);
     this.petals.update(game);
+    this.spirit.update(game);
+    this.ice.update(game);
+    this.board.update(dt);
+    this.monoT = Math.max(0, this.monoT - dt);
+    this.darkT = Math.max(0, this.darkT - game);
+    const v = this.veil.material.uniforms.uK;
+    v.value = this.darkT > 0 ? Math.min(1, v.value + dt * 14) : Math.max(0, v.value - dt * 9);
+    this.veil.visible = v.value > 0;
+    if (this.wyrmT >= 0) {
+      this.wyrmT += game;
+      const k = this.wyrmT / this.wyrmSec;
+      this.wyrm.draw(Math.min(1.7, k * 1.7), 0, this.wyrmT);
+      if (k > 1) {
+        this.wyrm.hide();
+        this.wyrmT = -1;
+      }
+    }
     this.realm.update(dt);
     this.wave.t = Math.min(1, this.wave.t + dt * 2.6);
     this.flash = Math.max(0, this.flash - dt * 3.2);
@@ -390,5 +462,12 @@ export class Effects {
     this.blaze.clear();
     this.realm.close();
     this.petals.clear();
+    this.spirit.hide();
+    this.ice.hide();
+    this.board.hide();
+    this.wyrm.hide();
+    this.wyrmT = -1;
+    this.darkT = this.monoT = 0;
+    this.veil.visible = false;
   }
 }

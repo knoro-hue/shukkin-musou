@@ -6,7 +6,7 @@ import { GIFT } from '../config/arms';
 import { STYLES, type MoveDef } from '../config/moves';
 import { CASTS, PUNCH, type CastCue, type CastKey, type CastLine } from '../config/esper';
 import { STAGES, type Stage } from '../config/acts';
-import { canStage, staged, stagedSpecial } from './stage';
+import { canStage, settle, staged, stagedSpecial } from './stage';
 import { CRAFT, CRAFTS, type Craft, type CraftHit } from '../config/crafts';
 import { VERSES } from '../config/verses';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
@@ -350,12 +350,13 @@ function* crafted(F: Fight, m: MoveDef, f: Foe, c: Craft): Script {
   F.opened = false;
 }
 /** 名乗り。初めての1回だけ、詠唱と顔のカットインを入れる */
-export function* vow(F: Fight, name: string, f: Foe): Script {
+export function* vow(F: Fight, name: string, f: Foe, brief = false): Script {
   const { p, w } = F,
     V = CRAFT.vow,
-    first = !F.vowed,
+    // 技の途中に自分のカットインがあるなら、ここでは構えるだけにする
+    first = !F.vowed && !brief,
     all = first ? V.first + V.cutin : V.again;
-  F.vowed = true;
+  if (!brief) F.vowed = true;
   F.director.play(SHOTS.craft.vow, p, f, 1);
   const v = first ? recite(F) : null;
   audio.cue('draw', 0.8);
@@ -882,7 +883,10 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
   if (tech && m.area !== 'all' && final && p.gift('wave'))
     for (const o of others) if (!targets.some((t) => t[0] === o)) targets.push([o, GIFT.wave]);
   // 相手が多いほど、全体への技の1人あたりは軽くする
-  const share = m.area === 'all' && targets.length > 1 ? 0.8 : 1;
+  const share = m.area === 'all' && targets.length > 1 ? 0.8 : 1,
+    // 派生能力「残響」。遅れて別の数字を出さず、締めの一撃に重ねる
+    after = tech && final && p.gift('after') ? GIFT.after.rate * 0.5 : 0;
+  if (after && m.area !== 'all') for (const o of others) if (!targets.some((t) => t[0] === o)) targets.push([o, after]);
   const way = final ? (m.launch ? FLING.launch : m.slam ? FLING.slam : FLING.fling) : null;
   // 締めの最後の1回だけが、全ての斬撃を合わせた威力になる。それまでは手応えだけ
   const graze = () => {
@@ -900,7 +904,7 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
     for (const [o, k] of targets) {
       if (!o.alive) continue;
       const hit = p.land(o, o, {
-        dmg: m.dmg * sum * k * share,
+        dmg: m.dmg * sum * (k + (o === f || m.area === 'all' ? after : 0)) * share,
         count: m.hits.length * n,
         sx: q.craft?.way === undefined ? p.x : o.x - Math.sin(q.craft.way),
         sz: q.craft?.way === undefined ? p.z : o.z - Math.cos(q.craft.way),
@@ -922,6 +926,8 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
         at: o === f && q.craft ? (q.craft.by ? source(F, b) : { x: o.x, y: o.y + 1.1, z: o.z }) : undefined,
         hush: q.craft ? CRAFT.hush : undefined,
       });
+      // 太刀の技は、締めの一太刀で終わらせる。壁に当たった分の数字を後から出さない
+      if (hit && tech && p.styleId === 'harisen') o.unwall();
       if (hit && m.slam) o.plunge();
       if (hit && m.stun && o.alive) {
         o.chill();
@@ -935,7 +941,6 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
     }
     if (fist && tech) w.fx.shock(f.x, y, f.z);
     w.hitProps(f.x, f.z, 1.2, 30);
-    if (tech && final && p.gift('after')) echo(F, f, m);
     // 背後からの一撃は、止め絵の直後に崩れるところを等速で見せる
     if (q.craft) w.fx.slow(CRAFT.slow.rate, CRAFT.slow.sec);
     else if (final && tech && !behind) w.fx.slow(0.22, 0.42);
@@ -963,29 +968,6 @@ function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
   w.fx.addShake(0.22);
   if (d.kind !== 'slug' || !audio.cue('stapler.cannon')) audio.sfx('shoot');
 }
-/** 派生能力「残響」：技の締めに、少し遅れて周りの全員へ細い斬り跡が走る */
-function echo(F: Fight, f: Foe, m: MoveDef) {
-  const { p, w } = F,
-    B = w.fx.blaze;
-  F.later(0.16, () => {
-    B.slash(f.x, 1, f.z, 0, GIFT.after.r, 3.1, 0, p.hue, 0.4, 0.95);
-    w.fx.punch(0.4);
-    audio.sfx('swingHeavy');
-    for (const o of w.living) {
-      for (const a of [0.6, -0.6]) B.streak(o.x, 1.2 + o.y, o.z, 3, a, p.hue, 0.3, 0.014);
-      p.land(o, o, {
-        dmg: Math.max(16, m.dmg * m.hits.length * 0.5) * GIFT.after.rate,
-        sx: f.x,
-        sz: f.z,
-        knock: 3,
-        crush: 1,
-        heavy: true,
-        quiet: true,
-      });
-    }
-  });
-}
-
 /** 必殺技・奥義。カメラは台本に任せる */
 export function* performSpecial(F: Fight, f: Foe, want?: Finisher): Script {
   const { p, w } = F;
@@ -993,7 +975,7 @@ export function* performSpecial(F: Fight, f: Foe, want?: Finisher): Script {
   F.director.stop();
   if (!p.startSpecial(f, want)) return;
   if (canStage(p.special!.d, f)) {
-    yield* stagedSpecial(F, f, p.special!.d);
+    yield* stagedSpecial(F, f, p.special!.d, want ?? (p.special!.arte ? 'arte' : 'solo'));
     p.stopSpecial();
     return;
   }
@@ -1003,6 +985,6 @@ export function* performSpecial(F: Fight, f: Foe, want?: Finisher): Script {
     yield;
   }
   if (!w.living.length) return;
-  F.director.play(SHOTS.after, p, f.alive ? f : w.living[0]);
-  yield* goHome(F);
+  // 横へ歩いて戻る所は見せず、構えの位置へ切り替える
+  yield* settle(F);
 }

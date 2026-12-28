@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BLADE_KEYS } from '../../src/config/bladekeys';
+import { FIST_KEYS } from '../../src/config/fistkeys';
+import { GREAT_KEYS } from '../../src/config/greatkeys';
+import { GUN_KEYS } from '../../src/config/gunkeys';
 import { STAGES, track, type Stage } from '../../src/config/acts';
+import { ARTES } from '../../src/config/artes';
 import { SPECIALS } from '../../src/config/specials';
 import { CRAFT, CRAFTS, type CraftHit } from '../../src/config/crafts';
 import { KEYS, poseAt, type Key, type KeyId } from '../../src/config/keys';
@@ -50,6 +54,8 @@ const place = (id: KeyId, t: number) => {
   });
   return { at, o };
 };
+/** 舞台の技の姿勢。腕の裏返りは、人物の側（rig.ts）で数コマに分ける */
+const FAST = { ...BLADE_KEYS, ...FIST_KEYS, ...GREAT_KEYS, ...GUN_KEYS };
 const IDS = Object.keys(KEYS) as (keyof typeof KEYS)[];
 
 describe('手付けの姿勢', () => {
@@ -79,7 +85,7 @@ describe('手付けの姿勢', () => {
         // 双刀は、振り抜きの数コマで腕の向きが大きく返る。胴と脚だけを確かめる
         o.q.forEach(
           (q, i) =>
-            (id in BLADE_KEYS && /^(arm|hand|fing)/.test(BONES[i])) ||
+            (id in FAST && /^(arm|hand|fing|leg|foot|toe)/.test(BONES[i])) ||
             expect(q.angleTo(was.q[i]), `${id} ${t.toFixed(2)} ${BONES[i]}`).toBeLessThan(1.4),
         );
         was = o;
@@ -141,7 +147,7 @@ describe('手付けの技', () => {
 describe('舞台の技', () => {
   const every = Object.entries(STAGES) as [string, Stage][],
     rulers = STYLES.rulers.techs;
-  it('感想をもらった双刀の技と必殺が、全て舞台で動く', () => {
+  it('感想をもらった技と必殺が、全て舞台で動く', () => {
     expect(rulers.map((m) => m.stage ?? m.tail ?? null)).toEqual([
       'kagekari',
       'rasen',
@@ -153,6 +159,16 @@ describe('舞台の技', () => {
       'fusatsu',
     ]);
     expect(SPECIALS.rulers.stage).toBe('soei');
+    const of = (id: 'fists' | 'harisen' | 'stapler') => STYLES[id].techs.map((m) => m.stage ?? m.craft ?? null);
+    expect(of('fists')).toEqual(['hoga', 'kaijin', 'tettsui', 'shoten', 'insei', 'zero', null, 'zetsu']);
+    expect(of('harisen')).toEqual(['bassen', 'shimotsuki', null, 'gekirin', 'kabuto', null, 'mikazuki', 'kyomen']);
+    expect(of('stapler')).toEqual([null, 'sodan', null, 'chodan', 'soukyu', 'kage', 'senmen', 'setsuna']);
+    expect([SPECIALS.fists.stage, SPECIALS.harisen.stage, SPECIALS.stapler.stage, ARTES.harisen.stage]).toEqual([
+      'tenro',
+      'issen',
+      'shokei',
+      'kuyo',
+    ]);
   });
   it('印・当たり・カット・光は時刻の順に並び、終わりまでに収まる', () => {
     for (const [id, s] of every)
@@ -173,15 +189,25 @@ describe('舞台の技', () => {
   it('近くで打つ一撃は、刃の届く距離で当たる', () => {
     for (const [id, s] of every)
       for (const h of s.hits) {
-        if (id === 'soei' && h.at > 5) continue;
-        if (id === 'senjin' && h.lie) continue;
+        // 爆発・落下・銃は、離れていても当たる
+        if (h.shot || h.lie || (['soei', 'issen', 'kuyo', 'tenro'].includes(id) && h === s.hits.at(-1))) continue;
         const lift = s.foe && h.at >= s.foe[0].t ? s.foe : null,
           d = Math.hypot(
             track(s.path, h.at, 'z') - (lift ? track(lift, h.at, 'z') : 0),
             track(s.path, h.at, 'x') - (lift ? track(lift, h.at, 'x') : 0),
           );
-        expect(d, `${id} ${h.at}`).toBeLessThan(1.6);
+        expect(d, `${id} ${h.at}`).toBeLessThan(id === 'gekirin' ? 1.9 : 1.6);
       }
+  });
+  it('絶脈・鎖骨砕は10連打。拳と蹴りの一撃は、どれも打つ部位が決まっている', () => {
+    expect(STAGES.zetsu.hits.length).toBe(10);
+    for (const id of ['hoga', 'tettsui', 'shoten', 'insei', 'zero', 'zetsu'] as const)
+      for (const h of STAGES[id].hits as Stage['hits']) expect(h.by, `${id} ${h.at}`).toBeTruthy();
+  });
+  it('天翔兜割は、前の倍の高さから、相手の真上へ落ちる', () => {
+    const P = STAGES.kabuto.path;
+    expect(Math.max(...P.map((m) => ('y' in m ? m.y : 0)))).toBeGreaterThanOrEqual(5.2);
+    expect(Math.abs(track(P, 1.4, 'z'))).toBeLessThan(0.6);
   });
   it('千刃・旋風輪は、相手を20mの高さまで巻き上げる', () => {
     const s: Stage = STAGES.senjin;

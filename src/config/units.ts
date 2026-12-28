@@ -118,7 +118,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
     word: 'ズドォォン',
     beats: [
       ...open,
-      { t: 0.75, do: 'rain', n: 14, gap: 0.045, dmg: 34, size: 0.9 },
+      { t: 0.75, do: 'rain', n: 14, gap: 0.045, dmg: 34, size: 0.9, body: true },
       ...jabs([1.72, 1.92, 2.1], 14),
       { t: 2.45, do: 'finish', dmg: 70, last: true },
     ],

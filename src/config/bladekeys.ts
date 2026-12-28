@@ -1,37 +1,10 @@
-import { chain, OUT, type Key, type V3 } from './key';
+import { chain, flip, K, OUT, UNDER, type Key, type Part } from './key';
 
 /**
  * 双刀の技の、手付けの姿勢。書き方は keys.ts と同じ。
  * 体の移動と向きは acts.ts が受け持つので、ここでは、その場での形だけを書く
  */
-type Part = Omit<Partial<Key>, 't' | 'e'>;
-const side = (v?: V3): V3 | undefined => v && [-v[0], v[1], v[2]],
-  spin = (v?: V3): V3 | undefined => v && [-v[0], v[1], -v[2]],
-  pair = (v?: readonly [number, number]) => v && ([v[1], v[0]] as const);
-/** 左右を入れ替えた形 */
-const flip = (k: Part): Part => {
-  const q: Record<string, unknown> = {
-    ...k,
-    hip: side(k.hip),
-    turn: spin(k.turn),
-    chest: spin(k.chest),
-    head: spin(k.head),
-    L: side(k.R),
-    R: side(k.L),
-    bL: side(k.bR),
-    bR: side(k.bL),
-    fL: side(k.fR),
-    fR: side(k.fL),
-    eL: k.eR,
-    eR: k.eL,
-    lift: pair(k.lift),
-    toe: pair(k.toe),
-  };
-  for (const n of Object.keys(q)) if (q[n] === undefined) delete q[n];
-  return q as Part;
-};
-const UNDER: V3 = [0.7, -0.8, -0.3],
-  /** 二刀の構え */ READY = {
+const /** 二刀の構え */ READY = {
     hip: [0, -0.14, 0],
     turn: [-0.3, 0.1, 0],
     chest: [-0.1, 0.08, 0],
@@ -214,8 +187,7 @@ const UNDER: V3 = [0.7, -0.8, -0.3],
     lift: [0, 0],
   };
 
-const K = (t: number, k: Part, e?: Key['e'], more: Part = {}) => ({ ...k, ...more, t, e }),
-  start = (k: Part = {}): Key => ({ ...READY, ...k, t: 0 });
+const start = (k: Part = {}): Key => ({ ...READY, ...k, t: 0 });
 
 export const BLADE_KEYS = {
   /** 雙牙・影刈：右で斬り込み、左で払いながら駆け抜ける */
@@ -517,6 +489,49 @@ export const BLADE_KEYS = {
     },
     { t: 1.7, hip: [0, -0.24, -0.12], chest: [0.25, 0.36, 0] },
   ),
+  /** 打たれて宙に浮き、背中から落ちて、そのまま動かない */
+  fell: chain(
+    {
+      t: 0,
+      hip: [0, 0, 0],
+      turn: [0, -0.5, 0.05],
+      chest: [0.1, -0.4, 0.05],
+      head: [0.15, -1, 0.1],
+      L: [0.5, 1.3, 0.3],
+      R: [-0.5, 1.2, 0.34],
+      fL: [0.14, 0.2, 0.8],
+      fR: [-0.14, 0.05, 1],
+      lift: [0.14, 0.08],
+      eL: OUT,
+      eR: OUT,
+    },
+    {
+      t: 0.3,
+      hip: [0, -0.35, 0],
+      turn: [0.03, -1.35, 0.04],
+      chest: [0.02, -0.1, 0.02],
+      head: [0.1, -1.4, 0],
+      L: [0.6, 1.0, 0.1],
+      R: [-0.6, 0.9, 0.14],
+      fL: [0.2, 0.7, -0.4],
+      fR: [-0.2, 0.6, 0],
+      lift: [0.5, 0.36],
+    },
+    {
+      t: 0.48,
+      hip: [0, -0.83, 0],
+      turn: [0.02, -1.55, 0],
+      chest: [0, 0.02, 0],
+      head: [0.15, -1.5, 0],
+      L: [0.66, 0.08, -0.4],
+      R: [-0.6, 0.08, -0.34],
+      fL: [0.2, 0.84, -1.1],
+      fR: [-0.2, 0.6, -0.3],
+      lift: [0.02, 0],
+      e: 1.4,
+    },
+    { t: 2.4, head: [0.3, -1.5, 0.1] },
+  ),
   /** 宙で力なく振り回される */
   limp: chain(
     {
@@ -559,5 +574,6 @@ export const BLADE_BEATS: Partial<Record<keyof typeof BLADE_KEYS, readonly numbe
   fusatsu: [0, 0.82, 1.16, 1.43, 1.67, 1.97],
   soei: [0, 0.34, 2.44, 3.12],
   cut: [0],
+  fell: [0],
   limp: [0],
 };

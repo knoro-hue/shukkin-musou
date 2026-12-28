@@ -28,7 +28,15 @@ export type Beat =
   /** 敵の横をすり抜けて斬る */
   | { t: number; do: 'dash'; dmg: number }
   /** 手元から n 発を gap 秒おきに撃つ。dmg は合計 */
-  | { t: number; do: 'rain'; n: number; gap: number; dmg: number; size: number }
+  | {
+      t: number;
+      do: 'rain';
+      n: number;
+      gap: number;
+      dmg: number;
+      size: number;
+      /** 足元ではなく、体を狙う */ body?: boolean;
+    }
   | { t: number; do: 'twister'; r: number; sec: number; n: number; dmg: number }
   /** 密着して急所を打つ */
   | { t: number; do: 'jab'; dmg: number }
@@ -85,11 +93,12 @@ export const still = (ref: SwingRef, at: number, post = 0.2): SpecialDef['pose']
 /** 必殺（それぞれの武器の9番目の技） */
 export const SPECIALS: Record<StyleId, SpecialDef> = {
   fists: {
-    name: '覇王・烈震拳',
-    read: 'はおう・れっしんけん',
-    line: '覇王の拳は、一つでいい',
+    name: '天狼・覇光掌',
+    read: 'てんろう・はこうしょう',
+    line: '吠えろ、天の狼',
     time: 2.9,
     word: 'ドゴォォッ',
+    stage: 'tenro',
     beats: [
       { t: 0.05, do: 'aura', sec: 1.2 },
       { t: 0.35, do: 'gather', sec: 1.05 },
@@ -117,7 +126,8 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
     read: 'しっこく・いっせんだんざい',
     line: '音も無く、ただ一筋',
     time: 3.3,
-    word: 'カチッ',
+    word: 'ズバァンッ',
+    stage: 'issen',
     // 斬られたその場で、遅れて崩れ落ちる
     fling: { knock: 2.4, lift: 2.2 },
     beats: [
@@ -185,6 +195,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
     line: '外しようのない、距離だ',
     time: 3.1,
     word: 'ズドォォン',
+    stage: 'shokei',
     fling: { knock: 12, lift: 4 },
     beats: [
       { t: 0.4, do: 'step', a: 0, r: 1.35, sec: 0.24 },

@@ -63,11 +63,12 @@ export const ARTES: Record<GearId, SpecialDef> = {
     ],
   },
   harisen: {
-    name: '無常・天魔滅裂',
-    read: 'むじょう・てんまめつれつ',
-    line: '天魔も、無常の内',
+    name: '黒武者・九曜葬',
+    read: 'くろむしゃ・くようそう',
+    line: '目覚めよ、黒き武者',
     time: 4.7,
     word: 'ザンッ',
+    stage: 'kuyo',
     fling: { knock: 1.4, lift: 1.6, slow: 1.1 },
     beats: [
       { t: 0.1, do: 'aura', sec: 0.6 },
@@ -167,8 +168,8 @@ export const ARTES: Record<GearId, SpecialDef> = {
     ],
     pose: [
       [0, 'gun', 0, 1],
-      [0.5, 'swing:fire', -0.05, 0.005],
-      [2.35, 'swing:fire', -0.05, 1],
+      // 筒先が下がらないよう、手付けの姿勢で支える。放つのは 2.4 秒
+      [0.5, 'key:shinpan', 0, 1],
     ],
     cam: [
       [0, 1.4, 3, 0.9, 1.15, 0],

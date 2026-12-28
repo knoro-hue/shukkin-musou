@@ -370,7 +370,7 @@ const LIST = {
     const B = s.fx.blaze;
     B.flare(s.hand.x, s.hand.y, s.hand.z, 0.6, s.el, 0.09);
     B.trace(s.hand, go(s.to, s.dir, 2.5), s.el, 0.26, 0.022);
-    s.fx.debris(s.hand.x, s.hand.z, s.hand.y, 1, SHELL);
+    s.fx.shell(s.hand.x, s.hand.y, s.hand.z);
   },
   /** 2発で姿勢を崩す */
   double: (s) => {
@@ -385,7 +385,7 @@ const LIST = {
     B.trace(s.hand, go(p, s.dir, 1, 0, -0.35), s.el, 0.34, 0.045);
     hoop(s, p, 0.9, 0, 0.34);
     B.crack(s.to.x, s.to.z, 0.9, s.el, 1.1);
-    s.fx.debris(s.hand.x, s.hand.z, s.hand.y, 1, SHELL);
+    s.fx.shell(s.hand.x, s.hand.y, s.hand.z);
   },
   /** 床で跳ねて、斜め上へ抜ける */
   ricochet: (s) => {
@@ -395,7 +395,7 @@ const LIST = {
     B.trace(s.hand, p, s.el, 0.26, 0.03);
     B.sparks(p.x, p.y, p.z, 10, SPARK, 7, 1.2);
     s.later(0.04, () => B.trace(p, go(s.to, s.dir, 1.4, 0, 2.2), s.el, 0.36, 0.04));
-    s.fx.debris(s.hand.x, s.hand.z, s.hand.y, 1, SHELL);
+    s.fx.shell(s.hand.x, s.hand.y, s.hand.z);
   },
   /** 宙の相手を撃ち、最後に叩き落とす */
   shootdown: (s) => {
@@ -414,7 +414,7 @@ const LIST = {
       a = s.dir + (0.5 - s.n / 4) * 1.1;
     B.flare(s.hand.x, s.hand.y, s.hand.z, 0.6, s.el, 0.09);
     B.trace(s.hand, go(s.hand, a, 10, 0, -0.25), s.el, 0.7, 0.026);
-    s.fx.debris(s.hand.x, s.hand.z, s.hand.y, 1, SHELL);
+    s.fx.shell(s.hand.x, s.hand.y, s.hand.z);
   },
   /** 踏み込みの頭を撃ち抜く、1本の弾道 */
   instant: (s) => {
@@ -424,7 +424,7 @@ const LIST = {
     B.trace(s.hand, go(p, s.dir, 4), s.el, 0.42, 0.04);
     B.ring(p.x, p.y, p.z, s.dir, 0.7, s.el, 0.32);
     rift(s, p, 3, 0, 0.24, 0.012);
-    s.fx.debris(s.hand.x, s.hand.z, s.hand.y, 1, SHELL);
+    s.fx.shell(s.hand.x, s.hand.y, s.hand.z);
   },
   /** 銃口を突きつけた、最後の1発 */
   execute: (s) => {

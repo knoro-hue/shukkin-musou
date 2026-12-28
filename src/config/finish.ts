@@ -113,7 +113,7 @@ export const WEAPON_SKILLS_50: Record<StyleId, readonly FinishVfx[]> = {
     slash('self', 70, 6, { n: 1, tilt: 0.05 }),
     ice('ice', 80, 7, { n: 7, size: 0.75 }),
     slash('ink', 180, 7, { n: 1, tilt: 1.57, size: 1.1 }),
-    slash('self', 80, 8, { n: 3, tilt: 1.35, fan: 0.36 }),
+    slash('azure', 80, 8, { n: 3, tilt: 1.35, fan: 0.36 }),
     slash('ink', 120, 9, { n: 1, tilt: 1.57, size: 1.4 }),
     slash('ink', 90, 8, { n: 2, tilt: 0.06, fan: 0.05, size: 1.3 }),
     slash('self', 90, 9, { n: 4, tilt: 0, fan: 0.5, size: 1.2 }),

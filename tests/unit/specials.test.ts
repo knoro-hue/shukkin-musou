@@ -1,3 +1,4 @@
+import { KEYS } from '../../src/config/keys';
 import { describe, expect, it } from 'vitest';
 import { UNITS } from '../../src/config/units';
 import { SWINGS } from '../../src/config/swings';
@@ -35,7 +36,10 @@ describe('必殺技', () => {
   it('決めの一撃まで、知らない姿勢や逆戻りする姿勢がない', () => {
     for (const [, d] of all)
       for (const [, n] of d.pose)
-        expect(MOVES.includes(n) || MOVING.has(n) || n.startsWith('swing:'), `${d.name} ${n}`).toBe(true);
+        expect(
+          MOVES.includes(n) || MOVING.has(n) || n.startsWith('swing:') || (n.startsWith('key:') && n.slice(4) in KEYS),
+          `${d.name} ${n}`,
+        ).toBe(true);
   });
   it('強さの差は小さい', () => {
     for (const d of Object.values(SPECIALS)) {

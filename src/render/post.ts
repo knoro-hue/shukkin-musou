@@ -28,6 +28,7 @@ export class Post {
   /** 放った瞬間の、明暗の強さ。中心から光が差し、周りが落ちる */ drama = 0;
   /** 解放の瞬間：明暗の反転（0か1）と、集中線の濃さ（0〜1） */ negative = 0;
   lines = 0;
+  /** 白黒にする割合（0〜1） */ mono = 0;
   /** 空気のゆがみ：中心、輪の半径、強さ */ readonly wave = new THREE.Vector4(0.5, 0.5, 0, 0);
   grade!: Grade;
   /** 武器を握っている手の骨。この周りだけ光を弱める */ hands: THREE.Object3D[] = [];
@@ -308,8 +309,8 @@ export class Post {
     u.neg.value = this.negative;
     u.lines.value = this.lines;
     u.expo.value = g.expo;
-    u.contrast.value = g.contrast;
-    u.sat.value = g.sat;
+    u.contrast.value = g.contrast * (1 + this.mono * 0.55);
+    u.sat.value = g.sat * (1 - this.mono);
     u.vig.value = g.vignette;
     u.low.value.set(...g.low);
     u.high.value.set(...g.high);

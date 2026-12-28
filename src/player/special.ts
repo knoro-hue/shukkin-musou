@@ -23,6 +23,7 @@ const ease = (k: number) => k * k * (3 - 2 * k),
 export class Special {
   readonly el: Element;
   /** 武器ごとの締め */ private fin: Finale;
+  /** 奥義か */ readonly arte: boolean;
   y = 0;
   private t = 0;
   private i = 0;
@@ -78,6 +79,9 @@ export class Special {
     // 猫と一緒に出す技は、猫が育つほど強い
     if (d.cat) this.share *= 1 + w.cat.s.lv * 0.02;
     w.fx.blaze.mood(true, this.fin.dark);
+    this.arte = key.startsWith('arte');
+    // 銃を顔から逃がす補正は、銃口へ寄るカメラでは筒先を下げてしまう
+    if (p.weapon && p.styleId === 'stapler') p.weapon.held.strict = true;
     if (this.staged) return;
     this.arm();
     // カットインの後のためと、決めの直前をゆっくり見せる
@@ -256,16 +260,21 @@ export class Special {
         for (let i = 0; i < b.n; i++)
           this.at(b.t + i * b.gap, () => {
             const a = rand(0, 6.28),
-              r = i % 3 ? rand(0.4, 3) : 0.2,
+              // 体を狙う連射は、足元へ散らさない
+              r = b.body ? rand(0, 0.3) : i % 3 ? rand(0.4, 3) : 0.2,
+              y = b.body ? rand(0.8, 1.65) : 0.2,
               x = T.x + Math.cos(a) * r,
               z = T.z + Math.sin(a) * r,
-              from: [number, number, number] = [p.x + rand(-0.4, 0.4), this.y + 1.3, p.z + rand(-0.4, 0.4)];
+              q = this.palm(),
+              from: [number, number, number] = b.body
+                ? [q.x, q.y + 0.08, q.z]
+                : [p.x + rand(-0.4, 0.4), this.y + 1.3, p.z + rand(-0.4, 0.4)];
             B.flare(from[0], from[1], from[2], 0.7, el, 0.1);
             audio.sfx('shoot');
-            B.drop('needle', from, [x, 0.2, z], 0.22, b.size, el, () => {
+            B.drop('needle', from, [x, y, z], b.body ? 0.12 : 0.22, b.size, el, () => {
               if (this.gone) return;
-              B.flare(x, 0.5, z, 1.2 * b.size, el, 0.2);
-              B.sparks(x, 0.3, z, 7, el, 8, 1.3);
+              B.flare(x, b.body ? y : 0.5, z, (b.body ? 0.7 : 1.2) * b.size, el, 0.2);
+              B.sparks(x, b.body ? y : 0.3, z, 7, el, 8, 1.3);
               audio.sfx('hit');
               this.hurt(b.dmg / b.n, false, true);
             });
@@ -531,6 +540,7 @@ export class Special {
     this.jobs = [];
     this.p.line.end();
     if (this.staged) this.w.events.banner('', '', 0);
+    if (this.p.weapon) this.p.weapon.held.strict = false;
     this.p.model.brace.low = 0;
     this.closeRealm();
     this.w.fx.finish.cancel();

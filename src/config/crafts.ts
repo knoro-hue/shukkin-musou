@@ -8,7 +8,7 @@ export interface CraftHit {
   /** 当たる時刻（秒。keys の時刻と同じ時計） */ at: number;
   /** 振り抜きの長さ */ whip: number;
   /** 当たって止まる長さ */ stop: number;
-  /** 打つ部位。光と軌跡は、ここから出る */ by: 'handL' | 'handR' | 'legL2' | 'legR2';
+  /** 打つ部位。光と軌跡は、ここから出る */ by: 'handL' | 'handR' | 'legL2' | 'legR2' | 'footR';
   /** 相手のやられ動作 */ show: KeyId;
   /** 途中の一撃で、後ろへ滑らせる勢い（m/秒） */ push?: number;
   /** 飛ばす勢いと、打ち上げる勢い（m/秒） */ fling?: readonly [number, number];

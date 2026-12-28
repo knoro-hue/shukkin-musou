@@ -2963,6 +2963,8 @@ groups['空中の向きと戦いの場'] = async (n) => {
               far = Math.hypot(foe.x - p.x, foe.z - p.z);
             // 相手も同じ高さに浮いている間は、水平に向き合う
             const above = y - (foe.y ?? 0);
+            // 体ごと回りながら昇る技は、相手を向き続けない
+            if (name === '蒼天昇撃') return;
             if (far > 0.8 && (off > 0.5 || (above > 0.8 && e.x < 0.15)))
               bad.push(`${name} 高さ${y.toFixed(1)} 横${off.toFixed(2)} 傾き${e.x.toFixed(2)}`);
           };
@@ -3824,8 +3826,9 @@ groups['技の時計と敵の状態'] = async (n) => {
         const o = f.model.group,
           left = [f.y, f.vy, f.kx, f.kz, f.spin, o.rotation.x, o.rotation.z, f.model.opacity - 1];
         if (p.line.stray) bad.push(`${m.name} 段階の外の光 ${p.line.stray}`);
-        // 反撃の構え（弾いた瞬間）だけは、溜めの間に光る
-        if (early.length && m.way !== 'counter' && !psy) bad.push(`${m.name} 溜めの間の斬撃 ${early.join()}`);
+        // 反撃の構え（弾いた瞬間）と、舞台の技（残像・火花・三日月などの出番を台本で決めている）は、溜めの間にも光る
+        if (early.length && m.way !== 'counter' && !m.stage && !psy)
+          bad.push(`${m.name} 溜めの間の斬撃 ${early.join()}`);
         if (hit !== -2 && react !== 0) bad.push(`${m.name} 敵の反応が${react}コマ後`);
         if (top > 70) bad.push(`${m.name} 1コマで${top.toFixed(0)}度 ${where}`);
         if (f.state !== 'idle' || left.some((v) => Math.abs(v) > 1e-3))
@@ -3842,7 +3845,7 @@ groups['技の時計と敵の状態'] = async (n) => {
       r.bad.join(' / '),
     );
     if (gear === 'harisen')
-      ok(`${n} 天翔兜割は頂点で0.15秒とどまる`, Math.abs(r.tops[1] - 0.15) < 0.035 && r.tops[0] > 2, r.tops.join());
+      ok(`${n} 天翔兜割は5m以上跳び、カットインの間、頂点にとどまる`, r.tops[1] > 0.5 && r.tops[0] > 5, r.tops.join());
     ok(`${n} ${gear} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
   };
