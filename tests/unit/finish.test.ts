@@ -24,10 +24,8 @@ describe('技の締めの光', () => {
     // 天翔兜割は、縦の1本だけ
     expect(WEAPON_SKILLS_50.harisen[4]).toMatchObject({ preset: 'slash_cross', n: 1, tilt: 1.57 });
   });
-  it('刻み・止め・画角・溜め・反転は、決めた範囲に収まる', () => {
+  it('止め・画角・溜め・反転は、決めた範囲に収まる', () => {
     for (const f of all) {
-      expect(f.stepFps).toBeGreaterThanOrEqual(12);
-      expect(f.stepFps).toBeLessThanOrEqual(24);
       expect(f.fovKick).toBeGreaterThanOrEqual(6);
       expect(f.fovKick).toBeLessThanOrEqual(12);
       expect(f.hitStopMs).toBeGreaterThanOrEqual(50);

@@ -32,8 +32,8 @@ const VERT = `attribute vec4 iA, iB, iC; attribute vec3 aB;
 float back(float k){ k = clamp(k, 0., 1.) - 1.; return 1. + k * k * (2.7 * k + 1.7); }
 vec3 perp(vec3 d){ return normalize(cross(d, abs(d.y) > .95 ? vec3(1., 0., 0.) : vec3(0., 1., 0.))); }
 void put(vec3 w, vec3 n){ vec4 m = viewMatrix * vec4(w, 1.); vN = normalize((viewMatrix * vec4(n, 0.)).xyz); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }\n`;
-/** 3段の塗り。x の大きい所ほど芯に近い。rim は縁 */
-export const TONE = `vec3 tone(float x){ return mix(mix(uDeep, uMain, ed(.36, x)), uCore, ed(.72, x)); }\n`;
+/** x の大きい所ほど芯に近い。芯は白く抜けて、にじむ。rim は縁 */
+export const TONE = `vec3 tone(float x){ return mix(mix(uDeep, uMain, smoothstep(.08, .56, x)), uCore * 1.25, smoothstep(.56, .95, x)); }\n`;
 
 export function material(
   vs: string,
@@ -235,11 +235,12 @@ export function shapes() {
        vec3 p = position * vec3(iC.x, iA.w * max(grow, .001), iC.x), n = normal; p += n * sn * .22 + vec3(0., sn * .1 * fract(iB.w * 7.), 0.);
        vec3 up = normalize(vec3(sin(iB.x) * sin(iB.y), cos(iB.y), cos(iB.x) * sin(iB.y))), sx = perp(up), sz = cross(sx, up);
        vec3 w = iA.xyz + sx * p.x + up * p.y + sz * p.z; if (grow <= 0.) w.y = -50.; put(w, sx * n.x + up * n.y + sz * n.z);`,
-      // 面ごとに3段。斜めの照り返しと、鋭い縁。消えるときは、角張った塊で欠ける
-      `float e = min(vB.x, min(vB.y, vB.z)), l = dot(normalize(vN), normalize(vec3(-.45, .75, .5))) * .5 + .5, y = v.y;
-       float gl = step(.82, fract(v.x * 5. + y * 1.7 + vS)) * step(.18, y), cell = h1(floor(vec2(v.x * 18., y * 9.) + vS * 9.));
-       float keep = uX <= 0. ? 1. : step(uX * 1.08, cell * .75 + y * .25); if (keep < .5) discard;
-       vec3 c = tone(l * .75 + y * .25 + gl * .3 - .12); c = mix(c, uRim, 1. - ed(.055, e));  gl_FragColor = vec4(c, 1.) * mix(.94, .8, y);`,
+      // 透けた氷。奥の青、中を走るひび、根元の霜、縁に集まる光。消えるときは、角張った塊で欠ける
+      `float e = min(vB.x, min(vB.y, vB.z)), y = v.y; vec3 n = normalize(vN); float f = pow(1. - abs(dot(n, normalize(vE))), 2.4), l = dot(n, normalize(vec3(-.4, .8, .45)));
+       vec2 q = vec2(v.x * 9. + vS * 13., y * 7.); float w = fbm(q * .7), veil = fbm(q + w * 2.2), crack = smoothstep(.05, .0, abs(ns(q * 1.7 + w * 1.6) - .5)) * .8 + smoothstep(.03, .0, abs(ns(q * 4.1 + 5.) - .5)) * .4;
+       float keep = uX <= 0. ? 1. : step(uX * 1.08, h1(floor(vec2(v.x * 26., y * 14.) + vS * 9.)) * .75 + y * .25); if (keep < .5) discard;
+       vec3 deep = mix(uDeep, uMain, .35), pale = mix(uMain, vec3(1.), .62), c = mix(deep, uMain, smoothstep(.25, .75, veil)); c = mix(c, pale, smoothstep(-.1, .9, l) * .55 + f * .6); c += crack * .34 * pale;
+       c = mix(c, vec3(.93, .98, 1.), smoothstep(.34, .0, y + (veil - .5) * .3) * .8); c += vec3(1.) * (smoothstep(.045, .0, e) * .35 + pow(max(0., l), 14.) * .9); gl_FragColor = vec4(c, 1.) * mix(.97, .8, y * (1. - f));`,
       4,
       { side: THREE.FrontSide, depthWrite: true },
     ),
@@ -273,7 +274,7 @@ export function shapes() {
        put(iA.xyz + d * x * iB.x + n * (position.y * iB.y * open + iB.w * (1. - x * x) * iB.x), vec3(0., 0., 1.));`,
       // 端から端へ走り、芯と縁の2色で塗る。消えるときは、線に沿って途切れる
       `float t = uH - vS, x = v.x * 2. - 1., y = abs(v.y * 2. - 1.), w = pow(max(0., 1. - x * x), .8); float jag = (ns(vec2(v.x * 40., 3.)) - .5) * .22 * w, q = y / max(.001, w + jag);
-       float a = ed(q, 1.) * step(x, -1. + t / .055 * 2.) * step(0., t) * gone(ns(vec2(v.x * 22., v.y * 2.) + vS * 9.), uX); gl_FragColor = vec4(mix(uCore, uRim, ed(.52, q)), 1.) * a;`,
+       float a = smoothstep(1., .62, q) * step(x, -1. + t / .055 * 2.) * step(0., t) * gone(ns(vec2(v.x * 22., v.y * 2.) + vS * 9.), uX); gl_FragColor = vec4(mix(uCore * 1.4, uRim, smoothstep(.12, .8, q)), 1.) * a;`,
       7,
       { depthTest: false },
     ),
@@ -284,7 +285,7 @@ export function shapes() {
       `vec3 n = normalize(iB.xyz), s = perp(n), t = cross(n, s); float k = clamp((uH - iB.w) / iC.x, 0., 1.), a = position.y * 6.28318 + iC.z; vS = k;
        float r = iA.w * (1. - pow(1. - k, 3.)), w = iC.y * (1. - k * .75); if (iC.w > .5) { r = uR * iA.w; w = iC.y * uR; vS = uR > .02 ? .2 : 1.; a += uT * (3. + iC.z); r *= 1. + .07 * sin(a * 5. + uT * 9.); }
        if (uH < iB.w && iC.w < .5) r = w = 0.; vec3 o = s * cos(a) + t * sin(a); put(iA.xyz + o * (r + position.x * w), n);`,
-      `float x = v.x * 2. - 1., q = abs(x), cut = max(uX, smoothstep(.45, 1., vS) * .95); float a = ed(q, .96) * gone(ns(vec2(v.y * 34., v.x * 2.)), cut); vec3 c = mix(uMain, uDeep, step(x, -.35)); c = mix(c, uCore, step(abs(x - .12), .2)); gl_FragColor = vec4(mix(c, uRim, step(.6, x)), 1.) * a * .96;`,
+      `float x = v.x * 2. - 1., q = abs(x), cut = max(uX, smoothstep(.45, 1., vS) * .95); float a = smoothstep(1., .45, q) * gone(ns(vec2(v.y * 34., v.x * 2.)), cut) * (1. - smoothstep(.6, 1., vS) * .6); vec3 c = mix(uDeep, uMain, smoothstep(-.9, .0, x)); c = mix(c, uCore * 1.35, smoothstep(.4, .0, abs(x - .12))); gl_FragColor = vec4(mix(c, uRim, smoothstep(.4, .95, x)), .85) * a;`,
       5,
     ),
     /** 床の割れ目。iA=中心xyz,半径 iB=向き,遅れ(秒),筋の数 */
@@ -303,7 +304,7 @@ export function shapes() {
       new THREE.SphereGeometry(1, 28, 18),
       material(
         `uniform float uR; uniform vec3 uC; void main(){ v = uv; vN = normalize(normalMatrix * normal); vec3 w = uC + normal * uR * (1. + .05 * sin(normal.y * 9. + uT * 11.) * sin(normal.x * 7. - uT * 8.)); vec4 m = viewMatrix * vec4(w, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`,
-        `float f = 1. - abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 12. + uT, v.y * 8. - uT * 1.7)), x = f + (n - .5) * .3; float keep = gone(ns(vec2(v.x * 24., v.y * 13.)), uX); vec3 c = mix(uCore, uMain, ed(.55, x)); c = mix(c, uRim, ed(.8, x)); gl_FragColor = vec4(c, 1.) * keep * .97;`,
+        `float f = 1. - abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 12. + uT, v.y * 8. - uT * 1.7)), x = f + (n - .5) * .3; float keep = gone(ns(vec2(v.x * 24., v.y * 13.)), uX); vec3 c = mix(uCore, uMain, smoothstep(.35, .72, x)); c = mix(c, uRim * 1.25, smoothstep(.68, .98, x)); gl_FragColor = vec4(c, 1.) * keep * .97;`,
         { uniforms: bob, side: THREE.FrontSide },
       ),
     ),

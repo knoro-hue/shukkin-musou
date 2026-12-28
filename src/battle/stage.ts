@@ -30,8 +30,7 @@ interface Scene {
 const mid = (o: Foe): P3 => ({ x: o.x, y: o.y + Math.min(1.5, o.model.height * 0.55), z: o.z }),
   /** 必殺の爆発が届く距離（m） */ REACH = 6.5,
   /** 竜巻の高さと太さ（m） */ TOWER = { h: 20, r: 1.35, sec: 1.95 };
-const FIRE: Element = { kind: 'fire', a: 0xff4a10, b: 0xffd050 },
-  BOLT: Element = { kind: 'bolt', a: 0x58b0ff, b: 0xf4fbff },
+const BOLT: Element = { kind: 'bolt', a: 0x58b0ff, b: 0xf4fbff },
   FROST: Element = { kind: 'water', a: 0x9adcf6, b: 0xffffff },
   WHITE: Element = { kind: 'light', a: 0xffffff, b: 0xffffff },
   SPARKS: Element = { kind: 'fire', a: 0xff9a30, b: 0xfff0c0 },
@@ -79,6 +78,30 @@ function bullet(F: Fight, f: Foe, heavy: number, i = 0) {
     B.ring(to.x, to.y, to.z, p.dir, 0.5 + big * 0.2, p.hue, 0.3);
     w.fx.punch(0.2 + big * 0.12);
   }
+  // 銃口から出る火と、細く残る煙
+  const mx = (to.x - a.x) / d,
+    mz = (to.z - a.z) / d;
+  for (let k = 0; k < (heavy < 0 ? 1 : 3 + big * 2); k++)
+    w.fx.fire.lick({
+      x: a.x,
+      y: a.y,
+      z: a.z,
+      v: [mx * rand(2, 5 + big * 2) + rand(-0.5, 0.5), rand(-0.3, 0.8), mz * rand(2, 5 + big * 2) + rand(-0.5, 0.5)],
+      life: rand(0.07, 0.14 + big * 0.04),
+      size: rand(0.08, 0.13) * (1 + big * 0.4),
+      rise: 1,
+    });
+  if (heavy >= 0 || i % 4 === 0)
+    w.fx.fire.smoke({
+      x: a.x,
+      y: a.y,
+      z: a.z,
+      v: [mx * 1.4, 0.4, mz * 1.4],
+      life: 0.9,
+      size: 0.1 + big * 0.05,
+      rise: 0.8,
+      tint: 0x9a9aa0,
+    });
   w.fx.shell(a.x, a.y, a.z);
   w.fx.addShake(heavy < 0 ? 0.1 : 0.2 + big * 0.08);
   if (heavy < 0 ? i % 2 === 0 : heavy < 2 || !audio.cue('stapler.cannon', 0.9)) audio.sfx('shoot');
@@ -230,7 +253,7 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
           p.z + Math.sin(a) * r,
           [-Math.cos(a) * 0.7, rand(4, 8), -Math.sin(a) * 0.7],
           rand(0.25, 0.45),
-          rand(0.3, 0.55),
+          rand(0.5, 0.95),
           k % 3 ? p.hue.a : p.hue.b,
           2,
           1,
@@ -285,9 +308,9 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     ])
       B.dome(o.x, o.y, o.z, r, p.hue, t);
     B.flare(o.x, o.y, o.z, 4, p.hue, 0.3);
-    for (let i = 0; i < 6; i++) B.streak(o.x, o.y, o.z, 9, i * 0.52, p.hue, 0.5, 0.03);
     B.sparks(o.x, o.y, o.z, 60, p.hue, 16);
-    B.smoke(o.x, o.y, o.z, 26, p.hue, 2.2, 2, 2.4);
+    w.fx.fireball(o.x, o.y, o.z, 2.2);
+    B.smoke(o.x, o.y, o.z, 14, p.hue, 2.2, 1.7, 2.4);
     B.pillar(o.x, o.z, 1.5, 9, p.hue, 0.8);
     B.crack(f.x, f.z, 3.4, p.hue, 2);
     w.fx.shock(o.x, o.y, o.z);
@@ -323,41 +346,36 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.blaze.streak(p.x, 1 + p.y, p.z, 2.6, 1.57, p.hue, 0.2, 0.02);
     w.fx.punch(0.25);
   },
-  /** 体を包んで昇る炎 */
+  /** 体を包んで、後ろへ流れる炎 */
   flame: ({ F }, v = 0.6) => {
-    const { p, w } = F,
-      B = w.fx.blaze;
+    const { p, w } = F;
     audio.cue('el.fire', 0.8);
-    often(F, Math.round(v / 0.03), 0.03, (i) => {
-      const h = part(F, 'handR');
-      for (let k = 0; k < 5; k++) {
-        const a = i * 0.9 + k * 1.257,
-          r = 0.5;
-        B.puff(
-          p.x + Math.cos(a) * r,
-          p.y + 0.5 + k * 0.28,
-          p.z + Math.sin(a) * r,
-          [-Math.sin(a) * 2.4, 1.6, Math.cos(a) * 2.4],
-          rand(0.3, 0.5),
-          rand(0.4, 0.7),
-          k % 2 ? FIRE.a : FIRE.b,
-          2,
-          1,
-        );
+    often(F, Math.round(v / 0.016), 0.016, (i) => {
+      for (let k = 0; k < 3; k++) {
+        const a = i * 0.6 + k * 2.09,
+          r = rand(0.35, 0.6),
+          x = p.x + Math.cos(a) * r,
+          z = p.z + Math.sin(a) * r;
+        if (w.fx.fire.front(x, z, w.cam.cam.position, p.x, p.z) && i % 3) continue;
+        w.fx.fire.lick({
+          x,
+          y: p.y + rand(0.2, 1.4),
+          z,
+          v: [-Math.sin(a) * 2, rand(1, 3), Math.cos(a) * 2],
+          life: rand(0.3, 0.55),
+          size: rand(0.18, 0.32),
+          rise: 3,
+        });
       }
-      for (let k = 0; k < 3; k++)
-        B.puff(
-          h.x,
-          h.y,
-          h.z,
-          [rand(-1, 1), rand(-2.4, 0.4), rand(-1, 1)],
-          0.3,
-          rand(0.4, 0.62),
-          k ? FIRE.a : FIRE.b,
-          2.4,
-          1,
-        );
-      if (i % 6 === 0) B.slash(p.x, p.y + 0.9, p.z, i, 0.95, 2.9, 0.18, FIRE, 0.3, 0.8);
+      w.fx.fire.spark({
+        x: p.x,
+        y: p.y + 0.8,
+        z: p.z,
+        v: [rand(-2, 2), rand(1, 4), rand(-2, 2)],
+        life: rand(0.5, 1),
+        size: 0.022,
+      });
+      w.fx.fire.warm(p.x, p.y + 0.8, p.z, 0.8);
     });
   },
   /** 引いた右の拳に火がともり、燃え上がる。v は秒数 */
@@ -468,14 +486,15 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   /** 地をえぐる爆発。v は大きさ */
   boom: ({ F: { p, w }, f }, v = 1) => {
     const B = w.fx.blaze,
-      o = mid(f);
-    B.dome(o.x, Math.max(0.3, o.y - 0.6), o.z, 2 * v, p.hue, 0.5);
-    B.flare(o.x, o.y, o.z, 1.7 * v, p.hue, 0.22);
-    B.pillar(o.x, o.z, 0.7 * v, 3.4 * v, p.hue, 0.6);
+      o = mid(f),
+      y = Math.max(0.4, o.y - 0.7);
+    w.fx.fireball(o.x, y, o.z, Math.min(2, 0.95 * v));
+    B.flare(o.x, y + 0.3, o.z, 1.9 * v, p.hue, 0.22);
+    B.dome(o.x, y, o.z, 2.1 * v, p.hue, 0.34);
     B.sparks(o.x, o.y, o.z, Math.round(26 * v), p.hue, 11 + v * 2);
-    B.smoke(o.x, 0.4, o.z, Math.round(14 * v), p.hue, 1.3 * v, 1.3 * v, 2);
+    // 吹き飛んだ土ぼこりが、低く広がる
+    B.smoke(o.x, 0.25, o.z, Math.round(12 * v), DUST, 1.4 * v, 1.2 * v, 0.7);
     B.crack(o.x, o.z, 1.9 * v, p.hue, 2);
-    for (let i = 0; i < 4; i++) B.streak(o.x, o.y, o.z, 4 * v, i * 0.78 + 0.2, p.hue, 0.34, 0.025);
     w.fx.shock(o.x, o.y, o.z);
     w.fx.debris(o.x, o.z, 0.4, Math.round(14 * v), 0x8a93a8);
     w.fx.punch(0.8);
@@ -657,6 +676,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     B.crack(f.x, f.z, 2.8, BOLT, 2);
     B.pillar(f.x, f.z, 0.6, 9, BOLT, 0.42);
     B.dome(f.x, 0.2, f.z, 2.6, BOLT, 0.4);
+    w.fx.fire.burst(f.x, 0.15, f.z, 10, 3.4, 1.4, 0.2);
+    B.smoke(f.x, 0.3, f.z, 6, DUST, 1.4, 1.4, 1.4);
     w.fx.debris(f.x, f.z, 0.5, 22, 0x8a93a8);
     w.fx.shock(f.x, 1, f.z);
     w.fx.addShake(0.65);

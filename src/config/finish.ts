@@ -61,7 +61,6 @@ export const lightOf = (p: Palette, el: Element): Element =>
 export interface FinishVfx {
   preset: FinishPreset;
   palette: PaletteId;
-  /** 形を更新する1秒あたりのコマ数。手描きの拍子にする */ stepFps: number;
   /** 当たって止まる長さ（ミリ秒） */ hitStopMs: number;
   /** 放つ間、画角が広がる角度（度） */ fovKick: number;
   /** 主な形の数（柱・矢・線・輪） */ n: number;
@@ -75,23 +74,22 @@ export interface FinishVfx {
 type Opt = Partial<Omit<FinishVfx, 'preset' | 'palette'>>;
 /** 止まる長さと画角は、上の段の技ほど大きい */
 const make =
-  (preset: FinishPreset, fps: number, n: number) =>
+  (preset: FinishPreset, n: number) =>
   (palette: PaletteId, hitStopMs: number, fovKick: number, o: Opt = {}): FinishVfx => ({
     preset,
     palette,
-    stepFps: fps,
     hitStopMs,
     fovKick,
     n,
     size: 1,
     ...o,
   });
-const dragon = make('black_dragon', 18, 1),
-  ice = make('ice_pillars', 24, 9),
-  arrow = make('light_arrows', 24, 7),
-  slash = make('slash_cross', 24, 2),
-  wave = make('shockwave_ring', 18, 4),
-  hole = make('void_collapse', 18, 1);
+const dragon = make('black_dragon', 1),
+  ice = make('ice_pillars', 9),
+  arrow = make('light_arrows', 7),
+  slash = make('slash_cross', 2),
+  wave = make('shockwave_ring', 4),
+  hole = make('void_collapse', 1);
 const UP = -1.57,
   DOWN = 1.57;
 

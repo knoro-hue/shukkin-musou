@@ -157,6 +157,7 @@ export class Effects {
     this.stars = new THREE.InstancedMesh(starGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true }), STARS);
     for (const m of [this.pm, this.shadows, this.stars]) {
       m.frustumCulled = false;
+      this.blaze.fire = this.fire;
       this.group.add(m);
     }
     this.finish = new FinishVFXRunner(this);
@@ -276,7 +277,7 @@ export class Effects {
         z + rand(-0.4, 0.4),
         [rand(-4, 4), rand(2, 7), rand(-4, 4)],
         rand(0.5, 0.9),
-        rand(0.1, 0.28),
+        rand(0.05, 0.17),
         i % 4 ? color : 0x282c34,
       );
   }
@@ -284,9 +285,50 @@ export class Effects {
   shell(x: number, y: number, z: number) {
     this.emit(x, y, z, [rand(-1.6, 1.6), rand(1.6, 3), rand(-1.6, 1.6)], rand(0.5, 0.8), rand(0.028, 0.045), 0xd8b050);
   }
+  /** 本物寄りの爆発。火の玉がふくらみ、黒い煙に変わりながら昇る。s は大きさ */
+  fireball(x: number, y: number, z: number, s = 1) {
+    const F = this.fire;
+    F.burst(x, y, z, Math.round(16 * s), 3.4 * s, 2.8 * s, 0.42 * s);
+    for (let i = 0; i < 10 * s; i++) {
+      const a = rand(0, 6.283),
+        r = rand(0, 0.5) * s;
+      F.lick({
+        x: x + Math.cos(a) * r,
+        y: y + rand(-0.2, 0.5) * s,
+        z: z + Math.sin(a) * r,
+        v: [Math.cos(a) * 1.6 * s, rand(0.8, 3.4) * s, Math.sin(a) * 1.6 * s],
+        life: rand(0.4, 0.85),
+        size: rand(0.42, 0.7) * s,
+        rise: 3,
+      });
+      F.smoke({
+        x: x + Math.cos(a) * r,
+        y: y + rand(0, 0.8) * s,
+        z: z + Math.sin(a) * r,
+        v: [Math.cos(a) * 2.2 * s, rand(1, 3) * s, Math.sin(a) * 2.2 * s],
+        life: rand(1, 1.8),
+        size: rand(0.5, 0.85) * s,
+        rise: 1.6,
+      });
+    }
+  }
   /** 走る足元の土ぼこり。a は流れる向き */
   dust(x: number, z: number, a: number) {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
+      const q = a + rand(-0.6, 0.6),
+        s = rand(0.8, 2.2);
+      this.fire.smoke({
+        x,
+        y: 0.1,
+        z,
+        v: [Math.sin(q) * s, rand(0.3, 0.9), Math.cos(q) * s],
+        life: rand(0.45, 0.8),
+        size: rand(0.12, 0.22),
+        rise: 0.5,
+        tint: 0xb8ab98,
+      });
+    }
+    for (let i = 0; i < 2; i++) {
       const q = a + rand(-0.6, 0.6),
         s = rand(0.6, 2);
       this.emit(
@@ -295,7 +337,7 @@ export class Effects {
         z,
         [Math.sin(q) * s, rand(0.6, 1.6), Math.cos(q) * s],
         rand(0.25, 0.45),
-        rand(0.05, 0.12),
+        rand(0.02, 0.045),
         0xd8d0c4,
         false,
         3,
