@@ -18,7 +18,8 @@ const E = new THREE.Euler(),
   M2 = new THREE.Matrix4(),
   vec = () => new THREE.Vector3(),
   quat = () => new THREE.Quaternion(),
-  spin = (r: readonly number[], k = 1) => quat().setFromEuler(E.set(r[1] * k, r[0] * k, r[2] * k, 'YXZ'));
+  /** 先に体をひねり、それから進む方向へ倒す。ひねっていても、前傾は必ず前へ倒れる */
+  spin = (r: readonly number[]) => quat().setFromEuler(E.set(r[1], r[0], r[2], 'XZY'));
 
 /** 骨の向き dir と、曲がる軸 axis を、そのまま行列にする */
 const frame = (m: THREE.Matrix4, dir: THREE.Vector3, axis: THREE.Vector3) => {
@@ -70,10 +71,10 @@ export function solve(id: KeyId, t: number, rest: readonly THREE.Vector3[], leg:
   k.hip.forEach((v, i) => (out.root[i] = v / BODY));
   const hip = rest[HIPS].clone().add(V.set(...k.hip).multiplyScalar(s));
   out.q[HIPS].copy((world[HIPS] = spin(k.turn)));
-  // 背骨と胸は、体の正面から見た向きで足す
-  const half = spin(k.chest, 0.5);
-  set(SPINE, world[HIPS], world[HIPS].clone().multiply(half));
-  set(TORSO, world[SPINE], world[SPINE].clone().multiply(half));
+  // 背骨で半分、胸で残りを回す
+  const upto = (n: number) => spin(k.turn.map((v, i) => v + k.chest[i] * n));
+  set(SPINE, world[HIPS], upto(0.5));
+  set(TORSO, world[SPINE], upto(1));
   const face = spin(k.head);
   set(NECK, world[TORSO], world[TORSO].clone().slerp(face, 0.45));
   set(HEAD, world[NECK], face);
@@ -87,15 +88,16 @@ export function solve(id: KeyId, t: number, rest: readonly THREE.Vector3[], leg:
     // 脚
     const [h, q, f, toe] = LEG[i],
       step = n === 'L' ? k.fL : k.fR,
-      flat = spin([m * 0.22, 0, 0]),
+      flat = spin([m * (0.22 + k.toe[i]), 0, 0]),
       foot = flat.clone().multiply(spin([0, step[2], 0])),
       hipAt = hip.clone().add(V.copy(rest[h]).applyQuaternion(world[HIPS])),
       tip = vec().copy(rest[toe]).applyQuaternion(foot),
       // かかとを上げても、つま先は床に残す
-      ankle = vec().set(step[0] * s, sole[1] - tip.y + k.up * s, step[1] * s),
+      ankle = vec().set(step[0] * s, Math.max(sole[1] - tip.y, sole[0] * 0.7) + (k.up + k.lift[i]) * s, step[1] * s),
+      // 立っている間はつま先の向き、倒れるほど腰の向きに、ひざを合わせる
       knee = vec()
-        .set(m * 0.22, 0, 1)
-        .applyQuaternion(quat().slerp(world[HIPS], 0.35)),
+        .set(m * (0.22 + k.toe[i] * 0.6), 0, 1)
+        .applyQuaternion(quat().slerp(world[HIPS], 0.35 + 0.65 * Math.min(1, Math.abs(k.turn[1]) / 1.1))),
       [up, dn] = bend(rest[q], rest[f], KNEE, hipAt, ankle, knee);
     set(h, world[HIPS], up);
     set(q, up, dn);
@@ -110,7 +112,7 @@ export function solve(id: KeyId, t: number, rest: readonly THREE.Vector3[], leg:
       base = chest.clone().add(V.copy(rest[c]).applyQuaternion(world[TORSO])),
       local = to.clone().sub(base).applyQuaternion(world[TORSO].clone().invert()),
       far = Math.max(-1, Math.min(1, local.z / (rest[a2].length() + rest[hand].length())));
-    set(c, world[TORSO], world[TORSO].clone().multiply(spin([-m * far * 0.28, 0, 0])));
+    set(c, world[TORSO], world[TORSO].clone().multiply(spin([-m * far * 0.42, 0, 0])));
     const sho = base.add(V.copy(rest[a1]).applyQuaternion(world[c])),
       [ua, fa] = bend(rest[a2], rest[hand], ELBOW, sho, to, vec().set(e[0] * m, e[1], e[2]));
     set(a1, world[c], ua);

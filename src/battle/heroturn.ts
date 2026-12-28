@@ -53,7 +53,7 @@ function decree(F: Fight) {
 }
 const dashTime = (m: number) => (m < 0.5 ? 0 : Math.min(STEP.dash.max, STEP.dash.base + m * STEP.dash.perM));
 /** 走り込む。相手の手前 gap で止まる。blink は、低い姿勢の残像で一瞬に詰める */
-function* dashTo(F: Fight, f: Foe, gap: number, blink = false): Script {
+function* dashTo(F: Fight, f: Foe, gap: number, blink = false, brisk = false): Script {
   const { p, w } = F,
     x0 = p.x,
     z0 = p.z,
@@ -66,7 +66,8 @@ function* dashTo(F: Fight, f: Foe, gap: number, blink = false): Script {
   audio.sfx('dodge');
   w.fx.dust(p.x, p.z, p.dir + Math.PI);
   yield* F.wait(sec, (k) => {
-    const e = ease(k ** 0.86),
+    // brisk：止まらずに、走る速さのまま次の動きへ渡す
+    const e = brisk ? k ** 1.35 : ease(k ** 0.86),
       go = (d - gap) * e;
     p.x = x0 + Math.sin(p.dir) * go;
     p.z = z0 + Math.cos(p.dir) * go;
@@ -258,8 +259,11 @@ function* crafted(F: Fight, m: MoveDef, f: Foe, c: Craft): Script {
     gap = c.gap + Math.max(0, f.radius - 0.42);
   yield* vow(F, m.name, f);
   D.play(S.run, p, f, 1);
-  yield* dashTo(F, f, gap);
+  yield* dashTo(F, f, gap + c.run, false, true);
   p.dir = dirTo(p.x, p.z, f.x, f.z);
+  // 体は後ろに残したまま、立ち位置だけを進める。続きの一歩は、手付けの動きが踏む
+  p.x += Math.sin(p.dir) * c.run;
+  p.z += Math.cos(p.dir) * c.run;
 
   const start = F.clock,
     last = c.hits[c.hits.length - 1];
@@ -352,15 +356,18 @@ function* leap(F: Fight): Script {
     const d = ease(k) * 1.3;
     p.x = x0 - Math.sin(a) * d;
     p.z = z0 - Math.cos(a) * d;
-    p.y = Math.sin(k * Math.PI) * 0.16;
-    p.model.pose(p.stance, w.time, 20);
+    p.y = Math.max(0, Math.sin((k - 0.35) * 2.4)) * 0.14;
+    p.model.pose('key:hop', k * CRAFT.back, 30);
   });
   p.x = HOME.x;
   p.z = HOME.z;
   p.y = 0;
   const f = F.target.alive ? F.target : w.living[0];
   p.dir = dirTo(p.x, p.z, f.x, f.z);
+  // 切り替えに隠れて、構えへ移り切る
+  p.model.pose(p.stance, w.time, 999);
   F.director.play(SHOTS.think, p, f, 1);
+  yield;
 }
 
 /** 締めの光を仕掛ける。hit は当たるまでの秒、strike は放ってから届くまでの秒。以後は FinishVFXRunner が進める */

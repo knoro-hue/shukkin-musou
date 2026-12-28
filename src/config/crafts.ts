@@ -14,13 +14,15 @@ export interface CraftHit {
 export interface Craft {
   keys: KeyId;
   /** 相手の中心から離れて立つ距離（m） */ gap: number;
+  /** 走り込みの最後の、技の中で進む距離（m）。keys の始まりの腰の位置と合わせる */ run: number;
   hits: readonly CraftHit[];
   /** 締めの後、決めの形で残る時刻まで */ end: number;
 }
 export const CRAFTS = {
   kaijin: {
     keys: 'kaijin',
-    gap: 0.98,
+    gap: 0.92,
+    run: 0.5,
     hits: [
       { at: 0.34, whip: 0.08, stop: 0.11, show: 'gut' },
       { at: 0.94, whip: 0.12, stop: 0.17, show: 'jaw', fling: [5.2, 5.6] },
@@ -38,6 +40,5 @@ export const CRAFT = {
   /** 締めの後のスロー */ slow: { rate: 0.3, sec: 0.3 },
   /** 打たれた体の、止め絵の間の震え（m） */ shiver: 0.022,
   /** 腹を打たれて、折れたままこらえる長さ。その間に締めが入る */ hold: 0.95,
-  /** 顔を打たれた姿勢から、吹き飛ぶ動きへ移るまで */ snap: 0.09,
   /** 飛びのいて、構えの位置へ戻るまで */ back: 0.24,
 };

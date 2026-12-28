@@ -466,9 +466,15 @@ export class Foe {
     } else m.pose(this.idlePose, this.t, 14);
     if (!this.w.fight?.lurking) this.dir = turnTo(this.dir, this.dirToPlayer, 7 * dt);
   }
-  /** 吹き飛ぶ。手付けの動作があれば、打たれた形を一瞬見せてから移る */
+  /** 吹き飛ぶ。手付けの動作があれば、床に投げ出されるまでそれで見せる */
   private reel() {
-    if (this.show && this.since < CRAFT.snap) this.model.pose(`key:${this.show}`, this.since, 34);
+    // 宙にいる間は割合、床に落ちてからは秒で進める
+    if (this.show)
+      this.model.pose(
+        `key:${this.show}`,
+        this.since < this.flight ? this.since / this.flight : 1 + this.since - this.flight,
+        34,
+      );
     else this.model.pose('knock', this.tumble, 30);
   }
   protected leaving(dt: number) {

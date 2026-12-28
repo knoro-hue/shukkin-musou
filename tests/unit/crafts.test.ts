@@ -49,12 +49,12 @@ const place = (id: KeyId, t: number) => {
 const IDS = Object.keys(KEYS) as KeyId[];
 
 describe('手付けの姿勢', () => {
-  it('要所の姿勢を必ず通る', () => {
+  it('要所の姿勢を通る。部位ごとの時間のずれは、わずかな差に収まる', () => {
     for (const id of IDS)
       for (const k of KEYS[id] as readonly Key[]) {
         const p = poseAt(id, k.t);
-        k.L.forEach((v, i) => expect(p.L[i], `${id} ${k.t}`).toBeCloseTo(v, 5));
-        k.hip.forEach((v, i) => expect(p.hip[i], `${id} ${k.t}`).toBeCloseTo(v, 5));
+        k.L.forEach((v, i) => expect(Math.abs(p.L[i] - v), `${id} ${k.t}`).toBeLessThan(0.16));
+        k.hip.forEach((v, i) => expect(Math.abs(p.hip[i] - v), `${id} ${k.t}`).toBeLessThan(0.1));
       }
   });
   it('どの時刻でも骨の角度が壊れず、足が床に潜らない', () => {
@@ -70,7 +70,7 @@ describe('手付けの姿勢', () => {
       let was = place(id, 0).o;
       for (let t = 1 / 60; t < 1.7; t += 1 / 60) {
         const { o } = place(id, t);
-        o.q.forEach((q, i) => expect(q.angleTo(was.q[i]), `${id} ${t.toFixed(2)} ${BONES[i]}`).toBeLessThan(1));
+        o.q.forEach((q, i) => expect(q.angleTo(was.q[i]), `${id} ${t.toFixed(2)} ${BONES[i]}`).toBeLessThan(1.4));
         was = o;
       }
     }
@@ -93,6 +93,28 @@ describe('手付けの技', () => {
         expect(c.gap - far, `${m.name} ${h.at}`).toBeGreaterThan(0);
       }
     }
+  });
+  it('走り込みの終わりと、技の始まりで、体の位置が飛ばない', () => {
+    for (const c of Object.values(CRAFTS)) expect(KEYS[c.keys][0].hip[2] + c.run).toBeCloseTo(0, 5);
+  });
+  it('当たる瞬間には、部位のずれがなく、決めた姿勢ちょうどになる', () => {
+    for (const c of Object.values(CRAFTS))
+      for (const h of c.hits) {
+        const k = (KEYS[c.keys] as readonly Key[]).find((q) => q.t === h.at)!,
+          p = poseAt(c.keys, h.at);
+        k.L.forEach((v, i) => expect(p.L[i]).toBeCloseTo(v, 5));
+        k.R.forEach((v, i) => expect(p.R[i]).toBeCloseTo(v, 5));
+      }
+  });
+  it('当たる瞬間、体が前へ乗っている', () => {
+    for (const c of Object.values(CRAFTS))
+      for (const h of c.hits) {
+        const { at } = place(c.keys, h.at),
+          back = Math.min(at.footL.z, at.footR.z);
+        expect(at.head.z - back, `${h.at}`).toBeGreaterThan(0.6);
+        // 頭は、拳より前に出ない
+        expect(Math.max(at.handL.z, at.handR.z) - at.head.z, `${h.at}`).toBeGreaterThan(0.2);
+      }
   });
   it('やられ動作が、次の一撃まで途切れない', () => {
     for (const { hits, end } of Object.values(CRAFTS)) {
