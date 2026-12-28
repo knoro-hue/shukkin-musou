@@ -68,7 +68,7 @@ void main(){
 }`,
         fragmentShader: `varying vec3 vN, vE, vP; varying float vS; uniform float uT; ${FACET}
 void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float f = pow(1. - abs(dot(n, vE)), 2.2), l = dot(n, normalize(vec3(-.35, .8, .5)));
-  float crack = smoothstep(.09, .0, abs(ns(vP.xy * vec2(6., 9.) + vS * 40.) - .5)), deep = 1. - vP.y;
+  float crack = (1. - smoothstep(.0, .09, abs(ns(vP.xy * vec2(6., 9.) + vS * 40.) - .5))), deep = 1. - vP.y;
   vec3 c = mix(vec3(.10, .34, .62), vec3(.46, .80, .96), smoothstep(-.3, .7, l)); c = mix(c, vec3(.92, .985, 1.), smoothstep(.62, .8, l) * .9 + f * .75); c += crack * .22 * (.4 + deep); c = mix(c, vec3(.88, .97, 1.), deep * deep * .45);
   float glint = step(.985, fract(vS * 7. + uT * .35)) * smoothstep(.5, .9, l); gl_FragColor = vec4(c + glint, mix(.74, .97, f + deep * .4));
   #include <colorspace_fragment>
@@ -104,8 +104,8 @@ void main(){ vI = float(gl_InstanceID); float late = clamp(uK * 1.7 - fract(vI *
   p.xy *= 1. - uX * .3; vec4 w = instanceMatrix * vec4(p, 1.); w.y -= uX * uX * (4. + fract(vI * .7) * 5.); w = modelMatrix * w; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
         fragmentShader: `varying vec2 vP; varying vec3 vW; varying float vI; uniform float uT, uX; ${FACET}
 void main(){ vec3 e = normalize(vW - cameraPosition), n = normalize(cross(dFdx(vW), dFdy(vW))); vec3 r = reflect(e, n);
-  float band = ns(vec2(r.x * 5. + r.y * 9. + vI, r.y * 3.)), streak = smoothstep(.06, 0., abs(fract((vP.x * .8 + vP.y * .55) * 1.3 + vI * .31 - uT * .22) - .5) - .05);
-  float crack = smoothstep(.035, .0, abs(ns(vP * vec2(5., 7.) + vI * 9.) - .5)), edge = smoothstep(.40, .5, abs(vP.x) + max(0., vP.y - .7) * .5);
+  float band = ns(vec2(r.x * 5. + r.y * 9. + vI, r.y * 3.)), streak = (1. - smoothstep(0., .06, abs(fract((vP.x * .8 + vP.y * .55) * 1.3 + vI * .31 - uT * .22) - .5) - .05));
+  float crack = (1. - smoothstep(.0, .035, abs(ns(vP * vec2(5., 7.) + vI * 9.) - .5))), edge = smoothstep(.40, .5, abs(vP.x) + max(0., vP.y - .7) * .5);
   vec3 c = mix(vec3(.05, .16, .34), vec3(.42, .72, .92), band); c = mix(c, vec3(.9, .98, 1.), streak * .75 + edge * .8 + crack * .5); 
   if (uX > 0. && ns(vP * 11. + vI) < uX * 1.2) discard; gl_FragColor = vec4(c, .62 + .3 * max(streak, edge));
   #include <colorspace_fragment>
@@ -137,7 +137,7 @@ void main(){ vec3 e = normalize(vW - cameraPosition), n = normalize(cross(dFdx(v
           'varying vec2 v; void main(){ v = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader: `varying vec2 v; uniform float uK, uX, uR; ${FACET}
 void main(){ float r = length(v), a = atan(v.y, v.x); float fern = ns(vec2(a * 14., r * 9.)) * .6 + ns(v * uR * 6.) * .4, edge = uK * 1.05 * (.72 + fern * .4);
-  float on = smoothstep(edge, edge - .05, r) * (1. - uX); float vein = smoothstep(.07, .0, abs(ns(v * uR * 2.3) - .5)), fine = smoothstep(.12, .0, abs(ns(v * uR * 7.) - .5));
+  float on = smoothstep(edge, edge - .05, r) * (1. - uX); float vein = (1. - smoothstep(.0, .07, abs(ns(v * uR * 2.3) - .5))), fine = (1. - smoothstep(.0, .12, abs(ns(v * uR * 7.) - .5)));
   vec3 c = mix(vec3(.55, .80, .94), vec3(.95, .99, 1.), fern * .7 + vein * .4); gl_FragColor = vec4(c, on * (.5 + vein * .4 + fine * .25));
   #include <colorspace_fragment>
 }`,

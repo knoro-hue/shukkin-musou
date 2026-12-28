@@ -78,7 +78,7 @@ export function painted<M extends THREE.MeshLambertMaterial | THREE.MeshToonMate
         outgoingLight *= mix(vec3(.84, .93, 1.12), vec3(1.05, 1.01, .94), smoothstep(.08, .55, lit));
         ${
           relief
-            ? `vec3 rt = texture2D(uRelief, vMapUv).xyz * 2. - 1., rn = normalize(vec3(rt.x * 1.5, rt.z, rt.y * 1.5)); float far = smoothstep(45., 8., length(cameraPosition - vWp)); rn = normalize(mix(vec3(0., 1., 0.), rn, far));
+            ? `vec3 rt = texture2D(uRelief, vMapUv).xyz * 2. - 1., rn = normalize(vec3(rt.x * 1.5, rt.z, rt.y * 1.5)); float far = (1. - smoothstep(8., 45., length(cameraPosition - vWp))); rn = normalize(mix(vec3(0., 1., 0.), rn, far));
         outgoingLight *= mix(1., clamp(dot(rn, ${SUN_DIR}) / .88, .35, 1.4), mix(.45, 1., lit)); float fr = pow(1. - max(dot(pv, rn), 0.), 4.), sp = pow(max(dot(normalize(pv + ${SUN_DIR}), rn), 0.), 46.);
         outgoingLight += uSkyTint * fr * .3 * diffuseColor.g + vec3(1., .93, .8) * sp * lit * .3 * diffuseColor.g;`
             : ''

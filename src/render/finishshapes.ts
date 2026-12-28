@@ -33,7 +33,7 @@ float back(float k){ k = clamp(k, 0., 1.) - 1.; return 1. + k * k * (2.7 * k + 1
 vec3 perp(vec3 d){ return normalize(cross(d, abs(d.y) > .95 ? vec3(1., 0., 0.) : vec3(0., 1., 0.))); }
 void put(vec3 w, vec3 n){ vec4 m = viewMatrix * vec4(w, 1.); vN = normalize((viewMatrix * vec4(n, 0.)).xyz); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }\n`;
 /** 3段の塗り。x の大きい所ほど芯に近い。rim は縁 */
-export const TONE = `vec3 tone(float x){ return mix(mix(uDeep, uMain, ed(.36, x)), uCore, ed(.72, x)); }\n`;
+export const TONE = `vec3 tone(float x){ return mix(mix(uDeep, uMain, smoothstep(.12, .52, x)), uCore * mix(1., 1.45, smoothstep(.7, 1.05, x)), smoothstep(.55, .92, x)); }\n`;
 
 export function material(
   vs: string,
@@ -261,7 +261,7 @@ export function shapes() {
       `${fly} float y = position.y, u = k * 1. - (1. - y) * .62, on = clamp(u, 0., 1.); vS = (u < 0. || u > 1.) ? 0. : sin(y * 3.1416);
        float a = y * 15. - k * 9. + iC.w, r = iC.z * (1. - y) * (.4 + .6 * y) * 2.4; vec3 o = s * cos(a) + t * sin(a), w = iA.xyz + d * len * on + o * r;
        vec3 side = normalize(cross(d + (t * cos(a) - s * sin(a)) * .8, cameraPosition - w)); put(w + side * position.x * .05 * iA.w * vS, d);`,
-      `float x = abs(v.x * 2. - 1.), a = step(.04, vS) * gone(ns(vec2(v.x * 3., v.y * 26.)), max(uX, smoothstep(.75, 0., v.y) * .55)); gl_FragColor = vec4(mix(uCore, uRim, ed(.45, x)), 1.) * a;`,
+      `float x = abs(v.x * 2. - 1.), a = step(.04, vS) * gone(ns(vec2(v.x * 3., v.y * 26.)), max(uX, (1. - smoothstep(0., .75, v.y)) * .55)); gl_FragColor = vec4(mix(uCore, uRim, ed(.45, x)), 1.) * a;`,
       5,
     ),
     /** 断絶線。iA=中心xyz,傾き iB=長さ,太さ,遅れ(秒),反り */

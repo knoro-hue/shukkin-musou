@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CELFX, onTwos } from '../config/celfx';
 import { SPARE, SPARE_GLSL } from './glare';
+import { HEAT } from './heat';
 
 const KEEP = 9,
   SUB = 4,
@@ -50,10 +51,10 @@ export class Trail {
         uniforms: { ...SPARE, uTint: this.tint },
         vertexShader:
           'attribute vec3 color; varying vec3 k, w; void main(){ k = color; w = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `${SPARE_GLSL}varying vec3 k, w; uniform vec3 uTint; float h(vec3 p){ return fract(sin(dot(floor(p), vec3(41.3, 289.1, 97.7))) * 43758.5453); }
+        fragmentShader: `${SPARE_GLSL}${HEAT}varying vec3 k, w; uniform vec3 uTint; float h(vec3 p){ return fract(sin(dot(floor(p), vec3(41.3, 289.1, 97.7))) * 43758.5453); }
         float ed(float e, float x){ float q = fwidth(x) * .75 + 1e-4; return smoothstep(e - q, e + q, x); }
         void main(){ float a = ed(mix(.96, .12, k.r), k.g) * step(k.b, h(w * vec3(9., 26., 9.)) + .001) * step(.02, k.r); if (a < .01) discard;
-        vec3 c = uTint / max(.001, max(uTint.r, max(uTint.g, uTint.b))); c = mix(c * ${CELFX.tone.shade}, c * ${CELFX.tone.main}, ed(mix(1., .42, k.r), k.g)); c = mix(c, mix(c, vec3(1.), .7) * ${CELFX.tone.core}, ed(mix(1.01, .84, k.r), k.g));
+        vec3 c = uTint / max(.001, max(uTint.r, max(uTint.g, uTint.b))); float hot = smoothstep(.1, 1., k.g) * mix(.35, 1.08, k.r); c = heat(hot, c); a *= mix(.35, 1., smoothstep(.1, .75, k.g * mix(.6, 1., k.r)));
         gl_FragColor = vec4(c * a, a) * (${CELFX.alpha.trail} - k.b * ${(CELFX.alpha.trail - CELFX.alpha.ghost).toFixed(3)} ) * spareAt(gl_FragCoord.xy / uFrame);
         #include <colorspace_fragment>
         }`,
@@ -173,7 +174,7 @@ class Ghost {
       P = this.pos.array as Float32Array,
       C = this.col.array as Float32Array;
     C.set(this.tint);
-    for (let i = 2; i < C.length; i += 3) C[i] = onTwos(k, 12);
+    for (let i = 2; i < C.length; i += 3) C[i] = onTwos(k, CELFX.stepFps.spray);
     for (let r = 0; r < ROWS; r++)
       for (let j = 0; j < 3; j++) {
         const a = this.from[r * 6 + j],

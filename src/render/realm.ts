@@ -37,7 +37,7 @@ export class Realm {
         vertexShader: vs,
         fragmentShader: `varying vec3 p; uniform float uT; uniform vec3 uA, uB; ${ns}
       void main(){ vec3 d = normalize(p); float a = atan(d.x, d.z), c = n(vec2(a * 3. + uT * .15, d.y * 5. - uT * .3)) * .6 + n(vec2(a * 7., d.y * 11. + uT * .2)) * .4; vec3 col = mix(vec3(.008, .006, .025), uA * .4, pow(c, 2.6) * (1.25 - abs(d.y)));
-      vec2 g = vec2(a * 40., d.y * 60.); float s = step(.985, h(floor(g))) * smoothstep(.5, .0, length(fract(g) - .5)); col += uB * s * 2.4 + uA * exp(-abs(d.y) * 12.) * 1.1; gl_FragColor = vec4(col, 1.);
+      vec2 g = vec2(a * 40., d.y * 60.); float s = step(.985, h(floor(g))) * (1. - smoothstep(.0, .5, length(fract(g) - .5))); col += uB * s * 2.4 + uA * exp(-abs(d.y) * 12.) * 1.1; gl_FragColor = vec4(col, 1.);
       #include <colorspace_fragment>
       }`,
       }),

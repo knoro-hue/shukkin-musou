@@ -50,7 +50,7 @@ void main(){
         fragmentShader: `${SPARE_GLSL}varying vec2 v; varying float vS, vL;
 void main(){
   // 根元がすぼまり、先がわずかに割れた形
-  float w = .92 * sqrt(max(0., 1. - v.y * v.y)) * (.72 + .28 * v.y), cut = v.y - .86 + smoothstep(.22, 0., abs(v.x)) * .16;
+  float w = .92 * sqrt(max(0., 1. - v.y * v.y)) * (.72 + .28 * v.y), cut = v.y - .86 + (1. - smoothstep(0., .22, abs(v.x))) * .16;
   if (abs(v.x) > w || cut > 0.) discard;
   vec3 deep = vec3(.22, .0, .025), red = vec3(.62, .006, .05), hot = vec3(.95, .09, .16);
   vec3 c = mix(deep, red, step(.2, vL + vS * .25)); c = mix(c, hot, step(.62, vL + vS * .22)); c *= mix(.7, 1., step(-.62, v.y));

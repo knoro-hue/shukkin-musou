@@ -10,7 +10,7 @@ export const SPARE = {
   /** 描く先の画素数 */ uFrame: { value: new THREE.Vector2(1, 1) },
 };
 export const SPARE_GLSL = `uniform vec4 uSpare[2]; uniform vec2 uFrame;
-float spareAt(vec2 u){ float k = 1.; for (int i = 0; i < 2; i++) { vec2 d = (u - uSpare[i].xy) * vec2(uFrame.x / uFrame.y, 1.); k *= 1. - uSpare[i].w * smoothstep(1., .3, length(d) / max(uSpare[i].z, 1e-4)); } return k; }
+float spareAt(vec2 u){ float k = 1.; for (int i = 0; i < 2; i++) { vec2 d = (u - uSpare[i].xy) * vec2(uFrame.x / uFrame.y, 1.); k *= 1. - uSpare[i].w * (1. - smoothstep(.3, 1., length(d) / max(uSpare[i].z, 1e-4))); } return k; }
 `;
 const V = new THREE.Vector3(),
   C = new THREE.Vector3();

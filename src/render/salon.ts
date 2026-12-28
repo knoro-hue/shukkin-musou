@@ -13,7 +13,7 @@ export class Salon {
         depthWrite: false,
         vertexShader:
           'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `varying vec3 p; void main(){ vec3 d = normalize(p); float k = exp(-abs(d.y - .02) * 3.2) * (.55 + .45 * smoothstep(.2, -1., d.z)); gl_FragColor = vec4(mix(vec3(.004, .009, .02), vec3(.045, .13, .21), k), 1.);
+        fragmentShader: `varying vec3 p; void main(){ vec3 d = normalize(p); float k = exp(-abs(d.y - .02) * 3.2) * (.55 + .45 * (1. - smoothstep(-1., .2, d.z))); gl_FragColor = vec4(mix(vec3(.004, .009, .02), vec3(.045, .13, .21), k), 1.);
       #include <colorspace_fragment>
       }`,
       }),

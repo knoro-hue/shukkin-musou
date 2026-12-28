@@ -289,16 +289,19 @@ export class Effects {
     for (let i = 0; i < 3; i++) {
       const q = a + rand(-0.6, 0.6),
         s = rand(0.6, 2);
-      this.emit(
-        x,
-        0.08,
-        z,
-        [Math.sin(q) * s, rand(0.6, 1.6), Math.cos(q) * s],
-        rand(0.25, 0.45),
-        rand(0.05, 0.12),
-        0xd8d0c4,
-        false,
-        3,
+      this.blaze.puff(
+        x + rand(-0.1, 0.1),
+        0.12,
+        z + rand(-0.1, 0.1),
+        [Math.sin(q) * s, rand(0.3, 0.9), Math.cos(q) * s],
+        rand(0.4, 0.75),
+        rand(0.28, 0.5),
+        0xc4b8a4,
+        0.7,
+        1,
+        0.1,
+        -0.4,
+        2.6,
       );
     }
   }

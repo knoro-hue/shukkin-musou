@@ -213,7 +213,7 @@ export class Dragon {
             vec3 w = c + o * fat; w = mix(w, uEat + (w - uEat) * .16, uGrip); vN = normalize((viewMatrix * vec4(o, 0.)).xyz); vec4 m = viewMatrix * vec4(w, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`,
           shell
             ? // 外側の煙。塊ごとに大きく欠けた黒に、燃える縁だけを細く付ける
-              `float f = abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 1.5 + uT * 5., v.y * 7. + uT)), x = n + f * .34 - smoothstep(.25, 0., vS) * .4 - uX * .9; float a = ed(.66, x); vec3 c = mix(uRim, uDeep, ed(.72, x)); gl_FragColor = vec4(c, 1.) * a * .9;`
+              `float f = abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 1.5 + uT * 5., v.y * 7. + uT)), x = n + f * .34 - (1. - smoothstep(0., .25, vS)) * .4 - uX * .9; float a = ed(.66, x); vec3 c = mix(uRim, uDeep, ed(.72, x)); gl_FragColor = vec4(c, 1.) * a * .9;`
             : // 胴。黒く潰した芯、鱗の筋、輪郭だけの深紅と暗紫
               `float f = 1. - abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 1.3 + uT * 4., v.y * 6.)), x = f + (n - .5) * .42; vec2 q = vec2(v.x * 2.2 + (abs(v.y - .5) * 4.), v.y * 10.); float scale = step(.86, fract(q.x)) * step(.45, n);
                vec3 c = mix(uCore, uMain, ed(.42, x)); c = mix(c, vec3(.2, .03, .3), ed(.6, x)); c = mix(c, uRim, ed(.76, x)); c = mix(c, uRim * .45, scale * (1. - ed(.6, x))); float keep = gone(ns(vec2(v.x * 3., v.y * 14.)), uX); gl_FragColor = vec4(c, 1.) * keep * step(.015, vS);`,

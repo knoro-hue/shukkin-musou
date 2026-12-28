@@ -109,15 +109,15 @@ else {
   if (uSpan.z > 0. ? uv.x > .4375 && uv.x < .75 && uv.y > .3125 && uv.y < .5625 : uSpan.z < 0. && uv.x < .4375 && uv.y < .325) { float k = clamp((uSpan.y - position.y) / (uSpan.y - abs(uSpan.z)), 0., 1.2); k *= k;
     float a = fract(atan(dir.x, dir.y) / 6.28319 + 1.) * ${HEMS}., f = fract(a); int i = int(a) % ${HEMS}; vec3 d = mix(uHem[i].xyz, uHem[(i + 1) % ${HEMS}].xyz, f * f * (3. - 2. * f));
     transformed += (d + vec3(sin(wind + lk), 0., cos(wind + lk)) * .007 + vec3(dir.x, 0., dir.y) * min(length(d) * .4, .05)) * k; }
-  float b = (position.y - uSpan.w) / .09; transformed += uBust.xyz * exp(-b * b) * smoothstep(.03, .1, position.z) * smoothstep(.17, .1, abs(position.x)); } }`,
+  float b = (position.y - uSpan.w) / .09; transformed += uBust.xyz * exp(-b * b) * smoothstep(.03, .1, position.z) * (1. - smoothstep(.1, .17, abs(position.x))); } }`,
       );
 };
 
 /** 金属の照り。見る角度で動く明暗の帯と、刃を走る細い光 */
 const METAL = `
 { vec3 mn = normalize(normal), mv = normalize(vViewPosition), mr = reflect(-mv, mn); float hi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), w = smoothstep(.1, .34, hi);
-  float f = mr.y * .5 + .5 + mr.x * .14, m = smoothstep(.56, .6, f) + smoothstep(.36, .3, f) * .45;
-  outgoingLight *= mix(1., .52 + .95 * m, w); float st = fract(dot(vCast, vec3(.9, 1.3, .7)) + f * 1.7); outgoingLight += (diffuseColor.rgb * .8 + .2) * w * smoothstep(.42, .45, st) * smoothstep(.53, .5, st) * .55;
+  float f = mr.y * .5 + .5 + mr.x * .14, m = smoothstep(.56, .6, f) + (1. - smoothstep(.3, .36, f)) * .45;
+  outgoingLight *= mix(1., .52 + .95 * m, w); float st = fract(dot(vCast, vec3(.9, 1.3, .7)) + f * 1.7); outgoingLight += (diffuseColor.rgb * .8 + .2) * w * smoothstep(.42, .45, st) * (1. - smoothstep(.5, .53, st)) * .55;
   float ed = 1. - abs(dot(mn, mv)); outgoingLight += (diffuseColor.rgb + .15) * smoothstep(.6, .75, ed) * w * .5; }
 #include <opaque_fragment>`;
 

@@ -231,7 +231,7 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
           [-Math.cos(a) * 0.7, rand(4, 8), -Math.sin(a) * 0.7],
           rand(0.25, 0.45),
           rand(0.3, 0.55),
-          k % 3 ? p.hue.a : p.hue.b,
+          p.hue.a,
           2,
           1,
         );
@@ -284,6 +284,7 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       [2.8, 0.5],
     ])
       B.dome(o.x, o.y, o.z, r, p.hue, t);
+    w.fx.fire.burst(o.x, o.y - 0.3, o.z, 44, 7, 5, 0.8, p.hue.a);
     B.flare(o.x, o.y, o.z, 4, p.hue, 0.3);
     for (let i = 0; i < 6; i++) B.streak(o.x, o.y, o.z, 9, i * 0.52, p.hue, 0.5, 0.03);
     B.sparks(o.x, o.y, o.z, 60, p.hue, 16);
@@ -326,38 +327,33 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   /** 体を包んで昇る炎 */
   flame: ({ F }, v = 0.6) => {
     const { p, w } = F,
-      B = w.fx.blaze;
+      A = w.fx.fire;
     audio.cue('el.fire', 0.8);
-    often(F, Math.round(v / 0.03), 0.03, (i) => {
-      const h = part(F, 'handR');
-      for (let k = 0; k < 5; k++) {
-        const a = i * 0.9 + k * 1.257,
-          r = 0.5;
-        B.puff(
-          p.x + Math.cos(a) * r,
-          p.y + 0.5 + k * 0.28,
-          p.z + Math.sin(a) * r,
-          [-Math.sin(a) * 2.4, 1.6, Math.cos(a) * 2.4],
-          rand(0.3, 0.5),
-          rand(0.4, 0.7),
-          k % 2 ? FIRE.a : FIRE.b,
-          2,
-          1,
-        );
+    often(F, Math.round(v / 0.016), 0.016, (i) => {
+      for (let k = 0; k < 4; k++) {
+        const a = i * 0.6 + k * 1.571,
+          r = rand(0.4, 0.62),
+          s = Math.sin(a),
+          c = Math.cos(a);
+        if (A.front(p.x + c, p.z + s, w.cam.cam.position, p.x, p.z) && i % 4) continue;
+        A.lick({
+          x: p.x + c * r,
+          y: p.y + rand(0.2, 1.3),
+          z: p.z + s * r,
+          v: [-s * 2.4, rand(0.8, 2.4), c * 2.4],
+          life: rand(0.32, 0.6),
+          size: rand(0.18, 0.32),
+        });
       }
-      for (let k = 0; k < 3; k++)
-        B.puff(
-          h.x,
-          h.y,
-          h.z,
-          [rand(-1, 1), rand(-2.4, 0.4), rand(-1, 1)],
-          0.3,
-          rand(0.4, 0.62),
-          k ? FIRE.a : FIRE.b,
-          2.4,
-          1,
-        );
-      if (i % 6 === 0) B.slash(p.x, p.y + 0.9, p.z, i, 0.95, 2.9, 0.18, FIRE, 0.3, 0.8);
+      A.spark({
+        x: p.x,
+        y: p.y + rand(0.3, 1.3),
+        z: p.z,
+        v: [rand(-3, 3), rand(1, 4), rand(-3, 3)],
+        life: rand(0.5, 1.1),
+        size: 0.024,
+      });
+      A.warm(p.x, p.y + 0.7, p.z, 0.9);
     });
   },
   /** 引いた右の拳に火がともり、燃え上がる。v は秒数 */
@@ -468,14 +464,27 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   /** 地をえぐる爆発。v は大きさ */
   boom: ({ F: { p, w }, f }, v = 1) => {
     const B = w.fx.blaze,
-      o = mid(f);
-    B.dome(o.x, Math.max(0.3, o.y - 0.6), o.z, 2 * v, p.hue, 0.5);
-    B.flare(o.x, o.y, o.z, 1.7 * v, p.hue, 0.22);
-    B.pillar(o.x, o.z, 0.7 * v, 3.4 * v, p.hue, 0.6);
-    B.sparks(o.x, o.y, o.z, Math.round(26 * v), p.hue, 11 + v * 2);
-    B.smoke(o.x, 0.4, o.z, Math.round(14 * v), p.hue, 1.3 * v, 1.3 * v, 2);
-    B.crack(o.x, o.z, 1.9 * v, p.hue, 2);
-    for (let i = 0; i < 4; i++) B.streak(o.x, o.y, o.z, 4 * v, i * 0.78 + 0.2, p.hue, 0.34, 0.025);
+      o = mid(f),
+      gun = p.styleId === 'stapler',
+      el = gun ? FIRE : p.hue;
+    // 銃の爆発は本物の火の色、それ以外は属性の色で燃え上がる
+    w.fx.fire.burst(
+      o.x,
+      Math.max(0.3, o.y - 0.5),
+      o.z,
+      Math.round(18 + 14 * v),
+      3 * v,
+      2.6 * v,
+      0.36 * v,
+      gun ? undefined : el.a,
+    );
+    B.dome(o.x, Math.max(0.3, o.y - 0.6), o.z, 2 * v, el, 0.5);
+    B.flare(o.x, o.y, o.z, 1.7 * v, el, 0.22);
+    B.pillar(o.x, o.z, 0.7 * v, 3.4 * v, el, 0.6);
+    B.sparks(o.x, o.y, o.z, Math.round(26 * v), el, 11 + v * 2);
+    B.smoke(o.x, 0.4, o.z, Math.round(14 * v), el, 1.3 * v, 1.3 * v, 2);
+    B.crack(o.x, o.z, 1.9 * v, el, 2);
+    for (let i = 0; i < 4; i++) B.streak(o.x, o.y, o.z, 4 * v, i * 0.78 + 0.2, el, 0.34, 0.025);
     w.fx.shock(o.x, o.y, o.z);
     w.fx.debris(o.x, o.z, 0.4, Math.round(14 * v), 0x8a93a8);
     w.fx.punch(0.8);

@@ -75,7 +75,7 @@ export class Post {
     vec3 shoulder(vec3 c){ float m = max(c.r, max(c.g, c.b)); if (m < .78) return c; float n = .78 + .22 * (1. - exp(-(m - .78) / .7)); return mix(c * n / m, vec3(n), smoothstep(2.2, 11., m) * .85); }
     // 奥行きの逆数は、平らな面の上では画面に沿ってまっすぐ変わる。折れや段差の所だけに線が出る
     float iz(vec2 u){ float z = texture2D(deep, u).r; return (clip.y - z * (clip.y - clip.x)) / (clip.x * clip.y); }
-    float line(vec2 u, float z){ vec2 e = dpx; float o = iz(u), a = iz(u + vec2(e.x, 0.)) + iz(u - vec2(e.x, 0.)) - 2. * o, b = iz(u + vec2(0., e.y)) + iz(u - vec2(0., e.y)) - 2. * o; float k = max(max(a, 0.), max(b, 0.)) / o, c = max(max(-a, 0.), max(-b, 0.)) / o; return max(smoothstep(.012, .045, k), smoothstep(.006, .02, c) * .8) * smoothstep(130., 25., z); }
+    float line(vec2 u, float z){ vec2 e = dpx; float o = iz(u), a = iz(u + vec2(e.x, 0.)) + iz(u - vec2(e.x, 0.)) - 2. * o, b = iz(u + vec2(0., e.y)) + iz(u - vec2(0., e.y)) - 2. * o; float k = max(max(a, 0.), max(b, 0.)) / o, c = max(max(-a, 0.), max(-b, 0.)) / o; return max(smoothstep(.012, .045, k), smoothstep(.006, .02, c) * .8) * (1. - smoothstep(25., 130., z)); }
     void main(){
       vec2 d = v - mid, at = v; if (wave.w > .001) { vec2 q = (v - wave.xy) * vec2(aspect, 1.); float l = length(q), k = (l - wave.z) * 11.; at -= q / max(l, .001) * exp(-k * k) * wave.w / vec2(aspect, 1.); }
       // 熱い空気。下から上へ流れる細かな波で、景色だけをわずかに揺らす

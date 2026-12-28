@@ -3,12 +3,12 @@ import { CELFX, onTwos } from '../config/celfx';
 import { ELEMENTS, type Element } from '../config/look';
 import { rand } from '../core/math';
 import { SPARE, SPARE_GLSL } from './glare';
+import { HEAT, LICK } from './heat';
 import type { CharModel } from './rig';
 import { makeCanvas } from './textures';
 
 /** 光る演出の部品：火花と炎・斬撃・閃光・衝撃の球・光の柱・稲妻・陣・地割れ・竜巻・残像。すべて使い回す */
 const N = 900,
-  T = CELFX.tone,
   A = CELFX.alpha,
   f2 = (n: number) => n.toFixed(3);
 export const NOISE = `${SPARE_GLSL}float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
@@ -18,10 +18,11 @@ float fbm(vec2 p){ return ns(p) * .55 + ns(p * 2.1) * .3 + ns(p * 4.3) * .15; }
 float ed(float e, float x){ float w = fwidth(x) * .75 + 1e-4; return smoothstep(e - w, e + w, x); }
 // 色の強い成分を1にそろえ、明るくしても色味が飛ばないようにする
 vec3 hue(vec3 c){ return c / max(.001, max(c.r, max(c.g, c.b))); }
-// 強さ x を、影・主の色・芯の3段に塗り分ける。a は切り抜きの形
-vec4 ink(float x, float a, vec3 lo, vec3 hi){ vec3 m = hue(lo), c = mix(m * ${f2(T.shade)}, m * ${f2(T.main)}, ed(.34, x)); c = mix(c, mix(hue(hi), vec3(1.), .55) * ${f2(T.core)}, ed(.68, x)); return vec4(c * a, a) * ${f2(A.body)}; }
+${HEAT}// 強さ x を、冷えた縁から白く光る芯まで塗る。a は切り抜きの形
+vec4 ink(float x, float a, vec3 lo, vec3 hi){ float k = clamp(x * 1.05 + .08, 0., 1.); return vec4(heat(k, hue(mix(lo, hi, .12))) * a, a * mix(.5, .85, smoothstep(.05, .6, k))) * ${f2(A.body)}; }
 // k が 0→1 で、模様のしきい値に沿って欠けていく
-float gone(float n, float k){ return k <= 0. ? 1. : 1. - ed(n * .98 + .01, k); }`;
+float gone(float n, float k){ return k <= 0. ? 1. : 1. - ed(n * .98 + .01, k); }
+${LICK}`;
 /** 重ね塗り。色×濃さを先に掛けておく */
 export const BLEND = {
   transparent: true,
@@ -65,8 +66,9 @@ const SH: Record<
     n: 22,
     geo: () => new THREE.PlaneGeometry(2, 1, 40, 1),
     vs: 'float a = position.x * uP.x, w = pow(max(0., 1. - position.x * position.x), .6), r = mix(1. - (1. - uP.y) * w, 1., position.y + .5); gl_Position = projectionMatrix * modelViewMatrix * vec4(sin(a) * r, 0., cos(a) * r, 1.);',
-    fs: `float x = v.x, head = uK * 3.4, n = fbm(vec2(x * 2.2 + uS, v.y * 11.)), y = v.y + (n - .5) * .5 * (1. - v.y);
-      float a = ed(x, head) * ed(head - 1.5 + n * .5, x) * ed(.2, y) * gone(ns(vec2(x * 13. + uS, v.y * 5.)), smoothstep(.45, 1., uK)); gl_FragColor = ink(mix(.1, .5, ed(.46, y)) + ed(.84, v.y) * .5, a, uA, uB);`,
+    fs: `float x = v.x, head = uK * 3.4, n = fbm(vec2(x * 2.2 + uS, v.y * 11.)), wisp = fbm(vec2(x * 3.4 + uS * 2. - uK * 2., v.y * 26.)), y = v.y + (n - .5) * .5 * (1. - v.y);
+      // 刃の側ほど熱く、内側は、弧に沿った筋になって薄れる
+      float tail = smoothstep(head - 1.7 + n * .5, head - .5, x), p = pow(clamp(y, 0., 1.), 1.7) * mix(.5, 1.25, smoothstep(.3, .75, wisp)) * mix(.45, 1., tail), a = ed(x, head) * smoothstep(.06, .34, p) * tail * gone(ns(vec2(x * 13. + uS, v.y * 5.)), smoothstep(.55, 1., uK) * .98); gl_FragColor = ink(p * 1.05 + smoothstep(.9, 1., v.y) * .3 - uK * .22, a, uA, uB);`,
   },
   flare: {
     n: 14,
@@ -74,8 +76,9 @@ const SH: Record<
     geo: () => new THREE.PlaneGeometry(2, 2),
     order: 6,
     vs: BILL + 'gl_Position = projectionMatrix * (c + vec4(position.xy * s, 0., 0.));',
-    fs: `vec2 p = v * 2. - 1.; float r = length(p), g = atan(p.y, p.x) / 6.2832 + .5, q = g * 11. + uS, i = mod(floor(q), 11.), tri = 1. - abs(fract(q) * 2. - 1.), len = mix(.3, 1., h1(vec2(i, floor(uS)))), R = mix(.2, len, pow(tri, 1.6)) * mix(.75, 1., uK);
-      float hole = smoothstep(.3, 1., uK) * (.7 + .5 * ns(p * 5. + uS)), a = ed(r, R) * ed(hole, r + .001); gl_FragColor = ink(1. - r / max(R, .01) * .8, a, uA, uB);`,
+    fs: `vec2 p = v * 2. - 1.; float r = length(p), g = atan(p.y, p.x), o = 1. - uK, rays = pow(ns(vec2(cos(g), sin(g)) * 7. + uS), 3.) * exp(-r * 3.4);
+      float cross_ = exp(-abs(p.y) * mix(46., 90., uK)) * exp(-abs(p.x) * 2.4) + exp(-abs(p.x) * mix(46., 90., uK)) * exp(-abs(p.y) * 3.6) * .6, l = (exp(-r * r * mix(34., 16., uK)) * 1.35 + exp(-r * 5.5) * .5 + rays * 1.5 + cross_ * .8) * o * (1. - smoothstep(.72, 1., r));
+      gl_FragColor = vec4(heat(clamp(l, 0., 1.), hue(uA)) * min(l, 1.1), clamp(l, 0., 1.) * .3);`,
   },
   // 相手を貫く細い光の線。uP.x=傾き
   streak: {
@@ -86,7 +89,7 @@ const SH: Record<
     vs:
       BILL +
       'float q = uP.x; mat2 r = mat2(cos(q), sin(q), -sin(q), cos(q)); gl_Position = projectionMatrix * (c + vec4(r * (position.xy * s), 0., 0.));',
-    fs: `vec2 p = v * 2. - 1.; float head = smoothstep(0., .22, uK) * 2.4 - 1.2, w = (1. - uK) * (1. - p.x * p.x) * .75, a = ed(abs(p.y), w) * step(p.x, head); gl_FragColor = ink(1. - abs(p.y) / max(w, .01) * .8, a, uA, uB);`,
+    fs: `vec2 p = v * 2. - 1.; float head = smoothstep(0., .22, uK) * 2.4 - 1.2, w = max(.002, (1. - uK) * (1. - p.x * p.x) * .5), d = min(abs(p.y) / w, 5.), l = (exp(-d * d * 2.6) + exp(-d * 1.5) * .4) * step(p.x, head) * (1. - smoothstep(.8, 1., abs(p.y))) * (1. - uK * uK); gl_FragColor = vec4(heat(clamp(l * 1.05, 0., 1.), hue(uA)) * l, l * .5);`,
   },
   // 強敵の背後で渦を巻く赤い弧
   halo: {
@@ -100,14 +103,17 @@ const SH: Record<
     n: 6,
     geo: () => new THREE.SphereGeometry(1, 28, 16),
     vs: 'vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
-    fs: `float f = 1. - abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 14. + uS, v.y * 9. - uK * 3.)), x = f + (n - .5) * .3; float a = ed(mix(.62, .9, uK), x) * gone(ns(vec2(v.x * 26. + uS, v.y * 14.)), smoothstep(.35, 1., uK)); gl_FragColor = ink((x - .6) * 1.9, a, uA, uB);`,
+    fs: `float f = 1. - abs(dot(normalize(vN), normalize(vE))), w = fbm(vec2(v.x * 12. + uS, v.y * 8. - uK * 2.)), n = fbm(vec2(v.x * 20. + w * 3. + uS, v.y * 13. + w * 2. - uK * 4.)), wisp = pow(1. - abs(n * 2. - 1.), 5.);
+      // 縁に圧縮された空気の壁、内側に、ちぎれていく炎の筋
+      float rim = pow(f, mix(2.4, 5., uK)), x = rim * 1.05 + wisp * (.35 + f * .5) * (1. - uK) , a = clamp(rim * 1.1 + wisp * .7 * (1. - uK * .6), 0., 1.) * gone(ns(vec2(v.x * 26. + uS, v.y * 14.) + w), smoothstep(.4, 1., uK) * .98) * (1. - uK * .5); gl_FragColor = ink(x, a, uA, uB) * .72;`,
   },
   // uP.x=上へ流れる速さ
   pillar: {
     n: 8,
     geo: () => new THREE.CylinderGeometry(1, 1, 1, 26, 1, true).translate(0, 0.5, 0),
     vs: 'vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
-    fs: `float f = abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 16., v.y * 3. - uT * uP.x + uS)), x = n * .7 + (1. - v.y) * .55 + f * .25; float a = ed(.72 + smoothstep(.45, 1., uK) * .8 - smoothstep(.12, 0., uK) * -.6, x); gl_FragColor = ink((x - .74) * 1.8, a, uA, uB) * .9;`,
+    fs: `float f = abs(dot(normalize(vN), normalize(vE))), t = uT * uP.x, w = fbm(vec2(v.x * 9. + uS, v.y * 2.2 - t * .8)), n = fbm(vec2(v.x * 15. + w * 2.6, v.y * 3.4 - t * 1.5 + w)), x = (n - .5) * 2.1 + (1. - v.y) * .72 - smoothstep(.4, 1., uK) * 1.1 - (1. - smoothstep(0., .1, uK)) * .8;
+      float a = smoothstep(0., .22, x) * smoothstep(.02, .5, f) * smoothstep(0., .04, v.y + .02); gl_FragColor = ink(x * .92, a, uA, uB) * .84;`,
   },
   // uP.x=長さ。渦を巻きながら先へ流れる光線
   beam: {
@@ -115,29 +121,32 @@ const SH: Record<
     order: 6,
     geo: () => new THREE.CylinderGeometry(1, 0.55, 1, 30, 24, true).translate(0, 0.5, 0),
     vs: 'vec3 q = position; q.xz *= 1. + .1 * sin(q.y * 34. - uT * 46.) ; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(q, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
-    fs: `float f = abs(dot(normalize(vN), normalize(vE))), y = v.y * uP.x, n = fbm(vec2(v.x * 10. + y * .55 - uT * 3., y * .7 - uT * 20.)), x = f + (n - .5) * .55; float a = ed(v.y, uK * 9.) * ed(.2 + smoothstep(.8, 1., uK) * 1.1, x); gl_FragColor = ink(x * .95 - .06, a, uA, uB);`,
+    fs: `float f = abs(dot(normalize(vN), normalize(vE))), y = v.y * uP.x, w = fbm(vec2(v.x * 8. + y * .6 - uT * 2.4, y * .5 - uT * 9.)), n = fbm(vec2(v.x * 12. + w * 2.4 + y * .9 - uT * 4., y * .8 - uT * 17. + w)), x = f * f * 1.02 + (n - .5) * .85;
+      float out_ = smoothstep(.75, 1., uK), a = ed(v.y, uK * 9.) * smoothstep(.02, .3, x - out_ * 1.1) * (1. - smoothstep(.9, 1., v.y + (n - .5) * .16)); gl_FragColor = ink(x * 1.12 - out_ * .5, a, uA, uB);`,
   },
   bolt: {
     n: 14,
     front: true,
     geo: () => new THREE.PlaneGeometry(2, 1).translate(0, 0.5, 0),
     vs: 'vec3 o = modelMatrix[3].xyz, d = normalize(cameraPosition - o); vec3 r = normalize(vec3(d.z, 0., -d.x)); vec3 w = o + r * position.x * length(modelMatrix[0].xyz) + vec3(uP.x * position.y, position.y * length(modelMatrix[1].xyz), 0.); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);',
-    fs: `float s = floor(uK * 5.) * 7.3 + uS, y = v.y * 6., x = v.x * 2. - 1.; float o = (fbm(vec2(y, s)) - .5) * 1.3 * smoothstep(0., .12, v.y) + (ns(vec2(y * 4., s * 2.)) - .5) * .28; float d = abs(x - o), d2 = abs(x - o * .3 - (ns(vec2(y * 2., s + 9.)) - .5) * 1.1);
-      float w = (.05 + .06 * h1(vec2(s, floor(y)))) * (1. - uK * .6), e = min(d, d2 / .55 + step(v.y, .3)), a = ed(e, w) * ed(abs(x), .95); gl_FragColor = ink(1. - e / w * .7, a, uA, uB);`,
+    fs: `float s = floor(uK * 9.) * 7.3 + uS, y = v.y * 6., x = v.x * 2. - 1.; float o = (fbm(vec2(y, s)) - .5) * 1.3 * smoothstep(0., .12, v.y) + (ns(vec2(y * 4., s * 2.)) - .5) * .28 + (ns(vec2(y * 13., s * 3.)) - .5) * .09, side = x - o * .3 - (ns(vec2(y * 2., s + 9.)) - .5) * 1.1 - (ns(vec2(y * 9., s)) - .5) * .12;
+      // 白く細い芯と、まわりの空気が光る帯。途中で消える
+      float d = abs(x - o), e = abs(side), fork = step(.3, v.y) * (1. - smoothstep(.4, .95, v.y)) * step(.35, h1(vec2(s, floor(y * .7)))), blink = mix(1., .35, step(.55, fract(uK * 4.5))) * (1. - uK * uK);
+      float l = (exp(-min(d * d * 2600., 40.)) * 1.5 + exp(-d * 30.) * .4 + (exp(-min(e * e * 5200., 40.)) * .9 + exp(-e * 40.) * .22) * fork) * blink * (1. - smoothstep(.8, 1., abs(x))); gl_FragColor = vec4(heat(clamp(l, 0., 1.), hue(uA)) * min(l * 1.3, 1.6), clamp(l, 0., 1.) * .35);`,
   },
   circle: {
     n: 9,
     order: 2,
     geo: () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
     vs: 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);',
-    fs: `float r = length(v * 2. - 1.), g = smoothstep(0., .35, uK) * 1.1, m = texture2D(uM, v).r, line = ed(.42, m) * step(r, g) + ed(abs(r - g + .1), .018) * step(uK, .4); line *= step(r, 1.) * gone(ns(v * 34. + uS), smoothstep(.72, 1., uK)); float floor_ = step(r, min(g, 1.)) * smoothstep(1., .8, uK) * .2; gl_FragColor = vec4(mix(hue(uA), vec3(1.), .5) * line, max(line * .95, floor_));`,
+    fs: `float r = length(v * 2. - 1.), g = smoothstep(0., .35, uK) * 1.1, m = texture2D(uM, v).r, line = ed(.42, m) * step(r, g) + ed(abs(r - g + .1), .018) * step(uK, .4); line *= step(r, 1.) * gone(ns(v * 34. + uS), smoothstep(.72, 1., uK)); float floor_ = step(r, min(g, 1.)) * (1. - smoothstep(.8, 1., uK)) * .2; gl_FragColor = vec4(mix(hue(uA), vec3(1.), .4) * line * 1.35, max(line * .8, floor_));`,
   },
   crack: {
     n: 6,
     order: 1,
     geo: () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
     vs: 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);',
-    fs: `float r = length(v * 2. - 1.); vec2 m = texture2D(uM, v).rg; float open = step(r, uK * 9.), left = gone(ns(v * 30. + uS), smoothstep(.65, 1., uK) + smoothstep(.75, 1., r)), hot = (1. - smoothstep(.12, .5, uK)); float seam = ed(.35, m.r) * open * left, glow = ed(mix(.2, .9, uK * 2.), m.g) * open * hot; vec3 c = mix(hue(uA) * .8, mix(hue(uB), vec3(1.), .4), ed(.5, m.r)) * hot; float a = max(seam * .85, glow * .9); gl_FragColor = vec4(c * glow, a);`,
+    fs: `float r = length(v * 2. - 1.); vec2 m = texture2D(uM, v).rg; float open = step(r, uK * 9.), left = gone(ns(v * 30. + uS), smoothstep(.65, 1., uK) + smoothstep(.75, 1., r)), hot = (1. - smoothstep(.12, .5, uK)); float seam = ed(.35, m.r) * open * left, pulse = .75 + .5 * ns(v * 18. + uK * 6. + uS), glow = smoothstep(mix(.05, .8, uK * 2.), mix(.75, 1.1, uK * 2.), m.g) * open * hot * pulse; vec3 c = heat(clamp(m.r * .62 * hot + glow * .5, 0., 1.), hue(uA)) * hot; gl_FragColor = vec4(c * max(glow, seam * hot), max(seam * .85, glow * .45));`,
   },
   twister: {
     n: 3,
@@ -146,7 +155,8 @@ const SH: Record<
       return g;
     },
     vs: 'vec3 q = position; q.x += sin(uT * 5. + q.y * 5.) * .16 * q.y; q.z += cos(uT * 4.2 + q.y * 5.) * .16 * q.y; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(q, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
-    fs: `float n = fbm(vec2(v.x * 9. + uT * 5. + v.y * 5., v.y * 7. - uT * 2.)), e = 1. - abs(dot(normalize(vN), normalize(vE))), x = n + e * .18; float a = ed(.52 + smoothstep(.75, 1., uK) * .5 + smoothstep(.12, 0., uK) * .5 + smoothstep(.75, 1., v.y) * .4, x); gl_FragColor = ink((x - .5) * 2.4, a, uA, uB) * .85;`,
+    fs: `float t = uT, w = fbm(vec2(v.x * 6. + t * 3.4 + v.y * 4., v.y * 4. - t * 1.6)), n = fbm(vec2(v.x * 11. + w * 2.4 + t * 5.6 + v.y * 6., v.y * 8. - t * 2.4 + w)), e = 1. - abs(dot(normalize(vN), normalize(vE))), x = (n - .5) * 2. + e * .3 + .34 - smoothstep(.72, 1., uK) - (1. - smoothstep(0., .12, uK)) - smoothstep(.72, 1., v.y) * .8;
+      gl_FragColor = ink(x * .85, smoothstep(0., .25, x), uA, uB) * .8;`,
   },
   // 向きは mesh の +y。uP.x=太さの半分（m） uP.y=鎖の輪の数（0 で線）
   trace: {
@@ -156,7 +166,7 @@ const SH: Record<
     geo: () => new THREE.PlaneGeometry(2, 1, 1, 12).translate(0, 0.5, 0),
     vs: 'vec3 o = modelMatrix[3].xyz, d = modelMatrix[1].xyz, w = o + d * position.y; gl_Position = projectionMatrix * viewMatrix * vec4(w + normalize(cross(d, cameraPosition - w)) * position.x * uP.x, 1.);',
     fs: `float x = abs(v.x * 2. - 1.), n = uP.y, a, y = v.y; if (n > .5) { float f = fract(y * n), odd = mod(floor(y * n), 2.), q = length(vec2(x * mix(1., 2.6, odd), (f - .5) * 1.7)); a = ed(.42, q) * ed(q, .8) * step(y, uK * 5.) * gone(ns(vec2(v.x * 4., y * n * 2.) + uS), smoothstep(.75, 1., uK)); }
-      else { float w = (1. - uK * uK) * min(1., y * 9. + .25) * mix(1., .55, y); a = ed(x, w) * step(y, uK * 7.); x /= max(w, .01); } gl_FragColor = ink(n > .5 ? .5 : 1. - x * .75, a, uA, uB);`,
+      else { float w = (1. - uK * uK) * min(1., y * 9. + .25) * mix(1., .55, y); float d = min(x / max(w * .6, .01), 5.), l = (exp(-d * d * 2.2) + exp(-d * 1.4) * .35) * step(y, uK * 7.) * (1. - smoothstep(.8, 1., x)) * step(.001, w); gl_FragColor = vec4(heat(clamp(l * 1.05, 0., 1.), hue(uA)) * l, l * .5); } if (n > .5) gl_FragColor = ink(.5, a, uA, uB);`,
   },
   // uP.x=角の数
   sign: {
@@ -259,9 +269,18 @@ export class Blaze {
     const pm = new THREE.ShaderMaterial({
       ...BLEND,
       uniforms: { ...SPARE },
-      vertexShader: `attribute vec3 iPos, iVel; attribute vec4 iCol, iDat; varying vec2 v; varying vec4 vC, vD;
-      void main(){ v = uv; vC = iCol; vD = iDat; vec4 m = modelViewMatrix * vec4(iPos, 1.); vec2 p = position.xy; if (iDat.z < .5) { vec3 d = (modelViewMatrix * vec4(iVel, 0.)).xyz; float s = length(d.xy) + .001; vec2 a = d.xy / s, b = vec2(-a.y, a.x); m.xy += a * p.x * (iDat.x * 1.5 + s * .055) + b * p.y * iDat.x; } else { float a = iDat.w * 6.28 + iDat.y * (iDat.z > 1.5 ? 9. : 1.4), sq = iDat.z > 1.5 ? .25 + abs(cos(iDat.w * 40. + iDat.y * 11.)) : 1.; m.xy += mat2(cos(a), -sin(a), sin(a), cos(a)) * (p * vec2(sq, 1.)) * iDat.x * (iDat.z > 1.5 ? 1. : .5 + iDat.y * 1.3); } gl_Position = projectionMatrix * m; }`,
-      fragmentShader: `varying vec2 v; varying vec4 vC, vD; ${NOISE} void main(){ vec2 p = v * 2. - 1.; float a, t = 1., k = floor(vD.y * 8.) / 8.; if (vD.z > 1.5) { float e = p.y + .75, f = min(e, 1.3 - abs(p.x) * 2.6 - e * .75); a = ed(0., f) * step(k, .86); t = mix(.5, 1.1, step(p.x, p.y * .3)); } else if (vD.z < .5) { float w = (1. - p.x * p.x) * (1. - k * k); a = ed(abs(p.y), w); t = mix(1., 1.35, ed(abs(p.y), w * .4)); } else { float n = fbm(p * 2.2 + vD.w * 37.), m = fbm((p + vec2(-.22, .3)) * 2.2 + vD.w * 37.), q = n * (1.3 - dot(p, p)); a = ed(k * .75 + .12, q) * ed(length(p), 1.); t = mix(.55, 1., ed(m - .02, n)); a *= mix(.5, ${f2(A.smoke)}, vC.a); } if (a < .01) discard; vec3 c = vC.rgb; c /= max(1., max(c.r, max(c.g, c.b))); gl_FragColor = vec4(c * t * a, a);${END}}`,
+      vertexShader: `attribute vec3 iPos, iVel; attribute vec4 iCol, iDat; varying vec2 v; varying vec4 vC, vD; varying float vF, vY;
+      void main(){ v = uv; vC = iCol; vD = iDat; vec4 m = modelViewMatrix * vec4(iPos, 1.); vec2 p = position.xy; vF = iDat.z > .5 && iDat.z < 1.5 ? step(1.05, max(iCol.r, max(iCol.g, iCol.b))) : 0.;
+        if (iDat.z < .5) { vec3 d = (modelViewMatrix * vec4(iVel, 0.)).xyz; float s = length(d.xy) + .001; vec2 a = d.xy / s, b = vec2(-a.y, a.x); m.xy += a * p.x * (iDat.x * 1.5 + s * .055) + b * p.y * iDat.x; }
+        else if (vF > .5) { vec2 d = (modelViewMatrix * vec4(iVel + vec3(0., 1.4, 0.), 0.)).xy; float s = length(d) + .001; d /= s; float w = iDat.x * (.75 + .85 * sqrt(iDat.y)); m.xy += d * p.y * w * (1.25 + min(s, 7.) * .11) + vec2(d.y, -d.x) * p.x * w; }
+        else { float a = iDat.w * 6.28 + iDat.y * (iDat.z > 1.5 ? 9. : .9), sq = iDat.z > 1.5 ? .25 + abs(cos(iDat.w * 40. + iDat.y * 11.)) : 1.; m.xy += mat2(cos(a), -sin(a), sin(a), cos(a)) * (p * vec2(sq, 1.)) * iDat.x * (iDat.z > 1.5 ? 1. : .8 + iDat.y * 1.7); }
+        vY = dot(viewMatrix[1].xyz, m.xyz) + cameraPosition.y; gl_Position = projectionMatrix * m; }`,
+      // かけら・火花・火・煙
+      fragmentShader: `varying vec2 v; varying vec4 vC, vD; varying float vF, vY; ${NOISE} void main(){ vec2 p = v * 2. - 1.; float k = vD.y, top = max(vC.r, max(vC.g, vC.b)); vec3 h = hue(vC.rgb);
+        if (vD.z > 1.5) { float e = p.y + .75, f = min(e, 1.3 - abs(p.x) * 2.6 - e * .75), a = ed(0., f) * (1. - smoothstep(.8, 1., k)); if (a < .01) discard; gl_FragColor = vec4(vC.rgb / max(1., top) * mix(.4, 1.25, smoothstep(-.3, .3, p.x - p.y * .3 + sin(vD.w * 40. + k * 22.) * .4)) * a, a); }
+        else if (vD.z < .5) { float w = max(.002, (1. - p.x * p.x) * (1. - k * k)), d = min(abs(p.y) / w, 5.), l = (exp(-d * d * 3.) + exp(-d * 2.) * .3) * (1. - smoothstep(.75, 1., abs(p.y))); if (l < .01) discard; gl_FragColor = vec4(heat(clamp(1.02 - k * .7 - d * .22, 0., 1.), h) * l * 1.1, l * .55); }
+        else if (vF > .5) { vec2 q = lick(p, k * .6, k, vD.w, clamp(vD.x * 1.7, 1., 2.8)); float a = q.x * smoothstep(0., .07, k) * smoothstep(0., .4, vY) * (1. - smoothstep(.82, 1., k)); if (a < .004) discard; gl_FragColor = vec4(heat(q.y, h) * a * .8, a * .62); }
+        else { vec2 q = p * 1.15 + vD.w * 37.; float w = fbm(q + k * .3), n = fbm(q * 1.5 + vec2(w * 1.7, -k * .6)), up = fbm(q * 1.5 + vec2(w * 1.7 - .2, .28 - k * .6)), d = (1. - length(p)) * 1.35 + (n - .55) * 1.4, a = smoothstep(0., .55, d) * smoothstep(0., .12, k) * smoothstep(0., .3, vY) * (1. - smoothstep(.35, 1., k)) * mix(.42, ${f2(A.smoke)}, vC.a); if (a < .004) discard; gl_FragColor = vec4(vC.rgb * mix(.55, 1.3, smoothstep(-.12, .16, n - up)) * a, a); }${END}}`,
     });
     const parts = new THREE.Mesh(g, pm);
     parts.frustumCulled = false;
@@ -436,13 +455,29 @@ export class Blaze {
         [Math.cos(a) * s, rand(0.3, 1) * rise, Math.sin(a) * s],
         rand(0.35, 0.8),
         size * rand(0.7, 1.3),
-        dust && i % 2 ? 0xa08c70 : i % 3 ? el.a : el.b,
+        dust && i % 2 ? 0xa08c70 : el.a,
         dust && i % 2 ? 0.5 : soft ? 0.6 : 1.5,
         1,
         dust && i % 2 ? 0.7 : 0.45,
         0,
         2.2,
       );
+      // 燃えた後に残る、黒っぽい煙
+      if (!dust && !soft && i % 4 === 0)
+        this.puff(
+          x + Math.cos(a) * r * 0.6,
+          y + rand(0.1, 0.6),
+          z + Math.sin(a) * r * 0.6,
+          [Math.cos(a) * s * 0.6, rand(0.7, 1.4) * rise, Math.sin(a) * s * 0.6],
+          rand(0.8, 1.4),
+          size * rand(0.8, 1.3),
+          0x4a4442,
+          0.55,
+          1,
+          0.5,
+          -0.5,
+          2,
+        );
     }
   }
   /** 足元から立ち上る気 */

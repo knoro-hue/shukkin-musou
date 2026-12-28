@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { rand } from '../core/math';
 import { SPARE, SPARE_GLSL } from './glare';
+import { HEAT, LICK } from './heat';
 
 /**
  * 本物寄りの炎。色は温度でなめらかに変わり、形は毎コマ、渦を巻く模様に食われて崩れる。
@@ -15,57 +16,50 @@ interface Lick {
   life: number;
   size: number;
   /** 浮き上がる速さ（m/秒²） */ rise?: number;
+  /** 色。省くと本物の火の色 */ tint?: number;
 }
 const N: Record<Kind, number> = { flame: 520, ember: 260, smoke: 90 };
-const VERT = `attribute vec4 pos, vel; attribute vec3 mis; uniform float uT; varying vec2 v; varying float vA, vS, vT;
-void main(){
+const VERT = `attribute vec4 pos, vel; attribute vec3 mis; uniform float uT; attribute vec3 col; varying vec3 vH; varying vec2 v; varying float vA, vS, vT, vY, vL;
+void main(){ vH = col; vL = clamp(mis.x * 2.2, 1., 2.8);
   float t = uT - pos.w, a = t / vel.w; vA = a; vS = mis.y; vT = t; v = uv * 2. - 1.;
-  if (a < 0. || a >= 1.) { gl_Position = vec4(0., 0., 2., 1.); return; }
+  if (a < 0. || a >= 1.) { vY = 0.; gl_Position = vec4(0., 0., 2., 1.); return; }
   // 初めの勢いは空気ですぐ落ち、あとは熱で浮き上がる
   float d = (1. - exp(-3.2 * t)) / 3.2; vec3 p = pos.xyz + vel.xyz * d + vec3(0., mis.z * t * t * .5, 0.), now = vel.xyz * exp(-3.2 * t) + vec3(0., mis.z * t + .9, 0.);
   float w = mis.y * 40.; p.xz += vec2(sin(t * 7. + w), cos(t * 6. + w * 1.7)) * SWAY * a;
   p.y = max(p.y, .03);
   vec4 c = viewMatrix * vec4(p, 1.); vec2 g = (viewMatrix * vec4(now, 0.)).xy; float sp = length(g); g = sp > .001 ? g / sp : vec2(0., 1.);
   SHAPE
+  vY = dot(viewMatrix[1].xyz, c.xyz) + cameraPosition.y;
   gl_Position = projectionMatrix * c;
 }`;
-const HEAD = `${SPARE_GLSL}varying vec2 v; varying float vA, vS, vT;
+const HEAD = `${SPARE_GLSL}varying vec3 vH; varying vec2 v; varying float vA, vS, vT, vY, vL;
 float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + vec2(1., 1.)), f.x), f.y); }
 float fbm(vec2 p){ return ns(p) * .54 + ns(p * 2.1 + 3.7) * .29 + ns(p * 4.4 + 9.1) * .17; }
-// 温度の色。赤黒 → 赤 → 橙 → 黄 → 白
-vec3 burn(float k){ vec3 c = mix(vec3(.07, .004, .001), vec3(.42, .022, .003), smoothstep(0., .26, k)); c = mix(c, vec3(.95, .15, .008), smoothstep(.22, .52, k)); c = mix(c, vec3(1.35, .5, .045), smoothstep(.48, .78, k)); return mix(c, vec3(1.9, 1.3, .5), smoothstep(.8, 1., k)); }
-`;
+${HEAT}${LICK}`;
 const TAIL = 'gl_FragColor *= spareAt(gl_FragCoord.xy / uFrame);\n#include <colorspace_fragment>\n}';
 const LOOK: Record<Kind, { sway: string; shape: string; frag: string }> = {
   flame: {
     sway: '.16',
     shape:
       'float s = mis.x * (.55 + .75 * sqrt(a)), len = s * (1.25 + min(sp, 7.) * .13); c.xy += g * position.y * 2. * len + vec2(g.y, -g.x) * position.x * 2. * s;',
-    frag: `void main(){
-  // 模様そのものを、別の模様でゆがめて、渦を巻かせる
-  vec2 q = vec2(v.x * 1.25, v.y * .95 - vT * 2.6) + vS * 31.; float w = fbm(q * 1.1), n = fbm(q * 1.9 + vec2(w * 2.4 - 1.2, -vT * 2.1 + w));
-  // 根元は太く、先は細い
-  float wide = mix(.95, .34, smoothstep(-.7, 1., v.y)), r = length(vec2(v.x / wide, v.y * .92)), d = min(1. - r, .62) * 1.15 + (n - .5) * 2.5 - vA * vA * 1.0 - .02;
-  d *= smoothstep(1., .8, max(abs(v.x), abs(v.y)));
-  float a = smoothstep(.0, .13, d); if (a < .004) discard;
-  float heat = clamp(d * 1.12, 0., 1.) * mix(1.02, .3, vA); vec3 c = burn(heat);
-  c = mix(vec3(.34, .018, .004), c, smoothstep(.05, .2, d));
-  float k = smoothstep(0., .06, vA) * (1. - smoothstep(.82, 1., vA)); gl_FragColor = vec4(c * a * .8, a * .66) * k; ${TAIL}`,
+    frag: `void main(){ vec2 q = lick(v, vT, vA, vS, vL); if (q.x < .004) discard;
+  float a = q.x, k = smoothstep(0., .35, vY) * smoothstep(0., .06, vA) * (1. - smoothstep(.82, 1., vA)); gl_FragColor = vec4(heat(q.y, vH) * a * .8, a * .66) * k; ${TAIL}`,
   },
   ember: {
     sway: '.45',
     shape:
       'float s = mis.x * (1. - a * .6), len = s * (1. + min(sp, 9.) * .55); c.xy += g * position.y * 2. * len + vec2(g.y, -g.x) * position.x * 2. * s;',
-    frag: `void main(){ float r = length(v), a = smoothstep(1., .35, r), blink = .65 + .35 * sin(vT * 34. + vS * 60.); vec3 c = burn(mix(1., .3, vA)) * blink * 1.5; a *= 1. - smoothstep(.7, 1., vA); gl_FragColor = vec4(c * a, a * .5); ${TAIL}`,
+    frag: `void main(){ float r = length(v), a = (1. - smoothstep(.35, 1., r)), blink = .65 + .35 * sin(vT * 34. + vS * 60.); vec3 c = heat(mix(1., .3, vA), vH) * blink * 1.5; a *= 1. - smoothstep(.7, 1., vA); gl_FragColor = vec4(c * a, a * .5); ${TAIL}`,
   },
   smoke: {
     sway: '.3',
     shape: 'float s = mis.x * (.6 + 1.5 * a); c.xy += position.xy * 2. * s;',
-    frag: `void main(){ vec2 q = v * 1.2 + vS * 23.; float w = fbm(q + vT * .25), n = fbm(q * 1.5 + vec2(w * 1.6, -vT * .7)), d = (1. - length(v)) * 1.3 + (n - .55) * 1.3; float a = smoothstep(0., .5, d) * smoothstep(0., .25, vA) * (1. - smoothstep(.45, 1., vA)) * .42;
-  vec3 c = mix(vec3(.30, .05, .01), vec3(.022, .018, .02), smoothstep(.0, .35, vA + n * .15)); gl_FragColor = vec4(c * a, a); ${TAIL}`,
+    frag: `void main(){ vec2 q = v * 1.2 + vS * 23.; float w = fbm(q + vT * .25), n = fbm(q * 1.5 + vec2(w * 1.6, -vT * .7)), d = (1. - length(v)) * 1.3 + (n - .55) * 1.3; float a = smoothstep(0., .5, d) * smoothstep(0., .3, vY) * smoothstep(0., .25, vA) * (1. - smoothstep(.45, 1., vA)) * .42;
+  vec3 c = mix(heat(.3, vH) * .6, vec3(.022, .018, .02), smoothstep(.0, .35, vA + n * .15)); gl_FragColor = vec4(c * a, a); ${TAIL}`,
   },
 };
+const C = new THREE.Color();
 /** 1種類の粒の列。古いものから使い回す */
 class Flock {
   readonly mesh: THREE.InstancedMesh;
@@ -73,6 +67,7 @@ class Flock {
   private pos: THREE.InstancedBufferAttribute;
   private vel: THREE.InstancedBufferAttribute;
   private mis: THREE.InstancedBufferAttribute;
+  private col: THREE.InstancedBufferAttribute;
   private i = 0;
   private until = 0;
   constructor(kind: Kind, order: number) {
@@ -88,6 +83,7 @@ class Flock {
     this.pos = make(4, 'pos');
     this.vel = make(4, 'vel');
     this.mis = make(3, 'mis');
+    this.col = make(3, 'col');
     for (let i = 0; i < n; i++) this.vel.setW(i, 1e-3);
     this.mesh = new THREE.InstancedMesh(
       g,
@@ -116,7 +112,10 @@ class Flock {
     this.pos.setXYZW(i, p.x, p.y, p.z, t);
     this.vel.setXYZW(i, ...p.v, p.life);
     this.mis.setXYZ(i, p.size, Math.random(), p.rise ?? 2.4);
-    this.pos.needsUpdate = this.vel.needsUpdate = this.mis.needsUpdate = true;
+    C.set(p.tint ?? 0xff5a14);
+    const top = Math.max(0.001, C.r, C.g, C.b);
+    this.col.setXYZ(i, C.r / top, C.g / top, C.b / top);
+    this.col.needsUpdate = this.pos.needsUpdate = this.vel.needsUpdate = this.mis.needsUpdate = true;
     this.until = Math.max(this.until, t + p.life);
     this.mesh.visible = true;
   }
@@ -150,11 +149,11 @@ export class Fire {
         blendSrc: THREE.OneFactor,
         blendDst: THREE.OneFactor,
         blendEquation: THREE.AddEquation,
-        uniforms: { uK: { value: 0 } },
+        uniforms: { uK: { value: 0 }, uA: { value: new THREE.Color(0xff5a14) } },
         vertexShader:
           'varying vec2 v; void main(){ v = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader:
-          'varying vec2 v; uniform float uK; void main(){ float d = max(0., 1. - length(v)); gl_FragColor = vec4(vec3(.62, .17, .025) * d * d * uK, 0.); }',
+          'varying vec2 v; uniform float uK; uniform vec3 uA; void main(){ float d = max(0., 1. - length(v)); gl_FragColor = vec4(uA * .5 * d * d * uK, 0.); }',
       }),
     );
     this.floor.position.y = 0.05;
@@ -178,13 +177,14 @@ export class Fire {
     if (this.spray > 0.5) this.soot.add(p);
   }
   /** 火が触れている所。照り返しと熱を強める */
-  warm(x: number, y: number, z: number, k = 1) {
+  warm(x: number, y: number, z: number, k = 1, tint = 0xff5a14) {
+    this.floor.material.uniforms.uA.value.set(tint);
     this.glow = Math.min(1.3, Math.max(this.glow, k / (1 + y * 0.3)));
     this.heat.set(x, y, z, Math.max(this.heat.w, k));
     this.floor.position.set(x, 0.05, z);
   }
   /** 一気に燃え広がる。out は横、up は上への勢い */
-  burst(x: number, y: number, z: number, n: number, out: number, up: number, size: number) {
+  burst(x: number, y: number, z: number, n: number, out: number, up: number, size: number, tint?: number) {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 6.283 + rand(-0.2, 0.2),
         s = out * rand(0.6, 1.1);
@@ -196,6 +196,7 @@ export class Fire {
         life: rand(0.38, 0.7),
         size: size * rand(0.7, 1.2),
         rise: 4,
+        tint,
       });
       this.spark({
         x,
@@ -205,6 +206,7 @@ export class Fire {
         life: rand(0.7, 1.5),
         size: rand(0.014, 0.034),
         rise: 1.4,
+        tint,
       });
     }
     for (let i = 0; i < n / 5; i++)
@@ -216,8 +218,9 @@ export class Fire {
         life: rand(0.8, 1.3),
         size: size * rand(0.7, 1.1),
         rise: 1.5,
+        tint,
       });
-    this.warm(x, y, z, 1.2);
+    this.warm(x, y, z, 1.2, tint);
   }
   clear() {
     for (const f of [this.flames, this.embers, this.soot]) f.hide();

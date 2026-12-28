@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { audio } from '../audio/audio';
-import { onTwos } from '../config/celfx';
+import { CELFX, onTwos } from '../config/celfx';
 import {
   FINISH_FEEL,
   FINISH_ORDER,
@@ -331,7 +331,7 @@ export class FinishVFXRunner {
       { spec } = P,
       F = FINISH_FEEL,
       // 形だけを、決めたコマ数で刻む。当たる瞬間が必ず刻みの頭に来る
-      t = onTwos(this.t, spec.stepFps),
+      t = onTwos(this.t, CELFX.stepFps.shape && spec.stepFps),
       run = P.strike + F.squeeze,
       uF = clamp((t + run) / run, 0, 1),
       uX = clamp((t - P.impact) / P.rest, 0, 1);
