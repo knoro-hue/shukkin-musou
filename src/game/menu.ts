@@ -12,6 +12,7 @@ import { opening } from '../story/script';
 import type { MoveDef } from '../config/moves';
 import { clone, STATION_SHOT } from './common';
 import { BattleFlow } from './battle';
+import { master } from './dojo';
 
 /** 題名・主人公選び・再開・一時停止 */
 export abstract class MenuFlow extends BattleFlow {
@@ -41,6 +42,23 @@ export abstract class MenuFlow extends BattleFlow {
         plus: !!r.life.plus,
       };
     this.ui.title(this.actions, note(store.data.run), note(store.data.shelf), store.data.settings);
+  }
+
+  /** 木人道場を開く。遊んでいる保存には触れない */
+  protected openDojo() {
+    const hero = this.life.hero;
+    this.token++;
+    this.demo = null;
+    this.world.salon(false);
+    this.endCinematic();
+    this.life = master(hero);
+    this.evening = false;
+    this.loadStage('akiba');
+    this.dojo.on = true;
+    this.grown();
+    this.player.reset(0, 6.5, this.player.maxHp, 0);
+    this.ui.closeSheet();
+    this.drill();
   }
 
   /** 選んでいる主人公を駅前に立たせ、その武器の攻撃と技を見せる */
@@ -170,7 +188,7 @@ export abstract class MenuFlow extends BattleFlow {
   }
 
   pause() {
-    if (this.paused || !this.inRun || this.mode === 'dead') return;
+    if (this.paused || this.dojo.on || !this.inRun || this.mode === 'dead') return;
     this.paused = true;
     this.input.setEnabled(false);
     audio.suspend();

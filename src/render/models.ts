@@ -3,6 +3,7 @@ import type { BossId } from '../config/bosses';
 import type { EnemyId } from '../config/enemies';
 import { lookName, type HeroId, type OutfitId } from '../config/heroes';
 import { figure } from './figure';
+import { person, personBones } from './people';
 import { RigBuilder, type BoneDefs, type CharModel } from './rig';
 
 const cyl = (r0: number, r1: number, h: number, n = 10) => new THREE.CylinderGeometry(r0, r1, h, n);
@@ -98,6 +99,56 @@ export function enemyModel(id: EnemyId): CharModel {
           });
     },
   });
+}
+
+/** 木人。人と同じ骨を持つので、のけぞりも吹き飛びも、人と同じように動く */
+export function dummyModel(): CharModel {
+  const p = person('oda'),
+    d = personBones(p),
+    b = new RigBuilder(d),
+    wood = 0xc89a62,
+    dark = 0x8a5c34,
+    rope = 0xe8dcc0,
+    red = 0xb8382c;
+  /** 骨に沿った丸太。from は骨の付け根から、長さは次の骨まで */
+  const log = (bone: string, next: string, r0: number, r1: number) => {
+    const [x, y, z] = d[next].p,
+      n = Math.hypot(x, y, z),
+      e = new THREE.Euler().setFromQuaternion(
+        new THREE.Quaternion().setFromUnitVectors(
+          new THREE.Vector3(0, -1, 0),
+          new THREE.Vector3(x, y, z).divideScalar(n),
+        ),
+      );
+    b.add(bone, cyl(r0, r1, n * 0.86, 14), wood, { p: [x / 2, y / 2, z / 2], r: [e.x, e.y, e.z] });
+  };
+  b.add('hips', cyl(0.115, 0.125, 0.15, 18), wood, { p: [0, -0.01, 0], s: [1, 1, 0.82] });
+  b.add('spine', cyl(0.1, 0.105, 0.12, 18), dark, { p: [0, 0.04, 0], s: [1, 1, 0.82] });
+  b.add('torso', cyl(0.155, 0.115, 0.27, 20), wood, { p: [0, 0.12, 0], s: [1, 1, 0.78] });
+  // 胴に巻いた縄と、狙う所の印
+  for (const y of [0.03, 0.055, 0.2, 0.225])
+    b.add('torso', cyl(0.15, 0.15, 0.018, 20), rope, { p: [0, y, 0], s: [1, 1, 0.8] });
+  b.add('torso', cyl(0.05, 0.05, 0.02, 18), red, { p: [0, 0.13, 0.108], r: [PI / 2 - 0.12, 0, 0], line: 0.4 });
+  b.add('neck', cyl(0.042, 0.046, 0.09, 12), dark, { p: [0, 0.03, 0] });
+  b.add('head', sph(0.105, 20, 16), wood, { p: [0, 0.1, 0.008], s: [0.92, 1.16, 1] });
+  // 顔の向きが分かるように、正面へ十字の溝を入れる
+  b.box('head', 0.012, 0.17, 0.02, dark, { p: [0, 0.1, 0.106], line: 0 }).box('head', 0.12, 0.012, 0.03, dark, {
+    p: [0, 0.115, 0.1],
+    line: 0,
+  });
+  for (const s of ['L', 'R']) {
+    b.add(`arm${s}1`, sph(0.058, 14, 10), dark);
+    log(`arm${s}1`, `arm${s}2`, 0.046, 0.04);
+    b.add(`arm${s}2`, sph(0.043, 12, 9), dark);
+    log(`arm${s}2`, `hand${s}`, 0.04, 0.034);
+    b.add(`hand${s}`, sph(0.048, 14, 10), dark, { p: [0, -0.05, 0.004], s: [0.8, 1.25, 1] });
+    b.add(`leg${s}1`, sph(0.075, 14, 10), dark);
+    log(`leg${s}1`, `leg${s}2`, 0.07, 0.056);
+    b.add(`leg${s}2`, sph(0.058, 14, 10), dark);
+    log(`leg${s}2`, `foot${s}`, 0.055, 0.042);
+    b.box(`foot${s}`, 0.085, 0.06, 0.2, dark, { p: [0, -0.045, 0.045] });
+  }
+  return b.build(1.14, 0.0058, (p.mark.top[1] + 0.02) * 1.14);
 }
 
 const ROBOT: BoneDefs = {

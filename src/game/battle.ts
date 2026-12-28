@@ -23,8 +23,9 @@ import { spendItem } from '../life/items';
 import { foeLevel, foeScale, rollRare } from '../life/level';
 import { collect, type Fallen, type Spoils } from '../life/spoils';
 import { figure } from '../render/figure';
-import { enemyModel } from '../render/models';
+import { dummyModel, enemyModel } from '../render/models';
 import type { CharModel } from '../render/rig';
+import type { Dojo } from './dojo';
 import { store } from '../save/save';
 import { Stage } from '../stage/stage';
 import { LOOKS } from '../story/cast';
@@ -79,6 +80,7 @@ const OPENING = { x: 0, y: 1.25, z: -2.6, dist: 3, height: 0.75, yaw: 0.95 };
 
 /** エンカウント戦：元の場所を隠して戦いの場へ移り、終わると結果を反映して戻る */
 export abstract class BattleFlow extends HomeFlow {
+  protected dojo!: Dojo;
   private fin = 0;
   private finRate = 1;
   private swept = false;
@@ -164,6 +166,19 @@ export abstract class BattleFlow extends HomeFlow {
         arena: 'street',
         practice: true,
         team: [{ id: 'mate', name: '練習相手', model: LOOKS.oda }],
+        lead: { foe: 'mate' },
+      },
+      null,
+    );
+  }
+
+  /** 木人道場。練習と同じ場所で、全ての武器と技を試す */
+  protected drill() {
+    this.meet(
+      {
+        arena: 'street',
+        practice: true,
+        team: [{ id: 'mate', name: '木人', model: dummyModel }],
         lead: { foe: 'mate' },
       },
       null,
@@ -495,7 +510,8 @@ export abstract class BattleFlow extends HomeFlow {
     f.onFlee = () => this.flee();
     f.onItem = (id) => !!b.practice || spendItem(this.life, id);
     this.world.fx.ring(this.player.x, this.player.z, 3, 0xffffff, 0.4);
-    if (b.practice) this.tutorial.start();
+    if (this.dojo.on) this.dojo.begin();
+    else if (b.practice) this.tutorial.start();
   }
 
   // --- 戦っている間 ---
@@ -691,6 +707,7 @@ export abstract class BattleFlow extends HomeFlow {
       w = this.world;
     if (!b) return;
     audio.voice.release();
+    this.dojo.stop();
     this.battle = this.ready = null;
     this.swing = 0;
     this.lunge = null;

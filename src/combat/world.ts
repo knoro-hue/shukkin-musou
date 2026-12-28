@@ -66,7 +66,7 @@ export class World {
   stats!: RunStats;
   time = 0;
   /** 練習中：双方ダメージなし。calm の間は、敵が攻めない */
-  practice: null | 'calm' = null;
+  /** calm は操作の練習。free は木人道場で、必殺も奥義も使い放題 */ practice: null | 'calm' | 'free' = null;
   /** ターン制の戦い。戦っていない間は null */ fight: Fight | null = null;
   /** 結界の中。街や部屋を隠す */ realm = false;
   /** 主人公選びの部屋 */ private room = new Salon();

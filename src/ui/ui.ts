@@ -65,6 +65,7 @@ export interface MenuActions {
   continueRun(): void;
   /** もう一方の保存の続き */ other(): void;
   practice(): void;
+  /** 木人道場を開く */ dojo(): void;
   settings(s: Settings): void;
   /** 画面を読み込み直す */ renew(): void;
   /** 翌朝へ。near は会社の近くから */ nextDay(near: boolean): void;
@@ -103,13 +104,14 @@ export class Ui extends GachaUi {
       ${run ? `<button class="btn main" data-a="cont">つづきから<small>${run.note}</small></button>` : `<button class="btn main" data-a="new">${name.new}</button>`}
       ${shelf ? `<button class="btn" data-a="other">${shelf.plus ? '強くての続き' : 'ふつうの続き'}<small>${shelf.note}</small></button>` : ''}
       <div class="row">${run ? `<button class="btn" data-a="new">${name.new}</button>` : ''}<button class="btn" data-a="plus">${name.plus}</button></div>
-      <div class="row"><button class="btn" data-a="roster">幹部名簿</button><button class="btn" data-a="set">設定</button></div>`,
+      <div class="row"><button class="btn" data-a="dojo">木人道場</button><button class="btn" data-a="roster">幹部名簿</button><button class="btn" data-a="set">設定</button></div>`,
         '',
         {
           cont: () => a.continueRun(),
           other: () => a.other(),
           new: begin('new'),
           plus: begin('plus'),
+          dojo: () => a.dojo(),
           roster: () => this.roster(again),
           set: () => this.settings(a, s, again),
         },

@@ -39,6 +39,7 @@ import { CHECK, CHECKS, type Check } from '../config/check';
 import { steady, steps } from '../core/clock';
 import { CATEGORY } from '../config/posture';
 import { clipName } from '../render/motion';
+import { Dojo } from './dojo';
 import { Tutorial } from '../tutorial';
 import { Screen } from '../ui/screen';
 import { Ui, type MenuActions } from '../ui/ui';
@@ -66,6 +67,16 @@ export class Game extends MenuFlow {
       store.flush();
       if (this.battle?.practice) this.leave();
     });
+    this.dojo = new Dojo(
+      {
+        world: this.world,
+        life: () => this.life,
+        grown: () => this.grown(),
+        cut: () => this.cinema.stop(),
+        leave: () => this.toTitle(),
+      },
+      root,
+    );
     this.story = new Story(
       this.world.scene,
       (x, z) => this.world.stage.lift(x, z),
@@ -252,6 +263,7 @@ export class Game extends MenuFlow {
         this.flee();
       },
       title: () => this.toTitle(),
+      dojo: () => this.openDojo(),
       practice: () => {
         this.resume();
         if (this.mode === 'play' && !this.fighting) this.practice();
@@ -482,11 +494,24 @@ export class Game extends MenuFlow {
     if (!this.paused) {
       if (this.world.time > 1.5) this.display.watch(ms, this.battle ? 'fight' : this.def.theme);
       this.world.fx.blaze.spray = SPRAY[this.post.level];
-      this.tick(CHECK.now === 'slow' ? real * 0.5 : real);
+      this.advanceTime(CHECK.now === 'slow' ? real * 0.5 : real);
       this.ui.update(real);
     }
     if (!this.display.probing && !this.veiled) this.draw();
   };
+
+  /** 時間を進める。木人道場では、止める・1コマずつ・ゆっくりができる */
+  private advanceTime(real: number) {
+    const D = this.dojo;
+    if (!D.on || this.mode !== 'play') {
+      this.tick(real);
+      return;
+    }
+    if (D.frozen) {
+      for (; D.steps > 0; D.steps--) this.tick(1 / 60);
+    } else this.tick(real * D.rate);
+    D.show();
+  }
 
   protected draw() {
     const w = this.world,
@@ -761,7 +786,7 @@ export class Game extends MenuFlow {
     );
     ui.stick(this.input.stick);
     ui.punch(!!this.victim);
-    ui.fight(this.fightView());
+    ui.fight(this.dojo.on ? null : this.fightView());
     ui.action(this.actionLabel());
     // 本筋が進められるときは、そちらを先に案内する
     const saga = goal && this.saga,
@@ -910,6 +935,7 @@ export class Game extends MenuFlow {
       d = this.def;
     if (this.fighting) {
       this.tutorial.update(real);
+      this.dojo.update(real);
       if (this.fighting) this.updateBattle(real);
       return;
     }

@@ -152,7 +152,7 @@ export class Fight {
     const p = this.p;
     if (c.kind === 'tech' && !this.w.practice && p.gauge < this.cost(c.m)) return 'やる気が足りない';
     if (c.kind === 'special') {
-      if (p.gauge < PLAYER.gaugeMax || this.w.practice) return 'やる気が最大になると使える';
+      if (p.gauge < PLAYER.gaugeMax || this.w.practice === 'calm') return 'やる気が最大になると使える';
       if (c.want === 'arte' && !p.arteReady) return 'やる気が2本分たまると使える';
       if (c.want === 'unit' && !this.w.cat.joins) return '猫がそばにいない';
       if (c.want === 'unit' && this.rest('unit')) return `猫があと${this.rest('unit')}番休むと使える`;
@@ -280,7 +280,7 @@ export class Fight {
     this.actor = f;
     const v = f.smoulder();
     if (v) this.w.events.popup(String(Math.round(v)), f.x, f.isBoss ? 3 : 2.3, f.z, 'dmg');
-    if (this.w.practice === 'calm') {
+    if (this.w.practice) {
       yield* this.wait(0.2);
       spend(t);
     } else if (f.broken) {

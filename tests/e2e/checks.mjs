@@ -4026,6 +4026,57 @@ groups['武器を順に切り替える確認用の表示'] = async (n) => {
   await d.browser.close();
 };
 
+groups['木人道場'] = async (n) => {
+  const save = freshSave(runAt(0, [-6, -40, 0])),
+    d = await phone(s.url, { save });
+  const kept = () => d.page.evaluate(() => localStorage.getItem('shukkin-musou-save')),
+    before = await kept();
+  await d.button('[data-a=dojo]');
+  await d.page.waitForFunction(() => __game.dojo.on && __game.mode === 'play', null, { timeout: 90000 });
+  // 全武器・全技を最後まで打つ。続けて、途中で打ち切って次へ移る
+  const r = await d.page.evaluate(() => {
+    const g = __game,
+      D = g.dojo,
+      out = { n: 0, stuck: [], hurt: [], home: [] };
+    g.frame = () => {};
+    D.show = () => {};
+    const go = (sec, end) => {
+      for (let i = 0; i < sec * 60; i++) {
+        g.tick(1 / 60);
+        if (end()) return true;
+      }
+      return false;
+    };
+    for (const foes of [1, 3]) {
+      D.crowd(foes);
+      for (const id of ['fists', 'rulers', 'harisen', 'stapler', 'psy']) {
+        D.gear(id);
+        const L = D.moves();
+        for (const m of L) {
+          D.play(m.key);
+          out.n++;
+          if (!go(25, () => D.going) || !go(25, () => !D.going)) out.stuck.push(id + m.key);
+          if (g.world.foes.some((f) => f.hp < f.maxHp) || g.world.foes.length !== foes) out.hurt.push(id + m.key);
+        }
+        for (const m of L) {
+          D.play(m.key);
+          go(0.5 + (out.n % 5) * 0.4, () => false);
+        }
+        D.play('attack');
+        go(0.1, () => false);
+        if (Math.hypot(g.player.x, g.player.z - 3.4) > 1.5 || g.player.special) out.home.push(id);
+      }
+    }
+    return out;
+  });
+  ok(`${n} 全武器・全技が最後まで打てる`, r.n > 100 && !r.stuck.length, JSON.stringify(r));
+  ok(`${n} 木人は倒れず、数も変わらない`, !r.hurt.length, JSON.stringify(r.hurt));
+  ok(`${n} 途中で打ち切っても、初めの姿に戻る`, !r.home.length, JSON.stringify(r.home));
+  ok(`${n} 遊んでいる保存に触れない`, before === (await kept()));
+  ok(`${n} エラーなし`, !d.errors.length, d.errors.slice(0, 2).join());
+  await d.browser.close();
+};
+
 const only = process.argv.slice(2),
   q = Object.entries(groups).filter(([k]) => !only.length || only.some((o) => k.includes(o)));
 const run = async ([k, f]) => {

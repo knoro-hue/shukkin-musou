@@ -298,6 +298,10 @@ export class CharModel {
     this.poseT = t;
     this.rate = rate;
   }
+  /** いまの姿勢の名前と時刻 */
+  get posed() {
+    return `${this.poseName}@${this.poseT.toFixed(3)}`;
+  }
   flash(color = 0xffffff, t = 0.09) {
     this.flashT = t;
     this.flashColor.set(color);

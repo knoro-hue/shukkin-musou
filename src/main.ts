@@ -9,8 +9,10 @@ import { loadPhotos } from './render/photo';
 const root = document.getElementById('app')!;
 
 // ブラウザ標準の操作（スクロール・拡大・長押しメニュー・引っ張り更新）を止める
+// 感想を書く紙の中だけは、文字の入力・選択・送りをふつうに使う
+const native = (e: Event) => e.target instanceof Element && !!e.target.closest('.native');
 const stop = (e: Event) => {
-  if (e.cancelable) e.preventDefault();
+  if (e.cancelable && !native(e)) e.preventDefault();
 };
 document.addEventListener('touchmove', stop, { passive: false });
 for (const t of ['contextmenu', 'selectstart', 'dragstart', 'gesturestart', 'gesturechange', 'dblclick'])
