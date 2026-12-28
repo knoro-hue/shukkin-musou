@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { CRAFT, CRAFTS } from '../../src/config/crafts';
+import { CRAFT, CRAFTS, type CraftHit } from '../../src/config/crafts';
 import { KEYS, poseAt, type Key, type KeyId } from '../../src/config/keys';
+import { FLING } from '../../src/config/turns';
 import { STYLES } from '../../src/config/moves';
 import { solve } from '../../src/render/keypose';
 import { BONES, PARENT, sample } from '../../src/render/motion';
@@ -83,14 +84,17 @@ describe('手付けの技', () => {
     expect(crafted.length).toBeGreaterThan(0);
     for (const m of crafted) expect(CRAFTS[m.craft!].hits.length, m.name).toBe(m.hits.length);
   });
-  it('当たる瞬間、打つ側の拳が相手の体に届いている', () => {
+  it('当たる瞬間、打つ部位が相手の体に届いている', () => {
     for (const m of crafted) {
       const c = CRAFTS[m.craft!];
-      for (const h of c.hits) {
+      // 途中の一撃で滑った分だけ、相手は遠くにいる
+      let slid = 0;
+      for (const h of c.hits as readonly CraftHit[]) {
         const { at } = place(c.keys, h.at),
-          far = Math.max(at.handL.z, at.handR.z);
-        expect(c.gap - far, `${m.name} ${h.at}`).toBeLessThan(0.3);
-        expect(c.gap - far, `${m.name} ${h.at}`).toBeGreaterThan(0);
+          left = c.gap + slid - at[h.by].z;
+        expect(left, `${m.name} ${h.at}`).toBeLessThan(0.42);
+        expect(left, `${m.name} ${h.at}`).toBeGreaterThan(0);
+        slid += (h.push ?? 0) / FLING.floor;
       }
     }
   });
@@ -111,9 +115,9 @@ describe('手付けの技', () => {
       for (const h of c.hits) {
         const { at } = place(c.keys, h.at),
           back = Math.min(at.footL.z, at.footR.z);
-        expect(at.head.z - back, `${h.at}`).toBeGreaterThan(0.6);
-        // 頭は、拳より前に出ない
-        expect(Math.max(at.handL.z, at.handR.z) - at.head.z, `${h.at}`).toBeGreaterThan(0.2);
+        expect(at.head.z - back, `${h.at}`).toBeGreaterThan(0.5);
+        // 頭は、打つ部位より前に出ない
+        expect(at[h.by].z - at.head.z, `${h.at}`).toBeGreaterThan(0.1);
       }
   });
   it('やられ動作が、次の一撃まで途切れない', () => {

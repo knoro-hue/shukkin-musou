@@ -139,7 +139,7 @@ export const STYLES: Record<StyleId, Style> = {
     attack: hit('牙突拳', 44, 'lunge', 5, { word: 'ドゴッ' }),
     techs: ladder(1, [
       tech('黒曜・崩牙', 'こくよう・ほうが', ['lead', 'chopL~'], 3, 'hook', { via: 'jab', tempo: 1.2, word: 'ドゴッ' }),
-      tech('灰燼・双連撃', 'かいじん・そうれんげき', ['body~', 'chopL~'], 3, 'smash', {
+      tech('灰燼・双連撃', 'かいじん・そうれんげき', ['body', 'chopL'], 3, 'rise', {
         via: 'dent',
         tempo: 1.1,
         word: 'ゴガッ',

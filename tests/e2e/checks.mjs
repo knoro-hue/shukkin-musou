@@ -685,7 +685,7 @@ const groups = {
           const f = F.target;
           reach.push(
             Math.min(
-              ...['handL', 'handR', 'footL', 'footR'].map((b) => {
+              ...['handL', 'handR', 'footL', 'footR', 'legL2', 'legR2'].map((b) => {
                 const v = at(b);
                 return (f.x - v.x) * Math.sin(p.dir) + (f.z - v.z) * Math.cos(p.dir);
               }),

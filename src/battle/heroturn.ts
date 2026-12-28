@@ -294,11 +294,12 @@ function* crafted(F: Fight, m: MoveDef, f: Foe, c: Craft): Script {
       };
     if (close) D.play(S.coil, p, f, 1, 0.16);
     else D.play(S.gut, p, f, 1, 0.12);
+    p.limb = h.by;
     p.line.begin({
       STRIKE: () => {
         audio.sfx(close ? 'swingHeavy' : 'swing');
         w.fx.dust(p.x, p.z, p.dir + Math.PI);
-        if (close) D.play(S.jaw, p, f, 1, 0.1);
+        if (close) D.play(S.knee, p, f, 1, 0.1);
       },
       IMPACT: () => {
         blow(F, q, i, f, true, 0);
@@ -737,6 +738,13 @@ function sigil(F: Fight) {
 /** 光の出どころ。拳は打つ手、術は左手、そのほかは体の前 */
 function source(F: Fight, b: Blade | null): P3 {
   const { p } = F;
+  if (p.limb) {
+    // 手は手のひら、膝は少し前
+    p.model.group.updateMatrixWorld(true);
+    const knee = p.limb.startsWith('leg');
+    p.model.bone[p.limb].localToWorld(HAND.set(0, knee ? 0 : -0.09, knee ? 0.07 : 0));
+    return { x: HAND.x, y: HAND.y, z: HAND.z };
+  }
   if (p.styleId === 'fists' || p.styleId === 'psy') {
     const left = p.styleId === 'psy' || (!!b && !!b.s.left !== b.flip),
       [x, y, z] = handOf(F, left ? 'handL' : 'handR');
@@ -830,7 +838,7 @@ function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: number)
   const graze = () => {
     for (const [o] of targets)
       if (q.craft && o === f) {
-        p.graze(o, { x: p.x, z: p.z }, 0, q.craft.stop, false, q.craft.show, source(F, b));
+        p.graze(o, { x: p.x, z: p.z }, q.craft.push ?? 0, q.craft.stop, false, q.craft.show, source(F, b));
         w.fx.addShake(0.26);
         w.fx.punch(0.3);
         audio.sfx('heavy');

@@ -94,6 +94,7 @@ export class Player {
     return this.line.phase;
   }
   /** 体ごと回る技の、向きに足す角度 */ twirl = 0;
+  /** 手付けの技で、軌跡を引く部位。null なら振りの指定に従う */ limb: string | null = null;
   /** 手首の返し具合（0〜1） */ private snap = 0;
   private grip = 0;
   /** ダッシュ：深く倒している時間、進み具合（0〜1） */
@@ -238,6 +239,7 @@ export class Player {
   sheer() {
     this.snap = this.twirl = 0;
     this.blade = null;
+    this.limb = null;
     this.line.end();
     this.model.load = 0;
   }
@@ -440,7 +442,13 @@ export class Player {
     if (on) this.model.group.updateMatrixWorld(true);
     // 左右を入れ替えて使う動きでは、反対の手足を追う
     const left = !!s?.left !== !!this.blade?.flip,
-      one = s?.foot ? B[left ? 'footL' : 'footR'] : hand || !P?.length ? B[left ? 'handL' : 'handR'] : P[0];
+      one = this.limb
+        ? B[this.limb]
+        : s?.foot
+          ? B[left ? 'footL' : 'footR']
+          : hand || !P?.length
+            ? B[left ? 'handL' : 'handR']
+            : P[0];
     this.trails[0].update(dt, on ? one : null, low, L, c);
     this.trails[1].update(dt, on && id === 'rulers' && !s?.foot ? (P?.[1] ?? null) : null, low, L, c);
   }

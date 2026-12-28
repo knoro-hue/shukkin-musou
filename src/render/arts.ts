@@ -84,20 +84,21 @@ const LIST = {
       B.trace(q, go(q, s.dir, 1.1 - Math.abs(i - 1) * 0.35, (i - 1) * 0.18, (i - 1) * 0.12), s.el, 0.22, 0.022);
     }
   },
-  /** 振り抜いた拳の先へ、扇に散る圧 */
-  smash: (s) => {
+  /** 膝でかち上げた顎から、真上へ抜ける圧 */
+  rise: (s) => {
     const B = s.fx.blaze,
       p = { ...s.hand };
-    B.ring(p.x, p.y, p.z, s.dir, 0.7, s.el, 0.26);
+    B.ring(p.x, p.y, p.z, s.dir, 0.6, s.el, 0.24);
+    hoop(s, up(p, 0.12), 0.75, 0.2, 0.3);
     for (let i = 0; i < 7; i++) {
-      const a = s.dir + (i / 6 - 0.5) * 1.1 + 0.35,
-        q = go(p, a, 0.3);
+      const k = i / 6 - 0.5,
+        q = go(p, s.dir, 0.12, k * 0.3, 0.12);
       B.trace(
         q,
-        go(q, a, 1.5 - Math.abs(i - 3) * 0.22, 0, ((i * 5) % 7) * 0.12 - 0.3),
+        go(q, s.dir, 0.5 - Math.abs(k) * 0.3, k * 1.5, 1.7 - Math.abs(k) * 1.5),
         s.el,
-        0.26,
-        i % 2 ? 0.018 : 0.034,
+        0.28,
+        i % 2 ? 0.018 : 0.036,
       );
     }
   },

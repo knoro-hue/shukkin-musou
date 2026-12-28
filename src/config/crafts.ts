@@ -8,7 +8,9 @@ export interface CraftHit {
   /** 当たる時刻（秒。keys の時刻と同じ時計） */ at: number;
   /** 振り抜きの長さ */ whip: number;
   /** 当たって止まる長さ */ stop: number;
+  /** 打つ部位。光と軌跡は、ここから出る */ by: 'handL' | 'handR' | 'legL2' | 'legR2';
   /** 相手のやられ動作 */ show: KeyId;
+  /** 途中の一撃で、後ろへ滑らせる勢い（m/秒） */ push?: number;
   /** 飛ばす勢いと、打ち上げる勢い（m/秒） */ fling?: readonly [number, number];
 }
 export interface Craft {
@@ -24,10 +26,10 @@ export const CRAFTS = {
     gap: 0.92,
     run: 0.5,
     hits: [
-      { at: 0.34, whip: 0.08, stop: 0.11, show: 'gut' },
-      { at: 0.94, whip: 0.12, stop: 0.17, show: 'jaw', fling: [5.2, 5.6] },
+      { at: 0.34, whip: 0.08, stop: 0.11, by: 'handR', show: 'gut', push: 1.9 },
+      { at: 0.94, whip: 0.12, stop: 0.17, by: 'legL2', show: 'chin', fling: [4.6, 7.2] },
     ],
-    end: 1.62,
+    end: 1.78,
   },
 } as const satisfies Record<string, Craft>;
 export type CraftId = keyof typeof CRAFTS;
