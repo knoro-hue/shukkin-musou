@@ -533,7 +533,9 @@ export abstract class BattleFlow extends HomeFlow {
       if (f.fled) return;
       const at = b.team.find((q) => q.who === f.civil?.who && q.id === f.id && f.civil?.who),
         rare = f.shine ? (b.team[0].rare ?? null) : null;
-      this.ui.popup('早退！', f.x, 2.5, f.z, 'leave');
+      const off = () => this.ui.popup('早退！', f.x, 2.5, f.z, 'leave');
+      if (f.hush && w.fight) w.fight.later(f.hush, off);
+      else off();
       if (!b.practice) {
         b.fallen.push({ id: f.id, who: at?.who, lv: f.lv, rare });
         w.loot.drop(f.x, 0, f.z, rare ? 14 : 5, rare ? 8 : 2);
@@ -576,7 +578,8 @@ export abstract class BattleFlow extends HomeFlow {
     if (p.special) return;
     w.fx.slow(0.16, 0.75);
     w.fx.punch(0.8);
-    w.fight?.director.play(SHOTS.last, p, f);
+    // 手付けの技は、自分のカメラで最後まで見せる
+    if (!f.hush) w.fight?.director.play(SHOTS.last, p, f);
   }
 
   // --- 勝った ---

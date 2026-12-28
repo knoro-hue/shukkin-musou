@@ -17,11 +17,13 @@ import { ARTES } from '../config/artes';
 import { UNITS } from '../config/units';
 import { GIFT, type GiftId, type NodeId } from '../config/arms';
 import { lastHit, SPECIALS, type SpecialDef } from '../config/specials';
+import type { KeyId } from '../config/keys';
 import { PLAIN, type Arm } from '../life/arms';
 import { PLAIN_LIGHT, type Element } from '../config/look';
 import { NO_TRAITS, SOCKET, type Traits } from '../config/orbs';
 import { ELEMENT, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
+import type { P3 } from '../render/blaze';
 import { Trail } from '../render/trail';
 import { graspOf, Held } from '../render/held';
 import { heroModel } from '../render/models';
@@ -29,6 +31,7 @@ import { heroModel } from '../render/models';
 /** 相手に当てる一撃 */
 export interface Blow extends Hit {
   word?: string;
+  /** 拳の当たった場所。省くと、相手の体の手前 */ at?: P3;
   /** 止め絵の長さ。省くと、強さに合わせる */ stop?: number;
   /** 数字と音だけの、おまけの一撃 */ quiet?: boolean;
   /** 必ず会心 */ sure?: boolean;
@@ -484,13 +487,13 @@ export class Player {
   }
   private weakT = 0;
   /** 当たった後の効果 */
-  afterglow(f: Foe, dmg: number, count = 1) {
+  afterglow(f: Foe, dmg: number, count = 1, tell: World['events']['popup'] = this.w.events.popup) {
     const w = this.w,
       el = this.element;
     if (w.practice) return;
     if (f.weak === el.kind && w.time - this.weakT > 0.7) {
       this.weakT = w.time;
-      w.events.popup(TEXT.weak, f.x, f.isBoss ? 3.4 : 2.7, f.z, 'perfect');
+      tell(TEXT.weak, f.x, f.isBoss ? 3.4 : 2.7, f.z, 'perfect');
     }
     if (el.kind === 'fire') f.ignite(dmg * INFUSE.burn * this.arm.elem);
     else if (el.kind === 'water') f.chill();
@@ -508,14 +511,14 @@ export class Player {
     }
   }
   /** 途中の斬撃。相手をのけぞらせるだけで、体力は減らさず数字も出さない */
-  graze(f: Foe, from: { x: number; z: number }, knock = 0.8, stop = 0.02, behind = false) {
-    const r = f.takeHit({ dmg: 0, sx: from.x, sz: from.z, knock, crush: 0, behind });
+  graze(f: Foe, from: { x: number; z: number }, knock = 0.8, stop = 0.02, behind = false, show?: KeyId, at?: P3) {
+    const r = f.takeHit({ dmg: 0, sx: from.x, sz: from.z, knock, crush: 0, behind, show });
     if (r === 'none') return;
     const [x, z] = touch(from.x, from.z, f);
     if (r === 'guard') {
       this.w.fx.spark(x, 1.3, z, 5, 0xffffff);
       audio.sfx('guard');
-    } else this.w.impact(x, 1.25, z, false, stop, FEEL.shakeLight * 0.6);
+    } else this.w.impact(at?.x ?? x, at?.y ?? 1.25, at?.z ?? z, false, stop, FEEL.shakeLight * 0.6, at && 0.36);
   }
   /** 1人に1回当てる。どの攻撃もここを通る。盾で止められたら false */
   land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
@@ -532,13 +535,16 @@ export class Player {
           (this.flowing ? GIFT.flow.atk : 1) *
           (f.hp / f.maxHp < GIFT.execute.at && this.gift('execute') ? GIFT.execute.mul : 1),
       before = f.hp,
+      // 当たった直後は、拳と相手の形だけを見せる。文字は、止め絵が明けてから出す
+      tell: World['events']['popup'] = (...q) =>
+        o.hush && w.fight ? w.fight.later(o.hush, () => w.events.popup(...q)) : w.events.popup(...q),
       r = f.takeHit(this.infuse({ ...o, dmg: total, knock: o.knock * arm.knock, crush: o.crush * arm.stagger }));
     if (r === 'none') return false;
     // 吸命の魔晶石
     const suck = Math.min((before - Math.max(0, f.hp)) * this.traits.leech, this.maxHp * SOCKET.leech);
     if (suck >= 1 && this.hp < this.maxHp) {
       this.heal(suck);
-      w.events.popup(`+${Math.round(suck)}`, this.x, 2.4, this.z, 'item');
+      tell(`+${Math.round(suck)}`, this.x, 2.4, this.z, 'item');
     }
     const [ix, iz] = touch(o.sx, o.sz, p),
       tall = f.isBoss ? 2.8 : 2.1,
@@ -547,19 +553,19 @@ export class Player {
     if (r === 'guard') {
       w.fx.spark(ix, 1.3, iz, 8, 0xffffff);
       audio.sfx('guard');
-      w.events.popup(TEXT.guard, p.x, tall + 0.5, p.z, 'bad');
-      w.events.popup(n, p.x, tall, p.z, 'dmg');
+      tell(TEXT.guard, p.x, tall + 0.5, p.z, 'bad');
+      tell(n, p.x, tall, p.z, 'dmg');
       return false;
     }
-    f.model.flash(0xffffff, o.heavy ? 0.2 : 0.11);
+    f.model.flash(0xffffff, o.show ? 0.03 : o.heavy ? 0.2 : 0.11);
     if (o.quiet) {
-      w.events.popup(`+${n}`, p.x + 0.4, tall + 0.35, p.z, 'dmg');
+      tell(`+${n}`, p.x + 0.4, tall + 0.35, p.z, 'dmg');
       w.fx.blaze.sparks(p.x, 1.3, p.z, 8, this.hue, 7);
       return true;
     }
-    if (reap) w.events.popup(TEXT.reap, p.x, tall + 0.8, p.z, 'word');
+    if (reap) tell(TEXT.reap, p.x, tall + 0.8, p.z, 'word');
     if (crit) {
-      w.events.popup(TEXT.crit, p.x + 0.5, tall + 0.4, p.z, 'perfect');
+      tell(TEXT.crit, p.x + 0.5, tall + 0.4, p.z, 'perfect');
       w.fx.blaze.sparks(p.x, 1.3, p.z, 10, this.hue, 8);
       if (this.gift('thirst')) {
         const n = Math.min(GIFT.thirst.most, o.count ?? 1);
@@ -569,18 +575,20 @@ export class Player {
     }
     w.addCombo();
     const big = !!o.heavy || crit;
-    w.events.popup(n, p.x + rand(-0.25, 0.25), tall, p.z, (o.count ?? 1) > 2 ? 'dmg big sum' : big ? 'dmg big' : 'dmg');
+    tell(n, p.x + rand(-0.25, 0.25), tall, p.z, (o.count ?? 1) > 2 ? 'dmg big sum' : big ? 'dmg big' : 'dmg');
     w.impact(
-      ix,
-      1.25,
-      iz,
+      o.at?.x ?? ix,
+      o.at?.y ?? 1.25,
+      o.at?.z ?? iz,
       big,
       o.stop ?? (big ? FEEL.hitStopHeavy : FEEL.hitStopLight),
       big ? FEEL.shakeHeavy : FEEL.shakeLight,
+      // 閃光を小さくして、当たった拳を隠さない
+      o.at && 0.5,
     );
-    if (o.word) w.events.popup(o.word, ix, 3.1, iz, 'word');
+    if (o.word) tell(o.word, ix, 3.1, iz, 'word');
     if (f.hp <= 0) this.addGauge(f.gaugeOnKill * arm.gauge);
-    this.afterglow(f, total, o.count);
+    this.afterglow(f, total, o.count, tell);
     return true;
   }
 

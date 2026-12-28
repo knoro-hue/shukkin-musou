@@ -249,6 +249,7 @@ export class Fight {
     return !this.w.living.length;
   }
   /** いま唱えている詠唱の番号 */ verse = -1;
+  /** この戦いで、もう全部の名乗りを見せた */ vowed = false;
   later(sec: number, run: () => void) {
     if (sec <= 0) run();
     else this.jobs.push({ at: this.clock + sec, run });

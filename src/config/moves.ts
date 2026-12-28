@@ -7,6 +7,7 @@ import type { ArtId } from '../render/arts';
 import { WEAPON_SKILLS_50, type FinishVfx } from './finish';
 import { NODES } from './arms';
 import { ARTES } from './artes';
+import type { CraftId } from './crafts';
 import { SPECIALS } from './specials';
 import type { SwingRef } from './swings';
 
@@ -61,6 +62,7 @@ export interface MoveDef {
   /** 当たってから相手が崩れるまでの秒数 */ late?: number;
   /** 締めまでに、体ごと回る回数 */ spin?: number;
   /** 銃口を左から右へ薙ぐ角度（rad） */ fan?: number;
+  /** 手付けの動きと時間割（config/crafts.ts）で見せる */ craft?: CraftId;
   /** 痺れさせ、次の番を遅らせる */ stun?: boolean;
 }
 export interface Style {
@@ -137,10 +139,11 @@ export const STYLES: Record<StyleId, Style> = {
     attack: hit('牙突拳', 44, 'lunge', 5, { word: 'ドゴッ' }),
     techs: ladder(1, [
       tech('黒曜・崩牙', 'こくよう・ほうが', ['lead', 'chopL~'], 3, 'hook', { via: 'jab', tempo: 1.2, word: 'ドゴッ' }),
-      tech('灰燼・双連撃', 'かいじん・そうれんげき', ['body~', 'chopL~'], 3, 'temple', {
-        via: 'gut',
+      tech('灰燼・双連撃', 'かいじん・そうれんげき', ['body~', 'chopL~'], 3, 'smash', {
+        via: 'dent',
         tempo: 1.1,
         word: 'ゴガッ',
+        craft: 'kaijin',
       }),
       tech('断罪の鉄槌', 'だんざいのてっつい', ['dive'], 9, 'hammer', { hold: 0.15, word: 'ズドン' }),
       tech('蒼天昇撃', 'そうてんしょうげき', ['upper'], 6, 'soar', { launch: true, word: 'ドッゴォ' }),

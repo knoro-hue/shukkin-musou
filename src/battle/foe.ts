@@ -1,5 +1,7 @@
 import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
+import { CRAFT } from '../config/crafts';
+import type { KeyId } from '../config/keys';
 import { CRASH } from '../config/battle';
 import { WEAK, WEAK_RIVAL, type ElementId } from '../config/elements';
 import { ENEMIES, type EnemyDef, type EnemyId, type FoeAct } from '../config/enemies';
@@ -20,6 +22,8 @@ export interface Hit {
   /** 技を締める1撃 */ close?: boolean;
   /** 背後からの一撃。振り向かずに、前へ崩れる */ behind?: boolean;
   /** 当たってから、体が動き出すまで（秒）。省くと、当たったその歩から動く */ delay?: number;
+  /** 手付けのやられ動作 */ show?: KeyId;
+  /** 数字や一言を遅らせる秒数 */ hush?: number;
   /** 体力だけを減らし、体は動かさない */ soft?: boolean;
 }
 export type HitResult = 'hit' | 'guard' | 'none';
@@ -222,7 +226,7 @@ export class Foe {
   private settle() {
     this.y = this.vy = this.kx = this.kz = this.flight = this.spin = 0;
     this.juggled = this.rolled = false;
-    this.late = this.aim = null;
+    this.late = this.aim = this.show = null;
     this.model.neutral();
   }
   /** 自分の手番の姿勢。打たれて手番の動きが止まっている間は、何もしない */
@@ -256,7 +260,10 @@ export class Foe {
   takeHit(h: Hit): HitResult {
     if (!this.alive) return 'none';
     const m = this.modify(h);
-    this.model.flash(m.guard ? 0x8090a0 : 0xffffff, m.guard ? 0.05 : 0.1);
+    // 手付けの動作では、白く塗りつぶさずに、体の形を見せる
+    this.model.flash(m.guard ? 0x8090a0 : 0xffffff, m.guard ? 0.05 : h.show ? 0.03 : 0.1);
+    this.show = h.show ?? null;
+    this.hush = h.hush ?? 0;
     this.taken = h.dmg * m.mul * (this.broken ? BREAK.mul : 1);
     if (!this.w.practice) this.hp = Math.max(this.floor, this.hp - this.taken);
     if (this.hp > 0 && m.guard) return 'guard';
@@ -264,7 +271,15 @@ export class Foe {
     // 前の一撃の反応がまだなら、いまの一撃とまとめて1回だけ反応する
     if (this.late) h = { ...h, down: h.down || this.late.h.down, knock: Math.max(h.knock, this.late.h.knock) };
     this.late = null;
-    if (!h.delay) return this.answer(h);
+    if (!h.delay) {
+      const r = this.answer(h);
+      // 止め絵に入る前に、打たれた形へ切り替えておく
+      if (this.show) {
+        this.model.pose(`key:${this.show}`, 0, 999);
+        this.sync(0);
+      }
+      return r;
+    }
     // 斬られたことに気づくまでの一瞬。その場で背を反らし、遅れて崩れる
     if (!this.isBoss) this.enter('hit');
     this.late = { t: h.delay, h };
@@ -286,6 +301,8 @@ export class Foe {
     this.broken = true;
     this.w.fight?.onBreak(this);
   }
+  /** いまのやられ動作 */ private show: KeyId | null = null;
+  /** 倒れたときの一言を遅らせる秒数 */ hush = 0;
   private late: { t: number; h: Hit } | null = null;
   /** 打たれて向く先。急に向きを変えず、短い間に回る */ private aim: number | null = null;
   /** 前へ一回転している角度 */ private spin = 0;
@@ -407,13 +424,21 @@ export class Foe {
       m.pose('knock', 0.17 + Math.sin(this.t * 5) * 0.03, 12);
       return;
     }
+    if (this.state === 'hit' && this.show) {
+      m.pose(`key:${this.show}`, this.since, 34);
+      if (this.since > CRAFT.hold && !this.juggled) {
+        this.show = null;
+        this.enter('idle');
+      }
+      return;
+    }
     if (this.state === 'hit') {
       m.pose(this.hits % 2 ? 'hurt' : 'hurt2', this.since, 34);
       if (this.since > FLINCH && !this.juggled && !this.late) this.enter('idle');
       return;
     }
     if (this.state === 'down') {
-      m.pose('knock', this.tumble, 30);
+      this.reel();
       if (this.since > this.flight + DOWN.lie && this.y === 0) this.enter('recover');
       return;
     }
@@ -441,11 +466,16 @@ export class Foe {
     } else m.pose(this.idlePose, this.t, 14);
     if (!this.w.fight?.lurking) this.dir = turnTo(this.dir, this.dirToPlayer, 7 * dt);
   }
+  /** 吹き飛ぶ。手付けの動作があれば、打たれた形を一瞬見せてから移る */
+  private reel() {
+    if (this.show && this.since < CRAFT.snap) this.model.pose(`key:${this.show}`, this.since, 34);
+    else this.model.pose('knock', this.tumble, 30);
+  }
   protected leaving(dt: number) {
     const m = this.model,
       t = (this.leaveT += dt);
     if (t < 0.6) {
-      m.pose('knock', this.tumble, 30);
+      this.reel();
       this.w.stage.move(this, this.radius);
     } else if (t < 1.35) {
       m.pose('getUp', t - 0.6, 24);
@@ -478,7 +508,9 @@ export class Foe {
     const a = this.spin;
     if (a) this.model.tumble(this.x, up, this.z, this.dir, a);
     else {
-      g.position.set(this.x, up, this.z);
+      // 止め絵の間、打たれた体だけが細かく震える
+      const j = this.show && dt === 0 && this.w.fx.stop > 0 ? CRAFT.shiver * (this.w.fx.beat % 2 ? 1 : -1) : 0;
+      g.position.set(this.x + Math.sin(this.dir) * j, up, this.z + Math.cos(this.dir) * j);
       g.rotation.set(0, this.dir, 0);
     }
     this.model.update(dt);

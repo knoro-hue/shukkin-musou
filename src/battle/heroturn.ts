@@ -5,6 +5,7 @@ import { audio } from '../audio/audio';
 import { GIFT } from '../config/arms';
 import { STYLES, type MoveDef } from '../config/moves';
 import { CASTS, PUNCH, type CastCue, type CastKey, type CastLine } from '../config/esper';
+import { CRAFT, CRAFTS, type Craft, type CraftHit } from '../config/crafts';
 import { VERSES } from '../config/verses';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
 import { FLING, GRAND, HOME, POWER, STEP, ZEAL } from '../config/turns';
@@ -31,6 +32,7 @@ interface Beat {
   /** その技の最後の1撃 */ close: boolean;
   /** 振りかぶって止まる秒数。0 なら流れのまま打つ */ hold: number;
   /** 跳び上がる高さ */ jump: number;
+  /** 手付けの1撃 */ craft?: CraftHit;
 }
 const ease = (k: number) => k * k * (3 - 2 * k);
 
@@ -190,6 +192,10 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
   F.engage(all ? foes() : [f]);
   w.events.move(m.name, true);
   p.line.begin();
+  if (m.craft && tech && !f.isBoss) {
+    yield* crafted(F, m, f, CRAFTS[m.craft]);
+    return;
+  }
   if (psy) yield* castMove(F, m, f, tech, side);
   else {
     if (tech) yield* declare(F, m.name, m.hits[0], f);
@@ -241,6 +247,120 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
   F.director.play(SHOTS.think, p, F.target.alive ? F.target : foes()[0], 1, 0.8);
   yield* goHome(F);
   F.opened = false;
+}
+
+/** 手付けの技（config/crafts.ts）。1本の時計で、姿勢・当たり・カメラを進め、当たる瞬間には切り替えない */
+function* crafted(F: Fight, m: MoveDef, f: Foe, c: Craft): Script {
+  const { p, w } = F,
+    D = F.director,
+    S = SHOTS.craft,
+    // 相手の立ち位置に近づきすぎない。体の大きい相手には、その分だけ離れる
+    gap = c.gap + Math.max(0, f.radius - 0.42);
+  yield* vow(F, m.name, f);
+  D.play(S.run, p, f, 1);
+  yield* dashTo(F, f, gap);
+  p.dir = dirTo(p.x, p.z, f.x, f.z);
+
+  const start = F.clock,
+    last = c.hits[c.hits.length - 1];
+  arm(F, m, () => f, last.at, last.whip, {
+    STRIKE: () => audio.say(p.hero, `release-${p.styleId}-${F.verse + 1}`),
+    BURST: accent(F, m, () => f, 0),
+  });
+  for (const [i, h] of c.hits.entries()) {
+    const ref = m.hits[i],
+      close = h === last,
+      from = i ? c.hits[i - 1].at + 0.12 : 0,
+      to = close ? c.end : h.at + 0.12,
+      lead = h.at - from,
+      tail = to - h.at,
+      q: Beat = {
+        m,
+        ref,
+        b: bladeOf(ref),
+        at: start + h.at,
+        lead,
+        tail,
+        whip: h.whip,
+        read: (t) => t,
+        close,
+        hold: 0,
+        jump: 0,
+        craft: h,
+      };
+    if (close) D.play(S.coil, p, f, 1, 0.16);
+    else D.play(S.gut, p, f, 1, 0.12);
+    p.line.begin({
+      STRIKE: () => {
+        audio.sfx(close ? 'swingHeavy' : 'swing');
+        w.fx.dust(p.x, p.z, p.dir + Math.PI);
+        if (close) D.play(S.jaw, p, f, 1, 0.1);
+      },
+      IMPACT: () => {
+        blow(F, q, i, f, true, 0);
+        if (!close) return;
+        F.later(0.05, () => D.play(S.send, p, f, 1, 0.3));
+        F.later(CRAFT.verse, () => w.events.verse(VERSES[p.styleId][F.verse].release, true));
+      },
+    });
+    while (F.clock < start + to) {
+      const t = F.clock - start;
+      p.strike(ref, q.b, t - h.at, 0, q);
+      p.model.load = 0;
+      p.model.pose(`key:${c.keys}`, t, 40);
+      yield;
+    }
+  }
+  p.sheer();
+  F.phase = 'watch';
+  if (!w.living.length) return;
+  yield* leap(F);
+  F.opened = false;
+}
+/** 名乗り。初めての1回だけ、詠唱と顔のカットインを入れる */
+function* vow(F: Fight, name: string, f: Foe): Script {
+  const { p, w } = F,
+    V = CRAFT.vow,
+    first = !F.vowed,
+    all = first ? V.first + V.cutin : V.again;
+  F.vowed = true;
+  F.director.play(SHOTS.craft.vow, p, f, 1);
+  const v = first ? recite(F) : null;
+  audio.cue('draw', 0.8);
+  audio.sfx('charge');
+  w.fx.blaze.circle(p.x, 0, p.z, 1.3, p.hue, all, 2);
+  let cut = false;
+  yield* F.wait(all, (k) => {
+    const t = k * all;
+    p.line.step(t - all - 1, 0.5, 1);
+    p.face(dirTo(p.x, p.z, f.x, f.z), 14 * F.dt);
+    p.model.pose('key:vow', t, 24);
+    if (!v || cut || t < V.first) return;
+    cut = true;
+    audio.sfx('inhale');
+    if (p.line.open('cutin')) w.events.cutin(name, v.chant[1], p.hue, V.cutin);
+  });
+}
+/** 飛びのいた所で切り替え、構えの位置から始める。戻る体で画面をふさがない */
+function* leap(F: Fight): Script {
+  const { p, w } = F,
+    x0 = p.x,
+    z0 = p.z,
+    a = p.dir;
+  audio.sfx('dodge');
+  yield* F.wait(CRAFT.back, (k) => {
+    const d = ease(k) * 1.3;
+    p.x = x0 - Math.sin(a) * d;
+    p.z = z0 - Math.cos(a) * d;
+    p.y = Math.sin(k * Math.PI) * 0.16;
+    p.model.pose(p.stance, w.time, 20);
+  });
+  p.x = HOME.x;
+  p.z = HOME.z;
+  p.y = 0;
+  const f = F.target.alive ? F.target : w.living[0];
+  p.dir = dirTo(p.x, p.z, f.x, f.z);
+  F.director.play(SHOTS.think, p, f, 1);
 }
 
 /** 締めの光を仕掛ける。hit は当たるまでの秒、strike は放ってから届くまでの秒。以後は FinishVFXRunner が進める */
@@ -702,7 +822,12 @@ function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: number)
   // 締めの最後の1回だけが、全ての斬撃を合わせた威力になる。それまでは手応えだけ
   const graze = () => {
     for (const [o] of targets)
-      p.graze(o, { x: p.x, z: p.z }, behind ? 0.2 : undefined, behind ? 0.035 : undefined, behind);
+      if (q.craft && o === f) {
+        p.graze(o, { x: p.x, z: p.z }, 0, q.craft.stop, false, q.craft.show, source(F, b));
+        w.fx.addShake(0.26);
+        w.fx.punch(0.3);
+        audio.sfx('heavy');
+      } else p.graze(o, { x: p.x, z: p.z }, behind ? 0.2 : undefined, behind ? 0.035 : undefined, behind);
   };
   const strike = () => {
     if (tech && final) w.fx.finish.land();
@@ -714,8 +839,8 @@ function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: number)
         count: m.hits.length * n,
         sx: p.x,
         sz: p.z,
-        knock: way ? way.knock : big ? 5.5 : 3.2,
-        lift: way?.lift,
+        knock: q.craft?.fling ? q.craft.fling[0] : way ? way.knock : big ? 5.5 : 3.2,
+        lift: q.craft?.fling?.[1] ?? way?.lift,
         crush: m.crush * m.hits.length * POWER.crush * k,
         // 離れて撃つ通常攻撃は毎回見るので、着弾の光を抑える
         heavy: big && (tech || !fist),
@@ -726,7 +851,10 @@ function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: number)
         behind,
         // 相手の反応が始まる時刻。省いた技は、当たったその歩から動き始める
         delay: m.way === 'cross' ? undefined : m.late,
-        stop: tech && final ? m.finishVfxPreset!.hitStopMs / 1000 : undefined,
+        stop: q.craft?.stop ?? (tech && final ? m.finishVfxPreset!.hitStopMs / 1000 : undefined),
+        show: o === f ? q.craft?.show : undefined,
+        at: o === f && q.craft ? source(F, b) : undefined,
+        hush: q.craft ? CRAFT.hush : undefined,
       });
       if (hit && m.slam) o.plunge();
       if (hit && m.stun && o.alive) {
@@ -743,7 +871,8 @@ function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: number)
     w.hitProps(f.x, f.z, 1.2, 30);
     if (tech && final && p.gift('after')) echo(F, f, m);
     // 背後からの一撃は、止め絵の直後に崩れるところを等速で見せる
-    if (final && tech && !behind) w.fx.slow(0.22, 0.42);
+    if (q.craft) w.fx.slow(CRAFT.slow.rate, CRAFT.slow.sec);
+    else if (final && tech && !behind) w.fx.slow(0.22, 0.42);
   };
   for (let i = 0; i < n + split; i++)
     F.later(fly + (span && n > 1 ? (i / (n - 1)) * span : i * 0.07), () => {

@@ -74,6 +74,33 @@ const LIST = {
     const p = up(s.to, -0.15);
     s.fx.blaze.ring(p.x, p.y, p.z, s.dir, 0.55, s.el, 0.24);
   },
+  /** 拳のめり込んだ所から、背中へ抜ける圧 */
+  dent: (s) => {
+    const B = s.fx.blaze,
+      p = { ...s.hand };
+    B.ring(p.x, p.y, p.z, s.dir, 0.42, s.el, 0.2);
+    for (let i = 0; i < 3; i++) {
+      const q = go(p, s.dir, 0.45 + i * 0.05, (i - 1) * 0.12, (i - 1) * 0.1);
+      B.trace(q, go(q, s.dir, 1.1 - Math.abs(i - 1) * 0.35, (i - 1) * 0.18, (i - 1) * 0.12), s.el, 0.22, 0.022);
+    }
+  },
+  /** 振り抜いた拳の先へ、扇に散る圧 */
+  smash: (s) => {
+    const B = s.fx.blaze,
+      p = { ...s.hand };
+    B.ring(p.x, p.y, p.z, s.dir, 0.7, s.el, 0.26);
+    for (let i = 0; i < 7; i++) {
+      const a = s.dir + (i / 6 - 0.5) * 1.1 + 0.35,
+        q = go(p, a, 0.3);
+      B.trace(
+        q,
+        go(q, a, 1.5 - Math.abs(i - 3) * 0.22, 0, ((i * 5) % 7) * 0.12 - 0.3),
+        s.el,
+        0.26,
+        i % 2 ? 0.018 : 0.034,
+      );
+    }
+  },
   /** こめかみへの返し */
   temple: (s) => {
     const p = up(s.to, 0.5);

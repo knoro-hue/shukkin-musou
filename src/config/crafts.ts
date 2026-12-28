@@ -1,0 +1,43 @@
+import type { KeyId } from './keys';
+
+/**
+ * 手付けの技の時間割。動き（keys.ts）・当たり・カメラ・文字の出番を、ここの秒で合わせる。
+ * 技を増やすときは、keys.ts に姿勢を足し、ここに1つ書いて、moves.ts の技に craft を付ける
+ */
+export interface CraftHit {
+  /** 当たる時刻（秒。keys の時刻と同じ時計） */ at: number;
+  /** 振り抜きの長さ */ whip: number;
+  /** 当たって止まる長さ */ stop: number;
+  /** 相手のやられ動作 */ show: KeyId;
+  /** 飛ばす勢いと、打ち上げる勢い（m/秒） */ fling?: readonly [number, number];
+}
+export interface Craft {
+  keys: KeyId;
+  /** 相手の中心から離れて立つ距離（m） */ gap: number;
+  hits: readonly CraftHit[];
+  /** 締めの後、決めの形で残る時刻まで */ end: number;
+}
+export const CRAFTS = {
+  kaijin: {
+    keys: 'kaijin',
+    gap: 0.98,
+    hits: [
+      { at: 0.34, whip: 0.08, stop: 0.11, show: 'gut' },
+      { at: 0.94, whip: 0.12, stop: 0.17, show: 'jaw', fling: [5.2, 5.6] },
+    ],
+    end: 1.62,
+  },
+} as const satisfies Record<string, Craft>;
+export type CraftId = keyof typeof CRAFTS;
+
+export const CRAFT = {
+  /** 名乗り。その戦いで初めてなら詠唱と顔のカットインを入れ、2回目からは一呼吸だけ */
+  vow: { first: 0.75, cutin: 0.7, again: 0.4 },
+  /** 当たってから、数字と擬音・決め台詞の字幕を出すまで（秒。止め絵の間は進まない） */ hush: 0.03,
+  verse: 0.12,
+  /** 締めの後のスロー */ slow: { rate: 0.3, sec: 0.3 },
+  /** 打たれた体の、止め絵の間の震え（m） */ shiver: 0.022,
+  /** 腹を打たれて、折れたままこらえる長さ。その間に締めが入る */ hold: 0.95,
+  /** 顔を打たれた姿勢から、吹き飛ぶ動きへ移るまで */ snap: 0.09,
+  /** 飛びのいて、構えの位置へ戻るまで */ back: 0.24,
+};

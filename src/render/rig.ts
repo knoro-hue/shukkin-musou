@@ -5,7 +5,9 @@ import type { Posture } from '../config/posture';
 import { RITES, riteOf } from '../config/rites';
 import { CEL } from '../config/look';
 import { CHAIN, GRIP, type Stance } from '../config/stance';
+import { keyOf } from '../config/keys';
 import { palmOf, type Palm } from './grip';
+import { solve } from './keypose';
 import { GeoBag, type PartOpt } from './geo';
 import { outlineMaterial, toonMaterial } from './materials';
 import { caster } from './shade';
@@ -429,7 +431,7 @@ export class CharModel {
       // 足の回転は人の限界まで。それより速い踏み込みは、滑るように進む
       if (!jumped) this.phase += back * Math.min(d / (go * this.leg * this.scale), CADENCE_MAX * dt);
       ground = this.speed > 2 ? 'air' : 'planted';
-    } else ground = motion(this.poseName, this.poseT, TO, this.eased(dt));
+    } else ground = this.read(this.poseName, this.poseT, TO, this.eased(dt));
     this.twist += (Math.max(-1.1, Math.min(1.1, turn)) * 0.85 - this.twist) * (1 - Math.exp(-9 * dt));
     if (snap) this.gapT = 9;
     else if (fresh) this.inherit(move, step, dt);
@@ -478,6 +480,13 @@ export class CharModel {
     if (!uncorrected()) this.stand(dt, snap, jumped);
     this.upright(dt, snap);
     if (!uncorrected()) this.arms(dt, snap);
+  }
+  /** 素材か、手付けの姿勢かを見分けて読む */
+  private read(name: string, t: number, out: typeof TO, more: Brace) {
+    const id = keyOf(name);
+    if (!id) return motion(name, t, out, more);
+    solve(id, t, this.rest, this.leg, this.sole, out);
+    return 'air';
   }
   /** 台本が指定した溜め（brace）を追いかけた、いまの値。急に外しても、足腰は1コマで跳ねない */
   private braced: Brace = { low: 0, tuck: 0 };
@@ -982,7 +991,7 @@ export class CharModel {
     const h = this.wasDt,
       lim = (v: THREE.Vector3, m: number) => (v.length() > m ? v.setLength(m) : v);
     // 新しい動きの勢いを引いておくと、つないだ直後の速さが、直前の速さと一致する
-    if (!move) motion(this.poseName, this.poseT + 1 / 60, NEXT, this.braced);
+    if (!move) this.read(this.poseName, this.poseT + 1 / 60, NEXT, this.braced);
     const pace = step > 0 && dt > 0 && step < 0.1 ? step / dt : 1;
     for (let i = 0; i < BONES.length; i++) {
       const now = this.now.q[i];

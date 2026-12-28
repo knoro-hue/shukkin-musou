@@ -591,10 +591,10 @@ export class Blaze {
 
   // --- 組み合わせ ---
   /** 当たりの手応え。小さな火花と細い線だけで、煙も爆発も出さない。技ごとの形は arts.ts が受け持つ */
-  hit(x: number, y: number, z: number, heavy: boolean, el: Element) {
-    this.flare(x, y, z, heavy ? 1 : 0.5, el, 0.1);
+  hit(x: number, y: number, z: number, heavy: boolean, el: Element, flare = heavy ? 1 : 0.5) {
+    this.flare(x, y, z, flare, el, 0.1);
     this.sparks(x, y, z, heavy ? 18 : 6, el, heavy ? 11 : 7);
-    if (!heavy) this.streak(x, y, z, 1.6, rand(-0.9, 0.9), el, 0.16, 0.04);
+    if (!heavy && flare >= 0.5) this.streak(x, y, z, 1.6, rand(-0.9, 0.9), el, 0.16, 0.04);
   }
   /** 床を照らす役。戦いの場がつなぐ */ light: (x: number, z: number, r: number, color: number, k: number) => void =
     () => {};

@@ -91,6 +91,7 @@ export class Effects {
   shake = 0;
   shakeOn = true;
   stop = 0;
+  /** 止め絵の間に数える、画面のコマ */ beat = 0;
   private slowT = 0;
   private slowS = 1;
   /** 白黒の決めコマ */
@@ -131,6 +132,7 @@ export class Effects {
 
   /** 実時間から、ヒットストップとスローを差し引いたゲーム内の経過を返す */
   tickTime(real: number): number {
+    if (this.stop > 0) this.beat++;
     this.shake = Math.max(0, this.shake - real * 1.6 - this.shake * real * 5);
     this.impact = Math.max(0, this.impact - real);
     const s = Math.min(this.stop, real);
