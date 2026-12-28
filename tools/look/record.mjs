@@ -115,21 +115,28 @@ for (const [name, c] of Object.entries(CUTS)) {
         [c.plan, c.gauge ?? 0],
       );
     // 主人公の全関節が、1コマで何度動いたかも測る
-    const jump = await d.page.evaluate((ms) => {
-      const b = window.__game.player.model.bones,
-        old = b.map((x) => x.quaternion.clone());
-      window.__step(ms);
-      let m = 0,
-        n = '';
-      b.forEach((x, i) => {
-        const a = (x.quaternion.angleTo(old[i]) * 180) / Math.PI;
-        if (a > m) {
-          m = a;
-          n = x.name;
-        }
-      });
-      return [Math.round(m), n, window.__game.player.state];
-    }, 1000 / FPS);
+    const jump = await d.page.evaluate(
+      ([ms, keep]) => {
+        // 保存しないコマは、時計だけを進めて描かない
+        const G = window.__game;
+        window.DRAW ??= G.draw.bind(G);
+        G.draw = keep ? window.DRAW : () => {};
+        const b = window.__game.player.model.bones,
+          old = b.map((x) => x.quaternion.clone());
+        window.__step(ms);
+        let m = 0,
+          n = '';
+        b.forEach((x, i) => {
+          const a = (x.quaternion.angleTo(old[i]) * 180) / Math.PI;
+          if (a > m) {
+            m = a;
+            n = x.name;
+          }
+        });
+        return [Math.round(m), n, window.__game.player.state];
+      },
+      [1000 / FPS, f % KEEP === 0],
+    );
     seen.push([name, t.toFixed(2), ...jump]);
     if (f % KEEP === 0)
       await d.page.screenshot({
