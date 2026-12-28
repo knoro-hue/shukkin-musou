@@ -360,6 +360,111 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       if (i % 6 === 0) B.slash(p.x, p.y + 0.9, p.z, i, 0.95, 2.9, 0.18, FIRE, 0.3, 0.8);
     });
   },
+  /** 引いた右の拳に火がともり、燃え上がる。v は秒数 */
+  kindle: ({ F }, v = 0.3) => {
+    const { w } = F,
+      n = Math.round(v / 0.016);
+    audio.sfx('charge');
+    audio.cue('el.fire', 0.5, 1.2);
+    often(F, n, 0.016, (i) => {
+      const h = part(F, 'handR'),
+        k = 0.35 + (i / n) * 0.65;
+      if (i % 2)
+        w.fx.fire.lick({
+          x: h.x + rand(-0.06, 0.06),
+          y: h.y + rand(-0.04, 0.06),
+          z: h.z + rand(-0.06, 0.06),
+          v: [rand(-0.3, 0.3), rand(0.4, 1.2), rand(-0.3, 0.3)],
+          life: rand(0.2, 0.36),
+          size: rand(0.1, 0.16) * (0.6 + k),
+        });
+      if (i % 2)
+        w.fx.fire.spark({
+          ...h,
+          v: [rand(-1.4, 1.4), rand(0.6, 2.6), rand(-1.4, 1.4)],
+          life: rand(0.4, 0.8),
+          size: 0.018,
+        });
+      w.fx.fire.warm(h.x, h.y, h.z, k * 0.7);
+    });
+  },
+  /** 昇る体を追って、炎の柱が渦を巻く。v は秒数 */
+  inferno: ({ F }, v = 0.6) => {
+    const { p, w } = F,
+      A = w.fx.fire;
+    audio.cue('el.fire', 1);
+    audio.cue('boom', 0.5, 1.3);
+    A.burst(p.x, 0.15, p.z, 26, 2.6, 2.6, 0.3);
+    often(F, Math.round(v / 0.016), 0.016, (i) => {
+      const h = part(F, 'handR');
+      // 拳の火。強く光る
+
+      A.lick({
+        x: h.x + rand(-0.07, 0.07),
+        y: h.y + rand(-0.05, 0.1),
+        z: h.z + rand(-0.07, 0.07),
+        v: [rand(-0.5, 0.5), rand(1.5, 3.2), rand(-0.5, 0.5)],
+        life: rand(0.22, 0.36),
+        size: rand(0.16, 0.26),
+      });
+      // 体の外側を回りながら、後ろへ残っていく渦
+      for (let k = 0; k < 4; k++) {
+        const a = i * 0.52 + k * 1.571,
+          r = rand(0.5, 0.72),
+          s = Math.sin(a),
+          c = Math.cos(a);
+        if (A.front(p.x + c, p.z + s, w.cam.cam.position, p.x, p.z) && i % 4) continue;
+        A.lick({
+          x: p.x + c * r,
+          y: Math.max(0.1, p.y + rand(0.1, 1.5)),
+          z: p.z + s * r,
+          v: [-s * 3 + c * 0.7, rand(1.4, 3.6), c * 3 + s * 0.7],
+          life: rand(0.36, 0.66),
+          size: rand(0.2, 0.36),
+          rise: 3,
+        });
+      }
+      const a = rand(0, 6.28);
+      A.spark({
+        x: p.x + Math.cos(a) * 0.5,
+        y: p.y + rand(0, 1.6),
+        z: p.z + Math.sin(a) * 0.5,
+        v: [Math.cos(a) * rand(1, 4), rand(1, 5), Math.sin(a) * rand(1, 4)],
+        life: rand(0.7, 1.4),
+        size: rand(0.014, 0.032),
+        rise: 1,
+      });
+      // 床に残った火
+      if (i % 3 === 0) {
+        const r = rand(0.3, 1.1);
+        A.lick({
+          x: p.x + Math.cos(a) * r,
+          y: 0.08,
+          z: p.z + Math.sin(a) * r,
+          v: [0, rand(0.4, 1.2), 0],
+          life: rand(0.4, 0.8),
+          size: rand(0.16, 0.28),
+        });
+      }
+      if (i % 5 === 0)
+        A.smoke({
+          x: p.x + rand(-0.4, 0.4),
+          y: p.y + rand(0.2, 1),
+          z: p.z + rand(-0.4, 0.4),
+          v: [rand(-0.6, 0.6), 1.6, rand(-0.6, 0.6)],
+          life: rand(0.7, 1.2),
+          size: rand(0.26, 0.4),
+          rise: 1.4,
+        });
+      A.warm(p.x, p.y + 0.8, p.z, 1);
+    });
+  },
+  /** 打ち抜いた拳の先で、火が弾ける。v は大きさ */
+  cinder: ({ F, f }, v = 1) => {
+    const o = mid(f);
+    F.w.fx.fire.burst(o.x, o.y, o.z, Math.round(24 * v), 3.2 * v, 2.4 * v, 0.34 * v);
+    audio.cue('el.fire', 0.8, 0.9);
+  },
   /** 地をえぐる爆発。v は大きさ */
   boom: ({ F: { p, w }, f }, v = 1) => {
     const B = w.fx.blaze,

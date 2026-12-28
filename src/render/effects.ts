@@ -6,6 +6,7 @@ import { Blaze } from './blaze';
 import { FinishVFXRunner } from './finishvfx';
 import { Board } from './board';
 import { Dragon } from './dragon';
+import { Fire } from './fire';
 import { Ice } from './ice';
 import { Spirit } from './spirit';
 import { Petals } from './petals';
@@ -65,6 +66,7 @@ export class Effects {
   readonly petals = new Petals();
   readonly spirit = new Spirit();
   readonly ice = new Ice();
+  readonly fire = new Fire();
   readonly board = new Board();
   /** 床から昇る龍 */ private wyrm = new Dragon();
   private wyrmT = -1;
@@ -163,6 +165,7 @@ export class Effects {
       this.realm.group,
       this.finish.group,
       this.petals.mesh,
+      this.fire.group,
       this.spirit.mesh,
       this.ice.group,
       this.board.mesh,
@@ -408,6 +411,7 @@ export class Effects {
   updateReal(dt: number, game = dt) {
     this.blaze.updateReal(dt, game);
     this.petals.update(game);
+    this.fire.update(game);
     this.spirit.update(game);
     this.ice.update(game);
     this.board.update(dt);
@@ -462,6 +466,7 @@ export class Effects {
     this.blaze.clear();
     this.realm.close();
     this.petals.clear();
+    this.fire.clear();
     this.spirit.hide();
     this.ice.hide();
     this.board.hide();

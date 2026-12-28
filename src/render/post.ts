@@ -30,6 +30,8 @@ export class Post {
   lines = 0;
   /** 白黒にする割合（0〜1） */ mono = 0;
   /** 空気のゆがみ：中心、輪の半径、強さ */ readonly wave = new THREE.Vector4(0.5, 0.5, 0, 0);
+  /** 熱のゆらぎ：中心、半径（画面の高さに対する割合）、強さ */ readonly heat = new THREE.Vector4(0.5, 0.5, 0.3, 0);
+  /** ゆらぎを進める時刻 */ heatT = 0;
   grade!: Grade;
   /** 武器を握っている手の骨。この周りだけ光を弱める */ hands: THREE.Object3D[] = [];
   private size = new THREE.Vector2();
@@ -68,7 +70,7 @@ export class Post {
     { t: null, px: new THREE.Vector2(), clip: new THREE.Vector2(), tan2: new THREE.Vector2() },
   );
   private mix = quad(
-    `${SPARE_GLSL}varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx, dpx; uniform float ink; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash, drama, neg, lines; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave; uniform float aspect;
+    `${SPARE_GLSL}varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx, dpx; uniform float ink; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash, drama, neg, lines; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave, heat; uniform float aspect, heatT;
     // 明るすぎる色は、色味を残したまま抑え、ごく強い光の芯だけ白くする
     vec3 shoulder(vec3 c){ float m = max(c.r, max(c.g, c.b)); if (m < .78) return c; float n = .78 + .22 * (1. - exp(-(m - .78) / .7)); return mix(c * n / m, vec3(n), smoothstep(2.2, 11., m) * .85); }
     // 奥行きの逆数は、平らな面の上では画面に沿ってまっすぐ変わる。折れや段差の所だけに線が出る
@@ -76,6 +78,8 @@ export class Post {
     float line(vec2 u, float z){ vec2 e = dpx; float o = iz(u), a = iz(u + vec2(e.x, 0.)) + iz(u - vec2(e.x, 0.)) - 2. * o, b = iz(u + vec2(0., e.y)) + iz(u - vec2(0., e.y)) - 2. * o; float k = max(max(a, 0.), max(b, 0.)) / o, c = max(max(-a, 0.), max(-b, 0.)) / o; return max(smoothstep(.012, .045, k), smoothstep(.006, .02, c) * .8) * smoothstep(130., 25., z); }
     void main(){
       vec2 d = v - mid, at = v; if (wave.w > .001) { vec2 q = (v - wave.xy) * vec2(aspect, 1.); float l = length(q), k = (l - wave.z) * 11.; at -= q / max(l, .001) * exp(-k * k) * wave.w / vec2(aspect, 1.); }
+      // 熱い空気。下から上へ流れる細かな波で、景色だけをわずかに揺らす
+      if (heat.w > .001) { vec2 q = (v - heat.xy) * vec2(aspect, .62); float k = smoothstep(heat.z, 0., length(q)) * heat.w, y = v.y * 58. - heatT * 13.; at += vec2(sin(y + sin(v.x * 31. + heatT * 4.) * 1.6) + .5 * sin(y * 2.3 + v.x * 47.), sin(v.x * 52. + heatT * 7.) * .5) * k * .0022; }
       vec3 c = texture2D(t, at).rgb;
       if (dof.w > 0.) { float z = texture2D(deep, v).r, solid = step(z, .999999); z = clip.x * clip.y / (clip.y - z * (clip.y - clip.x)); float o = (texture2D(ao, v + apx * vec2(.5, 1.5)).r + texture2D(ao, v + apx * vec2(-1.5, .5)).r + texture2D(ao, v + apx * vec2(-.5, -1.5)).r + texture2D(ao, v + apx * vec2(1.5, -.5)).r) * .25; c *= mix(vec3(.2, .22, .36), vec3(1.), o); if (solid > .5) c *= mix(vec3(1.), vec3(.2, .17, .3), line(at, z) * ink);
         c = mix(c, texture2D(soft, v).rgb, smoothstep(dof.x, dof.y, z) * dof.z * solid); }
@@ -118,6 +122,8 @@ export class Post {
       high: new THREE.Vector3(1, 1, 1),
       mid: this.center,
       wave: this.wave,
+      heat: this.heat,
+      heatT: 0,
       aspect: 2,
     },
   );
@@ -319,6 +325,7 @@ export class Post {
     u.flash.value = this.flash;
     u.drama.value = this.drama;
     u.aspect.value = cam.aspect;
+    u.heatT.value = this.heatT;
     if (this.smooth) {
       this.last ??= new THREE.WebGLRenderTarget(this.main!.width, this.main!.height, { depthBuffer: false });
       this.pass(this.mix, this.main, this.last);

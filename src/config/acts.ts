@@ -56,6 +56,9 @@ export type CueId =
   | 'cutin'
   | 'blink'
   | 'flame'
+  | 'kindle'
+  | 'inferno'
+  | 'cinder'
   | 'boom'
   | 'fist'
   | 'wall'
@@ -559,9 +562,10 @@ export const STAGES = {
       { t: 1.3, shot: 'skid', blend: 0.3 },
     ],
     cues: [
-      [0.06, 'fist', 1],
-      [0.3, 'flame', 0.75],
+      [0.04, 'kindle', 0.32],
+      [0.34, 'inferno', 0.62],
       [0.4, 'leap'],
+      [0.87, 'cinder', 1],
       [1.41, 'dust'],
     ],
     end: 2.0,

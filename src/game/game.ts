@@ -494,7 +494,11 @@ export class Game extends MenuFlow {
     this.inspect();
     if (!this.paused) {
       if (this.world.time > 1.5) this.display.watch(ms, this.battle ? 'fight' : this.def.theme);
-      this.world.fx.blaze.spray = this.world.fx.petals.spray = this.world.fx.ice.spray = SPRAY[this.post.level];
+      this.world.fx.blaze.spray =
+        this.world.fx.petals.spray =
+        this.world.fx.ice.spray =
+        this.world.fx.fire.spray =
+          SPRAY[this.post.level];
       this.advanceTime(CHECK.now === 'slow' ? real * 0.5 : real);
       this.ui.update(real);
     }
@@ -558,6 +562,13 @@ export class Game extends MenuFlow {
       o = v.t < 1 ? w.cam.project(v.x, v.y, v.z) : null;
     if (o && !o.behind && store.data.settings.shake) P.wave.set(o.x, 1 - o.y, v.t * 0.85, (1 - v.t) ** 2 * 0.045);
     else P.wave.w = 0;
+    // 熱のゆらぎは、軽い画質では出さない
+    const air = f.fire.heat,
+      hot = air.w > 0.01 && P.level === 'full' ? w.cam.project(air.x, air.y + 0.6, air.z) : null;
+    if (hot && !hot.behind) {
+      P.heat.set(hot.x, 1 - hot.y, 0.42, air.w);
+      P.heatT = (P.heatT + 1 / 60) % 1000;
+    } else P.heat.w = 0;
     w.cast(this.display.shade);
     P.render(w.scene, w.cam.cam);
     this.display.shade.off();
