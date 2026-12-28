@@ -9,7 +9,7 @@
 | 走って出勤 | 太刀で薙ぎ払う |
 |:---:|:---:|
 | <img src="docs/walk.gif" width="400" alt="駅前を走る主人公"> | <img src="docs/harisen.gif" width="400" alt="太刀で歩きスマホの男と戦う"> |
-| **拳だけで押し切る** | **思念で撃ち、押しつぶす** |
+| **拳と膝で押し切る** | **思念で撃ち、押しつぶす** |
 | <img src="docs/fists.gif" width="400" alt="拳で戦う"> | <img src="docs/psy.gif" width="400" alt="魔導書を片手に詠唱して戦う"> |
 | **武器ごとに10の技** | **秋葉原のメイドさんは強敵** |
 | <img src="docs/rulers.gif" width="400" alt="2本の忍者刀の技を選ぶ"> | <img src="docs/versus.jpg" width="400" alt="戦いの前に現れるメイドさんの紹介"> |

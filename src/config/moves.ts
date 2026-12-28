@@ -133,7 +133,7 @@ const BULLET: ShotDef = { kind: 'bullet', n: 1, fly: 0.09 },
 export const STYLES: Record<StyleId, Style> = {
   fists: {
     name: '闘神拳甲',
-    note: '拳だけで押し切る。技の出が速い',
+    note: '拳と膝で押し切る。技の出が速い',
     far: false,
     quick: 1.12,
     attack: hit('牙突拳', 44, 'lunge', 5, { word: 'ドゴッ' }),
