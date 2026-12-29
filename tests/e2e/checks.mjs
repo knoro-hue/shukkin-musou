@@ -3872,8 +3872,8 @@ groups['技の時計と敵の状態'] = async (n) => {
     ok(`${n} ${gear} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
   };
-  await Promise.all(all.slice(0, 3).map(one));
-  await Promise.all(all.slice(3).map(one));
+  // 同時に開くとメモリが足りず、ブラウザが落ちる
+  for (const gear of all) await one(gear);
 };
 groups['満額の数字と武器での反撃'] = async (n) => {
   const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'rulers', owned: ['rulers'] }), { ratio: 0.1 });

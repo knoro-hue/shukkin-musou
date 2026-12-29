@@ -30,7 +30,7 @@ interface P {
 
 /** 氷の粒の色 */
 export const SNOW = { a: 0xffffff, b: 0xe2f2fb };
-const MAX = 260,
+const MAX = 220,
   SHADOWS = 14,
   STARS = 18;
 
