@@ -118,7 +118,7 @@ const SH: Record<
   },
   // uP.x=長さ。渦を巻きながら先へ流れる光線
   beam: {
-    n: 4,
+    n: 6,
     order: 6,
     geo: () => new THREE.CylinderGeometry(1, 0.55, 1, 20, 9, true).translate(0, 0.5, 0),
     vs: 'vec3 q = position; q.xz *= 1. + .1 * sin(q.y * 34. - uT * 46.) ; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(q, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
@@ -160,7 +160,7 @@ const SH: Record<
   },
   // 向きは mesh の +y。uP.x=太さの半分（m） uP.y=鎖の輪の数（0 で線）
   trace: {
-    n: 20,
+    n: 40,
     front: true,
     order: 6,
     geo: () => new THREE.PlaneGeometry(2, 1, 1, 12).translate(0, 0.5, 0),
@@ -232,7 +232,7 @@ export interface P3 {
 const AIM = new THREE.Vector3(),
   UP = new THREE.Vector3(0, 1, 0);
 /** 残像の数 */
-const GHOSTS = 5;
+const GHOSTS = 14;
 export type DropShape = 'spear' | 'needle' | 'meteor';
 
 export class Blaze {
@@ -258,7 +258,7 @@ export class Blaze {
   private c = new THREE.Color();
   private drops: Drop[] = [];
   private shapes: Record<DropShape, THREE.BufferGeometry>;
-  private ghosts: { mesh: THREE.SkinnedMesh; mat: THREE.ShaderMaterial; t: number; max: number }[] = [];
+  private ghosts: { mesh: THREE.SkinnedMesh; mat: THREE.ShaderMaterial; t: number; max: number; k: number }[] = [];
   private ghostI = 0;
 
   constructor() {
@@ -719,11 +719,12 @@ export class Blaze {
       return;
     }
     if (el.kind === 'bolt') {
-      // 空気中から、細い放電が集まる
+      // 空気中から、細い放電が集まる。手元や銃口を隠さないよう、短く、まばらに
+      if (rand(0, 1) < 0.45) return;
       for (let i = 0; i < Math.max(1, n * 0.2); i++) {
         const a = rand(0, 6.283),
           e = rand(-0.7, 0.9),
-          q = r * rand(0.25, 0.5);
+          q = r * rand(0.1, 0.24);
         this.soul?.bolt(
           {
             x: x + Math.cos(a) * Math.cos(e) * q,
@@ -732,8 +733,8 @@ export class Blaze {
           },
           { x, y, z },
           el,
-          0.16,
-          0.12,
+          0.09,
+          0.09,
         );
       }
       return;
@@ -808,8 +809,8 @@ export class Blaze {
   ready(m: CharModel) {
     for (let i = 0; i < GHOSTS; i++) this.ghost(m, 0.01);
   }
-  /** いまの姿勢の、色のない淡い残像を1つ残す */
-  ghost(m: CharModel, t = 0.32) {
+  /** いまの姿勢の、色のない淡い残像を1つ残す。spin を渡すと、その点のまわりへ回した所に置く。k は濃さ */
+  ghost(m: CharModel, t = 0.32, spin?: { x: number; z: number; a: number }, k = 1) {
     const src = m.group.children[0] as THREE.SkinnedMesh;
     m.group.updateMatrixWorld(true);
     src.skeleton.update();
@@ -819,10 +820,10 @@ export class Blaze {
       const mat = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { ...SPARE, uA: { value: new THREE.Color() }, uO: { value: 0 } },
+        uniforms: { ...SPARE, uA: { value: new THREE.Color() }, uO: { value: 0 }, uD: { value: 0 } },
         vertexShader:
           '#include <common>\n#include <skinning_pars_vertex>\nvarying vec3 vN, vE; void main(){\n#include <beginnormal_vertex>\n#include <skinbase_vertex>\n#include <skinnormal_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\nvN = normalMatrix * objectNormal; vec4 m = modelViewMatrix * vec4(transformed, 1.); vE = -m.xyz; gl_Position = projectionMatrix * m; }',
-        fragmentShader: `${SPARE_GLSL}varying vec3 vN, vE; uniform vec3 uA; uniform float uO; void main(){ float f = 1. - abs(dot(normalize(vN), normalize(vE))), a = (.1 + .5 * f * f) * uO; gl_FragColor = vec4(uA * (1. + f) * a, a * .8);${END}}`,
+        fragmentShader: `${SPARE_GLSL}varying vec3 vN, vE; uniform vec3 uA; uniform float uO, uD; void main(){ float f = 1. - abs(dot(normalize(vN), normalize(vE))), a = (.1 + uD * .48 + .5 * f * f) * uO; gl_FragColor = vec4(uA * (1. + f) * a, a * .8);${END}}`,
       });
       const mesh = new THREE.SkinnedMesh(m.shape, mat);
       mesh.frustumCulled = false;
@@ -833,7 +834,7 @@ export class Blaze {
       mesh.bindMode = 'detached';
       mesh.bind(sk, new THREE.Matrix4());
       this.group.add(mesh);
-      g = { mesh, mat, t: 0, max: 1 };
+      g = { mesh, mat, t: 0, max: 1, k: 1 };
       this.ghosts.push(g);
     }
     // 親の拡大も含めた、画面上の姿勢をそのまま写す
@@ -842,7 +843,16 @@ export class Blaze {
     g.mesh.skeleton.boneMatrices!.set(src.skeleton.boneMatrices!.subarray(0, src.skeleton.bones.length * 16));
     g.mesh.skeleton.boneTexture!.needsUpdate = true;
     g.t = g.max = t;
-    g.mat.uniforms.uA.value.setRGB(0.2, 0.23, 0.28);
+    g.mat.uniforms.uA.value.setRGB(0.2 * k, 0.25 * k, 0.33 * k);
+    // 濃い分身は、服の色が分かるくらいに中まで塗る
+    g.mat.uniforms.uD.value = Math.min(1, Math.max(0, k - 1));
+    g.k = Math.min(1.25, k);
+    const a = spin?.a ?? 0,
+      c = Math.cos(a),
+      s = Math.sin(a),
+      { x, z } = spin ?? { x: 0, z: 0 };
+    g.mesh.rotation.y = a;
+    g.mesh.position.set(x - (x * c + z * s), 0, z - (z * c - x * s));
     g.mesh.visible = true;
   }
 
@@ -925,7 +935,7 @@ export class Blaze {
     for (const g of this.ghosts)
       if (g.t > 0) {
         g.t -= dt;
-        g.mat.uniforms.uO.value = Math.max(0, g.t / g.max) * 0.7;
+        g.mat.uniforms.uO.value = Math.max(0, g.t / g.max) * 0.7 * g.k;
         if (g.t <= 0) g.mesh.visible = false;
       }
     this.dim += (this.dimTo - this.dim) * (1 - Math.exp(-(this.dimTo ? 9 : 5) * real));

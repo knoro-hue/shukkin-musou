@@ -369,7 +369,8 @@ export function* vow(F: Fight, name: string, f: Foe, brief = false): Script {
     const t = k * all;
     p.line.step(t - all - 1, 0.5, 1);
     p.face(dirTo(p.x, p.z, f.x, f.z), 14 * F.dt);
-    p.model.pose('key:vow', t, 24);
+    // 銃は、腰を落とさず、立ち姿のまま名乗る
+    p.model.pose(p.styleId === 'stapler' ? 'gun' : 'key:vow', t, 24);
     if (!v || cut || t < V.first) return;
     cut = true;
     audio.sfx('inhale');

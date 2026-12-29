@@ -10,6 +10,7 @@ import { Dragon } from './dragon';
 import { BLACK, Fire } from './fire';
 import { Sorcery } from './sorcery';
 import { Ice } from './ice';
+import { Guardian } from './guardian';
 import { Spirit } from './spirit';
 import { Petals } from './petals';
 import { Realm } from './realm';
@@ -69,6 +70,7 @@ export class Effects {
   readonly realm = new Realm();
   readonly petals = new Petals();
   readonly spirit = new Spirit();
+  /** 一緒に殴る、守り神の霊 */ readonly guard = new Guardian();
   readonly ice = new Ice();
   readonly fire = new Fire();
   readonly magic = new Sorcery();
@@ -200,6 +202,7 @@ export class Effects {
       this.fire.group,
       this.magic.group,
       this.spirit.mesh,
+      this.guard.group,
       this.ice.group,
       this.board.mesh,
       this.wyrm.group,
@@ -756,6 +759,7 @@ export class Effects {
     this.magic.update(game);
     this.air.update(game);
     this.spirit.update(game);
+    this.guard.update(game);
     this.ice.update(game);
     this.board.update(dt);
     this.monoT = Math.max(0, this.monoT - dt);
@@ -818,6 +822,7 @@ export class Effects {
     this.magic.clear();
     this.air.clear();
     this.spirit.hide();
+    this.guard.hide();
     this.ice.hide();
     this.board.hide();
     this.wyrm.hide();

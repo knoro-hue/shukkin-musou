@@ -21,7 +21,8 @@ const ease = (k: number) => k * k * (3 - 2 * k),
   REACH = 6.5,
   /** 駆け抜けてから振り向くまで(秒) */ PASS = 0.12;
 /** 舞台で見せられるか。打ち上げる技は、大きな相手には使えない。術は、相手を選ばない */
-export const onStage = (d: SpecialDef, f: Foe) => !!d.stage && (!f.isBoss || !!(STAGES[d.stage] as Stage).cast);
+export const onStage = (d: SpecialDef, f: Foe) =>
+  !!d.stage && (!f.isBoss || !!(STAGES[d.stage] as Stage).cast || !!(STAGES[d.stage] as Stage).any);
 /** 必殺技の進行。台本（config/specials.ts）を時刻どおりに読む */
 export class Special {
   readonly el: Element;

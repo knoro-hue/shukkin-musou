@@ -171,7 +171,13 @@ export const STYLES: Record<StyleId, Style> = {
         word: 'ズンッ',
         stage: 'zero',
       }),
-      tech('震脈波・羅刹', 'しんみゃくは・らせつ', ['palms'], 6, 'fan', { way: 'stay', area: 'all', word: 'ズオォォ' }),
+      tech('震脈波・羅刹', 'しんみゃくは・らせつ', ['palms'], 6, 'fan', {
+        way: 'stay',
+        area: 'all',
+        launch: true,
+        word: 'ズオォォ',
+        stage: 'rasetsu',
+      }),
       tech('絶脈・鎖骨砕', 'ぜつみゃく・さこつくだき', ['straight'], 9, 'lock', {
         way: 'blink',
         stun: true,
@@ -220,8 +226,9 @@ export const STYLES: Record<StyleId, Style> = {
         slam: true,
         still: true,
         word: 'ズバァン',
+        stage: 'yasha',
       }),
-      tech('双影・背後襲', 'そうえい・はいごしゅう', ['slashA', 'xcut'], 5, 'backstab', {
+      tech('双影・背後襲', 'そうえい・はいごしゅう', ['slashA', 'slashA~'], 5, 'backstab', {
         via: 'scratch',
         way: 'behind',
         late: 0.15,

@@ -18,6 +18,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
     line: '無明の底で、終われ',
     time: 4.3,
     word: 'ゴガァァァン',
+    stage: 'mumyo',
     // 全ての技の中で、いちばん長い止め
     fling: { slow: 0.9, knock: 20 },
     beats: [
@@ -120,6 +121,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
     line: '九十九の影に、抱かれて眠れ',
     time: 4.5,
     word: 'キィィィン',
+    stage: 'tsukumo',
     beats: [
       { t: 0.1, do: 'aura', sec: 0.5 },
       { t: 0.5, do: 'realm', kind: 'void', sec: 3.4 },

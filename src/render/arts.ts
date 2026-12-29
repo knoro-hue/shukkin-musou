@@ -446,17 +446,48 @@ const LIST = {
     B.wheel(s.to, 1.1, face, HALF, s.el, 1.1, 0, [2.2, 0.8]);
     for (const a of [0, HALF]) rift(s, s.to, 3, a, 1, 0.004);
   },
-  /** 画面を突き抜ける、極太の貫通弾道 */
+  /** 画面を呑み込む、極太の雷の光線。太い稲妻がからみつき、床へも落ち続ける。n=1 は、ひと回り細い */
   judgement: (s) => {
     const B = s.fx.blaze,
-      far = go(s.to, s.dir, 16);
-    B.trace(s.hand, far, s.el, 0.75, 0.42);
-    B.trace(s.hand, far, PLAIN_LIGHT, 0.6, 0.16);
-    B.flare(s.hand.x, s.hand.y, s.hand.z, 1.6, s.el, 0.2);
-    for (let i = 0; i < 5; i++)
-      s.later(i * 0.05, () => {
-        const p = go(s.hand, s.dir, 1.2 + i * 1.6);
-        B.ring(p.x, p.y, p.z, s.dir, 0.9 + i * 0.22, s.el, 0.5);
+      M = s.fx.magic,
+      k = s.n === 1 ? 0.6 : 1,
+      sec = s.n === 1 ? 0.75 : 1.05,
+      from = go(s.hand, s.dir, 0.15),
+      far = go(s.hand, s.dir, 18);
+    B.beam(from.x, from.y, from.z, s.dir, 18, 2.1 * k, s.el, sec);
+    B.beam(from.x, from.y, from.z, s.dir, 18, 0.9 * k, PLAIN_LIGHT, sec * 0.8);
+    B.flare(from.x, from.y, from.z, 3 * k, s.el, 0.3);
+    s.fx.release(from.x, from.y, from.z, 1, 1);
+    s.fx.shock(from.x, from.y, from.z);
+    s.fx.flash = Math.max(s.fx.flash, 0.55);
+    audio.sfx('special');
+    audio.cue('boom', 1, 0.6);
+    audio.cue('stapler.cannon', 1, 0.7);
+    const n = Math.round(sec / 0.045);
+    for (let i = 0; i < n; i++)
+      s.later(i * 0.045, () => {
+        const d = 0.8 + (i % 6) * 1.7,
+          p = go(from, s.dir, d),
+          q = (r: number) => rand(-r, r) * k;
+        // 光線のふちを走る稲妻と、床へ落ちる放電
+        for (let j = 0; j < 2; j++)
+          M.bolt(
+            go(from, s.dir, 0.3, q(0.5), q(0.5)),
+            { ...go(far, s.dir, 0, q(3)), y: Math.max(0.1, far.y + q(3)) },
+            s.el,
+            0.9 * k,
+            0.14,
+          );
+        const e = go(from, s.dir, rand(1.5, 11), q(1.4));
+        M.bolt(e, { ...go(e, s.dir, rand(-1, 1), q(2.6)), y: 0.05 }, s.el, 0.5, 0.18);
+        M.crackle(go(from, s.dir, rand(1, 8), 0, q(1.4)), 3, 1.5 * k, s.el, 0.16);
+        if (i % 2 === 0) B.ring(p.x, p.y, p.z, s.dir, (1.9 + (i % 3) * 0.35) * k, s.el, 0.26);
+        if (i % 3 === 0) {
+          B.flare(from.x, from.y, from.z, 1.7 * k, s.el, 0.12);
+          B.sparks(s.to.x, s.to.y, s.to.z, 12, s.el, 14);
+          s.fx.dust(e.x, e.z, s.dir + rand(-1, 1));
+        }
+        s.fx.addShake(0.34 * k + 0.1);
       });
     s.fx.debris(s.hand.x, s.hand.z, s.hand.y, 3, SHELL);
   },

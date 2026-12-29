@@ -10,6 +10,7 @@ import { SPECIALS } from '../../src/config/specials';
 import { CRAFT, CRAFTS, type CraftHit } from '../../src/config/crafts';
 import { KEYS, poseAt, type Key, type KeyId } from '../../src/config/keys';
 import { FLING } from '../../src/config/turns';
+import { PACE } from '../../src/config/key';
 import { STYLES } from '../../src/config/moves';
 import { solve } from '../../src/render/keypose';
 import { BONES, PARENT, sample } from '../../src/render/motion';
@@ -153,14 +154,14 @@ describe('舞台の技', () => {
       'rasen',
       'kyogeki',
       'hien',
-      null,
+      'yasha',
       'todome',
       'senjin',
       'fusatsu',
     ]);
     expect(SPECIALS.rulers.stage).toBe('soei');
     const of = (id: 'fists' | 'harisen' | 'stapler') => STYLES[id].techs.map((m) => m.stage ?? m.craft ?? null);
-    expect(of('fists')).toEqual(['hoga', 'kaijin', 'tettsui', 'shoten', 'insei', 'zero', null, 'zetsu']);
+    expect(of('fists')).toEqual(['hoga', 'kaijin', 'tettsui', 'shoten', 'insei', 'zero', 'rasetsu', 'zetsu']);
     expect(of('harisen')).toEqual(['bassen', 'shimotsuki', 'kokkan', 'gekirin', 'kabuto', 'yuki', 'mikazuki', 'koori']);
     expect(STYLES.psy.techs.map((m) => m.stage ?? null)).toEqual([
       'mijin',
@@ -172,6 +173,7 @@ describe('舞台の技', () => {
       'shoku',
       'hankyo',
     ]);
+    expect([ARTES.fists.stage, ARTES.rulers.stage]).toEqual(['mumyo', 'tsukumo']);
     expect([SPECIALS.psy.stage, ARTES.psy.stage]).toEqual(['crimson', 'kokuryu']);
     expect(of('stapler')).toEqual([null, 'sodan', null, 'chodan', 'soukyu', 'kage', 'senmen', 'setsuna']);
     expect([SPECIALS.fists.stage, SPECIALS.harisen.stage, SPECIALS.stapler.stage, ARTES.harisen.stage]).toEqual([
@@ -224,6 +226,18 @@ describe('舞台の技', () => {
     const s: Stage = STAGES.senjin;
     expect(Math.max(...s.foe!.map((m) => m.y ?? 0))).toBeGreaterThanOrEqual(20);
   });
+  it('終焉掌は、仁王の霊と5秒近く殴り続けてから、空へ跳んで投げ落とす', () => {
+    const S: Stage = STAGES.mumyo,
+      blows = S.hits.filter((h) => h.by);
+    expect(blows.length).toBeGreaterThan(50);
+    expect(blows.at(-1)!.at - blows[0].at).toBeGreaterThan(4.5);
+    expect(Math.max(...S.path.map((m) => m.y ?? 0))).toBeGreaterThan(6);
+  });
+  it('その場で撃つ・殴る技は、立ち位置を動かさない。扇面・掃射は宙に浮かない', () => {
+    for (const id of ['rasetsu', 'setsuna'] as const)
+      for (const m of (STAGES[id] as Stage).path) expect(m.z ?? STAGES[id].path[0].z, id).toBe(STAGES[id].path[0].z);
+    for (const m of STAGES.senmen.path as Stage['path']) expect(m.y ?? 0).toBe(0);
+  });
   it('十字・封殺陣は5回斬り、そのたびに相手の反対側へ抜ける', () => {
     expect(STAGES.fusatsu.hits.length).toBe(5);
     const at = (t: number) => [track(STAGES.fusatsu.path, t, 'x'), track(STAGES.fusatsu.path, t, 'z')];
@@ -234,7 +248,7 @@ describe('舞台の技', () => {
       [1.6, 1.76],
       [1.88, 2.08],
     ]) {
-      const [p, q] = [at(a), at(b)];
+      const [p, q] = [at(PACE.fusatsu(a)), at(PACE.fusatsu(b))];
       expect(p[0] * q[0] + p[1] * q[1], `${a}`).toBeLessThan(0);
     }
   });
