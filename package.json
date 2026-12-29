@@ -9,6 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "check": "node tests/check.mjs",
+    "test:moves": "node tests/e2e/moves.mjs",
     "test:e2e": "node tests/e2e/run.mjs",
     "test:checks": "node tests/e2e/checks.mjs",
     "format": "prettier --write \"src/**/*.{ts,css}\" \"tests/**/*.{ts,mjs}\" \"tools/**/*.mjs\"",

@@ -493,10 +493,12 @@ src/config/        調整値と文言
 ## テスト
 
 ```bash
+npm run check                     # ふだんはこれだけ。変えた所に関係する検査だけを自動で選ぶ（-- --dry で中身を見る）
 npm test                          # 暦・給料・成長・仕事・会話・番の順・動きの単体テスト
 npm run format                    # 書式をそろえる（Prettier）
-npm run build                     # 以下2つは dist を使うので先に実行
-npm run test:checks               # 表示5サイズ・タッチ・武器の技・滑らかさ・選択画面と画質・中断・保存・残業・最終局面・音・負荷
+npm run build                     # 以下は dist を使うので先に実行
+npm run test:moves                # 全技を打ち、当たり・相手が画面に入る割合・負荷を見る（武器名や acts.ts の名前で絞れる）
+npm run test:checks               # 技の編集では使わない。保存や操作を大きく作り替えたときの全体検査。画面・タッチ・手番・保存・物語・店・音（名前の一部で絞れる。SHOT=1 で写真も撮る）
 npm run test:e2e                  # タッチの自動操縦で、19場面を確認（名前の一部を渡すと絞れる）
 npm run test:e2e -- full          # 初日の朝から翌週の朝まで、働く・殴るの2通りで通す
 ```
