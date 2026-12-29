@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SPARE, SPARE_GLSL } from './glare';
 
 /** バラの花びらの竜巻。1回の描画で全部を出し、動きは頂点の計算だけで付ける */
-const N = 2600;
+const N = 2400;
 export class Petals {
   readonly mesh: THREE.InstancedMesh;
   private u;

@@ -53,7 +53,7 @@ export class Trail {
         fragmentShader: `${SPARE_GLSL}varying vec3 k, w; uniform vec3 uTint; float h(vec3 p){ return fract(sin(dot(floor(p), vec3(41.3, 289.1, 97.7))) * 43758.5453); }
         float ed(float e, float x){ float q = fwidth(x) * .75 + 1e-4; return smoothstep(e - q, e + q, x); }
         void main(){ float a = ed(mix(.96, .12, k.r), k.g) * step(k.b, h(w * vec3(9., 26., 9.)) + .001) * step(.02, k.r); if (a < .01) discard;
-        vec3 c = uTint / max(.001, max(uTint.r, max(uTint.g, uTint.b))); c = mix(c * ${CELFX.tone.shade}, c * ${CELFX.tone.main}, ed(mix(1., .42, k.r), k.g)); c = mix(c, mix(c, vec3(1.), .7) * ${CELFX.tone.core}, ed(mix(1.01, .84, k.r), k.g));
+        vec3 c = uTint / max(.001, max(uTint.r, max(uTint.g, uTint.b))); c = mix(c * c * .3, c * 1.05, smoothstep(.1, .75, k.g * k.r)); c = mix(c, mix(c, vec3(1.), .75) * 1.7, smoothstep(.72, 1., k.g) * k.r);
         gl_FragColor = vec4(c * a, a) * (${CELFX.alpha.trail} - k.b * ${(CELFX.alpha.trail - CELFX.alpha.ghost).toFixed(3)} ) * spareAt(gl_FragCoord.xy / uFrame);
         #include <colorspace_fragment>
         }`,
