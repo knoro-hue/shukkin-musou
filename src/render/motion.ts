@@ -166,6 +166,10 @@ const MAP: Record<string, (t: number) => Play> = {
   seal: ready('lead', 0.04, 0.08),
   pray: ready('lead', 0.04, 0.08),
   well: ready('lead', 0.04, 0.05),
+  raise: ready('lead', 0.04, 0.05),
+  untie: ready('lead', 0.04, 0.05),
+  grip: ready('lead', 0.06, 0.07),
+  thrust: ready('lead', 0.04, 0.05),
   unleash: ready('lead', 0.04, 0.05),
   // 街の人や敵が持つ、片手の構え
   sword: ready('lead', 0, 0.22, { clip: 'combat' }),
@@ -287,6 +291,10 @@ const GUARDS = new Set([
   'pray',
   'well',
   'unleash',
+  'raise',
+  'untie',
+  'grip',
+  'thrust',
   'gun',
   'sword',
 ]);

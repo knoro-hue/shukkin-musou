@@ -499,6 +499,7 @@ export class Game extends MenuFlow {
         this.world.fx.petals.spray =
         this.world.fx.ice.spray =
         this.world.fx.fire.spray =
+        this.world.fx.magic.spray =
           SPRAY[this.post.level];
       this.advanceTime(CHECK.now === 'slow' ? real * 0.5 : real);
       this.ui.update(real);
@@ -530,7 +531,7 @@ export class Game extends MenuFlow {
       P.grade = CINEMA_GRADE;
       P.blur = C.flash * 0.6;
       P.split = 0.12 + C.flash * 0.6;
-      P.drama = P.negative = P.lines = P.mono = 0;
+      P.drama = P.negative = P.lines = P.mono = P.haze = 0;
       P.flash = C.flash * (store.data.settings.shake ? 0.8 : 0.3);
       P.center.set(0.5, 0.5);
       P.dof = 1;
@@ -555,6 +556,7 @@ export class Game extends MenuFlow {
     P.negative = f.inverted && store.data.settings.shake ? 1 : 0;
     P.lines = f.lines;
     P.mono = f.mono;
+    P.haze = f.haze;
     // 放った瞬間は、術の出どころから光が差す
     const g = f.drama > 0.01 ? f.source : null,
       c = g ? w.cam.project(g.x, g.y, g.z) : s ? w.cam.project(this.player.x, 1.2 + s.y, this.player.z) : null;

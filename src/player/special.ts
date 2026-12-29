@@ -1,6 +1,7 @@
 import { audio, vibrate } from '../audio/audio';
 import { PLAIN_LIGHT, type Element } from '../config/look';
 import { firstHit, lastHit, SEAL, type Beat, type SpecialDef } from '../config/specials';
+import { STAGES, type Stage } from '../config/acts';
 import { FINALES, type Finale } from '../config/finales';
 import { DIVE, FINISH } from '../config/turns';
 import { clamp, dirTo, lerp, rand, turnTo } from '../core/math';
@@ -19,6 +20,8 @@ const ease = (k: number) => k * k * (3 - 2 * k),
   OTHER = new Vector3(),
   REACH = 6.5,
   /** 駆け抜けてから振り向くまで(秒) */ PASS = 0.12;
+/** 舞台で見せられるか。打ち上げる技は、大きな相手には使えない。術は、相手を選ばない */
+export const onStage = (d: SpecialDef, f: Foe) => !!d.stage && (!f.isBoss || !!(STAGES[d.stage] as Stage).cast);
 /** 必殺技の進行。台本（config/specials.ts）を時刻どおりに読む */
 export class Special {
   readonly el: Element;
@@ -125,7 +128,7 @@ export class Special {
     return this.target;
   }
   /** 舞台（battle/stage.ts）が進める */ get staged() {
-    return !!this.d.stage && !this.target.isBoss;
+    return onStage(this.d, this.target);
   }
   /** まだ決めの一撃が出ていない。この間、相手はゆっくり動く */
   get pending() {

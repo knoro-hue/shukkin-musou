@@ -17,20 +17,25 @@ interface Lick {
   /** 浮き上がる速さ（m/秒²） */ rise?: number;
   /** 色。省くと、本物の火と、すす */ tint?: number;
 }
+/** 黒い炎。芯は黒く、縁だけが紫に光る */
+export const BLACK = -1;
 const N: Record<Kind, number> = { flame: 760, ember: 300, smoke: 320 };
-const VERT = `attribute vec4 pos, vel; attribute vec3 mis, hue; uniform float uT; varying vec2 v; varying vec3 vC; varying float vA, vS, vT;
+const VERT = `attribute vec4 pos, vel; attribute vec3 mis, hue; uniform float uT; varying vec2 v; varying vec3 vC; varying float vA, vS, vT, vG;
 void main(){
   float t = uT - pos.w, a = t / vel.w; vA = a; vC = hue; vS = mis.y; vT = t; v = uv * 2. - 1.;
   if (a < 0. || a >= 1.) { gl_Position = vec4(0., 0., 2., 1.); return; }
   // 初めの勢いは空気ですぐ落ち、あとは熱で浮き上がる
   float d = (1. - exp(-3.2 * t)) / 3.2; vec3 p = pos.xyz + vel.xyz * d + vec3(0., mis.z * t * t * .5, 0.), now = vel.xyz * exp(-3.2 * t) + vec3(0., mis.z * t + .9, 0.);
   float w = mis.y * 40.; p.xz += vec2(sin(t * 7. + w), cos(t * 6. + w * 1.7)) * SWAY * a;
-  p.y = max(p.y, .03);
+  // 炎の根元が、床に切られないようにする
+  p.y = max(p.y, .03 + mis.x * GROUND);
   vec4 c = viewMatrix * vec4(p, 1.); vec2 g = (viewMatrix * vec4(now, 0.)).xy; float sp = length(g); g = sp > .001 ? g / sp : vec2(0., 1.);
   SHAPE
+  // 床に近い所は薄め、板の切れ目を見せない
+  vG = dot(viewMatrix[1].xyz, c.xyz) + cameraPosition.y;
   gl_Position = projectionMatrix * c;
 }`;
-const HEAD = `${SPARE_GLSL}varying vec2 v; varying vec3 vC; varying float vA, vS, vT;
+const HEAD = `${SPARE_GLSL}varying vec2 v; varying vec3 vC; varying float vA, vS, vT, vG;
 float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + vec2(1., 1.)), f.x), f.y); }
 float fbm(vec2 p){ return ns(p) * .54 + ns(p * 2.1 + 3.7) * .29 + ns(p * 4.4 + 9.1) * .17; }
@@ -38,9 +43,11 @@ float fbm(vec2 p){ return ns(p) * .54 + ns(p * 2.1 + 3.7) * .29 + ns(p * 4.4 + 9
 vec3 burn(float k){ vec3 c = mix(vec3(.07, .004, .001), vec3(.42, .022, .003), smoothstep(0., .26, k)); c = mix(c, vec3(.95, .15, .008), smoothstep(.22, .52, k)); c = mix(c, vec3(1.35, .5, .045), smoothstep(.48, .78, k)); return mix(c, vec3(1.9, 1.3, .5), smoothstep(.8, 1., k)); }
 // 気の炎。その色の暗い所から、色を保ったまま明るくなり、芯だけ白く抜ける
 vec3 glow(float k, vec3 q){ vec3 m = q / max(.001, max(q.r, max(q.g, q.b))); vec3 c = mix(m * m * .05, m * .5, smoothstep(0., .3, k)); c = mix(c, m * 1.12, smoothstep(.26, .56, k)); c = mix(c, mix(m, vec3(1.), .42) * 1.45, smoothstep(.52, .82, k)); return mix(c, mix(m, vec3(1.), .8) * 1.9, smoothstep(.82, 1., k)); }
-vec3 warm(float k){ return vC.r < 0. ? burn(k) : glow(k, vC); }
+vec3 black(float k){ float rim = mix(.3, 1., smoothstep(.45, .8, fract(vS * 7.3))); vec3 c = mix(vec3(.03, .004, .07), vec3(.4, .1, .82), rim); return mix(c, vec3(.004, .001, .009), smoothstep(.04, mix(.2, .5, rim), k)); }
+vec3 warm(float k){ return vC.r < -1.5 ? black(k) : vC.r < 0. ? burn(k) : glow(k, vC); }
 `;
-const TAIL = 'gl_FragColor *= spareAt(gl_FragCoord.xy / uFrame);\n#include <colorspace_fragment>\n}';
+const TAIL =
+  'gl_FragColor *= spareAt(gl_FragCoord.xy / uFrame) * smoothstep(0., .22, vG);\n#include <colorspace_fragment>\n}';
 const LOOK: Record<Kind, { sway: string; shape: string; frag: string }> = {
   flame: {
     sway: '.16',
@@ -52,16 +59,16 @@ const LOOK: Record<Kind, { sway: string; shape: string; frag: string }> = {
   // 根元は太く、先は細い
   float wide = mix(.95, .34, smoothstep(-.7, 1., v.y)), r = length(vec2(v.x / wide, v.y * .92)), d = min(1. - r, .62) * 1.15 + (n - .5) * 2.5 - vA * vA * 1.0 - .02;
   d *= smoothstep(1., .8, max(abs(v.x), abs(v.y)));
-  float a = smoothstep(.0, .13, d); if (a < .004) discard;
+  float a = smoothstep(.0, vC.r < -1.5 ? .42 : .13, d); if (a < .004) discard;
   float heat = clamp(d * 1.12, 0., 1.) * mix(1.02, .3, vA); vec3 c = warm(heat);
-  c = mix(warm(.2), c, smoothstep(.05, .2, d));
-  float k = smoothstep(0., .06, vA) * (1. - smoothstep(.6, 1., vA)); gl_FragColor = vec4(c * a * .8, a * .66) * k; ${TAIL}`,
+  if (vC.r > -1.5) c = mix(warm(.2), c, smoothstep(.05, .2, d));
+  float k = smoothstep(0., .06, vA) * (1. - smoothstep(.6, 1., vA));  gl_FragColor = vec4(c * a * .8, a * (vC.r < -1.5 ? .94 : .66)) * k; ${TAIL}`,
   },
   ember: {
     sway: '.45',
     shape:
       'float s = mis.x * (1. - a * .6), len = s * (1. + min(sp, 9.) * .55); c.xy += g * position.y * 2. * len + vec2(g.y, -g.x) * position.x * 2. * s;',
-    frag: `void main(){ float r = length(v), a = smoothstep(1., .35, r), blink = .65 + .35 * sin(vT * 34. + vS * 60.); vec3 c = warm(mix(1., .3, vA)) * blink * 1.5; a *= 1. - smoothstep(.7, 1., vA); gl_FragColor = vec4(c * a, a * .5); ${TAIL}`,
+    frag: `void main(){ float r = length(v), a = smoothstep(1., .35, r), blink = .65 + .35 * sin(vT * 34. + vS * 60.); vec3 c = (vC.r < -1.5 ? vec3(.62, .2, 1.1) : warm(mix(1., .3, vA))) * blink * 1.5; a *= 1. - smoothstep(.7, 1., vA); gl_FragColor = vec4(c * a, a * .5); ${TAIL}`,
   },
   smoke: {
     sway: '.3',
@@ -111,7 +118,9 @@ class Flock {
         blendDst: THREE.OneMinusSrcAlphaFactor,
         blendEquation: THREE.AddEquation,
         uniforms: { ...SPARE, uT: this.time },
-        vertexShader: VERT.replace('SWAY', L.sway).replace('SHAPE', L.shape),
+        vertexShader: VERT.replace('SWAY', L.sway)
+          .replace('GROUND', kind === 'flame' ? '.95' : kind === 'smoke' ? '.45' : '0.')
+          .replace('SHAPE', L.shape),
         fragmentShader: HEAD + L.frag,
       }),
       n,
@@ -127,6 +136,7 @@ class Flock {
     this.vel.setXYZW(i, ...p.v, p.life);
     this.mis.setXYZ(i, p.size, Math.random(), p.rise ?? 2.4);
     if (p.tint === undefined) this.hue.setXYZ(i, -1, 0, 0);
+    else if (p.tint === BLACK) this.hue.setXYZ(i, -2, 0, 0);
     else {
       C.set(p.tint);
       this.hue.setXYZ(i, C.r, C.g, C.b);

@@ -228,11 +228,12 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
     ],
   },
   psy: {
-    name: '終焉合掌・虚空葬',
-    read: 'しゅうえんがっしょう・こくうそう',
-    line: '虚空よ、これを葬れ',
+    name: 'クリムゾンフレア',
+    read: 'くりむぞんふれあ',
+    line: '落ちろ、紅き太陽。全てを灰に還せ',
     time: 3.5,
-    word: 'ズゥゥゥン',
+    word: 'ドゴォォォン',
+    stage: 'crimson',
     beats: [
       { t: 0.05, do: 'circle', r: 1.8, sec: 1.8 },
       { t: 0.5, do: 'gather', sec: 1.35 },

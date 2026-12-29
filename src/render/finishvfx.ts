@@ -1,4 +1,3 @@
-import { Vector3 } from 'three';
 import { audio } from '../audio/audio';
 import {
   FINISH_FEEL,
@@ -31,6 +30,7 @@ export interface FinishPlan extends FinishSpan {
   spec: FinishVfx;
   /** いまから当たるまでの秒数 */ hit: number;
   /** 周りを暗くする深さ（0〜1） */ duck: number;
+  /** 主な形を出さず、暗転・画角・反転・止めだけを受け持つ */ bare?: boolean;
   /** 段階に入った歩に呼ぶ。声・技ごとの光・字幕をつなぐ。BURST は当たる瞬間 */
   on?: Partial<Record<FinishPhase | 'BURST', () => void>>;
 }
@@ -155,6 +155,7 @@ export class FinishVFXRunner {
   private enter(k: FinishPhase) {
     const { fx } = this,
       P = this.plan!;
+    if (P.bare) return;
     if (k === 'HOLD') {
       fx.focus(FINISH_FEEL.hold);
       audio.hush(FINISH_FEEL.hold);
@@ -175,7 +176,7 @@ export class FinishVFXRunner {
     fx.hitStop(P.spec.hitStopMs / 1000);
     fx.addShake(0.3 + big * 0.4);
     audio.land();
-    if (P.spec.preset === 'light_arrows')
+    if (P.spec.preset === 'light_arrows' && !P.bare)
       for (const f of this.scene.foes()) {
         // 着弾の、十字の鋭い閃光
         for (const a of [0, HALF]) fx.blaze.streak(f.x, f.y, f.z, 2.6 * P.spec.size, a, this.el, 0.2, 0.035);
@@ -344,15 +345,13 @@ export class FinishVFXRunner {
       back = 1 - smooth(clamp((p - FINISH_PHASES.RECOVERY[0]) / 0.14, 0, 1));
     fx.duck = P.duck * smooth(clamp(p / FINISH_PHASES.HOLD[0], 0, 1)) * back;
     fx.fov = (fx.shakeOn ? 1 : 0.4) * spec.fovKick * smooth(clamp((this.t + run) / 0.12, 0, 1)) * back;
-    if (this.phase === 'ANTICIPATION' && (this.dust -= dt) <= 0) {
+    if (!P.bare && this.phase === 'ANTICIPATION' && (this.dust -= dt) <= 0) {
       this.dust = 0.05;
       const h = this.scene.hand(),
-        n = 3 + Math.round(7 * p),
-        dark = this.pal.dust === 'soot';
+        n = 3 + Math.round(7 * p);
       fx.blaze.converge(h.x, h.y, h.z, n, 2.2, this.el);
-      // 黒い粒を混ぜ、光だけの集まりにしない
-      if (dark) this.inhale(h, n);
     }
+    if (P.bare) return;
     if (spec.preset === 'void_collapse' || spec.preset === 'black_dragon') {
       const T = this.scene.foes()[0],
         dragon = spec.preset === 'black_dragon';
@@ -374,26 +373,6 @@ export class FinishVFXRunner {
         }
         s.ball.visible = s.gloom.visible = s.bob.uR.value > 0.02;
       }
-    }
-  }
-  /** 外から手元へ吸い込まれる、黒い粒 */
-  private inhale(h: P3, n: number) {
-    for (let i = 0; i < n; i++) {
-      V.randomDirection().multiplyScalar(2.4);
-      this.fx.blaze.puff(
-        h.x + V.x,
-        h.y + V.y * 0.7,
-        h.z + V.z,
-        [-V.x * 3, -V.y * 2.1, -V.z * 3],
-        0.32,
-        rand(0.1, 0.2),
-        this.pal.main,
-        1,
-        2,
-        0.6,
-        0,
-        0,
-      );
     }
   }
   /** 属性ごとの残滓。形が欠けて消える間、これだけが残る */
@@ -500,7 +479,6 @@ export class FinishVFXRunner {
 }
 /** 形を出し始める段階。体で打つ型は、刃や拳が届いてから出す */
 const SHOWN: Record<'STRIKE' | 'IMPACT', FinishPreset[]> = {
-    STRIKE: ['black_dragon', 'ice_pillars', 'light_arrows', 'void_collapse'],
-    IMPACT: ['slash_cross', 'shockwave_ring'],
-  },
-  V = new Vector3();
+  STRIKE: ['black_dragon', 'ice_pillars', 'light_arrows', 'void_collapse'],
+  IMPACT: ['slash_cross', 'shockwave_ring'],
+};

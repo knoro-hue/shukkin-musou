@@ -188,10 +188,11 @@ export const ARTES: Record<GearId, SpecialDef> = {
   psy: {
     name: '邪王炎殺黒龍殺',
     read: 'じゃおうえんさつこくりゅうさつ',
-    line: '暗黒の理を束ね、終焉の顎を呼び覚ませ。——開け、深淵の門……',
+    line: '封は解いた。もう二度と戻せん。——目覚めろ、終焉の顎……',
     cry: '焼き尽くせ——邪王炎殺黒龍殺！',
     time: 6.8,
     word: 'ゴォォォッ',
+    stage: 'kokuryu',
     fling: { slow: 0.9, knock: 14 },
     beats: [
       { t: 1.0, do: 'gather', sec: 2.3 },

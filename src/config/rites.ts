@@ -31,7 +31,8 @@ const RAD = Math.PI / 180,
   LOOK = 38 * RAD;
 const DOWN: V3 = [0.55, -1, -0.15];
 const pair = (h: Hand) => ({ L: h, R: h });
-export type RiteId = 'book' | 'chant' | 'aim' | 'release' | 'seal' | 'pray' | 'well' | 'unleash';
+export type RiteId =
+  'book' | 'chant' | 'aim' | 'release' | 'seal' | 'pray' | 'well' | 'unleash' | 'raise' | 'untie' | 'grip' | 'thrust';
 export const RITES: Record<RiteId, Rite> = {
   // 構え：開いた本を右手で胸の前に持ち、左手は下げておく
   book: {
@@ -106,19 +107,60 @@ export const RITES: Record<RiteId, Rite> = {
     square: true,
     tip: 0.16,
   },
+  // 掲げる：両の手のひらを空へ向け、頭上の火の玉を支える
+  raise: {
+    ...pair({ at: [0.24, 0.78, 0.3], palm: [0, 1, 0.05], tip: [0.5, 0.2, -0.85], elbow: [1, -0.3, 0.2], curl: 0.1 }),
+    bow: -0.32,
+    rate: 8,
+    square: true,
+    tip: -0.08,
+  },
+  // 右の前腕を立て、左手で包帯の端を引く
+  untie: {
+    L: { at: [0.16, -0.24, 0.62], palm: [-0.8, 0, -0.6], tip: [-0.6, 0.7, 0.2], elbow: [1, -0.7, 0], curl: 0.7 },
+    R: { at: [0.1, 0.02, 0.56], palm: [-0.2, 0.1, -1], tip: [0.1, 1, 0.05], elbow: [0.5, -1, 0.1], curl: 0.3 },
+    bow: 0.16,
+    rate: 8,
+    square: true,
+  },
+  // 暴れる右腕を、左手で押さえこむ
+  grip: {
+    L: { at: [-0.12, -0.42, 0.44], palm: [-0.5, -0.6, 0.5], tip: [-0.8, 0.1, 0.5], elbow: [1, -0.8, 0], curl: 0.8 },
+    R: { at: [0.16, -0.34, 0.6], palm: [0, 1, 0.1], tip: [0, 0.35, 0.95], elbow: [0.8, -0.9, -0.2], curl: 0.55 },
+    bow: 0.24,
+    rate: 9,
+    square: true,
+    tip: 0.05,
+  },
+  // 右手を突き出し、左手で支える
+  thrust: {
+    L: { at: [-0.06, -0.12, 0.62], palm: [-0.8, 0, 0.4], tip: [-0.3, 0.6, 0.7], elbow: [1, -0.8, 0], curl: 0.75 },
+    R: { at: [0.1, 0.1, 1.02], palm: [0, 0, 1], tip: [0, 1, 0.12], elbow: [0.8, -1, 0], curl: 0 },
+    bow: -0.06,
+    rate: 26,
+    square: true,
+    tip: 0.17,
+  },
 };
+const HANDS = new Set<string>([
+  'chant',
+  'aim',
+  'release',
+  'seal',
+  'pray',
+  'well',
+  'unleash',
+  'raise',
+  'untie',
+  'grip',
+  'thrust',
+]);
 /** その姿勢の、手の形。術でないときは null */
 export const riteOf = (pose: string, t: number): RiteId | null =>
   pose === 'mind'
     ? 'book'
-    : pose === 'chant' ||
-        pose === 'aim' ||
-        pose === 'release' ||
-        pose === 'seal' ||
-        pose === 'pray' ||
-        pose === 'well' ||
-        pose === 'unleash'
-      ? pose
+    : HANDS.has(pose)
+      ? (pose as RiteId)
       : pose === 'swing:invoke'
         ? t < -0.2
           ? 'chant'

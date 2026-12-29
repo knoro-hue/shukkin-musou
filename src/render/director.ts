@@ -391,6 +391,148 @@ export const SHOTS = {
       sec: 1.4,
       hand: 1,
     }),
+    /** 雲のうずまく空を、床から見上げる */ heaven: s({
+      yaw: [0.5, 0.8],
+      dist: [5.4, 5],
+      height: [0.5, 0.4],
+      on: [0.7, 0.8],
+      look: [4.5, 9.5],
+      fov: [66, 74],
+      roll: [0.05, -0.03],
+      sec: 1.1,
+      hand: 1,
+    }),
+    /** 空から床まで、落ちる雷を1枚に収める */ struck: s({
+      yaw: [1.1, 1.3],
+      dist: [7.6, 8.4],
+      height: [0.4, 0.5],
+      on: [0.9, 0.9],
+      look: [3.5, 2.6],
+      fov: [68, 60],
+      roll: [-0.05, 0.02],
+      sec: 0.9,
+      hand: 1.4,
+    }),
+    /** 相手の側へ寄って、弾ける光を見せる */ near: s({
+      yaw: [0.95, 1.35],
+      dist: [4.6, 5.4],
+      height: [0.7, 0.95],
+      on: [0.9, 0.9],
+      look: [1.25, 1.4],
+      fov: [58, 56],
+      roll: [0.05, -0.02],
+      sec: 1,
+      hand: 1,
+    }),
+    /** 囲まれた相手の周りを、外から回る */ siegeA: s({
+      yaw: [0.7, 1.5],
+      dist: [6.8, 7.6],
+      height: [1.2, 1.7],
+      on: [0.85, 0.85],
+      look: [1.9, 1.9],
+      fov: [62, 60],
+      sec: 1.7,
+      hand: 0.8,
+    }),
+    /** 辺り一面の爆発を、遠くから */ gulf: s({
+      yaw: [1.1, 1.3],
+      dist: [9.5, 12.5],
+      height: [1.2, 2.4],
+      on: [0.6, 0.6],
+      look: [2.4, 2.9],
+      fov: [64, 62],
+      roll: [0.05, -0.01],
+      sec: 1.6,
+      hand: 2,
+    }),
+    /** 頭上で育つ太陽を、正面の足元から */ sunup: s({
+      yaw: [2.7, 2.45],
+      dist: [5.2, 6.4],
+      height: [0.35, 0.4],
+      on: [0, 0.05],
+      look: [2.0, 3.3],
+      fov: [58, 66],
+      roll: [0.06, -0.02],
+      sec: 1.7,
+      hand: 1.2,
+    }),
+    /** 落ちていく太陽を、背中ごしに */ sunfall: s({
+      yaw: [0.5, 0.75],
+      dist: [6, 6.8],
+      height: [0.7, 0.9],
+      on: [0.2, 0.4],
+      look: [2.8, 1.9],
+      fov: [66, 66],
+      roll: [-0.06, 0.02],
+      sec: 0.7,
+      hand: 1.4,
+    }),
+    /** 空を巡る龍を見上げる */ beast: s({
+      yaw: [0.75, 1.15],
+      dist: [7.5, 9],
+      height: [0.5, 0.5],
+      on: [0.3, 0.5],
+      look: [4.2, 6.6],
+      fov: [72, 76],
+      roll: [0.06, -0.04],
+      sec: 1.6,
+      hand: 1.2,
+    }),
+    beastB: s({
+      yaw: [1.5, 1.8],
+      dist: [9.4, 8.4],
+      height: [0.4, 0.4],
+      on: [0.6, 0.85],
+      look: [7.4, 5],
+      fov: [76, 70],
+      roll: [-0.05, 0.05],
+      sec: 1.4,
+      hand: 1.4,
+    }),
+    /** 右腕の包帯へ、間近に寄る */ arm: s({
+      yaw: [2.35, 2.62],
+      dist: [2.1, 1.55],
+      height: [1.2, 1.32],
+      on: [0, 0],
+      look: [1.24, 1.3],
+      fov: [46, 38],
+      roll: [0.05, 0],
+      sec: 2,
+      hand: 0.6,
+    }),
+    /** もやの中に、相手だけが取り残される */ fogged: s({
+      yaw: [0.55, 0.85],
+      dist: [4, 3.4],
+      height: [1.0, 1.05],
+      on: [1, 1],
+      look: [1.15, 1.15],
+      fov: [50, 46],
+      sec: 0.7,
+      hand: 1,
+    }),
+    behind: s({
+      yaw: [2.6, 2.8],
+      dist: [3.2, 3],
+      height: [0.8, 0.9],
+      on: [0.6, 0.6],
+      look: [1.1, 1.1],
+      fov: [50, 46],
+      sec: 0.5,
+      hand: 0.5,
+    }),
+    /** 上がり切った空の上で、弧を描く一太刀 */ summit: s({
+      yaw: [1.35, 1.75],
+      dist: [5, 4.4],
+      height: [0.9, 0.7],
+      on: [0.5, 0.5],
+      look: [1.1, 0.95],
+      fov: [60, 56],
+      roll: [-0.08, 0.05],
+      sec: 0.8,
+      rise: 1,
+      lift: 1,
+      hand: 0.5,
+    }),
     duel: s({
       yaw: [1.2, 1.55],
       dist: [3.3, 2.9],
@@ -862,6 +1004,7 @@ export class Director {
     return !!this.q;
   }
   /** 武器の長さに合わせた、距離の倍率 */ zoom = 1;
+  /** カメラを置ける、戦いの場の中心からの距離（m）。室内では、机やガラスの手前で止める */ bound = 99;
   /** 切り替わった直後か */ fresh = false;
   /** すれ違っても、向きの基準を変えない */ hold = false;
   /** 前の構図から移る残り時間と、その長さ。0 なら切り替え */ private left = 0;
@@ -929,6 +1072,14 @@ export class Director {
     // 見上げる構図では、カメラは低い所に残す
     f.height = v(q.height) * (0.5 + big * 0.5) + (q.rise === undefined ? up * 0.5 : (q.lift ?? 0) * up);
     f.fov = v(q.fov);
+    if (this.bound < 99) {
+      const far = f.dist;
+      while (f.dist > 2.4 && Math.hypot(f.x + Math.sin(f.yaw) * f.dist, f.z + Math.cos(f.yaw) * f.dist) > this.bound)
+        f.dist -= 0.1;
+      // 寄った分だけ画角を広げ、写る広さを保つ
+      if (f.dist < far)
+        f.fov = Math.min(86, (Math.atan((Math.tan((f.fov * Math.PI) / 360) * far) / f.dist) * 360) / Math.PI);
+    }
     f.shift = q.shift ?? 0;
     f.roll = q.roll ? v(q.roll) * this.side : 0;
     if (this.left > 0) {

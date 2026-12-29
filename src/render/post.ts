@@ -28,6 +28,7 @@ export class Post {
   /** 放った瞬間の、明暗の強さ。中心から光が差し、周りが落ちる */ drama = 0;
   /** 解放の瞬間：明暗の反転（0か1）と、集中線の濃さ（0〜1） */ negative = 0;
   lines = 0;
+  /** もやの中で、輪郭の線を薄める量（0〜1） */ haze = 0;
   /** 白黒にする割合（0〜1） */ mono = 0;
   /** 空気のゆがみ：中心、輪の半径、強さ */ readonly wave = new THREE.Vector4(0.5, 0.5, 0, 0);
   /** 熱のゆらぎ：中心、半径（画面の高さに対する割合）、強さ */ readonly heat = new THREE.Vector4(0.5, 0.5, 0.3, 0);
@@ -314,6 +315,7 @@ export class Post {
     u.bloom.value = g.bloom * (1 - CELFX.peak.bloom * Math.min(1, Math.max(this.drama, this.lines, this.negative)));
     u.neg.value = this.negative;
     u.lines.value = this.lines;
+    u.ink.value = 0.75 * (1 - this.haze);
     u.expo.value = g.expo;
     u.contrast.value = g.contrast * (1 + this.mono * 0.55);
     u.sat.value = g.sat * (1 - this.mono);
