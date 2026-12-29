@@ -29,7 +29,7 @@ export const MERCY = { step: 0.12, min: 0.5 };
 /** 敵は主人公のレベルに合わせて強くなる。1レベルごとの伸び。武器や能力の育ちにも負けないようにする */
 export const FOE_GROW = { hp: 0.13, power: 0.038, exp: 0.12, yen: 0.05 };
 
-/** 倒したときの戦利品。lv は主人公のレベルとの差、yen は [下限, 上限]、shard と orb は落とす確率 */
+/** 倒したときの戦利品。lv は主人公のレベルとの差、yen は [下限, 上限]、shard はカケラを落とす確率、n はその個数（1個ずつ種類が決まる）、orb は魔晶石の確率 */
 export interface Reward {
   lv: number;
   exp: number;
@@ -48,26 +48,26 @@ const r = (lv: number, exp: number, yen: [number, number], shard = 0, n = 1, orb
 });
 export type SpoilId = EnemyId | 'boss';
 export const REWARD: Record<SpoilId, Reward> = {
-  walker: r(-1, 10, [300, 1200], 0.15),
-  mate: r(0, 12, [300, 1200], 0.2),
-  phone: r(0, 14, [500, 1800], 0.25),
-  tout: r(1, 18, [1200, 4000], 0.4, 1, 0.03),
-  ghost: r(1, 18, [500, 1800], 0.3),
-  ghostPaper: r(1, 18, [500, 1800], 0.3),
-  jerk: r(1, 24, [1500, 5000], 0.5, 1, 0.04),
-  tourist: r(0, 14, [500, 1800], 0.3, 1, 0.02),
-  pack: r(0, 14, [500, 1800], 0.3, 1, 0.02),
-  maid: r(4, 60, [4000, 9000], 1, 2, 0.12),
-  thug: r(0, 14, [800, 2500], 0.3),
-  collector: r(2, 70, [10_000, 20_000], 1, 2, 0.15),
+  walker: r(-1, 10, [300, 1200], 1, 5),
+  mate: r(0, 12, [300, 1200], 1, 6),
+  phone: r(0, 14, [500, 1800], 1, 6),
+  tout: r(1, 18, [1200, 4000], 1, 8, 0.03),
+  ghost: r(1, 18, [500, 1800], 1, 8),
+  ghostPaper: r(1, 18, [500, 1800], 1, 8),
+  jerk: r(1, 24, [1500, 5000], 1, 10, 0.04),
+  tourist: r(0, 14, [500, 1800], 1, 5, 0.02),
+  pack: r(0, 14, [500, 1800], 1, 5, 0.02),
+  maid: r(4, 60, [4000, 9000], 1, 40, 0.12),
+  thug: r(0, 14, [800, 2500], 1, 5),
+  collector: r(2, 70, [10_000, 20_000], 1, 40, 0.15),
   // 上司は、減給と評価を引き換えにするので、月給の3〜8割を落とす
-  chief: r(2, 90, [80_000, 120_000], 0.9, 2, 0.25),
-  boss: r(3, 260, [140_000, 200_000], 0.9, 3, 0.5),
-  joker: r(8, 600, [300_000, 300_000], 1, 4, 1),
+  chief: r(2, 90, [80_000, 120_000], 1, 60, 0.25),
+  boss: r(3, 260, [140_000, 200_000], 1, 110, 0.5),
+  joker: r(8, 600, [300_000, 300_000], 1, 110, 1),
 };
 /** 道をふさぐ集団を全員どかしたときの、おまけ */
-export const PARTY_BONUS = r(0, 20, [2000, 5000], 1, 2, 0.12);
-/** 戦利品のカケラ。社長とジョーカーの物は、本人とレア敵だけが落とす */
+export const PARTY_BONUS = r(0, 20, [2000, 5000], 1, 10, 0.12);
+/** 戦利品のカケラ。天晶・星晶・覇晶は、役職者だけが落とす（arms.ts の EXTRA） */
 export const COMMON_SHARDS: ShardId[] = ['post', 'meet', 'cost', 'guts'];
 
 /** 殴った相手に加勢する人数 [最小, 最大]。書いていない敵は1人で来る */
@@ -102,7 +102,7 @@ export const RARES: Record<RareId, Rare> = {
     power: 1,
     exp: 2,
     yen: 8,
-    shard: 0,
+    shard: 15,
     orb: 0.1,
     arm: 0,
     limit: 6,
@@ -116,7 +116,7 @@ export const RARES: Record<RareId, Rare> = {
     power: 1.1,
     exp: 2.5,
     yen: 2,
-    shard: 4,
+    shard: 50,
     orb: 0.6,
     arm: 0,
     limit: 0,
@@ -130,7 +130,7 @@ export const RARES: Record<RareId, Rare> = {
     power: 1.35,
     exp: 6,
     yen: 6,
-    shard: 6,
+    shard: 60,
     orb: 1,
     arm: 1,
     limit: 0,
@@ -138,6 +138,8 @@ export const RARES: Record<RareId, Rare> = {
     line: 'ただ者ではない。武器を落とす！',
   },
 };
+/** 伝説の敵が必ず落とす、LR用の覇晶 */
+export const LEGEND_LR = 1;
 export const RARE_IDS = Object.keys(RARES) as RareId[];
 
 /** 1戦で進む時刻（分）。朝に寄り道しすぎると遅刻する */

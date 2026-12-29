@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   DROPS,
+  EXTRA,
   GIFTS,
   KINDS,
+  LR_GIFTS,
+  LR_MAX,
   NODE_IDS,
   NODES,
   RANK_MAX,
@@ -15,8 +18,9 @@ import { UNITS } from '../../src/config/units';
 import { ARTES } from '../../src/config/artes';
 import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
 import type { GearId } from '../../src/config/weapons';
-import { armOf, armState, loot, PLAIN, rankUp, unlock, useKind } from '../../src/life/arms';
+import { armOf, armState, isLR, loot, PLAIN, rankUp, unlock, useKind } from '../../src/life/arms';
 import { foeLevel } from '../../src/life/level';
+import { giveArm } from '../../src/life/gacha';
 import { newLife, reviveLife } from '../../src/life/life';
 
 const GEARS = Object.keys(KINDS) as GearId[],
@@ -39,7 +43,6 @@ describe('武器の成長', () => {
       const l = rich(),
         a = armOf(armState(l, g), g);
       for (let i = 1; i < RANK_MAX; i++) expect(rankUp(l, g)).toBe('');
-      expect(rankUp(l, g)).not.toBe('');
       const b = armOf(armState(l, g), g);
       expect(b.rank).toBe(30);
       expect(b.tier).toBe(3);
@@ -47,6 +50,39 @@ describe('武器の成長', () => {
       expect(b.atk).toBeLessThan(2);
       expect(b.crit).toBeLessThan(0.5);
     }
+  });
+  it('30の先はLRに進化して50まで上がり、専用の能力が加わる。覇晶だけは節目に要る', () => {
+    for (const g of GEARS) {
+      const l = rich();
+      armState(l, g).rank = RANK_MAX;
+      const a = armOf(armState(l, g), g);
+      l.shards.lr = 2;
+      expect(rankUp(l, g)).toContain('覇晶');
+      expect(isLR(armState(l, g))).toBe(false);
+      l.shards.lr = 999;
+      for (const s of SHARD_IDS) l.shards[s] = 9999;
+      expect(rankUp(l, g)).toBe('');
+      const b = armOf(armState(l, g), g);
+      expect(b.tier).toBe(4);
+      expect(b.gifts).toContain(LR_GIFTS[g].id);
+      expect(GIFTS[g].map((q) => q.id)).not.toContain(LR_GIFTS[g].id);
+      expect(b.atk).toBeGreaterThan(a.atk + 0.3);
+      while (armState(l, g).rank < LR_MAX) expect(rankUp(l, g)).toBe('');
+      expect(rankUp(l, g)).not.toBe('');
+      const c = armOf(armState(l, g), g);
+      for (const id of STAT_IDS) expect(c[id], `${g} ${id}`).toBeGreaterThan(b[id]);
+      expect(c.atk).toBeLessThan(3);
+      expect(c.crit).toBeLessThan(0.6);
+      // 重なった★5は、ランクを下げずに覇晶になる
+      const n = l.shards.lr!;
+      armState(l, g).kinds.push(3);
+      giveArm(l, g, 3, 5);
+      expect([armState(l, g).rank, l.shards.lr]).toEqual([LR_MAX, n + 1]);
+      expect(reviveLife(JSON.parse(JSON.stringify(l))).arms[g]!.rank).toBe(LR_MAX);
+    }
+    const lr = Array.from({ length: LR_MAX - 1 }, (_, i) => rankPrice(i + 1).lr ?? 0);
+    expect(lr.reduce((p, q) => p + q)).toBe(17);
+    expect(lr.slice(0, RANK_MAX - 1).every((q) => !q)).toBe(true);
   });
   it('お金かカケラが足りないと上がらず、減りもしない', () => {
     const l = newLife(1);
@@ -58,7 +94,7 @@ describe('武器の成長', () => {
     expect(l.money).toBe(1e6);
   });
   it('費用はランクとともに上がる', () => {
-    for (let r = 2; r < RANK_MAX; r++) expect(rankPrice(r).money!).toBeGreaterThan(rankPrice(r - 1).money!);
+    for (let r = 2; r < LR_MAX; r++) expect(rankPrice(r).money!).toBeGreaterThan(rankPrice(r - 1).money!);
   });
   it('派生はランクと順番を守って解放する', () => {
     const l = rich();
@@ -99,13 +135,15 @@ describe('武器の成長', () => {
     expect(loot(l, 'sakura')).toBeNull();
   });
   it('どのカケラにも、落とす相手がいる', () =>
-    expect(new Set(Object.values(DROPS).map((q) => q[0]))).toEqual(new Set(SHARD_IDS)));
+    expect(
+      new Set([...Object.values(DROPS).map((q) => q[0]), ...Object.values(EXTRA).flatMap((q) => Object.keys(q))]),
+    ).toEqual(new Set(SHARD_IDS)));
   it('古い保存や壊れた値を直す', () => {
     const l = reviveLife({
       hero: 'taira',
       arms: { fists: { rank: 99, kind: 8, kinds: [7], nodes: ['x' as never], slots: [7] } },
     });
-    expect(l.arms.fists).toEqual({ rank: 30, kind: 0, kinds: [0], nodes: [], slots: [] });
+    expect(l.arms.fists).toEqual({ rank: LR_MAX, kind: 0, kinds: [0], nodes: [], slots: [] });
     expect(l.shards).toEqual({});
     // 魔晶石のなかった頃の保存には、はじめの2つを配る
     const o = reviveLife({ day: 3 });

@@ -221,8 +221,13 @@ export abstract class TalkFlow extends Flow {
       l.pay += REWARD.pay;
       l.rating = 100;
       l.shards.trump = (l.shards.trump ?? 0) + REWARD.trump;
+      l.shards.lr = (l.shards.lr ?? 0) + REWARD.lr;
       l.log.push({ label: '専務の不正を暴いた', pay: REWARD.pay, rating: 0 });
-      this.ui.report({ label: `社長賞 ${yen(REWARD.money)}・ジェム${REWARD.gems}`, pay: REWARD.pay, rating: 0 });
+      this.ui.report({
+        label: `社長賞 ${yen(REWARD.money)}・ジェム${REWARD.gems}・覇晶${REWARD.lr}`,
+        pay: REWARD.pay,
+        rating: 0,
+      });
       this.ui.chapter('完', '押していない判', '明日も、普通に働いて帰る。');
       audio.sfx('clear');
     } else audio.sfx('pickup');

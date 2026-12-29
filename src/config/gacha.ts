@@ -12,7 +12,7 @@ export const GACHA = {
   /** もらえるジェム：1週間の勤め、大成功、強敵 */ weekly: 200,
   great: 20,
   rival: 100,
-  /** 持っている武器が重なったとき、代わりに上がるランク（最高なら星晶のカケラ） */ dupe5: 3,
+  /** 持っている武器が重なったとき、代わりに上がるランク（ランク30からは、★5で覇晶、★4で天晶） */ dupe5: 3,
   dupe4: 1,
 };
 /** 強敵が武器を直接落とす確率 */
@@ -26,19 +26,19 @@ export type Goods = {
   w: number;
 };
 export const GOODS3: Goods[] = [
-  { shard: 'post', n: 3, w: 4 },
-  { shard: 'meet', n: 1, w: 3 },
-  { shard: 'cost', n: 1, w: 3 },
-  { shard: 'guts', n: 1, w: 3 },
+  { shard: 'post', n: 15, w: 4 },
+  { shard: 'meet', n: 10, w: 3 },
+  { shard: 'cost', n: 10, w: 3 },
+  { shard: 'guts', n: 10, w: 3 },
   { money: 4_000, n: 1, w: 3 },
 ];
 export const GOODS4: Goods[] = [
-  { shard: 'meet', n: 4, w: 3 },
-  { shard: 'cost', n: 4, w: 3 },
-  { shard: 'guts', n: 4, w: 3 },
-  { shard: 'top', n: 2, w: 3 },
+  { shard: 'meet', n: 30, w: 3 },
+  { shard: 'cost', n: 30, w: 3 },
+  { shard: 'guts', n: 30, w: 3 },
+  { shard: 'top', n: 8, w: 3 },
   { orb: true, n: 1, w: 4 },
-  { shard: 'trump', n: 1, w: 1 },
+  { shard: 'trump', n: 3, w: 1 },
 ];
 /** 仮の販売所。実際の請求はなく、支払い情報も扱わない */
 export const PACKS = [

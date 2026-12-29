@@ -130,6 +130,6 @@ describe('福引', () => {
     expect(armState(l, 'harisen').rank).toBe(1 + GACHA.dupe5);
     armState(l, 'harisen').rank = RANK_MAX;
     giveArm(l, 'harisen', 3, 5);
-    expect(l.shards.trump).toBe(1);
+    expect(l.shards.lr).toBe(1);
   });
 });

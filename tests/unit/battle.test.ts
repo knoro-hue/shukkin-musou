@@ -79,8 +79,8 @@ describe('戦利品', () => {
       const l = newLife(1),
         lv = foeLevel(l, 'chief', who),
         s = collect(l, [{ id: 'chief', who, lv: 1 }], false, () => 0.99);
-      expect(s.shards[DROPS[who][0]]).toBe(DROPS[who][1]);
-      expect(l.shards[DROPS[who][0]]).toBe(DROPS[who][1]);
+      expect(s.shards[DROPS[who][0]]).toBeGreaterThanOrEqual(DROPS[who][1]);
+      expect(l.shards).toEqual(s.shards);
       expect(s.gems).toBeGreaterThan(0);
       l.lv = 1;
       expect(foeLevel(l, 'chief', who)).toBe(lv + 1);
@@ -94,9 +94,23 @@ describe('戦利品', () => {
     expect(get([{ id: 'walker', lv: 1 }], true).yen).toBeGreaterThan(one.yen);
     expect(get([{ id: 'walker', lv: 20 }]).exp).toBeGreaterThan(one.exp * 2);
   });
+  it('雑魚でも必ずカケラを落とし、役職者は一桁多い。覇晶は絞る', () => {
+    let k = 0;
+    const r = () => (k = (k * 16807 + 7919) % 2147483647) / 2147483647,
+      sum = (s: Partial<Record<string, number>>) => Object.values(s).reduce<number>((p, q) => p + (q ?? 0), 0),
+      get = (id: SpoilId, who?: string) => collect(newLife(1), [{ id, who, lv: 1 }], false, r).shards;
+    for (const id of ['walker', 'mate', 'phone', 'tout', 'jerk', 'tourist', 'pack', 'thug'] as SpoilId[])
+      expect(sum(get(id)), id).toBeGreaterThanOrEqual(3);
+    for (const who of ['kawabe', 'noguchi', 'morishita']) expect(sum(get('chief', who)), who).toBeGreaterThan(50);
+    let lr = 0;
+    for (let i = 0; i < 2000; i++) lr += get('chief', 'noguchi').lr ?? 0;
+    expect(lr / 2000).toBeGreaterThan(0.05);
+    expect(lr / 2000).toBeLessThan(0.16);
+  });
   it('社長とジョーカーのカケラは、ふつうの敵からは出ない', () => {
     expect(COMMON_SHARDS).not.toContain('top');
     expect(COMMON_SHARDS).not.toContain('trump');
+    expect(COMMON_SHARDS).not.toContain('lr');
     for (const id of COMMON_SHARDS) expect(SHARD_IDS).toContain(id);
   });
 });

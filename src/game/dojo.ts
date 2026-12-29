@@ -1,6 +1,7 @@
 import type { World } from '../combat/world';
 import type { Command } from '../battle/fight';
 import { Mob } from '../battle/foe';
+import { RANK_MAX } from '../config/arms';
 import { HERO_IDS, HEROES } from '../config/heroes';
 import { describe, STYLES } from '../config/moves';
 import { BREAK, HOME } from '../config/turns';
@@ -27,7 +28,7 @@ export function master(hero = HERO_IDS[0]): Life {
   const l = empower(newLife(1, hero));
   for (const g of GEARS) {
     armState(l, g);
-    perfect(l, g);
+    perfect(l, g, RANK_MAX);
   }
   return l;
 }

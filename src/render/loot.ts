@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rand } from '../core/math';
 
-const MAX = 32;
+const MAX = 72;
 interface Bit {
   t: number;
   x: number;
@@ -38,7 +38,7 @@ export class Loot {
         const a = rand(0, 6.28),
           s = rand(1.2, 3.2);
         bits.push({
-          t: -i * 0.03,
+          t: -i * Math.min(0.03, 0.5 / n),
           x,
           y: y + 1,
           z,

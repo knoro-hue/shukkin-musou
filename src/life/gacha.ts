@@ -32,12 +32,12 @@ export function giveArm(l: Life, g: GearId, i: number, star: 4 | 5): Prize {
     s.kind = i;
     return { star, name, gear: g, fresh: true, note: first ? '初めての武器' : `${WEAPONS[g].name}の新しい種類` };
   }
-  const up = Math.min(RANK_MAX - s.rank, star === 5 ? GACHA.dupe5 : GACHA.dupe4);
+  const up = Math.min(Math.max(0, RANK_MAX - s.rank), star === 5 ? GACHA.dupe5 : GACHA.dupe4);
   if (up) {
     s.rank += up;
     return { star, name, gear: g, note: `重なった：ランク+${up}` };
   }
-  const id = star === 5 ? 'trump' : 'top';
+  const id = star === 5 ? 'lr' : 'top';
   l.shards[id] = (l.shards[id] ?? 0) + 1;
   return { star, name, gear: g, note: `重なった：${SHARDS[id].name}` };
 }

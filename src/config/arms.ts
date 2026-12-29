@@ -4,7 +4,14 @@ import type { GearId } from './weapons';
 /** 武器の成長。種類・ランク・能力値・カケラ・派生の数値は、全てここで決める */
 export type StatId = 'atk' | 'speed' | 'reach' | 'crit' | 'burst' | 'stagger' | 'knock' | 'elem' | 'gauge' | 'skill';
 export type Stats = Record<StatId, number>;
+/** ふつうに鍛えられる上限。この先は、LRに進化させると LR_MAX まで上がる */
 export const RANK_MAX = 30;
+export const LR_MAX = 50;
+/** LRの強さ：進化した瞬間に足す値と、31からの伸びの倍率 */
+export const LR: { add: Partial<Stats>; boost: number } = {
+  add: { atk: 0.3, burst: 0.3, stagger: 0.2, gauge: 0.2 },
+  boost: 1.6,
+};
 
 /** 名前、説明、ランク1の値、1ランクごとの伸び、画面に出す形 */
 export const STATS: Record<StatId, { name: string; note: string; base: number; grow: number; unit: '' | '%' | 'cm' }> =
@@ -23,7 +30,7 @@ export const STATS: Record<StatId, { name: string; note: string; base: number; g
 export const STAT_IDS = Object.keys(STATS) as StatId[];
 
 /** 倒すと落とすカケラ */
-export type ShardId = 'post' | 'meet' | 'cost' | 'guts' | 'top' | 'trump';
+export type ShardId = 'post' | 'meet' | 'cost' | 'guts' | 'top' | 'trump' | 'lr';
 export const SHARDS: Record<ShardId, { name: string; from: string }> = {
   post: { name: '霊銀のカケラ', from: '木村・飯干・松浦' },
   meet: { name: '風晶のカケラ', from: '幹部 長田' },
@@ -31,27 +38,54 @@ export const SHARDS: Record<ShardId, { name: string; from: string }> = {
   guts: { name: '炎晶のカケラ', from: '幹部 西村' },
   top: { name: '天晶のカケラ', from: '社長 永井' },
   trump: { name: '星晶のカケラ', from: 'ジョーカー 西尾' },
+  lr: { name: '覇晶', from: '社長・専務・ジョーカー・伝説の敵（まれに役職者）' },
 };
 export const SHARD_IDS = Object.keys(SHARDS) as ShardId[];
 export type Price = { money?: number } & Partial<Record<ShardId, number>>;
 /** 人物の id → 落とすカケラと個数 */
 export const DROPS: Record<string, [ShardId, number]> = {
-  kawabe: ['post', 3],
-  noguchi: ['post', 2],
-  morishita: ['post', 2],
-  M: ['meet', 3],
-  C: ['cost', 3],
-  G: ['guts', 3],
-  president: ['top', 3],
-  joker: ['trump', 2],
+  kawabe: ['post', 70],
+  noguchi: ['post', 55],
+  morishita: ['post', 45],
+  M: ['meet', 90],
+  C: ['cost', 90],
+  G: ['guts', 90],
+  president: ['top', 20],
+  joker: ['trump', 8],
 };
-/** 強敵は倒されるたびにレベルが1つ上がって戻る。その上限と、カケラが1個増える間隔 */
-export const REMATCH = { max: 20, bonusEvery: 3, bonusMax: 4 };
+/** 役職者がさらに落とす、珍しい素材の個数。1未満は確率。覇晶（LR用）だけは絞る */
+export const EXTRA: Record<string, Partial<Record<ShardId, number>>> = {
+  morishita: { top: 2, lr: 0.1 },
+  noguchi: { top: 2, lr: 0.1 },
+  kawabe: { top: 3, trump: 0.3, lr: 0.15 },
+  M: { top: 5, trump: 1, lr: 0.35 },
+  C: { top: 5, trump: 1, lr: 0.35 },
+  G: { top: 5, trump: 1, lr: 0.35 },
+  president: { trump: 2, lr: 1 },
+  joker: { top: 10, lr: 2 },
+  mido: { top: 20, trump: 5, lr: 3 },
+  H: { top: 20, trump: 5, lr: 3 },
+};
+/** 強敵は倒されるたびにレベルが1つ上がって戻る。その上限と、カケラが bonus 割増しになる間隔 */
+export const REMATCH = { max: 20, bonusEvery: 3, bonusMax: 4, bonus: 0.25 };
 
-/** 次のランクへの費用。10・20で必要なカケラが増える */
+/** 次のランクへの費用。10・20で必要なカケラが増える。30からはLRで、35・40・45・50の前に覇晶が要る */
 export function rankPrice(rank: number): Price {
   const p: Price = { money: 2_000 + rank * 1_000 },
     k = (['meet', 'cost', 'guts'] as const)[rank % 3];
+  if (rank >= RANK_MAX) {
+    const at = rank - RANK_MAX,
+      n = 15 + at * 2,
+      lr = { 30: 3, 34: 2, 39: 3, 44: 4, 49: 5 }[rank];
+    return {
+      money: 60_000 + at * 20_000,
+      post: n,
+      meet: n,
+      cost: n,
+      guts: n,
+      ...(lr ? { top: 10, trump: 2, lr } : {}),
+    };
+  }
   if (rank >= 29) return { ...p, top: 3, trump: 1 };
   if (rank >= 20) return { ...p, post: 3, [k]: 2 };
   if (rank >= 10) return { ...p, post: 2, [k]: 1 };
@@ -112,6 +146,15 @@ export const GIFTS: Record<GearId, { id: GiftId; name: string; note: string }[]>
   harisen: [gift('wave', '黒炎波'), gift('after', '冥王の怒り'), gift('execute', '断罪の刃')],
   stapler: [gift('split', '双発機構'), gift('execute', '終末の魔弾'), gift('opener', '神速装填')],
   psy: [gift('split', '並列詠唱'), gift('aegis', '虚空障壁'), gift('after', '虚空の残響')],
+};
+
+/** LRに進化すると、自動で加わる4つ目の能力 */
+export const LR_GIFTS: Record<GearId, { id: GiftId; name: string; note: string }> = {
+  fists: gift('after', '天地鳴動'),
+  rulers: gift('execute', '月下終断'),
+  harisen: gift('thirst', '冥王の息吹'),
+  stapler: gift('wave', '雷神連鎖'),
+  psy: gift('flow', '全知の書'),
 };
 
 /** 種類。能力値への足し引き。見た目は柄糸と金具の色だけが変わる（render/arsenal.ts の TINTS）。1つ目が基本の品 */

@@ -1,4 +1,4 @@
-import { KINDS, NODE_IDS, RANK_MAX, SHARD_IDS } from '../config/arms';
+import { KINDS, LR_MAX, NODE_IDS, SHARD_IDS } from '../config/arms';
 import { CAT, CAT_IDS } from '../config/cats';
 import { BAG_MAX, ITEM_IDS } from '../config/items';
 import { ORB_IDS, ORBS, SOCKET } from '../config/orbs';
@@ -43,12 +43,12 @@ export function refill(l: Life) {
   l.trained = false;
   l.fed = l.patted = l.gym = 0;
 }
-/** その武器を一気に最高まで鍛える。できたら空文字 */
-export function perfect(l: Life, g: GearId): string {
+/** その武器を一気に最高（LRの上限）まで鍛える。top で止めるランクを選べる。できたら空文字 */
+export function perfect(l: Life, g: GearId, top = LR_MAX): string {
   const s = armState(l, g);
   if (!l.plus) return '強くてニューゲームだけ';
-  if (s.rank >= RANK_MAX && s.nodes.length === NODE_IDS.length) return 'もう極めてある';
-  s.rank = RANK_MAX;
+  if (s.rank >= top && s.nodes.length === NODE_IDS.length) return 'もう極めてある';
+  s.rank = top;
   s.nodes = [...NODE_IDS];
   return '';
 }

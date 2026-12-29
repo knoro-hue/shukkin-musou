@@ -1,10 +1,19 @@
 import { OUTFITS } from '../config/heroes';
 import { DROPS, type ShardId } from '../config/arms';
-import { COMMON_SHARDS, PARTY_BONUS, RARES, REWARD, type RareId, type Reward, type SpoilId } from '../config/battle';
+import {
+  COMMON_SHARDS,
+  LEGEND_LR,
+  PARTY_BONUS,
+  RARES,
+  REWARD,
+  type RareId,
+  type Reward,
+  type SpoilId,
+} from '../config/battle';
 import { CAT } from '../config/cats';
 import { DROP_ARM, GACHA } from '../config/gacha';
 import { FOUND_IDS, SOCKET } from '../config/orbs';
-import { loot } from './arms';
+import { extra, loot } from './arms';
 import { growCat, myCat } from './cats';
 import { armsOf, giveArm, type Prize } from './gacha';
 import { foeScale, gainExp } from './level';
@@ -43,8 +52,9 @@ export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.ra
     take = (q: Reward, k: ReturnType<typeof foeScale>, rare: (typeof RARES)[RareId] | null) => {
       s.exp += Math.round(q.exp * k.exp * (rare?.exp ?? 1));
       s.yen += Math.round(((q.yen[0] + (q.yen[1] - q.yen[0]) * r()) * k.yen * (rare?.yen ?? 1)) / 100) * 100;
-      if (r() < q.shard) shard(any(COMMON_SHARDS), q.n);
-      if (rare?.shard) shard(any(COMMON_SHARDS), rare.shard);
+      // 1個ずつ種類を決めるので、いろいろなカケラが混ざって出る
+      for (let i = (r() < q.shard ? q.n : 0) + (rare?.shard ?? 0); i > 0; i--) shard(any(COMMON_SHARDS), 1);
+      if (rare?.arm) shard('lr', LEGEND_LR);
       if (r() < q.orb + (rare?.orb ?? 0)) orb(addOrb(l, any(FOUND_IDS)));
       if (rare && r() < rare.arm) armed();
     },
@@ -62,6 +72,7 @@ export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.ra
       got = loot(l, f.who);
     cat += growCat(myCat(l), big ? CAT.rival : CAT.kill);
     strong ||= big;
+    for (const [id, n] of extra(f.who, r)) shard(id, n);
     if (!got) continue;
     // 強敵は、決まったカケラとジェムも落とす
     shard(got.id, got.n);
