@@ -28,6 +28,7 @@ import type { FightView } from '../ui/command';
 import { Input } from '../input/input';
 import { equip } from '../life/life';
 import { Player, type Finisher } from '../player/player';
+import { AVATARS } from '../config/avatars';
 import { AVATAR } from '../render/vrm';
 import { GLOSS, outlineMaterial, metalMaterial, toonMaterial } from '../render/materials';
 import { photoTexture } from '../render/photo';
@@ -307,10 +308,16 @@ export class Game extends MenuFlow {
         this.save();
       },
       vrm: {
-        take: (id) => void this.takeVrm(id),
+        take: (id) => this.takeVrm(id),
+        hair: (id) => this.takeHair(id),
+        hairId: () => this.parts.hair,
+        own: (on) => this.takeBody(on),
+        isOwn: () => this.parts.own,
+        dye: (id) => this.dyeHair(id),
+        dyeId: () => this.parts.dye,
         pick: () => this.pickVrm(),
         off: () => this.dropVrm(),
-        name: () => AVATAR.body?.name ?? '',
+        name: () => (this.avatar ? AVATARS[this.avatar].name : this.file ? (AVATAR.body?.name ?? 'VRM') : ''),
         id: () => this.avatar,
       },
       settings: (s) => {

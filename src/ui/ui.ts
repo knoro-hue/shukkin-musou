@@ -1,3 +1,4 @@
+import { DYE_IDS, DYES, type DyeId } from '../config/dyes';
 import { AVATAR_IDS, AVATARS, type AvatarId } from '../config/avatars';
 import { HAIR_IDS, HAIRS, type HairId } from '../config/hairs';
 import { CHECK, CHECKS, nextCheck } from '../config/check';
@@ -50,6 +51,8 @@ const stats = (o: OutfitDef) =>
 
 /** 外から来た文字を、画面にそのまま出せる形にする */
 const plain = (s: string) => s.slice(0, 24).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** 髪色のボタンに付ける色見本 */
+const swatch = (k: DyeId) => (DYES[k].hex ? ` style="border-left:7px solid ${DYES[k].hex}"` : '');
 export interface MenuActions {
   /** 武器を鍛える */ forge: ForgeActions;
   /** 猫の世話 */ cat: CatActions;
@@ -64,6 +67,12 @@ export interface MenuActions {
   /** 髪型を替える */ cut(id: HairId): void;
   /** 3Dモデル：用意した中から選ぶ、ファイルを選ぶ、脱ぐ、着ているものの名前と、用意したものならその id */ vrm: {
     take(id: AvatarId): void;
+    /** モデルの髪を借りる（空で返す） */ hair(id: AvatarId | ''): void;
+    hairId(): string;
+    /** モデルの服を着る */ own(on: boolean): void;
+    isOwn(): boolean;
+    /** 髪の色 */ dye(id: DyeId): void;
+    dyeId(): DyeId;
     pick(): void;
     off(): void;
     name(): string;
@@ -138,12 +147,12 @@ export class Ui extends GachaUi {
   /** 猫を選ぶ札を開いているか */
   /** 題名の「キャラ設定」から開いているか。武器と猫は、出勤するときに選ぶ */ editing = false;
   /** 髪型を選んでいるか */ get onHair() {
-    return this.tab === 'hair' || this.tab === 'model';
+    return this.tab === 'hair' || this.tab === 'dye' || this.tab === 'model';
   }
   get onCats() {
     return this.tab === 'cat';
   }
-  private tab: 'arms' | 'wear' | 'hair' | 'model' | 'cat' = 'arms';
+  private tab: 'arms' | 'wear' | 'hair' | 'dye' | 'model' | 'cat' = 'arms';
   /** 主人公選び。左では選んだ人が武器の技を見せる。武器・属性・服装は札で切り替える */
   heroes(a: MenuActions, c: Choice, back: () => void, pick: (c: Choice) => void) {
     if (this.editing && (this.tab === 'arms' || this.tab === 'cat')) this.tab = 'model';
@@ -153,8 +162,11 @@ export class Ui extends GachaUi {
       wear = OUTFITS[c.outfit],
       im = this.portraits(),
       worn = a.vrm.name(),
+      mine = !!worn && !a.vrm.id(),
+      own = !!a.vrm.id() && a.vrm.isOwn(),
+      lent = (a.vrm.hairId() || a.vrm.id()) as AvatarId | '',
       acts: Record<string, () => void> = { back, go: () => (this.editing ? a.settle() : a.go(c)) };
-    for (const tab of ['arms', 'wear', 'hair', 'model', 'cat'] as const)
+    for (const tab of ['arms', 'wear', 'hair', 'dye', 'model', 'cat'] as const)
       acts[`tab-${tab}`] = () => {
         this.tab = tab;
         pick(c);
@@ -162,12 +174,20 @@ export class Ui extends GachaUi {
     for (const hero of HERO_IDS) acts[hero] = () => pick({ ...c, hero });
     for (const weapon of STARTERS)
       acts[weapon] = () => pick({ ...c, weapon, element: elementOf(WEAPONS[weapon].style) });
-    for (const outfit of OUTFIT_IDS) acts[outfit] = () => pick({ ...c, outfit });
-    for (const hair of HAIR_IDS) acts[`hair-${hair}`] = () => pick({ ...c, hair });
     Object.assign(
       acts,
       this.vrmActs(a, () => pick(c)),
     );
+    for (const outfit of OUTFIT_IDS)
+      acts[outfit] = () => {
+        a.vrm.own(false);
+        pick({ ...c, outfit });
+      };
+    for (const hair of HAIR_IDS)
+      acts[`hair-${hair}`] = () => {
+        a.vrm.hair('');
+        pick({ ...c, hair });
+      };
     for (const cat of CAT_IDS) acts[`cat-${cat}`] = () => pick({ ...c, cat });
     const cell = (id: string, on: boolean, label: string, inside: string, look = '') =>
         `<button class="btn arm${on ? ' on' : ''}" data-a="${id}" aria-label="${label}"${look}>${inside}</button>`,
@@ -183,25 +203,41 @@ export class Ui extends GachaUi {
         `<h3>${st.name}</h3><p class="say">${st.note}</p><p class="say">属性：${c.weapon === 'psy' ? '術ごとに全属性' : `${el.mark}　${el.note}`}</p><div class="meters">${meter('速さ', (st.quick - 0.7) / 0.5)}${meter('威力', power)}${meter('崩し', crush)}</div>`,
       ],
       wear: [
-        OUTFIT_IDS.map((k) => cell(k, k === c.outfit, OUTFITS[k].name, OUTFITS[k].name)),
-        `<h3>${wear.name}「${wear.skill}」</h3><p class="say">${wear.cloth}</p><p class="say">${wear.note}</p><div class="meters">${this.body(
-          c.hero,
-          c.outfit,
-        )
-          .map(([t, v]) => meter(t, v))
-          .join('')}</div>`,
+        [
+          ...OUTFIT_IDS.map((k) => cell(k, !own && k === c.outfit, OUTFITS[k].name, OUTFITS[k].name)),
+          ...(a.vrm.id() ? [cell('vrm-own', own, 'モデルの服', 'モデルの服')] : []),
+        ],
+        mine
+          ? '<p class="say">自分のVRMは丸ごと着るので、服装は見た目に出ない。効果は付く</p>'
+          : own
+            ? '<p class="say">見た目だけモデルの服にする。効果は、選んである服装のまま</p>'
+            : `<h3>${wear.name}「${wear.skill}」</h3>${a.vrm.id() ? '' : `<p class="say">${wear.cloth}</p>`}<p class="say">${wear.note}</p><div class="meters">${this.body(
+                c.hero,
+                c.outfit,
+              )
+                .map(([t, v]) => meter(t, v))
+                .join('')}</div>`,
       ],
       hair: [
-        HAIR_IDS.map((k) => cell(`hair-${k}`, k === c.hair, HAIRS[k].name, HAIRS[k].name)),
-        `<p class="say">${worn ? 'いまはモデルを着ている。髪型は、外すと反映される' : HAIRS[c.hair].note}</p>`,
+        [
+          ...(a.vrm.id()
+            ? []
+            : HAIR_IDS.map((k) => cell(`hair-${k}`, !a.vrm.hairId() && k === c.hair, HAIRS[k].name, HAIRS[k].name))),
+          ...(mine ? [] : AVATAR_IDS.map((k) => cell(`vrmhair-${k}`, k === lent, AVATARS[k].name, AVATARS[k].name))),
+        ],
+        `<p class="say">${mine ? '自分のVRMを着ている間は、髪型は変わらない' : lent ? AVATARS[lent].hair : HAIRS[c.hair].note}</p>`,
+      ],
+      dye: [
+        DYE_IDS.map((k) => cell(`dye-${k}`, k === a.vrm.dyeId(), DYES[k].name, DYES[k].name, swatch(k))),
+        '<p class="say">髪とまゆの色。リボンなどの飾りは染まらない</p>',
       ],
       model: [
         [
-          cell('vrm-off', !worn, 'なし', 'なし'),
+          cell('vrm-off', !worn, '主人公', '主人公'),
           ...AVATAR_IDS.map((k) => cell(`vrm-${k}`, a.vrm.id() === k, AVATARS[k].name, AVATARS[k].name)),
-          cell('vrm-pick', !!worn && !a.vrm.id(), '自分のVRM', '自分のVRM'),
+          cell('vrm-pick', mine, '自分のVRM', '自分のVRM'),
         ],
-        `<p class="say">${worn ? (this.model(a)?.note ?? `${plain(worn)}を使用中`) : '3Dモデルに着替える。動きと強さは主人公のまま。端末のVRMファイルも使える'}</p>`,
+        `<p class="say">${mine ? `${plain(worn)}を丸ごと使用中` : a.vrm.id() ? '髪型・髪色・服装は、別の札で替えられる' : '顔と髪をモデルに替える。体は主人公の服のまま。動きと強さも変わらない'}</p>`,
       ],
       cat: [
         CAT_IDS.map((k) => cell(`cat-${k}`, k === c.cat, CATS[k].name, CATS[k].name)),
@@ -210,8 +246,8 @@ export class Ui extends GachaUi {
     }[this.tab] as [string[], string];
     this.open(
       `<div class="plate"><em class="en">${h.en}</em><b>${h.name}</b><span>${h.job}</span></div><div class="to-side who">${HERO_IDS.map((k) => `<button class="btn face${k === c.hero ? ' on' : ''}" data-a="${k}" aria-label="${HEROES[k].name}"><img src="${im[k]}" alt=""></button>`).join('')}</div>
-      <div class="to-side tabs">${this.editing ? '' : tab('arms', '武器', '')}${tab('wear', '服装', '')}${tab('hair', '髪型', '')}${tab('model', 'モデル', '')}${this.editing ? '' : tab('cat', '猫', '')}</div>
-      <div class="to-side arms n${list.length}">${list.join('')}</div>
+      <div class="to-side tabs">${this.editing ? '' : tab('arms', '武器', '')}${tab('wear', '服装', '')}${tab('model', '顔', '')}${tab('hair', '髪型', '')}${tab('dye', '髪色', '')}${this.editing ? '' : tab('cat', '猫', '')}</div>
+      <div class="to-side arms n${list.length}${this.tab === 'arms' ? '' : ' words'}">${list.join('')}</div>
       <div class="to-side about">${about}</div>
       <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main" data-a="go">${this.editing ? 'この姿に決める' : c.plus ? '強くて出勤' : 'この人で出勤'}</button></div>`,
       'pick',
@@ -285,29 +321,56 @@ export class Ui extends GachaUi {
     return {
       'vrm-pick': () => a.vrm.pick(),
       'vrm-off': () => a.vrm.off(),
+      'vrm-own': () => a.vrm.own(true),
+      'vrm-suit': () => a.vrm.own(false),
       ...Object.fromEntries(AVATAR_IDS.map((k) => [`vrm-${k}`, () => a.vrm.take(k)])),
+      ...Object.fromEntries(AVATAR_IDS.map((k) => [`vrmhair-${k}`, () => a.vrm.hair(k)])),
+      ...Object.fromEntries(DYE_IDS.map((k) => [`dye-${k}`, () => a.vrm.dye(k)])),
     };
-  }
-  private model(a: MenuActions) {
-    return AVATARS[a.vrm.id() as AvatarId] as (typeof AVATARS)[AvatarId] | undefined;
   }
   private redraw: () => void = () => {};
   /** 見た目を選ぶ画面を開いていれば、描き直す */
   vrmChanged() {
-    if (document.querySelector('[data-a=vrm-pick]')) this.redraw();
+    if (document.querySelector('[data-a^=vrm],[data-a^=dye-],[data-a=tab-hair]')) this.refresh(this.redraw);
   }
   /** 髪型を替える */
   private cut(a: MenuActions, back: () => void) {
     const now = this.today().life.hair,
-      vrm = a.vrm.name(),
-      acts: Record<string, () => void> = { back, ...this.vrmActs(a, () => this.cut(a, back)) };
+      { vrm } = a,
+      worn = vrm.name(),
+      face = vrm.id(),
+      mine = !!worn && !face,
+      acts: Record<string, () => void> = { back, ...this.vrmActs(a, () => this.cut(a, back)) },
+      item = (id: string, name: string, on: boolean, note = '', look = '') =>
+        `<button class="btn item" data-a="${id}"${look}><b>${name}</b><em>${on ? '使用中' : ''}</em><small>${note}</small></button>`,
+      part = (title: string, list: string[]) => `<h3>${title}</h3><div class="grid three">${list.join('')}</div>`;
     for (const id of HAIR_IDS)
       acts[`hair-${id}`] = () => {
+        vrm.hair('');
         a.cut(id);
         this.cut(a, back);
       };
+    const faces = part('顔', [
+        item('vrm-off', '主人公', !worn, '元の顔'),
+        ...AVATAR_IDS.map((k) => item(`vrm-${k}`, AVATARS[k].name, face === k, AVATARS[k].note)),
+        item('vrm-pick', '自分のVRM', mine, '端末にある3Dモデルを丸ごと使う'),
+      ]),
+      hairs = part('髪型', [
+        ...(face
+          ? []
+          : HAIR_IDS.map((id) => item(`hair-${id}`, HAIRS[id].name, !vrm.hairId() && now === id, HAIRS[id].note))),
+        ...AVATAR_IDS.map((k) => item(`vrmhair-${k}`, AVATARS[k].name, k === (vrm.hairId() || face), AVATARS[k].hair)),
+      ]),
+      dyes = part(
+        '髪色',
+        DYE_IDS.map((k) => item(`dye-${k}`, DYES[k].name, k === vrm.dyeId(), '', swatch(k))),
+      ),
+      bodies = part('体', [
+        item('vrm-suit', '主人公の服', !vrm.isOwn(), '「服装」で選んだ服'),
+        item('vrm-own', 'モデルの服', vrm.isOwn(), '見た目だけ替わる'),
+      ]);
     this.open(
-      `<h2>見た目</h2><p>${vrm ? `${this.model(a)?.name ?? plain(vrm)}を使用中。服装と髪型の見た目は変わらない` : `${HAIRS[now].name}：${HAIRS[now].note}`}</p><div class="grid three">${HAIR_IDS.map((id) => `<button class="btn item" data-a="hair-${id}"><b>${HAIRS[id].name}</b><em>${now === id ? '使用中' : ''}</em><small>${HAIRS[id].note}</small></button>`).join('')}${AVATAR_IDS.map((k) => `<button class="btn item" data-a="vrm-${k}"><b>${AVATARS[k].name}</b><em>${a.vrm.id() === k ? '使用中' : ''}</em><small>${AVATARS[k].note}</small></button>`).join('')}<button class="btn item" data-a="vrm-pick"><b>自分のVRM</b><em>${vrm && !a.vrm.id() ? '使用中' : ''}</em><small>端末にある3Dモデルを使う</small></button>${vrm ? '<button class="btn item" data-a="vrm-off"><b>モデルを外す</b><small>元の姿に戻す</small></button>' : ''}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>見た目</h2>${faces}${mine ? '' : hairs}${dyes}${face ? bodies : ''}<button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       acts,
     );

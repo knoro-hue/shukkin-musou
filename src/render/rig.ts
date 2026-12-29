@@ -15,7 +15,8 @@ import { CASTER, caster } from './shade';
 import { Springs, type Sway } from './spring';
 import { smoothShape } from './smooth';
 import { FINE, NEAR } from './tier';
-import type { VrmBody } from './vrm';
+import type { Avatar } from './vrm';
+import { bareShape, skinTone } from './people';
 import { DIVE } from '../config/turns';
 /** 1秒に足が回る数の上限 */
 const CADENCE_MAX = 2.05;
@@ -252,18 +253,52 @@ export class CharModel {
     this.edge.visible = near;
     this.group.children[2].visible = near;
   }
-  /** 重ねて着ている VRM。元の体は骨だけを使い、描かない */ private body: VrmBody | null = null;
+  /** 重ねて着ている VRM。元の体は骨だけを使い、描かない */ private body: Avatar | null = null;
   /** 髪のばね */
   get swaying() {
     return this.sway ?? null;
   }
-  cover(b: VrmBody | null) {
-    this.body?.group.removeFromParent();
+  cover(b: Avatar | null) {
     this.body = b;
-    this.toon.visible = this.line.visible = !b;
-    // 影だけに写す形も外す（材質は全員で共有しているので、層で切り替える）
-    this.group.children[2].layers.set(b ? 31 : CASTER);
-    if (b) this.group.add(b.group);
+    const all = b?.hide === 'all',
+      bare = b && b.hide !== 'all' ? b.hide : null,
+      geo = (g: THREE.BufferGeometry) => (bare ? bareShape(g, bare) : g);
+    this.whole ??= [this.near, this.far];
+    this.toon.visible = this.line.visible = !all;
+    this.near = geo(this.whole[0]);
+    this.far = this.whole[1] && geo(this.whole[1]);
+    // 影だけに写す形も合わせる（材質は全員で共有しているので、隠すときは層で切り替える）
+    const cast = this.group.children[2] as THREE.SkinnedMesh;
+    cast.geometry = this.far ?? this.near;
+    cast.layers.set(all ? 31 : CASTER);
+    (this.group.children[0] as THREE.SkinnedMesh).geometry = this.near;
+    (this.edge as THREE.SkinnedMesh).geometry =
+      (this.near.userData.line as THREE.BufferGeometry | undefined) ?? this.near;
+    this.fine = false;
+    this.refine();
+    (this.toon.userData.flesh as THREE.Vector3 | undefined)?.set(1, 1, 1);
+    if (b?.skin && bare === 'head') this.match(b.skin);
+  }
+  /** 外す前の形。[近く, 遠く] */ private whole: [THREE.BufferGeometry, THREE.BufferGeometry | undefined] | null = null;
+  /** 手などの肌の色を、着ている顔の肌（sRGB）に合わせる */
+  private match(skin: THREE.Color) {
+    const v = this.toon.userData.flesh as THREE.Vector3 | undefined;
+    if (!v || !this.toon.map) return;
+    const own = new THREE.Color().setRGB(...skinTone(this.toon.map), THREE.SRGBColorSpace),
+      k = (a: number, b: number) => THREE.MathUtils.clamp(a / Math.max(0.02, b), 0.6, 1.5);
+    v.set(k(skin.r, own.r), k(skin.g, own.g), k(skin.b, own.b));
+  }
+  /** 髪を染める。空なら元の色 */
+  dye(hex: string) {
+    const v = this.toon.userData.dye as THREE.Vector4 | undefined;
+    if (!v) return;
+    const c = new THREE.Color(hex || '#000');
+    v.set(c.r, c.g, c.b, hex ? 1 : 0);
+  }
+  /** 頭の付け根から頭頂まで */
+  get headTop() {
+    const k = this.toon.map?.userData.skull as number[] | undefined;
+    return k ? k[1] + 0.012 + k[3] - this.jointY('head') : 0.2;
   }
   /** 立ち姿での、関節の高さ */
   jointY(name: string) {

@@ -34,6 +34,18 @@ interface Sheet {
 /** 上に重ねる1枚の画面：左に内容、右にボタン */
 export abstract class SheetUi extends Hud {
   protected sheet: Sheet | null = null;
+  /** 読み込みが終わって同じ画面を描き直すとき。連打とみなさず、次の指をすぐ受ける */ private again = false;
+  /** 同じ画面を、送った位置のまま描き直す */
+  protected refresh(draw: () => void) {
+    const y = this.scroll;
+    this.again = true;
+    try {
+      draw();
+    } finally {
+      this.again = false;
+    }
+    this.scroll = y;
+  }
 
   get menuOpen() {
     return this.sheet !== null;
@@ -72,7 +84,7 @@ export abstract class SheetUi extends Hud {
     this.root.append(el);
     this.sheet = { el };
     // 直前の連打がそのままボタンを押してしまうのを防ぐ
-    const born = performance.now();
+    const born = this.again ? -1e9 : performance.now();
     el.querySelectorAll<HTMLElement>('[data-a]').forEach((b) =>
       b.addEventListener('click', () => {
         if (performance.now() - born < 250) return;

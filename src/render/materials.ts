@@ -243,6 +243,11 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
       ),
     },
   };
+  // 髪の色（w が 1 で染める）と、手などの肌を着ている顔に合わせる倍率
+  const dye = { value: new THREE.Vector4(0, 0, 0, 0) },
+    flesh = { value: new THREE.Vector3(1, 1, 1) };
+  m.userData.dye = dye.value;
+  m.userData.flesh = flesh.value;
   m.userData.face = face.value;
   m.userData.rim = rim.value;
   m.userData.hot = hot.value;
@@ -252,16 +257,20 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
     sh.uniforms.uHot = hot;
     Object.assign(sh.uniforms, SPARE);
     sh.uniforms.uShorts = shorts;
+    sh.uniforms.uDye = dye;
+    sh.uniforms.uFlesh = flesh;
     Object.assign(sh.uniforms, place);
     sh.uniforms.uTop = { value: (map.userData.top as number) ?? 1.63 };
     sh.fragmentShader =
-      `${SPARE_GLSL}uniform vec3 uRim; uniform vec4 uHot; uniform vec2 uShorts; uniform vec4 uFaceAt, uSkull; uniform vec3 uRoots; uniform float uNose; varying vec2 vRest; varying vec3 vCrown, vPlace;\n${SCALP}` +
+      `${SPARE_GLSL}uniform vec3 uRim, uFlesh; uniform vec4 uHot, uDye; uniform vec2 uShorts; uniform vec4 uFaceAt, uSkull; uniform vec3 uRoots; uniform float uNose; varying vec2 vRest; varying vec3 vCrown, vPlace;\n${SCALP}` +
       sh.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
         if (vRest.x > .5 && vRest.y > uShorts.x && vRest.y < uShorts.y && vMapUv.x < .25 && vMapUv.y > .437 && vMapUv.y < .688) diffuseColor.rgb = vec3(.014, .016, .032);
         { float sk = max(step(.4375, vMapUv.x) * step(vMapUv.x, .75) * step(vMapUv.y, .3125), step(vMapUv.x, .25) * step(.4375, vMapUv.y) * step(vMapUv.y, .6875));
-          if (sk > .5 && vPlace.y > uSkull.y - uSkull.w) diffuseColor.rgb = mix(diffuseColor.rgb, uRoots * strandAt(vPlace), max(scalpAt(vPlace), smoothstep(.45, .34, dot(diffuseColor.rgb, vec3(.3, .59, .11))) * max(step(uSkull.y + .045, vPlace.y), step(uSkull.y - .02, vPlace.y) * step(vPlace.z, uSkull.z + .06)))); }`,
+          if (uDye.w > .5 && vMapUv.x > .75 && vMapUv.y < .5) { float dl = dot(diffuseColor.rgb, vec3(.3, .59, .11)) / max(.004, dot(uRoots, vec3(.3, .59, .11))); diffuseColor.rgb = min(uDye.rgb * pow(dl, .62) + max(0., dl - 1.6) * .05, vec3(1.)); }
+          if (sk > .5) diffuseColor.rgb *= uFlesh;
+          if (sk > .5 && vPlace.y > uSkull.y - uSkull.w) diffuseColor.rgb = mix(diffuseColor.rgb, mix(uRoots, uDye.rgb, uDye.w) * strandAt(vPlace), max(scalpAt(vPlace), smoothstep(.45, .34, dot(diffuseColor.rgb, vec3(.3, .59, .11))) * max(step(uSkull.y + .045, vPlace.y), step(uSkull.y - .02, vPlace.y) * step(vPlace.z, uSkull.z + .06)))); }`,
       );
     sh.vertexShader =
       'uniform vec2 uFace; attribute vec3 aBlink; attribute vec3 aTalk; uniform float uTop; varying vec2 vRest; varying vec3 vCrown, vPlace;\n' +
@@ -292,7 +301,7 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
       'uniform float uMark;\n' +
       sh.fragmentShader.replace(
         '#include <opaque_fragment>',
-        '#include <opaque_fragment>\nif (uMark > .5 && vMapUv.x > .75 && vMapUv.y < .5) gl_FragColor.a = .5;',
+        '#include <opaque_fragment>\nif (uMark > .5 && (vMapUv.x > .75 && vMapUv.y < .5 || uFlesh.x + uFlesh.y + uFlesh.z != 3. && vMapUv.x < .25 && vMapUv.y > .4375 && vMapUv.y < .6875)) gl_FragColor.a = .5;',
       );
     if (sway) swayed(sh, sway);
     celled(sh, 0.005, 0.022, CEL.dark);

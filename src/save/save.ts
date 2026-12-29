@@ -1,3 +1,4 @@
+import { PLAIN_PARTS, type Parts } from '../config/dyes';
 import type { Choice } from '../config/heroes';
 import type { BossId } from '../config/bosses';
 import type { Quality } from '../render/tier';
@@ -39,6 +40,7 @@ interface SaveData {
   /** もう一方の続き。ふつうの始め方と「強くてニューゲーム」は、互いの保存を消さない */ shelf: RunSave | null;
   settings: Settings;
   /** スタート画面で決めた姿 */ look: Look | null;
+  /** 髪を借りるモデル、服、髪の色 */ parts: Parts;
   tutorialDone: boolean;
   /** 過去に倒した幹部の最短時間 */
   roster: Partial<Record<BossId, number>>;
@@ -62,6 +64,7 @@ const defaults = (): SaveData => ({
     gloss: [2, 2, 2],
   },
   look: null,
+  parts: { ...PLAIN_PARTS },
   tutorialDone: false,
   roster: {},
 });
