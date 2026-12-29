@@ -10,7 +10,6 @@ import { SPECIALS } from '../../src/config/specials';
 import { CRAFT, CRAFTS, type CraftHit } from '../../src/config/crafts';
 import { KEYS, poseAt, type Key, type KeyId } from '../../src/config/keys';
 import { FLING } from '../../src/config/turns';
-import { PACE } from '../../src/config/key';
 import { STYLES } from '../../src/config/moves';
 import { solve } from '../../src/render/keypose';
 import { BONES, PARENT, sample } from '../../src/render/motion';
@@ -228,18 +227,13 @@ describe('舞台の技', () => {
       for (const m of (STAGES[id] as Stage).path) expect(m.z ?? STAGES[id].path[0].z, id).toBe(STAGES[id].path[0].z);
     for (const m of STAGES.senmen.path as Stage['path']) expect(m.y ?? 0).toBe(0);
   });
-  it('十字・封殺陣は5回斬り、そのたびに相手の反対側へ抜ける', () => {
-    expect(STAGES.fusatsu.hits.length).toBe(5);
-    const at = (t: number) => [track(STAGES.fusatsu.path, t, 'x'), track(STAGES.fusatsu.path, t, 'z')];
-    for (const [a, b] of [
-      [0.7, 0.94],
-      [1.08, 1.26],
-      [1.36, 1.52],
-      [1.6, 1.76],
-      [1.88, 2.08],
-    ]) {
-      const [p, q] = [at(PACE.fusatsu(a)), at(PACE.fusatsu(b))];
-      expect(p[0] * q[0] + p[1] * q[1], `${a}`).toBeLessThan(0);
+  it('十殺陣は10回斬り、そのたびに相手の反対側へ抜ける', () => {
+    const { hits, path } = STAGES.fusatsu,
+      at = (t: number) => [track(path, t, 'x'), track(path, t, 'z')];
+    expect(hits.length).toBe(10);
+    for (const h of hits) {
+      const [p, q] = [at(h.at - 0.065), at(h.at + 0.065)];
+      expect(p[0] * q[0] + p[1] * q[1], `${h.at}`).toBeLessThan(0);
     }
   });
 });

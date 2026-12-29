@@ -2,7 +2,7 @@ import { BLADE_BEATS, BLADE_KEYS } from './bladekeys';
 import { FIST_BEATS, FIST_KEYS } from './fistkeys';
 import { GREAT_BEATS, GREAT_KEYS } from './greatkeys';
 import { GUN_BEATS, GUN_KEYS } from './gunkeys';
-import { chain, DOWN, OUT, type Key, type V3 } from './key';
+import { chain, DOWN, OUT, UNDER, type Key, type V3 } from './key';
 export type { Key } from './key';
 
 /**
@@ -305,6 +305,48 @@ export const KEYS = {
       lift: [0.16, 0.14],
     },
   ),
+  /** 回り込まれたことに気づかず、前を向いて身構えたまま */
+  still: chain(
+    {
+      t: 0,
+      hip: [0, -0.1, 0],
+      turn: [-0.3, 0.08, 0],
+      chest: [-0.1, 0.08, 0],
+      head: [0, 0, 0],
+      L: [0.16, 1.26, 0.36],
+      R: [-0.2, 1.2, 0.26],
+      fL: [0.13, 0.2, 0],
+      fR: [-0.15, -0.2, 0.15],
+      eL: UNDER,
+      eR: UNDER,
+    },
+    { t: 1.4, hip: [0, -0.12, 0], chest: [-0.1, 0.11, 0] },
+  ),
+  /** 後頭部を撃ち抜かれ、頭から前へつんのめる */
+  nape: chain(
+    {
+      t: 0,
+      hip: [0, -0.08, 0.02],
+      turn: [0, 0.3, 0],
+      chest: [0, 0.4, 0],
+      head: [0, 0.95, 0],
+      L: [0.4, 1.0, -0.1],
+      R: [-0.42, 0.96, -0.12],
+      fL: [0.13, 0.16, 0],
+      fR: [-0.15, -0.2, 0.4],
+      eL: OUT,
+      eR: OUT,
+    },
+    {
+      t: 0.2,
+      hip: [0, -0.2, 0.1],
+      turn: [0, 0.8, 0],
+      chest: [0, 0.6, 0],
+      L: [0.44, 0.8, -0.3],
+      R: [-0.44, 0.76, -0.34],
+    },
+    { t: 1.6, hip: [0, -0.3, 0.12] },
+  ),
   /** やられ：腹。拳を包むように「く」の字に折れ、かかとが浮き、よろけて腹を押さえる */
   gut: chain(
     {
@@ -510,6 +552,7 @@ const BEATS: Partial<Record<Named, readonly number[]>> = {
   kaijin: [0, 0.34, 0.94],
   vow: [0],
   gut: [0],
+  nape: [0],
   chin: [0, 1],
   hop: [0],
 };

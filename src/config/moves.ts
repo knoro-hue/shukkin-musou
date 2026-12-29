@@ -214,7 +214,7 @@ export const STYLES: Record<StyleId, Style> = {
         word: 'ギュルルッ',
         stage: 'senjin',
       }),
-      tech('十字・封殺陣', 'じゅうじ・ふうさつじん', ['open'], 9, 'open', {
+      tech('十殺陣', 'じゅっさつじん', ['open'], 9, 'open', {
         way: 'cross',
         omen: 'bar',
         word: 'キィンッ',

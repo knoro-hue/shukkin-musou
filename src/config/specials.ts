@@ -124,9 +124,9 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
     ],
   },
   harisen: {
-    name: '漆黒・一閃断罪',
-    read: 'しっこく・いっせんだんざい',
-    line: 'ただ、一筋',
+    name: '一閃',
+    read: 'いっせん',
+    line: '刃よ、凍れ',
     time: 3.3,
     word: 'ズバァンッ',
     stage: 'issen',

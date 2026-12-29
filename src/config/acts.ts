@@ -1,5 +1,5 @@
 import type { SwingRef } from './swings';
-import { FLURRY } from './bladekeys';
+import { FLURRY, TEN } from './bladekeys';
 import { PACE } from './key';
 import type { KeyId } from './keys';
 
@@ -34,9 +34,17 @@ export interface StageHit {
   /** 打つ部位。拳と蹴りの光と軌跡は、ここから出る */ by?: 'handL' | 'handR' | 'legL2' | 'legR2' | 'footR';
   /** 銃の1発。離れていても当たる */ shot?: boolean;
   /** 光を相手の体からずらす高さ（m） */ high?: number;
+  /** 背後からの一撃。相手は振り向かず、前へ崩れる */ back?: boolean;
 }
 export type CueId =
   | 'dust'
+  /** 目で追える速さの駆け込みと、飛び立ち。残像を引く */
+  | 'dash'
+  | 'launch'
+  | 'pit'
+  | 'airburst'
+  | 'frostblade'
+  | 'blizzard'
   | 'gather'
   | 'ghost'
   | 'streak'
@@ -198,7 +206,12 @@ export type StageShot =
   | 'beastB'
   | 'arm'
   | 'fogged'
-  | 'summit';
+  | 'summit'
+  | 'takeoff'
+  | 'zenith'
+  | 'dunk'
+  | 'skeet'
+  | 'orbit';
 export interface Stage {
   keys: KeyId;
   /** 走り込みを終える、相手までの距離（m） */ gap: number;
@@ -260,6 +273,13 @@ const brisk = (at: (t: number) => number, S: Stage): Stage => ({
       r = 1.02 + (i % 3) * 0.14;
     return { z: -Math.cos(q) * r, x: Math.sin(q) * r, face: -q, y: i % 4 === 2 ? 0.9 : 0 };
   };
+/** 十殺陣で走る星形の角。相手のすぐわきを通って、毎回、反対側へ抜ける */
+const LEG = 0.13,
+  STAR_LEAN = -Math.PI / 20,
+  STAR = Array.from({ length: 11 }, (_, i) => {
+    const a = Math.PI + Math.PI * 0.9 * i;
+    return { z: +(Math.cos(a) * 2.3).toFixed(3), x: +(Math.sin(a) * 2.3).toFixed(3) };
+  });
 export const STAGES = {
   rasen: brisk(PACE.rasen, {
     keys: 'rasen',
@@ -382,119 +402,112 @@ export const STAGES = {
     ],
     end: 4.2,
   },
-  fusatsu: brisk(PACE.fusatsu, {
+  fusatsu: {
     keys: 'fusatsu',
     gap: 2.7,
     ref: 'open',
     stay: true,
-    glide: [0.2, 0.3],
+    glide: [0.1, 0.34],
     path: [
       { t: 0, z: -2.7, x: 0, y: 0, face: 0 },
-      { t: 0.7, z: -2.7, x: -0.3 },
-      { t: 0.82, z: -0.1, x: -0.6, e: 2 },
-      { t: 0.94, z: 2.5, x: -0.5, e: 1 },
-      { t: 1.08, z: 2.7, x: -0.6, face: PI, e: 0 },
-      { t: 1.16, z: 0.1, x: -0.62, face: PI, e: 1.4 },
-      { t: 1.26, z: -2.2, x: -1.3, face: PI * 1.1, e: 1 },
-      { t: 1.36, z: -2.1, x: -1.7, face: PI * 2.25 },
-      { t: 1.43, z: -0.4, x: -0.44, e: 1 },
-      { t: 1.52, z: 1.5, x: 1.8, e: 1 },
-      { t: 1.6, z: 0.9, x: 2.4, face: PI * 1.5 },
-      { t: 1.67, z: 0.6, x: 0, e: 1 },
-      { t: 1.76, z: 0, x: -2.2, e: 1 },
-      { t: 1.88, z: -2.2, x: -0.7, face: PI * 2 },
-      { t: 1.97, z: -0.62, x: -0.3, e: 1.4 },
-      { t: 2.08, z: 2.3, x: -0.4, e: 1 },
-      { t: 2.36, z: 3.1, x: -0.4, e: -3 },
+      { t: 0.34, z: STAR[0].z, x: STAR[0].x },
+      // 星を描くように、相手のわきを10回駆け抜ける
+      ...TEN.flatMap((t, i) => {
+        const p = STAR[i],
+          q = STAR[i + 1],
+          face = Math.PI * 0.9 * i + STAR_LEAN;
+        return [
+          { t: +(t - LEG / 2).toFixed(3), ...p, face, e: 1 },
+          { t: +(t + LEG / 2).toFixed(3), ...q, e: 1 },
+        ];
+      }),
+      { t: 2.36, z: STAR[10].z * 1.35, x: STAR[10].x * 1.35, e: -3 },
     ],
-    hits: [
-      { at: 0.82, whip: 0.12, stop: 0.09, show: 'cut', push: 0.1, art: 'passing' },
-      { at: 1.16, whip: 0.08, stop: 0.07, show: 'cut~', push: 0.1, way: PI, art: 'recut' },
-      { at: 1.43, whip: 0.07, stop: 0.05, show: 'cut', push: 0.1, art: 'kesa' },
-      { at: 1.67, whip: 0.07, stop: 0.05, show: 'cut~', push: 0.1, way: -PI / 2, art: 'whirl' },
-      { at: 1.97, whip: 0.09, stop: 0.18, show: 'chin', fling: [0.6, 6.4] },
-    ],
+    hits: TEN.map((at, i) => ({
+      at,
+      whip: 0.06,
+      stop: i === 9 ? 0.2 : 0.02,
+      show: i === 9 ? ('chin' as const) : i % 2 ? ('cut~' as const) : ('cut' as const),
+      way: Math.PI * 0.9 * i + STAR_LEAN,
+      ...(i === 9
+        ? { fling: [0.6, 6.4] as const }
+        : { push: 0, art: (['passing', 'recut', 'kesa', 'whirl'] as const)[i % 4] }),
+    })),
     cuts: [
       { t: 0, shot: 'siegeA' },
-      { t: 0.6, shot: 'pass' },
-      { t: 1.28, shot: 'top', blend: 0.14 },
-      { t: 1.84, shot: 'pass', blend: 0.1 },
-      { t: 2.3, shot: 'calm', blend: 0.5 },
+      { t: 0.34, shot: 'top', blend: 0.14 },
+      { t: 1.66, shot: 'pass', blend: 0.14 },
+      { t: 2.1, shot: 'calm', blend: 0.5 },
     ],
     cues: [
-      [0.06, 'flit', 0.34],
-      [0.82, 'streak'],
-      [0.9, 'flit', 0.1],
-      [1.16, 'streak'],
-      [1.22, 'flit', 0.09],
-      [1.43, 'streak'],
-      [1.48, 'flit', 0.07],
-      [1.67, 'streak'],
-      [1.72, 'flit', 0.1],
-      [1.97, 'streak'],
-      [1.98, 'ghost'],
-      [2.1, 'dust'],
+      [0.05, 'flit', 0.3],
+      ...TEN.flatMap((t, i) => [
+        [t, 'streak'] as const,
+        ...(i % 2 ? [[+(t + 0.03).toFixed(3), 'flit', 0.05] as const] : []),
+      ]),
+      [1.94, 'ghost'],
+      [2.0, 'dust'],
     ],
-    end: 3.1,
-  }),
+    end: 3,
+  },
   soei: {
     keys: 'soei',
-    gap: 2.4,
+    gap: 3.2,
     ref: 'xcut',
     lift: true,
+    stay: true,
+    glide: [0.12, 0.36],
     path: [
-      { t: 0, z: -2.4, x: 0, y: 0, face: 0 },
-      { t: 0.14, z: -2.4 },
-      // 懐へ、瞬きの間に移る
-      { t: 0.16, z: -0.86, e: 1 },
-      { t: 0.36, z: -0.8, y: 0.22, e: 1.4 },
-      { t: 0.54, z: -1.2, y: 1.25, e: -1.6 },
-      { t: 0.84, z: -2.0, y: 0, e: 1.7 },
-      { t: 2.42, z: -2.0 },
-      { t: 2.44, z: -0.9, x: 0, y: 6.4, e: 1 },
-      { t: 2.8, z: -0.86, y: 6.55 },
-      { t: 2.9, z: -0.78, y: 5.1, e: 1.6 },
-      { t: 3.16, z: -0.74, y: 0, e: 1.3 },
-      { t: 4.1, z: -0.8 },
-      { t: 4.7, z: -1.5 },
-      { t: 5.4, z: -1.5 },
+      { t: 0, z: -3.2, x: 0, y: 0, face: 0 },
+      { t: 0.12, z: -3.2 },
+      // 懐へ、残像を引いて駆け込む
+      { t: 0.38, z: -0.92, e: 1.4 },
+      { t: 0.5, z: -0.8, y: 0.22, e: 1.4 },
+      { t: 0.68, z: -1.1, y: 1.25, e: -1.6 },
+      { t: 0.96, z: -1.7, y: 0, e: 1.7 },
+      { t: 1.12, z: -1.7 },
+      // 打ち上げた相手を追い越して、さらに上へ
+      { t: 1.56, z: -0.95, y: 8.2, e: -1.7 },
+      { t: 2.6, z: -0.9, y: 8.5 },
+      { t: 2.74, z: -0.78, y: 5.1, e: 1.6 },
+      { t: 3.0, z: -0.74, y: 0, e: 1.3 },
+      { t: 3.9, z: -0.8 },
+      { t: 4.5, z: -1.5 },
+      { t: 4.9, z: -1.5 },
     ],
     foe: [
-      { t: 0.36, z: 0, x: 0, y: 0, face: 0, key: 'limp' },
-      { t: 1.0, y: 4.2, z: 0.12, face: PI * 2, e: -2 },
-      { t: 2.44, y: 4.8, z: 0.1 },
-      { t: 2.9, y: 4.7, z: 0.1, key: 'fell' },
-      { t: 3.16, y: 0, z: 0.16, e: 1.3 },
+      { t: 0.5, z: 0, x: 0, y: 0, face: 0, key: 'limp' },
+      { t: 1.2, y: 4.3, z: 0.12, face: PI * 2, e: -2 },
+      { t: 2.6, y: 4.8, z: 0.1 },
+      { t: 2.74, y: 4.7, z: 0.1, key: 'fell' },
+      { t: 3.0, y: 0, z: 0.16, e: 1.3 },
     ],
     hits: [
-      { at: 0.36, whip: 0.1, stop: 0.13, by: 'footR', art: 'soar' },
-      { at: 2.9, whip: 0.1, stop: 0.12, art: 'crucifix' },
-      { at: 3.17, whip: 0.1, stop: 0.22, lie: true },
+      { at: 0.5, whip: 0.1, stop: 0.13, by: 'footR', art: 'soar' },
+      { at: 2.74, whip: 0.1, stop: 0.12, art: 'crucifix' },
+      { at: 3.01, whip: 0.1, stop: 0.24, lie: true },
     ],
     cuts: [
-      { t: 0, shot: 'duel' },
-      { t: 0.34, shot: 'low', blend: 0.1 },
-      { t: 0.92, shot: 'crossed' },
-      { t: 2.42, shot: 'summit' },
-      { t: 2.88, shot: 'plunge', blend: 0.08 },
-      { t: 3.24, shot: 'crater', blend: 0.3 },
+      { t: 0, shot: 'takeoff' },
+      { t: 0.44, shot: 'low', blend: 0.1 },
+      { t: 1.1, shot: 'takeoff', blend: 0.14 },
+      { t: 1.52, shot: 'zenith', blend: 0.3 },
+      { t: 2.6, shot: 'dunk', blend: 0.1 },
+      { t: 3.1, shot: 'crater', blend: 0.3 },
     ],
     cues: [
-      [0.13, 'blink'],
-      [0.17, 'ghost'],
-      [0.84, 'dust'],
-      [0.98, 'imbue', 1.2],
-      [1.3, 'cutin', 0.8],
-      [2.18, 'flash'],
-      [2.2, 'gust'],
-      [2.42, 'blink'],
-      [2.82, 'line'],
-      [2.92, 'ghost'],
-      [3.17, 'rend'],
-      [3.17, 'boom', 0.8],
-      [3.5, 'title', 1.5],
+      [0.12, 'dash', 0.26],
+      [0.96, 'dust'],
+      [1.12, 'launch', 0.44],
+      [1.56, 'imbue', 0.94],
+      [1.66, 'cutin', 0.8],
+      [2.52, 'flash'],
+      [2.6, 'line'],
+      [2.62, 'ghost'],
+      [3.01, 'rend'],
+      [3.01, 'boom', 1.1],
     ],
-    end: 5.4,
+    end: 4.9,
   },
   /** 夜叉・空中乱斬 */
   yasha: {
@@ -557,12 +570,12 @@ export const STAGES = {
         { t: +(t - 0.052).toFixed(3), ...around(i), e: 1 },
         { t: +(t + 0.03).toFixed(3), ...around(i) },
       ]),
-      { t: 3.06, z: -2.7, x: 0, y: 0, face: 0, e: 1 },
-      { t: 3.52, z: -2.9 },
-      { t: 3.6, z: -0.3, x: -0.5, e: 1.6 },
-      { t: 3.68, z: 2.3, x: -0.4, e: 1 },
-      { t: 3.95, z: 2.9, e: -3 },
-      { t: 5.6, z: 2.9 },
+      { t: 3.04, z: -1.9, x: 0, y: 0, face: 0, e: 1 },
+      // 空へ翔け上がり、真上で二刀を振りかぶる
+      { t: 3.4, z: -0.95, y: 6.6, e: -1.8 },
+      { t: 3.86, z: -0.9, y: 6.9 },
+      { t: 4.0, z: -0.8, y: 0, e: 1.7 },
+      { t: 5.7, z: -0.8 },
     ],
     hits: [
       ...FLURRY.map((at, i) => ({
@@ -572,45 +585,49 @@ export const STAGES = {
         show: i % 2 ? ('cut' as const) : ('cut~' as const),
         art: 'myriad' as const,
       })),
-      { at: 3.6, whip: 0.1, stop: 0.1, show: 'cut', art: 'passing' },
-      { at: 4.3, whip: 0.1, stop: 0.2, shot: true, show: 'chin', fling: [3, 5] },
+      { at: 4.0, whip: 0.12, stop: 0.28, show: 'gut', art: 'crucifix', fling: [2.4, 7] },
     ],
     cuts: [
       { t: 0, shot: 'crossed' },
       { t: 0.54, shot: 'swarm' },
       { t: 1.9, shot: 'swarm', side: -1 },
-      { t: 3.04, shot: 'charge' },
-      { t: 3.5, shot: 'pass', blend: 0.06 },
-      { t: 3.9, shot: 'calm', blend: 0.3 },
+      { t: 3.02, shot: 'takeoff', blend: 0.1 },
+      { t: 3.38, shot: 'zenith', blend: 0.24 },
+      { t: 3.84, shot: 'dunk', blend: 0.08 },
+      { t: 4.12, shot: 'crater', blend: 0.3 },
     ],
     cues: [
       [0.05, 'gather'],
       [0.1, 'line'],
-      [0.5, 'abyss', 3.7],
+      [0.5, 'abyss', 3.4],
       [0.53, 'blink'],
       [0.6, 'legion', 2.36],
-      [3.08, 'encircle', 0.5],
-      [3.5, 'hush'],
-      [3.58, 'streak'],
-      [3.6, 'converge'],
-      [4.0, 'hush'],
-      [4.3, 'burst'],
-      [4.45, 'title', 1],
+      [3.05, 'launch', 0.34],
+      [3.4, 'encircle', 0.4],
+      [3.7, 'hush'],
+      [3.86, 'ghost'],
+      [4.0, 'converge'],
+      [4.02, 'pit', 1.7],
+      [4.5, 'title', 1],
     ],
-    end: 5.6,
+    end: 5.7,
   },
   // --- 拳 ---
   tettsui: {
     keys: 'tettsui',
-    gap: 1.7,
+    gap: 2.6,
     ref: 'dive',
     lift: true,
     own: true,
+    swift: true,
+    stay: true,
+    glide: [0.08, 0.36],
     path: [
-      { t: 0, z: -1.7, x: 0, y: 0, face: 0 },
-      { t: 0.21, z: -1.6, y: 0.3 },
-      { t: 0.22, z: -0.5, y: 3.7, e: 1 },
-      { t: 1.0, z: -0.4, y: 3.85, e: 1 },
+      { t: 0, z: -2.6, x: 0, y: 0, face: 0 },
+      { t: 0.08, z: -2.6 },
+      // その場から、一気に空へ飛び立つ
+      { t: 0.36, z: -0.6, y: 4.2, e: -1.8 },
+      { t: 1.0, z: -0.4, y: 4.4 },
       { t: 1.12, z: -0.38, y: 1.62, e: 1.6 },
       { t: 1.4, z: -0.42, y: 0.75, e: 1 },
       { t: 1.5, z: -0.62, y: 0, e: 1.6 },
@@ -628,14 +645,14 @@ export const STAGES = {
       { at: 1.5, whip: 0.1, stop: 0.18, by: 'handR', show: 'chin', fling: [3.4, 8] },
     ],
     cuts: [
-      { t: 0, shot: 'duel' },
-      { t: 0.22, shot: 'above' },
+      { t: 0, shot: 'takeoff' },
+      { t: 0.42, shot: 'above', blend: 0.16 },
       { t: 1.0, shot: 'plunge', blend: 0.1 },
       { t: 1.56, shot: 'ground', blend: 0.3 },
     ],
     cues: [
-      [0.2, 'blink'],
-      [0.3, 'cutin', 0.66],
+      [0.07, 'launch', 0.28],
+      [0.42, 'cutin', 0.56],
       [0.9, 'fist', 1],
       [1.02, 'ghost'],
       [1.51, 'boom', 1.4],
@@ -681,29 +698,37 @@ export const STAGES = {
   },
   zero: {
     keys: 'zero',
-    gap: 1.9,
+    gap: 3.4,
     ref: 'straight',
+    own: true,
+    swift: true,
+    stay: true,
+    glide: [0.98, 1.1],
     path: [
-      { t: 0, z: -1.9, x: 0, y: 0, face: 0 },
-      { t: 0.16, z: -1.66 },
-      { t: 1.0, z: -1.6 },
-      { t: 1.12, z: -1.26, e: 2 },
-      { t: 1.24, z: -1.18, e: -2 },
+      { t: 0, z: -3.4, x: 0, y: 0, face: 0 },
+      { t: 0.98, z: -3.4 },
+      // 溜めを解いた瞬間に、懐まで詰める
+      { t: 1.1, z: -1.34, e: 1.3 },
+      { t: 1.16, z: -1.14, e: 1 },
+      { t: 1.28, z: -1.06, e: -2 },
     ],
-    hits: [{ at: 1.12, whip: 0.1, stop: 0.24, by: 'handR', show: 'chin', fling: [23, 5.2] }],
+    hits: [{ at: 1.16, whip: 0.1, stop: 0.28, by: 'handR', show: 'gut', high: -0.12, fling: [23, 5.2] }],
     cuts: [
-      { t: 0, shot: 'wind' },
-      { t: 1.0, shot: 'duel', blend: 0.08 },
-      { t: 1.26, shot: 'blown', blend: 0.22 },
+      { t: 0, shot: 'charge' },
+      { t: 0.95, shot: 'duel', blend: 0.08 },
+      { t: 1.32, shot: 'blown', blend: 0.22 },
     ],
     cues: [
-      [0.2, 'fist', 0.84],
-      [0.3, 'dust'],
-      [1.0, 'crack'],
-      [1.13, 'speed'],
-      [1.2, 'wall'],
+      [0.06, 'fist', 0.98],
+      [0.12, 'cutin', 0.6],
+      [0.24, 'dust'],
+      [0.97, 'crack'],
+      [0.98, 'dash', 0.12],
+      [1.17, 'speed'],
+      [1.18, 'boom', 0.6],
+      [1.24, 'wall'],
     ],
-    end: 2.3,
+    end: 2.35,
   },
   zetsu: {
     keys: 'zetsu',
@@ -986,7 +1011,7 @@ export const STAGES = {
     hits: [{ at: 2.3, whip: 0.12, stop: 0.22, shot: true, show: 'chin', way: PI, fling: [3.4, 5.4] }],
     cuts: [
       { t: 0, shot: 'ring' },
-      { t: 0.55, shot: 'over', blend: 0.3 },
+      { t: 0.55, shot: 'barrel', blend: 0.3 },
       { t: 1.36, shot: 'fogged' },
       { t: 2.08, shot: 'wide', blend: 0.14 },
     ],
@@ -1068,6 +1093,7 @@ export const STAGES = {
     cues: [
       [0.04, 'sheathe'],
       [0.12, 'gather'],
+      [0.3, 'frostblade', 2.2],
       [0.6, 'cutin', 0.85],
       [0.62, 'line'],
       [1.46, 'dark', 0.94],
@@ -1075,6 +1101,7 @@ export const STAGES = {
       [2.3, 'hush'],
       [2.42, 'sonic'],
       [2.49, 'unsheathe'],
+      [2.54, 'blizzard'],
       [2.56, 'line1', 0.04],
       [2.78, 'boom', 1.2],
       [2.8, 'soar'],
@@ -1337,117 +1364,130 @@ export const STAGES = {
     keys: 'sodan',
     gap: 4,
     ref: 'fire',
+    stay: true,
+    glide: [98, 99],
     path: [
       { t: 0, z: -4, x: 0, y: 0, face: 0 },
-      { t: 0.18, z: -3.9 },
-      { t: 0.54, z: -4.3, x: -0.9, y: 2.1, e: -1.7 },
-      { t: 0.92, z: -5.1, x: -1.7, y: 0, e: 1.7 },
-      { t: 1.2, z: -5.3, e: -2 },
+      { t: 0.18, z: -4 },
+      { t: 0.54, z: -4.3, x: -0.5, y: 2.1, e: -1.7 },
+      { t: 0.92, z: -4.9, x: -0.9, y: 0, e: 1.7 },
+      { t: 1.06, z: -5.0 },
+      { t: 1.5, z: -5.1, e: -2 },
     ],
     hits: [
       { at: 0.5, whip: 0.06, stop: 0.06, shot: true, show: 'cut', push: 0.6 },
-      { at: 0.76, whip: 0.06, stop: 0.15, shot: true, show: 'chin', fling: [6, 4.6] },
+      // 二発目は、着地して足を止めてから
+      { at: 1.24, whip: 0.06, stop: 0.16, shot: true, show: 'chin', fling: [6, 4.6] },
     ],
     cuts: [
       { t: 0, shot: 'gunA' },
-      { t: 0.2, shot: 'whirl', blend: 0.14 },
-      { t: 0.96, shot: 'wide', blend: 0.4 },
+      { t: 0.2, shot: 'takeoff', blend: 0.14 },
+      { t: 0.94, shot: 'barrel', blend: 0.2 },
+      { t: 1.32, shot: 'wide', blend: 0.4 },
     ],
     cues: [
       [0.18, 'leap'],
       [0.24, 'ghost'],
       [0.5, 'fire'],
-      [0.76, 'fire', 1],
       [0.93, 'dust'],
+      [1.24, 'fire', 1],
     ],
-    end: 1.6,
+    end: 1.95,
   },
   soukyu: {
     keys: 'soukyu',
     gap: 4,
     ref: 'fire',
+    lift: true,
     stay: true,
-    glide: [0.13, 0.17],
+    glide: [0.76, 0.96],
     path: [
       { t: 0, z: -4, x: 0, y: 0, face: 0 },
-      { t: 0.13, z: -4 },
-      ...[
-        [-2.4, 2.4],
-        [2.2, -2.6],
-        [-1.2, -3.2],
-        [3.1, 1.2],
-        [-3.0, 0.9],
-      ].flatMap(([z, x], i) => {
-        const face = Math.atan2(-x, -z);
-        return [
-          { t: 0.18 + i * 0.22, z, x, face, e: 1 },
-          { t: 0.35 + i * 0.22, z: z * 1.04, x: x * 1.04 },
-        ];
-      }),
-      { t: 1.32, z: -2.4, x: 0, face: 0, e: 1 },
-      { t: 1.5, z: -2.45 },
-      { t: 1.7, z: -2.9, e: -2 },
+      { t: 0.76, z: -4 },
+      // 弾を込め終えたら、膝から懐へ飛び込む
+      { t: 0.96, z: -0.95, y: 0.12, e: 1.3 },
+      { t: 1.02, z: -0.62, y: 0.3, e: 1 },
+      { t: 1.24, z: -1.5, y: 0, e: 1.2 },
+      { t: 1.42, z: -1.9, e: -2 },
+      { t: 2.8, z: -1.95 },
+    ],
+    foe: [
+      { t: 1.03, z: 0, x: 0, y: 0, face: 0, key: 'limp' },
+      { t: 1.42, z: 0.9, y: 2.6, e: -2 },
+      { t: 1.92, z: 1.1, y: 2.75 },
     ],
     hits: [
-      ...Array.from({ length: 10 }, (_, i) => ({
-        at: 0.22 + i * 0.11,
-        whip: 0.05,
-        stop: 0.014,
-        shot: true,
-        show: i % 2 ? ('cut' as const) : ('cut~' as const),
-        push: 0,
-      })),
-      { at: 1.5, whip: 0.08, stop: 0.17, shot: true, show: 'chin', fling: [8, 5.4] },
+      { at: 1.02, whip: 0.1, stop: 0.14, by: 'legR2', show: 'gut' },
+      { at: 1.5, whip: 0.05, stop: 0.05, shot: true },
+      { at: 1.7, whip: 0.05, stop: 0.05, shot: true },
+      { at: 1.92, whip: 0.06, stop: 0.2, shot: true, fling: [7, 5] },
     ],
     cuts: [
-      { t: 0, shot: 'gunA' },
-      { t: 0.16, shot: 'ambush', blend: 0.06 },
-      // 締めは、撃つ背中と、撃たれて飛ぶ相手を1枚に収める
-      { t: 1.26, shot: 'barrel', blend: 0.1 },
+      { t: 0, shot: 'gunB' },
+      { t: 0.7, shot: 'takeoff', blend: 0.08 },
+      { t: 0.94, shot: 'duel', blend: 0.1 },
+      { t: 1.12, shot: 'skeet', blend: 0.14 },
+      { t: 2.1, shot: 'wide', blend: 0.4 },
     ],
     cues: [
-      [0.13, 'blink'],
-      [0.17, 'spray', 0.17],
-      [0.35, 'blink'],
-      [0.39, 'spray', 0.17],
-      [0.57, 'blink'],
-      [0.61, 'spray', 0.17],
-      [0.79, 'blink'],
-      [0.83, 'spray', 0.17],
-      [1.01, 'blink'],
-      [1.05, 'spray', 0.17],
-      [1.23, 'blink'],
-      [1.34, 'spray', 0.14],
-      [1.5, 'fire', 2],
+      [0.02, 'reload', 0.68],
+      [0.76, 'dash', 0.22],
+      [1.03, 'gust'],
+      [1.26, 'dust'],
+      [1.5, 'fire', 1],
+      [1.7, 'fire', 1],
+      [1.92, 'fire', 2],
+      [1.96, 'airburst'],
     ],
-    end: 2.2,
+    end: 2.8,
   },
   kage: {
     keys: 'kage',
     gap: 3.6,
     ref: 'fire',
     stay: true,
-    glide: [0.06, 0.08],
+    glide: [0.1, 0.44],
     path: [
       { t: 0, z: -3.6, x: 0, y: 0, face: 0 },
-      { t: 0.06, z: -3.6 },
-      { t: 0.08, z: 1.3, face: PI, e: 1 },
-      { t: 0.5, z: 1.28 },
-      { t: 0.7, z: 1.5, e: -2 },
+      { t: 0.1, z: -3.6 },
+      // 相手の脇を大きく回り、目で追える速さで背後へ滑り込む
+      { t: 0.34, z: -1.7, x: 1.35, face: 0.42, e: 1.5 },
+      { t: 0.5, z: 0.1, x: 1.65, face: -0.5, e: 1 },
+      { t: 0.66, z: 1.35, x: 0.85, face: -1.7, e: 1 },
+      { t: 0.8, z: 1.45, x: 0, face: -PI, e: -1.6 },
+      { t: 1.3, z: 1.42 },
+      { t: 1.5, z: 1.6, e: -2 },
     ],
-    hits: [{ at: 0.5, whip: 0.06, stop: 0.2, shot: true, show: 'chin~', fling: [3.4, 3], way: PI, high: 0.55 }],
+    // 回り込まれても、相手は前を向いたまま
+    foe: [
+      { t: 0, z: 0, x: 0, y: 0, face: 0, key: 'still' },
+      { t: 1.24, z: 0 },
+    ],
+    hits: [
+      {
+        at: 1.24,
+        whip: 0.06,
+        stop: 0.22,
+        shot: true,
+        show: 'nape',
+        fling: [3.4, 2.6],
+        way: PI,
+        high: 0.55,
+        back: true,
+      },
+    ],
     cuts: [
-      { t: 0, shot: 'side' },
-      { t: 0.1, shot: 'head' },
-      { t: 0.64, shot: 'side', blend: 0.3 },
+      { t: 0, shot: 'orbit' },
+      { t: 0.78, shot: 'head', blend: 0.16 },
+      { t: 1.4, shot: 'side', blend: 0.3 },
     ],
     cues: [
-      [0.05, 'blink'],
-      [0.1, 'ghost'],
-      [0.16, 'lock'],
-      [0.5, 'fire', 3],
+      [0.1, 'dash', 0.64],
+      [0.76, 'dust'],
+      [0.86, 'lock'],
+      [1.24, 'fire', 3],
     ],
-    end: 1.5,
+    end: 2.2,
   },
   senmen: {
     keys: 'senmen',
@@ -1520,57 +1560,58 @@ export const STAGES = {
     ref: 'fire',
     lift: true,
     stay: true,
-    glide: [0.56, 0.58],
+    glide: [0.56, 0.84],
     path: [
       { t: 0, z: -3.6, x: 0, y: 0, face: 0 },
-      { t: 0.57, z: -3.6 },
-      // 相手の頭上へ、瞬きの間に移る
-      { t: 0.6, z: -0.5, y: 2.5, e: 1 },
-      { t: 0.76, y: 2.62 },
-      { t: 0.86, z: -0.42, y: 1.3, e: 1.6 },
-      { t: 0.98, z: -0.4, y: 1.0 },
-      { t: 1.22, z: 0.7, x: 0.75, y: 0, face: -0.98, e: 1 },
-      { t: 3.8, z: 0.7 },
+      { t: 0.56, z: -3.6 },
+      // 床を蹴り、残像を引いて、相手の頭上まで翔け上がる
+      { t: 0.68, z: -2.7, y: 0.5, e: 1.6 },
+      { t: 0.9, z: -0.6, y: 2.9, e: 1 },
+      { t: 1.1, z: -0.5, y: 3.05 },
+      { t: 1.2, z: -0.42, y: 1.3, e: 1.6 },
+      { t: 1.32, z: -0.4, y: 1.0 },
+      { t: 1.56, z: 0.7, x: 0.75, y: 0, face: -0.98, e: 1 },
+      { t: 4.1, z: 0.7 },
     ],
     foe: [
-      { t: 0.87, z: 0, x: 0, y: 0, face: 0, key: 'fell' },
-      { t: 1.1, z: 0.3, y: 0, e: 1 },
+      { t: 1.21, z: 0, x: 0, y: 0, face: 0, key: 'fell' },
+      { t: 1.44, z: 0.3, y: 0, e: 1 },
     ],
     hits: [
-      ...[0.14, 0.26, 0.38].map((at, i) => ({
+      // 両足を1発ずつ
+      ...[0.16, 0.36].map((at, i) => ({
         at,
         whip: 0.05,
-        stop: 0.03,
+        stop: 0.04,
         shot: true,
-        show: i % 2 ? ('cut' as const) : ('cut~' as const),
+        show: i ? ('cut' as const) : ('cut~' as const),
         push: 0,
       })),
-      { at: 0.86, whip: 0.1, stop: 0.16, by: 'handR', art: 'hammer' },
-      { at: 2.7, whip: 0.08, stop: 0.24, shot: true, lie: true },
+      { at: 1.2, whip: 0.1, stop: 0.16, by: 'handR', art: 'hammer' },
+      { at: 3.0, whip: 0.08, stop: 0.24, shot: true, lie: true },
     ],
     cuts: [
       { t: 0, shot: 'barrel' },
-      { t: 0.58, shot: 'above' },
-      { t: 0.84, shot: 'ground', blend: 0.1 },
-      { t: 1.3, shot: 'floor', blend: 0.2 },
-      { t: 2.9, shot: 'skid', blend: 0.6 },
+      { t: 0.54, shot: 'takeoff', blend: 0.1 },
+      { t: 0.96, shot: 'above', blend: 0.12 },
+      { t: 1.18, shot: 'ground', blend: 0.1 },
+      { t: 1.64, shot: 'floor', blend: 0.2 },
+      { t: 3.2, shot: 'skid', blend: 0.6 },
     ],
     cues: [
-      [0.14, 'feet'],
-      [0.26, 'feet'],
-      [0.38, 'feet'],
-      [0.56, 'blink'],
-      [0.6, 'ghost'],
-      [0.88, 'crash'],
-      [1.5, 'lock'],
-      [1.62, 'cutin', 0.8],
-      [1.66, 'line'],
-      [2.42, 'gather'],
-      [2.6, 'hush'],
-      [2.7, 'fire', 2],
-      [2.72, 'boom', 0.55],
+      [0.16, 'feet'],
+      [0.36, 'feet'],
+      [0.56, 'launch', 0.36],
+      [1.22, 'crash'],
+      [1.84, 'lock'],
+      [1.96, 'cutin', 0.8],
+      [2.0, 'line'],
+      [2.72, 'gather'],
+      [2.9, 'hush'],
+      [3.0, 'fire', 2],
+      [3.02, 'boom', 0.55],
     ],
-    end: 3.8,
+    end: 4.1,
   },
 } as const satisfies Record<string, Stage>;
 export type StageId = keyof typeof STAGES;

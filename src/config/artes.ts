@@ -64,8 +64,8 @@ export const ARTES: Record<GearId, SpecialDef> = {
     ],
   },
   harisen: {
-    name: '黒武者・九曜葬',
-    read: 'くろむしゃ・くようそう',
+    name: '真・煉獄殺',
+    read: 'しん・れんごくさつ',
     line: '目覚めよ、武者',
     time: 4.7,
     word: 'ザンッ',
@@ -156,7 +156,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
     name: '審判・終末照準',
     read: 'しんぱん・しゅうまつしょうじゅん',
     line: '判決を下す',
-    time: 4.2,
+    time: 4.6,
     word: 'ドォォォン',
     fling: { knock: 20, lift: 5, slow: 0.8 },
     beats: [
@@ -169,7 +169,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
       { t: 2.4, do: 'finish', id: 'judgement', dmg: 244, last: true },
     ],
     pose: [
-      [0, 'gun', 0, 1],
+      [0, 'key:hold', 0, 1],
       // 筒先が下がらないよう、手付けの姿勢で支える。放つのは 2.4 秒
       [0.5, 'key:shinpan', 0, 1],
     ],
@@ -182,8 +182,10 @@ export const ARTES: Record<GearId, SpecialDef> = {
       // 照準ごしの相手
       [1.55, 0, 2.9, 1.35, 1.25, 1, 1],
       [2.38, 0, 2.1, 1.35, 1.3, 1],
-      [2.4, 0.8, 7.4, 1.1, 1.3, 0.5, 1],
-      [4.2, 0.4, 9, 2.6, 1.2, 0.8],
+      // 放つ瞬間は、撃つ背中ごしに。そこから引いて、空を覆う太さを見せる
+      [2.4, 0.62, 4.4, 0.8, 1.9, 0.15, 1],
+      [2.9, 0.6, 8.5, 1.3, 3.2, 0.2],
+      [4.6, 0.72, 11, 1.6, 3.4, 0.25],
     ],
   },
   // 本をしまって手を合わせ、長く唱えてから、両手を解き放つ。黒い炎の龍が、うねりながら相手を呑む

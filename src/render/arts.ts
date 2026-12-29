@@ -414,44 +414,68 @@ const LIST = {
   judgement: (s) => {
     const B = s.fx.blaze,
       M = s.fx.magic,
-      k = s.n === 1 ? 0.6 : 1,
-      sec = s.n === 1 ? 0.75 : 1.05,
+      // 1 は技。0 は奥義で、手元の太さのまま、先へ行くほど空を覆うまで広がる
+      grand = s.n !== 1,
+      k = grand ? 1 : 0.6,
+      sec = grand ? 1.6 : 0.75,
+      len = grand ? 17 : 18,
+      flare = grand ? 9 : 0,
       from = go(s.hand, s.dir, 0.15),
-      far = go(s.hand, s.dir, 18);
-    B.beam(from.x, from.y, from.z, s.dir, 18, 2.1 * k, s.el, sec);
-    B.beam(from.x, from.y, from.z, s.dir, 18, 0.9 * k, PLAIN_LIGHT, sec * 0.8);
-    B.flare(from.x, from.y, from.z, 3 * k, s.el, 0.3);
+      far = go(s.hand, s.dir, len),
+      // 手元から d 進んだ所の、光線の半径
+      wide = (d: number) => 2.1 * k * (0.55 + (0.45 * d) / len) * (1 + flare * (d / len) ** 1.4);
+    B.beam(from.x, from.y, from.z, s.dir, len, grand ? 1.75 : 2.1 * k, s.el, sec, flare);
+    B.beam(from.x, from.y, from.z, s.dir, len, grand ? 0.62 : 0.9 * k, PLAIN_LIGHT, sec * 0.85, flare);
+    B.flare(from.x, from.y, from.z, grand ? 1.1 : 3 * k, s.el, 0.3);
     s.fx.release(from.x, from.y, from.z, 1, 1);
     s.fx.shock(from.x, from.y, from.z);
-    s.fx.flash = Math.max(s.fx.flash, 0.55);
+    s.fx.flash = Math.max(s.fx.flash, grand ? 0.8 : 0.55);
     audio.sfx('special');
     audio.cue('boom', 1, 0.6);
     audio.cue('stapler.cannon', 1, 0.7);
+    if (grand) {
+      audio.cue('boom', 1, 0.45);
+      B.mood(true, 0x4a5cff);
+      B.crack(s.hand.x, s.hand.z, 3.2, s.el, 2.6);
+      s.later(sec + 0.3, () => B.mood(false));
+    }
     const n = Math.round(sec / 0.045);
     for (let i = 0; i < n; i++)
       s.later(i * 0.045, () => {
-        const d = 0.8 + (i % 6) * 1.7,
+        const d = 0.8 + (i % 6) * (grand ? 3 : 1.7),
           p = go(from, s.dir, d),
           q = (r: number) => rand(-r, r) * k;
         // 光線のふちを走る稲妻と、床へ落ちる放電
-        for (let j = 0; j < 2; j++)
+        for (let j = 0; j < 2; j++) {
+          const a = rand(0, 6.283),
+            r = wide(len * 0.7);
           M.bolt(
             go(from, s.dir, 0.3, q(0.5), q(0.5)),
-            { ...go(far, s.dir, 0, q(3)), y: Math.max(0.1, far.y + q(3)) },
+            grand
+              ? { ...go(from, s.dir, len * 0.7, Math.cos(a) * r), y: Math.max(0.1, from.y + Math.sin(a) * r) }
+              : { ...go(far, s.dir, 0, q(3)), y: Math.max(0.1, far.y + q(3)) },
             s.el,
-            0.9 * k,
+            (grand ? 1.5 : 0.9) * k,
             0.14,
           );
+        }
         const e = go(from, s.dir, rand(1.5, 11), q(1.4));
         M.bolt(e, { ...go(e, s.dir, rand(-1, 1), q(2.6)), y: 0.05 }, s.el, 0.5, 0.18);
+        if (grand) {
+          // 光線から空へ枝分かれする、太い雷
+          const o = go(from, s.dir, rand(4, 14)),
+            u = i % 2 ? 1 : -1;
+          M.bolt(o, { ...go(o, s.dir, rand(1, 5), u * rand(3, 8)), y: o.y + rand(3, 9) }, s.el, 1.1, 0.2);
+          s.fx.debris(e.x, e.z, 0.1, 3, 0x8a93a8);
+        }
         M.crackle(go(from, s.dir, rand(1, 8), 0, q(1.4)), 3, 1.5 * k, s.el, 0.16);
-        if (i % 2 === 0) B.ring(p.x, p.y, p.z, s.dir, (1.9 + (i % 3) * 0.35) * k, s.el, 0.26);
+        if (i % 2 === 0) B.ring(p.x, p.y, p.z, s.dir, grand ? wide(d) * 1.35 : (1.9 + (i % 3) * 0.35) * k, s.el, 0.26);
         if (i % 3 === 0) {
-          B.flare(from.x, from.y, from.z, 1.7 * k, s.el, 0.12);
+          B.flare(from.x, from.y, from.z, grand ? 0.7 : 1.7 * k, s.el, 0.12);
           B.sparks(s.to.x, s.to.y, s.to.z, 12, s.el, 14);
           s.fx.dust(e.x, e.z, s.dir + rand(-1, 1));
         }
-        s.fx.addShake(0.34 * k + 0.1);
+        s.fx.addShake((grand ? 0.6 : 0.34) * k + 0.1);
       });
     s.fx.debris(s.hand.x, s.hand.z, s.hand.y, 3, SHELL);
   },

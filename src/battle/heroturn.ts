@@ -35,6 +35,7 @@ interface Beat {
   /** 振りかぶって止まる秒数。0 なら流れのまま打つ */ hold: number;
   /** 跳び上がる高さ */ jump: number;
   /** 手付けの1撃 */ craft?: Partial<CraftHit> & {
+    back?: boolean;
     stop: number;
     /** 押す向き（rad） */ way?: number;
     /** 倒れた相手を、起こさずに打つ */ lie?: boolean;
@@ -369,13 +370,15 @@ export function* vow(F: Fight, name: string, f: Foe, brief = false): Script {
   audio.sfx('charge');
   // 足元の陣は描かない。踏みしめた床から、土ぼこりが低く広がる
   w.fx.ring(p.x, p.z, 1.6);
+  // 銃を振り上げる途中を見せない。カメラの切り替えに合わせて、初めから真っ直ぐ構えておく
+  if (p.styleId === 'stapler') p.model.pose('key:hold', 0, 999);
   let cut = false;
   yield* F.wait(all, (k) => {
     const t = k * all;
     p.line.step(t - all - 1, 0.5, 1);
     p.face(dirTo(p.x, p.z, f.x, f.z), 14 * F.dt);
-    // 銃は、腰を落とさず、立ち姿のまま名乗る
-    p.model.pose(p.styleId === 'stapler' ? 'gun' : 'key:vow', t, 24);
+    // 銃は、振らずに、相手へまっすぐ向けたまま名乗る
+    p.model.pose(p.styleId === 'stapler' ? 'key:hold' : 'key:vow', t, 24);
     if (!v || !first || cut || t < V.first) return;
     cut = true;
     audio.sfx('inhale');
@@ -955,7 +958,7 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
         close: true,
         word: o === f ? m.word : undefined,
         sure: behind || (F.opened && p.gift('opener')),
-        behind: behind && !q.craft,
+        behind: q.craft ? !!q.craft.back : behind,
         // 相手の反応が始まる時刻。省いた技は、当たったその歩から動き始める
         delay: m.way === 'cross' || q.craft ? undefined : m.late,
         stop: q.craft?.stop ?? (tech && final ? m.finishVfxPreset!.hitStopMs / 1000 : undefined),

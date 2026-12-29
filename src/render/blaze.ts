@@ -58,7 +58,8 @@ type Kind =
   /** 線画の球体 */
   | 'cage'
   /** 刃や風が床に刻んだ、細い裂け目 */
-  | 'gash';
+  | 'gash'
+  | 'pit';
 const BILL =
   'vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); vec2 s = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));';
 const SH: Record<
@@ -121,8 +122,8 @@ const SH: Record<
     n: 6,
     order: 6,
     geo: () => new THREE.CylinderGeometry(1, 0.55, 1, 20, 9, true).translate(0, 0.5, 0),
-    vs: 'vec3 q = position; q.xz *= 1. + .1 * sin(q.y * 34. - uT * 46.) ; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(q, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
-    fs: `float f = abs(dot(normalize(vN), normalize(vE))), y = v.y * uP.x, n = fbm(vec2(v.x * 10. + y * .55 - uT * 3., y * .7 - uT * 20.)), x = f + (n - .5) * .55; float th = .16 + smoothstep(.8, 1., uK) * 1.1, a = ed(v.y, uK * 9.) * smoothstep(th, th + .22, x); gl_FragColor = ink(x * 1.02 - .06, a, uA, uB);`,
+    vs: 'vec3 q = position; q.xz *= (1. + .1 * sin(q.y * 34. - uT * 46.)) * (1. + uP.y * pow(q.y, 1.4)); vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(q, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
+    fs: `float g = step(.01, uP.y), f = mix(abs(dot(normalize(vN), normalize(vE))), 1., g * .52), y = v.y * uP.x, n = fbm(vec2(v.x * 10. + y * .55 - uT * 3., y * .7 - uT * 20.)), x = f + (n - .5) * .55; float th = .16 + smoothstep(.8, 1., uK) * 1.1, a = ed(v.y, uK * 9.) * smoothstep(th, th + .22, x); gl_FragColor = ink(x * 1.02 - .06 - g * (.34 - .3 * n), a, uA, uB);`,
   },
   bolt: {
     n: 14,
@@ -192,6 +193,16 @@ const SH: Record<
     vs: 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);',
     // 端から端へ一瞬で開く暗い溝と、めくれて欠けた明るい縁。色の光は持たない
     fs: `float x = v.x * 2. - 1., y = v.y * 2. - 1., w = pow(max(0., 1. - x * x), .7), c = (ns(vec2(x * 3.2 + uS, 1.)) - .5) * .34, j = ns(vec2(x * 14. + uS, 5.)) * .6 + ns(vec2(x * 47. + uS, 9.)) * .4, d = abs(y - c) / max(.001, w * (.16 + j * .2)), side = step(c, y); float open = step(x, uK * 60. - 1.), left = 1. - smoothstep(.72, 1., uK), slit = ed(d, 1.), chip = ed(d, 1.35 + ns(vec2(x * 31. + uS, side * 7.)) * 1.7) * (1. - slit); vec3 k = mix(vec3(.5, .46, .4), vec3(.86, .82, .75), side * j); float a = (slit * .92 + chip * .62) * open * left * step(.02, w); gl_FragColor = vec4(mix(k, vec3(.022, .019, .017), slit) * a, a);`,
+  },
+  // 丸くえぐれた床。見る角度に合わせて底をずらし、平らな板のまま、深くくぼんで見せる
+  pit: {
+    n: 2,
+    order: 1,
+    geo: () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
+    vs: 'vec4 w = modelMatrix * vec4(position, 1.); vE = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w;',
+    fs: `vec2 p = (v * 2. - 1.) * vec2(1., -1.), q = p, e = -vE.xz / max(.35, vE.y); float a = atan(p.y, p.x), rim = .74 + (ns(vec2(cos(a), sin(a)) * 3. + uS) - .5) * .2 + (ns(vec2(cos(a), sin(a)) * 11. + uS) - .5) * .1, r = length(p); for (int i = 0; i < 5; i++) { float h = max(0., 1. - dot(q, q) / (rim * rim)) * .34; q = p + e * h; }
+float d = length(q) / rim, b = atan(q.y, q.x), in_ = ed(r / rim, 1.), rays = ns(vec2(b * 9., d * 2.5 + uS)), rock = ns(q * 9. + uS) * .6 + ns(q * 27.) * .4, slab = step(.93, fract(b * 2.6 + ns(q * 4.) * .5)) + step(.9, fract(d * 3.2 + ns(q * 5. + uS) * .7)); vec2 n = q / max(.01, length(q)) * d; float lit = clamp(.42 + dot(n, vec2(-.5, .35)) * .75, .06, 1.);
+vec3 k = mix(vec3(.13, .115, .1), vec3(.56, .52, .46), rock * .7 + rays * .3) * lit * (1. - slab * .5) * mix(.45, 1., smoothstep(.1, .95, d)); float lip = ed(r / rim, 1.03 + rays * .13) * (1. - in_), open = step(r, uK * 26.), left = 1. - smoothstep(.8, 1., uK); k = mix(k, vec3(.6, .56, .49) * (.35 + rock * .9), lip); float A = max(in_ * .97, lip * .8) * open * left; gl_FragColor = vec4(k * A, A);`,
   },
   // 光の後ろに敷く影。ぎざぎざの形で、下の絵に掛け算する。uP.x=1 で床に寝かせる
   under: {
@@ -649,11 +660,12 @@ export class Blaze {
     f.u.uP.value.set(3.2, 0);
   }
   /** 主人公から前へ伸びる光線 */
-  beam(x: number, y: number, z: number, dir: number, len: number, r: number, el: Element, t: number) {
+  /** flare は、先へ行くほど広がる倍率。0 なら広がらない */
+  beam(x: number, y: number, z: number, dir: number, len: number, r: number, el: Element, t: number, flare = 0) {
     for (const k of [1, 0.5]) {
       const f = this.take('beam', x, y, z, el, t, r * k, len, r * k);
       f.mesh.rotation.set(Math.PI / 2, dir, 0, 'YXZ');
-      f.u.uP.value.set(len, 0);
+      f.u.uP.value.set(len, flare);
     }
   }
   bolt(x: number, z: number, h: number, el: Element, w = 1.6, t = 0.28) {
@@ -664,6 +676,10 @@ export class Blaze {
     const f = this.take('circle', x, y + 0.05, z, el, t, r, r, r);
     f.spin = spin;
     return f;
+  }
+  /** 床を、半径 r のくぼみにえぐる */
+  pit(x: number, z: number, r: number, t = 3.4) {
+    this.take('pit', x, 0.05, z, RUBBLE, t, r, 1, r);
   }
   crack(x: number, z: number, r: number, el: Element, t = 1.6) {
     // 割れ目が光るのは、炎と術だけ。ほかは、床が割れて口を開ける
