@@ -263,6 +263,8 @@ export class Player {
   }
   /** 振り終わった */
   sheer() {
+    // 姿を消す技の途中で場面が変わっても、消えたままにしない
+    this.model.group.visible = true;
     if (this.weapon) this.weapon.held.strict = false;
     this.snap = this.twirl = 0;
     this.blade = null;
@@ -402,6 +404,7 @@ export class Player {
     if (!this.special) return;
     this.special.end();
     this.special = null;
+    this.model.group.visible = true;
     this.y = 0;
     this.state = 'fight';
   }

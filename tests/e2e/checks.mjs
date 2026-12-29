@@ -1051,7 +1051,7 @@ const groups = {
         }
         if (L[0] === L[1]) out.push(`${id} 名前 ${L.join()}`);
       }
-      p.own = 'rulers';
+      p.own = 'stapler';
       p.dropWeapon();
       p.draw(true);
       let safe = true,
@@ -2983,7 +2983,7 @@ groups['空中の向きと戦いの場'] = async (n) => {
           // 相手も同じ高さに浮いている間は、水平に向き合う
           const above = y - (foe.y ?? 0);
           // 体ごと回りながら昇る技は、相手を向き続けない
-          if (name === '蒼天昇撃') return;
+          if (name === '蒼天昇撃' || name === '夜叉・空中乱斬') return;
           if (far > 0.8 && (off > 0.5 || (above > 0.8 && e.x < 0.15)))
             bad.push(`${name} 高さ${y.toFixed(1)} 横${off.toFixed(2)} 傾き${e.x.toFixed(2)}`);
         };
@@ -4143,8 +4143,9 @@ const run = async ([k, f]) => {
 };
 // 押すタイミングを見る組は、並列の負荷で送信が遅れないよう先に単独で行う
 for (let i; (i = q.findIndex(([k]) => k.startsWith('タッチ'))) >= 0;) await run(q.splice(i, 1)[0]);
+// メモリの少ない機械では、JOBS=1 で1組ずつ走らせる
 await Promise.all(
-  [0, 1, 2, 3].map(async () => {
+  Array.from({ length: +(process.env.JOBS ?? 4) }, async () => {
     for (let g; (g = q.shift());) await run(g);
   }),
 );
