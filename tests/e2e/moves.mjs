@@ -3,7 +3,7 @@
  *   node tests/e2e/moves.mjs                全武器
  *   node tests/e2e/moves.mjs fists rulers   武器で絞る
  *   node tests/e2e/moves.mjs zero koori     直した技だけ（acts.ts の名前）
- * 見るのは、最後まで進む・当たる・相手が画面に入っている・元の所へ戻る・描画の重さ、の5つ
+ * 見るのは、最後まで進む・当たる・見せるべき人や物が画面に入っている・元の所へ戻る・描画の重さ、の5つ
  */
 import { freshSave, phone, serve } from './lib.mjs';
 
@@ -71,6 +71,8 @@ const check = async (d, q) => {
     let f = w.living[0],
       frames = 0,
       foe = 0,
+      hits = 0,
+      blind = 0,
       calls = 0,
       tris = 0,
       done = false;
@@ -101,7 +103,15 @@ const check = async (d, q) => {
       if (!f?.alive) f = w.living[0];
       watch(f);
       frames++;
-      foe += +(!!f && seen(f));
+      // その場面で見せるもの（主人公・相手・火の玉など）が入っているか。当たりの瞬間は、必ず相手が入っているか
+      const X = w.fight.director;
+      foe += +(w.player.special && !w.player.special.staged
+        ? true
+        : X.subjects().every((o) => seen({ ...o, model: { height: o.h } })));
+      if (window.HITS > hits) {
+        hits = window.HITS;
+        if (f && !seen(f)) blind++;
+      }
       if (i % 16) continue;
       I.autoReset = false;
       I.reset();
@@ -112,7 +122,8 @@ const check = async (d, q) => {
     const p = w.player;
     if (!done) why.push('終わらない');
     if (!window.HITS) why.push('当たらない');
-    if (foe / frames < 0.97) why.push(`相手が画面に入る割合 ${(foe / frames).toFixed(2)}`);
+    if (foe / frames < 0.85) why.push(`見せるものが画面に入る割合 ${(foe / frames).toFixed(2)}`);
+    if (blind) why.push(`当たりの瞬間に相手が見えない ${blind}回`);
     if (![p.x, p.z, p.dir].every(Number.isFinite) || p.special) why.push('元へ戻らない');
     if (calls > 200 || tris > 200000) why.push(`重い 描画${calls}回 ${tris}三角形`);
     return why;

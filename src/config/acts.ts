@@ -225,7 +225,9 @@ export type StageShot =
   | 'skeet'
   | 'orbit'
   | 'heavenly'
-  | 'crown';
+  | 'crown'
+  | 'blastoff'
+  | 'rays';
 export interface Stage {
   keys: KeyId;
   /** 走り込みを終える、相手までの距離（m） */ gap: number;
@@ -468,7 +470,7 @@ export const STAGES = {
         : { push: 0, art: (['passing', 'recut', 'kesa', 'whirl'] as const)[i % 4] }),
     })),
     cuts: [
-      { t: 0, shot: 'siegeA' },
+      { t: 0, shot: 'over' },
       { t: 0.34, shot: 'top', blend: 0.14 },
       { t: 1.66, shot: 'pass', blend: 0.14 },
       { t: 2.1, shot: 'calm', blend: 0.5 },
@@ -1201,10 +1203,7 @@ export const STAGES = {
   /** 虚空・微塵：黒い火球 */
   mijin: spell({
     hits: [zap(0.77, 0.18, { show: 'chin', fling: [6, 5] })],
-    cuts: [
-      { t: 0, shot: 'beamB', blend: 0.2 },
-      { t: 0.62, shot: 'near', blend: 0.14 },
-    ],
+    cuts: [{ t: 0, shot: 'near', blend: 0.2 }],
     cues: [
       [0, 'redball', 0.77],
       [0.78, 'boom', 1.6],
@@ -1261,7 +1260,7 @@ export const STAGES = {
     ],
     hits: [zap(1.22, 0.13, { show: 'chin' }), zap(2.22, 0.22, { show: 'chin', fling: [3, 7] })],
     cuts: [
-      { t: 0, shot: 'wide' },
+      { t: 0, shot: 'siegeA' },
       { t: 1.0, shot: 'near', blend: 0.3 },
     ],
     cues: [
@@ -1315,9 +1314,8 @@ export const STAGES = {
       zap(2.74, 0.3, { show: 'chin', fling: [64, 13] }),
     ],
     cuts: [
-      { t: 0, shot: 'siegeA' },
-      { t: 0.9, shot: 'tower', blend: 0.6 },
-      { t: 2.6, shot: 'wide', blend: 0.2 },
+      { t: 0, shot: 'rays' },
+      { t: 2.6, shot: 'blastoff', blend: 0.2 },
     ],
     cues: [
       [0, 'blackhole', 2.62],
@@ -1341,9 +1339,8 @@ export const STAGES = {
       zap(3.3, 0.28, { show: 'chin', fling: [5, 8] }),
     ],
     cuts: [
-      { t: 0, shot: 'siegeA' },
-      { t: 0.9, shot: 'near', blend: 0.2 },
-      { t: 2.3, shot: 'wide', blend: 0.2 },
+      { t: 0, shot: 'rays' },
+      { t: 2.3, shot: 'struck', blend: 0.2 },
     ],
     cues: [
       [0, 'rift', 0.9],
@@ -1572,7 +1569,7 @@ export const STAGES = {
       { at: 1.72, whip: 0.06, stop: 0.16, shot: true, show: 'chin', fling: [6.5, 5.4], way: PI },
     ],
     cuts: [
-      { t: 0, shot: 'gunA' },
+      { t: 0, shot: 'gunB' },
       { t: 0.16, shot: 'whirl' },
       { t: 0.9, shot: 'over', blend: 0.3 },
       { t: 1.76, shot: 'wide', blend: 0.3 },

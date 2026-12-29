@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { Vector3 } from 'three';
 import { dirTo, wrap } from '../core/math';
 import type { Focus } from './camera';
-import { frame, shoulder } from './framing';
+import { frame, shoulder, type Body } from './framing';
 
 interface Who {
   x: number;
@@ -21,6 +21,14 @@ export interface Shot {
   fov: Pair;
   roll?: Pair;
   /** 下の命令に重ならないよう、上へ寄せる割合 */ shift?: number;
+  /**
+   * 何を画面に収めるか。書かなければ、主人公と相手の両方を、斜め後ろから写す。
+   * hero は主人公だけ、foe は相手だけ、mark は宙の火の玉や龍など。書いたときは yaw の向きから写す
+   */
+  see?: readonly ('hero' | 'foe' | 'mark')[];
+  /** 頭の上に空ける高さ（m）。背後の霊や、降ってくる光まで入れる */ tall?: number;
+  /** 宙に浮いていても、足元の床から入れる */ root?: boolean;
+  /** 床すれすれから見上げる */ low?: boolean;
   /** 主人公の背後に大きな霊が立つ場面。その体で相手が隠れないよう、横へ開く角度 */ open?: number;
   sec: number;
   /** 手持ちの揺れ */ hand?: number;
@@ -84,6 +92,7 @@ export const SHOTS = {
   }),
   /** 技の名乗り。引いた所から、溜める姿へ一気に寄る */
   open: s({
+    see: ['hero'],
     yaw: [2.75, 2.2],
     dist: [5, 1.75],
     height: [0.5, 0.95],
@@ -96,6 +105,7 @@ export const SHOTS = {
   }),
   /** 術の詠唱。後ろから、右を向いた横顔と本、奥に相手 */
   recite: s({
+    see: ['hero'],
     yaw: [0.02, 0.2],
     dist: [3.3, 2.5],
     height: [1.05, 1.2],
@@ -131,6 +141,7 @@ export const SHOTS = {
   }),
   /** 術の解放。手元から一気に引き、画角を広げて、飛んでいく先まで写す */
   unleash: s({
+    see: ['foe'],
     yaw: [0.74, 0.46],
     dist: [1.7, 4.1],
     height: [0.95, 0.7],
@@ -307,6 +318,7 @@ export const SHOTS = {
    */
   craft: {
     /** 名乗り。拳を引いた姿を、正面寄りの低い所から */ vow: s({
+      see: ['hero'],
       yaw: [2.5, 2.3],
       dist: [3.1, 2.3],
       height: [0.7, 0.85],
@@ -396,6 +408,7 @@ export const SHOTS = {
       hand: 1,
     }),
     /** 腕を交差した姿を、真正面から */ crossed: s({
+      see: ['hero'],
       yaw: [2.86, 3.02],
       dist: [2.9, 2.2],
       height: [0.8, 0.95],
@@ -581,6 +594,7 @@ export const SHOTS = {
       hand: 0.8,
     }),
     /** 闇の中、相手だけを真ん中に */ bloom: s({
+      see: ['foe'],
       yaw: [1.5, 1.7],
       dist: [4.4, 3.9],
       height: [1.0, 1.0],
@@ -591,6 +605,8 @@ export const SHOTS = {
       hand: 0.4,
     }),
     /** 背後に浮かぶ狼や武者まで入れて、足元から見上げる */ idol: s({
+      see: ['hero'],
+      tall: 2.3,
       yaw: [2.8, 2.6],
       dist: [4.6, 4],
       height: [0.3, 0.35],
@@ -602,6 +618,10 @@ export const SHOTS = {
       hand: 1,
     }),
     /** 雲のうずまく空を、床から見上げる */ heaven: s({
+      see: ['foe'],
+      root: true,
+      tall: 5,
+      low: true,
       yaw: [0.5, 0.8],
       dist: [5.4, 5],
       height: [0.5, 0.4],
@@ -613,6 +633,10 @@ export const SHOTS = {
       hand: 1,
     }),
     /** 空から床まで、落ちる雷を1枚に収める */ struck: s({
+      see: ['foe'],
+      root: true,
+      tall: 5,
+      low: true,
       yaw: [1.1, 1.3],
       dist: [7.6, 8.4],
       height: [0.4, 0.5],
@@ -624,6 +648,7 @@ export const SHOTS = {
       hand: 1.4,
     }),
     /** 相手の側へ寄って、弾ける光を見せる */ near: s({
+      see: ['foe'],
       yaw: [0.95, 1.35],
       dist: [4.6, 5.4],
       height: [0.7, 0.95],
@@ -635,6 +660,8 @@ export const SHOTS = {
       hand: 1,
     }),
     /** 囲まれた相手の周りを、外から回る */ siegeA: s({
+      see: ['foe'],
+      tall: 1.5,
       yaw: [0.7, 1.5],
       dist: [6.8, 7.6],
       height: [1.2, 1.7],
@@ -645,6 +672,9 @@ export const SHOTS = {
       hand: 0.8,
     }),
     /** 辺り一面の爆発を、遠くから */ gulf: s({
+      see: ['mark', 'foe'],
+      root: true,
+      tall: 3,
       yaw: [1.1, 1.3],
       dist: [9.5, 12.5],
       height: [1.2, 2.4],
@@ -656,6 +686,8 @@ export const SHOTS = {
       hand: 2,
     }),
     /** はるか頭上で育つ太陽を、足元から見上げる */ sunup: s({
+      see: ['mark', 'hero'],
+      low: true,
       yaw: [2.7, 2.5],
       dist: [5.2, 9],
       height: [0.35, 0.25],
@@ -667,7 +699,9 @@ export const SHOTS = {
       hand: 1.2,
     }),
     /** 空から床までを1枚に収め、落ちてくる太陽を見せる */ meteor: s({
-      yaw: [0.8, 0.9],
+      see: ['mark', 'foe'],
+      low: true,
+      yaw: [2.4, 2.3],
       dist: [9.5, 9.5],
       height: [0.3, 0.3],
       on: [0.7, 0.8],
@@ -678,6 +712,7 @@ export const SHOTS = {
       hand: 2,
     }),
     /** 納めた鞘と、柄に掛けた手元 */ iai: s({
+      see: ['hero'],
       yaw: [2.2, 1.95],
       dist: [3, 2.5],
       height: [0.7, 0.8],
@@ -689,6 +724,8 @@ export const SHOTS = {
       hand: 0.5,
     }),
     /** 空を巡る龍を見上げる */ beast: s({
+      see: ['mark', 'hero', 'foe'],
+      low: true,
       yaw: [0.75, 1.15],
       dist: [7.5, 9],
       height: [0.5, 0.5],
@@ -700,6 +737,8 @@ export const SHOTS = {
       hand: 1.2,
     }),
     beastB: s({
+      see: ['mark', 'foe'],
+      low: true,
       yaw: [1.5, 1.8],
       dist: [9.4, 8.4],
       height: [0.4, 0.4],
@@ -711,6 +750,7 @@ export const SHOTS = {
       hand: 1.4,
     }),
     /** 右腕の包帯へ、間近に寄る */ arm: s({
+      see: ['hero'],
       yaw: [2.35, 2.62],
       dist: [2.1, 1.55],
       height: [1.2, 1.32],
@@ -902,6 +942,7 @@ export const SHOTS = {
       hand: 0.5,
     }),
     gunB: s({
+      see: ['hero'],
       yaw: [2.5, 2.25],
       dist: [2.4, 2.05],
       height: [1.05, 1.15],
@@ -980,6 +1021,7 @@ export const SHOTS = {
       hand: 0.4,
     }),
     /** 溜め。正面寄りの低い所から、奥に相手を置かずに寄る */ charge: s({
+      see: ['hero'],
       yaw: [2.35, 2.1],
       dist: [3.2, 2.3],
       height: [0.55, 0.6],
@@ -1045,7 +1087,30 @@ export const SHOTS = {
       sec: 0.7,
       hand: 0.4,
     }),
+    /** 穴の破裂と、はるか先へ飛ばされる相手 */ blastoff: s({
+      see: ['mark', 'foe'],
+      yaw: [0.5, 0.62],
+      dist: [8.5, 9.5],
+      height: [2.6, 2.8],
+      fov: [58, 58],
+      sec: 1.4,
+      hand: 2,
+    }),
+    /** 頭上のいくつもの穴から、相手へ降る光 */ rays: s({
+      see: ['foe'],
+      root: true,
+      tall: 3.4,
+      yaw: [0.6, 0.95],
+      dist: [6.2, 6.8],
+      height: [0.8, 0.9],
+      fov: [58, 58],
+      sec: 1.4,
+      hand: 1.2,
+    }),
     /** 竜巻の根元から、空を見上げる */ tower: s({
+      see: ['foe'],
+      root: true,
+      tall: 1.5,
       yaw: [1.0, 1.35],
       dist: [6.2, 7.4],
       height: [0.45, 0.4],
@@ -1085,6 +1150,7 @@ export const SHOTS = {
       hand: 0.6,
     }),
     /** 気合いの溜め。正面の足元から見上げ、じわりと寄る */ power: s({
+      see: ['hero'],
       yaw: [2.75, 2.5],
       dist: [3.6, 2.7],
       height: [0.28, 0.34],
@@ -1132,6 +1198,7 @@ export const SHOTS = {
   }),
   /** 敵が大技をためる */
   menace: s({
+    see: ['foe'],
     yaw: [2.7, 2.5],
     dist: [2.7, 2.2],
     height: [0.7, 0.8],
@@ -1154,8 +1221,8 @@ export const SHOTS = {
 };
 
 /**
- * 戦いのカメラ。どの場面でも、主人公の斜め後ろから、主人公と相手の両方を画面に収める。
- * 構図の一覧から使うのは、見下ろす角度・画角・引きの広さだけ。横や正面へは回り込まない
+ * 戦いのカメラ。場面ごとに「何を見せるか」（Shot.see）を決め、それが必ず画面に入る距離と向きを求める。
+ * ふだんは斜め後ろから主人公と相手を、溜めでは主人公を、術を放った後は相手を真ん中に、空の大技では火の玉や龍を写す
  */
 export class Director {
   private q: Shot | null = null;
@@ -1178,13 +1245,45 @@ export class Director {
   ride: ((eye: THREE.Vector3, at: THREE.Vector3) => void) | null = null;
   private eye = new Vector3();
   private see = new Vector3();
+  /** 宙の見せ場（火の玉・龍・穴）。光の側が毎コマ置く。r は半径 */
+  mark: { x: number; y: number; z: number; r: number } | null = null;
   /** なめらかに追っている、いまの構図 */
   private now = { x: 0, y: 1, z: 0, dist: 5, height: 1.8, yaw: 0, fov: 50, pitch: 0.24 };
   private snap = true;
-  /** 構図を移す。向きが同じなので、切り替えずに滑らかにつなぐ */
+  /** いま画面に収めている人と物。検査でも使う */
+  subjects(q = this.q): Body[] {
+    if (!q) return [];
+    const body = (o: Who): Body => {
+        const y = Math.max(0, o.y),
+          h = o.model.height + (q.tall ?? 0);
+        return q.root ? { x: o.x, y: 0, z: o.z, h: y + h } : { x: o.x, y, z: o.z, h };
+      },
+      m = this.mark,
+      L = (q.see ?? ['hero', 'foe']).flatMap((k): Body[] =>
+        k === 'hero'
+          ? [body(this.a)]
+          : k === 'foe'
+            ? [body(this.b)]
+            : m
+              ? [{ x: m.x, y: Math.max(0, m.y - m.r), z: m.z, h: m.r * 2, w: m.r }]
+              : [],
+      );
+    return L.length ? L : [body(this.a), body(this.b)];
+  }
+  private turn(q: Shot, k: number) {
+    return (
+      this.axis +
+      Math.PI +
+      (q.see
+        ? q.yaw[0] + (q.yaw[1] - q.yaw[0]) * k
+        : (q.open ?? shoulder(Math.hypot(this.b.x - this.a.x, this.b.z - this.a.z))))
+    );
+  }
+  /** 構図を移す。向きが近ければ滑らかにつなぎ、大きく回り込むときと、写すものが入れ替わるときは切り替える */
   play(shot: Shot, a: Who, b: Who, _side = 1, _blend = 0, axis?: number) {
     if (b === this.lead && a !== b) [a, b] = [b, a];
-    this.snap = !this.q;
+    const was = this.q;
+    this.snap = !was;
     this.q = shot;
     this.a = a;
     this.b = b;
@@ -1194,9 +1293,11 @@ export class Director {
     // 駆け抜けて前後が入れ替わる技では、始めの向きを基準にし続ける
     if (axis !== undefined) this.axis = axis;
     else if (this.snap || shot.shift !== undefined) this.axis = dirTo(a.x, a.z, b.x, b.z);
+    if (was && (Math.abs(wrap(this.turn(shot, 0) - this.now.yaw)) > 1.1 || (!!shot.see?.includes('hero') && !was.see)))
+      this.snap = this.fresh = true;
   }
   stop() {
-    this.q = null;
+    this.q = this.mark = null;
   }
   /** dt は実時間。遅い見せ場でも、カメラは止まらない */
   update(dt: number): Focus | null {
@@ -1218,18 +1319,27 @@ export class Director {
       if (Math.abs(w) < 1.7) this.axis += w * (1 - Math.exp(-3 * dt));
     }
     const lean = Math.atan2(v(q.height) - v(q.look), v(q.dist)),
-      // 上から見下ろす構図だけは、その角度を生かす
-      pitch = lean > 0.45 ? Math.min(1.05, lean) : 0.24,
-      fov = Math.max(46, Math.min(58, v(q.fov))),
-      yaw = this.axis + Math.PI + (q.open ?? shoulder(d)),
-      body = (o: Who) => ({ x: o.x, y: Math.max(0, o.y), z: o.z, h: o.model.height });
-    // いつもより引いて見せる構図は、その広さを残す
-    const min = Math.max(3.6, q.dist[1] >= 5 ? v(q.dist) * 1.15 : 0) * this.zoom;
+      // 2人を写すときは、上から見下ろす構図だけ、その角度を生かす
+      pitch = q.see ? Math.max(-0.22, Math.min(1.05, lean)) : lean > 0.45 ? Math.min(1.05, lean) : 0.24,
+      fov = Math.max(q.see ? 40 : 46, Math.min(q.low ? 66 : 58, v(q.fov))),
+      yaw = this.turn(q, e),
+      who = this.subjects();
+    // 1人を写すときは、その構図の寄りのまま。2人のときは、引いて見せる構図だけ、その広さを残す
+    const min = (q.see ? v(q.dist) * 1.12 : Math.max(3.6, q.dist[1] >= 5 ? v(q.dist) * 1.15 : 0)) * this.zoom;
     const rate = (x: number) => (this.snap ? 1 : 1 - Math.exp(-x * dt));
     n.yaw += wrap(yaw - n.yaw) * rate(7);
-    n.pitch += (pitch - n.pitch) * rate(7);
     n.fov += (fov - n.fov) * rate(7);
-    const to = frame([body(a), body(b)], n.yaw, n.pitch, n.fov, this.aspect, { min, menu, max: Math.max(13, min) });
+    const max = Math.max(q.see?.includes('mark') ? 40 : 24, min),
+      fit = (p: number) => frame(who, n.yaw, p, n.fov, this.aspect, { min, menu, max });
+    let tilt = pitch;
+    // 床すれすれの目の高さから、全体が入る見上げの角度を求める
+    if (q.low)
+      for (let i = 0; i < 5; i++) {
+        const c = fit(tilt);
+        tilt = Math.max(-1.1, Math.atan2(0.7 - c.y, Math.hypot(c.dist, c.height - c.y)));
+      }
+    n.pitch += (tilt - n.pitch) * rate(7);
+    const to = fit(n.pitch);
     for (const i of ['x', 'y', 'z', 'height'] as const) n[i] += (to[i] - n[i]) * rate(11);
     // 引くのは速く、寄るのはゆっくり。飛ばされた相手を見失わない
     n.dist += (to.dist - n.dist) * rate(to.dist > n.dist ? 13 : 4);
@@ -1242,7 +1352,7 @@ export class Director {
     f.y = n.y + Math.sin(c * 2.1) * 0.012 * h;
     f.yaw = n.yaw;
     f.dist = n.dist;
-    f.height = Math.max(0.5, n.height);
+    f.height = Math.max(0.35, n.height);
     f.fov = n.fov;
     if (this.bound < 99) {
       const far = f.dist;

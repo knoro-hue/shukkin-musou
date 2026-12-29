@@ -40,7 +40,7 @@ const BOLT: Element = { kind: 'bolt', a: 0x58b0ff, b: 0xf4fbff },
   /** 撃ち出した弾の色 */ SLUG: Element = { kind: 'light', a: 0xffb050, b: 0xfff4d8 },
   DUST: Element = { kind: 'earth', a: 0x9a9488, b: 0xd0c8b8 },
   /** 投げ落とす火の玉の半径（m） */ BALL = 2.3,
-  /** 頭上に育てる太陽の、高さと半径（m） */ SUN = { y: 46, r: 5.4 },
+  /** 頭上に育てる太陽の、高さと半径（m） */ SUN = { y: 14, r: 4.4 },
   /** 境界・蝕領域の、宙に開く穴の高さと半径（m） */ HOLE = { y: 3.7, r: 2.2 },
   V = new Vector3();
 /** 手や足の、いまの場所 */
@@ -60,6 +60,8 @@ const tipOf = (F: Fight, k = 1, i = 0): P3 => {
 /** 左手にも銃を抜いているか */
 const paired = (F: Fight) => !!F.p.weapon?.held.parts[1]?.visible;
 /** 銃口から相手へ走る弾道。heavy は −1 連射、0 普通、1 強め、2 締め、3 頭、4 特大 */
+/** 龍の頭のある所 */
+const HEAD = new Vector3();
 /** 光線の、白く焼けた芯 */
 const HEART: Element = { kind: 'light', a: 0xffe2b0, b: 0xffffff };
 /** 駆けた筋に残る、白い風 */
@@ -1999,6 +2001,7 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       B = w.fx.blaze,
       n = Math.round(v / 0.016),
       at = { x: f.x, y: HOLE.y, z: f.z };
+    F.director.mark = { ...at, r: HOLE.r * 1.3 };
     B.mood(true, 0x08060c);
     F.later(v + 0.35, () => B.mood(false));
     audio.sfx('inhale');
@@ -2174,6 +2177,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       B = w.fx.blaze,
       o = mid(f),
       E: Element = { kind: 'light', a: 0x8a3cff, b: 0xf0e0ff };
+    // 爆発の広がりを、画面に入れておく
+    F.director.mark = { x: f.x, y: 2, z: f.z, r: 3.4 };
     w.fx.blackfire(o.x, 0.8, o.z, v * 1.15);
     w.fx.flash = Math.max(w.fx.flash, 0.7);
     w.fx.invert(0.06);
@@ -2484,6 +2489,7 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         r = SUN.r * (1 - (1 - k) ** 2.2),
         y = SUN.y - (1 - k) * 6;
       w.fx.magic.orb(2, 2, p.x, y, p.z, 0.15 + r, 0xff7a20);
+      F.director.mark = { x: p.x, y, z: p.z, r: r + 0.6 };
       const a = rand(0, 6.283),
         e = rand(-0.9, 1.2);
       w.fx.fire.lick({
@@ -2516,6 +2522,7 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         y = lerp(SUN.y, 1.6, k ** 1.5),
         z = lerp(z0, f.z, k);
       w.fx.magic.orb(2, 2, x, y, z, lerp(SUN.r, 3.2, k), 0xff7a20);
+      F.director.mark = { x, y, z, r: lerp(SUN.r, 3.2, k) };
       // 落ちた道筋に、長い炎の尾が残る
       for (let q = 0; q < 9; q++) {
         const a = rand(0, 6.283),
@@ -2543,6 +2550,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       A = w.fx.fire,
       E: Element = { kind: 'fire', a: 0xff5a10, b: 0xffe8b0 },
       { x, z } = f;
+    // 爆発の広がりを、画面に入れておく
+    F.director.mark = { x: f.x, y: 2, z: f.z, r: 5 };
     w.fx.flash = 1;
     w.fx.invert(0.07);
     w.fx.punch(1);
@@ -2571,7 +2580,7 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         x,
         1.2 + k * 3.2,
         z,
-        SUN.r + 0.5 + (1 - (1 - k) ** 3) * 5.6,
+        SUN.r - 0.6 + (1 - (1 - k) ** 3) * 2.4,
         0xff7a20,
         1 - Math.max(0, k - 0.45) / 0.55,
       );
@@ -2736,6 +2745,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     vibrate([60, 20, 120]);
     often(F, Math.round(v / 0.05), 0.05, (i) => {
       const q = part(F, 'handR');
+      w.fx.mount(HEAD);
+      F.director.mark = { x: HEAD.x, y: HEAD.y, z: HEAD.z, r: 1.8 };
       // 尾が抜けるまで、手元から黒い炎が吹き出す
       if (i < 16)
         for (let k = 0; k < 4; k++)
@@ -3015,7 +3026,7 @@ export function* staged(
   if (S.sky) w.stage.open(false);
   p.model.group.visible = true;
   p.model.level = false;
-  D.ride = null;
+  D.ride = D.mark = null;
   if (p.weapon?.held.single) p.weapon.held.equip();
   w.fx.magic.wrap(null);
   w.fx.guard.hide();

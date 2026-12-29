@@ -377,7 +377,7 @@ PC の確認用キー：WASD/矢印 = 移動、J/Space = 殴る、1〜9 = 命令
 | 移動、街のカメラ、時計、画質 | `src/config/tuning.ts` |
 | 攻撃の威力、やる気の増え方、守りの確率、体勢、番の早さ、間合い | `src/config/turns.ts` |
 | ひと振りごとの動きと、その長さ | `src/config/swings.ts`（素材は `src/motion/clips.bin`） |
-| 戦いのカメラ（いつも斜め後ろ。2人を画面に収める範囲） | `src/render/framing.ts`、`src/render/director.ts` |
+| 戦いのカメラ（場面ごとに何を写すかは `Shot.see`、画面に収める計算は framing） | `src/render/framing.ts`、`src/render/director.ts` |
 | ダッシュ（始まる条件・速さ・画角） | `src/config/tuning.ts` の `STICK`（`dashPx`：倒す距離）と `DASH`。足の回転の速さは `src/render/motion.ts` の `CADENCE` |
 | レベル、敵の強さ、戦利品、加勢、レア敵、場面の長さ | `src/config/battle.ts` |
 | 戦いの場（駅前と18階の、どこで戦うか） | `src/config/arenas.ts` |

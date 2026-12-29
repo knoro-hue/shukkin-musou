@@ -528,23 +528,25 @@ export class Special {
       cutNext = Z[6] === 1,
       k = Z === A || cutNext ? 0 : ease(clamp((t - A[0]) / (Z[0] - A[0]), 0, 1)),
       m = (n: number) => lerp(A[n] as number, Z[n] as number, k);
-    // 引きの広さと画角だけを台本から取り、向きは、いつも斜め後ろにする
+    // 台本の5番目は、どちらを写すか。0 に近ければ主人公だけ、1 に近ければ相手だけ、間なら2人を斜め後ろから
     const base = dirTo(this.cx, this.cz, T.x, T.z) + Math.PI,
       gap = Math.hypot(T.x - p.x, T.z - p.z),
-      yaw = base + shoulder(gap),
+      who = A[5] as number,
+      one = who < 0.12 || who > 0.7,
+      yaw = base + (one ? m(1) : shoulder(gap)),
+      hero = { x: p.x, y: Math.max(0, this.y), z: p.z, h: p.model.height },
+      foe = { x: T.x, y: Math.max(0, T.y), z: T.z, h: T.model.height },
       q = frame(
-        [
-          { x: p.x, y: Math.max(0, this.y), z: p.z, h: p.model.height },
-          { x: T.x, y: Math.max(0, T.y), z: T.z, h: T.model.height },
-        ],
+        one ? [who < 0.12 ? hero : foe] : [hero, foe],
         yaw,
-        0.24,
+        one ? clamp(Math.atan2(m(3) - m(4), m(2)), -0.2, 0.9) : 0.24,
         54,
         this.w.cam.cam.aspect,
-        { min: Math.max(3.6, m(2) >= 5 ? m(2) : 0) },
+        { min: one ? m(2) * 1.12 : Math.max(3.6, m(2) >= 5 ? m(2) : 0) },
       );
     this.w.cam.shot = { ...q, yaw, fov: 54 };
-    if (t < 0.02) this.w.cam.cut();
+    // 写す相手や向きが変わる所は、滑らせずに切り替える
+    if (t < 0.02 || (A[6] === 1 && t - A[0] < 0.02)) this.w.cam.cut();
   }
   private gone = false;
   /** 途中でやめるときも、必ず後片付けをする */

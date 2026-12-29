@@ -6,6 +6,7 @@ export interface Body {
   y: number;
   z: number;
   h: number;
+  /** 横幅の半分。省くと、背丈から決める */ w?: number;
 }
 export interface Framed {
   /** 見る先 */ x: number;
@@ -51,8 +52,8 @@ export function frame(
     // 頭の上には、与えたダメージの数字が出る分を空ける
     P = who
       .flatMap((b) => [
-        { x: b.x, y: b.y, z: b.z, w: b.h * 0.24 },
-        { x: b.x, y: b.y + b.h + (b === o ? 0.55 : 0.1), z: b.z, w: b.h * 0.24 },
+        { x: b.x, y: b.y, z: b.z, w: b.w ?? b.h * 0.24 },
+        { x: b.x, y: b.y + b.h + (b === o ? 0.55 : 0.1), z: b.z, w: b.w ?? b.h * 0.24 },
       ])
       .map((q) => {
         const x = q.x - o.x,
