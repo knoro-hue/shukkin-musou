@@ -188,8 +188,18 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
   };
   /** 要素の中心（横画面の座標） */
   const center = async (sel) => {
-    const b = await page.locator(sel).first().boundingBox({ timeout: 12000 });
+    const at = page.locator(sel).first();
+    let b = await at.boundingBox({ timeout: 12000 });
     if (!b) return null;
+    // 書体や絵が届いて並びがずれる間は、落ち着くまで待つ
+    for (let i = 0; i < 12; i++) {
+      await page.waitForTimeout(120);
+      const q = await at.boundingBox({ timeout: 12000 });
+      if (!q) return null;
+      const still = Math.abs(q.x - b.x) + Math.abs(q.y - b.y) < 1;
+      b = q;
+      if (still) break;
+    }
     const x = b.x + b.width / 2,
       y = b.y + b.height / 2;
     return turned ? [y, w - x] : [x, y];
