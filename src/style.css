@@ -2129,6 +2129,7 @@ button {
   gap: 6px;
 }
 .arms.n4,
+.arms.n12,
 .arms.n8 {
   grid-template-columns: repeat(4, 1fr);
 }
@@ -2228,14 +2229,14 @@ button {
   grid-template-columns: repeat(5, 1fr);
 }
 /* 武器と服装は2段になるので、下の説明を詰める */
-.pick .arms:is(.n8, .n9, .n10) + .about {
+.pick .arms:is(.n8, .n9, .n10, .n12) + .about {
   min-height: 0;
   padding: 2px 14px 5px;
 }
-.pick .arms:is(.n8, .n9, .n10) + .about h3 {
+.pick .arms:is(.n8, .n9, .n10, .n12) + .about h3 {
   line-height: 1.25;
 }
-.pick .arms:is(.n8, .n9, .n10) + .about p {
+.pick .arms:is(.n8, .n9, .n10, .n12) + .about p {
   line-height: 1.25;
 }
 .arms:is(.n9, .n10) + .about .meters {
@@ -2243,8 +2244,12 @@ button {
   gap: 0 7px;
   margin-top: 0;
 }
-.arms.n8 {
+.arms:is(.n8, .n12) {
   gap: 4px;
+}
+.arms.n12 .arm {
+  padding: 0 2px;
+  letter-spacing: 0;
 }
 .arms.n8 + .about .meters {
   grid-template-columns: repeat(4, auto 1fr);

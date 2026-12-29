@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { HairId } from '../config/hairs';
 import { UNIT_FINISH, WEAPON_SKILLS_50, type FinishVfx } from '../config/finish';
 import { Timeline, WINDOWS } from '../battle/timeline';
 import type { HeroId, OutfitId } from '../config/heroes';
@@ -86,6 +87,7 @@ export class Player {
   own: GearId = 'fists';
   hero: HeroId = 'taira';
   outfit: OutfitId = 'suit';
+  hair: HairId = 'own';
   model = heroModel('taira');
   readonly trails = [new Trail(), new Trail()];
   stick: { x: number; y: number; mag: number; dash?: boolean } = { x: 0, y: 0, mag: 0 };
@@ -149,16 +151,18 @@ export class Player {
     return this.gauge >= GIFT.flow.zeal && this.gift('flow');
   }
   /** 主人公と服装を替える */
-  become(id: HeroId, outfit: OutfitId) {
-    if (this.hero === id && this.outfit === outfit) return;
+  become(id: HeroId, outfit: OutfitId, hair: HairId = 'own') {
+    if (this.hero === id && this.outfit === outfit && this.hair === hair) return;
     const armed = !!this.weapon,
       closeup = this.model.closeup;
     this.dropWeapon();
     this.model.dispose();
     this.hero = id;
     this.outfit = outfit;
-    this.model = heroModel(id, outfit);
+    this.hair = hair;
+    this.model = heroModel(id, outfit, hair);
     this.model.closeup = closeup;
+    this.model.portrait = true;
     this.w.scene.add(this.model.group);
     if (armed) this.draw(true);
     this.sync(0);

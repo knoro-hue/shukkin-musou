@@ -153,6 +153,7 @@ function shape(o: FigureOpt): Shape {
     for (let i = 0; i < n; i++) uv.set(m.white, i * 2);
     x.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     for (const k of ['aBlink', 'aTalk']) x.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    x.setAttribute('aHair', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
   }
   const join = (body: THREE.BufferGeometry) => {
     const g = x ? mergeGeometries([body, x]) : body;

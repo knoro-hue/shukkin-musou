@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import LOW from '../people/crowd.json';
-import { PARENT } from './motion';
+import { BONES, PARENT } from './motion';
 import type { BoneDefs } from './rig';
+import { HAIRS, type HairId } from '../config/hairs';
+import { graft, root, tieOf, type Raw } from './hair';
+import { isHair, skullOf, strands, type Skull } from './strands';
+import { makeCanvas } from './textures';
 
 /** 人物素材の読み込み。VRoid Studio のサンプルモデルから tools/people で作った形・表情・貼り絵を使う */
 const BINS = import.meta.glob<string>('../people/*.bin', { query: '?inline', import: 'default', eager: true });
@@ -52,6 +56,8 @@ async function picture(name: string, src: string) {
 /** 着替えの素材は別のファイルに置き、選んだときに読み込む（public/people） */
 export function loadLook(name: string): Promise<void> {
   if (hasLook(name)) return Promise.resolve();
+  const [body, hair] = split(name);
+  if (hair) return Promise.all([loadLook(body), loadLook(HAIRS[hair].from)]).then(() => {});
   let w = waits.get(name);
   if (!w) {
     const url = `${import.meta.env.BASE_URL}people/${name}`;
@@ -79,7 +85,12 @@ export function loadLook(name: string): Promise<void> {
   }
   return w;
 }
-export const hasLook = (name: string) => files.has(name) || `../people/${name}.bin` in BINS;
+/** 「素材~髪型」を分ける */
+const split = (name: string) => name.split('~') as [string, HairId | undefined];
+export const hasLook = (name: string): boolean => {
+  const [body, hair] = split(name);
+  return hair ? hasLook(body) && hasLook(HAIRS[hair].from) : files.has(name) || `../people/${name}.bin` in BINS;
+};
 
 /** 貼り絵を先に読み込む。遊び始めてから人物が白く見えるのを防ぐ */
 export async function loadPeople() {
@@ -104,8 +115,90 @@ const isSkin = (u: number, v: number) => u > 0.4375 && u < 0.75 && v < 0.3125,
     !(u < 0.25 && v < 0.6875);
 export const isFace = (u: number, v: number) => isSkin(u, v) || isPart(u, v);
 
-export function person(name: string): Person {
-  const old = people.get(name);
+/**
+ * 関節の骨の重みを、隣の頂点とならす。肘と膝の折れ目が1本の線に集まらず、丸く曲がる。
+ * 胴は、重ね着の内側が突き抜けるので触らない
+ */
+const JOINTS = new Set(
+  ['armL1', 'armL2', 'armR1', 'armR2', 'legL1', 'legL2', 'legR1', 'legR2'].map((n) => BONES.indexOf(n)),
+);
+function soften(pos: Float32Array, uv: Float32Array, I: Uint16Array, sk: Uint16Array, wt: Float32Array, times = 3) {
+  const V = pos.length / 3,
+    spot = new Int32Array(V),
+    seen = new Map<string, number>();
+  for (let i = 0; i < V; i++) {
+    const k = `${Math.round(pos[i * 3] * 1e4)},${Math.round(pos[i * 3 + 1] * 1e4)},${Math.round(pos[i * 3 + 2] * 1e4)}`;
+    let s = seen.get(k);
+    if (s === undefined) seen.set(k, (s = seen.size));
+    spot[i] = s;
+  }
+  const S = seen.size,
+    N = BONES.length,
+    free = new Uint8Array(S).fill(1),
+    near: Set<number>[] = Array.from({ length: S }, () => new Set());
+  let now = new Float32Array(S * N);
+  for (let i = 0; i < V; i++) {
+    const s = spot[i];
+    if (isHair(uv[i * 2], uv[i * 2 + 1]) || isFace(uv[i * 2], uv[i * 2 + 1])) free[s] = 0;
+    now.fill(0, s * N, s * N + N);
+    for (let k = 0; k < 4; k++) {
+      const w = wt[i * 4 + k];
+      if (w > 0.004) {
+        now[s * N + sk[i * 4 + k]] += w;
+        if (!JOINTS.has(sk[i * 4 + k])) free[s] = 0;
+      }
+    }
+  }
+  for (let i = 0; i < I.length; i += 3)
+    for (const [a, b] of [
+      [0, 1],
+      [1, 2],
+      [2, 0],
+    ]) {
+      const p = spot[I[i + a]],
+        q = spot[I[i + b]];
+      if (p !== q) {
+        near[p].add(q);
+        near[q].add(p);
+      }
+    }
+  for (let t = 0; t < times; t++) {
+    const next = now.slice();
+    for (let s = 0; s < S; s++) {
+      if (!free[s] || !near[s].size) continue;
+      for (let b = 0; b < N; b++) {
+        let v = 0;
+        for (const q of near[s]) v += now[q * N + b];
+        next[s * N + b] = now[s * N + b] * 0.5 + (v / near[s].size) * 0.5;
+      }
+    }
+    now = next;
+  }
+  for (let i = 0; i < V; i++) {
+    const s = spot[i];
+    if (!free[s]) continue;
+    const top = Array.from({ length: N }, (_, b) => [b, now[s * N + b]] as const)
+        .filter(([, w]) => w > 0.004)
+        .sort((p, q) => q[1] - p[1])
+        .slice(0, 4),
+      all = top.reduce((n, [, w]) => n + w, 0) || 1;
+    for (let k = 0; k < 4; k++) {
+      sk[i * 4 + k] = top[k]?.[0] ?? 0;
+      wt[i * 4 + k] = (top[k]?.[1] ?? 0) / all;
+    }
+  }
+}
+
+/** 素材の中身をほどいたもの */
+interface Source {
+  raw: Raw;
+  bones: Record<string, V3>;
+  mark: Mark;
+  skull: Skull;
+}
+const sources = new Map<string, Source>();
+function source(name: string): Source {
+  const old = sources.get(name);
   if (old) return old;
   const u8 = bytes(name);
   const n = new DataView(u8.buffer).getUint32(0, true),
@@ -155,7 +248,7 @@ export function person(name: string): Person {
       skin = isSkin(u, v);
     if (!skin && !isPart(u, v)) continue;
     const x = pos[i * 3],
-      y = (pos[i * 3 + 1] - hy - 0.07) * 0.55,
+      y = (pos[i * 3 + 1] - hy - 0.045) * 0.3,
       z = Math.max(0, pos[i * 3 + 2] - hz + 0.02),
       l = Math.hypot(x, y, z) || 1,
       k = skin ? 0.85 : 1,
@@ -178,31 +271,126 @@ export function person(name: string): Person {
     sk.set(B.subarray(i * 4, i * 4 + 4), i * 4);
     wt.set([...w, Math.max(0, 1 - w[0] - w[1] - w[2])], i * 4);
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(V * 3).fill(1), 3));
-  geo.setAttribute('skinIndex', new THREE.BufferAttribute(sk, 4));
-  geo.setAttribute('skinWeight', new THREE.BufferAttribute(wt, 4));
-  geo.setAttribute('aOut', new THREE.BufferAttribute(out3, 3));
-  geo.setAttribute('aBlink', new THREE.BufferAttribute(blink, 3));
-  geo.setAttribute('aTalk', new THREE.BufferAttribute(talk, 3));
-  geo.setIndex(new THREE.BufferAttribute(I.slice(), 1));
-  geo.userData.far = L.slice();
-  if (SKIRTS.has(name)) {
-    const hip = h.bones.legR1[1];
-    maps.get(name)!.userData.shorts = [hip - (hip - h.bones.legR2[1]) * 0.45, hip + 0.08];
-  }
-  maps.get(name)!.userData.top = h.mark.top[1];
-  const out = {
-    skirt: SKIRTS.has(name),
-    long: LONG.test(name),
-    geo,
+  soften(pos, uv, I, sk, wt);
+  // 上着の下のベルトを少し内側へ寄せ、動いたときに表へ突き抜けないようにする
+  for (let i = 0; i < V; i++)
+    if (uv[i * 2] > 0.4375 && uv[i * 2] < 0.75 && uv[i * 2 + 1] > 0.3125 && uv[i * 2 + 1] < 0.327)
+      for (const j of [0, 2]) pos[i * 3 + j] -= nor[i * 3 + j] * 0.009;
+  const out: Source = {
+    raw: { pos, nor, uv, sk, wt, out: out3, blink, talk, index: I.slice(), far: L.slice() },
     bones: h.bones,
     mark: h.mark,
-    map: maps.get(name)!,
+    skull: skullOf(pos, uv, h.bones.head, h.mark.eye),
   };
+  sources.set(name, out);
+  return out;
+}
+
+/** 髪の平均の色（0〜1、画面の値） */
+function tone(im: CanvasImageSource, W: number): V3 {
+  const [, g] = makeCanvas(24, 48);
+  g.drawImage(im, W * 0.75, 0, W * 0.25, W * 0.25, 0, 0, 24, 48);
+  const d = g.getImageData(0, 0, 24, 48).data,
+    sum: V3 = [0, 0, 0];
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4)
+    if (d[i + 3] > 200) {
+      n++;
+      for (let j = 0; j < 3; j++) sum[j] += d[i + j] / 255;
+    }
+  return sum.map((v) => v / Math.max(1, n)) as V3;
+}
+/** 借りた髪の貼り絵を、元の髪の色に染めて差し替える */
+function dye(body: THREE.Texture, donor: THREE.Texture): THREE.Texture {
+  const a = body.image as HTMLImageElement,
+    b = donor.image as HTMLImageElement,
+    W = a.width,
+    w = W / 4,
+    h = W / 2,
+    [cv, g] = makeCanvas(W, W);
+  g.drawImage(a, 0, 0);
+  g.clearRect(W * 0.75, 0, w, h);
+  g.drawImage(b, b.width * 0.75, 0, b.width / 4, b.width / 2, W * 0.75, 0, w, h);
+  const to = tone(a, W),
+    from = tone(b, b.width),
+    lum = (c: ArrayLike<number>) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11,
+    d = g.getImageData(W * 0.75, 0, w, h),
+    q = d.data,
+    k = 1 / Math.max(0.02, lum(from));
+  for (let i = 0; i < q.length; i += 4) {
+    // 明暗の模様だけを借りる
+    const v = Math.min(2.2, (lum([q[i] / 255, q[i + 1] / 255, q[i + 2] / 255]) * k) ** 0.85),
+      over = Math.max(0, v - 1.35) * 0.35;
+    for (let j = 0; j < 3; j++) q[i + j] = Math.min(255, (to[j] * Math.min(v, 1.6) + over) * 255);
+  }
+  g.putImageData(d, W * 0.75, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.flipY = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+/** 付け替えた姿は、最近の分だけ残す。貼り絵が大きいので、試着のたびに増やさない */
+const fitted: string[] = [];
+
+export function person(name: string): Person {
+  const old = people.get(name);
+  if (old) return old;
+  const [base, hair] = split(name),
+    q = source(base),
+    { skull: k, bones, mark } = q,
+    bone = BONES.indexOf('head'),
+    cut = hair && HAIRS[hair].cut;
+  let r = q.raw,
+    map = maps.get(base)!;
+  if (hair) {
+    const from = source(HAIRS[hair].from);
+    r = graft(r, k, from.raw, from.skull, bone, cut);
+    map = dye(map, maps.get(HAIRS[hair].from)!);
+    fitted.push(name);
+    if (fitted.length > 4) {
+      const gone = fitted.shift()!;
+      people.get(gone)?.map.dispose();
+      people.delete(gone);
+    }
+  } else r = { ...r, pos: r.pos.slice() };
+  r = root(r, k, bone, cut);
+  const V = r.pos.length / 3,
+    geo = new THREE.BufferGeometry(),
+    set = (id: string, a: Float32Array | Uint16Array, n: number) =>
+      geo.setAttribute(id, new THREE.BufferAttribute(a, n));
+  set('position', r.pos, 3);
+  set('normal', r.nor, 3);
+  set('uv', r.uv, 2);
+  set('color', new Float32Array(V * 3).fill(1), 3);
+  set('skinIndex', r.sk, 4);
+  set('skinWeight', r.wt, 4);
+  set('aOut', r.out, 3);
+  set('aBlink', r.blink, 3);
+  set('aTalk', r.talk, 3);
+  set('aHair', strands(r.pos, r.uv, r.index, k, cut === 'pony' ? tieOf(k) : undefined), 4);
+  geo.setIndex(new THREE.BufferAttribute(r.index, 1));
+  geo.userData.far = r.far;
+  if (SKIRTS.has(base)) {
+    const hip = bones.legR1[1];
+    map.userData.shorts = [hip - (hip - bones.legR2[1]) * 0.45, hip + 0.08];
+  }
+  // 口の位置は、話すときに動く頂点の中心から求める
+  let my = 0,
+    mw = 0;
+  for (let i = 0; i < r.talk.length / 3; i++) {
+    const w = Math.hypot(r.talk[i * 3], r.talk[i * 3 + 1], r.talk[i * 3 + 2]);
+    if (w > 0.002 && r.pos[i * 3 + 2] > mark.nose[2] - 0.05) {
+      my += r.pos[i * 3 + 1] * w;
+      mw += w;
+    }
+  }
+  map.userData.top = mark.top[1];
+  map.userData.face = [mark.eye[0], mark.eye[1], mark.nose[1], mw ? my / mw : mark.nose[1] - 0.027];
+  map.userData.nose = mark.nose[2];
+  map.userData.skull = [k.c[0], k.eye, k.c[2], k.r[1]];
+  map.userData.roots = tone(map.image as CanvasImageSource, (map.image as HTMLImageElement).width);
+  const out = { skirt: SKIRTS.has(base), long: LONG.test(base), geo, bones, mark, map };
   people.set(name, out);
   return out;
 }

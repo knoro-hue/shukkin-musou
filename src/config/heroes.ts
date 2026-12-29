@@ -1,5 +1,6 @@
 import type { CatId } from './cats';
 import type { ElementId } from './elements';
+import type { HairId } from './hairs';
 import type { GearId } from './weapons';
 
 export type HeroId = 'taira' | 'hayase' | 'iwakura' | 'matoba' | 'fumizuki';
@@ -190,7 +191,7 @@ export interface Choice {
   weapon: GearId;
   element: ElementId;
   outfit: OutfitId;
+  hair: HairId;
   cat: CatId;
   /** 強くてニューゲーム */ plus?: boolean;
 }
-export const lookName = (hero: HeroId, outfit: OutfitId) => `${hero}-${outfit}`;

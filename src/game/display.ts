@@ -4,7 +4,7 @@ import { QUALITY } from '../config/tuning';
 import { cheapShadows } from '../render/materials';
 import { Post } from '../render/post';
 import { Shade } from '../render/shade';
-import { FINE, planOf, TIER, type Level, type Quality } from '../render/tier';
+import { FINE, NEAR, planOf, TIER, type Level, type Quality } from '../render/tier';
 
 interface Step {
   level: Level;
@@ -77,6 +77,7 @@ export class Display {
     this.places.clear();
     this.sum = this.count = this.calm = this.climbs = 0;
     this.post.level = plan.level;
+    NEAR.on = plan.level === 'full';
     this.shade.size = plan.level === 'lite' ? 1024 : 2048;
     if (TIER.low !== plan.low) {
       TIER.low = plan.low;
@@ -98,6 +99,7 @@ export class Display {
     FINE.on = false;
     for (const s of this.scenes) s.traverse((o) => materials(o).forEach((m) => (m.needsUpdate = true)));
     this.post.level = planOf(this.quality ?? 'auto').level;
+    NEAR.on = this.post.level === 'full';
     this.shade.size = this.post.level === 'lite' ? 1024 : 2048;
     this.resize();
     this.post.warm();
@@ -200,6 +202,7 @@ export class Display {
     if (level === this.post.level && ratio === this.ratio && fine === FINE.on) return;
     this.post.level = level;
     FINE.on = fine;
+    NEAR.on = level === 'full';
     this.shade.size = fine ? 4096 : level === 'lite' ? 1024 : 2048;
     this.resize();
   }

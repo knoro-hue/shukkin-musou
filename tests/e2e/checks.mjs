@@ -195,6 +195,11 @@ const groups = {
         await d.button('[data-a=tweed]');
         await d.page.waitForFunction(() => __game.player.outfit === 'tweed');
         await look('hero-mix');
+        await d.button('[data-a=tab-hair]');
+        await sleep(200);
+        await d.button('[data-a=hair-wild]');
+        await d.page.waitForFunction(() => __game.player.hair === 'wild');
+        await look('hero-mix-hair');
         await d.button('[data-a=tab-cat]');
         await sleep(200);
         await look('hero-mix-cat');
@@ -319,6 +324,10 @@ const groups = {
         await sleep(300);
         await d.button('[data-a=arm]');
         await look('carry');
+        await d.button('[data-a=back]');
+        await sleep(300);
+        await d.button('[data-a=hair]');
+        await look('hair');
         await d.button('[data-a=back]');
         await sleep(300);
         await d.button('[data-a=q]');
@@ -2554,7 +2563,7 @@ groups['選択画面と画質'] = async (n) => {
       m = g.player.model;
     g.frame = () => {};
     const tip = () => {
-      const u = m.springs.s.hair.value.slice(4).map((v) => Math.hypot(v.x, v.y, v.z));
+      const u = m.springs.s.hair.value.slice(8).map((v) => Math.hypot(v.x, v.y, v.z));
       return Math.max(...u);
     };
     const go = (sec, v) => {

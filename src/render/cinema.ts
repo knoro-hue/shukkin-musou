@@ -1,7 +1,8 @@
 import { BLEND } from './blaze';
 import { CatModel } from './cat';
 import * as THREE from 'three';
-import { lookName, type HeroId, type OutfitId } from '../config/heroes';
+import { lookName, type HairId } from '../config/hairs';
+import { type HeroId, type OutfitId } from '../config/heroes';
 import type { Element } from '../config/look';
 import type { WeaponId } from '../config/weapons';
 import { rand } from '../core/math';
@@ -106,6 +107,7 @@ export class Cinema {
   /** 必殺ボタンを押した瞬間に呼ぶ。人と武器は変わったときだけ作り直す */
   /** 奥義のときだけ、猫も映る */
   private cat: CatModel | null = null;
+  /** 主人公の髪型 */ hair: HairId = 'own';
   play(id: HeroId, outfit: OutfitId, weapon: WeaponId | null, el: Element, arm = PLAIN, cat: CatModel | null = null) {
     this.prepare(id, outfit, weapon, arm);
     if (cat && (this.cat?.id !== cat.id || this.cat.collar !== cat.collar)) {
@@ -138,12 +140,12 @@ export class Cinema {
     weapon: WeaponId | null,
     { kind, tier }: { kind: number; tier: number } = PLAIN,
   ) {
-    const who = lookName(id, outfit);
+    const who = lookName(id, outfit, this.hair);
     if (this.who !== who) {
       this.dropHeld();
       this.model?.group.removeFromParent();
       this.model?.dispose();
-      this.model = heroModel(id, outfit);
+      this.model = heroModel(id, outfit, this.hair);
       this.who = who;
       this.armed = undefined;
       this.model.group.children[2].visible = false;

@@ -13,7 +13,7 @@ import { outlineMaterial, toonMaterial } from './materials';
 import { caster } from './shade';
 import { Springs, type Sway } from './spring';
 import { smoothShape } from './smooth';
-import { FINE } from './tier';
+import { FINE, NEAR } from './tier';
 import { DIVE } from '../config/turns';
 /** 1秒に足が回る数の上限 */
 const CADENCE_MAX = 2.05;
@@ -202,8 +202,9 @@ export class CharModel {
 
   /** 戦いで大きく写る。最高段では細かい形にする */ closeup = false;
   /** 戦いの最高段では、面を細かくした形に差し替える */
+  /** 主人公や話し相手。いつも近くで見る */ portrait = false;
   private refine() {
-    const on = FINE.on && this.closeup && !!this.far;
+    const on = ((FINE.on && this.closeup) || (NEAR.on && this.portrait)) && !!this.far;
     if (on === this.fine) return;
     this.fine = on;
     const g = on ? smoothShape(this.near) : this.near;
