@@ -3,6 +3,7 @@ import LOW from '../people/crowd.json';
 import { BONES, PARENT } from './motion';
 import type { BoneDefs } from './rig';
 import { HAIRS, type HairId } from '../config/hairs';
+import { HAIR } from '../config/look';
 import { graft, root, tieOf, type Raw } from './hair';
 import { isHair, skullOf, strands, type Skull } from './strands';
 import { swing } from './sculpt';
@@ -342,10 +343,10 @@ function fresh(body: THREE.Texture): THREE.Texture {
     css = (k: number, to = 0) => `rgb(${c.map((v) => Math.round(Math.min(1, v * k + to) * 255)).join()})`;
   g.drawImage(a, 0, 0);
   const G = g.createLinearGradient(0, 0, 0, h);
-  G.addColorStop(0, css(0.74));
+  G.addColorStop(0, css(0.8));
   G.addColorStop(0.3, css(1.02));
-  G.addColorStop(0.75, css(1.12, 0.015));
-  G.addColorStop(1, css(1.22, 0.04));
+  G.addColorStop(0.75, css(1.05));
+  G.addColorStop(1, css(1.1, 0.01));
   g.fillStyle = G;
   g.fillRect(W * 0.75, 0, w, h);
   g.save();
@@ -358,21 +359,21 @@ function fresh(body: THREE.Texture): THREE.Texture {
       x0 = W * 0.76 + n * u,
       E = g.createLinearGradient(x0, 0, x0 + u, 0);
     for (const [at, o] of [
-      [0.04, 0.5],
-      [0.24, 0],
-      [0.76, 0],
-      [0.96, 0.5],
+      [0, 0.42],
+      [0.3, 0],
+      [0.7, 0],
+      [1, 0.42],
     ])
       E.addColorStop(at, `rgba(${c.map((v) => Math.round(v * 0.42 * 255)).join()},${o})`);
     g.globalAlpha = 1;
     g.fillStyle = E;
     g.fillRect(x0, 0, u, h);
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 5; i++) {
       const s = 0.14 + (((i + n * 0.37) * 0.61803) % 1) * 0.72,
         x = x0 + u * s,
         dark = i % 3 > 0;
       g.strokeStyle = dark ? css(0.55) : css(1.4, 0.07);
-      g.globalAlpha = dark ? 0.32 : 0.26;
+      g.globalAlpha = dark ? 0.2 : 0.12;
       g.lineWidth = 1.5 + ((i * 7 + n) % 4) * 1.3;
       g.beginPath();
       g.moveTo(x, ((i * 0.377 + n * 0.2) % 1) * 0.4 * h);
@@ -404,7 +405,6 @@ export function person(name: string): Person {
     const from = source(HAIRS[hair].from);
     r = graft(r, k, from.raw, from.skull, bone, cut);
     map = cut && cut !== 'pony' ? fresh(map) : dye(map, maps.get(HAIRS[hair].from)!);
-    if (cut && cut !== 'pony') map.userData.clean = 1;
     fitted.push(name);
     if (fitted.length > 4) {
       const gone = fitted.shift()!;
@@ -423,7 +423,11 @@ export function person(name: string): Person {
   set('color', new Float32Array(V * 3).fill(1), 3);
   set('skinIndex', r.sk, 4);
   set('skinWeight', r.wt, 4);
-  set('aOut', r.out, 3);
+  // 髪の輪郭線は、体の5分の1の細さ。房の重なりに太い線が出て汚れて見えるのを防ぐ
+  const thin = r.out.slice();
+  for (let i = 0; i < V; i++)
+    if (isHair(r.uv[i * 2], r.uv[i * 2 + 1])) for (let j = 0; j < 3; j++) thin[i * 3 + j] *= HAIR.line;
+  set('aOut', thin, 3);
   set('aBlink', r.blink, 3);
   set('aTalk', r.talk, 3);
   set(

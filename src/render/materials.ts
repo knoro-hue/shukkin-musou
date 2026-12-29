@@ -4,7 +4,7 @@ import { CEL, HAIR, SKIN } from '../config/look';
 import { BONES } from './motion';
 import { painted } from './paint';
 import { CAST, caster, castUniforms } from './shade';
-import { HEMS, LOCKS, type Sway } from './spring';
+import { HEMS, LOCKS, SWING, type Sway } from './spring';
 import { LINE } from './strands';
 
 /**
@@ -94,7 +94,7 @@ const FINISH = `
   outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, 1.1);
   vec3 rn = normalize(normal), re = normalize(vViewPosition); float rf = 1. - abs(dot(rn, re)), side = clamp(rn.x * .55 + rn.y * .75 + .35, 0., 1.);
   float rl = smoothstep(.66, .72, rf) * side * (.35 + .65 * gLit);
-  outgoingLight += (diffuseColor.rgb * .8 + .08) * vec3(1.05, 1., .92) * rl * .3;
+  outgoingLight += (diffuseColor.rgb * .8 + .08) * vec3(1.05, 1., .92) * rl * mix(.3, .1, hair);
   // 斜め後ろからの光。影の側でも縁をくっきり光らせ、背景から浮かせる
   float bk = smoothstep(.1, .16, dot(rn, normalize(vec3(-.8, .45, -.4)))) * smoothstep(.5, .56, rf);
   outgoingLight += (diffuseColor.rgb * .7 + .22) * vec3(.9, .97, 1.12) * bk * mix(${CEL.rim.toFixed(2)}, ${HAIR.rim.toFixed(2)}, hair);
@@ -128,6 +128,8 @@ const FOLD = `void foldHand(inout vec3 p, inout vec3 n) {
 }
 `;
 /** 揺れもの（spring.ts）のずれを頂点に掛ける。輪郭線にも同じ揺れを掛ける */
+/** 1 の間、髪の画素の透明度に印（0.5）を残す。仕上げ（post.ts）が、髪の重なりに線を引かないため */
+export const HAIR_MARK = { value: 0 };
 const swayed = (sh: Shader, s: Sway) => {
   sh.uniforms.uHair = s.hair;
   sh.uniforms.uHem = s.hem;
@@ -157,7 +159,9 @@ if (uv.x > .75 && uv.y < .5) {
   vec3 d = mix(r.xyz, t.xyz, smoothstep(.1, 1., s)) * (.72 + .56 * aHair.z) + vec3(sin(wind * 1.3 + sd), .35 * sin(wind * 2.1 + sd * 2.), cos(wind + sd * 1.7)) * (.004 + .022 * t.w);
   d += vec3(way.x, 0., way.y) * (sin(wind * 4.3 + sd * 3.) * .5 + .5) * .02 * t.w;
   // 顔や頭の中へは、ほとんど入れない
-  float in2 = min(dot(d.xz, way), 0.); d.xz -= way * in2 * .88; float l = length(d), m = max(len, .03) * .85; d *= l > 1e-5 ? m * tanh(l / m) / l : 0.;
+  float in2 = min(dot(d.xz, way), 0.); d.xz -= way * in2 * ${(1 - SWING.inner).toFixed(2)};
+  // 振れる角度の上限。前髪は小さく、後ろ髪は大きめ。上限へはなめらかに近づける
+  float l = length(d), m = max(len, .03) * sin(mix(${SWING.back.toFixed(3)}, ${SWING.front.toFixed(3)}, smoothstep(-.2, .7, way.y))); d *= l > 1e-5 ? m * tanh(l / m) / l : 0.;
   float w = s * s * (1.6 - .6 * s); vec2 h = d.xz * w; transformed += d * w; transformed.y += dot(h, h) / (2. * max(len * s, .02)); }
 else {
   if (uSpan.z > 0. ? uv.x > .4375 && uv.x < .75 && uv.y > .3125 && uv.y < .5625 : uSpan.z < 0. && uv.x < .4375 && uv.y < .325) { float k = clamp((uSpan.y - position.y) / (uSpan.y - abs(uSpan.z)), 0., 1.2); k *= k;
@@ -209,7 +213,6 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
     uFaceAt: {
       value: new THREE.Vector4(...((map.userData.face as [number, number, number, number]) ?? [0.04, 9, 9, 9])),
     },
-    uClean: { value: (map.userData.clean as number) ?? 0 },
     uNose: { value: (map.userData.nose as number) ?? 9 },
     uSkull: {
       value: new THREE.Vector4(...((map.userData.skull as [number, number, number, number]) ?? [0, 99, 0, 1])),
@@ -233,7 +236,7 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
     Object.assign(sh.uniforms, place);
     sh.uniforms.uTop = { value: (map.userData.top as number) ?? 1.63 };
     sh.fragmentShader =
-      `${SPARE_GLSL}uniform vec3 uRim; uniform vec4 uHot; uniform vec2 uShorts; uniform vec4 uFaceAt, uSkull; uniform vec3 uRoots; uniform float uNose, uClean; varying vec2 vRest; varying vec3 vCrown, vPlace;\n${SCALP}` +
+      `${SPARE_GLSL}uniform vec3 uRim; uniform vec4 uHot; uniform vec2 uShorts; uniform vec4 uFaceAt, uSkull; uniform vec3 uRoots; uniform float uNose; varying vec2 vRest; varying vec3 vCrown, vPlace;\n${SCALP}` +
       sh.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -247,31 +250,31 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
         '#include <begin_vertex>',
         '#include <begin_vertex>\nvPlace = position; vRest = vec2(0., position.y); vCrown = position - vec3(0., uTop - .125, -.005);\n#if defined(USE_SKINNING) || defined(WALKER)\nvRest.x = 1. - step(4.5, skinIndex.x) * step(skinIndex.x, 16.5);\n#endif\ntransformed += aBlink * uFace.x + aTalk * uFace.y;',
       );
-    // 天使の輪。頭の丸みに沿った光の帯を、毛束ごとに上下へぎざぎざにずらす。見る向きに付いて動く
+    // 髪の塗り。つやを抑え、やわらかい天使の輪だけを乗せる
     sh.uniforms.uGloss = GLOSS;
     sh.fragmentShader =
       'uniform vec3 uGloss;\n' +
       sh.fragmentShader.replace(
         '#include <opaque_fragment>',
         `if (vMapUv.x > .75 && vMapUv.y < .5) {
-        vec2 rnd = fract(sin(vec2(floor(vMapUv.x * 90.), floor(vMapUv.x * 300.)) * vec2(12.9898, 78.233)) * 43758.5453);
-        vec3 hd = normalize(vCrown); float saw = (rnd.x - .5) * .17 + (rnd.y - .5) * .07, el = hd.y;
         // 影は、元の色より鮮やかで暗い色に寄せる
         float hl = dot(outgoingLight, vec3(.3, .59, .11));
         outgoingLight = mix(max(mix(vec3(hl), outgoingLight, ${HAIR.sat.toFixed(2)}), 0.) * ${HAIR.dark.toFixed(2)}, outgoingLight, gLit);
-        // 天使の輪。細く、毛束ごとに途切れさせ、日なただけに強く出す
-        float mid = .5 + saw, wide = .012 + .038 * rnd.y, ring = smoothstep(wide, wide - .012, abs(el - mid)) * step(.22, fract(rnd.x * 7.3 + rnd.y));
-        // 毛束から作った髪は、束ごとに1つ、なめらかな照りを置く
-        if (uClean > .5) { float q = (vMapUv.x - .76) / .076, n = floor(q), cx = abs(fract(q) - .5) * 2.;
-          float at = el - .56 - (n - 1.) * .035 + cx * .07, g = .026 * (1. - cx * cx);
-          ring = smoothstep(g, g - .016, abs(at)) * smoothstep(.9, .6, cx) * mix(.34, .6, smoothstep(.05, .4, dot(diffuseColor.rgb, vec3(.3, .59, .11)))); }
-        float seen = smoothstep(.25, .5, abs(dot(normalize(normal), normalize(vViewPosition))));
-        vec3 tint = diffuseColor.rgb / max(.02, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
-        outgoingLight += mix(tint, vec3(1.), .4) * ring * seen * uGloss.y * (.12 + .88 * gLit) * ${HAIR.gloss.toFixed(2)};
+        // 天使の輪。頭頂の近くを巡る1本の帯。縁をぼかし、上下にゆるく波打たせる
+        vec3 hd = normalize(vCrown); float way = atan(hd.x, hd.z), at = (hd.y - .66 - .022 * sin(way * 9.) - .012 * sin(way * 23. + 1.)) / .075, halo = exp(-at * at);
+        float seen = smoothstep(.2, .75, abs(dot(normalize(normal), normalize(vViewPosition))));
+        outgoingLight += (diffuseColor.rgb * .75 + .12) * halo * seen * uGloss.y * (.25 + .75 * gLit) * ${HAIR.gloss.toFixed(2)};
       }
       #include <opaque_fragment>`,
       );
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', FINISH);
+    sh.uniforms.uMark = HAIR_MARK;
+    sh.fragmentShader =
+      'uniform float uMark;\n' +
+      sh.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        '#include <opaque_fragment>\nif (uMark > .5 && vMapUv.x > .75 && vMapUv.y < .5) gl_FragColor.a = .5;',
+      );
     if (sway) swayed(sh, sway);
     celled(sh, 0.005, 0.022, CEL.dark);
   };

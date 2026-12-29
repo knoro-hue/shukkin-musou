@@ -28,6 +28,9 @@ export const still = (): Sway => ({
   span: { value: new THREE.Vector4(9, 0, 0, 9) },
 });
 
+/** 髪の房が振れる角度の上限（rad）。inner は、顔や頭の側へ入ってよい割合 */
+export const SWING = { front: 0.3, back: 0.6, inner: 0.04 };
+
 /** 戻る強さ、抵抗、ずれの上限(m)、重力で垂れる量(m)、体の側へ入ってよい量(m) */
 interface Feel {
   k: number;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Grade } from '../config/look';
 import type { Level } from './tier';
 import { CELFX } from '../config/celfx';
+import { HAIR_MARK } from './materials';
 import { SPARE, SPARE_GLSL, spare } from './glare';
 
 const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
@@ -85,7 +86,7 @@ export class Post {
       // 熱い空気。下から上へ流れる細かな波で、景色だけをわずかに揺らす
       if (heat.w > .001) { vec2 q = (v - heat.xy) * vec2(aspect, .62); float k = smoothstep(heat.z, 0., length(q)) * heat.w, y = v.y * 58. - heatT * 13.; at += vec2(sin(y + sin(v.x * 31. + heatT * 4.) * 1.6) + .5 * sin(y * 2.3 + v.x * 47.), sin(v.x * 52. + heatT * 7.) * .5) * k * .0022; }
       vec3 c = texture2D(t, at).rgb;
-      if (dof.w > 0.) { float z = texture2D(deep, v).r, solid = step(z, .999999); z = clip.x * clip.y / (clip.y - z * (clip.y - clip.x)); float o = (texture2D(ao, v + apx).r + texture2D(ao, v - apx).r + texture2D(ao, v + apx * vec2(1., -1.)).r + texture2D(ao, v + apx * vec2(-1., 1.)).r) * .25; c *= mix(vec3(.2, .22, .36), vec3(1.), o); if (solid > .5) c *= mix(vec3(1.), vec3(.2, .17, .3), line(at, z) * ink);
+      if (dof.w > 0.) { float z = texture2D(deep, v).r, solid = step(z, .999999); z = clip.x * clip.y / (clip.y - z * (clip.y - clip.x)); float o = (texture2D(ao, v + apx).r + texture2D(ao, v - apx).r + texture2D(ao, v + apx * vec2(1., -1.)).r + texture2D(ao, v + apx * vec2(-1., 1.)).r) * .25; c *= mix(vec3(.2, .22, .36), vec3(1.), o); if (solid > .5) c *= mix(vec3(1.), vec3(.2, .17, .3), line(at, z) * ink * smoothstep(.1, .3, abs(texture2D(t, at).a - .5)));
         c = mix(c, texture2D(soft, v).rgb, smoothstep(dof.x, dof.y, z) * dof.z * solid); }
       if (blur > .01) { float e = blur * smoothstep(.08, .6, length(d)); for (int i = 1; i < 7; i++) c += texture2D(t, v - d * e * float(i) * .035).rgb; c /= 7.; }
       if (split > .01) { vec2 o = d * split * .03; c.r = texture2D(t, v - o).r; c.b = texture2D(t, v + o).b; }
@@ -274,7 +275,9 @@ export class Post {
     }
     if (!this.main) this.make();
     r.setRenderTarget(this.main);
+    HAIR_MARK.value = 1;
     r.render(scene, cam);
+    HAIR_MARK.value = 0;
     const auto = r.autoClear,
       C = this.chain,
       q = this.mix.uniforms,

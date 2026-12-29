@@ -7,8 +7,8 @@ export const LIGHT = {
 } as const;
 /** 人物のセル塗り。dark＝影側に残す主な光の割合、line＝輪郭線の太さの倍率、rim＝斜め後ろから縁に当てる光の強さ */
 export const CEL = { dark: 0.24, line: 1.4, rim: 0.85 };
-/** 髪の塗り。sat＝影の色の鮮やかさ、dark＝影の暗さ、rim＝毛束の縁の光、gloss＝天使の輪の明るさ */
-export const HAIR = { sat: 1.45, dark: 0.8, rim: 1.1, gloss: 0.7 };
+/** 髪の塗り。sat＝影の色の鮮やかさ、dark＝影の暗さ、rim＝毛束の縁の光、gloss＝天使の輪の明るさ、line＝輪郭線の太さ（体を1とする） */
+export const HAIR = { sat: 1.3, dark: 0.84, rim: 0.3, gloss: 0.6, line: 0.2 };
 
 /**
  * 肌の塗り。top＝いちばん明るい所の上限（白飛びさせない）、soft＝日なたの中のゆるい陰り、
