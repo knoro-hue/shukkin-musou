@@ -315,7 +315,7 @@ void main(){ vS = mid.w; float bump = 1. + (mid.w - .5) * mix(.0, .16, uS); vec3
       return { mesh, u, t: 0, sec: 1 };
     });
     // 巨大な氷の刃。つららのように細り、縁は欠けて、こぶが連なる
-    const bg = new THREE.CylinderGeometry(1, 1, 1, 9, 14),
+    const bg = new THREE.CylinderGeometry(1, 1, 1, 7, 9),
       bp = bg.attributes.position;
     for (let i = 0; i < bp.count; i++) {
       const y = bp.getY(i) + 0.5,

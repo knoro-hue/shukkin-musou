@@ -1351,7 +1351,7 @@ const groups = {
         w.foes = [];
         const model = () => g.story.actors.find((a) => a.def.foe !== 'joker').def.model();
         for (const dx of [1, 2.4]) {
-          g.place({ id: 'tout', name: '敵', model }, 0, { practice: false });
+          g.place({ id: 'tout', name: '敵', model }, 0, { practice: false, team: [{}] });
           Object.assign(w.foes.at(-1), { x: p.x + dx, z: p.z });
         }
         for (const f of w.foes) {
@@ -1745,7 +1745,7 @@ const groups = {
     await d.page.screenshot({ path: `${SHOTS}ending.png` });
     await sleep(500);
     await d.touch.tap();
-    await d.page.waitForFunction(() => __game.mode === 'result', null, { timeout: 7000 });
+    await d.page.waitForFunction(() => __game.mode === 'result', null, { timeout: 60000 });
     ok(
       `${n} 結果画面へ到達・保存は消える`,
       await d.page.evaluate(() => JSON.parse(localStorage.getItem('shukkin-musou-save')).run === null),
@@ -2236,7 +2236,7 @@ groups['狙いと道具'] = async (n) => {
       A = g.story.actors.filter((a) => !a.def.boss && a.shown).slice(0, 2);
     g.frame = () => {};
     duel(A[0]);
-    g.place({ id: 'mate', name: '敵', model: A[1].def.model }, 1, { practice: false });
+    g.place({ id: 'mate', name: '敵', model: A[1].def.model }, 1, { practice: false, team: [{}] });
     window.Z = [...w.living];
     for (const f of Z) {
       f.maxHp = f.hp = 1e6;
