@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { VRM, VRMHumanBoneName } from '@pixiv/three-vrm';
-import { HAIR_MARK } from './materials';
+import { HAIR_FLOW, HAIR_MARK } from './materials';
 import type { CharModel } from './rig';
 import { caster } from './shade';
+import { Springs, still, type Sway } from './spring';
+import { bundles } from './strands';
 import { isTouch } from './tier';
 
 /**
@@ -66,6 +68,8 @@ const SIDES = [
     knee: '.46',
     top: '.93',
   },
+  /** 髪の骨に足す風の強さ、束ごとのやわらかさの幅 */ BREEZE = { wind: 5, soft: [0.85, 1.25], drag: [1.05, 1.5] },
+  /** 体の移動のうち、揺れに伝えない割合。[髪, 服] */ CARRY = [0.68, 0.92],
   /** これより大きく離れたら、飛んだとみなして揺れを止める（m） */ JUMP = 0.8,
   A = new THREE.Vector3(),
   B = new THREE.Vector3(),
@@ -75,7 +79,8 @@ const SIDES = [
   V = new THREE.Vector3(),
   Q = new THREE.Quaternion(),
   Q2 = new THREE.Quaternion(),
-  END = new THREE.Quaternion();
+  END = new THREE.Quaternion(),
+  U2 = new THREE.Matrix4();
 
 /** 世界の向きで dq だけ回す */
 const turn = (o: THREE.Object3D, dq: THREE.Quaternion) => {
@@ -110,9 +115,25 @@ export class VrmBody {
   private flash = { value: new THREE.Vector4() };
   private glow = { value: new THREE.Color(0) };
   private dark = { value: 0 };
+  /** 束ごとのしなり。ゲームの骨に付いたばね（spring.ts）の値を借りる */ private sway = {
+    uHair: { value: still().hair.value },
+    uLag: { value: still().lag.value },
+    uBreath: { value: 0 },
+    uTurned: { value: 1 },
+  };
+  /** 髪の揺れの骨と、元の重力、風の受け方 */
+  private locks: {
+    set: { gravityPower: number; gravityDir: THREE.Vector3 };
+    pull: THREE.Vector3;
+    seed: number;
+    depth: number;
+  }[] = [];
+  /** 揺れを数える基準の場所。体の移動の一部だけ付いて動かし、走っても髪と服が暴れないようにする。[髪, 服] */
+  private bases = [new THREE.Object3D(), new THREE.Object3D()];
   private pending = 0;
   private last = new THREE.Vector3(NaN);
   private busy = false;
+  private wind: Sway | null = null;
   private old: boolean;
   private bones: { from: string; to: THREE.Object3D; pre: THREE.Quaternion; post: THREE.Quaternion }[];
   private tips: { to: THREE.Object3D; axis: THREE.Vector3; open: number; shut: number }[];
@@ -156,6 +177,7 @@ export class VrmBody {
     this.headY = at('head')!.getWorldPosition(A).y;
     this.ankle = at('leftFoot')!.getWorldPosition(A).y;
     this.group.add(vrm.scene);
+    this.loosen();
     this.dress();
     // 描く直前の行列の更新に合わせて、骨を写す。元の骨は先に更新済み（rig.ts で前に入れてある）
     this.group.updateMatrixWorld = (force?: boolean) => {
@@ -167,8 +189,108 @@ export class VrmBody {
     };
   }
 
+  /** 髪の揺れの骨に、房ごとの個体差を付ける。頭より下に付く、胸や服の設定は変えない */
+  private loosen() {
+    const head = this.vrm.humanoid.getRawBoneNode('head'),
+      seeds = new Map<THREE.Object3D, number>(),
+      limbs = new Set(
+        (['Shoulder', 'UpperArm', 'LowerArm', 'Hand', 'UpperLeg', 'LowerLeg', 'Foot'] as const).flatMap((n) =>
+          SIDES.map(([, side]) => this.vrm.humanoid.getRawBoneNode(`${side}${n}`)),
+        ),
+      ),
+      limbOf = (b: THREE.Object3D) => {
+        for (let o = b.parent; o; o = o.parent) if (limbs.has(o as THREE.Bone)) return o;
+        return null;
+      };
+    for (const j of this.vrm.springBoneManager?.joints ?? []) {
+      let top: THREE.Object3D = j.bone,
+        depth = 0;
+      while (top.parent && top.parent !== head) {
+        top = top.parent;
+        depth++;
+      }
+      const ours = !!head && top.parent === head;
+      // 袖や裾のように手足に付く布は、その手足を基準にする。速く振っても、取り残されて裂けない
+      if (!j.center) j.center = ours ? this.bases[0] : (limbOf(j.bone) ?? this.bases[1]);
+      if (!ours) continue;
+      const seed = seeds.get(top) ?? ((seeds.size + 1) * 0.61803) % 1,
+        { settings: q } = j;
+      seeds.set(top, seed);
+      q.stiffness *= THREE.MathUtils.lerp(BREEZE.soft[0], BREEZE.soft[1], seed);
+      // 速く動いても跳ね回らないよう、抵抗は少し強める
+      q.dragForce = Math.min(
+        0.85,
+        Math.max(0.3, q.dragForce) * THREE.MathUtils.lerp(BREEZE.drag[0], BREEZE.drag[1], (seed * 5.3) % 1),
+      );
+      this.locks.push({ set: q, pull: q.gravityDir.clone().multiplyScalar(q.gravityPower), seed, depth });
+    }
+  }
+  /** 風。房ごとに時刻をずらし、根元の骨から先の骨へ伝わらせる */
+  private blow(time: number) {
+    const a = Springs.air,
+      up = Springs.gale;
+    for (const { set, pull, seed, depth } of this.locks) {
+      const t = time * (0.85 + 0.4 * seed) - depth * 0.5 + seed * 6.28,
+        gust = 0.5 + 0.5 * Math.sin(t * 0.9) + 0.35 * Math.sin(t * 2.3 + seed * 9);
+      V.set(a.x * gust + 0.006 * Math.sin(t * 1.7), a.y * gust, a.z * gust + 0.006 * Math.cos(t * 1.3));
+      if (up)
+        V.add(U.set(0.05 * Math.sin(t * 5), 0.09 + 0.03 * Math.sin(t * 6), 0.05 * Math.cos(t * 4)).multiplyScalar(up));
+      V.multiplyScalar(BREEZE.wind).add(pull);
+      set.gravityPower = V.length();
+      if (set.gravityPower > 1e-6) set.gravityDir.copy(V).divideScalar(set.gravityPower);
+    }
+  }
+  /** 髪の面を1束ずつに分け、根元からの割合と個体差を書き込む（aHair）。髪でない頂点は 0 */
+  private comb(m: THREE.SkinnedMesh) {
+    const g = m.geometry,
+      pos = g.getAttribute('position'),
+      n = pos.count,
+      out = new Float32Array(n * 4),
+      head = this.vrm.humanoid.getRawBoneNode('head'),
+      names = [m.material]
+        .flat()
+        .map((q) => q.name)
+        .join(),
+      sk = g.getAttribute('skinIndex'),
+      wt = g.getAttribute('skinWeight'),
+      springy = new Set([...(this.vrm.springBoneManager?.joints ?? [])].map((j) => j.bone)),
+      // 頭から生えた、揺れる骨。髪飾りや耳もここに入る
+      onHead = m.skeleton.bones.map((b) => {
+        for (let o: THREE.Object3D | null = b; o; o = o.parent) if (o === head) return springy.has(b) || b !== head;
+        return false;
+      }),
+      named = /hair|髪/i.test(names),
+      hair = (i: number) => {
+        if (named) return true;
+        let w = 0;
+        for (let k = 0; k < 4; k++) if (onHead[sk.getComponent(i, k)]) w += wt.getComponent(i, k);
+        return w > 0.3;
+      };
+    if (!head || !g.index) return;
+    const at = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) at.set([pos.getX(i), pos.getY(i), pos.getZ(i)], i * 3);
+    head.getWorldPosition(A);
+    // 形は、骨を付けたときの座標。頭の位置も同じ座標へ直す
+    A.applyMatrix4(U2.copy(m.matrixWorld).invert()).applyMatrix4(m.bindMatrix);
+    let id = 0;
+    for (const s of bundles(at, g.index.array, hair)) {
+      const ys = s.map((i) => at[i * 3 + 1]),
+        hi = Math.max(...ys.slice(0, 4000)),
+        lo = Math.min(...ys.slice(0, 4000)),
+        // 頭の丸みに沿う上のほうは動かさない。目の高さあたりから先だけを揺らす
+        free = Math.min(hi, A.y + 0.1),
+        len = free - lo,
+        tip = s[ys.indexOf(lo)] ?? s[0],
+        seed = (++id * 0.61803) % 1;
+      if (s.length < 5 || len < 0.02) continue;
+      const turn = (Math.atan2(at[tip * 3] - A.x, at[tip * 3 + 2] - A.z) / (Math.PI * 2) + (this.old ? 1.5 : 1)) % 1;
+      for (const i of s) out.set([Math.max(0, free - at[i * 3 + 1]) / len, Math.min(len, 0.45), seed, turn], i * 4);
+    }
+    g.setAttribute('aHair', new THREE.BufferAttribute(out, 4));
+  }
   /** 材質に、打たれた光・影絵・髪の印を足す。影だけに写す形も作る */
   private dress() {
+    this.sway.uTurned.value = this.old ? -1 : 1;
     const seen = new Set<THREE.Material>(),
       meshes: THREE.SkinnedMesh[] = [];
     this.vrm.scene.traverse((o) => {
@@ -194,10 +316,19 @@ export class VrmBody {
         ) +
         // 房や服の重なりに、仕上げの線を引かせない
         `${s.transparent ? '' : 'if (uMark > .5) gl_FragColor.a = .5;'}\n}`;
+      Object.assign(s.uniforms, this.sway);
+      s.vertexShader =
+        `attribute vec4 aHair; uniform float uBreath, uTurned;\n${HAIR_FLOW}` +
+        s.vertexShader.replace(
+          '#include <morphtarget_vertex>',
+          `#include <morphtarget_vertex>
+          if (aHair.x > 0.) { vec3 d = hairFlow(aHair, uBreath, .25) * aHair.x * aHair.x * .6; transformed += d * vec3(uTurned, 1., uTurned); }`,
+        );
       s.needsUpdate = true;
     }
     for (const m of meshes) {
       if (!m.isSkinnedMesh) continue;
+      if (!m.geometry.hasAttribute('aHair')) this.comb(m);
       const c = caster(new THREE.SkinnedMesh(m.geometry));
       c.bind(m.skeleton, m.bindMatrix);
       c.frustumCulled = false;
@@ -210,6 +341,12 @@ export class VrmBody {
     if (this.host === m) return;
     this.host?.cover(null);
     this.host = m;
+    const s: Sway | null = m?.swaying ?? null;
+    if (s) {
+      this.sway.uHair.value = s.hair.value;
+      this.sway.uLag.value = s.lag.value;
+    }
+    this.wind = s;
     this.last.set(NaN, 0, 0);
     if (!m) {
       this.group.removeFromParent();
@@ -273,7 +410,13 @@ export class VrmBody {
     this.group.getWorldPosition(A);
     const far = !(A.distanceTo(this.last) < JUMP);
     this.last.copy(A);
+    this.bases.forEach((b, i) => {
+      b.position.copy(A).multiplyScalar(CARRY[i]);
+      b.updateMatrixWorld(true);
+    });
     if (far) this.vrm.springBoneManager?.reset();
+    this.sway.uBreath.value = this.wind?.bust.value.w ?? 0;
+    if (dt) this.blow(this.sway.uBreath.value);
     this.vrm.update(far ? 0 : dt);
     redo();
   }

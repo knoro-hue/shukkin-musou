@@ -249,6 +249,10 @@ export class CharModel {
     this.group.children[2].visible = near;
   }
   /** 重ねて着ている VRM。元の体は骨だけを使い、描かない */ private body: VrmBody | null = null;
+  /** 髪のばね */
+  get swaying() {
+    return this.sway ?? null;
+  }
   cover(b: VrmBody | null) {
     this.body?.group.removeFromParent();
     this.body = b;

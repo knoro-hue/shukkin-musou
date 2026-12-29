@@ -130,8 +130,35 @@ const FOLD = `void foldHand(inout vec3 p, inout vec3 n) {
 /** 揺れもの（spring.ts）のずれを頂点に掛ける。輪郭線にも同じ揺れを掛ける */
 /** 1 の間、髪の画素の透明度に印（0.5）を残す。仕上げ（post.ts）が、髪の重なりに線を引かないため */
 export const HAIR_MARK = { value: 0 };
+/**
+ * 1本の束のしなり（m）。a は (揺れ度合い, 揺れる長さ, 個体差, 向き)。
+ * 束ごとの個体差と、毛先に近いほど大きくなる遅れで、少し前の動きを追いかける。となりの束とそろわず、波が毛先へ伝わる
+ * whole は、頭全体で共通の動きを含める割合。骨でも揺れる VRM では、束ごとの差だけを足す
+ */
+export const HAIR_FLOW = /* glsl */ `
+uniform vec4 uHair[${LOCKS * 2}], uLag[${LOCKS * 2}];
+vec3 hairFlow(vec4 h, float wind, float whole) {
+  float s = h.x, len = h.y, sd = h.z * 6.28319, a = fract(h.w) * ${LOCKS}., f = fract(a); int i = int(a) % ${LOCKS}, j = (i + 1) % ${LOCKS};
+  float r2 = fract(h.z * 7.31 + .17), r3 = fract(h.z * 13.7 + .53);
+  vec2 way = vec2(sin(h.w * 6.28319), cos(h.w * 6.28319));
+  vec4 r = mix(uHair[i], uHair[j], f), t = mix(uHair[i + ${LOCKS}], uHair[j + ${LOCKS}], f), t1 = mix(uLag[i], uLag[j], f), t2 = mix(uLag[i + ${LOCKS}], uLag[j + ${LOCKS}], f);
+  float late = clamp(r2 * .7 + s * .38 - .06, 0., 1.) * 2.; vec4 own = late < 1. ? mix(t, t1, late) : mix(t1, t2, late - 1.);
+  vec3 d = mix(r.xyz, own.xyz, smoothstep(.1, 1., s)) * (.62 + .76 * h.z) - mix(r.xyz, t.xyz, smoothstep(.1, 1., s)) * (1. - whole);
+  // 根元から毛先へ走る波。束ごとに速さも向きも違い、動いているほど大きい
+  float go = max(max(t.w, t1.w), t2.w), amp = (.0045 + .03 * go) * clamp(len / .14, .35, 1.4), k = wind * (1.1 + .9 * r3), ph = s * (1. + 1.2 * r2);
+  float w1 = sin(k * 1.3 - ph + sd), w2 = sin(k * 2.7 - ph * 1.3 + sd * 2.3), w3 = sin(k * 5.1 * (.6 + .4 * go) - ph * 1.7 + sd * 4.1);
+  vec2 across = vec2(way.y, -way.x);
+  d.xz += across * (w1 + .45 * w2 + .3 * go * w3) * amp + way * (.5 + .5 * sin(k * 1.7 - ph + sd * 3.)) * amp * .9; d.y += w2 * amp * .3;
+  // 顔や頭の中へは、ほとんど入れない
+  float in2 = min(dot(d.xz, way), 0.); d.xz -= way * in2 * mix(.6, ${(1 - SWING.inner).toFixed(2)}, whole);
+  // 振れる角度の上限。前髪は小さく、後ろ髪は大きめ。上限へはなめらかに近づける
+  float l = length(d), m = max(len, .03) * sin(mix(${SWING.back.toFixed(3)}, ${SWING.front.toFixed(3)}, smoothstep(-.2, .7, way.y)));
+  return l > 1e-5 ? d * (m * tanh(l / m) / l) : d;
+}
+`;
 const swayed = (sh: Shader, s: Sway) => {
   sh.uniforms.uHair = s.hair;
+  sh.uniforms.uLag = s.lag;
   sh.uniforms.uHem = s.hem;
   sh.uniforms.uBust = s.bust;
   sh.uniforms.uSpan = s.span;
@@ -139,7 +166,7 @@ const swayed = (sh: Shader, s: Sway) => {
   sh.uniforms.uThumb = s.thumb;
   sh.uniforms.uRoll = s.roll;
   sh.vertexShader =
-    `attribute vec4 aHair; uniform vec4 uHair[${LOCKS * 2}], uHem[${HEMS}], uBust, uSpan, uHand, uThumb, uRoll;\n` +
+    `attribute vec4 aHair; ${HAIR_FLOW}uniform vec4 uHem[${HEMS}], uBust, uSpan, uHand, uThumb, uRoll;\n` +
     sh.vertexShader
       .replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>\n${FOLD}`)
       .replace(
@@ -153,15 +180,7 @@ vec3 foldN = vec3(0.); foldHand(transformed, foldN);
 { float lk = position.x * 23. + position.z * 17.; vec2 dir = normalize(position.xz + vec2(1e-4)); float wind = uBust.w;
 if (uv.x > .75 && uv.y < .5) {
   // 束ごとに、頭に沿う根元は留め、離れた先だけを弧を描いてしならせる
-  float s = aHair.x, len = aHair.y, sd = aHair.z * 6.28319, a = aHair.w * ${LOCKS}., f = fract(a); int i = int(a) % ${LOCKS}, j = (i + 1) % ${LOCKS};
-  vec4 r = mix(uHair[i], uHair[j], f), t = mix(uHair[i + ${LOCKS}], uHair[j + ${LOCKS}], f); vec2 way = vec2(sin(aHair.w * 6.28319), cos(aHair.w * 6.28319));
-  // ばらけ：束ごとに揺れ幅が違い、速く動くほど細かくなびく
-  vec3 d = mix(r.xyz, t.xyz, smoothstep(.1, 1., s)) * (.72 + .56 * aHair.z) + vec3(sin(wind * 1.3 + sd), .35 * sin(wind * 2.1 + sd * 2.), cos(wind + sd * 1.7)) * (.004 + .022 * t.w);
-  d += vec3(way.x, 0., way.y) * (sin(wind * 4.3 + sd * 3.) * .5 + .5) * .02 * t.w;
-  // 顔や頭の中へは、ほとんど入れない
-  float in2 = min(dot(d.xz, way), 0.); d.xz -= way * in2 * ${(1 - SWING.inner).toFixed(2)};
-  // 振れる角度の上限。前髪は小さく、後ろ髪は大きめ。上限へはなめらかに近づける
-  float l = length(d), m = max(len, .03) * sin(mix(${SWING.back.toFixed(3)}, ${SWING.front.toFixed(3)}, smoothstep(-.2, .7, way.y))); d *= l > 1e-5 ? m * tanh(l / m) / l : 0.;
+  float s = aHair.x, len = aHair.y; vec3 d = hairFlow(aHair, wind, 1.);
   float w = s * s * (1.6 - .6 * s); vec2 h = d.xz * w; transformed += d * w; transformed.y += dot(h, h) / (2. * max(len * s, .02)); }
 else {
   if (uSpan.z > 0. ? uv.x > .4375 && uv.x < .75 && uv.y > .3125 && uv.y < .5625 : uSpan.z < 0. && uv.x < .4375 && uv.y < .325) { float k = clamp((uSpan.y - position.y) / (uSpan.y - abs(uSpan.z)), 0., 1.2); k *= k;
