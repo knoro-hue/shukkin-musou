@@ -300,7 +300,7 @@ export const STYLES: Record<StyleId, Style> = {
   },
   stapler: {
     name: '雷鳴魔銃',
-    note: '二丁の大型拳銃。雷の弾を、遠くから撃ちこむ',
+    note: '大型拳銃の片手撃ち。連射のときだけ二丁になる',
     far: true,
     quick: 1,
     attack: hit('魔弾', 44, 'fire', 4, { shot: SLUG, word: 'ズドン' }),

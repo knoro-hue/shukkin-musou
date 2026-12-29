@@ -173,7 +173,7 @@ const MAP: Record<string, (t: number) => Play> = {
   unleash: ready('lead', 0.04, 0.05),
   // 街の人や敵が持つ、片手の構え
   sword: ready('lead', 0, 0.22, { clip: 'combat' }),
-  // 二丁拳銃。腕は rig が config/rites.ts の形に合わせる
+  // 銃。人物は config/gunkeys.ts の cool で立つ。ここは素材名の表示にだけ使う
   gun: loop('gun'),
   chargeCard: windup('throw', 0.24),
   cast: once('shoot', 1.1),
@@ -296,12 +296,13 @@ const GUARDS = new Set([
   'untie',
   'grip',
   'thrust',
-  'gun',
   'sword',
 ]);
 export const guardPose = (name: string) => GUARDS.has(name);
 /** 元の動きの深いしゃがみを、どこまで残すか。1 で元のまま、0 で脚を伸ばし切る。宙返りなどは元のまま */
 export const crouch = (name: string, bias = 0.32): number => {
+  // 銃は手付けの姿勢。立ち方もそこで決める
+  if (name === 'swing:fire') return 1;
   if (name.startsWith('swing:')) {
     const { s } = bladeOf(name.slice(6) as SwingRef);
     // 踏み込みの深い動きで腰を持ち上げると、脚が伸びて腰だけが引けて見える
@@ -310,7 +311,7 @@ export const crouch = (name: string, bias = 0.32): number => {
   return GUARDS.has(name) ? bias : name === 'charge' ? 0.45 : name === 'parry' ? 0.5 : 1;
 };
 /** 床についた足を、その場に留める動きか */
-export const rooted = (name: string) => name.startsWith('swing:') || crouch(name) < 1;
+export const rooted = (name: string) => (name.startsWith('swing:') && name !== 'swing:fire') || crouch(name) < 1;
 /** 足を運ぶ動き。位相は実際に動いた距離から決めるので、足が滑らない */
 export const MOVING = new Set(['walk', 'run', 'rush', 'zombie', 'carry', 'phone', 'leave']);
 

@@ -102,7 +102,7 @@ const SH: Record<
   },
   dome: {
     n: 6,
-    geo: () => new THREE.SphereGeometry(1, 28, 16),
+    geo: () => new THREE.SphereGeometry(1, 22, 12),
     vs: 'vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
     fs: `float f = 1. - abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 14. + uS, v.y * 9. - uK * 3.)), x = f + (n - .5) * .3; float th = mix(.5, .84, uK), a = smoothstep(th, th + .3, x) * (1. - smoothstep(.55, 1., uK)); gl_FragColor = ink((x - th) * 1.7, a, uA, uB);`,
   },
@@ -117,7 +117,7 @@ const SH: Record<
   beam: {
     n: 4,
     order: 6,
-    geo: () => new THREE.CylinderGeometry(1, 0.55, 1, 30, 24, true).translate(0, 0.5, 0),
+    geo: () => new THREE.CylinderGeometry(1, 0.55, 1, 24, 12, true).translate(0, 0.5, 0),
     vs: 'vec3 q = position; q.xz *= 1. + .1 * sin(q.y * 34. - uT * 46.) ; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(q, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
     fs: `float f = abs(dot(normalize(vN), normalize(vE))), y = v.y * uP.x, n = fbm(vec2(v.x * 10. + y * .55 - uT * 3., y * .7 - uT * 20.)), x = f + (n - .5) * .55; float th = .16 + smoothstep(.8, 1., uK) * 1.1, a = ed(v.y, uK * 9.) * smoothstep(th, th + .22, x); gl_FragColor = ink(x * 1.02 - .06, a, uA, uB);`,
   },
@@ -346,7 +346,7 @@ export class Blaze {
       fragmentShader: `varying vec3 p; uniform float uK, uT; uniform vec3 uA; ${NOISE} void main(){ vec3 d = normalize(p); float a = atan(d.x, d.z) * 3.; float n = fbm(vec2(a * 2. + d.y * 3., d.y * 4. - uT * 1.4)), s = pow(ns(vec2(a * 14., d.y * 1.5 - uT * 5.)), 9.); vec3 c = mix(vec3(.012, .01, .035), uA * .32, smoothstep(.35, .85, n) * smoothstep(-.1, .7, 1. - d.y)) + uA * s * 1.6; gl_FragColor = vec4(c, uK);${END}}`,
     });
     this.skyU = sm.uniforms;
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(150, 24, 16), sm);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(150, 20, 12), sm);
     this.sky.visible = false;
     this.sky.frustumCulled = false;
     this.sky.renderOrder = -5;

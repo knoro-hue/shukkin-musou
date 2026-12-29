@@ -54,8 +54,10 @@ const tipOf = (F: Fight, k = 1, i = 0): P3 => {
   (h.parts[i] ?? h.parts[0]).localToWorld(V.set(0, h.tip * k, h.bore));
   return { x: V.x, y: V.y, z: V.z };
 };
+/** 左手にも銃を抜いているか */
+const paired = (F: Fight) => !!F.p.weapon?.held.parts[1]?.visible;
 /** 銃口から相手へ走る弾道。heavy は −1 連射、0 普通、1 強め、2 締め、3 頭、4 特大 */
-function bullet(F: Fight, f: Foe, heavy: number, i = 0, hand = i % 2) {
+function bullet(F: Fight, f: Foe, heavy: number, i = 0, hand = paired(F) ? i % 2 : 0) {
   const { p, w } = F,
     B = w.fx.blaze,
     a = tipOf(F, 1, hand),
@@ -906,11 +908,13 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   reload: ({ F }) => {
     const { p, w } = F;
     audio.sfx('reload');
-    // 弾倉を振り出し、空の薬莢を左右6発ずつこぼす
-    for (const b of ['handR', 'handL']) {
-      const h = part(F, b);
-      often(F, 6, 0.03, () => w.fx.shell(h.x, h.y, h.z));
-    }
+    // 弾倉を横へ振り出し、空の薬莢を6発こぼす
+    F.later(0.2, () =>
+      often(F, 6, 0.03, () => {
+        const h = part(F, 'handR');
+        w.fx.shell(h.x, h.y, h.z);
+      }),
+    );
     F.later(0.5, () => {
       const t = tipOf(F);
       w.fx.blaze.flare(t.x, t.y, t.z, 0.4, p.hue, 0.16);
@@ -920,8 +924,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   /** 狙って1発。v が大きいほど重い */
   fire: ({ F, f }, v = 0) => {
     bullet(F, f, v, gun++);
-    if (v < 2) return;
-    // 重い1発は、左右の銃で続けざまに
+    if (v < 2 || !paired(F)) return;
+    // 二丁の締めは、左右の銃で続けざまに
     F.later(0.045, () => bullet(F, f, Math.max(0, v - 1), gun++));
   },
   /** 撃ち続ける。v は秒数 */
@@ -955,7 +959,7 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   cannon: ({ F, f }) => {
     const { p, w } = F;
     bullet(F, f, 4, 0, 0);
-    bullet(F, f, 4, 1, 1);
+    if (paired(F)) bullet(F, f, 4, 1, 1);
     const t = tipOf(F);
     w.fx.release(t.x, t.y, t.z, 0.9, 0.9);
     w.fx.blaze.beam(t.x, t.y, t.z, p.dir, 5, 0.34, p.hue, 0.24);

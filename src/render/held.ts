@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { uncorrected } from '../config/check';
+import { twinGuns } from '../config/gunkeys';
 import { postureOf } from '../config/posture';
 import { GRIP, STANCES, VICTORY, type Holster, type Socket } from '../config/stance';
 import { WEAPONS, type WeaponId } from '../config/weapons';
@@ -133,9 +134,13 @@ export class Held {
     this.gripping = [model.bone.handR];
     if (id === 'rulers' || id === 'stapler' || this.stance.guide) this.gripping.push(model.bone.handL);
     hang('R', g);
-    // 双刀と二丁拳銃は、左手にも持つ
+    // 双刀は左手にも持つ。銃の左手の1丁は、連射の間だけ見せる
     if (id === 'rulers' || id === 'stapler') hang('L', g);
     if (id === 'stapler') this.bore = BORE * k;
+  }
+  /** 左手の銃を抜いているか。銃でなければ、いつも持っている */
+  private get paired() {
+    return this.id !== 'stapler' || (!this.stowed && twinGuns(this.model.poseName, this.model.poseT));
   }
   /** いま持っている、全ての刃先・銃口の場所 */
   get muzzles() {
@@ -172,7 +177,7 @@ export class Held {
   }
   /** 柄を握っている手の骨 */
   get hands(): THREE.Object3D[] {
-    return this.stowed || graspOf(this.id) !== 'hilt' ? NONE : this.gripping;
+    return this.stowed || graspOf(this.id) !== 'hilt' ? NONE : this.paired ? this.gripping : this.gripping.slice(0, 1);
   }
   /** 主の手に持つ柄。両手持ちの手を添えるのに使う */
   get shaft(): THREE.Object3D | null {
@@ -223,13 +228,14 @@ export class Held {
   /** しまう場所（世界の座標）。手をそこへ運ぶのに使う */
   goal(side: 'L' | 'R', out: THREE.Vector3): boolean {
     const m = this.mounts.find((q) => q.side === side);
-    if (!m?.stow) return false;
+    if (!m?.stow || (side === 'L' && !this.paired)) return false;
     m.stow.getWorldPosition(out);
     return true;
   }
   /** grip は突きの握り（0〜1）。突きでは腕の延長へ、ふだんは親指の側へ向ける */
   pose(grip: number, dt: number, hot = false) {
     if (this.fixed) return;
+    if (this.id === 'stapler' && this.parts[1]) this.parts[1].visible = this.paired;
     if (this.halves.length) {
       this.shut = clamp(this.shut + (this.stowed || this.sealing ? dt : -dt) / SHUT, 0, 1);
       this.fold(this.shut * this.shut * (3 - 2 * this.shut));
