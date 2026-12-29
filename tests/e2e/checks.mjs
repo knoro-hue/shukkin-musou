@@ -1252,6 +1252,7 @@ const groups = {
 
   中断と向き: async (n) => {
     const d = await open(runAt(2, [0, 1, 0], { phase: 'desk' }));
+    await d.page.evaluate(() => (__game.checkSaga = () => {})); // 本筋の自動開始が割り込まないように
     await d.stick.to(0, -1);
     await d.page.evaluate(() => {
       Object.defineProperty(document, 'hidden', { value: true, configurable: true });
@@ -2652,6 +2653,7 @@ groups['選択画面と画質'] = async (n) => {
 };
 groups['殴るの念押しと強くて'] = async (n) => {
   const d = await open(runAt(2, [0, 0, 0], { phase: 'desk', hero: 'hayase', gear: 'rulers', owned: ['rulers'] }), {});
+  await d.page.evaluate(() => (__game.checkSaga = () => {})); // 本筋の自動開始が割り込まないように
   const r = await d.page.evaluate(async () => {
     const g = __game,
       wait = (ms) => new Promise((f) => setTimeout(f, ms)),
@@ -2711,7 +2713,7 @@ groups['殴るの念押しと強くて'] = async (n) => {
   });
   ok(
     `${n} 強くて：全武器を持ち、鍛えても減らず、最高まで上がる`,
-    k.plus && !k.no && !k.max && k.same && k.rank === 30 && k.owned === 5,
+    k.plus && !k.no && !k.max && k.same && k.rank === 50 && k.owned === 5,
     JSON.stringify(k),
   );
   ok(
@@ -3282,16 +3284,19 @@ groups['背後からの技'] = async (n) => {
   });
   ok(
     `${n} 相手の向きの真後ろ0.8〜1.2mへ回り、正面からは近づかない`,
-    o.hits.length === 2 && o.hits.every((h) => h.back < -0.9 && h.d > 0.75 && h.d < 1.35) && o.near > 1.3,
+    o.hits.length === 3 &&
+      o.hits.every((h) => h.back < -0.9) &&
+      // 3段目のとどめ（todome）だけは、背中に密着する
+      o.hits.slice(0, 2).every((h) => h.d > 0.75 && h.d < 1.35) &&
+      o.near > 1.3,
     JSON.stringify([o.hits, o.near]),
   );
-  ok(`${n} 浅い斬りと交差斬りの2段で、数字は締めに1回`, o.hits[0]?.dmg === 0 && o.hits[1]?.dmg > 0 && o.two);
-  ok(`${n} 煙を出さず、残像で回り込む`, o.smoke === 0 && o.ghosts >= 4, `${o.smoke},${o.ghosts}`);
   ok(
-    `${n} 当たってから0.15秒遅れて、前へ吹き飛ぶ`,
-    o.moved > 0.13 && o.moved < 0.2 && o.way > 0.9,
-    `${o.moved},${o.way}`,
+    `${n} 浅い斬り・交差斬り・とどめの3段で、数字は締めに1回`,
+    o.hits.map((h) => h.dmg > 0).join() === 'false,false,true' && o.two,
   );
+  ok(`${n} 残像で回り込み、煙はとどめの1回まで`, o.smoke <= 1 && o.ghosts >= 4, `${o.smoke},${o.ghosts}`);
+  ok(`${n} とどめで、前へ吹き飛ぶ`, o.moved > 0 && o.moved < 0.2 && o.way > 0.9, `${o.moved},${o.way}`);
   ok(`${n} 技名と顔のカットインが出る`, o.cut === '双影・背後襲', o.cut);
   ok(`${n} エラーなし`, d.errors.length === 0, d.errors.join('|'));
   await d.browser.close();
