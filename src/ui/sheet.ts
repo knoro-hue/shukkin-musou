@@ -73,7 +73,7 @@ export abstract class SheetUi extends Hud {
     const head = el.querySelector('h2');
     if (head && HEADS[head.textContent!])
       head.insertAdjacentHTML('beforeend', `<i class="en">${HEADS[head.textContent!]}</i>`);
-    // 横画面では、左に内容、右にボタンを並べる
+    // 上に内容、親指の届く下にボタンを並べる
     const main = document.createElement('div'),
       side = document.createElement('div');
     main.className = 'main';

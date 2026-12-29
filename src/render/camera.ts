@@ -14,7 +14,7 @@ export interface Focus {
   dist: number;
   height: number;
   side?: number;
-  /** 見る相手を画面の左へ寄せる割合 */ shift?: number;
+  /** 下のメニューに重ならないよう、見る相手を画面の上へ寄せる割合 */ shift?: number;
   /** 0 で手前(+z)側から見る */ yaw?: number;
   /** 画角と傾き */ fov?: number;
   roll?: number;
@@ -26,7 +26,7 @@ export interface Focus {
  * 戦闘中は奥(-z)を見下ろす向きへ戻し、敵が親指で隠れる画面下へ入らないよう前後にずらす。
  */
 export class CameraRig {
-  readonly cam = new THREE.PerspectiveCamera(CAMERA.fov, 844 / 390, 0.25, 260);
+  readonly cam = new THREE.PerspectiveCamera(CAMERA.fov, 390 / 844, 0.25, 260);
   private fx = 0;
   private fz = 0;
   private h: number = CAMERA.walk.height;
@@ -62,6 +62,14 @@ export class CameraRig {
 
   get wide() {
     return Math.tan((this.cam.fov * Math.PI) / 360) * this.cam.aspect;
+  }
+  /**
+   * 構図の画角（横画面で決めたもの）を、縦画面の縦の画角へ直す。
+   * 横に写る広さが狭くなり過ぎないよう縦へ広げ、広げ過ぎてゆがむ手前で止める
+   */
+  private tall(fov: number) {
+    const k = Math.max(1, 0.66 / this.cam.aspect);
+    return Math.min(84, (Math.atan(Math.tan((fov * Math.PI) / 360) * k) * 360) / Math.PI);
   }
   resize(w: number, h: number) {
     this.cam.aspect = w / h;
@@ -212,9 +220,10 @@ export class CameraRig {
     this.cam.position.copy(this.pos);
     this.cam.lookAt(this.look);
     const own = (shot ?? this.focus)?.fov,
-      fov =
+      fov = this.tall(
         wide +
-        (own ? own - kick * 7 : CAMERA.fov - kick * 7 + (this.wasShot ? 6 : this.focus ? 0 : this.rush * DASH.fov));
+          (own ? own - kick * 7 : CAMERA.fov - kick * 7 + (this.wasShot ? 6 : this.focus ? 0 : this.rush * DASH.fov)),
+      );
     if (Math.abs(fov - this.cam.fov) > 0.05) {
       this.cam.fov = fov;
       this.cam.updateProjectionMatrix();
@@ -228,13 +237,13 @@ export class CameraRig {
       this.cam.position.y += rand(-1, 1) * shake * 0.55;
       this.cam.rotation.z += rand(-1, 1) * shake * 0.03;
     }
-    // 主人公選びでは、右の一覧に重ならないよう左へ寄せて写す
-    const sh = shot ? (shot.shift ?? 0) * this.hand : (this.focus?.shift ?? 0);
+    // 主人公選びや命令を選ぶ間は、下の一覧に重ならないよう上へ寄せて写す
+    const sh = (shot ?? this.focus)?.shift ?? 0;
     if (sh !== this.shifted) {
       this.shifted = sh;
       // 渡した大きさの比がカメラの縦横比になるので、今の比をそのまま渡す
       const a = this.cam.aspect;
-      if (sh) this.cam.setViewOffset(a, 1, sh * a, 0, a, 1);
+      if (sh) this.cam.setViewOffset(a, 1, 0, sh, a, 1);
       else this.cam.clearViewOffset();
     }
     this.cam.updateMatrixWorld();

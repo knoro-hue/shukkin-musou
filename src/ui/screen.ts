@@ -1,36 +1,44 @@
 /**
- * 常に横画面で遊べるようにする。端末や表示アプリが縦のままなら、中身を90度回して横長に置く。
- * 縦に固定した端末では、左へ倒して持つと正しい向きになる。
+ * 縦画面専用。スマホを横へ倒して画面が回っても、中身を反対へ回して、端末に対して縦のまま見せる。
+ * PC やタブレットでは、縦長の枠を中央に置く。
  */
 export class Screen {
-  turned = false;
+  /** 横へ倒れた画面に合わせて、中身を回しているか。1 は右回り、-1 は左回り */
+  spin: 0 | 1 | -1 = 0;
   w = 1;
   h = 1;
   private left = 0;
-  private top = 0;
   private vw = 1;
+  private vh = 1;
   constructor(private root: HTMLElement) {}
+  get turned() {
+    return this.spin !== 0;
+  }
   fit() {
-    const vw = Math.max(1, window.innerWidth),
-      vh = Math.max(1, window.innerHeight),
-      touch = window.matchMedia('(pointer: coarse)').matches,
+    const vw = (this.vw = Math.max(1, window.innerWidth)),
+      vh = (this.vh = Math.max(1, window.innerHeight)),
+      phone = window.matchMedia('(pointer: coarse)').matches && Math.min(vw, vh) < 600,
       s = this.root.style;
-    this.vw = vw;
-    this.turned = touch && vh > vw;
-    this.w = this.turned ? vh : vw;
-    // PC の縦に長い窓では、横長の枠を中央に置く
-    this.h = this.turned ? vw : touch ? vh : Math.min(vh, vw * 0.62);
-    this.left = 0;
-    this.top = this.turned ? 0 : (vh - this.h) / 2;
+    this.spin = !phone || vh >= vw ? 0 : this.angle() === 270 ? 1 : -1;
+    this.w = this.spin ? vh : Math.min(vw, Math.round(vh * (phone ? 1 : 0.6)));
+    this.h = this.spin ? vw : vh;
+    this.left = this.spin ? 0 : (vw - this.w) / 2;
     s.width = `${this.w}px`;
     s.height = `${this.h}px`;
-    s.left = '0px';
-    s.top = `${this.top}px`;
-    s.transform = this.turned ? `translateX(${vw}px) rotate(90deg)` : '';
-    this.root.classList.toggle('turned', this.turned);
+    s.left = `${this.left}px`;
+    s.top = '0px';
+    s.transform =
+      this.spin > 0 ? `translateX(${vw}px) rotate(90deg)` : this.spin < 0 ? `translateY(${vh}px) rotate(-90deg)` : '';
+    this.root.classList.toggle('cw', this.spin > 0);
+    this.root.classList.toggle('ccw', this.spin < 0);
+  }
+  /** 端末がどちらへ倒れているか（90 か 270） */
+  private angle() {
+    const a = window.screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 90;
+    return ((a % 360) + 360) % 360;
   }
   /** 触れた位置を、画面の中身の座標へ直す */
   at(x: number, y: number): [number, number] {
-    return this.turned ? [y, this.vw - x] : [x - this.left, y - this.top];
+    return this.spin > 0 ? [y, this.vw - x] : this.spin < 0 ? [this.vh - y, x] : [x - this.left, y];
   }
 }

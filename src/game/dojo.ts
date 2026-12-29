@@ -1,3 +1,4 @@
+import type { Screen } from '../ui/screen';
 import type { World } from '../combat/world';
 import type { Command } from '../battle/fight';
 import { Mob } from '../battle/foe';
@@ -61,6 +62,7 @@ export class Dojo {
   constructor(
     private h: Host,
     private root: HTMLElement,
+    private screen: Screen,
   ) {
     this.look = new Look(h);
   }
@@ -83,7 +85,7 @@ export class Dojo {
     this.last = this.want = null;
     this.going = this.frozen = false;
     this.rateI = this.steps = 0;
-    this.ui ??= new DojoUi(this.root, {
+    this.ui ??= new DojoUi(this.root, this.screen, {
       play: (k) => this.play(k),
       again: () => this.last && this.play(this.last),
       gear: (g) => this.gear(g),

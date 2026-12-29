@@ -19,7 +19,7 @@ export interface Shot {
   /** 0 で攻める側、1 で相手を中心に写す */ on: Pair;
   fov: Pair;
   roll?: Pair;
-  /** ボタンの反対側へ寄せる割合 */ shift?: number;
+  /** 下の命令に重ならないよう、上へ寄せる割合 */ shift?: number;
   sec: number;
   /** 手持ちの揺れ */ hand?: number;
   /** そのとき、カメラ自身が昇る割合 */ lift?: number;
@@ -39,11 +39,11 @@ export const SHOTS = {
   think: s({
     yaw: [0.34, 0.52],
     dist: [4.7, 4.4],
-    height: [1.8, 1.65],
-    on: [0.4, 0.4],
+    height: [2.2, 2.0],
+    on: [0.45, 0.45],
     look: [0.98, 0.95],
     fov: [47, 47],
-    shift: 0.11,
+    shift: 0.06,
     sec: 9,
   }),
   /** 猫の番。足元の高さから、猫の背中ごしに相手を見上げる */
@@ -54,7 +54,7 @@ export const SHOTS = {
     on: [0.12, 0.12],
     look: [0.62, 0.62],
     fov: [52, 50],
-    shift: 0.11,
+    shift: 0.17,
     sec: 7,
     hand: 0.6,
   }),
@@ -1068,6 +1068,8 @@ export const SHOTS = {
 
 const KEYS = ['x', 'y', 'z', 'dist', 'height', 'yaw', 'fov', 'roll', 'shift'] as const;
 /** 戦いのカメラ。攻める側と相手を結ぶ線を基準に、カットを切り替えて動かす */
+/** 縦画面に合わせた、構図の直し。yaw は横向きを和らげる割合、dist は距離の倍率、far は離れた2人を写すために引く割合 */
+const TALL = { yaw: 0.78, dist: 1.2, far: 0.85 };
 export class Director {
   private q: Shot | null = null;
   private a!: Who;
@@ -1128,6 +1130,9 @@ export class Director {
     const k = Math.min(1, this.t / q.sec),
       e = 1 - (1 - k) ** 2.4,
       v = (p: Pair) => p[0] + (p[1] - p[0]) * e,
+      // 縦画面では横並びの2人が入りきらないので、真横の構図を、背中側か正面側へ少し寄せる
+      base = q.yaw[0] + q.yaw[1] < Math.PI ? 0 : Math.PI,
+      yaw = base + (v(q.yaw) - base) * TALL.yaw,
       f = this.focus,
       d = Math.hypot(this.b.x - this.a.x, this.b.z - this.a.z);
     if (d > 0.6 && !this.hold)
@@ -1140,8 +1145,8 @@ export class Director {
       big = Math.max(1, tall / 2.05),
       far =
         Math.max(0, d - 2.2) *
-        0.42 *
-        (1 - Math.abs(Math.cos(v(q.yaw))) * 0.6) *
+        TALL.far *
+        (1 - Math.abs(Math.cos(yaw)) * 0.6) *
         (q.on[1] > 0.15 && q.on[1] < 0.85 ? 1 : 0.15),
       h = q.hand ?? 0,
       c = this.clock,
@@ -1150,8 +1155,8 @@ export class Director {
     f.x = this.x + Math.sin(c * 1.7) * 0.025 * h;
     f.z = this.z + Math.sin(c * 1.3 + 1) * 0.025 * h;
     f.y = v(q.look) * (0.35 + big * 0.65) + up + Math.sin(c * 2.1) * 0.015 * h;
-    f.yaw = this.axis + Math.PI + v(q.yaw) * this.side;
-    f.dist = (v(q.dist) + far) * big * this.zoom;
+    f.yaw = this.axis + Math.PI + yaw * this.side;
+    f.dist = (v(q.dist) * TALL.dist + far) * big * this.zoom;
     // 見上げる構図では、カメラは低い所に残す
     f.height = v(q.height) * (0.5 + big * 0.5) + (q.rise === undefined ? up * 0.5 : (q.lift ?? 0) * up);
     f.fov = v(q.fov);

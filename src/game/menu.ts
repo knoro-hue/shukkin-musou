@@ -122,7 +122,7 @@ export abstract class MenuFlow extends BattleFlow {
             yaw: 0,
             shift: 0.27,
           }
-        : { x: 0, y: 1.05, z: 6.5, dist: 3.2, height: 1.35, side: 0, yaw: 0, shift: 0.27 };
+        : { x: 0, y: 1.05, z: 6.5, dist: 3.7, height: 1.35, side: 0, yaw: 0, shift: 0.22 };
     this.world.cam.snap();
     this.ui.heroes(
       this.actions,

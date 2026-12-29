@@ -36,8 +36,8 @@ export async function serve() {
   };
 }
 
-/** 指でのタッチだけを送る端末。CDP で本物のタッチを発生させる。座標は横画面のもの（縦持ちの端末では90度回して送る） */
-export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save = null, extra = '', pc = false } = {}) {
+/** 指でのタッチだけを送る端末。CDP で本物のタッチを発生させる。座標は縦画面のもの（横へ倒した端末では90度回して送る） */
+export async function phone(url, { w = 390, h = 844, ratio = 0.3, dpr = 1, save = null, extra = '', pc = false } = {}) {
   const browser = await chromium.launch({
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   });
@@ -151,7 +151,7 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
   await page.goto(`${url}?debug=1&ratio=${ratio}${extra}`);
   await page.waitForFunction(() => window.__game?.ui.menuOpen, null, { timeout: 90000 });
   const cdp = await ctx.newCDPSession(page),
-    turned = !pc && h > w,
+    turned = !pc && w > h,
     W = turned ? h : w,
     H = turned ? w : h,
     on = new Map();
@@ -160,7 +160,7 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
         type,
         touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [...on.values()],
       }),
-    put = (x, y, id) => on.set(id, turned ? { x: w - y, y: x, id } : { x, y, id });
+    put = (x, y, id) => on.set(id, turned ? { x: y, y: h - x, id } : { x, y, id });
   const touch = {
     down: (x, y, id = 1) => {
       put(x, y, id);
@@ -186,7 +186,7 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
       await Promise.all([down, this.up(id)]);
     },
   };
-  /** 要素の中心（横画面の座標） */
+  /** 要素の中心（縦画面の座標） */
   const center = async (sel) => {
     const at = page.locator(sel).first();
     let b = await at.boundingBox({ timeout: 12000 });
@@ -202,7 +202,7 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
     }
     const x = b.x + b.width / 2,
       y = b.y + b.height / 2;
-    return turned ? [y, w - x] : [x, y];
+    return turned ? [h - y, x] : [x, y];
   };
   const button = async (sel) => {
     // 画面の外へ続くメニューでは、人と同じように送ってから押す

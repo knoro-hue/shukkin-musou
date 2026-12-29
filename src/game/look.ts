@@ -135,7 +135,7 @@ export class Look {
       side: 0,
       // 振り向く間は、顔の向きに付いて回らない
       yaw: this.a + Math.PI / 2 + this.yaw,
-      shift: -0.16,
+      shift: 0.2,
       hard: true,
     };
     w.cam.update(dt || 1 / 60, p, [], 0);

@@ -1,3 +1,4 @@
+import type { Screen } from './screen';
 import { audio } from '../audio/audio';
 import type { StyleId } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
@@ -62,7 +63,7 @@ const phaseName = (p: string) => PHASES[p] ?? p,
   esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`),
   gearName = (g: GearId) => WEAPONS[g]?.name ?? g;
 
-/** 木人道場の画面：左に技の一覧、下に再生の操作。感想を書く紙は、端末の向きに合わせて出す */
+/** 木人道場の画面：下に再生の操作、その上に技の一覧。感想を書く紙は、端末の向きに合わせて出す */
 export class DojoUi {
   private el = document.createElement('div');
   private pad: HTMLElement | null = null;
@@ -72,6 +73,7 @@ export class DojoUi {
 
   constructor(
     root: HTMLElement,
+    private screen: Screen,
     private a: DojoActs,
   ) {
     this.el.id = 'dojo';
@@ -120,7 +122,7 @@ export class DojoUi {
   private swivel(m: HTMLElement) {
     let id = -1,
       at = 0;
-    const pos = (e: PointerEvent) => (m.closest('.turned') ? e.clientY : e.clientX);
+    const pos = (e: PointerEvent) => this.screen.at(e.clientX, e.clientY)[0];
     m.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       [id, at] = [e.pointerId, pos(e)];
@@ -163,17 +165,14 @@ export class DojoUi {
   private drag(m: HTMLElement) {
     let id = -1,
       y = 0,
-      x = 0,
       top = 0,
       moved = false;
     m.addEventListener('pointerdown', (e) => {
-      [id, x, y, top, moved] = [e.pointerId, e.clientX, e.clientY, m.scrollTop, false];
+      [id, y, top, moved] = [e.pointerId, this.screen.at(e.clientX, e.clientY)[1], m.scrollTop, false];
     });
     m.addEventListener('pointermove', (e) => {
       if (e.pointerId !== id) return;
-      // 縦のままの端末では、画面を90度回して置いている
-      const turned = m.closest('.turned'),
-        d = turned ? x - e.clientX : e.clientY - y;
+      const d = this.screen.at(e.clientX, e.clientY)[1] - y;
       if (Math.abs(d) > 8) moved = true;
       if (moved) m.scrollTop = top - d;
     });

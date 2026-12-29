@@ -79,6 +79,7 @@ export class Game extends MenuFlow {
         vrm: () => this.actions.vrm,
       },
       root,
+      this.screen,
     );
     this.story = new Story(
       this.world.scene,

@@ -50,10 +50,10 @@ const LAYOUT = () => {
         o = document.getElementById('app').getBoundingClientRect();
       return S.turned
         ? {
-            left: r.top,
-            right: r.bottom,
-            top: innerWidth - r.right,
-            bottom: innerWidth - r.left,
+            left: innerHeight - r.bottom,
+            right: innerHeight - r.top,
+            top: r.left,
+            bottom: r.right,
             width: r.height,
             height: r.width,
           }
@@ -81,7 +81,7 @@ const LAYOUT = () => {
     .filter((b) => !sheet || sheet.contains(b))
     .map((b) => {
       const r = box(b),
-        m = b.closest('.rows, .scroller');
+        m = b.closest('.rows, .scroller, .sheet > .main');
       // 送れる一覧では、見えている分だけを比べる
       if (m) {
         const q = box(m);
@@ -90,7 +90,7 @@ const LAYOUT = () => {
       }
       return { b, r, seen: r.bottom - r.top > 1 };
     })
-    .filter((q) => q.seen || !q.b.closest('.rows, .scroller'));
+    .filter((q) => q.seen || !q.b.closest('.rows, .scroller, .sheet > .main'));
   for (const { b, r } of use) {
     const n = b.textContent.trim() || b.id;
     if (r.left < -0.5 || r.right > root.width + 0.5 || (!scroll(b) && (r.top < -0.5 || r.bottom > root.height + 0.5)))
@@ -142,11 +142,10 @@ const LAYOUT = () => {
 const groups = {
   ...Object.fromEntries(
     [
-      [844, 390],
-      [932, 430],
-      [667, 375],
-      [740, 330],
-      [390, 844],
+      [390, 664],
+      [430, 932],
+      [375, 667],
+      [360, 780],
     ].map(([w, h]) => [
       `表示 ${w}x${h}`,
       async (n) => {
@@ -495,7 +494,7 @@ const groups = {
   ...Object.fromEntries(
     [
       ['タッチ', {}],
-      ['タッチ・縦持ち', { w: 390, h: 844 }],
+      ['タッチ・横倒し', { w: 844, h: 390 }],
     ].map(([title, size]) => [
       title,
       async (n) => {
@@ -1315,17 +1314,17 @@ const groups = {
     await d.button('[data-a=res]');
     await sleep(100);
     ok(`${n} 再開`, await d.page.evaluate(() => !__game.paused && __game.input.enabled));
-    await d.page.setViewportSize({ width: 390, height: 844 });
-    await sleep(300);
-    ok(
-      `${n} 縦に持ち替えても横画面のまま続く`,
-      await d.page.evaluate(
-        () => !__game.paused && __game.screen.turned && __game.screen.w === 844 && __game.world.cam.cam.aspect > 2,
-      ),
-    );
     await d.page.setViewportSize({ width: 844, height: 390 });
     await sleep(300);
-    ok(`${n} 横へ戻る`, await d.page.evaluate(() => !__game.screen.turned && !__game.paused));
+    ok(
+      `${n} 横へ倒しても縦画面のまま続く`,
+      await d.page.evaluate(
+        () => !__game.paused && __game.screen.turned && __game.screen.w === 390 && __game.world.cam.cam.aspect < 0.5,
+      ),
+    );
+    await d.page.setViewportSize({ width: 390, height: 844 });
+    await sleep(300);
+    ok(`${n} 縦へ戻る`, await d.page.evaluate(() => !__game.screen.turned && !__game.paused));
     await d.button('#pause');
     await sleep(350);
     await d.button('[data-a=arm]');
@@ -1878,7 +1877,7 @@ Object.assign(groups, {
   起動の向き: async (n) => {
     // 本体の読み込みを止めて、起動中の画面だけを見る
     for (const [w, h, turned] of [
-      [390, 844, true],
+      [390, 844, false],
       [844, 390, false],
     ]) {
       const browser = await chromium.launch(),
@@ -1896,7 +1895,7 @@ Object.assign(groups, {
         };
       });
       ok(
-        `${n} ${w}×${h} 読み込み中の画面も横向き`,
+        `${n} ${w}×${h} 読み込み中の画面が全面に出る`,
         r.tall === turned && r.full && Math.abs(r.left) < 1,
         JSON.stringify(r),
       );
@@ -2044,8 +2043,8 @@ for (const gear of ['fists', 'harisen', 'rulers', 'stapler', 'psy'])
   groups[`締めの光 ${gear}`] = async (n) => {
     const d = await phone(s.url, {
       ratio: 1,
-      w: 640,
-      h: 296,
+      w: 296,
+      h: 640,
       save: freshSave(runAt(0, [-6, -40, 0], { phase: 'commute', day: 3, gear, owned: [gear] })),
     });
     await d.page.evaluate(() => document.querySelector('[data-a=cont]').click());
@@ -2349,8 +2348,7 @@ groups['狙いと道具'] = async (n) => {
 // 育成（武器・猫・部屋・福引）と物語の画面
 for (const [w, h] of [
   [844, 390],
-  [667, 375],
-  [740, 330],
+  [390, 664],
 ])
   groups[`育成 ${w}x${h}`] = async (n) => {
     const d = await open(
@@ -2532,7 +2530,7 @@ groups['物語'] = async (n) => {
   await d.browser.close();
 };
 groups['選択画面と画質'] = async (n) => {
-  const d = await open(null, { w: 844, h: 390, ratio: 1, tut: false });
+  const d = await open(null, { w: 390, h: 844, ratio: 1, tut: false });
   await d.page.waitForSelector('[data-a=new]', { timeout: 40000 });
   await d.button('[data-a=new]');
   await sleep(600);
@@ -2568,7 +2566,7 @@ groups['選択画面と画質'] = async (n) => {
   });
   ok(`${n} 見本の技が最後まで流れる`, moved.span > 0.4 && moved.swings >= 4, JSON.stringify(moved));
   await d.browser.close();
-  const e = await open(runAt(0, [-6, -40, 0]), { w: 844, h: 390, ratio: 1 });
+  const e = await open(runAt(0, [-6, -40, 0]), { w: 390, h: 844, ratio: 1 });
   await e.page.waitForFunction(() => __game.mode === 'play');
   await e.page.evaluate(() => __game.pause());
   // 画面の外の行は、送ってから押す

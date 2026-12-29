@@ -480,8 +480,8 @@ export abstract class Hud {
       if (Math.abs(x - 0.5) < 0.5) x = x < 0.5 ? -0.2 : 1.2;
     }
     const inside = !p.behind && x > 0.05 && x < 0.95 && y > 0.16 && y < 0.8,
-      cx = Math.max(0.05, Math.min(0.95, x)),
-      cy = Math.max(0.34, Math.min(0.46, y));
+      cx = Math.max(0.08, Math.min(0.92, x)),
+      cy = Math.max(0.36, Math.min(0.5, y));
     e.classList.toggle('in', inside);
     e.style.transform = `translate(${(inside ? x : cx) * W}px, ${(inside ? y : cy) * H}px)`;
     if (!inside)
