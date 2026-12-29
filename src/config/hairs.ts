@@ -1,10 +1,10 @@
 import type { HeroId, OutfitId } from './heroes';
 
-/** 髪型。素材の人物から髪だけを借り、主人公の髪の色に染めて頭皮へ植え直す（render/hair.ts） */
+/** 髪型。素材の人物から髪だけを借りるか、毛束から新しく作り、主人公の髪の色にする */
 export type HairId =
   'own' | 'messy' | 'wild' | 'wolf' | 'back' | 'sleek' | 'parted' | 'mash' | 'bob' | 'blunt' | 'long' | 'pony';
-/** 毛束の形を変える加工 */
-export type HairCut = 'wild' | 'wolf' | 'back' | 'pony';
+/** 毛束から作る髪型（render/sculpt.ts）と、結い上げる髪型（render/hair.ts） */
+export type HairCut = 'wild' | 'wolf' | 'back' | 'loose' | 'pony';
 export interface HairDef {
   name: string;
   note: string;
@@ -13,8 +13,8 @@ export interface HairDef {
 }
 export const HAIRS: Record<HairId, HairDef> = {
   own: { name: 'いつもの', note: '生まれつきの髪型', from: '' },
-  messy: { name: '手ぐし', note: 'ざっくり動かした、軽い短髪', from: 'noguchi' },
-  wild: { name: 'ワイルド', note: '四方へ逆立てた、力強い短髪', from: 'G', cut: 'wild' },
+  messy: { name: '手ぐし', note: 'ざっくり動かした、軽い短髪', from: 'noguchi', cut: 'loose' },
+  wild: { name: 'ワイルド', note: '毛先をはねさせた、力強い短髪', from: 'G', cut: 'wild' },
   wolf: { name: 'ウルフ', note: '頭は立て、襟足は長く流す', from: 'noguchi', cut: 'wolf' },
   back: { name: '後ろ流し', note: '額を出して、全部後ろへなで付ける', from: 'noguchi', cut: 'back' },
   sleek: { name: 'さらさら', note: '目にかかる、軽い直毛', from: 'hayase-suit' },

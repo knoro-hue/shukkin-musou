@@ -1,4 +1,5 @@
 import type { HairCut } from '../config/hairs';
+import { sculpt } from './sculpt';
 import { bundles, hairline, isHair, reach, type Skull, type V3 } from './strands';
 
 /** 人物の形の、加工前の並び */
@@ -80,119 +81,6 @@ const onSkull = (k: Skull, a: number, e: number, lift: number): V3 => {
 /** ひとつ結びの、結び目の場所 */
 export const tieOf = (k: Skull): V3 => [k.c[0], k.c[1] + k.r[1] * 0.42, k.c[2] - k.r[2] - 0.022];
 
-/** 束の中心線を保ったまま、別の道筋へ移し替える */
-function reroute(
-  r: Raw,
-  s: number[],
-  along: (i: number) => number,
-  path: (t: number, m: V3) => V3,
-  slim: number | ((t: number) => number) = 1,
-) {
-  const N = 14,
-    mid = Array.from({ length: N + 1 }, () => [0, 0, 0, 0]);
-  for (const i of s) {
-    const f = along(i) * N,
-      a = Math.min(N, Math.floor(f));
-    for (const [b, w] of [
-      [a, 1 - (f - a)],
-      [Math.min(N, a + 1), f - a],
-    ]) {
-      for (let j = 0; j < 3; j++) mid[b][j] += r.pos[i * 3 + j] * w;
-      mid[b][3] += w;
-    }
-  }
-  const has = mid.map((m, i) => (m[3] > 0.01 ? i : -1)).filter((i) => i >= 0),
-    at = (t: number): V3 => {
-      const f = t * N,
-        hi = has.find((i) => i >= f) ?? has.at(-1)!,
-        lo = has.filter((i) => i <= f).at(-1) ?? has[0],
-        k = hi === lo ? 0 : (f - lo) / (hi - lo);
-      return [0, 1, 2].map((j) => mix(mid[lo][j] / mid[lo][3], mid[hi][j] / mid[hi][3], k)) as V3;
-    };
-  for (const i of s) {
-    const t = along(i),
-      o = at(t),
-      p = path(t, o),
-      fat = typeof slim === 'number' ? slim : slim(t);
-    // 幅だけを残す。太さは毛先へ向けて細くする
-    for (let j = 0; j < 3; j++) r.pos[i * 3 + j] = p[j] + (r.pos[i * 3 + j] - o[j]) * fat;
-  }
-}
-
-/** 髪型の加工 */
-function shear(r: Raw, cut: HairCut, k: Skull) {
-  const sets = bundles(r.pos, r.uv, r.index);
-  sets.forEach((s, n) => {
-    const P = (i: number): V3 => [r.pos[i * 3], r.pos[i * 3 + 1], r.pos[i * 3 + 2]],
-      crown: V3 = [k.c[0], k.c[1] + k.r[1], k.c[2] - k.r[2] * 0.2],
-      gap = (i: number) => Math.hypot(...P(i).map((v, j) => v - crown[j])),
-      d = s.map(gap),
-      lo = Math.min(...d),
-      hi = Math.max(...d),
-      t = new Map(s.map((i, j) => [i, (d[j] - lo) / Math.max(1e-4, hi - lo)])),
-      tip = s[d.indexOf(hi)],
-      [tx, , tz] = P(tip),
-      a = Math.atan2(tx - k.c[0], tz - k.c[2]),
-      u = rnd(n + 1),
-      w = rnd(n + 51),
-      back = -Math.cos(a);
-    if (cut === 'wild' || cut === 'wolf') {
-      // 根元はそのまま、先へ行くほど上と外へ跳ねさせる。束は先細りにして、鋭く見せる
-      const front = soft(0.35, 0.9, Math.cos(a)),
-        low = soft(k.c[1] + 0.02, k.c[1] - 0.05, P(tip)[1]),
-        power = (cut === 'wild' ? 0.022 + 0.04 * u : 0.012 + 0.024 * u) * mix(1, 0.75, front),
-        lift = cut === 'wild' ? 1.25 + 0.7 * w - front * 0.7 : 0.7 + 0.5 * w - front * 0.7,
-        twist = a + (w - 0.5) * 0.8,
-        nape = cut === 'wolf' ? soft(0.1, 0.7, back) * low : 0;
-      reroute(
-        r,
-        s,
-        (i) => t.get(i)!,
-        (_, m) => m,
-        (q) => mix(1, 0.62, soft(0.35, 1, q)),
-      );
-      for (const i of s) {
-        const q = soft(0.3, 1, t.get(i)!) ** 1.2,
-          z = soft(0.4, 1, t.get(i)!),
-          go = power * q * (1 - nape * 0.9);
-        r.pos[i * 3] += Math.sin(twist) * go;
-        r.pos[i * 3 + 1] += go * lift;
-        r.pos[i * 3 + 2] += Math.cos(twist) * go;
-        if (!nape) continue;
-        // ウルフの襟足：首に沿って下へ伸ばし、先だけ外へ跳ねさせる
-        r.pos[i * 3 + 1] -= z * nape * (0.05 + 0.06 * u);
-        r.pos[i * 3] *= mix(1, 0.72, z * nape);
-        r.pos[i * 3 + 2] += nape * (0.02 * z - 0.034 * z ** 4 * (0.5 + w));
-      }
-      return;
-    }
-    if (cut === 'back') {
-      // 生え際から頭に沿って後ろへ流す。横の束は耳の上を通す
-      const side = a / Math.PI,
-        x = Math.sign(side || 1) * Math.min(1, Math.abs(side) * 1.25),
-        from = x * 1.15 + (w - 0.5) * 0.25,
-        start = mix(0.86, 0.3, Math.abs(x)) + (u - 0.5) * 0.12,
-        end = mix(-0.1, -0.55, u);
-      reroute(
-        r,
-        s,
-        (i) => t.get(i)!,
-        (q) => {
-          // 正面の低い角度から頭頂を越え、後ろへ回る
-          const e = mix(start, Math.PI - end, q),
-            over = Math.sin(q * Math.PI),
-            n: V3 = [Math.sin(from) * (0.75 + 0.35 * over), Math.sin(e), Math.cos(e)],
-            l = Math.hypot(...n),
-            up = 0.006 + 0.02 * over * (0.6 + 0.8 * u) + 0.02 * q * w;
-          return n.map((v, j) => k.c[j] + (v / l) * (k.r[j] + up)) as V3;
-        },
-        (q) => mix(0.72, 0.5, q),
-      );
-      return;
-    }
-  });
-}
-
 /** 平たい毛束を1本作る。at は中心の道筋、out はその場所での外向き、wide は幅の半分 */
 function ribbon(
   add: Record<string, number[]>,
@@ -238,7 +126,8 @@ function ribbon(
   }
   return v;
 }
-const blank = () => Object.fromEntries(KEYS.map((q) => [q, []])) as unknown as Record<string, number[]>;
+export type Bits = Record<string, number[]>;
+export const blank = () => Object.fromEntries(KEYS.map((q) => [q, []])) as unknown as Bits;
 const join = <T extends Float32Array | Uint16Array>(a: T, b: number[]): T => {
   const o = new (a.constructor as new (n: number) => T)(a.length + b.length);
   o.set(a);
@@ -412,47 +301,19 @@ function sprout(r: Raw, k: Skull, bone: number, sweep: boolean): Raw {
   return append(r, add, face);
 }
 
-/** 面の向きを、髪だけ計算し直す */
-function shade(r: Raw) {
-  const hair = hairAt(r),
-    sum = new Map<string, V3>(),
-    key = (i: number) => [0, 1, 2].map((j) => Math.round(r.pos[i * 3 + j] * 2e4)).join();
-  for (let f = 0; f < r.index.length; f += 3) {
-    const [a, b, c] = [r.index[f], r.index[f + 1], r.index[f + 2]];
-    if (!hair(a)) continue;
-    const e = [0, 1, 2].map((j) => r.pos[b * 3 + j] - r.pos[a * 3 + j]),
-      g = [0, 1, 2].map((j) => r.pos[c * 3 + j] - r.pos[a * 3 + j]),
-      n = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]];
-    for (const i of [a, b, c]) {
-      const s = sum.get(key(i));
-      if (s) for (let j = 0; j < 3; j++) s[j] += n[j];
-      else sum.set(key(i), [...n] as V3);
-    }
-  }
-  for (let i = 0; i < r.pos.length / 3; i++) {
-    if (!hair(i)) continue;
-    const s = sum.get(key(i)),
-      l = s ? Math.hypot(...s) : 0;
-    if (l < 1e-12) continue;
-    const line = Math.hypot(r.out[i * 3], r.out[i * 3 + 1], r.out[i * 3 + 2]) > 0.1;
-    for (let j = 0; j < 3; j++) {
-      r.nor[i * 3 + j] = s![j] / l;
-      if (line) r.out[i * 3 + j] = s![j] / l;
-    }
-  }
-}
-
 /** 別の人物の髪を、頭の形に合わせて付け替える */
 export function graft(body: Raw, k: Skull, donor: Raw, from: Skull, bone: number, cut?: HairCut): Raw {
+  if (cut && cut !== 'pony') {
+    const own = hairAt(body),
+      bald = gather([{ raw: body, keep: (i) => !own(i) }]),
+      { add, face } = sculpt(cut, k, bone, bald.pos.length / 3);
+    return append(bald, add, face, true);
+  }
   const d: Raw = { ...donor, pos: donor.pos.slice(), nor: donor.nor.slice(), out: donor.out.slice() },
     hair = hairAt(d);
   for (let i = 0; i < d.pos.length / 3; i++)
     if (hair(i))
       for (let j = 0; j < 3; j++) d.pos[i * 3 + j] = k.c[j] + ((d.pos[i * 3 + j] - from.c[j]) / from.r[j]) * k.r[j];
-  if (cut && cut !== 'pony') {
-    shear(d, cut, k);
-    shade(d);
-  }
   const own = hairAt(body);
   const made = gather([
     { raw: body, keep: (i) => !own(i) },
@@ -495,6 +356,7 @@ function lining(r: Raw, k: Skull, bone: number): Raw {
 }
 /** 頭皮から浮いた根元を沈め、生え際に短い毛を植える */
 export function root(r: Raw, k: Skull, bone: number, cut?: HairCut): Raw {
+  if (cut && cut !== 'pony') return lining(r, k, bone);
   const hair = hairAt(r);
   for (let i = 0; i < r.pos.length / 3; i++) {
     if (!hair(i)) continue;
@@ -506,5 +368,6 @@ export function root(r: Raw, k: Skull, bone: number, cut?: HairCut): Raw {
     if (e > 1.03 && e < 1.6 && pull > 0)
       for (let j = 0; j < 3; j++) r.pos[i * 3 + j] = k.c[j] + (p[j] - k.c[j]) * mix(1, 1.03 / e, pull);
   }
-  return sprout(lining(r, k, bone), k, bone, cut === 'back' || cut === 'pony');
+  const full = lining(r, k, bone);
+  return cut === 'pony' ? sprout(full, k, bone, true) : full;
 }

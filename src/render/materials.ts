@@ -209,6 +209,7 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
     uFaceAt: {
       value: new THREE.Vector4(...((map.userData.face as [number, number, number, number]) ?? [0.04, 9, 9, 9])),
     },
+    uClean: { value: (map.userData.clean as number) ?? 0 },
     uNose: { value: (map.userData.nose as number) ?? 9 },
     uSkull: {
       value: new THREE.Vector4(...((map.userData.skull as [number, number, number, number]) ?? [0, 99, 0, 1])),
@@ -232,7 +233,7 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
     Object.assign(sh.uniforms, place);
     sh.uniforms.uTop = { value: (map.userData.top as number) ?? 1.63 };
     sh.fragmentShader =
-      `${SPARE_GLSL}uniform vec3 uRim; uniform vec4 uHot; uniform vec2 uShorts; uniform vec4 uFaceAt, uSkull; uniform vec3 uRoots; uniform float uNose; varying vec2 vRest; varying vec3 vCrown, vPlace;\n${SCALP}` +
+      `${SPARE_GLSL}uniform vec3 uRim; uniform vec4 uHot; uniform vec2 uShorts; uniform vec4 uFaceAt, uSkull; uniform vec3 uRoots; uniform float uNose, uClean; varying vec2 vRest; varying vec3 vCrown, vPlace;\n${SCALP}` +
       sh.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -260,6 +261,10 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
         outgoingLight = mix(max(mix(vec3(hl), outgoingLight, ${HAIR.sat.toFixed(2)}), 0.) * ${HAIR.dark.toFixed(2)}, outgoingLight, gLit);
         // 天使の輪。細く、毛束ごとに途切れさせ、日なただけに強く出す
         float mid = .5 + saw, wide = .012 + .038 * rnd.y, ring = smoothstep(wide, wide - .012, abs(el - mid)) * step(.22, fract(rnd.x * 7.3 + rnd.y));
+        // 毛束から作った髪は、束ごとに1つ、なめらかな照りを置く
+        if (uClean > .5) { float q = (vMapUv.x - .76) / .076, n = floor(q), cx = abs(fract(q) - .5) * 2.;
+          float at = el - .56 - (n - 1.) * .035 + cx * .07, g = .026 * (1. - cx * cx);
+          ring = smoothstep(g, g - .016, abs(at)) * smoothstep(.9, .6, cx) * mix(.34, .6, smoothstep(.05, .4, dot(diffuseColor.rgb, vec3(.3, .59, .11)))); }
         float seen = smoothstep(.25, .5, abs(dot(normalize(normal), normalize(vViewPosition))));
         vec3 tint = diffuseColor.rgb / max(.02, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
         outgoingLight += mix(tint, vec3(1.), .4) * ring * seen * uGloss.y * (.12 + .88 * gLit) * ${HAIR.gloss.toFixed(2)};
