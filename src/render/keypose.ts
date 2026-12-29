@@ -59,7 +59,7 @@ function bend(
 const BLADE = new THREE.Vector3(0, Math.cos(Math.PI / 2 + 0.12), Math.sin(Math.PI / 2 + 0.12)),
   /** 手の骨から見た、銃口の向き */ MUZZLE = new THREE.Vector3(0, Math.cos(Math.PI + 0.23), Math.sin(Math.PI + 0.23)),
   /** 手首を曲げてよい角度。これより先は、折れて見える */ WRIST = 0.62,
-  /** 手の中で、柄を傾けてよい角度 */ TILT = 0.6,
+  /** 手の中で、柄を傾けてよい角度 */ TILT = 0.42,
   /** 前腕をねじってよい角度 */ ROLL = 1.7;
 /** いま解いた姿勢の、手の中での柄の傾き（左、右）。手の骨の座標 */
 export const SLACK = [new THREE.Quaternion(), new THREE.Quaternion()] as const;
@@ -172,7 +172,9 @@ export function solve(id: KeyId, t: number, rest: readonly THREE.Vector3[], leg:
       const inHand = b.clone().applyQuaternion(wrist.clone().invert()),
         rest_ = quat().setFromUnitVectors(grip, inHand),
         more = 2 * Math.acos(Math.min(1, Math.abs(rest_.w)));
-      SLACK[i].slerp(rest_, Math.min(1, TILT / Math.max(0.01, more)));
+      // 腕の先へ伸ばす向きには、指を緩めて大きく倒せる
+      const along = Math.max(0, b.dot(vec().copy(rest[hand]).applyQuaternion(fa).normalize()));
+      SLACK[i].slerp(rest_, Math.min(1, (TILT + along * 0.62) / Math.max(0.01, more)));
     }
     set(a2, ua, fa);
     set(hand, fa, wrist);

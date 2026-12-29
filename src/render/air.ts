@@ -36,6 +36,7 @@ export class Air {
   private arcs: Body[];
   private shells: Body[];
   private ribs: THREE.Mesh[] = [];
+  private hole: Body;
   private time = { value: 0 };
   constructor() {
     const pool = (n: number, g: THREE.BufferGeometry, make: (u: Record<string, THREE.IUniform>) => THREE.Material) =>
@@ -70,6 +71,17 @@ export class Air {
         u,
       ),
     );
+    this.hole = pool(1, new THREE.PlaneGeometry(2, 2), (u) =>
+      mat(
+        'varying vec2 v; void main(){ v = position.xy; vec4 m = viewMatrix * vec4(modelMatrix[3].xyz, 1.); m.xy += position.xy * length(modelMatrix[0].xyz); gl_Position = projectionMatrix * m; }',
+        'varying vec2 v; uniform float uA, uT; void main(){ float r = length(v), k = smoothstep(1., .34, r) * smoothstep(.285, .33, r) * uA; vec2 d = v / max(r, .001), s = vec2(-d.y, d.x); float arm = ns(vec2(atan(v.y, v.x) * 2. + r * 6. - uT * 7., r * 5. + uT * 3.)) - .5; gl_FragColor = vec4((-d * .034 + s * .03) * k * (1. + arm * .8), -smoothstep(.8, .3, r) * smoothstep(.285, .33, r) * .3 * uA + arm * .16 * k, 1.); }',
+        u,
+      ),
+    )[0];
+  }
+  /** 重力で曲がる光。置いている間だけ、周りの景色が渦を巻いて中心へ引き込まれる */
+  lens(x: number, y: number, z: number, r: number, power: number) {
+    this.put(this.hole, x, y, z, 0.06, r, r, power);
   }
   /** 刃の軌跡と同じ形で、空気をゆがませる */
   ribbon(of: THREE.Mesh) {
@@ -139,7 +151,7 @@ export class Air {
   }
   update(dt: number) {
     this.time.value = (this.time.value + dt) % 1000;
-    for (const L of [this.arcs, this.shells])
+    for (const L of [this.arcs, this.shells, [this.hole]])
       for (const b of L) {
         if (!b.mesh.visible) continue;
         b.t += dt;
@@ -151,6 +163,6 @@ export class Air {
       }
   }
   clear() {
-    for (const L of [this.arcs, this.shells]) for (const b of L) b.mesh.visible = false;
+    for (const L of [this.arcs, this.shells, [this.hole]]) for (const b of L) b.mesh.visible = false;
   }
 }

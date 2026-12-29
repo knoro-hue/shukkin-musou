@@ -193,7 +193,7 @@ export class Held {
     if (!this.waist) {
       const s = (this.waist = new THREE.Group());
       s.position.set(0.17, 0.07, 0.13);
-      s.rotation.set(-1.86, 0, -0.16);
+      s.rotation.set(-2.05, 0, -0.2);
       this.model.bone.hips.add(s);
       const g = sheathGeometry(this.tip, this.size),
         b = new THREE.Group();

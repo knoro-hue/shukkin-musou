@@ -120,6 +120,15 @@ export class Effects {
     this.wyrmSec = sec;
   }
   private wyrmFar = false;
+  private neck = new THREE.Vector3();
+  /** 龍の目の場所 */
+  mount(eye: THREE.Vector3) {
+    eye.copy(this.wyrm.body(0));
+    this.neck.copy(this.wyrm.body(0.16)).sub(eye).normalize();
+    // 鼻先より少し前。龍の目に映る景色だけを見せる
+    eye.addScaledVector(this.neck, -2.4);
+    eye.y += 0.7;
+  }
   /** 技の締めの光。進み具合1つで、形・画角・暗転・止めを動かす */ readonly finish: FinishVFXRunner;
   /** 締めの光が決める、背景を沈める量（0〜1）と、画角を広げる角度（度） */ duck = 0;
   fov = 0;
@@ -304,6 +313,35 @@ export class Effects {
         i % 4 ? color : 0x282c34,
       );
   }
+  /** 銃口から吹く火と、後に残る煙。dir は撃つ向き */
+  muzzle(x: number, y: number, z: number, dir: number, k = 1) {
+    const s = Math.sin(dir),
+      c = Math.cos(dir);
+    for (let i = 0; i < 5 * k; i++) {
+      const v = rand(2, 6) * k;
+      this.fire.lick({
+        x,
+        y,
+        z,
+        v: [s * v + rand(-0.6, 0.6), rand(-0.3, 0.7), c * v + rand(-0.6, 0.6)],
+        life: rand(0.07, 0.16),
+        size: rand(0.09, 0.15) * k,
+        rise: 1,
+      });
+    }
+    for (let i = 0; i < 3; i++)
+      this.fire.smoke({
+        x,
+        y,
+        z,
+        v: [s * rand(0.6, 2), rand(0.2, 0.6), c * rand(0.6, 2)],
+        life: rand(0.7, 1.2),
+        size: rand(0.1, 0.18) * k,
+        rise: 0.7,
+        tint: 0xb4b2ae,
+      });
+    this.air.shock(x, y, z, 0.7 * k, 0.2, 1);
+  }
   /** 銃から飛び出す薬莢 */
   shell(x: number, y: number, z: number) {
     this.emit(x, y, z, [rand(-1.6, 1.6), rand(1.6, 3), rand(-1.6, 1.6)], rand(0.5, 0.8), rand(0.028, 0.045), 0xd8b050);
@@ -376,7 +414,7 @@ export class Effects {
   }
   /** 渦を巻いて走る風。白い筋と、巻き上げた土ぼこり */
   gale(x: number, y: number, z: number, n: number, r: number) {
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < Math.ceil(n * 0.6); i++) {
       const a = rand(0, 6.283),
         q = r * rand(0.3, 1),
         s = 5 + r * 4;
@@ -386,9 +424,9 @@ export class Effects {
         z: z + Math.sin(a) * q,
         v: [-Math.sin(a) * s + Math.cos(a) * 2, rand(0.4, 2.6), Math.cos(a) * s + Math.sin(a) * 2],
         life: rand(0.4, 0.8),
-        size: rand(0.18, 0.4) * Math.min(1.6, r),
+        size: rand(0.4, 0.8) * Math.min(1.6, r),
         rise: 1.5,
-        tint: i % 3 ? GRIT.a : 0xd6d2ca,
+        tint: i % 3 ? GRIT.b : 0xffffff,
       });
     }
     this.blaze.grit(x, y, z, Math.ceil(n * 0.8), 3 + r * 2);
@@ -412,7 +450,7 @@ export class Effects {
     }
   }
   /**
-   * 風の刃で切る。見えない刃が dir へ走り、通った床が裂け、遅れて砂と切れ端が噴く。
+   * 風の刃で切る。見えない刃が dir へ走り、通った床が裂け、遅れて土ぼこりと切れ端が吹き出す。
    * roll は刃の傾き（0 で水平、1.57 で縦）、s は大きさ
    */
   sever(x: number, y: number, z: number, dir: number, roll: number, s = 1, speed = 13) {
@@ -427,7 +465,7 @@ export class Effects {
     const deep = Math.abs(Math.sin(roll));
     if (deep > 0.3) {
       const len = (1.6 + deep * 2.2) * s;
-      this.blaze.gash(x + sx * 0.5, z + sz * 0.5, dir + rand(-0.08, 0.08), len, 0.13 * s);
+      this.blaze.gash(x + sx * 0.5, z + sz * 0.5, dir + rand(-0.08, 0.08), len, 0.34 * s);
       for (let i = 0; i < 7; i++) {
         const q = (i / 6 - 0.4) * len,
           gx = x + sx * q,
@@ -490,7 +528,7 @@ export class Effects {
       this.chill(x, y, z, Math.round(3 * k), 1.6, 0.3 * k);
       this.powder(x, y, z, Math.round(11 * k), 5);
     } else if (el.kind === 'wind') {
-      // 切れた所から、砂と布の切れ端が散る
+      // 切れた所から、土ぼこりと布の切れ端が散る
       this.blaze.grit(x, y, z, Math.round(9 * k), 6);
       this.scraps(x, y, z, Math.round(3 * k), 3.6);
       this.air.shock(x, y, z, 0.8 * k, 0.22, 0.8);
@@ -621,7 +659,7 @@ export class Effects {
     this.blaze.sparks(x, y, z, 14, ELEMENTS.fists, 9);
   }
   ring(x: number, z: number, r: number, color = 0xffffff, t = 0.4) {
-    // 色を伝えたい輪（回復など）だけ線で描く。足元の衝撃は、床を走る空気と砂で見せる
+    // 色を伝えたい輪（回復など）だけ線で描く。足元の衝撃は、床を走る空気と土ぼこりで見せる
     this.c.set(color);
     if (Math.min(this.c.r, this.c.g, this.c.b) > 0.3) {
       this.air.ring(x, 0.12, z, 0, r, t * 1.2, 1, true);

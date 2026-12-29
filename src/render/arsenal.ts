@@ -362,7 +362,7 @@ export function sheathGeometry(tip: number, k: number): THREE.BufferGeometry {
   for (let i = 0; i < N; i++) {
     const y = a + (L * (i + 0.5)) / N,
       q = (i + 0.5) / N,
-      bow = 0.105 * k * q * q * 0.5;
+      bow = 0.105 * k * (q * q * 1.15 - q * 0.15);
     g.add(new THREE.CylinderGeometry(1, 1, L / N + 0.012, 14).scale(0.016 * k, 1, 0.038 * k), WRAP, {
       p: [0, y, -bow],
       line: 0.8,
@@ -373,7 +373,7 @@ export function sheathGeometry(tip: number, k: number): THREE.BufferGeometry {
     line: 0,
   })
     .add(new THREE.CylinderGeometry(1, 1, 0.045, 14).scale(0.018 * k, 1, 0.04 * k), BRASS, {
-      p: [0, a + L - 0.02, -0.048 * k],
+      p: [0, a + L - 0.02, -0.098 * k],
       line: 0.6,
     })
     .add(new THREE.TorusGeometry(0.012, 0.003, 6, 14), IRON, { p: [0.02 * k, a + L * 0.18, 0], line: 0 });

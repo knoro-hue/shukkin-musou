@@ -480,7 +480,13 @@ export class Player {
   private wake(o: THREE.Object3D, low: number, tip: number) {
     const { fx } = this.w,
       kind = this.element.kind;
-    if (kind !== 'fire' && kind !== 'wind' && kind !== 'water') return;
+    if (kind === 'wind') {
+      // 刃が切った空気。土の粒が、わずかに引かれるだけ
+      const v = o.localToWorld(WAKE.set(0, tip * 0.9, 0));
+      fx.blaze.grit(v.x, v.y, v.z, 1, 2.4);
+      return;
+    }
+    if (kind !== 'fire' && kind !== 'water') return;
     for (let i = 0; i < 2; i++) {
       const v = o.localToWorld(WAKE.set(0, low + (tip - low) * rand(0.3, 1), 0)),
         at = { x: v.x, y: v.y, z: v.z };

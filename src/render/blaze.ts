@@ -92,7 +92,7 @@ const SH: Record<
     geo: () => new THREE.PlaneGeometry(2, 2),
     vs:
       BILL +
-      'float q = uP.x; mat2 r = mat2(cos(q), sin(q), -sin(q), cos(q)); gl_Position = projectionMatrix * (c + vec4(r * (position.xy * s), 0., 0.));',
+      'float q = uP.x; mat2 r = mat2(cos(q), sin(q), -sin(q), cos(q)); gl_Position = projectionMatrix * (c + vec4(r * (position.xy * vec2(s.x, max(s.y, -c.z * .0017))), 0., 0.));',
     fs: `vec2 p = v * 2. - 1.; float head = smoothstep(0., .22, uK) * 2.4 - 1.2, w = (1. - uK) * (1. - p.x * p.x) * .75, a = ed(abs(p.y), w) * step(p.x, head); gl_FragColor = ink(1. - abs(p.y) / max(w, .01) * .8, a, uA, uB);`,
   },
   // 強敵の背後で渦を巻く赤い弧
@@ -155,7 +155,8 @@ const SH: Record<
       return g;
     },
     vs: 'vec3 q = position; q.x += sin(uT * 5. + q.y * 5.) * .16 * q.y; q.z += cos(uT * 4.2 + q.y * 5.) * .16 * q.y; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(q, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
-    fs: `float n = fbm(vec2(v.x * 9. + uT * 5. + v.y * 5., v.y * 7. - uT * 2.)), e = 1. - abs(dot(normalize(vN), normalize(vE))), x = n + e * .18; float th = .44 + smoothstep(.75, 1., uK) * .5 + smoothstep(.12, 0., uK) * .5 + smoothstep(.75, 1., v.y) * .4, a = smoothstep(th, th + .16, x); if (uP.x > .5) { a *= .5 * smoothstep(0., .3, v.y + .1); vec3 g = mix(vec3(.3, .27, .23), vec3(.82, .79, .73), smoothstep(.4, .8, x)); gl_FragColor = vec4(g * a, a); } else gl_FragColor = ink((x - .5) * 2.4, a, uA, uB) * .85;`,
+    fs: `float n = fbm(vec2(v.x * 9. + uT * 5. + v.y * 5., v.y * 7. - uT * 2.)), e = 1. - abs(dot(normalize(vN), normalize(vE))), x = n + e * .18; float th = .44 + smoothstep(.75, 1., uK) * .5 + smoothstep(.12, 0., uK) * .5 + smoothstep(.75, 1., v.y) * .4, a = smoothstep(th, th + .16, x); if (uP.x > .5) { // 土を含んだ空気。らせんの筋が、薄く重なって流れる
+        float f = 1. - e, h = ns(vec2(v.x * 34. + v.y * 19. + uT * 13., v.y * 3. - uT * 2.)) * .6 + ns(vec2(v.x * 88. + v.y * 37. + uT * 21., v.y * 6.)) * .4, on = smoothstep(.12, 0., 1. - uK) > .5 ? (1. - uK) / .12 : smoothstep(0., .12, uK); a = smoothstep(.38, .86, h) * (.22 + .6 * n) * smoothstep(0., .45, f) * smoothstep(1., .55, v.y) * on; vec3 g = mix(vec3(.42, .38, .32), vec3(.92, .89, .83), h); gl_FragColor = vec4(g * a, a) * .62; } else gl_FragColor = ink((x - .5) * 2.4, a, uA, uB) * .85;`,
   },
   // 向きは mesh の +y。uP.x=太さの半分（m） uP.y=鎖の輪の数（0 で線）
   trace: {
@@ -163,7 +164,7 @@ const SH: Record<
     front: true,
     order: 6,
     geo: () => new THREE.PlaneGeometry(2, 1, 1, 12).translate(0, 0.5, 0),
-    vs: 'vec3 o = modelMatrix[3].xyz, d = modelMatrix[1].xyz, w = o + d * position.y; gl_Position = projectionMatrix * viewMatrix * vec4(w + normalize(cross(d, cameraPosition - w)) * position.x * uP.x, 1.);',
+    vs: 'vec3 o = modelMatrix[3].xyz, d = modelMatrix[1].xyz, w = o + d * position.y; gl_Position = projectionMatrix * viewMatrix * vec4(w + normalize(cross(d, cameraPosition - w)) * position.x * max(uP.x, distance(cameraPosition, w) * .0017), 1.);',
     fs: `float x = abs(v.x * 2. - 1.), n = uP.y, a, y = v.y; if (n > .5) { float f = fract(y * n), odd = mod(floor(y * n), 2.), q = length(vec2(x * mix(1., 2.6, odd), (f - .5) * 1.7)); a = ed(.42, q) * ed(q, .8) * step(y, uK * 5.) * gone(ns(vec2(v.x * 4., y * n * 2.) + uS), smoothstep(.75, 1., uK)); }
       else { float w = (1. - uK * uK) * min(1., y * 9. + .25) * mix(1., .55, y); a = ed(x, w) * step(y, uK * 7.); x /= max(w, .01); } gl_FragColor = ink(n > .5 ? .5 : 1. - x * .75, a, uA, uB);`,
   },
@@ -429,7 +430,7 @@ export class Blaze {
       );
     }
   }
-  /** 風に飛ばされる砂粒と、小さな欠片。自分では光らない */
+  /** 風に飛ばされる土の粒と、小さな欠片。自分では光らない */
   grit(x: number, y: number, z: number, n: number, speed = 7) {
     for (let i = 0; i < n; i++) {
       const a = rand(0, 6.283),
@@ -583,7 +584,7 @@ export class Blaze {
   }
   /** a から b まで、まっすぐ走る線。links を渡すと鎖になる */
   trace(a: P3, b: P3, el: Element, t = 0.3, wide = 0.03, links = 0) {
-    if (el.kind === 'wind' && !links) wide *= 0.35;
+    if (el.kind === 'wind' && !links) wide = Math.max(0.008, wide * 0.35);
     const f = this.take('trace', a.x, a.y, a.z, el, t, 1, 1, 1);
     AIM.set(b.x - a.x, b.y - a.y, b.z - a.z);
     const len = Math.max(0.01, AIM.length());
@@ -737,7 +738,7 @@ export class Blaze {
       }
       return;
     }
-    // 砂・火の粉・氷の粒が、渦を巻いて吸い寄せられる
+    // 土・火の粉・氷の粒が、渦を巻いて吸い寄せられる
     for (let i = 0; i < n * 0.8; i++) {
       const a = rand(0, 6.283),
         e = rand(-0.5, 0.9),

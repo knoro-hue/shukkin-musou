@@ -1,3 +1,5 @@
+import type * as THREE from 'three';
+import { Vector3 } from 'three';
 import { dirTo, damp, wrap } from '../core/math';
 import type { Focus } from './camera';
 
@@ -445,16 +447,38 @@ export const SHOTS = {
       sec: 1.6,
       hand: 2,
     }),
-    /** 頭上で育つ太陽を、正面の足元から */ sunup: s({
-      yaw: [2.7, 2.45],
-      dist: [5.2, 6.4],
-      height: [0.35, 0.4],
-      on: [0, 0.05],
-      look: [2.0, 3.3],
-      fov: [58, 66],
+    /** はるか頭上で育つ太陽を、足元から見上げる */ sunup: s({
+      yaw: [2.7, 2.5],
+      dist: [5.2, 9],
+      height: [0.35, 0.25],
+      on: [0, 0],
+      look: [2.0, 17],
+      fov: [58, 84],
       roll: [0.06, -0.02],
       sec: 1.7,
       hand: 1.2,
+    }),
+    /** 空から床までを1枚に収め、落ちてくる太陽を見せる */ meteor: s({
+      yaw: [0.8, 0.9],
+      dist: [9.5, 9.5],
+      height: [0.3, 0.3],
+      on: [0.7, 0.8],
+      look: [15, 5],
+      fov: [88, 80],
+      roll: [-0.05, 0.03],
+      sec: 0.42,
+      hand: 2,
+    }),
+    /** 納めた鞘と、柄に掛けた手元 */ iai: s({
+      yaw: [2.2, 1.95],
+      dist: [3, 2.5],
+      height: [0.7, 0.8],
+      on: [0, 0],
+      look: [1.05, 0.95],
+      fov: [50, 46],
+      roll: [0.04, 0],
+      sec: 0.9,
+      hand: 0.5,
     }),
     /** 落ちていく太陽を、背中ごしに */ sunfall: s({
       yaw: [0.5, 0.75],
@@ -1007,6 +1031,10 @@ export class Director {
   /** カメラを置ける、戦いの場の中心からの距離（m）。室内では、机やガラスの手前で止める */ bound = 99;
   /** 切り替わった直後か */ fresh = false;
   /** すれ違っても、向きの基準を変えない */ hold = false;
+  /** 構図を使わず、目の場所と見る先を直に決める（龍の背に乗るなど） */
+  ride: ((eye: THREE.Vector3, at: THREE.Vector3) => void) | null = null;
+  private eye = new Vector3();
+  private see = new Vector3();
   /** 前の構図から移る残り時間と、その長さ。0 なら切り替え */ private left = 0;
   private long = 1;
   private from = { x: 0, y: 1, z: 0, dist: 4, height: 1.5, yaw: 0, fov: 50, roll: 0, shift: 0 };
@@ -1082,6 +1110,20 @@ export class Director {
     }
     f.shift = q.shift ?? 0;
     f.roll = q.roll ? v(q.roll) * this.side : 0;
+    if (this.ride) {
+      const E = this.eye,
+        S = this.see;
+      this.ride(E, S);
+      [f.x, f.y, f.z] = [S.x, S.y, S.z];
+      f.dist = Math.max(0.05, Math.hypot(E.x - S.x, E.z - S.z));
+      f.yaw = Math.atan2(E.x - S.x, E.z - S.z);
+      f.height = E.y;
+      f.fov = 82;
+      f.shift = 0;
+      f.roll = Math.sin(this.clock * 3) * 0.12;
+      this.left = 0;
+      return f;
+    }
     if (this.left > 0) {
       this.left -= dt;
       const r = Math.max(0, this.left / this.long),

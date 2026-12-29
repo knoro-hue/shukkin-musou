@@ -73,7 +73,7 @@ const LOOK: Record<Kind, { sway: string; shape: string; frag: string }> = {
   smoke: {
     sway: '.3',
     shape: 'float s = mis.x * (.6 + 1.5 * a); c.xy += position.xy * 2. * s;',
-    frag: `void main(){ vec2 q = v * 1.2 + vS * 23.; float w = fbm(q + vT * .25), n = fbm(q * 1.5 + vec2(w * 1.6, -vT * .7)), d = (1. - length(v)) * 1.3 + (n - .55) * 1.3; float a = smoothstep(0., .5, d) * smoothstep(0., .25, vA) * (1. - smoothstep(.45, 1., vA)) * .42;
+    frag: `void main(){ vec2 q = v * 1.2 + vS * 23.; float w = fbm(q + vT * .25), n = fbm(q * 1.5 + vec2(w * 1.6, -vT * .7)), d = (1. - length(v)) * 1.3 + (n - .55) * 1.3; float a = smoothstep(0., vC.r < 0. ? .5 : .85, d) * (vC.r < 0. ? 1. : 1.15) * smoothstep(0., .25, vA) * (1. - smoothstep(.45, 1., vA)) * .42;
   vec3 c = mix(vec3(.30, .05, .01), vec3(.022, .018, .02), smoothstep(.0, .35, vA + n * .15));
   // 色つきの煙は、上から光を受けた塊に見せる
   if (vC.r >= 0.) { float lit = fbm(q * 1.5 + vec2(w * 1.6, -vT * .7) + vec2(-.16, .22)); c = min(vC, vec3(.9)) * mix(.42, 1.05, smoothstep(-.12, .16, n - lit + v.y * .1)); a *= .95; }

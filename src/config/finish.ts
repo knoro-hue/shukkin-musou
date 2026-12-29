@@ -142,8 +142,8 @@ export const WEAPON_SKILLS_50: Record<StyleId, readonly FinishVfx[]> = {
     wave('self', 240, 12, { n: 7, size: 1.9, crack: true }),
   ],
   psy: [
-    hole('void', 70, 6, { size: 0.45 }),
-    hole('void', 80, 7, { size: 0.65 }),
+    wave('self', 70, 6, { n: 3, crack: true, size: 0.9 }),
+    slash('self', 80, 7, { n: 5, tilt: 1.2, fan: 2, size: 1.1 }),
     wave('self', 110, 7, { flat: true, crack: true }),
     ice('ice', 90, 7, { n: 11, size: 1.1 }),
     arrow('gold', 100, 8, { n: 12, tilt: 1.2 }),

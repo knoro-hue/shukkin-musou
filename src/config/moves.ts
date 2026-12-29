@@ -367,12 +367,11 @@ export const STYLES: Record<StyleId, Style> = {
     quick: 1,
     attack: hit('魔弾', 44, 'invoke', 4, { way: 'stay', shot: { ...ORB, n: 2 }, multi: 2, word: 'キィン' }),
     techs: ladder(1, [
-      spell('虚空・微塵', 'こくう・みじん', 5, 'mote', { element: 'fire', dark: true, word: 'ゴォッ', stage: 'mijin' }),
+      spell('虚空・微塵', 'こくう・みじん', 5, 'mote', { element: 'fire', word: 'ゴォッ', stage: 'mijin' }),
       spell('深淵読本・鎖縛', 'しんえんどくほん・さばく', 4, 'chains', {
-        element: 'earth',
-        dark: true,
+        element: 'wind',
         stun: true,
-        word: 'ドゴォン',
+        word: 'ズバババッ',
         stage: 'sabaku',
       }),
       spell('重圧・戒律', 'じゅうあつ・かいりつ', 11, 'gravity', {
@@ -400,7 +399,7 @@ export const STYLES: Record<StyleId, Style> = {
         stage: 'waikyoku',
       }),
       spell('境界・蝕領域', 'きょうかい・しょくりょういき', 7, 'domain', {
-        element: 'wind',
+        element: 'earth',
         stage: 'shoku',
         area: 'all',
         multi: 6,

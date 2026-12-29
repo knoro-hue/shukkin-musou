@@ -100,7 +100,7 @@ export interface Element {
 }
 /**
  * 技の光の色。画面の印（ELEMENTS）とは分け、実物の色に寄せる。
- * 炎は熱の色、氷は霜の白、雷は青白い放電、風は砂を含んだ無色の空気。色で属性を塗り分けない
+ * 炎は熱の色、氷は霜の白、雷は青白い放電、風は土を含んだ無色の空気。色で属性を塗り分けない
  */
 export const REAL: Record<ElementKind, { a: number; b: number }> = {
   fire: { a: 0xff5f18, b: 0xffd9a0 },
@@ -110,7 +110,7 @@ export const REAL: Record<ElementKind, { a: number; b: number }> = {
   earth: { a: 0xb8a284, b: 0xeadfce },
   light: { a: 0xffe2ae, b: 0xffffff },
 };
-/** 風が巻き上げる、砂ぼこりの色 */
+/** 風が巻き上げる、土ぼこりの色 */
 export const GRIT = { a: 0xb9ab95, b: 0xe8e2d6 };
 /** 割れた床の、暗い口と、欠けた縁の色 */
 export const RUBBLE: Element = { kind: 'earth', a: 0x2a2622, b: 0x6a6258 };

@@ -39,7 +39,7 @@ const BOLT: Element = { kind: 'bolt', a: 0x58b0ff, b: 0xf4fbff },
   SPARKS: Element = { kind: 'fire', a: 0xff9a30, b: 0xfff0c0 },
   DUST: Element = { kind: 'earth', a: 0x9a9488, b: 0xd0c8b8 },
   /** 頭上に育てる太陽の、高さと半径（m） */ SUN = { y: 46, r: 5.4 },
-  /** 境界・蝕領域の、宙に開く穴の高さと半径（m） */ HOLE = { y: 3.3, r: 1.5 },
+  /** 境界・蝕領域の、宙に開く穴の高さと半径（m） */ HOLE = { y: 3.7, r: 2.2 },
   V = new Vector3();
 /** 手や足の、いまの場所 */
 const part = ({ p }: Fight, bone: string): P3 => {
@@ -861,8 +861,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   /** 画面を断つ、一本の線。v は傾き */
   line1: ({ F: { p, w }, f }, v = 0) => {
     const o = mid(f);
-    w.fx.blaze.streak(o.x, o.y, o.z, 26, v, WHITE, 0.5, 0.0035);
-    w.fx.blaze.streak(o.x, o.y, o.z, 18, v, p.hue, 0.4, 0.009);
+    w.fx.blaze.streak(o.x, o.y, o.z, 26, v, WHITE, 0.4, 0.0009);
+    w.fx.air.ring(o.x, o.y, o.z, p.dir, 2.4, 0.4, 1.4, true);
     audio.sfx('swingHeavy');
   },
   /** 相手の後ろに、巨大な技名を立てる */
@@ -1290,11 +1290,12 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         r = HOLE.r * (1 - (1 - Math.min(1, k * 1.7)) ** 3) * (k > 0.94 ? (1 - k) / 0.06 : 1);
       w.fx.magic.orb(1, 3, at.x, at.y, at.z, r, 0xffb070);
       w.fx.air.lens(at.x, at.y, at.z, r * 3.4, 0.35 + k * 0.9);
-      // 床の欠片と砂が、筋になって吸い上げられる
-      for (let q = 0; q < 5; q++) {
+      // 床の欠片と土ぼこりが、筋になって吸い上げられる
+      for (let q = 0; q < 9; q++) {
         const a = rand(0, 6.283),
-          d = rand(2.2, 7.5),
-          y = q < 3 ? 0.08 : rand(0.4, 6),
+          d = rand(2.4, 8),
+          big = q % 4 === 0,
+          y = q < 6 ? 0.08 : rand(0.4, 7),
           x = Math.sin(a) * d,
           z = Math.cos(a) * d,
           t = rand(0.45, 0.8),
@@ -1305,10 +1306,10 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
           at.z + z,
           [-x * g + z * 1.3, (at.y - y) * g, -z * g - x * 1.3],
           t,
-          q ? rand(0.015, 0.045) : rand(0.08, 0.24),
-          [0x8a8378, 0xb9ab95, 0x6a6258, 0xe8e2d6, 0x9a9084][q],
+          big ? rand(0.12, 0.36) : rand(0.02, 0.06),
+          [0x8a8378, 0xb9ab95, 0x6a6258, 0xe8e2d6, 0x9a9084][q % 5],
           0.8,
-          q ? 0 : 2,
+          big ? 2 : 0,
           0.6,
           0,
           0.12,
@@ -1323,9 +1324,9 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
           z: at.z + Math.cos(a) * d,
           v: [-Math.sin(a) * d * 3.4 + Math.cos(a) * 5, 6.5, -Math.cos(a) * d * 3.4 - Math.sin(a) * 5],
           life: 0.8,
-          size: rand(0.25, 0.6),
+          size: rand(0.5, 1.1),
           rise: 0,
-          tint: GRIT.a,
+          tint: GRIT.b,
         });
       }
       // 吸い込まれる光は、縁で引き伸ばされて消える
@@ -1334,6 +1335,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         w.fx.air.ring(f.x, 0.14, f.z, 0, 4.6 - k * 2, 0.35, 0.9, true);
         w.fx.scraps(f.x + rand(-3, 3), 0.3, f.z + rand(-3, 3), 3, 5);
       }
+      // 画面ごと、穴へ引かれる
+      if (i % 5 === 0) w.fx.punch(0.12 + k * 0.45);
       if (i % 40 === 20) audio.cue('el.wind', 0.8, 0.4 + k * 0.5);
       B.light(p.x, p.z, 4, 0x201820, 0.3);
       w.fx.addShake(0.08 + k * 0.34);
@@ -2288,7 +2291,8 @@ export function* staged(
     cut = 0,
     cue = 0,
     rite = 0,
-    key: FoeMark | null = null;
+    key: FoeMark | null = null,
+    gone = false;
   while (F.clock < start + S.end) {
     const t = F.clock - start;
     // --- 次の一撃の段階を始める ---
@@ -2330,12 +2334,17 @@ export function* staged(
     // --- 相手 ---
     const L = S.foe;
     if (L && t >= L[0].t && t < last.at - 1e-4) {
-      for (const q of L) if (q.t <= t && q.key) key = q;
+      for (const q of L)
+        if (q.t <= t) {
+          if (q.key) key = q;
+          if (q.gone !== undefined) gone = q.gone;
+        }
       const herd = S.herd,
         apart = herd ? 1 - clamp((t - herd[0]) / 0.4, 0, 1) + clamp((t - herd[1]) / (last.at - herd[1]), 0, 1) : 1;
       pack.forEach(({ o, x, z }, n) => {
         if (!herd && o !== f && !grand) return;
         if (grand && o !== f) return;
+        o.model.group.visible = !gone;
         const c = at(track(L, t, 'z'), track(L, t, 'x')),
           r = track(L, t, 'r'),
           q = track(L, t, 'a') + n * 2.1,
@@ -2373,7 +2382,10 @@ export function* staged(
   w.fx.magic.wrap(null);
   p.sheer();
   F.phase = 'watch';
-  for (const { o } of pack) o.hang(null);
+  for (const { o } of pack) {
+    o.hang(null);
+    o.model.group.visible = true;
+  }
   if (S.cast && w.living.length) {
     // 術者は動いていないので、切り替えずに、なめらかに構えへ戻る
     p.weapon?.held.take();

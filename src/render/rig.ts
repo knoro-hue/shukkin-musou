@@ -503,15 +503,20 @@ export class CharModel {
     if (!uncorrected()) this.arms(dt, snap);
   }
   /** 素材か、手付けの姿勢かを見分けて読む */
+  private slackOf = '';
   /** 手の中での、柄の傾き（左、右） */ readonly slack = [new THREE.Quaternion(), new THREE.Quaternion()] as const;
   private read(name: string, t: number, out: typeof TO, more: Brace) {
     const id = keyOf(name);
     if (!id) {
+      this.slackOf = '';
       for (const q of this.slack) q.slerp(NONE, 0.3);
       return motion(name, t, out, more);
     }
     solve(id, keyTime(name, t), this.rest, this.leg, this.sole, out);
-    this.slack.forEach((q, i) => q.slerp(SLACK[i], 0.5));
+    // 技に入る所だけ、なめらかに移す。振りの途中では、遅れると刃がそれる
+    const same = this.slackOf === name;
+    this.slack.forEach((q, i) => (same ? q.copy(SLACK[i]) : q.slerp(SLACK[i], 0.6)));
+    this.slackOf = name;
     return 'air';
   }
   /** 台本が指定した溜め（brace）を追いかけた、いまの値。急に外しても、足腰は1コマで跳ねない */

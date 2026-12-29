@@ -393,8 +393,8 @@ void main(){ v = position.xy; vS = iA.w; float t = uT - uK.x; vO = smoothstep(0.
               u,
               // 板の x を弧の角度、y を外の刃から内への深さに使う
               `varying vec2 v; uniform float uK, uB; void main(){ v = vec2(position.x, position.y); float a = position.x * 1.32 * min(1., .35 + uK * 5.), thin = (1. - position.x * position.x), r = 1. - position.y * .5 * thin; vec3 p = vec3(sin(a) * r, 0., cos(a) * r - .55); p.y = (position.y - .3) * .05 * sin(position.x * 3.); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
-              `varying vec2 v; uniform vec3 uA, uC; uniform float uT, uK, uB, uW; void main(){ vec3 m = pure(uA), h = pure(uC); float edge = exp(-v.y * mix(13., 46., uW)), body = pow(max(0., 1. - v.y), 1.6) * mix(1., .2, uW), n = fbm(vec2(v.x * 3. + uT, v.y * 7. - uT * 5.)), st = ns(vec2(v.x * 26., v.y * 2. - uT * 6.)); float a = body * (.35 + n * .6 + st * .22) * smoothstep(1., .8, abs(v.x)); a = max(a, edge); a *= smoothstep(0., .06, uK) * (1. - smoothstep(.7, 1., uK)); a *= smoothstep(1., .93, abs(v.x));
-  vec3 c = mix(m * .55, m * 1.15, n) * body * uB + mix(h, vec3(1.), .7) * edge * 2.3; gl_FragColor = vec4(c, 1.) * a; gl_FragColor.a = a * .86; ${TAIL}`,
+              `varying vec2 v; uniform vec3 uA, uC; uniform float uT, uK, uB, uW; void main(){ vec3 m = pure(uA), h = pure(uC); float fine = max(.022, fwidth(v.y) * 1.1), edge = mix(exp(-v.y * 13.), exp(-v.y / fine) * min(1., .03 / fine), uW), body = pow(max(0., 1. - v.y), 1.6) * mix(1., .2, uW), n = fbm(vec2(v.x * 3. + uT, v.y * 7. - uT * 5.)), st = ns(vec2(v.x * 26., v.y * 2. - uT * 6.)); float a = body * (.35 + n * .6 + st * .22) * smoothstep(1., .8, abs(v.x)); a = max(a, edge); a *= smoothstep(0., .06, uK) * (1. - smoothstep(.7, 1., uK)); a *= smoothstep(1., .93, abs(v.x));
+  vec3 c = mix(m * .55, m * 1.15, n) * body * uB + mix(h, vec3(1.), .7) * edge * mix(2.3, 1.15, uW); gl_FragColor = vec4(c, 1.) * a; gl_FragColor.a = a * .86; ${TAIL}`,
             ),
           ),
           4.72,

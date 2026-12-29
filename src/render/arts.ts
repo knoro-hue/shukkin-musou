@@ -219,8 +219,8 @@ const LIST = {
   },
   /** すれ違った後、遅れて走る斬撃の線 */
   passing: (s) => {
-    rift(s, s.to, 6.5, 0.06, 0.42, 0.012);
-    rift(s, up(s.to, 0.06), 4.5, 0.06, 0.3, 0.004);
+    rift(s, s.to, 6.5, 0.06, 0.34, 0.004);
+    rift(s, up(s.to, 0.06), 4.5, 0.06, 0.26, 0.002);
     s.fx.blaze.trace(go(s.to, s.dir, -2.4), go(s.to, s.dir, 2.4), s.el, 0.36, 0.02);
     audio.cue('harisen.smash', 0.7);
   },
@@ -369,6 +369,7 @@ const LIST = {
   shot: (s) => {
     const B = s.fx.blaze;
     B.flare(s.hand.x, s.hand.y, s.hand.z, 0.6, s.el, 0.09);
+    s.fx.muzzle(s.hand.x, s.hand.y, s.hand.z, s.dir);
     B.trace(s.hand, go(s.to, s.dir, 2.5), s.el, 0.26, 0.022);
     s.fx.shell(s.hand.x, s.hand.y, s.hand.z);
   },
@@ -382,6 +383,7 @@ const LIST = {
     const B = s.fx.blaze,
       p = floor(s.to, 0.45);
     B.flare(s.hand.x, s.hand.y, s.hand.z, 1, s.el, 0.12);
+    s.fx.muzzle(s.hand.x, s.hand.y, s.hand.z, s.dir, 1.4);
     B.trace(s.hand, go(p, s.dir, 1, 0, -0.35), s.el, 0.34, 0.045);
     hoop(s, p, 0.9, 0, 0.34);
     B.crack(s.to.x, s.to.z, 0.9, s.el, 1.1);
