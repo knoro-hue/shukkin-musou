@@ -59,8 +59,8 @@ export function hairline(k: Skull, x: number, z: number): number {
 export const reach = (k: Skull, x: number, y: number, z: number) =>
   Math.hypot((x - k.c[0]) / k.r[0], (y - k.c[1]) / k.r[1], (z - k.c[2]) / k.r[2]);
 
-/** つながった面を1束とし、頂点の番号の組で返す */
-export function bundles(pos: ArrayLike<number>, uv: ArrayLike<number>, index: ArrayLike<number>): number[][] {
+/** つながった面を1束とし、頂点の番号の組で返す。hair は髪の頂点かどうか */
+export function bundles(pos: ArrayLike<number>, index: ArrayLike<number>, hair: (i: number) => boolean): number[][] {
   const V = pos.length / 3,
     up = new Int32Array(V).map((_, i) => i),
     root = (i: number) => {
@@ -69,8 +69,7 @@ export function bundles(pos: ArrayLike<number>, uv: ArrayLike<number>, index: Ar
     },
     join = (a: number, b: number) => {
       up[root(a)] = root(b);
-    },
-    hair = (i: number) => isHair(uv[i * 2], uv[i * 2 + 1]);
+    };
   for (let i = 0; i < index.length; i += 3) {
     if (!hair(index[i])) continue;
     join(index[i], index[i + 1]);
@@ -102,24 +101,15 @@ export function strands(
   uv: ArrayLike<number>,
   index: ArrayLike<number>,
   k: Skull,
-  /** 結び目。ここを通る束は、結び目から先だけが揺れる */ tie?: V3,
 ): Float32Array {
   const out = new Float32Array((pos.length / 3) * 4),
     turn = (x: number, z: number) => (Math.atan2(x - k.c[0], z - k.c[2]) / (Math.PI * 2) + 1) % 1;
   let n = 0;
-  for (const s of bundles(pos, uv, index)) {
+  for (const s of bundles(pos, index, (i) => isHair(uv[i * 2], uv[i * 2 + 1]))) {
     // 頭皮から離れた長さ：生え際より下へ垂れた分か、外へ立ち上がった分の、大きい方
-    const tied = !!tie && s.some((i) => pos[i * 3 + 2] < tie[2] - 0.03 && pos[i * 3 + 1] < tie[1] - 0.05),
-      held =
-        !!tie &&
-        !tied &&
-        s.some((i) => Math.hypot(pos[i * 3] - tie[0], pos[i * 3 + 1] - tie[1], pos[i * 3 + 2] - tie[2]) < 0.02),
-      free = (i: number) => {
+    const free = (i: number) => {
         const [x, y, z] = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]],
           out = (reach(k, x, y, z) - 1.22) * k.r[1];
-        if (held) return 0;
-        if (tied)
-          return z < tie![2] - 0.008 ? Math.max(0, Math.hypot(x - tie![0], y - tie![1], z - tie![2]) - 0.02) : 0;
         return Math.max(0, hairline(k, x, z) + 0.012 - y, y > k.eye ? out : 0);
       },
       far = s.map(free),

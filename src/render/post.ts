@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Grade } from '../config/look';
 import type { Level } from './tier';
 import { CELFX } from '../config/celfx';
+import { HAIR_MARK } from './materials';
 import { SPARE, SPARE_GLSL, spare } from './glare';
 import type { Air } from './air';
 
@@ -65,10 +66,13 @@ export class Post {
   );
   /** 物と物の境目や足元の暗さ。奥行きの画像から周りの8点を見て求める */
   private ao = quad(
-    `varying vec2 v; uniform highp sampler2D t; uniform vec2 px, clip, tan2; float lin(vec2 u){ float d = texture2D(t, u).r; return clip.x * clip.y / (clip.y - d * (clip.y - clip.x)); }
+    `varying vec2 v; uniform highp sampler2D t; uniform vec2 px, clip, tan2;
+    // 4x4 画素で16方向を1回ずつ使う。同じ 4x4 でならすと、むらがきれいに消える
+    float turnAt(vec2 f){ vec2 c = mod(floor(f), 4.); return (mod(c.x * 4. + c.y, 16.) + .5) / 16.; }
+    float lin(vec2 u){ float d = texture2D(t, u).r; return clip.x * clip.y / (clip.y - d * (clip.y - clip.x)); }
     vec3 at(vec2 u){ float z = lin(u); return vec3((u * 2. - 1.) * tan2 * z, z); }
     void main(){ vec3 p = at(v); if (p.z > 60.) { gl_FragColor = vec4(1.); return; } vec3 a = at(v + vec2(px.x, 0.)) - p, a2 = p - at(v - vec2(px.x, 0.)), b = at(v + vec2(0., px.y)) - p, b2 = p - at(v - vec2(0., px.y)); if (abs(a2.z) < abs(a.z)) a = a2; if (abs(b2.z) < abs(b.z)) b = b2; vec3 n = normalize(cross(b, a));
-      float r = .62, q = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * 6.283, o = 0.; vec2 s = vec2(r / tan2.x, r / tan2.y) / p.z * .5; s = min(s, vec2(.16));
+      float r = .62, q = turnAt(gl_FragCoord.xy) * 6.283, o = 0.; vec2 s = vec2(r / tan2.x, r / tan2.y) / p.z * .5; s = min(s, vec2(.16));
       for (int i = 0; i < 10; i++) { float f = (float(i) + .6) / 10., g = q + float(i) * 2.4; vec3 d = at(v + vec2(cos(g), sin(g)) * s * f) - p; float l = length(d); o += max(0., dot(d, n) / (l + .02) - .12) * smoothstep(r * 1.6, r * .3, l); }
       gl_FragColor = vec4(mix(clamp(1. - o * .24, 0., 1.), 1., smoothstep(35., 60., p.z))); }`,
     { t: null, px: new THREE.Vector2(), clip: new THREE.Vector2(), tan2: new THREE.Vector2() },
@@ -87,7 +91,7 @@ export class Post {
       // 空気の濃い所は、向こうの景色をずらし、わずかに明るく・暗くする
       vec3 thick = vec3(0.); if (airOn > .5) { thick = texture2D(air, v).rgb; at -= clamp(thick.xy, -.05, .05) / vec2(aspect, 1.); }
       vec3 c = texture2D(t, at).rgb; c = c * (1. + clamp(thick.z, -.4, .7)) + max(thick.z, 0.) * .1;
-      if (dof.w > 0.) { float z = texture2D(deep, v).r, solid = step(z, .999999); z = clip.x * clip.y / (clip.y - z * (clip.y - clip.x)); float o = (texture2D(ao, v + apx * vec2(.5, 1.5)).r + texture2D(ao, v + apx * vec2(-1.5, .5)).r + texture2D(ao, v + apx * vec2(-.5, -1.5)).r + texture2D(ao, v + apx * vec2(1.5, -.5)).r) * .25; c *= mix(vec3(.2, .22, .36), vec3(1.), o); if (solid > .5) c *= mix(vec3(1.), vec3(.2, .17, .3), line(at, z) * ink);
+      if (dof.w > 0.) { float z = texture2D(deep, v).r, solid = step(z, .999999); z = clip.x * clip.y / (clip.y - z * (clip.y - clip.x)); float o = (texture2D(ao, v + apx).r + texture2D(ao, v - apx).r + texture2D(ao, v + apx * vec2(1., -1.)).r + texture2D(ao, v + apx * vec2(-1., 1.)).r) * .25; c *= mix(vec3(.2, .22, .36), vec3(1.), o); if (solid > .5) c *= mix(vec3(1.), vec3(.2, .17, .3), line(at, z) * ink * smoothstep(.1, .3, abs(texture2D(t, at).a - .5)));
         c = mix(c, texture2D(soft, v).rgb, smoothstep(dof.x, dof.y, z) * dof.z * solid); }
       if (blur > .01) { float e = blur * smoothstep(.08, .6, length(d)); for (int i = 1; i < 7; i++) c += texture2D(t, v - d * e * float(i) * .035).rgb; c /= 7.; }
       if (split > .01) { vec2 o = d * split * .03; c.r = texture2D(t, v - o).r; c.b = texture2D(t, v + o).b; }
@@ -301,7 +305,9 @@ export class Post {
     }
     if (!this.main) this.make();
     r.setRenderTarget(this.main);
+    HAIR_MARK.value = 1;
     r.render(scene, cam);
+    HAIR_MARK.value = 0;
     this.breathe(cam);
     const auto = r.autoClear,
       C = this.chain,

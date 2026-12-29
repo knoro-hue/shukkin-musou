@@ -197,8 +197,8 @@ const groups = {
         await look('hero-mix');
         await d.button('[data-a=tab-hair]');
         await sleep(200);
-        await d.button('[data-a=hair-wild]');
-        await d.page.waitForFunction(() => __game.player.hair === 'wild');
+        await d.button('[data-a=hair-mash]');
+        await d.page.waitForFunction(() => __game.player.hair === 'mash');
         await look('hero-mix-hair');
         await d.button('[data-a=tab-cat]');
         await sleep(200);

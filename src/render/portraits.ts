@@ -5,6 +5,7 @@ import type { HairId } from '../config/hairs';
 import type { Element } from '../config/look';
 import { bossModel, heroModel } from './models';
 import { makeCanvas } from './textures';
+import { AVATAR } from './vrm';
 
 /** 幹部一覧と主人公選びの顔写真。実際のモデルを1度だけ小さく描いて画像にする */
 export function renderPortraits(r: THREE.WebGLRenderer): Record<BossId | HeroId, string> {
@@ -77,6 +78,7 @@ export function renderCutin(
     clear = r.getClearColor(new THREE.Color()),
     alpha = r.getClearAlpha(),
     m = heroModel(id, outfit, hair);
+  AVATAR.body?.wear(m);
   m.pose('idle', 0.2, 999);
   m.update(1);
   m.group.rotation.y = -0.42;
@@ -91,6 +93,7 @@ export function renderCutin(
   r.clear();
   r.render(scene, cam);
   const out = grab(r, rt, W, H);
+  AVATAR.body?.goHome();
   m.dispose();
   r.setRenderTarget(old);
   r.setClearColor(clear, alpha);

@@ -3,7 +3,8 @@ import LOW from '../people/crowd.json';
 import { BONES, PARENT } from './motion';
 import type { BoneDefs } from './rig';
 import { HAIRS, type HairId } from '../config/hairs';
-import { graft, root, tieOf, type Raw } from './hair';
+import { HAIR } from '../config/look';
+import { graft, root, type Raw } from './hair';
 import { isHair, skullOf, strands, type Skull } from './strands';
 import { makeCanvas } from './textures';
 
@@ -339,13 +340,12 @@ export function person(name: string): Person {
   const [base, hair] = split(name),
     q = source(base),
     { skull: k, bones, mark } = q,
-    bone = BONES.indexOf('head'),
-    cut = hair && HAIRS[hair].cut;
+    bone = BONES.indexOf('head');
   let r = q.raw,
     map = maps.get(base)!;
   if (hair) {
     const from = source(HAIRS[hair].from);
-    r = graft(r, k, from.raw, from.skull, bone, cut);
+    r = graft(r, k, from.raw, from.skull);
     map = dye(map, maps.get(HAIRS[hair].from)!);
     fitted.push(name);
     if (fitted.length > 4) {
@@ -354,7 +354,7 @@ export function person(name: string): Person {
       people.delete(gone);
     }
   } else r = { ...r, pos: r.pos.slice() };
-  r = root(r, k, bone, cut);
+  r = root(r, k, bone);
   const V = r.pos.length / 3,
     geo = new THREE.BufferGeometry(),
     set = (id: string, a: Float32Array | Uint16Array, n: number) =>
@@ -365,10 +365,14 @@ export function person(name: string): Person {
   set('color', new Float32Array(V * 3).fill(1), 3);
   set('skinIndex', r.sk, 4);
   set('skinWeight', r.wt, 4);
-  set('aOut', r.out, 3);
+  // 髪の輪郭線は、体の5分の1の細さ。房の重なりに太い線が出て汚れて見えるのを防ぐ
+  const thin = r.out.slice();
+  for (let i = 0; i < V; i++)
+    if (isHair(r.uv[i * 2], r.uv[i * 2 + 1])) for (let j = 0; j < 3; j++) thin[i * 3 + j] *= HAIR.line;
+  set('aOut', thin, 3);
   set('aBlink', r.blink, 3);
   set('aTalk', r.talk, 3);
-  set('aHair', strands(r.pos, r.uv, r.index, k, cut === 'pony' ? tieOf(k) : undefined), 4);
+  set('aHair', strands(r.pos, r.uv, r.index, k), 4);
   geo.setIndex(new THREE.BufferAttribute(r.index, 1));
   geo.userData.far = r.far;
   if (SKIRTS.has(base)) {

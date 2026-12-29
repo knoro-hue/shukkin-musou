@@ -19,6 +19,8 @@
 | 声（吉田の攻撃） | SkyRae の [Female Warrior Grunts](https://opengameart.org/content/female-warrior-grunts)。同じく切り出して加工 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | 声（詠唱・決め台詞・必殺技・奥義・勝利） | [VOICEVOX](https://voicevox.hiroshiba.jp/) で事前に書き出し（`tools/voice/synth.py`）。吉田＝VOICEVOX:春歌ナナ、情野＝VOICEVOX:玄野武宏、藤原＝VOICEVOX:†聖騎士 紅桜†、野呂＝VOICEVOX:黒沢冴白、上間＝VOICEVOX:白上虎太郎 | [VOICEVOX 音声モデルの利用規約](https://github.com/VOICEVOX/voicevox_vvm)（声の名前の表記が必要）と、各キャラクターの規約 |
 
+- VRM の読み込みには [@pixiv/three-vrm](https://github.com/pixiv/three-vrm)（MIT License、pixiv Inc.）を使っています。利用者が選んだ VRM の利用条件は、それぞれのモデルに従います
+
 The motion data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
 - PLATEAU のデータは、公開リポジトリ [OK-1234/akihabara-mini-city-plateau](https://github.com/OK-1234/akihabara-mini-city-plateau) の `assets/plateau` から取得し、必要な範囲を切り出して軽くしています。配布元（G空間情報センター）の原本とは照合していません。再利用するときは PLATEAU Site Policy の最新版を確認してください

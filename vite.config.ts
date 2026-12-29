@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import { packVoices } from './tools/voice/pack.ts';
 
@@ -18,7 +19,11 @@ const packs = () => (voices ??= packVoices('voice'));
 // base を相対パスにして GitHub Pages のサブディレクトリでも動くようにする
 export default defineConfig({
   base: './',
-  define: { __BUILD__: JSON.stringify(build()) },
+  define: {
+    __BUILD__: JSON.stringify(build()),
+    // public/model.vrm を置いてビルドすると、最初からその姿で始まる
+    __MODEL__: JSON.stringify(existsSync('public/model.vrm')),
+  },
   assetsInclude: ['**/*.bin'],
   build: { target: 'es2021', chunkSizeWarningLimit: 9000 },
   // 声の束と、その一覧。voice に音源を足したら、ビルドし直すだけで鳴る

@@ -11,10 +11,11 @@ import { SLACK, solve } from './keypose';
 
 import { GeoBag, type PartOpt } from './geo';
 import { outlineMaterial, toonMaterial } from './materials';
-import { caster } from './shade';
+import { CASTER, caster } from './shade';
 import { Springs, type Sway } from './spring';
 import { smoothShape } from './smooth';
 import { FINE, NEAR } from './tier';
+import type { VrmBody } from './vrm';
 import { DIVE } from '../config/turns';
 /** 1秒に足が回る数の上限 */
 const CADENCE_MAX = 2.05;
@@ -251,6 +252,26 @@ export class CharModel {
     this.edge.visible = near;
     this.group.children[2].visible = near;
   }
+  /** 重ねて着ている VRM。元の体は骨だけを使い、描かない */ private body: VrmBody | null = null;
+  /** 髪のばね */
+  get swaying() {
+    return this.sway ?? null;
+  }
+  cover(b: VrmBody | null) {
+    this.body?.group.removeFromParent();
+    this.body = b;
+    this.toon.visible = this.line.visible = !b;
+    // 影だけに写す形も外す（材質は全員で共有しているので、層で切り替える）
+    this.group.children[2].layers.set(b ? 31 : CASTER);
+    if (b) this.group.add(b.group);
+  }
+  /** 立ち姿での、関節の高さ */
+  jointY(name: string) {
+    let y = 0;
+    for (let b: THREE.Object3D | null = this.bone[name]; b instanceof THREE.Bone; b = b.parent)
+      y += this.rest[this.bones.indexOf(b)].y;
+    return y;
+  }
   /** 話している間は口を動かす */
   talking = false;
   private blink = Math.random() * 4;
@@ -286,6 +307,10 @@ export class CharModel {
     return (this.gauge = palmOf(this.near, { f1: B('fingR1') }, abs, at('fingR1'), at('fingR2')));
   }
   private thumb = 0;
+  /** 握り具合（0〜1） */
+  get gripped() {
+    return this.thumb;
+  }
   /** 親指を柄へ回す。骨がないので、頂点の側で曲げる（materials.ts の swayed） */
   private fold(dt: number, snap: boolean) {
     const s = this.sway;
@@ -376,6 +401,15 @@ export class CharModel {
       this.flashT -= dt;
       this.toon.emissive.copy(this.flashColor).multiplyScalar(0.75);
     } else this.toon.emissive.copy(this.glow);
+    const f = this.toon.userData.face as THREE.Vector2 | undefined;
+    this.body?.tick(dt, {
+      blink: f?.x ?? 0,
+      talk: f?.y ?? 0,
+      hit: this.flashColor,
+      hitK: Math.min(1, this.flashT / 0.07),
+      glow: this.glow,
+      dark: this.toon.color.r < 0.5,
+    });
   }
   private lean = new THREE.Quaternion();
   private at = new THREE.Vector3();
@@ -1114,6 +1148,7 @@ export class CharModel {
   }
 
   dispose() {
+    this.body?.wear(null);
     this.group.removeFromParent();
     const m = this.group.children[0] as THREE.SkinnedMesh;
     if (!m.geometry.userData.shared) m.geometry.dispose();

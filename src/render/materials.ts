@@ -4,7 +4,7 @@ import { CEL, HAIR, SKIN } from '../config/look';
 import { BONES } from './motion';
 import { painted } from './paint';
 import { CAST, caster, castUniforms } from './shade';
-import { HEMS, LOCKS, type Sway } from './spring';
+import { HEMS, LOCKS, SWING, type Sway } from './spring';
 import { LINE } from './strands';
 
 /**
@@ -94,7 +94,7 @@ const FINISH = `
   outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, 1.1);
   vec3 rn = normalize(normal), re = normalize(vViewPosition); float rf = 1. - abs(dot(rn, re)), side = clamp(rn.x * .55 + rn.y * .75 + .35, 0., 1.);
   float rl = smoothstep(.66, .72, rf) * side * (.35 + .65 * gLit);
-  outgoingLight += (diffuseColor.rgb * .8 + .08) * vec3(1.05, 1., .92) * rl * .3;
+  outgoingLight += (diffuseColor.rgb * .8 + .08) * vec3(1.05, 1., .92) * rl * mix(.3, .1, hair);
   // 斜め後ろからの光。影の側でも縁をくっきり光らせ、背景から浮かせる
   float bk = smoothstep(.1, .16, dot(rn, normalize(vec3(-.8, .45, -.4)))) * smoothstep(.5, .56, rf);
   outgoingLight += (diffuseColor.rgb * .7 + .22) * vec3(.9, .97, 1.12) * bk * mix(${CEL.rim.toFixed(2)}, ${HAIR.rim.toFixed(2)}, hair);
@@ -128,8 +128,37 @@ const FOLD = `void foldHand(inout vec3 p, inout vec3 n) {
 }
 `;
 /** 揺れもの（spring.ts）のずれを頂点に掛ける。輪郭線にも同じ揺れを掛ける */
+/** 1 の間、髪の画素の透明度に印（0.5）を残す。仕上げ（post.ts）が、髪の重なりに線を引かないため */
+export const HAIR_MARK = { value: 0 };
+/**
+ * 1本の束のしなり（m）。a は (揺れ度合い, 揺れる長さ, 個体差, 向き)。
+ * 束ごとの個体差と、毛先に近いほど大きくなる遅れで、少し前の動きを追いかける。となりの束とそろわず、波が毛先へ伝わる
+ * whole は、頭全体で共通の動きを含める割合。骨でも揺れる VRM では、束ごとの差だけを足す
+ */
+export const HAIR_FLOW = /* glsl */ `
+uniform vec4 uHair[${LOCKS * 2}], uLag[${LOCKS * 2}];
+vec3 hairFlow(vec4 h, float wind, float whole) {
+  float s = h.x, len = h.y, sd = h.z * 6.28319, a = fract(h.w) * ${LOCKS}., f = fract(a); int i = int(a) % ${LOCKS}, j = (i + 1) % ${LOCKS};
+  float r2 = fract(h.z * 7.31 + .17), r3 = fract(h.z * 13.7 + .53);
+  vec2 way = vec2(sin(h.w * 6.28319), cos(h.w * 6.28319));
+  vec4 r = mix(uHair[i], uHair[j], f), t = mix(uHair[i + ${LOCKS}], uHair[j + ${LOCKS}], f), t1 = mix(uLag[i], uLag[j], f), t2 = mix(uLag[i + ${LOCKS}], uLag[j + ${LOCKS}], f);
+  float late = clamp(r2 * .7 + s * .38 - .06, 0., 1.) * 2.; vec4 own = late < 1. ? mix(t, t1, late) : mix(t1, t2, late - 1.);
+  vec3 d = mix(r.xyz, own.xyz, smoothstep(.1, 1., s)) * (.62 + .76 * h.z) - mix(r.xyz, t.xyz, smoothstep(.1, 1., s)) * (1. - whole);
+  // 根元から毛先へ走る波。束ごとに速さも向きも違い、動いているほど大きい
+  float go = max(max(t.w, t1.w), t2.w), amp = (.0045 + .03 * go) * clamp(len / .14, .35, 1.4), k = wind * (1.1 + .9 * r3), ph = s * (1. + 1.2 * r2);
+  float w1 = sin(k * 1.3 - ph + sd), w2 = sin(k * 2.7 - ph * 1.3 + sd * 2.3), w3 = sin(k * 5.1 * (.6 + .4 * go) - ph * 1.7 + sd * 4.1);
+  vec2 across = vec2(way.y, -way.x);
+  d.xz += across * (w1 + .45 * w2 + .3 * go * w3) * amp + way * (.5 + .5 * sin(k * 1.7 - ph + sd * 3.)) * amp * .9; d.y += w2 * amp * .3;
+  // 顔や頭の中へは、ほとんど入れない
+  float in2 = min(dot(d.xz, way), 0.); d.xz -= way * in2 * mix(.6, ${(1 - SWING.inner).toFixed(2)}, whole);
+  // 振れる角度の上限。前髪は小さく、後ろ髪は大きめ。上限へはなめらかに近づける
+  float l = length(d), m = max(len, .03) * sin(mix(${SWING.back.toFixed(3)}, ${SWING.front.toFixed(3)}, smoothstep(-.2, .7, way.y)));
+  return l > 1e-5 ? d * (m * tanh(l / m) / l) : d;
+}
+`;
 const swayed = (sh: Shader, s: Sway) => {
   sh.uniforms.uHair = s.hair;
+  sh.uniforms.uLag = s.lag;
   sh.uniforms.uHem = s.hem;
   sh.uniforms.uBust = s.bust;
   sh.uniforms.uSpan = s.span;
@@ -137,7 +166,7 @@ const swayed = (sh: Shader, s: Sway) => {
   sh.uniforms.uThumb = s.thumb;
   sh.uniforms.uRoll = s.roll;
   sh.vertexShader =
-    `attribute vec4 aHair; uniform vec4 uHair[${LOCKS * 2}], uHem[${HEMS}], uBust, uSpan, uHand, uThumb, uRoll;\n` +
+    `attribute vec4 aHair; ${HAIR_FLOW}uniform vec4 uHem[${HEMS}], uBust, uSpan, uHand, uThumb, uRoll;\n` +
     sh.vertexShader
       .replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>\n${FOLD}`)
       .replace(
@@ -151,13 +180,7 @@ vec3 foldN = vec3(0.); foldHand(transformed, foldN);
 { float lk = position.x * 23. + position.z * 17.; vec2 dir = normalize(position.xz + vec2(1e-4)); float wind = uBust.w;
 if (uv.x > .75 && uv.y < .5) {
   // 束ごとに、頭に沿う根元は留め、離れた先だけを弧を描いてしならせる
-  float s = aHair.x, len = aHair.y, sd = aHair.z * 6.28319, a = aHair.w * ${LOCKS}., f = fract(a); int i = int(a) % ${LOCKS}, j = (i + 1) % ${LOCKS};
-  vec4 r = mix(uHair[i], uHair[j], f), t = mix(uHair[i + ${LOCKS}], uHair[j + ${LOCKS}], f); vec2 way = vec2(sin(aHair.w * 6.28319), cos(aHair.w * 6.28319));
-  // ばらけ：束ごとに揺れ幅が違い、速く動くほど細かくなびく
-  vec3 d = mix(r.xyz, t.xyz, smoothstep(.1, 1., s)) * (.72 + .56 * aHair.z) + vec3(sin(wind * 1.3 + sd), .35 * sin(wind * 2.1 + sd * 2.), cos(wind + sd * 1.7)) * (.004 + .022 * t.w);
-  d += vec3(way.x, 0., way.y) * (sin(wind * 4.3 + sd * 3.) * .5 + .5) * .02 * t.w;
-  // 顔や頭の中へは、ほとんど入れない
-  float in2 = min(dot(d.xz, way), 0.); d.xz -= way * in2 * .88; float l = length(d), m = max(len, .03) * .85; d *= l > 1e-5 ? m * tanh(l / m) / l : 0.;
+  float s = aHair.x, len = aHair.y; vec3 d = hairFlow(aHair, wind, 1.);
   float w = s * s * (1.6 - .6 * s); vec2 h = d.xz * w; transformed += d * w; transformed.y += dot(h, h) / (2. * max(len * s, .02)); }
 else {
   if (uSpan.z > 0. ? uv.x > .4375 && uv.x < .75 && uv.y > .3125 && uv.y < .5625 : uSpan.z < 0. && uv.x < .4375 && uv.y < .325) { float k = clamp((uSpan.y - position.y) / (uSpan.y - abs(uSpan.z)), 0., 1.2); k *= k;
@@ -246,27 +269,31 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
         '#include <begin_vertex>',
         '#include <begin_vertex>\nvPlace = position; vRest = vec2(0., position.y); vCrown = position - vec3(0., uTop - .125, -.005);\n#if defined(USE_SKINNING) || defined(WALKER)\nvRest.x = 1. - step(4.5, skinIndex.x) * step(skinIndex.x, 16.5);\n#endif\ntransformed += aBlink * uFace.x + aTalk * uFace.y;',
       );
-    // 天使の輪。頭の丸みに沿った光の帯を、毛束ごとに上下へぎざぎざにずらす。見る向きに付いて動く
+    // 髪の塗り。つやを抑え、やわらかい天使の輪だけを乗せる
     sh.uniforms.uGloss = GLOSS;
     sh.fragmentShader =
       'uniform vec3 uGloss;\n' +
       sh.fragmentShader.replace(
         '#include <opaque_fragment>',
         `if (vMapUv.x > .75 && vMapUv.y < .5) {
-        vec2 rnd = fract(sin(vec2(floor(vMapUv.x * 90.), floor(vMapUv.x * 300.)) * vec2(12.9898, 78.233)) * 43758.5453);
-        vec3 hd = normalize(vCrown); float saw = (rnd.x - .5) * .17 + (rnd.y - .5) * .07, el = hd.y;
         // 影は、元の色より鮮やかで暗い色に寄せる
         float hl = dot(outgoingLight, vec3(.3, .59, .11));
         outgoingLight = mix(max(mix(vec3(hl), outgoingLight, ${HAIR.sat.toFixed(2)}), 0.) * ${HAIR.dark.toFixed(2)}, outgoingLight, gLit);
-        // 天使の輪。細く、毛束ごとに途切れさせ、日なただけに強く出す
-        float mid = .5 + saw, wide = .012 + .038 * rnd.y, ring = smoothstep(wide, wide - .012, abs(el - mid)) * step(.22, fract(rnd.x * 7.3 + rnd.y));
-        float seen = smoothstep(.25, .5, abs(dot(normalize(normal), normalize(vViewPosition))));
-        vec3 tint = diffuseColor.rgb / max(.02, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
-        outgoingLight += mix(tint, vec3(1.), .4) * ring * seen * uGloss.y * (.12 + .88 * gLit) * ${HAIR.gloss.toFixed(2)};
+        // 天使の輪。頭頂の近くを巡る1本の帯。縁をぼかし、上下にゆるく波打たせる
+        vec3 hd = normalize(vCrown); float way = atan(hd.x, hd.z), at = (hd.y - .66 - .022 * sin(way * 9.) - .012 * sin(way * 23. + 1.)) / .075, halo = exp(-at * at);
+        float seen = smoothstep(.2, .75, abs(dot(normalize(normal), normalize(vViewPosition))));
+        outgoingLight += (diffuseColor.rgb * .75 + .12) * halo * seen * uGloss.y * (.25 + .75 * gLit) * ${HAIR.gloss.toFixed(2)};
       }
       #include <opaque_fragment>`,
       );
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', FINISH);
+    sh.uniforms.uMark = HAIR_MARK;
+    sh.fragmentShader =
+      'uniform float uMark;\n' +
+      sh.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        '#include <opaque_fragment>\nif (uMark > .5 && vMapUv.x > .75 && vMapUv.y < .5) gl_FragColor.a = .5;',
+      );
     if (sway) swayed(sh, sway);
     celled(sh, 0.005, 0.022, CEL.dark);
   };

@@ -9,6 +9,7 @@ export const LOCKS = 8,
   HEMS = 6;
 export interface Sway {
   /** 髪。前から右回りの根元側、続けて毛先側。w は動く速さ（0〜1） */ hair: { value: THREE.Vector4[] };
+  /** 毛先の、少し前とさらに前の動き。束ごとに違う遅れで追いかけさせる */ lag: { value: THREE.Vector4[] };
   /** 裾。前から右回り */ hem: { value: THREE.Vector4[] };
   /** 胸元。w は風の位相 */ bust: { value: THREE.Vector4 };
   /** 手首の位置（右手。左は左右を入れ替える）と、親指を曲げる度合い */ hand: { value: THREE.Vector4 };
@@ -20,6 +21,7 @@ export interface Sway {
 }
 export const still = (): Sway => ({
   hair: { value: Array.from({ length: LOCKS * 2 }, () => new THREE.Vector4()) },
+  lag: { value: Array.from({ length: LOCKS * 2 }, () => new THREE.Vector4()) },
   hem: { value: Array.from({ length: HEMS }, () => new THREE.Vector4()) },
   bust: { value: new THREE.Vector4() },
   hand: { value: new THREE.Vector4() },
@@ -27,6 +29,13 @@ export const still = (): Sway => ({
   roll: { value: new THREE.Vector4(1, 0, 0, 0) },
   span: { value: new THREE.Vector4(9, 0, 0, 9) },
 });
+
+/** 髪の房が振れる角度の上限（rad）。inner は、顔や頭の側へ入ってよい割合 */
+export const SWING = { front: 0.38, back: 0.85, inner: 0.04 };
+/** いちばん遅れて動く束の、遅れ（秒）と、記録の間隔 */
+const LATE = 0.26,
+  TICK = 1 / 60,
+  KEEP = Math.round(LATE / TICK) + 1;
 
 /** 戻る強さ、抵抗、ずれの上限(m)、重力で垂れる量(m)、体の側へ入ってよい量(m) */
 interface Feel {
@@ -76,6 +85,10 @@ export class Springs {
   static gale = 0;
   private nodes: Node[] = [];
   private wind = Math.random() * 6;
+  /** 毛先の動きの記録。新しい順に回して使う */
+  private past = Array.from({ length: KEEP }, () => Array.from({ length: LOCKS }, () => new THREE.Vector4()));
+  private head = 0;
+  private since = 0;
   constructor(
     readonly s: Sway,
     bone: Record<string, THREE.Object3D>,
@@ -117,6 +130,22 @@ export class Springs {
     add(bone.torso, [0, 0.12, 0.1], [0, 0, 1], FEEL.bust, s.bust.value);
   }
 
+  /** 毛先の動きを一定の間隔で記録し、半分前と全部前を取り出す */
+  private remember(dt: number) {
+    const tips = this.s.hair.value;
+    for (this.since += Math.min(dt, 0.1); this.since >= TICK; this.since -= TICK) {
+      this.head = (this.head + 1) % KEEP;
+      this.past[this.head].forEach((v, i) => v.copy(tips[LOCKS + i]));
+    }
+    // 記録の合間は、次の記録へなめらかにつなぐ
+    const f = this.since / TICK,
+      back = (n: number) => this.past[(this.head - n + KEEP * 2) % KEEP];
+    [Math.floor(KEEP / 2), KEEP - 1].forEach((n, j) => {
+      const a = back(n),
+        b = back(n - 1);
+      for (let i = 0; i < LOCKS; i++) this.s.lag.value[j * LOCKS + i].lerpVectors(a[i], b[i], f);
+    });
+  }
   update(dt: number) {
     this.wind = (this.wind + dt * 2.1) % (Math.PI * 200);
     // 強まったり弱まったりする風。人ごとに時刻をずらす
@@ -169,5 +198,6 @@ export class Springs {
       if (into > f.inner) T.addScaledVector(n.out, into - f.inner);
       n.to.set(T.x, T.y, T.z, f === FEEL.bust ? this.wind : Math.min(1, n.v.length() / 2.2 + up * 0.7));
     }
+    this.remember(dt);
   }
 }

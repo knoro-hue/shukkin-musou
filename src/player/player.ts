@@ -29,6 +29,7 @@ import type { P3 } from '../render/blaze';
 import { Trail } from '../render/trail';
 import { graspOf, Held } from '../render/held';
 import { heroModel } from '../render/models';
+import { AVATAR } from '../render/vrm';
 
 /** 相手に当てる一撃 */
 export interface Blow extends Hit {
@@ -165,8 +166,15 @@ export class Player {
     this.model.closeup = closeup;
     this.model.portrait = true;
     this.w.scene.add(this.model.group);
+    this.suitUp();
     if (armed) this.draw(true);
     this.sync(0);
+  }
+  /** VRM を選んでいれば着る */
+  suitUp() {
+    if (!AVATAR.body) return;
+    AVATAR.body.home = this.model;
+    AVATAR.body.goHome();
   }
 
   get isDown() {
