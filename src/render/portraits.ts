@@ -1,17 +1,16 @@
 import * as THREE from 'three';
 import { BOSSES, BOSS_ORDER, type BossId } from '../config/bosses';
-import { HERO_IDS, HEROES, type HeroId, type OutfitId } from '../config/heroes';
-import type { HairId } from '../config/hairs';
+import type { OutfitId } from '../config/heroes';
 import type { Element } from '../config/look';
 import { bossModel, heroModel } from './models';
 import { makeCanvas } from './textures';
 import { AVATAR } from './vrm';
 
-/** 幹部一覧と主人公選びの顔写真。実際のモデルを1度だけ小さく描いて画像にする */
-export function renderPortraits(r: THREE.WebGLRenderer): Record<BossId | HeroId, string> {
+/** 幹部一覧の顔写真。実際のモデルを1度だけ小さく描いて画像にする */
+export function renderPortraits(r: THREE.WebGLRenderer): Record<BossId, string> {
   const W = 144,
     H = 144,
-    out = {} as Record<BossId | HeroId, string>;
+    out = {} as Record<BossId, string>;
   const rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(),
@@ -22,9 +21,8 @@ export function renderPortraits(r: THREE.WebGLRenderer): Record<BossId | HeroId,
   const old = r.getRenderTarget(),
     clear = r.getClearColor(new THREE.Color()),
     alpha = r.getClearAlpha();
-  for (const id of [...BOSS_ORDER, ...HERO_IDS]) {
-    const boss = id in HEROES ? null : (id as BossId),
-      m = boss ? bossModel(boss) : heroModel(id as HeroId);
+  for (const id of BOSS_ORDER) {
+    const m = bossModel(id);
     m.pose(id === 'H' ? 'robot' : id === 'M' ? 'bossStand' : 'stand', 0, 999);
     m.update(1);
     m.group.rotation.y = 0.35;
@@ -34,7 +32,7 @@ export function renderPortraits(r: THREE.WebGLRenderer): Record<BossId | HeroId,
     cam.position.set(0, h * (big ? 0.62 : 0.88), big ? 10.5 : h * 0.95);
     cam.lookAt(0, h * (big ? 0.55 : 0.86), 0);
     r.setRenderTarget(rt);
-    r.setClearColor(new THREE.Color(boss ? BOSSES[boss].light.bg : 0x4a6878).multiplyScalar(2.5), 0);
+    r.setClearColor(new THREE.Color(BOSSES[id].light.bg).multiplyScalar(2.5), 0);
     r.clear();
     r.render(scene, cam);
     out[id] = grab(r, rt, W, H);
@@ -56,13 +54,7 @@ const grab = (r: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, W: number, H:
   return cv.toDataURL();
 };
 /** カットイン用の顔。下からあおって、技の光を背負わせる */
-export function renderCutin(
-  r: THREE.WebGLRenderer,
-  id: HeroId,
-  outfit: OutfitId,
-  el: Element,
-  hair: HairId = 'own',
-): string {
+export function renderCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: OutfitId, el: Element): string {
   const W = 760,
     H = 460,
     rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
@@ -77,8 +69,8 @@ export function renderCutin(
   const old = r.getRenderTarget(),
     clear = r.getClearColor(new THREE.Color()),
     alpha = r.getClearAlpha(),
-    m = heroModel(id, outfit, hair);
-  m.dye(AVATAR.dye);
+    m = heroModel(cut, outfit);
+  m.paint(AVATAR.colors);
   AVATAR.body?.wear(m);
   m.pose('idle', 0.2, 999);
   m.update(1);

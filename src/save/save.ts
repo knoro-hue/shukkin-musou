@@ -1,4 +1,4 @@
-import { PLAIN_PARTS, type Parts } from '../config/dyes';
+import { AVATARS, PLAIN_STYLE, type Style } from '../config/avatars';
 import type { Choice } from '../config/heroes';
 import type { BossId } from '../config/bosses';
 import type { Quality } from '../render/tier';
@@ -40,13 +40,13 @@ interface SaveData {
   /** もう一方の続き。ふつうの始め方と「強くてニューゲーム」は、互いの保存を消さない */ shelf: RunSave | null;
   settings: Settings;
   /** スタート画面で決めた姿 */ look: Look | null;
-  /** 髪を借りるモデル、服、髪の色 */ parts: Parts;
+  /** 選んだキャラと色 */ style: Style;
   tutorialDone: boolean;
   /** 過去に倒した幹部の最短時間 */
   roster: Partial<Record<BossId, number>>;
 }
 
-export type Look = Pick<Choice, 'hero' | 'outfit' | 'hair'>;
+export type Look = Pick<Choice, 'outfit'>;
 const KEY = 'shukkin-musou-save';
 export const newStats = (): RunStats => ({ kills: 0, maxCombo: 0, damageCost: 0, deaths: 0, time: 0, bossTimes: {} });
 const defaults = (): SaveData => ({
@@ -64,7 +64,7 @@ const defaults = (): SaveData => ({
     gloss: [2, 2, 2],
   },
   look: null,
-  parts: { ...PLAIN_PARTS },
+  style: structuredClone(PLAIN_STYLE),
   tutorialDone: false,
   roster: {},
 });
@@ -79,6 +79,8 @@ class SaveStore {
         const d = JSON.parse(raw) as Partial<SaveData>;
         if (d.version === 1)
           this.data = { ...defaults(), ...d, settings: { ...defaults().settings, ...d.settings } } as SaveData;
+        if (!(this.data.style?.who in AVATARS)) this.data.style = structuredClone(PLAIN_STYLE);
+        this.data.style.colors = { ...PLAIN_STYLE.colors, ...this.data.style.colors };
         // 365日勤務になる前の保存は続きから遊べない
         if (this.data.run && !this.data.run.life) this.data.run = null;
       }

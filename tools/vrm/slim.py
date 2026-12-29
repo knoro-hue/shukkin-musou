@@ -10,6 +10,10 @@ for key, name in PICK.items():
     j, B = json.loads(b[20:20 + n]), b[28 + n:]
     assert j['extensions']['VRM']['meta']['licenseName'] == 'CC0', name
     pics = {m['bufferView']: m for m in j.get('images', [])}
+    # 色の絵は1024、凹凸や照りなどの補助の絵は512まで。電話のメモリを使いすぎないため
+    main = {j['textures'][m['pbrMetallicRoughness']['baseColorTexture']['index']]['source'] for m in j['materials'] if 'baseColorTexture' in m.get('pbrMetallicRoughness', {})}
+    hair = {j['textures'][m['pbrMetallicRoughness']['baseColorTexture']['index']]['source'] for m in j['materials'] if 'HAIR' in m['name'] and 'baseColorTexture' in m.get('pbrMetallicRoughness', {})}
+    size = {q['bufferView']: 1024 if i in main - hair else 512 for i, q in enumerate(j.get('images', []))}
     data = bytearray()
     for i, v in enumerate(j['bufferViews']):
         o = v.get('byteOffset', 0)
@@ -17,7 +21,7 @@ for key, name in PICK.items():
         if i in pics:
             im = Image.open(io.BytesIO(d))
             im = im.convert('RGBA' if im.mode in ('RGBA', 'LA', 'P') else 'RGB')
-            if max(im.size) > 2048: im.thumbnail((2048, 2048), Image.LANCZOS)
+            if max(im.size) > size[i]: im.thumbnail((size[i], size[i]), Image.LANCZOS)
             q = io.BytesIO()
             im.save(q, 'WEBP', quality=88, alpha_quality=95, method=6)
             if len(q.getvalue()) < len(d): d, pics[i]['mimeType'] = q.getvalue(), 'image/webp'

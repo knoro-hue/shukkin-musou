@@ -5,9 +5,9 @@ import type { CharModel } from './rig';
 import { caster } from './shade';
 import { Springs, still, type Sway } from './spring';
 import { bundles } from './strands';
-import { mean, type Bare } from './people';
+import { luma, mean } from './people';
 import { makeCanvas } from './textures';
-import { TRIMS } from '../config/avatars';
+import { TRIMS, type Colors } from '../config/avatars';
 import { isTouch } from './tier';
 
 /**
@@ -83,7 +83,8 @@ const SIDES = [
   Q = new THREE.Quaternion(),
   Q2 = new THREE.Quaternion(),
   END = new THREE.Quaternion(),
-  U2 = new THREE.Matrix4();
+  U2 = new THREE.Matrix4(),
+  /** 半回転 */ HALF = new THREE.Quaternion(0, 1, 0, 0);
 
 /** 世界の向きで dq だけ回す */
 const turn = (o: THREE.Object3D, dq: THREE.Quaternion) => {
@@ -124,14 +125,28 @@ const strongest = (m: THREE.SkinnedMesh, ids: number[]) => {
     if (wt.getComponent(ids[0], k) > best) ((best = wt.getComponent(ids[0], k)), (at = sk.getComponent(ids[0], k)));
   return at;
 };
-/** 染めた髪の模様の濃さ。1 で元のまま、小さいほど毛先まで明るい */
-const DYE_LIFT = 0.42;
 type MToon = THREE.ShaderMaterial & { color?: THREE.Color; shadeColorFactor?: THREE.Color; map?: THREE.Texture | null };
-/** 貼り絵の、だいたいの明るさ */
-const lightOf = (t?: THREE.Texture | null) => {
-  if (!t?.image) return 1;
-  const [r, g, b] = sample(t, 0, 0, 1, 1);
-  return Math.max(0.15, new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace).g);
+/** 色を替えられる材質か */
+const PAINTED = /hair|髪|FaceBrow|EyeIris|Tops|Bottoms|Onepiece|Dress|Pants|Skirt/i;
+/** 貼り絵に元の色を掛けた、だいたいの明るさ */
+const lightOf = (q: MToon) => {
+  const c = q.map?.image
+    ? new THREE.Color().setRGB(...sample(q.map, 0, 0, 1, 1), THREE.SRGBColorSpace)
+    : new THREE.Color(1, 1, 1);
+  return luma(c.multiply(q.color ?? new THREE.Color(1, 1, 1)));
+};
+const texturesOf = (m: THREE.Mesh): THREE.Texture[] =>
+  [m.material ?? []]
+    .flat()
+    .flatMap((q) => [
+      ...Object.values(q),
+      ...Object.values((q as THREE.ShaderMaterial).uniforms ?? {}).map((u) => (u as THREE.IUniform).value as unknown),
+    ])
+    .filter((t): t is THREE.Texture => !!(t as THREE.Texture | null)?.isTexture);
+/** 貼り絵を、画像の元データごと消す */
+const drop = (t: THREE.Texture) => {
+  t.dispose();
+  (t.image as ImageBitmap | null)?.close?.();
 };
 const sample = (t: THREE.Texture, x: number, y: number, w: number, h: number) => {
   const im = t.image as HTMLImageElement,
@@ -147,8 +162,8 @@ const tintOf = (m: THREE.SkinnedMesh) => {
     .setRGB(...sample(q.map, 0.42, 0.22, 0.16, 0.12), THREE.SRGBColorSpace)
     .multiply(q.color ?? new THREE.Color(1, 1, 1));
 };
-/** 使う部品。all＝全部、body＝髪のほか全部、head＝顔と髪、face＝顔、hair＝髪 */
-export type Part = 'all' | 'body' | 'head' | 'face' | 'hair';
+/** 使う部品。all＝全部、head＝首から上（体には主人公の服を着せる） */
+export type Part = 'all' | 'head';
 const isHairPart = (m: THREE.SkinnedMesh) => /hair|髪/i.test(nameOf(m));
 /** VRM の1体から、使う部品だけを取り出した層。ゲームの骨の動きを写して動かす */
 export class VrmBody {
@@ -180,11 +195,12 @@ export class VrmBody {
   private busy = false;
   private wind: Sway | null = null;
   private old: boolean;
-  private bones: { from: string; to: THREE.Object3D; pre: THREE.Quaternion; post: THREE.Quaternion }[];
+  private bones: { from: string; name: string; to: THREE.Object3D; pre: THREE.Quaternion; post: THREE.Quaternion }[];
   private tips: { to: THREE.Object3D; axis: THREE.Vector3; open: number; shut: number }[];
   private limbs: [THREE.Object3D, THREE.Object3D, THREE.Object3D, string][];
   private hips: THREE.Object3D;
   private rest: THREE.Vector3;
+  /** 立ち姿での関節の場所 */ private stand = new Map<THREE.Object3D, THREE.Vector3>();
   private headY: number;
   private ankle: number;
 
@@ -195,7 +211,9 @@ export class VrmBody {
     private Joint: typeof VRMSpringBoneJoint,
     readonly part: Part = 'all',
     /** 用意したモデルの id */ readonly id = '',
+    tall = 1,
   ) {
+    if (tall !== 1) this.stretch(tall);
     const h = vrm.humanoid,
       at = (n: VRMHumanBoneName) => h.getNormalizedBoneNode(n),
       meta = vrm.meta as { metaVersion?: string; title?: string; name?: string };
@@ -207,6 +225,7 @@ export class VrmBody {
         ? [
             {
               from,
+              name: n,
               to,
               pre: new THREE.Quaternion().setFromAxisAngle(Z, -up),
               post: new THREE.Quaternion().setFromAxisAngle(Z, own),
@@ -226,11 +245,13 @@ export class VrmBody {
     this.hips = at('hips')!;
     this.rest = this.hips.position.clone();
     vrm.scene.updateMatrixWorld(true);
+    for (const o of [this.hips, ...this.bones.map((b) => b.to)])
+      this.stand.set(o, o.getWorldPosition(new THREE.Vector3()));
     this.headY = at('head')!.getWorldPosition(A).y;
     this.ankle = at('leftFoot')!.getWorldPosition(A).y;
     this.group.add(vrm.scene);
     this.prune();
-    if (part !== 'face' && part !== 'body') this.sow();
+    this.sow();
     this.loosen();
     this.dress();
     // 描く直前の行列の更新に合わせて、骨を写す。元の骨は先に更新済み（rig.ts で前に入れてある）
@@ -243,15 +264,90 @@ export class VrmBody {
     };
   }
 
-  /** 頭の付け根から頭頂まで */ private top = 0.2;
+  /**
+   * 頭と髪はそのままに、首から下だけを伸ばして頭身を上げる。腕は横、足と胴は縦に k 倍、太さは控えめに。
+   * 関節の場所を動かし、皮の付き方（元の姿勢の逆行列）にも同じ伸びを入れる
+   */
+  private stretch(k: number) {
+    const h = this.vrm.humanoid,
+      root = this.vrm.scene,
+      w = k ** 0.55,
+      human = new Map<THREE.Object3D, VRMHumanBoneName>(),
+      was = new Map<THREE.Object3D, THREE.Matrix4>(),
+      now = new Map<THREE.Object3D, THREE.Matrix4>(),
+      at = (o: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(was.get(o)!),
+      size = (n: string) =>
+        /Eye|jaw|head/.test(n)
+          ? new THREE.Vector3(1, 1, 1)
+          : /UpperArm|LowerArm/.test(n)
+            ? new THREE.Vector3(k, w, w)
+            : /Leg/.test(n)
+              ? new THREE.Vector3(w, k * 1.05, w)
+              : /hips|spine|hest|neck/.test(n)
+                ? new THREE.Vector3(w, k * 0.92, w)
+                : new THREE.Vector3(w, w, w);
+    root.updateMatrixWorld(true);
+    root.traverse((o) => was.set(o, o.matrixWorld.clone()));
+    for (const n of Object.keys(h.humanBones) as VRMHumanBoneName[]) {
+      const o = h.getRawBoneNode(n);
+      if (o) human.set(o, n);
+    }
+    const first = h.getRawBoneNode('hips')!,
+      hip = at(first);
+    // 足首より下は足の伸びに合わせる。床の高さは変えない
+    const foot = h.getRawBoneNode('leftFoot')!,
+      ankle = at(foot).y,
+      rise = (hip.y - ankle) * k * 1.05 + ankle * w;
+    const walk = (o: THREE.Object3D, up: THREE.Matrix4 | null) => {
+      const n = human.get(o);
+      let m = up;
+      if (n) {
+        const p = at(o),
+          q = up ? p.clone().applyMatrix4(up) : new THREE.Vector3(p.x, rise, p.z),
+          s = size(n);
+        m = new THREE.Matrix4().compose(q.sub(p.multiply(s)), new THREE.Quaternion(), s);
+      }
+      if (m) {
+        now.set(o, m);
+        o.position.copy(o.parent!.worldToLocal(at(o).applyMatrix4(m)));
+        o.updateMatrixWorld(true);
+      }
+      for (const c of [...o.children]) walk(c, m);
+    };
+    walk(first, null);
+    // 動きを渡すための骨（向きのそろった骨組み）も、同じ場所へ
+    root.updateMatrixWorld(true);
+    const line = [...human].map(([raw, n]) => ({ raw, node: h.getNormalizedBoneNode(n)! }));
+    const deep = (o: THREE.Object3D) => {
+      let d = 0;
+      for (let q = o.parent; q; q = q.parent) d++;
+      return d;
+    };
+    for (const { raw, node } of line.sort((a, b) => deep(a.node) - deep(b.node))) {
+      node.position.copy(node.parent!.worldToLocal(raw.getWorldPosition(new THREE.Vector3())));
+      node.updateMatrixWorld(true);
+    }
+    const done = new Set<THREE.Skeleton>();
+    root.traverse((o) => {
+      const sk = (o as THREE.SkinnedMesh).skeleton;
+      if (!sk || done.has(sk)) return;
+      done.add(sk);
+      sk.boneInverses = sk.bones.map((b, i) => {
+        const m = now.get(b);
+        return m
+          ? b.matrixWorld.clone().invert().multiply(m).multiply(was.get(b)!).multiply(sk.boneInverses[i])
+          : sk.boneInverses[i];
+      });
+    });
+    this.vrm.springBoneManager?.setInitState();
+  }
+
   /** 顔の肌の色 */ readonly skin = new THREE.Color(1, 1, 1);
   /** 使わない部品と、その揺れの骨を外す */
   private prune() {
     const head = this.vrm.humanoid.getRawBoneNode('head'),
       neck = this.vrm.humanoid.getRawBoneNode('neck'),
-      from = head!.getWorldPosition(new THREE.Vector3()).y,
       gone: THREE.SkinnedMesh[] = [];
-    let hi = 0;
     this.vrm.scene.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
       if (!m.isSkinnedMesh) return;
@@ -261,35 +357,30 @@ export class VrmBody {
         body = /Body_\d+_SKIN/.test(name);
       if (/_Face_\d+_SKIN/.test(name)) {
         this.skin.copy(tintOf(m));
-        m.geometry.computeBoundingBox();
       }
-      if (body || face) {
-        const p = m.geometry.getAttribute('position'),
-          idx = m.geometry.index!.array;
-        for (let i = 0; i < idx.length; i += 9) hi = Math.max(hi, p.getY(idx[i]));
-      }
-      const want =
-        this.part === 'all' ||
-        (this.part === 'body' && !hair) ||
-        (this.part === 'hair' && hair) ||
-        (this.part === 'face' && (face || body)) ||
-        (this.part === 'head' && (face || body || hair));
-      if (!want) gone.push(m);
-      else if (body && (this.part === 'face' || this.part === 'head')) this.behead(m, head!, neck);
+      if (this.part === 'all') return;
+      if (!face && !body && !hair) gone.push(m);
+      else if (body) this.behead(m, head!, neck);
     });
-    if (hi > from) this.top = hi - from;
     for (const m of gone) {
       m.removeFromParent();
       m.geometry.dispose();
     }
+    this.freeUnused(gone);
     if (this.part === 'all') return;
     const springs = this.vrm.springBoneManager,
       onHead = (b: THREE.Object3D) => {
         for (let o = b.parent; o; o = o.parent) if (o === head) return true;
         return false;
       };
-    for (const j of [...(springs?.joints ?? [])])
-      if (onHead(j.bone) ? this.part === 'face' || this.part === 'body' : this.part !== 'body') springs!.deleteJoint(j);
+    for (const j of [...(springs?.joints ?? [])]) if (!onHead(j.bone)) springs!.deleteJoint(j);
+  }
+  /** 使わなくなった部品の貼り絵を、メモリから消す。残した部品と共有しているものは残す */
+  private freeUnused(gone: THREE.SkinnedMesh[]) {
+    // 別の貼り絵が同じ画像を分け合うことがあるので、画像で見分ける
+    const used = new Set<unknown>();
+    this.vrm.scene.traverse((o) => texturesOf(o as THREE.Mesh).forEach((t) => used.add(t.image)));
+    for (const t of new Set(gone.flatMap(texturesOf))) if (!used.has(t.image)) drop(t);
   }
   /** 体の肌のうち、首から上だけを残す */
   private behead(m: THREE.SkinnedMesh, head: THREE.Object3D, neck: THREE.Object3D | null) {
@@ -318,31 +409,31 @@ export class VrmBody {
     g.clearGroups();
     if (Array.isArray(m.material)) m.material.forEach((_, i) => g.addGroup(0, out.length, i));
   }
-  /** 髪とまゆを染める。空なら元の色 */
-  dye(hex: string) {
-    const c = new THREE.Color(hex || '#fff');
+  /** 髪・目・服の色を替える。空なら元の色 */
+  paint(c: Colors) {
     this.vrm.scene.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
       if (!m.isSkinnedMesh) return;
       for (const q of [m.material].flat() as MToon[]) {
-        const key = `${this.id}-${q.name}`,
-          brow = /FaceBrow/i.test(q.name);
-        if (!q.color || !q.shadeColorFactor || !(brow || /hair|髪/i.test(q.name)) || TRIMS.test(key)) continue;
-        const was = (q.userData.was ??= [q.color.clone(), q.shadeColorFactor.clone()]) as THREE.Color[];
-        const lift = q.userData.lift as { value: number } | undefined;
-        if (lift) lift.value = hex ? DYE_LIFT : 0;
-        if (!hex) {
-          q.color.copy(was[0]);
-          q.shadeColorFactor.copy(was[1]);
-          continue;
-        }
-        // 用意したモデルの模様は白黒。色の付いた模様のモデルは、元の明るさで割ってから掛ける
-        const k =
-          (brow ? 0.55 : /HairBack/i.test(q.name) ? 0.72 : /HAIR_02/.test(q.name) ? 0.86 : 1) /
-          (this.id ? 1 : lightOf(q.map));
-        q.color.copy(c).multiplyScalar(k);
-        // 影は、同じ色みのまま少し鮮やかに沈める
-        q.shadeColorFactor.setRGB(c.r ** 1.25 * 0.62 * k, c.g ** 1.4 * 0.58 * k, c.b ** 1.2 * 0.66 * k);
+        const v = q.userData.tint as { value: THREE.Vector4 } | undefined;
+        if (!v) continue;
+        const n = q.name,
+          hair = /hair|髪/i.test(n) && !TRIMS.test(`${this.id}-${n}`),
+          brow = /FaceBrow/i.test(n),
+          hex =
+            hair || brow
+              ? c.hair
+              : /EyeIris/i.test(n)
+                ? c.eye
+                : /Tops|Onepiece|Dress/i.test(n)
+                  ? c.coat
+                  : /Bottoms|Pants|Skirt/i.test(n)
+                    ? c.pants
+                    : '',
+          k = brow ? 0.55 : /HairBack/i.test(n) ? 0.8 : /HAIR_02/.test(n) ? 0.88 : 1,
+          t = new THREE.Color(hex || '#000').multiplyScalar(k);
+        // w は元の模様の明るさ。割って明暗だけを残す
+        v.value.set(t.r, t.g, t.b, hex ? (q.userData.ref ??= lightOf(q)) : 0);
       }
     });
   }
@@ -637,24 +728,27 @@ export class VrmBody {
         ) +
         // 房や服の重なりに、仕上げの線を引かせない
         `${s.transparent ? '' : 'if (uMark > .5) gl_FragColor.a = .5;'}\n}`;
-      // 染めた髪は、模様の暗い毛先を持ち上げて、選んだ色を毛先まで見せる
-      if (/hair|髪|FaceBrow/i.test(q.name)) {
-        s.userData.lift = s.uniforms.uLift = { value: 0 };
+      if (PAINTED.test(q.name)) {
+        const hair = /hair|髪/i.test(q.name),
+          // 髪は、模様の暗い毛先まで選んだ色が見えるように、濃淡を弱める
+          soft = hair ? '.42' : '.6';
+        s.userData.tint = s.uniforms.uTint = { value: new THREE.Vector4(0, 0, 0, 0) };
         s.fragmentShader =
-          'uniform float uLift;\n' +
+          `uniform vec4 uTint;\nvec3 tinted(vec3 c) { return min(uTint.rgb * pow(max(dot(c, vec3(.3, .59, .11)), .0004) / uTint.w, ${soft}), vec3(1.)); }\n` +
           s.fragmentShader
             .replace(
-              'diffuseColor *= sampledDiffuseColor;',
-              'if (uLift > 0.) sampledDiffuseColor.rgb = pow(max(sampledDiffuseColor.rgb, vec3(.0005)), vec3(uLift));\n    diffuseColor *= sampledDiffuseColor;',
+              '  // #include <color_fragment>',
+              '  if (uTint.w > 0.) diffuseColor.rgb = tinted(diffuseColor.rgb);\n  // #include <color_fragment>',
             )
             .replace(
-              'texture2D( shadeMultiplyTexture, shadeMultiplyTextureUv ).rgb',
-              'pow(max(texture2D( shadeMultiplyTexture, shadeMultiplyTextureUv ).rgb, vec3(.0005)), vec3(uLift > 0. ? uLift : 1.))',
+              '  material.shadingShift = shadingShiftFactor;',
+              '  if (uTint.w > 0.) material.shadeColor = pow(diffuseColor.rgb, vec3(1.25)) * vec3(.62, .58, .66);\n  material.shadingShift = shadingShiftFactor;',
             );
-        // 細い毛束は縁の光に全体が覆われ、白い線に見えるので弱める
-        const rim = s.uniforms.parametricRimColorFactor?.value as THREE.Color | undefined;
-        rim?.multiplyScalar(0.25);
-        (s.uniforms.matcapFactor?.value as THREE.Color | undefined)?.multiplyScalar(0.4);
+        if (hair) {
+          // 細い毛束は縁の光に全体が覆われ、白い線に見えるので弱める
+          (s.uniforms.parametricRimColorFactor?.value as THREE.Color | undefined)?.multiplyScalar(0.25);
+          (s.uniforms.matcapFactor?.value as THREE.Color | undefined)?.multiplyScalar(0.4);
+        }
       }
       Object.assign(s.uniforms, this.sway);
       s.vertexShader =
@@ -676,11 +770,9 @@ export class VrmBody {
     }
   }
 
-  /** 重ねる相手の層。髪だけの層は、下の層の頭に合わせる */ private mate: VrmBody | null = null;
   /** ゲームのモデルに重ねる。null なら外す */
-  attach(m: CharModel | null, mate: VrmBody | null = null) {
+  attach(m: CharModel | null) {
     this.host = m;
-    this.mate = mate;
     this.group.removeFromParent();
     const s: Sway | null = m?.swaying ?? null;
     if (s) {
@@ -690,14 +782,92 @@ export class VrmBody {
     this.wind = s;
     this.last.set(NaN, 0, 0);
     if (!m) return;
-    // 全身なら頭の高さを、頭だけなら頭の大きさを、合わせる相手にそろえる
-    this.group.scale.setScalar(
-      this.full ? m.jointY('head') / this.headY : (mate ? mate.top * mate.group.scale.x : m.headTop) / this.top,
-    );
+    // 頭の高さをゲームの人物にそろえる。カメラと相手との目線が合う
+    this.group.scale.setScalar(m.jointY('head') / this.headY);
+    this.measure(m);
     m.group.add(this.group);
   }
-  private get full() {
-    return this.part === 'all' || this.part === 'body';
+  /** 服の骨ごとの伸び縮み（服の型紙に対する、このモデルの体の比） */ private sizes: {
+    from: string;
+    to: THREE.Object3D;
+    back: THREE.Quaternion;
+    size: THREE.Vector3;
+  }[] = [];
+  /** 服の足首の高さ */ private heel = 0;
+  /** モデルの立ち姿の関節から、体型の比を求める */
+  private measure(m: CharModel) {
+    const at = new Map<string, THREE.Vector3>(),
+      k = this.group.scale.x,
+      node = new Map<string, THREE.Object3D>([
+        ['hips', this.hips],
+        ...this.bones.map((b): [string, THREE.Object3D] => [b.from, b.to]),
+      ]),
+      post = new Map(this.bones.map((b) => [b.from, b.post]));
+    // 4本の指は、中指を代表にする
+    for (const b of this.bones) if (/Middle/.test(b.name)) node.set(b.from, b.to);
+    for (const [n, o] of node) at.set(n, this.stand.get(o)!.clone().multiplyScalar(k));
+    const ratio = (a: string, b: string, from = 0.7, to = 1.35) => {
+        const [p, q] = [at.get(a), at.get(b)];
+        return p && q ? THREE.MathUtils.clamp(p.distanceTo(q) / Math.max(0.01, m.span(a, b)), from, to) : 1;
+      },
+      // 横幅は肩幅、手足の太さは肩幅と長さの間を取る
+      wide = ratio('armL1', 'armR1'),
+      arm = ratio('armL1', 'armL2'),
+      fore = ratio('armL2', 'handL'),
+      thigh = ratio('legL1', 'legL2'),
+      shin = ratio('legL2', 'footL'),
+      hip = Math.sqrt(wide * ratio('legL1', 'legR1', 0.8, 1.25)),
+      hand = ratio('handL', 'fingL1'),
+      foot = ratio('footL', 'toeL'),
+      mid = (a: number) => Math.sqrt(a * wide),
+      size: Record<string, [number, number, number]> = {
+        hips: [hip, ratio('hips', 'spine'), hip],
+        spine: [mid(hip), ratio('spine', 'torso'), mid(hip)],
+        torso: [wide, ratio('torso', 'neck'), mid(1)],
+        neck: [mid(1), 1, mid(1)],
+        head: [1, 1, 1],
+        clav: [wide, mid(1), mid(1)],
+        arm1: [mid(arm), arm, mid(arm)],
+        arm2: [mid(fore), fore, mid(fore)],
+        hand: [hand, hand, hand],
+        fing1: [hand, hand, hand],
+        fing2: [hand, hand, hand],
+        leg1: [mid(thigh), thigh, mid(thigh)],
+        leg2: [mid(shin), shin, mid(shin)],
+        foot: [foot, foot, foot],
+        toe: [foot, foot, foot],
+      };
+    // 腕は細身のモデルに合わせて少し詰め、手は頭に合わせて小さくする。ゆとりは型紙の側にある（people.ts の drape）
+    for (const [n, k] of [
+      ['arm1', 0.88],
+      ['arm2', 0.9],
+      ['hand', 0.9],
+      ['fing1', 0.9],
+      ['fing2', 0.9],
+      ['leg1', 0.96],
+      ['leg2', 0.96],
+    ] as const) {
+      size[n][0] *= k;
+      size[n][2] *= k;
+    }
+    this.heel = m.jointY('footL') * foot;
+    this.sizes = [...node].map(([from, to]) => ({
+      from,
+      to,
+      back: (post.get(from) ?? new THREE.Quaternion()).clone().invert(),
+      size: new THREE.Vector3(...size[from.replace(/^(clav|arm|hand|fing|leg|foot|toe)[LR]/, '$1')]).multiplyScalar(
+        m.scale,
+      ),
+    }));
+  }
+  /** 服の骨を、いまのモデルの関節に合わせて置く */
+  private tailor(m: CharModel) {
+    for (const { from, to, back, size } of this.sizes) {
+      to.getWorldPosition(T);
+      to.getWorldQuaternion(Q);
+      if (this.old) Q.multiply(HALF);
+      m.place3(from, U2.compose(T, Q.multiply(back), size));
+    }
   }
   /** 1コマ進める。表情と光を写し、揺れに使う時間をためる */
   tick(
@@ -713,15 +883,6 @@ export class VrmBody {
     this.dark.value = look.dark ? 1 : 0;
   }
 
-  /** 頭の付け根を、重ねる相手の頭の付け根に合わせる */
-  private align(m: CharModel) {
-    const own = this.vrm.humanoid.getNormalizedBoneNode('head')!,
-      to = this.mate ? this.mate.vrm.humanoid.getNormalizedBoneNode('head')! : m.bone.head;
-    this.group.worldToLocal(to.getWorldPosition(T));
-    this.group.worldToLocal(own.getWorldPosition(U));
-    this.vrm.scene.position.copy(T.sub(U));
-    THREE.Group.prototype.updateMatrixWorld.call(this.group, true);
-  }
   /** ゲームの骨の姿勢を写す */
   private follow(m: CharModel) {
     const put = (o: THREE.Object3D, q: THREE.Quaternion) =>
@@ -742,12 +903,10 @@ export class VrmBody {
     for (const b of this.bones) put(b.to, END.copy(b.pre).multiply(m.bone[b.from].quaternion).multiply(b.post));
     for (const t of this.tips) put(t.to, END.setFromAxisAngle(t.axis, THREE.MathUtils.lerp(t.open, t.shut, m.gripped)));
     const redo = () => THREE.Group.prototype.updateMatrixWorld.call(this.group, true);
-    this.vrm.scene.position.set(0, 0, 0);
     redo();
-    if (!this.full) this.align(m);
     // 手は武器を握る位置へ、足は床の位置へ届かせる
-    const lift = this.ankle * size - m.jointY('footL');
-    for (const [a, b, c, g] of this.full ? this.limbs : []) {
+    const lift = (this.part === 'all' ? this.ankle * size : this.heel) - m.jointY('footL');
+    for (const [a, b, c, g] of this.limbs) {
       m.bone[g].getWorldPosition(T);
       if (g.startsWith('foot')) T.add(U.set(0, lift * m.scale, 0));
       c.getWorldQuaternion(END);
@@ -756,6 +915,7 @@ export class VrmBody {
       c.quaternion.copy(c.parent!.getWorldQuaternion(Q).invert().multiply(keep));
     }
     redo();
+    this.tailor(m);
     const dt = this.pending;
     this.pending = 0;
     this.group.getWorldPosition(A);
@@ -774,51 +934,57 @@ export class VrmBody {
 
   dispose() {
     this.attach(null);
+    this.vrm.scene.traverse((o) => texturesOf(o as THREE.Mesh).forEach(drop));
     void import('@pixiv/three-vrm').then(({ VRMUtils }) => VRMUtils.deepDispose(this.vrm.scene));
   }
 }
 
-/** 主人公に重ねる層のまとまり */
+/** 主人公が着ているモデル */
 export class Avatar {
-  /** いま着ているモデル */ host: CharModel | null = null;
-  /** ふだん着せておくモデル（操作する主人公） */ home: CharModel | null = null;
-  constructor(
-    private layers: VrmBody[],
-    /** 主人公の体の、隠す所 */ readonly hide: Bare | 'all',
-    readonly name: string,
-  ) {}
-  /** 顔の肌の色。主人公の手などを合わせる */
+  /** いま着ている人物 */ private host: CharModel | null = null;
+  /** ふだん着せておく人物（操作する主人公） */ home: CharModel | null = null;
+  constructor(private body: VrmBody) {}
+  /** 体に主人公の服を着せるか */
+  get suit() {
+    return this.body.part === 'head';
+  }
   get skin() {
-    return this.layers.find((l) => l.part === 'head' || l.part === 'face')?.skin ?? null;
+    return this.body.skin;
   }
-  get added() {
-    return this.layers.reduce((n, l) => n + l.added, 0);
+  get name() {
+    return this.body.name;
   }
-  /** 着るモデルを替える。null なら脱ぐ */
+  get id() {
+    return this.body.id;
+  }
+  /** 着せる人物を替える。null なら脱がせる */
   wear(m: CharModel | null) {
     if (this.host === m) return;
     this.host?.cover(null);
     this.host = m;
     m?.cover(this);
-    this.layers.forEach((l, i) => l.attach(m, i ? this.layers[0] : null));
+    this.body.attach(m);
   }
   goHome() {
     this.wear(this.home);
   }
   tick(...a: Parameters<VrmBody['tick']>) {
-    for (const l of this.layers) l.tick(...a);
+    this.body.tick(...a);
   }
-  dye(hex: string) {
-    for (const l of this.layers) l.dye(hex);
+  paint(c: Colors) {
+    this.body.paint(c);
   }
   dispose() {
     this.wear(null);
     this.home = null;
-    for (const l of this.layers) l.dispose();
+    this.body.dispose();
   }
 }
-/** いま着ているもの。なければ null。dye は髪の色 */
-export const AVATAR: { body: Avatar | null; dye: string } = { body: null, dye: '' };
+/** いま着ているモデルと、選んだ色 */
+export const AVATAR: { body: Avatar | null; colors: Colors } = {
+  body: null,
+  colors: { hair: '', eye: '', coat: '', pants: '' },
+};
 
 /** VRM（中身は glTF のひとまとめの形式）か */
 export const isVrm = (b: ArrayBuffer) => b.byteLength > 20 && new DataView(b).getUint32(0, true) === 0x46546c67;
@@ -849,7 +1015,7 @@ function shrink(root: THREE.Object3D, most: number) {
 }
 
 /** VRM を読み込んで、着せられる形にする。使うときだけライブラリを取りに行く */
-export async function parseVrm(data: ArrayBuffer, part: Part = 'all', id = ''): Promise<VrmBody> {
+export async function parseVrm(data: ArrayBuffer, part: Part = 'all', id = '', tall = 1): Promise<VrmBody> {
   if (!isVrm(data)) throw new Error('VRMファイルではありません');
   const [{ GLTFLoader }, { VRMLoaderPlugin, VRMSpringBoneJoint, VRMUtils }] = await Promise.all([
     import('three/addons/loaders/GLTFLoader.js'),
@@ -863,6 +1029,6 @@ export async function parseVrm(data: ArrayBuffer, part: Part = 'all', id = ''): 
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(vrm);
-  if (isTouch()) shrink(gltf.scene, 2048);
-  return new VrmBody(vrm, VRMSpringBoneJoint, part, id);
+  if (isTouch()) shrink(gltf.scene, 1024);
+  return new VrmBody(vrm, VRMSpringBoneJoint, part, id, tall);
 }

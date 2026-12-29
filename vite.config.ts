@@ -1,5 +1,4 @@
 import { execSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import { packVoices } from './tools/voice/pack.ts';
 
@@ -22,7 +21,6 @@ export default defineConfig({
   define: {
     __BUILD__: JSON.stringify(build()),
     // public/model.vrm を置いてビルドすると、最初からその姿で始まる
-    __MODEL__: JSON.stringify(existsSync('public/model.vrm')),
   },
   assetsInclude: ['**/*.bin'],
   build: { target: 'es2021', chunkSizeWarningLimit: 9000 },

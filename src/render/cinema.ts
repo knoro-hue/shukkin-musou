@@ -1,13 +1,12 @@
 import { BLEND } from './blaze';
 import { CatModel } from './cat';
 import * as THREE from 'three';
-import { lookName, type HairId } from '../config/hairs';
-import { type HeroId, type OutfitId } from '../config/heroes';
+import { type OutfitId } from '../config/heroes';
 import type { Element } from '../config/look';
 import type { WeaponId } from '../config/weapons';
 import { rand } from '../core/math';
 import { graspOf, Held } from './held';
-import { heroModel } from './models';
+import { heroModel, suitName } from './models';
 import { AVATAR } from './vrm';
 import type { CharModel } from './rig';
 
@@ -108,9 +107,15 @@ export class Cinema {
   /** 必殺ボタンを押した瞬間に呼ぶ。人と武器は変わったときだけ作り直す */
   /** 奥義のときだけ、猫も映る */
   private cat: CatModel | null = null;
-  /** 主人公の髪型 */ hair: HairId = 'own';
-  play(id: HeroId, outfit: OutfitId, weapon: WeaponId | null, el: Element, arm = PLAIN, cat: CatModel | null = null) {
-    this.prepare(id, outfit, weapon, arm);
+  play(
+    cut: 'f' | 'm',
+    outfit: OutfitId,
+    weapon: WeaponId | null,
+    el: Element,
+    arm = PLAIN,
+    cat: CatModel | null = null,
+  ) {
+    this.prepare(cut, outfit, weapon, arm);
     if (cat && (this.cat?.id !== cat.id || this.cat.collar !== cat.collar)) {
       this.cat?.dispose();
       this.cat = new CatModel(cat.id, cat.collar);
@@ -136,18 +141,18 @@ export class Cinema {
   }
   /** 遊び始めるときに用意しておき、初回の引っかかりをなくす */
   prepare(
-    id: HeroId,
+    cut: 'f' | 'm',
     outfit: OutfitId,
     weapon: WeaponId | null,
     { kind, tier }: { kind: number; tier: number } = PLAIN,
   ) {
-    const who = lookName(id, outfit, this.hair);
+    const who = suitName(cut, outfit);
     if (this.who !== who) {
       this.dropHeld();
       this.model?.group.removeFromParent();
       this.model?.dispose();
-      this.model = heroModel(id, outfit, this.hair);
-      this.model.dye(AVATAR.dye);
+      this.model = heroModel(cut, outfit);
+      this.model.paint(AVATAR.colors);
       this.who = who;
       this.armed = undefined;
       this.model.group.children[2].visible = false;
@@ -169,8 +174,8 @@ export class Cinema {
     this.held?.dispose();
     this.held = null;
   }
-  dye(hex: string) {
-    this.model?.dye(hex);
+  paint() {
+    this.model?.paint(AVATAR.colors);
   }
   stop() {
     AVATAR.body?.goHome();

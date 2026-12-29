@@ -14,7 +14,7 @@ import { audio, setVibrate, vibrate } from '../audio/audio';
 import type { BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
 import { carry, floorName, inHall } from '../config/hall';
-import { HERO_IDS, HEROES, type HeroId } from '../config/heroes';
+import { STARTERS } from '../config/heroes';
 import { LIFE } from '../config/life';
 import { CINEMA_GRADE, MENACE, SPRAY } from '../config/look';
 import { JOKER } from '../config/rivals';
@@ -28,8 +28,6 @@ import type { FightView } from '../ui/command';
 import { Input } from '../input/input';
 import { equip } from '../life/life';
 import { Player, type Finisher } from '../player/player';
-import { AVATARS } from '../config/avatars';
-import { AVATAR } from '../render/vrm';
 import { GLOSS, outlineMaterial, metalMaterial, toonMaterial } from '../render/materials';
 import { photoTexture } from '../render/photo';
 import { renderPortraits } from '../render/portraits';
@@ -189,21 +187,18 @@ export class Game extends MenuFlow {
     return {
       start: (plus) => {
         this.ui.editing = false;
-        const look = this.style(),
-          { hero } = look,
-          weapon = HEROES[hero].weapon;
+        const weapon = STARTERS[0];
         this.choose({
-          hero,
+          hero: this.kit.voice,
           weapon,
           element: elementOf(WEAPONS[weapon].style),
-          outfit: look.outfit,
-          hair: look.hair,
+          outfit: this.outfit(),
           cat: CAT_IDS[0],
           plus,
         });
       },
       go: (c) => this.newRun(c),
-      style: () => this.styling(),
+      edit: () => this.styling(),
       settle: () => {
         this.decide();
         this.toTitle();
@@ -302,23 +297,15 @@ export class Game extends MenuFlow {
         this.grown();
         this.save();
       },
-      cut: (id) => {
-        this.life.hair = id;
-        this.grown();
-        this.save();
-      },
       vrm: {
         take: (id) => this.takeVrm(id),
-        hair: (id) => this.takeHair(id),
-        hairId: () => this.parts.hair,
         own: (on) => this.takeBody(on),
-        isOwn: () => this.parts.own,
-        dye: (id) => this.dyeHair(id),
-        dyeId: () => this.parts.dye,
+        isOwn: () => this.style.own,
+        paint: (part, hex) => this.tint(part, hex),
+        colors: () => this.style.colors,
         pick: () => this.pickVrm(),
-        off: () => this.dropVrm(),
-        name: () => (this.avatar ? AVATARS[this.avatar].name : this.file ? (AVATAR.body?.name ?? 'VRM') : ''),
-        id: () => this.avatar,
+        id: () => (this.file ? '' : this.style.who),
+        kit: () => this.kit,
       },
       settings: (s) => {
         store.data.settings = s;
@@ -365,7 +352,7 @@ export class Game extends MenuFlow {
       banner: (n, r, sec) => this.ui.banner(n, r, sec),
       arte: (a, b, el) => {
         this.cinema.play(
-          this.player.hero,
+          this.player.cut,
           this.player.outfit,
           this.player.armed,
           el,
@@ -497,7 +484,7 @@ export class Game extends MenuFlow {
       [
         '必殺技',
         () => {
-          cinema.prepare(store.data.run?.life.hero ?? HERO_IDS[0], 'suit', null);
+          cinema.prepare(this.kit.cut, 'suit', null);
           return display.prepare(cinema.scene, cinema.cam);
         },
       ],
@@ -509,7 +496,7 @@ export class Game extends MenuFlow {
     }
     progress(1, '');
     this.toTitle();
-    void this.startVrm();
+    await this.startVrm();
     audio.preload();
     requestAnimationFrame((t) => {
       this.last = t;
@@ -941,7 +928,7 @@ export class Game extends MenuFlow {
 
   private blockT = 0;
 
-  private portraits: Record<BossId | HeroId, string> | null = null;
+  private portraits: Record<BossId, string> | null = null;
 
   /** 強敵は赤い気配を、主人公は色のない縁の光を背負う */
   private menace() {

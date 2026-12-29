@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import type { BossId } from '../config/bosses';
 import type { EnemyId } from '../config/enemies';
-import { lookName, type HairId } from '../config/hairs';
-import type { HeroId, OutfitId } from '../config/heroes';
+import type { OutfitId } from '../config/heroes';
 import { figure } from './figure';
 import { person, personBones } from './people';
 import { RigBuilder, type BoneDefs, type CharModel } from './rig';
@@ -11,19 +10,24 @@ const cyl = (r0: number, r1: number, h: number, n = 10) => new THREE.CylinderGeo
 const sph = (r: number, w = 10, h = 8) => new THREE.SphereGeometry(r, w, h);
 const PI = Math.PI;
 
-/** 選んだ主人公。胸の社員証が目印 */
-export const heroModel = (id: HeroId, outfit: OutfitId = 'suit', hair: HairId = 'own') =>
-  figure({
-    key: lookName(id, outfit, hair),
+/** 着ている服の素材の名前。cut は型紙（f＝女性用、m＝男性用） */
+export const suitName = (cut: 'f' | 'm', outfit: OutfitId) => `${cut}-${outfit}`;
+/** 主人公の服と骨。頭はなく、モデルを着るまでは見えない（vrm.ts の Avatar） */
+export const heroModel = (cut: 'f' | 'm', outfit: OutfitId = 'suit') => {
+  const m = figure({
+    key: suitName(cut, outfit),
     scale: 1.14,
     extra: (b) => {
-      // 名札。体の幅に合わせる
-      const [x, y] = id === 'taira' ? [-0.066, 0.16] : [-0.07, 0.27];
+      // 社員証。体の幅に合わせる
+      const [x, y] = cut === 'f' ? [-0.066, 0.16] : [-0.07, 0.27];
       b.box('torso', 0.05, 0.034, 0.006, 0xffffff, { p: [x, y, 0.127] }).box('torso', 0.05, 0.01, 0.008, 0xc81e28, {
         p: [x, y + 0.013, 0.127],
       });
     },
   });
+  m.cover(null, true);
+  return m;
+};
 
 export function enemyModel(id: EnemyId): CharModel {
   if (id === 'tout')

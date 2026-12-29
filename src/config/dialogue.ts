@@ -7,7 +7,7 @@ export const TEXT = {
       '街',
       '国土交通省 Project PLATEAU の3D都市モデル（東京都千代田区 2025年度）を加工して作成<br>https://www.mlit.go.jp/plateau/',
     ],
-    ['人物', 'VRoid Studio の公式サンプルモデルと、CC0 のサンプルモデルを加工。着替え用の3Dモデル6体も CC0'],
+    ['人物', 'VRoid Studio の公式サンプルモデルと、CC0 のサンプルモデルを加工。主人公の3Dモデル6体も CC0'],
     [
       '動き',
       'Quaternius Universal Animation Library 1・2（CC0）<br>CMU Graphics Lab Motion Capture Database（BVH変換 Bruce Hahne）<br>The motion data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.',

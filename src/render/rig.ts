@@ -16,7 +16,7 @@ import { Springs, type Sway } from './spring';
 import { smoothShape } from './smooth';
 import { FINE, NEAR } from './tier';
 import type { Avatar } from './vrm';
-import { bareShape, skinTone } from './people';
+import { bareShape, shadeAt, skinTone } from './people';
 import { DIVE } from '../config/turns';
 /** 1秒に足が回る数の上限 */
 const CADENCE_MAX = 2.05;
@@ -253,52 +253,70 @@ export class CharModel {
     this.edge.visible = near;
     this.group.children[2].visible = near;
   }
-  /** 重ねて着ている VRM。元の体は骨だけを使い、描かない */ private body: Avatar | null = null;
+  /** 着ているモデル */ private body: Avatar | null = null;
   /** 髪のばね */
   get swaying() {
     return this.sway ?? null;
   }
-  cover(b: Avatar | null) {
+  /** 服の型紙としての体か。モデルを着るまで、何も描かない */ private shell = false;
+  /** 服の骨。モデルの関節に合わせて、位置と長さを変えて置く */ private fit: THREE.Bone[] | null = null;
+  /** モデルを着る。suit なら主人公の服を、モデルの体型に合わせて重ねる */
+  cover(b: Avatar | null, shell = this.shell) {
     this.body = b;
-    const all = b?.hide === 'all',
-      bare = b && b.hide !== 'all' ? b.hide : null,
-      geo = (g: THREE.BufferGeometry) => (bare ? bareShape(g, bare) : g);
-    this.whole ??= [this.near, this.far];
-    this.toon.visible = this.line.visible = !all;
-    this.near = geo(this.whole[0]);
-    this.far = this.whole[1] && geo(this.whole[1]);
-    // 影だけに写す形も合わせる（材質は全員で共有しているので、隠すときは層で切り替える）
-    const cast = this.group.children[2] as THREE.SkinnedMesh;
-    cast.geometry = this.far ?? this.near;
-    cast.layers.set(all ? 31 : CASTER);
-    (this.group.children[0] as THREE.SkinnedMesh).geometry = this.near;
-    (this.edge as THREE.SkinnedMesh).geometry =
-      (this.near.userData.line as THREE.BufferGeometry | undefined) ?? this.near;
-    this.fine = false;
-    this.refine();
-    (this.toon.userData.flesh as THREE.Vector3 | undefined)?.set(1, 1, 1);
-    if (b?.skin && bare === 'head') this.match(b.skin);
-  }
-  /** 外す前の形。[近く, 遠く] */ private whole: [THREE.BufferGeometry, THREE.BufferGeometry | undefined] | null = null;
-  /** 手などの肌の色を、着ている顔の肌（sRGB）に合わせる */
-  private match(skin: THREE.Color) {
-    const v = this.toon.userData.flesh as THREE.Vector3 | undefined;
-    if (!v || !this.toon.map) return;
+    if (shell && !this.shell) {
+      this.shell = true;
+      const at = (n: string) => this.restAt(n);
+      this.near = bareShape(this.near, at);
+      if (this.far) this.far = bareShape(this.far, at);
+      const [mesh, edge, cast] = this.group.children as THREE.SkinnedMesh[];
+      mesh.geometry = this.near;
+      edge.geometry = (this.near.userData.line as THREE.BufferGeometry | undefined) ?? this.near;
+      cast.geometry = this.far ?? this.near;
+      // 骨の代わりに置く場所。元の骨は、動きを決めるためだけに使う
+      this.fit = this.bones.map(() => {
+        const q = new THREE.Bone();
+        q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false;
+        return q;
+      });
+      const sk = new THREE.Skeleton(this.fit, mesh.skeleton.boneInverses);
+      for (const m of [mesh, edge, cast]) m.bind(sk, m.bindMatrix);
+    }
+    const on = !shell || !!b?.suit;
+    this.toon.visible = this.line.visible = on;
+    // 影だけに写す形は材質を全員で共有しているので、層で切り替える
+    this.group.children[2].layers.set(on ? CASTER : 31);
+    const flesh = this.toon.userData.flesh as THREE.Vector3 | undefined;
+    if (!flesh || !b?.suit || !this.toon.map) return;
+    // 手などの肌の色を、着ている顔の肌に合わせる
     const own = new THREE.Color().setRGB(...skinTone(this.toon.map), THREE.SRGBColorSpace),
-      k = (a: number, b: number) => THREE.MathUtils.clamp(a / Math.max(0.02, b), 0.6, 1.5);
-    v.set(k(skin.r, own.r), k(skin.g, own.g), k(skin.b, own.b));
+      k = (x: number, y: number) => THREE.MathUtils.clamp(x / Math.max(0.02, y), 0.6, 1.5);
+    flesh.set(k(b.skin.r, own.r), k(b.skin.g, own.g), k(b.skin.b, own.b));
   }
-  /** 髪を染める。空なら元の色 */
-  dye(hex: string) {
-    const v = this.toon.userData.dye as THREE.Vector4 | undefined;
-    if (!v) return;
-    const c = new THREE.Color(hex || '#000');
-    v.set(c.r, c.g, c.b, hex ? 1 : 0);
+  /** 服の骨を置く */
+  place3(name: string, at: THREE.Matrix4) {
+    this.fit?.[this.bones.indexOf(this.bone[name])]?.matrixWorld.copy(at);
   }
-  /** 頭の付け根から頭頂まで */
-  get headTop() {
-    const k = this.toon.map?.userData.skull as number[] | undefined;
-    return k ? k[1] + 0.012 + k[3] - this.jointY('head') : 0.2;
+  /** 立ち姿での、2つの関節の間 */
+  span(a: string, b: string) {
+    return this.restAt(a).distanceTo(this.restAt(b));
+  }
+  restAt(name: string) {
+    const v = new THREE.Vector3();
+    for (let b: THREE.Object3D | null = this.bone[name]; b instanceof THREE.Bone; b = b.parent)
+      v.add(this.rest[this.bones.indexOf(b)]);
+    return v;
+  }
+  /** 上着とボトムスの色を替える。空なら元の色 */
+  paint({ coat, pants }: { coat: string; pants: string }) {
+    const map = this.toon.map,
+      put = (id: string, hex: string, ...at: [number, number, number, number]) => {
+        const v = this.toon.userData[id] as THREE.Vector4 | undefined;
+        if (!v || !map) return;
+        const c = new THREE.Color(hex || '#000');
+        v.set(c.r, c.g, c.b, hex ? shadeAt(map, ...at) : 0);
+      };
+    put('coat', coat, 0.05, 0.02, 0.34, 0.28);
+    put('pants', pants, 0.45, 0.35, 0.28, 0.19);
   }
   /** 立ち姿での、関節の高さ */
   jointY(name: string) {

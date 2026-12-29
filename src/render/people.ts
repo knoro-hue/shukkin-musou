@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import LOW from '../people/crowd.json';
 import { BONES, PARENT } from './motion';
 import type { BoneDefs } from './rig';
-import { HAIRS, type HairId } from '../config/hairs';
 import { HAIR } from '../config/look';
-import { graft, root, type Raw } from './hair';
+import { stocked } from '../save/stock';
+import { root, type Raw } from './hair';
 import { isHair, skullOf, strands, type Skull } from './strands';
 import { makeCanvas } from './textures';
 
@@ -36,6 +36,8 @@ export interface Person {
 /** スカートの人物。蹴りや転倒で足が上がっても困らないよう、下に黒いショートパンツを履かせる */
 const SKIRTS = new Set(['mint']);
 /** コートと長いカーディガンの人物。裾が揺れる（tools/people/cast.py） */
+/** すそが体から離れて揺れる上着 */
+export const JACKET = /^[fm]-(suit|three|double|blazer|tweed)$/;
 const LONG = /-(coat|knit)$|^(kuroki|morishita|uncle|walk2|walk3)$/;
 const maps = new Map<string, THREE.Texture>(),
   people = new Map<string, Person>(),
@@ -57,26 +59,10 @@ async function picture(name: string, src: string) {
 /** 着替えの素材は別のファイルに置き、選んだときに読み込む（public/people） */
 export function loadLook(name: string): Promise<void> {
   if (hasLook(name)) return Promise.resolve();
-  const [body, hair] = split(name);
-  if (hair) return Promise.all([loadLook(body), loadLook(HAIRS[hair].from)]).then(() => {});
   let w = waits.get(name);
   if (!w) {
-    const url = `${import.meta.env.BASE_URL}people/${name}`;
     w = (async () => {
-      const [bin, pic] = await Promise.all(
-        ['bin', 'webp'].map(async (ext) => {
-          // 電波が途切れることがあるので、だめなら間をおいて2回までやり直す
-          for (let n = 0; ; n++)
-            try {
-              const r = await fetch(`${url}.${ext}`);
-              if (!r.ok) throw new Error(`${name}.${ext}: ${r.status}`);
-              return await r.arrayBuffer();
-            } catch (e) {
-              if (n > 1) throw e;
-              await new Promise((ok) => setTimeout(ok, 600 * (n + 1)));
-            }
-        }),
-      );
+      const [bin, pic] = await Promise.all(['bin', 'webp'].map((ext) => stocked(`people/${name}.${ext}`)));
       const src = URL.createObjectURL(new Blob([pic], { type: 'image/webp' }));
       await picture(name, src).finally(() => URL.revokeObjectURL(src));
       files.set(name, new Uint8Array(bin));
@@ -86,12 +72,7 @@ export function loadLook(name: string): Promise<void> {
   }
   return w;
 }
-/** 「素材~髪型」を分ける */
-const split = (name: string) => name.split('~') as [string, HairId | undefined];
-export const hasLook = (name: string): boolean => {
-  const [body, hair] = split(name);
-  return hair ? hasLook(body) && hasLook(HAIRS[hair].from) : files.has(name) || `../people/${name}.bin` in BINS;
-};
+export const hasLook = (name: string): boolean => files.has(name) || `../people/${name}.bin` in BINS;
 
 /** 貼り絵を先に読み込む。遊び始めてから人物が白く見えるのを防ぐ */
 export async function loadPeople() {
@@ -301,59 +282,14 @@ function tone(im: CanvasImageSource, W: number): V3 {
     }
   return sum.map((v) => v / Math.max(1, n)) as V3;
 }
-/** 借りた髪の貼り絵を、元の髪の色に染めて差し替える */
-function dye(body: THREE.Texture, donor: THREE.Texture): THREE.Texture {
-  const a = body.image as HTMLImageElement,
-    b = donor.image as HTMLImageElement,
-    W = a.width,
-    w = W / 4,
-    h = W / 2,
-    [cv, g] = makeCanvas(W, W);
-  g.drawImage(a, 0, 0);
-  g.clearRect(W * 0.75, 0, w, h);
-  g.drawImage(b, b.width * 0.75, 0, b.width / 4, b.width / 2, W * 0.75, 0, w, h);
-  const to = tone(a, W),
-    from = tone(b, b.width),
-    lum = (c: ArrayLike<number>) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11,
-    d = g.getImageData(W * 0.75, 0, w, h),
-    q = d.data,
-    k = 1 / Math.max(0.02, lum(from));
-  for (let i = 0; i < q.length; i += 4) {
-    // 明暗の模様だけを借りる
-    const v = Math.min(2.2, (lum([q[i] / 255, q[i + 1] / 255, q[i + 2] / 255]) * k) ** 0.85),
-      over = Math.max(0, v - 1.35) * 0.35;
-    for (let j = 0; j < 3; j++) q[i + j] = Math.min(255, (to[j] * Math.min(v, 1.6) + over) * 255);
-  }
-  g.putImageData(d, W * 0.75, 0);
-  const t = new THREE.CanvasTexture(cv);
-  t.flipY = false;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-/** 付け替えた姿は、最近の分だけ残す。貼り絵が大きいので、試着のたびに増やさない */
-const fitted: string[] = [];
-
 export function person(name: string): Person {
   const old = people.get(name);
   if (old) return old;
-  const [base, hair] = split(name),
-    q = source(base),
+  const q = source(name),
     { skull: k, bones, mark } = q,
-    bone = BONES.indexOf('head');
-  let r = q.raw,
-    map = maps.get(base)!;
-  if (hair) {
-    const from = source(HAIRS[hair].from);
-    r = graft(r, k, from.raw, from.skull);
-    map = dye(map, maps.get(HAIRS[hair].from)!);
-    fitted.push(name);
-    if (fitted.length > 4) {
-      const gone = fitted.shift()!;
-      people.get(gone)?.map.dispose();
-      people.delete(gone);
-    }
-  } else r = { ...r, pos: r.pos.slice() };
+    bone = BONES.indexOf('head'),
+    map = maps.get(name)!;
+  let r: Raw = { ...q.raw, pos: q.raw.pos.slice() };
   r = root(r, k, bone);
   const V = r.pos.length / 3,
     geo = new THREE.BufferGeometry(),
@@ -375,7 +311,7 @@ export function person(name: string): Person {
   set('aHair', strands(r.pos, r.uv, r.index, k), 4);
   geo.setIndex(new THREE.BufferAttribute(r.index, 1));
   geo.userData.far = r.far;
-  if (SKIRTS.has(base)) {
+  if (SKIRTS.has(name)) {
     const hip = bones.legR1[1];
     map.userData.shorts = [hip - (hip - bones.legR2[1]) * 0.45, hip + 0.08];
   }
@@ -394,7 +330,7 @@ export function person(name: string): Person {
   map.userData.nose = mark.nose[2];
   map.userData.skull = [k.c[0], k.eye, k.c[2], k.r[1]];
   map.userData.roots = tone(map.image as CanvasImageSource, (map.image as HTMLImageElement).width);
-  const out = { skirt: SKIRTS.has(base), long: LONG.test(base), geo, bones, mark, map };
+  const out = { skirt: SKIRTS.has(name), long: LONG.test(name) || JACKET.test(name), geo, bones, mark, map };
   people.set(name, out);
   return out;
 }
@@ -420,14 +356,120 @@ export function lineShape(geo: THREE.BufferGeometry) {
   return farShape(geo, all instanceof Uint32Array ? Uint32Array.from(idx) : Uint16Array.from(idx));
 }
 
-/** 着るものに合わせて外す所。head は首から上の全部、hair は髪だけ */
-export type Bare = 'head' | 'hair';
-const bared = new WeakMap<THREE.BufferGeometry, Partial<Record<Bare, THREE.BufferGeometry>>>();
-/** 頭か髪の面を省いた形 */
-export function bareShape(geo: THREE.BufferGeometry, bare: Bare): THREE.BufferGeometry {
-  const kept = bared.get(geo) ?? {};
-  bared.set(geo, kept);
-  if (kept[bare]) return kept[bare];
+const bared = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+/**
+ * 布の落ち感を付ける。体に沿った型紙に、裾へ向かって広がるゆとりと、縦に落ちるしわ、裾と袖口のたまりを足す。
+ * at は、立ち姿での関節の場所
+ */
+function drape(g: THREE.BufferGeometry, at: (name: string) => THREE.Vector3) {
+  const pos = (g.getAttribute('position') as THREE.BufferAttribute).clone(),
+    nor = (g.getAttribute('normal') as THREE.BufferAttribute).clone(),
+    uv = g.getAttribute('uv'),
+    sk = g.getAttribute('skinIndex'),
+    wt = g.getAttribute('skinWeight'),
+    idx = g.index!.array,
+    id = (n: string) => BONES.indexOf(n),
+    smooth = (v: number) => THREE.MathUtils.smoothstep(v, 0, 1),
+    // 布の継ぎ目で頂点が分かれていても、同じ場所の向きをそろえて求める
+    facing = () => {
+      const sum = new Map<string, THREE.Vector3>(),
+        key = (i: number) =>
+          `${Math.round(first[i * 3] * 5e3)},${Math.round(first[i * 3 + 1] * 5e3)},${Math.round(first[i * 3 + 2] * 5e3)}`,
+        [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+      for (let i = 0; i < idx.length; i += 3) {
+        a.fromBufferAttribute(pos, idx[i]);
+        b.fromBufferAttribute(pos, idx[i + 1]).sub(a);
+        c.fromBufferAttribute(pos, idx[i + 2]).sub(a);
+        b.cross(c);
+        for (let k = 0; k < 3; k++) {
+          const q = key(idx[i + k]);
+          sum.set(q, (sum.get(q) ?? new THREE.Vector3()).add(b));
+        }
+      }
+      return (i: number) => (sum.get(key(i)) ?? new THREE.Vector3(0, 1, 0)).clone().normalize();
+    },
+    first = pos.array.slice(),
+    was = facing(),
+    limb = (['L', 'R'] as const)
+      .flatMap((s) => [
+        { bones: [`leg${s}1`, `leg${s}2`], end: `foot${s}`, leg: true },
+        { bones: [`arm${s}1`, `arm${s}2`], end: `hand${s}`, leg: false },
+      ])
+      .map((q) => ({ ...q, ids: q.bones.map(id), line: [...q.bones, q.end].map(at) })),
+    trunk = ['hips', 'spine', 'torso', 'legL1', 'legR1'].map(id),
+    waist = at('spine').y + 0.03,
+    fall = waist - at('legL1').y + 0.14,
+    P = new THREE.Vector3(),
+    moved: number[] = [];
+  for (let i = 0; i < pos.count; i++) {
+    const u = uv.getX(i),
+      v = uv.getY(i),
+      share = (list: number[]) => {
+        let w = 0;
+        for (let k = 0; k < 4; k++) if (list.includes(sk.getComponent(i, k))) w += wt.getComponent(i, k);
+        return w;
+      },
+      top = u < 0.4375 && v < 0.4375,
+      pants = u > 0.4375 && u < 0.75 && v > 0.328 && v < 0.5625;
+    if (isHair(u, v) || isSkin(u, v)) continue;
+    P.fromBufferAttribute(pos, i);
+    let dx = 0,
+      dz = 0;
+    for (const { ids, line, leg } of limb) {
+      const w = share(ids);
+      if (w < 0.05 || (leg && !pants)) continue;
+      const [a, b, c] = line,
+        low = P.y < b.y,
+        [p, q] = low ? [b, c] : [a, b],
+        k = THREE.MathUtils.clamp((p.y - P.y) / (p.y - q.y), 0, 1.15),
+        t = (low ? 1 + k : k) / 2,
+        x = P.x - THREE.MathUtils.lerp(p.x, q.x, k),
+        z = P.z - THREE.MathUtils.lerp(p.z, q.z, k),
+        r = Math.hypot(x, z) || 1e-4,
+        turn = Math.atan2(x, z),
+        // 足はひざから下がまっすぐ落ちて裾が広がり、そではひじから下にゆとりが出る
+        wide = leg ? 0.03 + 0.2 * smooth(t * 1.05 - 0.15) : 0.02 + 0.12 * smooth(t * 1.3 - 0.2),
+        fold =
+          (leg ? 0.0042 : 0.003) * smooth(t * 1.2) * (Math.sin(turn * 4 + a.x * 40) + 0.5 * Math.sin(turn * 7 + t * 5)),
+        // 裾と袖口には、余った布が横にたまる
+        pool = (leg ? 0.0055 : 0.004) * smooth((t - 0.78) / 0.2) * Math.sin(P.y * (leg ? 150 : 190) + turn * 1.5),
+        // 足の内側どうしは、ぶつからないように控える
+        inner = leg && x * a.x < 0 ? 0.45 : 1,
+        add = (r * wide * inner + fold + pool) * w;
+      dx += (x / r) * add;
+      dz += (z / r) * add;
+    }
+    if (top) {
+      const w = share(trunk),
+        t = THREE.MathUtils.clamp((waist - P.y) / fall, 0, 1.4);
+      if (w > 0.05 && t > 0) {
+        const r = Math.hypot(P.x, P.z) || 1e-4,
+          turn = Math.atan2(P.x, P.z),
+          add = (r * 0.1 * t + 0.0042 * t * (Math.sin(turn * 7 + 1) + 0.6 * Math.sin(turn * 11 + 2))) * w;
+        dx += (P.x / r) * add;
+        dz += (P.z / r) * add;
+      }
+    }
+    if (!dx && !dz) continue;
+    pos.setXYZ(i, P.x + dx, P.y, P.z + dz);
+    moved.push(i);
+  }
+  const now = facing(),
+    N = new THREE.Vector3();
+  for (const i of moved) {
+    N.fromBufferAttribute(nor, i)
+      .add(now(i).sub(was(i)).multiplyScalar(1.4))
+      .normalize();
+    nor.setXYZ(i, N.x, N.y, N.z);
+  }
+  g.setAttribute('position', pos);
+  g.setAttribute('normal', nor);
+}
+
+/** 首から上の面を省き、布の落ち感を付けた形。服の型紙として使う */
+export function bareShape(geo: THREE.BufferGeometry, at: (name: string) => THREE.Vector3): THREE.BufferGeometry {
+  const old = bared.get(geo);
+  if (old) return old;
   const uv = geo.getAttribute('uv'),
     sk = geo.getAttribute('skinIndex'),
     wt = geo.getAttribute('skinWeight'),
@@ -439,7 +481,6 @@ export function bareShape(geo: THREE.BufferGeometry, bare: Bare): THREE.BufferGe
       const u = uv.getX(i),
         v = uv.getY(i);
       if (isHair(u, v)) return true;
-      if (bare === 'hair') return false;
       let h = 0,
         n = 0;
       for (let k = 0; k < 4; k++) {
@@ -454,8 +495,10 @@ export function bareShape(geo: THREE.BufferGeometry, bare: Bare): THREE.BufferGe
     if (!(gone(all[i]) && gone(all[i + 1]) && gone(all[i + 2]))) idx.push(all[i], all[i + 1], all[i + 2]);
   const g = farShape(geo, all instanceof Uint32Array ? Uint32Array.from(idx) : Uint16Array.from(idx));
   Object.assign(g.userData, { ...geo.userData, shared: true });
+  drape(g, at);
   if (geo.getAttribute('aOut')) g.userData.line = lineShape(g);
-  return (kept[bare] = g);
+  bared.set(geo, g);
+  return g;
 }
 /** 顔の肌のだいたいの色（sRGB 0〜1） */
 export function skinTone(map: THREE.Texture): V3 {
@@ -475,6 +518,16 @@ export const mean = (d: Uint8ClampedArray): V3 => {
     }
   return sum.map((v) => v / Math.max(1, n)) as V3;
 };
+
+/** 貼り絵の一部の、だいたいの明るさ（色を替えるときの基準） */
+export function shadeAt(map: THREE.Texture, x: number, y: number, w: number, h: number): number {
+  const im = map.image as HTMLImageElement,
+    [, g] = makeCanvas(12, 12);
+  g.drawImage(im, im.width * x, im.height * y, im.width * w, im.height * h, 0, 0, 12, 12);
+  const [r, gr, b] = mean(g.getImageData(0, 0, 12, 12).data);
+  return luma(new THREE.Color().setRGB(r, gr, b, THREE.SRGBColorSpace));
+}
+export const luma = (c: THREE.Color) => Math.max(0.004, c.r * 0.3 + c.g * 0.59 + c.b * 0.11);
 
 /** 大勢を遠くに描くときの、いちばん粗い形。無い人物は遠くの形を使う */
 export function lowShape(geo: THREE.BufferGeometry, key: string) {
