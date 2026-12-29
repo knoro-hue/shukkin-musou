@@ -19,6 +19,8 @@ import { traitsOf } from '../life/orbs';
 import { apply, Focus, newLife, type Life } from '../life/life';
 import { SKILL_UP } from '../config/grow';
 import { ELEMENT } from '../config/elements';
+import { AVATAR, parseVrm } from '../render/vrm';
+import { dropAvatar, keepAvatar, keptAvatar } from '../save/avatar';
 import { lookName } from '../config/hairs';
 import { HEROES, OUTFITS } from '../config/heroes';
 import { hasLook, loadLook } from '../render/people';
@@ -85,13 +87,65 @@ export abstract class Flow {
   /** カットインの顔。主人公・服装・属性の組み合わせごとに1度だけ描く */
   protected face() {
     const { hero, outfit, hair, element } = this.player;
-    return (this.faces[`${lookName(hero, outfit, hair)}-${element.kind}`] ??= renderCutin(
+    return (this.faces[`${AVATAR.body ? 'vrm' : lookName(hero, outfit, hair)}-${element.kind}`] ??= renderCutin(
       this.display.renderer,
       hero,
       outfit,
       element,
       hair,
     ));
+  }
+
+  /** 端末のファイルを選んで着る */
+  protected pickVrm() {
+    const q = document.createElement('input');
+    q.type = 'file';
+    // 種類で絞ると、電話では .vrm が選べなくなることがある。中身を見て確かめる
+    q.onchange = () => q.files?.[0] && void this.wearVrm(q.files[0].arrayBuffer());
+    q.click();
+  }
+  /** VRM を読み込んで着る。keep なら次からも使う */
+  protected async wearVrm(file: Promise<ArrayBuffer> | ArrayBuffer, keep = true) {
+    if (keep) this.ui.toast('モデルを読み込み中', 20);
+    try {
+      const data = await file,
+        body = await parseVrm(data);
+      AVATAR.body?.dispose();
+      AVATAR.body = body;
+      this.faces = {};
+      this.player.suitUp();
+      this.player.sync(0);
+      this.dressed();
+      if (keep) {
+        this.ui.toast('モデルを着た', 1.6);
+        await keepAvatar(data).catch(() => this.ui.toast('端末に保存できず、次回は選び直しになります', 2.4));
+      }
+    } catch (e) {
+      console.warn(e);
+      if (keep) this.ui.toast('読み込めませんでした。人型のVRMファイルを選んでください', 2.6);
+    }
+    this.ui.vrmChanged();
+  }
+  protected dropVrm() {
+    AVATAR.body?.dispose();
+    AVATAR.body = null;
+    this.faces = {};
+    void dropAvatar().catch(() => {});
+    this.dressed();
+    this.ui.vrmChanged();
+  }
+  /** 前に選んだモデル、なければ置いてある model.vrm を着る。画面へのドラッグも受け付ける */
+  protected async startVrm() {
+    addEventListener('dragover', (e) => e.preventDefault());
+    addEventListener('drop', (e) => {
+      e.preventDefault();
+      const f = e.dataTransfer?.files[0];
+      if (f) void this.wearVrm(f.arrayBuffer());
+    });
+    const kept = await keptAvatar().catch(() => undefined);
+    if (kept) return this.wearVrm(kept, false);
+    const r = __MODEL__ ? await fetch('./model.vrm').catch(() => null) : null;
+    if (r?.ok) await this.wearVrm(r.arrayBuffer(), false);
   }
 
   /** 選んだ服装にする。素材がまだ無ければ、届くまで標準の服で待つ */

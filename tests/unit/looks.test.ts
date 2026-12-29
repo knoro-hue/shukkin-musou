@@ -6,9 +6,9 @@ import { strands, type Skull } from '../../src/render/strands';
 import { HERO_IDS, OUTFIT_IDS } from '../../src/config/heroes';
 
 describe('髪型', () => {
-  it('12種の名前が重ならず、髪を借りる素材がある', () => {
-    expect(HAIR_IDS).toHaveLength(12);
-    expect(new Set(HAIR_IDS.map((h) => HAIRS[h].name)).size).toBe(12);
+  it('8種の名前が重ならず、髪を借りる素材がある', () => {
+    expect(HAIR_IDS).toHaveLength(8);
+    expect(new Set(HAIR_IDS.map((h) => HAIRS[h].name)).size).toBe(8);
     for (const h of HAIR_IDS) {
       const f = HAIRS[h].from;
       if (f)
@@ -19,11 +19,13 @@ describe('髪型', () => {
     }
     // 自分の髪と同じ素材なら、付け替えない
     expect(lookName('hayase', 'suit', 'sleek')).toBe('hayase-suit');
-    expect(lookName('hayase', 'coat', 'wild')).toBe('hayase-coat~wild');
+    expect(lookName('hayase', 'coat', 'mash')).toBe('hayase-coat~mash');
   });
   it('髪型のなかった頃の保存は、いつもの髪型になる', () => {
     expect(reviveLife({ day: 3 }).hair).toBe('own');
-    expect(reviveLife({ day: 3, hair: 'wild' }).hair).toBe('wild');
+    expect(reviveLife({ day: 3, hair: 'mash' }).hair).toBe('mash');
+    // なくなった髪型を選んでいた保存
+    expect(reviveLife({ day: 3, hair: 'wild' as never }).hair).toBe('own');
     expect(reviveLife({ day: 3, hair: 'x' as never }).hair).toBe('own');
   });
   it('頭皮に沿う所は動かず、生え際から離れた先だけが揺れる', () => {

@@ -8,6 +8,7 @@ import type { WeaponId } from '../config/weapons';
 import { rand } from '../core/math';
 import { graspOf, Held } from './held';
 import { heroModel } from './models';
+import { AVATAR } from './vrm';
 import type { CharModel } from './rig';
 
 /**
@@ -168,6 +169,7 @@ export class Cinema {
     this.held = null;
   }
   stop() {
+    AVATAR.body?.goHome();
     this.t = -1;
     this.flash = 0;
   }
@@ -180,8 +182,9 @@ export class Cinema {
       this.stop();
       return true;
     }
-    const m = this.model!,
-      t = this.t,
+    const m = this.model!;
+    AVATAR.body?.wear(m);
+    const t = this.t,
       c = t < CUTS[1] ? 0 : t < CUTS[2] ? 1 : 2,
       k = (t - CUTS[c]) / (CUTS[c + 1] - CUTS[c]),
       first = c !== this.cut;

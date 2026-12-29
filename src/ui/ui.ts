@@ -47,6 +47,8 @@ const stats = (o: OutfitDef) =>
     .filter(Boolean)
     .join('　') || '増減なし';
 
+/** 外から来た文字を、画面にそのまま出せる形にする */
+const plain = (s: string) => s.slice(0, 24).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export interface MenuActions {
   /** 武器を鍛える */ forge: ForgeActions;
   /** 猫の世話 */ cat: CatActions;
@@ -57,6 +59,7 @@ export interface MenuActions {
   go(c: Choice): void;
   /** 着替える */ wear(id: OutfitId): void;
   /** 髪型を替える */ cut(id: HairId): void;
+  /** VRM のファイルを選ぶ、脱ぐ、着ているものの名前 */ vrm: { pick(): void; off(): void; name(): string };
   /** 属性を替える */ imbue(id: ElementId): void;
   carry(id: GearId): void;
   resume(): void;
@@ -145,6 +148,10 @@ export class Ui extends GachaUi {
     for (const element of ELEMENT_IDS) acts[element] = () => pick({ ...c, element });
     for (const outfit of OUTFIT_IDS) acts[outfit] = () => pick({ ...c, outfit });
     for (const hair of HAIR_IDS) acts[`hair-${hair}`] = () => pick({ ...c, hair });
+    Object.assign(
+      acts,
+      this.vrmActs(a, () => pick(c)),
+    );
     for (const cat of CAT_IDS) acts[`cat-${cat}`] = () => pick({ ...c, cat });
     const cell = (id: string, on: boolean, label: string, inside: string, look = '') =>
         `<button class="btn arm${on ? ' on' : ''}" data-a="${id}" aria-label="${label}"${look}>${inside}</button>`,
@@ -173,8 +180,12 @@ export class Ui extends GachaUi {
           .join('')}</div>`,
       ],
       hair: [
-        HAIR_IDS.map((k) => cell(`hair-${k}`, k === c.hair, HAIRS[k].name, HAIRS[k].name)),
-        `<p class="say">${HAIRS[c.hair].note}</p>`,
+        [
+          ...HAIR_IDS.map((k) => cell(`hair-${k}`, !a.vrm.name() && k === c.hair, HAIRS[k].name, HAIRS[k].name)),
+          cell('vrm-pick', !!a.vrm.name(), 'VRMを選ぶ', 'VRMを選ぶ'),
+          ...(a.vrm.name() ? [cell('vrm-off', false, 'VRMを外す', 'VRMを外す')] : []),
+        ],
+        `<p class="say">${a.vrm.name() ? `${plain(a.vrm.name())}を使用中。服装と髪型の見た目は変わらない` : HAIRS[c.hair].note}</p>`,
       ],
       cat: [
         CAT_IDS.map((k) => cell(`cat-${k}`, k === c.cat, CATS[k].name, CATS[k].name)),
@@ -183,7 +194,7 @@ export class Ui extends GachaUi {
     }[this.tab] as [string[], string];
     this.open(
       `<div class="plate"><em class="en">${h.en}</em><b>${h.name}</b><span>${h.job}</span></div><div class="to-side who">${HERO_IDS.map((k) => `<button class="btn face${k === c.hero ? ' on' : ''}" data-a="${k}" aria-label="${HEROES[k].name}"><img src="${im[k]}" alt=""></button>`).join('')}</div>
-      <div class="to-side tabs">${tab('arms', '武器', '')}${tab('mark', '属性', '')}${tab('wear', '服装', '')}${tab('hair', '髪型', '')}${tab('cat', '猫', '')}</div>
+      <div class="to-side tabs">${tab('arms', '武器', '')}${tab('mark', '属性', '')}${tab('wear', '服装', '')}${tab('hair', '見た目', '')}${tab('cat', '猫', '')}</div>
       <div class="to-side arms n${list.length}">${list.join('')}</div>
       <div class="to-side about">${about}</div>
       <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main" data-a="go">${c.plus ? '強くて出勤' : 'この人で出勤'}</button></div>`,
@@ -252,17 +263,28 @@ export class Ui extends GachaUi {
       acts,
     );
   }
+  /** VRM のボタン。読み込みが終わったら、開いている画面を描き直す */
+  private vrmActs(a: MenuActions, again: () => void): Record<string, () => void> {
+    this.redraw = again;
+    return { 'vrm-pick': () => a.vrm.pick(), 'vrm-off': () => a.vrm.off() };
+  }
+  private redraw: () => void = () => {};
+  /** 見た目を選ぶ画面を開いていれば、描き直す */
+  vrmChanged() {
+    if (document.querySelector('[data-a=vrm-pick]')) this.redraw();
+  }
   /** 髪型を替える */
   private cut(a: MenuActions, back: () => void) {
     const now = this.today().life.hair,
-      acts: Record<string, () => void> = { back };
+      vrm = a.vrm.name(),
+      acts: Record<string, () => void> = { back, ...this.vrmActs(a, () => this.cut(a, back)) };
     for (const id of HAIR_IDS)
       acts[`hair-${id}`] = () => {
         a.cut(id);
         this.cut(a, back);
       };
     this.open(
-      `<h2>髪型</h2><p>${HAIRS[now].name}：${HAIRS[now].note}</p><div class="grid three">${HAIR_IDS.map((id) => `<button class="btn item" data-a="hair-${id}"><b>${HAIRS[id].name}</b><em>${now === id ? '使用中' : ''}</em><small>${HAIRS[id].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>見た目</h2><p>${vrm ? `${plain(vrm)}を使用中。服装と髪型の見た目は変わらない` : `${HAIRS[now].name}：${HAIRS[now].note}`}</p><div class="grid three">${HAIR_IDS.map((id) => `<button class="btn item" data-a="hair-${id}"><b>${HAIRS[id].name}</b><em>${now === id ? '使用中' : ''}</em><small>${HAIRS[id].note}</small></button>`).join('')}<button class="btn item" data-a="vrm-pick"><b>VRMを選ぶ</b><em>${vrm ? '使用中' : ''}</em><small>端末にある3Dモデルを使う</small></button>${vrm ? '<button class="btn item" data-a="vrm-off"><b>VRMを外す</b><small>元の姿に戻す</small></button>' : ''}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       acts,
     );
@@ -286,7 +308,7 @@ export class Ui extends GachaUi {
   pauseMenu(a: MenuActions, s: Settings, fight = false, flee = false) {
     const again = () => this.pauseMenu(a, s, fight, flee);
     this.open(
-      `<h2>小休憩</h2><button class="btn main" data-a="res">${fight ? '戦いに戻る' : '仕事に戻る'}</button>${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}${fight ? '' : '<button class="btn" data-a="bag">持ち物</button>'}<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="hair">髪型</button><button class="btn" data-a="mark">属性</button></div><div class="row"><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="saga">物語</button><button class="btn" data-a="cat">猫</button><button class="btn" data-a="q">状況</button><button class="btn" data-a="help">操作</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>`,
+      `<h2>小休憩</h2><button class="btn main" data-a="res">${fight ? '戦いに戻る' : '仕事に戻る'}</button>${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}${fight ? '' : '<button class="btn" data-a="bag">持ち物</button>'}<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="hair">姿</button><button class="btn" data-a="mark">属性</button></div><div class="row"><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="saga">物語</button><button class="btn" data-a="cat">猫</button><button class="btn" data-a="q">状況</button><button class="btn" data-a="help">操作</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>`,
       'dim',
       {
         res: () => a.resume(),

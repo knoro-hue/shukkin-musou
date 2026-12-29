@@ -28,6 +28,7 @@ import type { FightView } from '../ui/command';
 import { Input } from '../input/input';
 import { equip } from '../life/life';
 import { Player, type Finisher } from '../player/player';
+import { AVATAR } from '../render/vrm';
 import { GLOSS, outlineMaterial, metalMaterial, toonMaterial } from '../render/materials';
 import { photoTexture } from '../render/photo';
 import { renderPortraits } from '../render/portraits';
@@ -296,6 +297,11 @@ export class Game extends MenuFlow {
         this.grown();
         this.save();
       },
+      vrm: {
+        pick: () => this.pickVrm(),
+        off: () => this.dropVrm(),
+        name: () => AVATAR.body?.name ?? '',
+      },
       imbue: (id) => {
         this.life.element = id;
         this.grown();
@@ -490,6 +496,7 @@ export class Game extends MenuFlow {
     }
     progress(1, '');
     this.toTitle();
+    void this.startVrm();
     audio.preload();
     requestAnimationFrame((t) => {
       this.last = t;

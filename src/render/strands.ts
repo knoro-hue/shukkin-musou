@@ -102,24 +102,15 @@ export function strands(
   uv: ArrayLike<number>,
   index: ArrayLike<number>,
   k: Skull,
-  /** 結び目。ここを通る束は、結び目から先だけが揺れる */ tie?: V3,
 ): Float32Array {
   const out = new Float32Array((pos.length / 3) * 4),
     turn = (x: number, z: number) => (Math.atan2(x - k.c[0], z - k.c[2]) / (Math.PI * 2) + 1) % 1;
   let n = 0;
   for (const s of bundles(pos, uv, index)) {
     // 頭皮から離れた長さ：生え際より下へ垂れた分か、外へ立ち上がった分の、大きい方
-    const tied = !!tie && s.some((i) => pos[i * 3 + 2] < tie[2] - 0.03 && pos[i * 3 + 1] < tie[1] - 0.05),
-      held =
-        !!tie &&
-        !tied &&
-        s.some((i) => Math.hypot(pos[i * 3] - tie[0], pos[i * 3 + 1] - tie[1], pos[i * 3 + 2] - tie[2]) < 0.02),
-      free = (i: number) => {
+    const free = (i: number) => {
         const [x, y, z] = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]],
           out = (reach(k, x, y, z) - 1.22) * k.r[1];
-        if (held) return 0;
-        if (tied)
-          return z < tie![2] - 0.008 ? Math.max(0, Math.hypot(x - tie![0], y - tie![1], z - tie![2]) - 0.02) : 0;
         return Math.max(0, hairline(k, x, z) + 0.012 - y, y > k.eye ? out : 0);
       },
       far = s.map(free),

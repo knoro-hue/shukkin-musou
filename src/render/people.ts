@@ -4,9 +4,8 @@ import { BONES, PARENT } from './motion';
 import type { BoneDefs } from './rig';
 import { HAIRS, type HairId } from '../config/hairs';
 import { HAIR } from '../config/look';
-import { graft, root, tieOf, type Raw } from './hair';
+import { graft, root, type Raw } from './hair';
 import { isHair, skullOf, strands, type Skull } from './strands';
-import { swing } from './sculpt';
 import { makeCanvas } from './textures';
 
 /** 人物素材の読み込み。VRoid Studio のサンプルモデルから tools/people で作った形・表情・貼り絵を使う */
@@ -332,62 +331,6 @@ function dye(body: THREE.Texture, donor: THREE.Texture): THREE.Texture {
   t.anisotropy = 8;
   return t;
 }
-/** 毛束から作る髪の貼り絵。髪の色の地に、毛の流れをごく薄く描く。縦が根元から毛先 */
-function fresh(body: THREE.Texture): THREE.Texture {
-  const a = body.image as HTMLImageElement,
-    W = a.width,
-    w = W / 4,
-    h = W / 2,
-    [cv, g] = makeCanvas(W, W),
-    c = tone(a, W),
-    css = (k: number, to = 0) => `rgb(${c.map((v) => Math.round(Math.min(1, v * k + to) * 255)).join()})`;
-  g.drawImage(a, 0, 0);
-  const G = g.createLinearGradient(0, 0, 0, h);
-  G.addColorStop(0, css(0.8));
-  G.addColorStop(0.3, css(1.02));
-  G.addColorStop(0.75, css(1.05));
-  G.addColorStop(1, css(1.1, 0.01));
-  g.fillStyle = G;
-  g.fillRect(W * 0.75, 0, w, h);
-  g.save();
-  g.beginPath();
-  g.rect(W * 0.75, 0, w, h);
-  g.clip();
-  // 3種類の束を横に並べる。両端を暗くして束の重なりを見せ、毛筋は毛先へ集める
-  for (let n = 0; n < 3; n++) {
-    const u = W * 0.076,
-      x0 = W * 0.76 + n * u,
-      E = g.createLinearGradient(x0, 0, x0 + u, 0);
-    for (const [at, o] of [
-      [0, 0.42],
-      [0.3, 0],
-      [0.7, 0],
-      [1, 0.42],
-    ])
-      E.addColorStop(at, `rgba(${c.map((v) => Math.round(v * 0.42 * 255)).join()},${o})`);
-    g.globalAlpha = 1;
-    g.fillStyle = E;
-    g.fillRect(x0, 0, u, h);
-    for (let i = 0; i < 5; i++) {
-      const s = 0.14 + (((i + n * 0.37) * 0.61803) % 1) * 0.72,
-        x = x0 + u * s,
-        dark = i % 3 > 0;
-      g.strokeStyle = dark ? css(0.55) : css(1.4, 0.07);
-      g.globalAlpha = dark ? 0.2 : 0.12;
-      g.lineWidth = 1.5 + ((i * 7 + n) % 4) * 1.3;
-      g.beginPath();
-      g.moveTo(x, ((i * 0.377 + n * 0.2) % 1) * 0.4 * h);
-      g.lineTo(x0 + u * (0.5 + (s - 0.5) * 0.8), h * (0.7 + 0.3 * ((i * 0.53) % 1)));
-      g.stroke();
-    }
-  }
-  g.restore();
-  const t = new THREE.CanvasTexture(cv);
-  t.flipY = false;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
 /** 付け替えた姿は、最近の分だけ残す。貼り絵が大きいので、試着のたびに増やさない */
 const fitted: string[] = [];
 
@@ -397,14 +340,13 @@ export function person(name: string): Person {
   const [base, hair] = split(name),
     q = source(base),
     { skull: k, bones, mark } = q,
-    bone = BONES.indexOf('head'),
-    cut = hair && HAIRS[hair].cut;
+    bone = BONES.indexOf('head');
   let r = q.raw,
     map = maps.get(base)!;
   if (hair) {
     const from = source(HAIRS[hair].from);
-    r = graft(r, k, from.raw, from.skull, bone, cut);
-    map = cut && cut !== 'pony' ? fresh(map) : dye(map, maps.get(HAIRS[hair].from)!);
+    r = graft(r, k, from.raw, from.skull);
+    map = dye(map, maps.get(HAIRS[hair].from)!);
     fitted.push(name);
     if (fitted.length > 4) {
       const gone = fitted.shift()!;
@@ -412,7 +354,7 @@ export function person(name: string): Person {
       people.delete(gone);
     }
   } else r = { ...r, pos: r.pos.slice() };
-  r = root(r, k, bone, cut);
+  r = root(r, k, bone);
   const V = r.pos.length / 3,
     geo = new THREE.BufferGeometry(),
     set = (id: string, a: Float32Array | Uint16Array, n: number) =>
@@ -430,13 +372,7 @@ export function person(name: string): Person {
   set('aOut', thin, 3);
   set('aBlink', r.blink, 3);
   set('aTalk', r.talk, 3);
-  set(
-    'aHair',
-    cut && cut !== 'pony'
-      ? swing(r.pos, r.uv, k)
-      : strands(r.pos, r.uv, r.index, k, cut === 'pony' ? tieOf(k) : undefined),
-    4,
-  );
+  set('aHair', strands(r.pos, r.uv, r.index, k), 4);
   geo.setIndex(new THREE.BufferAttribute(r.index, 1));
   geo.userData.far = r.far;
   if (SKIRTS.has(base)) {
