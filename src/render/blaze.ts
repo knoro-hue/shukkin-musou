@@ -232,7 +232,7 @@ export interface P3 {
 const AIM = new THREE.Vector3(),
   UP = new THREE.Vector3(0, 1, 0);
 /** 残像の数 */
-const GHOSTS = 14;
+const GHOSTS = 10;
 export type DropShape = 'spear' | 'needle' | 'meteor';
 
 export class Blaze {
@@ -808,6 +808,9 @@ export class Blaze {
   /** 残像の入れ物を、戦いの前に全部作っておく。戦いの間は、使い回すだけで新しく作らない */
   ready(m: CharModel) {
     for (let i = 0; i < GHOSTS; i++) this.ghost(m, 0.01);
+    // 作るだけで、いっぺんには描かない
+    for (const g of this.ghosts) g.mesh.visible = false;
+    for (const g of this.ghosts) g.t = 0;
   }
   /** いまの姿勢の、色のない淡い残像を1つ残す。spin を渡すと、その点のまわりへ回した所に置く。k は濃さ */
   ghost(m: CharModel, t = 0.32, spin?: { x: number; z: number; a: number }, k = 1) {
