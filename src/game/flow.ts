@@ -26,6 +26,7 @@ import { renderCutin } from '../render/portraits';
 import type { CharModel } from '../render/rig';
 import { newStats, store } from '../save/save';
 import { sagaNow } from '../story/saga';
+import { AIR, Springs } from '../render/spring';
 import { easeHp } from '../life/room';
 import { Stage } from '../stage/stage';
 import { nameOf } from '../story/script';
@@ -225,6 +226,7 @@ export abstract class Flow {
     w.stage = new Stage(d, this.evening, this.life.room);
     w.scene.add(w.stage.group);
     w.outdoor(out);
+    Springs.air.set(...AIR[id]);
     this.inside = out && inHall(this.player.x, this.player.z);
     w.stats ??= newStats();
     w.cam.half = d.half;

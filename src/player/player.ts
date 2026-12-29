@@ -153,6 +153,7 @@ export class Player {
     this.outfit = outfit;
     this.model = heroModel(id, outfit);
     this.model.closeup = closeup;
+    this.model.portrait = true;
     this.w.scene.add(this.model.group);
     if (armed) this.draw(true);
     this.sync(0);

@@ -245,6 +245,7 @@ export class Story {
       const up = this.lift(a.x, a.z);
       g.position.y = up;
       g.visible = far < 36 && Math.abs(up) < 4 && !back && (far > 1.1 || me);
+      a.model.portrait = me;
       a.model.detail(me || (far < 5.5 && far <= second));
       const saga = this.sagaId === a.def.id;
       a.mark.material = saga ? this.star : this.mark;

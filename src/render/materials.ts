@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SPARE, SPARE_GLSL } from './glare';
-import { CEL, HAIR } from '../config/look';
+import { CEL, HAIR, SKIN } from '../config/look';
 import { BONES } from './motion';
 import { painted } from './paint';
 import { CAST, caster, castUniforms } from './shade';
@@ -11,10 +11,10 @@ import { HEMS, LOCKS, type Sway } from './spring';
  * 落ちる影（shade.ts）も同じ境目に合流させるので、二重に暗くならない
  */
 const cel = (lo: number, hi: number, dark: number) => /* glsl */ `
-float gCast = 1., gLit = 0.;
+float gCast = 1., gLit = 0., gDot = 0.;
 vec3 getGradientIrradiance(vec3 normal, vec3 lightDirection) {
   float k = min(smoothstep(${lo.toFixed(3)}, ${hi.toFixed(3)}, dot(normal, lightDirection)), gCast);
-  gLit = max(gLit, k);
+  gLit = max(gLit, k); gDot = max(gDot, dot(normal, lightDirection));
   return vec3(mix(${dark.toFixed(3)}, 1., k));
 }
 `;
@@ -45,6 +45,10 @@ export const GLOSS = { value: new THREE.Vector3(1, 1, 1) };
 const FINISH = `
 { vec2 cu = vMapUv; float skin = max(step(.4375, cu.x) * step(cu.x, .75) * step(cu.y, .3125), step(cu.x, .25) * step(.4375, cu.y) * step(cu.y, .6875));
   outgoingLight *= mix(mix(vec3(.80, .78, 1.02), vec3(1.42, 1.22, 1.24), skin), vec3(1.04, 1.01, .97), gLit); float hair = step(.75, cu.x) * step(cu.y, .5);
+  // 肌：日なたの中にもゆるい陰りを付け、影との境目に赤みをにじませる。面が平らに見えず、肌の厚みが出る
+  if (skin > .5) {
+    outgoingLight *= mix(vec3(1.), mix(vec3(${SKIN.soft.join(', ')}), vec3(1.), smoothstep(.02, .8, gDot)), gLit) * vec3(${SKIN.tint.map((v) => v.toFixed(3)).join(', ')});
+    float edge = (gDot - .04) / .13; outgoingLight *= mix(vec3(1.), vec3(1.04, .74, .66), exp(-edge * edge) * ${SKIN.blush.toFixed(2)}); }
   // 瞳と白目は、前髪の影の中でも沈ませない
   outgoingLight *= 1. + .45 * (1. - gLit) * max(step(.75, cu.x) * step(.5, cu.y) * step(cu.y, .75), step(.25, cu.x) * step(cu.x, .4375) * step(.625, cu.y) * step(cu.y, .6875));
   outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, 1.1);
@@ -58,7 +62,11 @@ const FINISH = `
   float hv = max(dot(rn, normalize(re + vec3(.35, .8, .45))), 0.);
   float gs = smoothstep(.45, .9, pow(hv, 22.)) * .22 * uGloss.x * skin, gc = (smoothstep(.5, .6, pow(hv, 34.)) * .3 + smoothstep(.55, .95, pow(hv, 9.)) * .1) * uGloss.z * (1. - skin) * (1. - hair);
   outgoingLight += ((diffuseColor.rgb + .05) * gc + (diffuseColor.rgb * .6 + .4) * gs) * (.25 + .75 * gLit);
-  outgoingLight += uRim * (pow(rf, 2.2) * 1.5 + smoothstep(.6, .8, rf) * .5) * (.35 + .65 * clamp(rn.y * .6 + .55, 0., 1.)); outgoingLight = mix(outgoingLight, uHot.rgb * (.3 + pow(rf, 1.5) * 2.2), uHot.a * spareAt(gl_FragCoord.xy / uFrame) * (.12 + .88 * smoothstep(.15, .8, rf))); }
+  outgoingLight += uRim * (pow(rf, 2.2) * 1.5 + smoothstep(.6, .8, rf) * .5) * (.35 + .65 * clamp(rn.y * .6 + .55, 0., 1.)); 
+  // 肌と白い布は白飛びさせない。色味を保ったまま、上限へなめらかに近づける
+  { float mx = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)), cap = mix(${SKIN.white.toFixed(2)}, ${SKIN.top.toFixed(2)}, skin), kn = cap * .5;
+    if (hair < .5 && mx > kn) outgoingLight *= (kn + (cap - kn) * (1. - exp(-(mx - kn) / ((cap - kn) * 1.6)))) / mx; }
+  outgoingLight = mix(outgoingLight, uHot.rgb * (.3 + pow(rf, 1.5) * 2.2), uHot.a * spareAt(gl_FragCoord.xy / uFrame) * (.12 + .88 * smoothstep(.15, .8, rf))); }
 #include <opaque_fragment>`;
 
 /** 握った手の形。骨のない親指と、第2関節から先の指を、柄の丸みに沿って曲げる。n は一緒に回す向き */
@@ -89,7 +97,7 @@ const swayed = (sh: Shader, s: Sway) => {
   sh.uniforms.uThumb = s.thumb;
   sh.uniforms.uRoll = s.roll;
   sh.vertexShader =
-    `uniform vec4 uHair[${LOCKS * 2}], uHem[${HEMS}], uBust, uSpan, uHand, uThumb, uRoll;\n` +
+    `attribute vec4 aHair; uniform vec4 uHair[${LOCKS * 2}], uHem[${HEMS}], uBust, uSpan, uHand, uThumb, uRoll;\n` +
     sh.vertexShader
       .replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>\n${FOLD}`)
       .replace(
@@ -102,9 +110,15 @@ const swayed = (sh: Shader, s: Sway) => {
 vec3 foldN = vec3(0.); foldHand(transformed, foldN);
 { float lk = position.x * 23. + position.z * 17.; vec2 dir = normalize(position.xz + vec2(1e-4)); float wind = uBust.w;
 if (uv.x > .75 && uv.y < .5) {
-  float k = clamp((uSpan.x - .07 - position.y) / .3, 0., 1.6), far = smoothstep(.35, 1.1, k); vec4 w = vec4(max(dir.y, 0.), max(dir.x, 0.), max(-dir.y, 0.), max(-dir.x, 0.)); w *= w; vec3 d = vec3(0.);
-  for (int i = 0; i < ${LOCKS}; i++) d += mix(uHair[i].xyz, uHair[i + ${LOCKS}].xyz, far) * w[i];
-  transformed += (d * (.8 + .35 * sin(lk)) + vec3(sin(wind + lk), 0., cos(wind * .8 + lk)) * .006) * k * min(k, 1.); }
+  // 束ごとに、頭に沿う根元は留め、離れた先だけを弧を描いてしならせる
+  float s = clamp((aHair.x - .3) / .7, 0., 1.), len = aHair.y * .7, sd = aHair.z * 6.28319, a = aHair.w * ${LOCKS}., f = fract(a); int i = int(a) % ${LOCKS}, j = (i + 1) % ${LOCKS};
+  vec4 r = mix(uHair[i], uHair[j], f), t = mix(uHair[i + ${LOCKS}], uHair[j + ${LOCKS}], f); vec2 way = vec2(sin(aHair.w * 6.28319), cos(aHair.w * 6.28319));
+  // ばらけ：束ごとに揺れ幅が違い、速く動くほど細かくなびく
+  vec3 d = mix(r.xyz, t.xyz, smoothstep(.1, 1., s)) * (.72 + .56 * aHair.z) + vec3(sin(wind * 1.3 + sd), .35 * sin(wind * 2.1 + sd * 2.), cos(wind + sd * 1.7)) * (.004 + .022 * t.w);
+  d += vec3(way.x, 0., way.y) * (sin(wind * 4.3 + sd * 3.) * .5 + .5) * .02 * t.w;
+  // 顔や頭の中へは、ほとんど入れない
+  float in2 = min(dot(d.xz, way), 0.); d.xz -= way * in2 * .88; float l = length(d), m = max(len, .03) * .85; d *= l > 1e-5 ? m * tanh(l / m) / l : 0.;
+  float w = s * s * (1.6 - .6 * s); vec2 h = d.xz * w; transformed += d * w; transformed.y += dot(h, h) / (2. * max(len * s, .02)); }
 else {
   if (uSpan.z > 0. ? uv.x > .4375 && uv.x < .75 && uv.y > .3125 && uv.y < .5625 : uSpan.z < 0. && uv.x < .4375 && uv.y < .325) { float k = clamp((uSpan.y - position.y) / (uSpan.y - abs(uSpan.z)), 0., 1.2); k *= k;
     float a = fract(atan(dir.x, dir.y) / 6.28319 + 1.) * ${HEMS}., f = fract(a); int i = int(a) % ${HEMS}; vec3 d = mix(uHem[i].xyz, uHem[(i + 1) % ${HEMS}].xyz, f * f * (3. - 2. * f));

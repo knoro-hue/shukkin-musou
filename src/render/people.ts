@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import LOW from '../people/crowd.json';
-import { PARENT } from './motion';
+import { BONES, PARENT } from './motion';
 import type { BoneDefs } from './rig';
+import { isHair, strands } from './strands';
 
 /** 人物素材の読み込み。VRoid Studio のサンプルモデルから tools/people で作った形・表情・貼り絵を使う */
 const BINS = import.meta.glob<string>('../people/*.bin', { query: '?inline', import: 'default', eager: true });
@@ -104,6 +105,80 @@ const isSkin = (u: number, v: number) => u > 0.4375 && u < 0.75 && v < 0.3125,
     !(u < 0.25 && v < 0.6875);
 export const isFace = (u: number, v: number) => isSkin(u, v) || isPart(u, v);
 
+/**
+ * 関節の骨の重みを、隣の頂点とならす。肘と膝の折れ目が1本の線に集まらず、丸く曲がる。
+ * 胴は、重ね着の内側が突き抜けるので触らない
+ */
+const JOINTS = new Set(
+  ['armL1', 'armL2', 'armR1', 'armR2', 'legL1', 'legL2', 'legR1', 'legR2'].map((n) => BONES.indexOf(n)),
+);
+function soften(pos: Float32Array, uv: Float32Array, I: Uint16Array, sk: Uint16Array, wt: Float32Array, times = 3) {
+  const V = pos.length / 3,
+    spot = new Int32Array(V),
+    seen = new Map<string, number>();
+  for (let i = 0; i < V; i++) {
+    const k = `${Math.round(pos[i * 3] * 1e4)},${Math.round(pos[i * 3 + 1] * 1e4)},${Math.round(pos[i * 3 + 2] * 1e4)}`;
+    let s = seen.get(k);
+    if (s === undefined) seen.set(k, (s = seen.size));
+    spot[i] = s;
+  }
+  const S = seen.size,
+    N = BONES.length,
+    free = new Uint8Array(S).fill(1),
+    near: Set<number>[] = Array.from({ length: S }, () => new Set());
+  let now = new Float32Array(S * N);
+  for (let i = 0; i < V; i++) {
+    const s = spot[i];
+    if (isHair(uv[i * 2], uv[i * 2 + 1]) || isFace(uv[i * 2], uv[i * 2 + 1])) free[s] = 0;
+    now.fill(0, s * N, s * N + N);
+    for (let k = 0; k < 4; k++) {
+      const w = wt[i * 4 + k];
+      if (w > 0.004) {
+        now[s * N + sk[i * 4 + k]] += w;
+        if (!JOINTS.has(sk[i * 4 + k])) free[s] = 0;
+      }
+    }
+  }
+  for (let i = 0; i < I.length; i += 3)
+    for (const [a, b] of [
+      [0, 1],
+      [1, 2],
+      [2, 0],
+    ]) {
+      const p = spot[I[i + a]],
+        q = spot[I[i + b]];
+      if (p !== q) {
+        near[p].add(q);
+        near[q].add(p);
+      }
+    }
+  for (let t = 0; t < times; t++) {
+    const next = now.slice();
+    for (let s = 0; s < S; s++) {
+      if (!free[s] || !near[s].size) continue;
+      for (let b = 0; b < N; b++) {
+        let v = 0;
+        for (const q of near[s]) v += now[q * N + b];
+        next[s * N + b] = now[s * N + b] * 0.5 + (v / near[s].size) * 0.5;
+      }
+    }
+    now = next;
+  }
+  for (let i = 0; i < V; i++) {
+    const s = spot[i];
+    if (!free[s]) continue;
+    const top = Array.from({ length: N }, (_, b) => [b, now[s * N + b]] as const)
+        .filter(([, w]) => w > 0.004)
+        .sort((p, q) => q[1] - p[1])
+        .slice(0, 4),
+      all = top.reduce((n, [, w]) => n + w, 0) || 1;
+    for (let k = 0; k < 4; k++) {
+      sk[i * 4 + k] = top[k]?.[0] ?? 0;
+      wt[i * 4 + k] = (top[k]?.[1] ?? 0) / all;
+    }
+  }
+}
+
 export function person(name: string): Person {
   const old = people.get(name);
   if (old) return old;
@@ -178,6 +253,11 @@ export function person(name: string): Person {
     sk.set(B.subarray(i * 4, i * 4 + 4), i * 4);
     wt.set([...w, Math.max(0, 1 - w[0] - w[1] - w[2])], i * 4);
   }
+  soften(pos, uv, I, sk, wt);
+  // 上着の下のベルトを少し内側へ寄せ、動いたときに表へ突き抜けないようにする
+  for (let i = 0; i < V; i++)
+    if (uv[i * 2] > 0.4375 && uv[i * 2] < 0.75 && uv[i * 2 + 1] > 0.3125 && uv[i * 2 + 1] < 0.327)
+      for (const j of [0, 2]) pos[i * 3 + j] -= nor[i * 3 + j] * 0.009;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -188,6 +268,7 @@ export function person(name: string): Person {
   geo.setAttribute('aOut', new THREE.BufferAttribute(out3, 3));
   geo.setAttribute('aBlink', new THREE.BufferAttribute(blink, 3));
   geo.setAttribute('aTalk', new THREE.BufferAttribute(talk, 3));
+  geo.setAttribute('aHair', new THREE.BufferAttribute(strands(pos, uv, I), 4));
   geo.setIndex(new THREE.BufferAttribute(I.slice(), 1));
   geo.userData.far = L.slice();
   if (SKIRTS.has(name)) {

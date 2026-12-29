@@ -10,6 +10,12 @@ export const CEL = { dark: 0.24, line: 1.4, rim: 0.85 };
 /** 髪の塗り。sat＝影の色の鮮やかさ、dark＝影の暗さ、rim＝毛束の縁の光、gloss＝天使の輪の明るさ */
 export const HAIR = { sat: 1.45, dark: 0.8, rim: 1.1, gloss: 0.7 };
 
+/**
+ * 肌の塗り。top＝いちばん明るい所の上限（白飛びさせない）、soft＝日なたの中のゆるい陰り、
+ * blush＝影との境目ににじむ赤み。white＝白いシャツなどの明るさの上限
+ */
+export const SKIN = { top: 0.88, soft: [0.99, 0.92, 0.9], blush: 0.3, tint: [1, 1, 1], white: 0.9 };
+
 /** 画質の段ごとの、飛び散る粒の量 */
 export const SPRAY = { full: 1, mid: 0.8, lite: 0.55, off: 0.4 } as const;
 

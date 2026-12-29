@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 
 /**
- * 揺れもの（スプリングボーン）。髪は前後左右の4房を根元側・毛先側の2節で、裾は腰まわりの6か所、
+ * 揺れもの（スプリングボーン）。髪は頭まわりの8方向を根元側・毛先側の2節で、裾は腰まわりの6か所、
  * 胸元（ネクタイ・リボン・上着の前）は1か所を、それぞれ別のばねで揺らす。
- * 節はVRMと同じく、元の形へ戻る強さ・空気の抵抗・重力・体への当たりを持つ。形を動かすのは頂点側（materials.ts の swayed）
+ * 節はVRMと同じく、元の形へ戻る強さ・空気の抵抗・重力・体への当たりを持つ。毛束ごとのばらつき（strands.ts）と、形を動かすのは頂点側（materials.ts の swayed）
  */
-export const LOCKS = 4,
+export const LOCKS = 8,
   HEMS = 6;
 export interface Sway {
-  /** 髪。前・右・後・左の根元側、続けて毛先側 */ hair: { value: THREE.Vector4[] };
+  /** 髪。前から右回りの根元側、続けて毛先側。w は動く速さ（0〜1） */ hair: { value: THREE.Vector4[] };
   /** 裾。前から右回り */ hem: { value: THREE.Vector4[] };
   /** 胸元。w は風の位相 */ bust: { value: THREE.Vector4 };
   /** 手首の位置（右手。左は左右を入れ替える）と、親指を曲げる度合い */ hand: { value: THREE.Vector4 };
@@ -35,12 +35,20 @@ interface Feel {
   most: number;
   droop: number;
   inner: number;
+  /** 風を受ける割合 */ sail: number;
 }
 const FEEL: Record<'root' | 'tip' | 'hem' | 'bust', Feel> = {
-  root: { k: 235, drag: 13, most: 0.065, droop: 0.012, inner: 0.012 },
-  tip: { k: 82, drag: 5.4, most: 0.2, droop: 0.06, inner: 0.03 },
-  hem: { k: 170, drag: 9, most: 0.13, droop: 0.05, inner: 0.03 },
-  bust: { k: 480, drag: 17, most: 0.012, droop: 0, inner: 0.004 },
+  root: { k: 200, drag: 11, most: 0.07, droop: 0.012, inner: 0.012, sail: 0.25 },
+  tip: { k: 74, drag: 4.4, most: 0.2, droop: 0.07, inner: 0.03, sail: 1 },
+  hem: { k: 170, drag: 9, most: 0.13, droop: 0.05, inner: 0.03, sail: 0.5 },
+  bust: { k: 480, drag: 17, most: 0.012, droop: 0, inner: 0.004, sail: 0 },
+};
+/** 場所ごとの風（m）。髪の毛先が流される量。z の負が奥 */
+export const AIR: Record<'akiba' | 'office' | 'top' | 'home', [number, number, number]> = {
+  akiba: [0.036, 0.003, 0.022],
+  office: [0.012, 0, 0.006],
+  top: [0.022, 0.004, 0.012],
+  home: [0.007, 0, 0.004],
 };
 interface Node {
   bone: THREE.Object3D;
@@ -57,9 +65,15 @@ const T = new THREE.Vector3(),
   D = new THREE.Vector3(),
   A = new THREE.Vector3(),
   Q = new THREE.Quaternion(),
+  UP = new THREE.Vector3(),
+  W = new THREE.Vector3(),
+  QI = new THREE.Quaternion(),
   STEP = 1 / 120;
 
 export class Springs {
+  /** いまの場所の風と、必殺技で巻き上がる勢い（0〜1） */
+  static readonly air = new THREE.Vector3();
+  static gale = 0;
   private nodes: Node[] = [];
   private wind = Math.random() * 6;
   constructor(
@@ -105,17 +119,31 @@ export class Springs {
 
   update(dt: number) {
     this.wind = (this.wind + dt * 2.1) % (Math.PI * 200);
+    // 強まったり弱まったりする風。人ごとに時刻をずらす
+    const g = this.wind,
+      gust = 0.45 + 0.4 * Math.sin(g * 0.43) + 0.3 * Math.sin(g * 1.07 + 1.3) + 0.12 * Math.sin(g * 2.9),
+      up = Springs.gale;
+    let bone: THREE.Object3D | null = null;
     for (const n of this.nodes) {
       const f = n.feel;
       // 骨に付いた元の位置。体が傾いた分だけ、重力の向きへ垂らす
       T.copy(n.rest).applyMatrix4(n.bone.matrixWorld);
-      n.bone.getWorldQuaternion(Q);
-      if (f.droop)
-        T.sub(
-          D.set(0, 1, 0)
-            .sub(A.set(0, 1, 0).applyQuaternion(Q))
-            .multiplyScalar(f.droop),
-        );
+      if (n.bone !== bone) {
+        bone = n.bone;
+        bone.getWorldQuaternion(Q);
+        UP.set(0, 1, 0).sub(A.set(0, 1, 0).applyQuaternion(Q));
+        QI.copy(Q).invert();
+      }
+      if (f.droop) T.addScaledVector(UP, -f.droop);
+      const a = Math.atan2(n.out.x, n.out.z);
+      W.copy(Springs.air).multiplyScalar((gust + 0.25 * Math.sin(g * 1.9 + a * 2)) * f.sail);
+      if (up) {
+        // 術の気流：外へ広がりながら、巻き上がる
+        A.copy(n.out).applyQuaternion(Q);
+        W.addScaledVector(A, up * f.sail * (0.05 + 0.025 * Math.sin(g * 5 + a * 3)));
+        W.y += up * f.sail * (0.12 + 0.03 * Math.sin(g * 6.1 + a * 2));
+      }
+      T.add(W);
       if (n.root) T.addScaledVector(n.root.gap, 0.7);
       if (!(n.at.distanceTo(T) < 0.9)) {
         n.at.copy(T);
@@ -131,19 +159,15 @@ export class Springs {
       // 上限へなめらかに近づける。急に止まって見えない
       const l = D.length();
       n.gap.copy(D).multiplyScalar(l > 1e-6 ? (f.most * Math.tanh(l / f.most)) / l : 0);
-      T.copy(n.gap);
+      // 風で流された分は、元の位置に含めてあるので足し戻す
+      T.copy(n.gap).add(W);
       if (n.root) T.addScaledVector(n.root.gap, 0.7);
-      if (f.droop)
-        T.sub(
-          D.set(0, 1, 0)
-            .sub(A.set(0, 1, 0).applyQuaternion(Q))
-            .multiplyScalar(f.droop),
-        );
-      T.applyQuaternion(Q.invert()).multiplyScalar(1 / this.scale);
+      if (f.droop) T.addScaledVector(UP, -f.droop);
+      T.applyQuaternion(QI).multiplyScalar(1 / this.scale);
       // 体の中へは入れない
       const into = -T.dot(n.out);
       if (into > f.inner) T.addScaledVector(n.out, into - f.inner);
-      n.to.set(T.x, T.y, T.z, this.wind);
+      n.to.set(T.x, T.y, T.z, f === FEEL.bust ? this.wind : Math.min(1, n.v.length() / 2.2 + up * 0.7));
     }
   }
 }

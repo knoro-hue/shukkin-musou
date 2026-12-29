@@ -31,6 +31,7 @@ import { Player, type Finisher } from '../player/player';
 import { GLOSS, outlineMaterial, metalMaterial, toonMaterial } from '../render/materials';
 import { photoTexture } from '../render/photo';
 import { renderPortraits } from '../render/portraits';
+import { Springs } from '../render/spring';
 import { TIER } from '../render/tier';
 import { store } from '../save/save';
 import { jokerOut } from '../story/script';
@@ -580,6 +581,10 @@ export class Game extends MenuFlow {
 
   private tick(real: number) {
     this.modeT += real;
+    // 必殺技の前の映像と、術を放つ間は、髪が巻き上がる
+    const gale = this.cinema.on ? 1 : Math.min(1, this.world.fx.drama * 1.2);
+    Springs.gale += (gale - Springs.gale) * Math.min(1, real * (gale > Springs.gale ? 7 : 2.5));
+    if (Springs.gale < 0.003) Springs.gale = 0;
     if (this.cinema.on) {
       this.playCinema(real);
       return;

@@ -2557,7 +2557,7 @@ groups['選択画面と画質'] = async (n) => {
       m = g.player.model;
     g.frame = () => {};
     const tip = () => {
-      const u = m.springs.s.hair.value.slice(4).map((v) => Math.hypot(v.x, v.y, v.z));
+      const u = m.springs.s.hair.value.slice(8).map((v) => Math.hypot(v.x, v.y, v.z));
       return Math.max(...u);
     };
     const go = (sec, v) => {
