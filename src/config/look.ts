@@ -85,7 +85,7 @@ export const CINEMA_GRADE: Grade = {
 };
 
 /** 技の属性。色と、当たったときに散るもの */
-export type ElementKind = 'fire' | 'water' | 'bolt' | 'wind' | 'earth' | 'plasma' | 'light';
+export type ElementKind = 'fire' | 'water' | 'bolt' | 'wind' | 'earth' | 'light';
 export interface Element {
   kind: ElementKind;
   /** 主の色と、芯の色 */ a: number;
@@ -93,14 +93,15 @@ export interface Element {
 }
 /** 属性をのせない「攻撃」の光。鋼の白 */
 export const PLAIN_LIGHT: Element = { kind: 'light', a: 0xb9c4d0, b: 0xffffff };
-/** 武器の色とは別に持つ、属性「氷」「地」「光」の色 */
-export const FROST: Element = { kind: 'water', a: 0x1e8cff, b: 0xa8f0ff };
+/** 属性「地」「光」の色と、強敵がまとう紫の雷 */
 export const STONE: Element = { kind: 'earth', a: 0xffa010, b: 0xfff0a0 };
-export const HOLY: Element = { kind: 'light', a: 0xff4c9c, b: 0xffe8c0 };
+export const HOLY: Element = { kind: 'light', a: 0xffd078, b: 0xffffff };
+export const SHADOW: Element = { kind: 'bolt', a: 0x8a4cff, b: 0xe8d8ff };
+/** 武器ごとの属性。拳は炎、双剣は風、刀は氷、拳銃は雷。魔導書は術ごとに全属性を使い分ける（moves.ts の element） */
 export const ELEMENTS: Record<StyleId, Element> = {
   fists: { kind: 'fire', a: 0xff5a14, b: 0xffd060 },
-  rulers: { kind: 'bolt', a: 0x8a4cff, b: 0xe8d8ff },
-  harisen: { kind: 'wind', a: 0x24d890, b: 0xe0ffd0 },
-  stapler: { kind: 'plasma', a: 0x10d0e8, b: 0xd8ffff },
+  rulers: { kind: 'wind', a: 0x24d890, b: 0xe0ffd0 },
+  harisen: { kind: 'water', a: 0x5cb8f0, b: 0xf0fbff },
+  stapler: { kind: 'bolt', a: 0xffdc28, b: 0xfffbe0 },
   psy: { kind: 'light', a: 0x8a5cff, b: 0xf0e0ff },
 };

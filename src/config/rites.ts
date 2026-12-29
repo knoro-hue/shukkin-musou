@@ -32,7 +32,21 @@ const RAD = Math.PI / 180,
 const DOWN: V3 = [0.55, -1, -0.15];
 const pair = (h: Hand) => ({ L: h, R: h });
 export type RiteId =
-  'book' | 'chant' | 'aim' | 'release' | 'seal' | 'pray' | 'well' | 'unleash' | 'raise' | 'untie' | 'grip' | 'thrust';
+  | 'book'
+  | 'chant'
+  | 'aim'
+  | 'release'
+  | 'seal'
+  | 'pray'
+  | 'well'
+  | 'unleash'
+  | 'raise'
+  | 'untie'
+  | 'grip'
+  | 'thrust'
+  | 'twin'
+  | 'level'
+  | 'kick';
 export const RITES: Record<RiteId, Rite> = {
   // 構え：開いた本を右手で胸の前に持ち、左手は下げておく
   book: {
@@ -141,6 +155,25 @@ export const RITES: Record<RiteId, Rite> = {
     square: true,
     tip: 0.17,
   },
+  // 二丁拳銃の構え：右の銃を相手へ突きつけ、左の銃は胸の横で待つ
+  twin: {
+    R: { at: [0.2, -0.04, 0.9], palm: [-1, 0, 0], tip: [-0.04, 0, 1], elbow: [0.7, -1, -0.2] },
+    L: { at: [0.26, -0.34, 0.5], palm: [-1, 0.1, 0], tip: [-0.12, 0.12, 1], elbow: [0.9, -0.8, -0.5] },
+    bow: 0.02,
+    rate: 9,
+  },
+  // 撃つ：左右の銃口をそろえて、相手へ向ける
+  level: {
+    ...pair({ at: [0.2, 0, 0.92], palm: [-1, 0, 0], tip: [-0.05, 0, 1], elbow: [0.8, -1, -0.1] }),
+    bow: 0.03,
+    rate: 16,
+  },
+  // 反動：銃口が跳ね上がり、ひじが引ける
+  kick: {
+    ...pair({ at: [0.23, 0.16, 0.74], palm: [-1, 0, 0], tip: [-0.04, 0.62, 0.8], elbow: [0.9, -0.9, -0.2] }),
+    bow: -0.06,
+    rate: 34,
+  },
 };
 const HANDS = new Set<string>([
   'chant',
@@ -167,4 +200,10 @@ export const riteOf = (pose: string, t: number): RiteId | null =>
           : t < -0.09
             ? 'aim'
             : 'release'
-        : null;
+        : pose === 'gun'
+          ? 'twin'
+          : pose === 'swing:fire'
+            ? t >= 0 && t < 0.14
+              ? 'kick'
+              : 'level'
+            : null;

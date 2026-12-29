@@ -169,7 +169,7 @@ describe('舞台の技', () => {
       'fuyujin',
       'danpen',
       'waikyoku',
-      null,
+      'shoku',
       'hankyo',
     ]);
     expect([SPECIALS.psy.stage, ARTES.psy.stage]).toEqual(['crimson', 'kokuryu']);

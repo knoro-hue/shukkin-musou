@@ -190,11 +190,6 @@ const groups = {
         await d.button('[data-a=harisen]');
         await sleep(300);
         await look('hero-mix-arms');
-        await d.button('[data-a=tab-mark]');
-        await sleep(200);
-        await d.button('[data-a=light]');
-        await sleep(200);
-        await look('hero-mix-mark');
         await d.button('[data-a=tab-wear]');
         await sleep(200);
         await d.button('[data-a=tweed]');
@@ -206,10 +201,10 @@ const groups = {
         await d.button('[data-a=go]');
         await mode(d, 'talk');
         ok(
-          `${n} 主人公・武器・属性・服装を別々に選べる`,
+          `${n} 主人公・武器・服装を別々に選べ、属性は武器で決まる`,
           await d.page.evaluate(() => {
             const l = __game.life;
-            return [l.hero, l.gear, l.element, l.outfit, l.owned.length].join() === 'taira,harisen,light,tweed,2';
+            return [l.hero, l.gear, l.element, l.outfit, l.owned.length].join() === 'taira,harisen,water,tweed,2';
           }),
         );
         await sleep(300);
@@ -316,9 +311,10 @@ const groups = {
         await sleep(300);
         await d.button('[data-a=mark]');
         await look('mark');
-        await d.button('[data-a=water]');
-        await sleep(200);
-        ok(`${n} 途中で属性を替えられる`, await d.page.evaluate(() => __game.player.element.kind === 'water'));
+        ok(
+          `${n} 属性の説明が6つ出る`,
+          await d.page.evaluate(() => document.querySelectorAll('.grid.three .item .mark').length === 6),
+        );
         await d.button('[data-a=back]');
         await sleep(300);
         await d.button('[data-a=arm]');
@@ -1366,8 +1362,8 @@ const groups = {
         return w.foes;
       };
       for (const el of ['fire', 'water', 'bolt', 'wind', 'earth', 'light']) {
-        g.life.element = el;
         g.grown();
+        p.element = { ...p.element, kind: el };
         p.hp = 50;
         p.gauge = 0;
         p.vivid = true;

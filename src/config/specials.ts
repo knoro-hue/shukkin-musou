@@ -52,6 +52,8 @@ export interface SpecialDef {
   /** 放つ瞬間の決め台詞。省くと技名を叫ぶ。声の鍵は、技の鍵に -cry を付けたもの */ cry?: string;
   time: number;
   /** 決めの擬音 */ word: string;
+  /** 術の属性と、魔導書の紫のまま見せるか */ element?: import('./elements').ElementId;
+  dark?: boolean;
   /** 舞台（acts.ts）で見せる技。beats は、舞台に乗らない大きな相手に使う */ stage?: import('./acts').StageId;
   /** 締めの飛ばし方。省いた所は、武器の決まり（finales.ts）に従う */ fling?: Partial<Finale>;
   beats: Beat[];
@@ -233,6 +235,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
     line: '落ちろ、紅き太陽。全てを灰に還せ',
     time: 3.5,
     word: 'ドゴォォォン',
+    element: 'fire',
     stage: 'crimson',
     beats: [
       { t: 0.05, do: 'circle', r: 1.8, sec: 1.8 },

@@ -1,9 +1,14 @@
 import { chain, K, UNDER, type Key, type Part, type V3 } from './key';
 
-/** 魔銃の技の、手付けの姿勢。b は銃口の向き */
+/**
+ * 二丁拳銃の技の、手付けの姿勢。b は銃口の向き。
+ * 左手は、bL を書かない限り、右手と左右対称に構える（duo）
+ */
+const PAIR: V3 = [0, 0, 0];
 const AIM = {
     R: [-0.06, 1.38, 0.62],
     bR: [0.02, 0, 1],
+    bL: PAIR,
     L: [0.03, 1.31, 0.52],
     hip: [0, -0.12, 0],
     turn: [-0.2, 0.06, 0],
@@ -19,8 +24,9 @@ const AIM = {
     eR: UNDER,
   } as const satisfies Part,
   /** 銃を胸の前へ寄せ、左手で弾を込める */ OPEN: Part = {
+    bL: PAIR,
     R: [-0.12, 1.16, 0.32],
-    bR: [0.35, 0.62, 0.7],
+    bR: [0.08, 0.76, 0.6],
     L: [0.04, 1.2, 0.36],
     turn: [-0.1, 0.1, 0],
     chest: [0, 0.14, 0],
@@ -28,6 +34,7 @@ const AIM = {
     hip: [0, -0.08, 0],
   },
   /** 上へ構える */ SKY: Part = {
+    bL: PAIR,
     R: [-0.08, 1.72, 0.42],
     bR: [0, 0.86, 0.5],
     L: [0.02, 1.62, 0.36],
@@ -39,6 +46,7 @@ const AIM = {
     fR: [-0.18, -0.26, 0.2],
   },
   /** 低く走る */ LOW: Part = {
+    bL: PAIR,
     R: [-0.24, 0.98, 0.3],
     bR: [0, -0.2, 0.98],
     L: [0.3, 1.0, 0.16],
@@ -66,6 +74,7 @@ const AIM = {
     lift: [0, 0.18],
   },
   KICK: Part = {
+    bL: PAIR,
     hip: [0.04, 0.02, 0.1],
     turn: [0.3, -0.5, 0.05],
     chest: [0.05, 0.12, 0],
@@ -78,6 +87,7 @@ const AIM = {
     lift: [0, 1.5],
   },
   /** 足元へ突きつける */ DOWN: Part = {
+    bL: PAIR,
     R: [-0.1, 0.98, 0.44],
     bR: [0, -0.9, 0.44],
     L: [0.3, 0.96, 0.02],
@@ -105,6 +115,7 @@ const flying = (a: number): Part => {
   return {
     R: [-0.12, 1.36 + s * 0.52, c * 0.52],
     bR: b,
+    bL: PAIR,
     L: [0.36, 1.2, 0.1],
     head: [0, -s * 0.7, 0],
     hip: [0, 0, 0],
@@ -125,8 +136,20 @@ const recoil = (t: number, k: Part, up = 0.06): (Part & { t: number; e?: Key['e'
     { ...k, R: [x, y + up * 0.6, z - up], bR: [b[0], b[1] + up * 3, b[2]], t: t + 0.03, e: -2 },
   ];
 };
-const TURN = Math.PI * 2;
-export const GUN_KEYS = {
+const TURN = Math.PI * 2,
+  /** 左手の向きを書いていない所を、右手と左右対称にする。両手がぶつからないよう、中心から離す */
+  duo = <T extends Record<string, Key[]>>(all: T): T => {
+    for (const L of Object.values(all))
+      L.forEach((k, i) => {
+        const R: V3 = [Math.min(k.R[0], -0.13), k.R[1], k.R[2]],
+          b = k.bR ?? [0, 0, 1];
+        L[i] = k.bL?.some((v) => v)
+          ? { ...k, R }
+          : { ...k, R, L: [-R[0], R[1], R[2]], bL: [-b[0], b[1], b[2]], eL: k.eR };
+      });
+    return all;
+  };
+export const GUN_KEYS = duo({
   /** 審判・終末照準：銃口を水平に構えたまま、微動だにせず狙い続ける */
   shinpan: chain(
     start({ R: [-0.1, 1.2, 0.5], bR: [0, 0.3, 0.95] }),
@@ -289,6 +312,7 @@ export const GUN_KEYS = {
     // 左、右と殴る
     K(2.34, AIM, 2, {
       L: [0, 1.42, 0.92],
+      bL: [0.3, 0.7, 0.64],
       R: [-0.2, 1.24, 0.2],
       bR: [0, 0.5, 0.86],
       hip: [0, -0.16, 0.14],
@@ -302,6 +326,7 @@ export const GUN_KEYS = {
       R: [-0.01, 1.42, 1.0],
       bR: [0.3, 0.7, 0.64],
       L: [0.17, 1.34, 0.32],
+      bL: [0.1, 0.6, 0.8],
       hip: [0.03, -0.2, 0.24],
       turn: [0.55, 0.2, 0],
       chest: [0.5, 0.1, 0],
@@ -317,7 +342,7 @@ export const GUN_KEYS = {
     K(4.9, DOWN),
     K(5.3, CALM, 1.4),
   ),
-} satisfies Record<string, Key[]>;
+} satisfies Record<string, Key[]>);
 export const GUN_BEATS: Partial<Record<keyof typeof GUN_KEYS, readonly number[]>> = {
   shinpan: [0, 1.9],
   sodan: [0, 0.5, 0.76],

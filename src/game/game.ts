@@ -282,11 +282,6 @@ export class Game extends MenuFlow {
         this.grown();
         this.save();
       },
-      imbue: (id) => {
-        this.life.element = id;
-        this.grown();
-        this.save();
-      },
       settings: (s) => {
         store.data.settings = s;
         store.flush();

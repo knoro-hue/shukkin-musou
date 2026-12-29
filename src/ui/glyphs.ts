@@ -26,7 +26,10 @@ const WEAPON: Record<StyleId, string> = {
     cut('M-9 -12v10M0 -13v11M9 -11v9M-17 3h17c4 0 5 6 1 6h-7'),
   rulers: at(SWORD, 40, 1, 0, 1) + `<g stroke="var(--cut)" stroke-width="1.600">${at(SWORD, -40, 1, 0, 1)}</g>`,
   harisen: at(SWORD, 8, 1.12, -1, 0),
-  stapler: '<path d="M-27 -13h37v10h-3l5 18c0 2 -9 3 -10 0l-4 -13h-6v-5h-19z"/>' + cut('M-23 -8h26M-2 -3v4', 1.6),
+  // 大型の回転式拳銃
+  stapler:
+    '<path d="M-29 -14h3v-2h3v2h27v-1h9l5 -4 3 2 -4 5v4c3 2 6 9 7 18 0 3 -9 5 -11 2l-5 -11h-4c-1 4 -9 4 -10 -1v-1h-3v-4h-20z"/>' +
+    cut('M-24 -9h15M-7 -12h9v9h-9zM-7 -9h9M-7 -6h9M-3 0c0 3 5 3 5 0', 1.5),
   // 開いた本
   psy:
     '<path d="M-1.200 -15C-8 -20 -18 -21 -28 -19v35c10 -2 20 -1 26.800 4zM1.200 -15C8 -20 18 -21 28 -19v35c-10 -2 -20 -1 -26.800 4z"/>' +

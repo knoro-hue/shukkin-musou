@@ -4,7 +4,7 @@ import { postureOf } from '../config/posture';
 import { GRIP, STANCES, VICTORY, type Holster, type Socket } from '../config/stance';
 import { WEAPONS, type WeaponId } from '../config/weapons';
 import { clamp } from '../core/math';
-import { BOOK, bookHalf, weaponGeometry } from './arsenal';
+import { BOOK, bookHalf, BORE, weaponGeometry } from './arsenal';
 import { shun } from './posture';
 import { metalMaterial, outlineMaterial } from './materials';
 import { caster } from './shade';
@@ -47,6 +47,7 @@ export class Held {
   private stance;
   private mounts: Mount[] = [];
   /** 刃先までの長さ（骨の座標） */ readonly tip: number = 0;
+  /** 銃口の、握りの線からのずれ */ readonly bore: number = 0;
   /** 形に掛けた倍率 */ readonly size: number = 1;
   /** 見ている人（カメラ）の場所 */ eye: THREE.Vector3 | null = null;
   /** 顔から逃がす回転（手の座標の、軸×角度） */ private away = new THREE.Vector3();
@@ -130,22 +131,16 @@ export class Held {
       return;
     }
     this.gripping = [model.bone.handR];
-    if (id === 'rulers' || this.stance.guide) this.gripping.push(model.bone.handL);
+    if (id === 'rulers' || id === 'stapler' || this.stance.guide) this.gripping.push(model.bone.handL);
     hang('R', g);
-    if (id === 'rulers') hang('L', g);
-    // 二丁拳銃の技のときだけ見せる、左手の銃
-    if (id === 'stapler') hang('L', g).visible = false;
-  }
-  /** 左手にも銃を持つ */
-  pairUp(on: boolean) {
-    if (this.id !== 'stapler') return;
-    this.parts[1].visible = on;
-    this.gripping = on ? [this.model.bone.handR, this.model.bone.handL] : [this.model.bone.handR];
+    // 双刀と二丁拳銃は、左手にも持つ
+    if (id === 'rulers' || id === 'stapler') hang('L', g);
+    if (id === 'stapler') this.bore = BORE * k;
   }
   /** いま持っている、全ての刃先・銃口の場所 */
   get muzzles() {
     this.model.group.updateMatrixWorld(true);
-    return this.parts.filter((q) => q.visible).map((q) => q.localToWorld(new THREE.Vector3(0, this.tip, 0)));
+    return this.parts.filter((q) => q.visible).map((q) => q.localToWorld(new THREE.Vector3(0, this.tip, this.bore)));
   }
   /** 手付けの技の間、刃を台本どおりに向ける */ strict = false;
   /** 手に持ったまま本を閉じる */ sealing = false;

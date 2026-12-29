@@ -11,7 +11,7 @@ import { TEXT } from '../config/dialogue';
 import type { EnemyId } from '../config/enemies';
 import { DEBT } from '../config/grow';
 import { LIFE } from '../config/life';
-import { ELEMENTS } from '../config/look';
+import { SHADOW } from '../config/look';
 import { JOKER, RIVALS, VILLAINS } from '../config/rivals';
 import { MAX_FOES } from '../config/tuning';
 import { BREAK } from '../config/turns';
@@ -498,7 +498,7 @@ export abstract class BattleFlow extends HomeFlow {
     });
     this.world.cam.focus = { ...OPENING };
     this.world.cam.cut();
-    const aura = rare ? { kind: 'light' as const, a: rare.color, b: 0xffffff } : ELEMENTS.rulers;
+    const aura = rare ? { kind: 'light' as const, a: rare.color, b: 0xffffff } : SHADOW;
     if (rare || b.lead.foe === 'joker') {
       // 相手の姿を隠さないよう、足元と背中から光らせる
       const B = this.world.fx.blaze;

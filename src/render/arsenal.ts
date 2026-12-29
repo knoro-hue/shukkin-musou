@@ -37,14 +37,97 @@ const STEEL = 0xb4bec8,
   /** 柄糸の間からのぞく鮫皮 */ SKIN = 0xc9c2b0,
   /** はばき・目貫 */ BRASS = 0x9c8350,
   /** 紙と墨 */ PAPER = 0xe4dcc6,
-  INK = 0x3a3340;
+  INK = 0x3a3340,
+  /** 銃の、つやのある鋼・木の握り・照星の赤 */ NICKEL = 0xc2cbd4,
+  WOOD = 0x6b3a20,
+  RED = 0xc23a2a;
 /** 種類ごとの色。どれも落ち着いた色だけを使い、柄糸と金具で見分ける。[基本, 2, 3, 福引の名品] */
 const TINTS: Record<number, number>[] = [
   {},
-  { [WRAP]: 0x26365a, [BRASS]: 0x8b929c },
-  { [WRAP]: 0x563a2a, [IRON]: 0x6e6256 },
-  { [WRAP]: 0x5c2028, [BRASS]: 0xc2a052, [STEEL]: 0x4b525d, [EDGE]: 0xd6dde4 },
+  { [WRAP]: 0x26365a, [BRASS]: 0x8b929c, [WOOD]: 0x1f4a3a },
+  { [WRAP]: 0x563a2a, [IRON]: 0x6e6256, [WOOD]: 0x24324e, [NICKEL]: 0x59636f },
+  {
+    [WRAP]: 0x5c2028,
+    [BRASS]: 0xc2a052,
+    [STEEL]: 0x4b525d,
+    [EDGE]: 0xd6dde4,
+    [NICKEL]: 0x343a44,
+    [WOOD]: 0xe0d4bc,
+  },
 ];
+/** 銃身の中心の、手前後の位置（−が上） */
+export const BORE = -0.062;
+/**
+ * 大型の回転式拳銃。+y が銃口、−z が上、+z が握りの側。
+ * 長く太い銃身・上の放熱の溝・6発の弾倉・起こした撃鉄・木の握り
+ */
+function revolver(g: GeoBag, tier: number) {
+  const T = BORE;
+  // 銃身と銃口
+  g.add(cyl(0.0122, 0.0134, 0.216), NICKEL, { p: [0, 0.226, T], line: 0.6 })
+    .add(cyl(0.0138, 0.0138, 0.008), NICKEL, { p: [0, 0.331, T], line: 0.5 })
+    .add(cyl(0.0078, 0.0078, 0.004), INK, { p: [0, 0.3345, T], line: 0 })
+    // 銃身の下。押し出し棒を納めた、重い張り出し
+    .box(0.0152, 0.176, 0.02, NICKEL, { p: [0, 0.206, T + 0.016], line: 0.5 })
+    .add(cyl(0.0078, 0.0078, 0.176), NICKEL, { p: [0, 0.206, T + 0.027], line: 0.5 })
+    .add(cyl(0.0034, 0.0034, 0.05), IRON, { p: [0, 0.146, T + 0.027], line: 0 })
+    // 上の平たい背と、放熱の溝
+    .box(0.0092, 0.208, 0.008, NICKEL, { p: [0, 0.228, T - 0.0155], line: 0.5 });
+  for (let i = 0; i < 5; i++) g.box(0.0098, 0.021, 0.0034, INK, { p: [0, 0.15 + i * 0.034, T - 0.0138], line: 0 });
+  // 照星と照門
+  g.box(0.0036, 0.026, 0.0125, IRON, { p: [0, 0.314, T - 0.0245], r: [0.22, 0, 0], line: 0.3 })
+    .box(0.0039, 0.008, 0.009, RED, { p: [0, 0.306, T - 0.0262], line: 0 })
+    .box(0.0165, 0.01, 0.009, INK, { p: [0, 0.04, T - 0.0262], line: 0.3 })
+    // 枠。弾倉を上下から挟む
+    .box(0.0165, 0.118, 0.0095, NICKEL, { p: [0, 0.084, T - 0.0262], line: 0.5 })
+    .box(0.0205, 0.022, 0.056, NICKEL, { p: [0, 0.126, T + 0.004], line: 0.5 })
+    .box(0.0195, 0.1, 0.017, NICKEL, { p: [0, 0.082, T + 0.0355], line: 0.5 })
+    .box(0.0225, 0.044, 0.07, NICKEL, { p: [0, 0.026, T + 0.014], line: 0.5 })
+    // 弾倉
+    .add(cyl(0.0258, 0.0258, 0.056), STEEL, { p: [0, 0.084, T + 0.003], line: 0.6 })
+    .add(cyl(0.0235, 0.0258, 0.005), NICKEL, { p: [0, 0.1145, T + 0.003], line: 0 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * PI * 2 + PI / 6;
+    // 溝と、後ろからのぞく薬莢
+    g.add(cyl(0.0062, 0.0062, 0.036), IRON, {
+      p: [Math.sin(a) * 0.0236, 0.096, T + 0.003 + Math.cos(a) * 0.0236],
+      line: 0,
+    }).add(cyl(0.0058, 0.0058, 0.004), BRASS, {
+      p: [Math.sin(a + PI / 6) * 0.0165, 0.0548, T + 0.003 + Math.cos(a + PI / 6) * 0.0165],
+      line: 0,
+    });
+  }
+  // 育つほど、銃口・弾倉・銃身の根元に金の輪が入る
+  const gold: [number, number, number][] = [
+    [0.0142, 0.323, T],
+    [0.0262, 0.106, T + 0.003],
+    [0.0262, 0.062, T + 0.003],
+  ];
+  for (const [r, y, z] of gold.slice(0, tier)) g.add(cyl(r, r, 0.004), BRASS, { p: [0, y, z], line: 0 });
+  // 撃鉄と引き金
+  g.box(0.0085, 0.017, 0.03, IRON, { p: [0, -0.004, T - 0.004], r: [-0.45, 0, 0], line: 0.4 })
+    .box(0.0115, 0.02, 0.0065, IRON, { p: [0, -0.018, T - 0.018], r: [-0.75, 0, 0], line: 0.4 })
+    .add(new THREE.TorusGeometry(0.0185, 0.0029, 6, 22), NICKEL, {
+      p: [0, 0.066, -0.0105],
+      r: [0, PI / 2, 0],
+      s: [1, 1.2, 1],
+      line: 0.4,
+    })
+    .box(0.0058, 0.0058, 0.025, BRASS, { p: [0, 0.062, -0.0125], r: [0.32, 0, 0], line: 0 });
+  // 木の握り。上は細く、下へ太って、前へ反る
+  const L: [number, number, number, number][] = [
+    [0.014, -0.022, 0.0125, 0.021],
+    [0.002, -0.004, 0.0138, 0.0205],
+    [-0.012, 0.014, 0.015, 0.0195],
+    [-0.027, 0.032, 0.0158, 0.0195],
+    [-0.04, 0.05, 0.016, 0.0208],
+    [-0.05, 0.068, 0.0165, 0.0228],
+    [-0.056, 0.083, 0.0168, 0.0245],
+  ];
+  for (const [y, z, w, d] of L)
+    g.add(new THREE.SphereGeometry(1, 14, 10), WOOD, { p: [0, y, z], r: [-0.72, 0, 0], s: [w, d, 0.0155], line: 0.6 });
+  g.add(cyl(0.0048, 0.0048, 0.0305), BRASS, { p: [0, -0.004, 0.004], r: [0, 0, PI / 2], line: 0 });
+}
 /** 柄。黒い糸をひし形に巻き、間から鮫皮をのぞかせる */
 const haft = (g: GeoBag, [a, b]: [number, number]) => {
   const L = b - a,
@@ -156,7 +239,6 @@ class Tinted extends GeoBag {
 const BAND: Partial<Record<WeaponId, [number, number, number]>> = {
   rulers: [-END - 0.012, R * 0.86, -0.008],
   harisen: [-END - H * GRIP.pair - 0.012, R * 0.86, -0.008],
-  stapler: [0.3, 0.02, 0.03],
 };
 /** 拳甲：黒い布の上に、鉄の板を重ねた手甲 */
 const worn = (g: GeoBag, tier: number, tip: boolean) => {
@@ -234,17 +316,7 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
     katana(g, { len: 1.12, width: 0.053, thick: 0.013, sori: 0.105, at: span[1] + 0.01, wave: 0.0035 });
   },
   /** 銃：飾りのない黒い銃。銃口は +y、上は -z */
-  stapler: (g) => {
-    g.box(0.034, 0.36, 0.048, IRON, { p: [0, 0.1, -0.052], line: 0.6 })
-      .box(0.03, 0.34, 0.012, STEEL, { p: [0, 0.11, -0.08], line: 0.4 })
-      .add(cyl(0.0125, 0.0125, 0.2), IRON, { p: [0, 0.37, -0.058], line: 0.5 })
-      .add(cyl(0.0165, 0.0165, 0.035), WRAP, { p: [0, 0.46, -0.058], line: 0.5 })
-      .box(0.03, 0.044, H * 1.4, WRAP, { p: [0, -0.03, 0.036], r: [-0.25, 0, 0], line: 0.6 })
-      .box(0.008, 0.012, 0.014, IRON, { p: [0, 0.268, -0.09], line: 0 })
-      .box(0.007, 0.06, 0.006, IRON, { p: [0, 0.052, 0.03], line: 0.3 })
-      .box(0.007, 0.006, 0.05, IRON, { p: [0, 0.082, 0.004], line: 0.3 })
-      .box(0.007, 0.024, 0.008, BRASS, { p: [0, 0.046, 0.008], r: [0.3, 0, 0], line: 0 });
-  },
+  stapler: (g, tier) => revolver(g, tier),
   psy: (g, tier) => {
     for (const s of [1, -1] as const) page(g, s, tier);
   },
@@ -253,11 +325,11 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
 export function weaponGeometry(id: WeaponId, kind = 0, tier = 0, tip = false): THREE.BufferGeometry {
   const g = new Tinted(TINTS[kind] ?? {}),
     band = BAND[id];
-  if (band)
+  if (band && id !== 'stapler')
     for (let i = 0; i < tier; i++)
       g.add(new THREE.TorusGeometry(band[1], 0.0022, 6, 20), BRASS, {
         line: 0,
-        p: [0, band[0] + band[2] * i, id === 'stapler' ? -0.058 : 0],
+        p: [0, band[0] + band[2] * i, 0],
         r: [PI / 2, 0, 0],
       });
   if (id === 'fists') worn(g, tier, tip);

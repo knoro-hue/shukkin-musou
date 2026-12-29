@@ -18,7 +18,7 @@ import { armOf, armState } from '../life/arms';
 import { traitsOf } from '../life/orbs';
 import { apply, Focus, newLife, type Life } from '../life/life';
 import { SKILL_UP } from '../config/grow';
-import { ELEMENT } from '../config/elements';
+import { elementOf, imbued } from '../config/elements';
 import { HEROES, lookName, OUTFITS } from '../config/heroes';
 import { hasLook, loadLook } from '../render/people';
 import { Player } from '../player/player';
@@ -312,7 +312,6 @@ export abstract class Flow {
     p.thrift = l.outfit === 'vest' ? o.value : 1;
     // 足の速さは、番の早さにも効く
     p.nimble = 1 + (p.speed - 1) * 0.6;
-    p.element = ELEMENT[l.element];
     this.dress();
     const arm = armOf(armState(l, l.gear), l.gear);
     if (p.own !== l.gear || p.mine.kind !== arm.kind || p.mine.tier !== arm.tier) {
@@ -320,6 +319,8 @@ export abstract class Flow {
       p.own = l.gear;
     }
     p.mine = arm;
+    l.element = elementOf(WEAPONS[l.gear].style);
+    p.element = imbued(WEAPONS[l.gear].style);
     // 魔晶石
     const t = traitsOf(l, l.gear);
     p.maxHp += t.life;

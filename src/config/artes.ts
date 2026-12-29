@@ -192,6 +192,8 @@ export const ARTES: Record<GearId, SpecialDef> = {
     cry: '焼き尽くせ——邪王炎殺黒龍殺！',
     time: 6.8,
     word: 'ゴォォォッ',
+    element: 'fire',
+    dark: true,
     stage: 'kokuryu',
     fling: { slow: 0.9, knock: 14 },
     beats: [

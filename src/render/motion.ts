@@ -173,6 +173,7 @@ const MAP: Record<string, (t: number) => Play> = {
   unleash: ready('lead', 0.04, 0.05),
   // 街の人や敵が持つ、片手の構え
   sword: ready('lead', 0, 0.22, { clip: 'combat' }),
+  // 二丁拳銃。腕は rig が config/rites.ts の形に合わせる
   gun: loop('gun'),
   chargeCard: windup('throw', 0.24),
   cast: once('shoot', 1.1),

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rand } from '../core/math';
 import { CELFX } from '../config/celfx';
-import { ELEMENTS } from '../config/look';
+import { ELEMENTS, type Element } from '../config/look';
 import { Blaze } from './blaze';
 import { FinishVFXRunner } from './finishvfx';
 import { Board } from './board';
@@ -28,6 +28,8 @@ interface P {
   spin: number;
 }
 
+/** 氷の粒の色 */
+export const SNOW = { a: 0xffffff, b: 0xe2f2fb };
 const MAX = 260,
   SHADOWS = 14,
   STARS = 18;
@@ -329,6 +331,125 @@ export class Effects {
         rise: 1.6,
       });
     }
+  }
+  /** 冷気。白く重いもやが、低く這って広がる */
+  chill(x: number, y: number, z: number, n: number, out: number, size = 0.6) {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, 6.283),
+        v = out * rand(0.4, 1.1);
+      this.fire.smoke({
+        x: x + Math.cos(a) * 0.3,
+        y: Math.max(0.12, y + rand(-0.3, 0.3)),
+        z: z + Math.sin(a) * 0.3,
+        v: [Math.cos(a) * v, rand(-0.2, 0.5), Math.sin(a) * v],
+        life: rand(0.8, 1.7),
+        size: size * rand(0.7, 1.3),
+        rise: -0.15,
+        tint: i % 3 ? 0xb4cfe0 : 0x94b8d0,
+      });
+    }
+  }
+  /** 細かい氷の粒が弾ける */
+  powder(x: number, y: number, z: number, n: number, v: number) {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, 6.283),
+        e = rand(-0.4, 1.3),
+        s = v * rand(0.3, 1.1);
+      this.blaze.puff(
+        x,
+        y,
+        z,
+        [Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s, Math.sin(a) * Math.cos(e) * s],
+        rand(0.5, 1.1),
+        rand(0.018, 0.05),
+        i % 4 ? 0xffffff : 0xcfeaf8,
+        1.5,
+        0,
+        0,
+        2.4,
+        2.6,
+      );
+    }
+  }
+  /** 渦を巻いて走る風。白い筋と、巻き上げた土ぼこり */
+  gale(x: number, y: number, z: number, n: number, r: number, el: Element) {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, 6.283),
+        q = r * rand(0.3, 1),
+        s = 5 + r * 4;
+      this.fire.smoke({
+        x: x + Math.cos(a) * q,
+        y: Math.max(0.12, y + rand(-0.7, 0.7)),
+        z: z + Math.sin(a) * q,
+        v: [-Math.sin(a) * s + Math.cos(a) * 2, rand(0.4, 2.6), Math.cos(a) * s + Math.sin(a) * 2],
+        life: rand(0.4, 0.8),
+        size: rand(0.18, 0.4) * Math.min(1.6, r),
+        rise: 1.5,
+        tint: i % 3 ? 0xdcefe2 : el.a,
+      });
+    }
+  }
+  /** 属性に合わせた爆発。s は大きさ */
+  blast(x: number, y: number, z: number, s: number, el: Element) {
+    const B = this.blaze,
+      M = this.magic;
+    if (el.kind === 'fire') this.fireball(x, y, z, s);
+    else if (el.kind === 'water') {
+      this.chill(x, y, z, Math.round(22 * s), 3.6 * s, 0.7 * s);
+      this.powder(x, y, z, Math.round(46 * s), 9 * s);
+      M.storm({ x, y: 0, z }, 2.6 * s, 3.2 * s, 1.5, SNOW, { spin: 5, rise: 1.4, size: 0.034, long: 1.2 });
+      this.debris(x, z, 0.8, Math.round(12 * s), 0xe2f1f8);
+    } else if (el.kind === 'wind') {
+      this.gale(x, y, z, Math.round(30 * s), 1.5 * s, el);
+      M.storm(
+        { x, y: 0, z },
+        2.2 * s,
+        4 * s,
+        1.1,
+        { a: 0x9ff0c4, b: 0xffffff },
+        { spin: 11, rise: 5, size: 0.026, long: 3 },
+      );
+      for (let i = 0; i < 4; i++) {
+        const a = i * 1.571 + rand(0, 1);
+        M.slash(
+          { x, y, z },
+          { x: Math.sin(a), y: rand(-0.1, 0.5), z: Math.cos(a) },
+          rand(-0.9, 0.9),
+          1.3 * s,
+          6 * s,
+          0.4,
+          el,
+          0.7,
+        );
+      }
+    } else if (el.kind === 'bolt') {
+      M.crackle({ x, y, z }, Math.round(9 * s), 2.4 * s, el, 0.3);
+      B.sparks(x, y, z, Math.round(26 * s), el, 13);
+      this.fire.burst(x, y, z, Math.round(6 * s), 2.4 * s, 1.8 * s, 0.2 * s);
+      for (let i = 0; i < 5 * s; i++)
+        this.fire.smoke({
+          x,
+          y,
+          z,
+          v: [rand(-2, 2) * s, rand(0.5, 2) * s, rand(-2, 2) * s],
+          life: rand(0.7, 1.2),
+          size: rand(0.3, 0.55) * s,
+          rise: 1,
+          tint: 0x55524c,
+        });
+    } else {
+      B.sparks(x, y, z, Math.round(30 * s), el, 12);
+      B.smoke(x, y, z, Math.round(12 * s), el, 1.4 * s, 1.1 * s, 1.2);
+    }
+  }
+  /** 当たった所に散る、属性の手応え。k は強さ */
+  touch(x: number, y: number, z: number, el: Element, k = 1) {
+    if (el.kind === 'fire') this.fire.burst(x, y, z, Math.round(5 * k), 1.8 * k, 1.4 * k, 0.17 * k);
+    else if (el.kind === 'water') {
+      this.chill(x, y, z, Math.round(3 * k), 1.6, 0.3 * k);
+      this.powder(x, y, z, Math.round(11 * k), 5);
+    } else if (el.kind === 'wind') this.gale(x, y, z, Math.round(5 * k), 0.6 * k, el);
+    else if (el.kind === 'bolt') this.magic.crackle({ x, y, z }, Math.round(2 + 2 * k), 0.8 * k, el, 0.16);
   }
   /** 空を巡る龍の体から、黒い炎がはがれ続ける */
   private trail() {

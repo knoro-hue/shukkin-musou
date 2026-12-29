@@ -125,10 +125,10 @@ describe('給料と評価', () => {
       expect(b / a).toBeCloseTo(k === 'great' ? 1.2 : 0.8, 1);
     }
   });
-  it('属性を選べなかった頃の保存は、武器に合った属性になる', () => {
+  it('属性は武器で決まる。別の属性を選んでいた保存も、武器に合わせて直る', () => {
     const { element: _e, ...old } = newLife(1, 'matoba', 'stapler');
     expect(reviveLife(old).element).toBe('bolt');
-    expect(reviveLife({ ...old, element: 'fire' }).element).toBe('fire');
+    expect(reviveLife({ ...old, element: 'fire' }).element).toBe('bolt');
   });
   it('マイナスのほうが大きく、殴って得をすることは少ない', () => {
     expect(-DELTA.fail.pay[0]).toBeGreaterThan(DELTA.great.pay[1]);

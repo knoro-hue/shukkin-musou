@@ -195,6 +195,7 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
     all = m.area === 'all',
     psy = p.styleId === 'psy',
     side = Math.random() < 0.5 ? 1 : -1;
+  if (psy) p.imbue(m);
   F.phase = 'attack';
   F.engage(all ? foes() : [f]);
   w.events.move(m.name, true);
