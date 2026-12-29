@@ -1,0 +1,119 @@
+"""主人公の声を、AIの音声合成 Irodori-TTS（v5-Small）で先に書き出す。遊んでいる最中の合成はしない。
+使い方: python tools/voice/speak.py <Irodori-TTS のフォルダ> <model.safetensors> voice [鍵の始まり…]
+文は src/config、演技の指定と掛け声は voice/manifest.json、声の手本は tools/voice/ref から読む。
+Irodori-TTS を入れた Python と ffmpeg が必要。GPU が無ければ CPU で動く（メモリ 7GB、1本5秒ほど）"""
+import json
+import os
+import subprocess as sp
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = f'{HERE}/../..'
+sys.path.insert(0, HERE)
+from lines import lines, wins  # noqa: E402
+
+R = 44100
+VOICES = json.load(open(f'{ROOT}/voice/manifest.json', encoding='utf8'))['voices']
+# 読み間違える言葉。かなで書いて渡す
+KANA = [
+    ('舞え、双つの刃', '舞え、ふたつのやいば'),
+    ('千切れろ', 'ちぎれろ'),
+    ('もう一太刀', 'もうひと太刀'),
+    ('氷よ、満ちろ', 'こおりよ、みちろ'),
+    ('集え、炎よ', 'つどえ、ほのおよ'),
+    ('歪め、大地よ', 'ゆがめ、だいちよ'),
+    ('墓標は、一つ', '墓標は、ひとつ'),
+    ('真っ二つ', 'まっぷたつ'),
+    ('夜叉が笑う', '夜叉が、笑う'),
+    ('空へ還れ', '空へ、かえれ'),
+    ('墜ちろ', 'おちろ'),
+    ('凍てつけ', 'いてつけ'),
+    ('天より下る', 'てんより、くだる'),
+    ('薙ぎ払う', 'なぎ払う'),
+    ('跪け', 'ひざまずけ'),
+    ('刃となれ', 'やいばとなれ'),
+    ('轟け、雷よ', 'とどろけ、いかずちよ'),
+    ('棺は開いた', 'ひつぎは、ひらいた'),
+    ('紅き', 'あかき'),
+    ('武者', 'むしゃ'),
+    ('邪王炎殺黒龍殺', 'じゃおうえんさつ、こくりゅうさつ'),
+    ('封は、解いた', 'ふうは、といた'),
+    ('一閃', 'いっせん'),
+    ('挟み斬る', 'はさみ切る'),
+    ('斬り刻む', '切りきざむ'),
+    ('斬った', '切った'),
+    ('禁忌', 'きんき'),
+    ('呑み込め', 'のみ込め'),
+    ('開け、', 'ひらけ、'),
+    ('映せ', 'うつせ'),
+    ('貫け', 'つらぬけ'),
+    ('縛れ', 'しばれ'),
+    ('くりむぞんふれあ', 'クリムゾン、フレア'),
+    ('昇れぇ', 'のぼれぇ'),
+    ('刈り取る', 'かりとる'),
+    ('影ごと刈る', '影ごと、かる'),
+]
+# 長さの上限（秒）。掛け声は src/config/voice.ts の max と合わせる
+TOP = {'atk': 0.85, 'end': 1.1, 'hurt': 0.65}
+
+
+def jobs():
+    for who, v in VOICES.items():
+        said = [(k, p[0], kind) for k, p, kind in lines(ROOT)]
+        said += [(f'win-{i}', t, 'win') for i, t in enumerate(wins(ROOT)[who], 1)]
+        for key, name in (('atk', 'atk'), ('end', 'end'), ('hurt', 'hurtLines')):
+            said += [(f'{key}-{i}', t, key) for i, t in enumerate(v[name], 1)]
+        for key, text, kind in said:
+            read = text
+            for a, b in KANA:
+                read = read.replace(a, b)
+            act = {'incant': 'chant', 'atk': 'shout', 'end': 'shout'}.get(kind, kind)
+            yield who, key, kind, text, v[act].format(read)
+
+
+def shape(x, kind):
+    """前後の無音を切り、音量をそろえて、とがった山だけ丸める"""
+    e = np.sqrt(np.convolve(x**2, np.ones(441) / 441, 'same'))
+    on = np.flatnonzero(e > e.max() * 0.03)
+    x = x[max(0, on[0] - 200) : on[-1] + 1600].copy()
+    if kind in TOP:
+        x = x[: int(TOP[kind] * R)]
+    out = min(len(x) // 4, int(0.08 * R))
+    x[-out:] *= np.linspace(1, 0, out) ** 1.5
+    x[:60] *= np.linspace(0, 1, 60)
+    x /= np.sqrt((x[np.abs(x) > 0.01] ** 2).mean()) + 1e-9
+    return np.tanh(x * (0.38 if kind in ('chant', 'incant', 'win') else 0.46)) * 0.66
+
+
+def write(x, kind, to):
+    os.makedirs(os.path.dirname(to), exist_ok=True)
+    sp.run(
+        ['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(R), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '64k', '-map_metadata', '-1', to],
+        input=shape(x, kind).astype('<f4').tobytes(), check=True,
+    )
+
+
+def main():
+    import torch
+
+    tts, model, out = sys.argv[1:4]
+    only = tuple(sys.argv[4:]) or ('',)
+    sys.path.insert(0, tts)
+    from irodori_tts.inference_runtime import InferenceRuntime, RuntimeKey, SamplingRequest
+
+    dev = 'cuda' if torch.cuda.is_available() else 'cpu'
+    rt = InferenceRuntime.from_key(RuntimeKey(checkpoint=model, model_device=dev, codec_device=dev))
+    for who, key, kind, text, said in jobs():
+        if not key.startswith(only):
+            continue
+        r = rt.synthesize(SamplingRequest(text=said, ref_wav=f'{HERE}/ref/{who}.mp3', num_steps=24, seed=7, cfg_scale_speaker=3.5))
+        x = r.audio.float().cpu().numpy().reshape(-1)
+        x = np.interp(np.arange(int(len(x) * R / r.sample_rate)) * r.sample_rate / R, np.arange(len(x)), x) if r.sample_rate != R else x
+        write(x.astype('f8'), kind, f'{out}/{who}/{key}.mp3')
+        print(who, key, text, round(len(x) / R, 2), flush=True)
+
+
+if __name__ == '__main__':
+    main()

@@ -2,38 +2,28 @@ import type { CatId } from './cats';
 import type { ElementId } from './elements';
 import type { GearId } from './weapons';
 
-export type HeroId = 'taira' | 'hayase' | 'iwakura' | 'matoba' | 'fumizuki';
+export type HeroId = 'shino' | 'shibu' | 'fumiriya';
 export interface HeroDef {
   line: string;
   /** 勝ったときの一言（声だけ）。声の鍵は win-<番号> */ win: string[];
   /** はじめに薦める武器。全員が超能力（魔導書）。選ぶ画面で替えられる */
   weapon: GearId;
 }
-/** 声の持ち主ごとの台詞。どのキャラがどの声かは config/avatars.ts の voice */
+/** キャラごとの台詞。体力や足の速さは config/avatars.ts */
 export const HEROES: Record<HeroId, HeroDef> = {
-  taira: {
-    line: 'この一頁で、定時までの道を開く。',
-    win: ['今日の頁は、ここで閉じます', '見えました。定時の光が'],
+  shino: {
+    line: '静かに、終わらせます。',
+    win: ['終わりました', '静かになりましたね'],
     weapon: 'psy',
   },
-  hayase: {
-    line: '影も残さず、終わらせます。',
-    win: ['影は、影に還れ', 'これで、済みました'],
+  shibu: {
+    line: '一発も、無駄にはしないわ。',
+    win: ['ふふ、おしまい', 'いい夜ね'],
     weapon: 'psy',
   },
-  iwakura: {
-    line: 'でかい壁ほど、崩しがいがある。',
-    win: ['また一つ、壁を越えたな', 'いい勝負だった。胸が、熱い'],
-    weapon: 'psy',
-  },
-  matoba: {
-    line: '一発も、無駄にはしない。',
-    win: ['計算どおりの幕切れだ', '一手も、無駄は無い'],
-    weapon: 'psy',
-  },
-  fumizuki: {
-    line: '今日の星は、わたしの味方です！',
-    win: ['星が、味方してくれました！', '今日のわたし、輝いてます！'],
+  fumiriya: {
+    line: 'さっさと片付けて、帰るぞ。',
+    win: ['片付いたな', 'よし、帰るぞ'],
     weapon: 'psy',
   },
 };

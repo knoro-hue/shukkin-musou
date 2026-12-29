@@ -97,7 +97,7 @@ export interface Life {
 }
 export const newLife = (
   seed = Math.floor(Math.random() * 1e9),
-  hero: HeroId = 'taira',
+  hero: HeroId = 'shino',
   weapon: GearId = HEROES[hero].weapon,
   outfit: OutfitId = 'suit',
   element: ElementId = elementOf(WEAPONS[weapon].style),
@@ -155,7 +155,7 @@ export const newLife = (
 
 /** 保存した一日を読み込む。古い保存に無い項目は補う */
 export function reviveLife(old: Partial<Life>): Life {
-  const hero = old.hero && old.hero in HEROES ? old.hero : 'taira',
+  const hero = old.hero && old.hero in HEROES ? old.hero : 'shino',
     l = { ...newLife(1, hero), ...old, hero };
   l.owned = [
     ...new Set<GearId>(['fists', ...(old.owned ?? []), ...(old.hero && old.owned ? [] : [HEROES[hero].weapon])]),

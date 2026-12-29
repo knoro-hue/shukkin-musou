@@ -6,8 +6,8 @@ import { UNITS } from './units';
 /**
  * 声の設定。音源は voice/<人物の id>/<鍵>.mp3（または .wav .ogg）に置く。
  * 同じ鍵で何種類も言わせるときは <鍵>-1.mp3、<鍵>-2.mp3 …と番号を付ける。置いていない鍵は、何も鳴らさずに進む
- *   詠唱・決め台詞・必殺技・勝利の一言 … 先に書き出した合成音声。軽い響きを付ける
- *   攻撃の掛け声・被弾・やられ声 …… 人の録音。短く、間をあけて鳴らし、手応えは効果音に任せる
+ *   主人公の声 … 先に書き出した合成音声。詠唱・決め台詞・必殺技・勝利の一言には、軽い響きを付ける
+ *   強敵の掛け声・被弾・やられ声 … 人の録音。短く、間をあけて鳴らし、手応えは効果音に任せる
  */
 
 /** 音の通り道。それぞれ別の大きさを持ち、最後に1つへまとまる */
@@ -69,16 +69,15 @@ export const FEELS: Record<Slot, Feel> = {
 export const SWAY = { soft: 0.008, again: 0.03, must: 0.012 };
 
 export type Gender = 'female' | 'male';
-/** 人物の声の設定。元は voice/manifest.json で、書き出しの道具（tools/voice/synth.py）も同じものを読む */
+/** 人物の声の設定。元は voice/manifest.json で、書き出しの道具（tools/voice/speak.py）も同じものを読む */
 export interface CastVoice {
   gender: Gender;
-  /** 声の種類。書き出しに使う話者。変えたら書き出し直す */ voiceProfile: string;
   /** 鳴らすときの高さ（半音）。速さも一緒に変わる。書き出し直さなくてよい */ pitchSemitones: number;
   /** 鳴らすときの大きさ（dB） */ gainDb: number;
 }
 type Manifest = Record<string, CastVoice & { slots?: Partial<Record<Slot, Partial<CastVoice>>> }>;
 export const CAST = MANIFEST.characters as Manifest;
-const PLAIN: CastVoice = { gender: 'male', voiceProfile: '', pitchSemitones: 0, gainDb: 0 };
+const PLAIN: CastVoice = { gender: 'male', pitchSemitones: 0, gainDb: 0 };
 /** その人の、そのスロットでの声。スロットごとの上書きを重ねる。書いていない人は、そのまま鳴らす */
 export const castOf = (who: string, slot: Slot, all: Manifest = CAST): CastVoice => ({
   ...PLAIN,
@@ -112,9 +111,9 @@ const shout = (rank: number, rest: number, max: number, or?: string): LineDef =>
   });
 /** 鍵の一覧。鍵の最初の言葉で引く */
 export const LINES: Record<string, LineDef> = {
-  /** 通常攻撃 / 必殺技の締め / 被弾 */ atk: shout(1, 2.5, 0.6),
-  end: shout(2, 1.5, 0.7, 'atk'),
-  hurt: shout(3, 2, 0.55),
+  /** 通常攻撃 / 必殺技の締め / 被弾 */ atk: shout(1, 2.5, 0.85),
+  end: shout(2, 1.5, 1.1, 'atk'),
+  hurt: shout(3, 2, 0.65),
   /** 強敵の大技 / 強敵が倒れたとき */ big: { ...shout(2, 2, 0.9), reverb: 0.12 },
   down: shout(3, 0, 1),
   /** 勝利ポーズ */ win: line(3, 0.18, 'line'),
@@ -125,8 +124,8 @@ export const LINES: Record<string, LineDef> = {
   ),
   arte: line(3, 0.3, 'cutin'),
   /** ユニット必殺。unit-<武器> */ unit: line(3, 0.3, 'cutin'),
-  /** 技の前の詠唱。chant-<武器>-<1〜3> */ chant: line(2, 0.26, 'chant'),
-  /** 技の決め台詞。release-<武器>-<1〜3> */ release: line(3, 0.26, 'cutin', 'end'),
+  /** 技の前の詠唱。chant-<武器>-<1〜8> */ chant: line(2, 0.26, 'chant'),
+  /** 技の決め台詞。release-<武器>-<1〜8> */ release: line(3, 0.26, 'cutin', 'end'),
 };
 /** 必殺技の始めの一言は、溜め。放つ瞬間の声より弱い詠唱として扱う */
 const OPENING = new Set(['special', 'arte', 'unit']);

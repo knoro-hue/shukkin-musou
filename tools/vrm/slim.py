@@ -2,7 +2,7 @@
 使い方：python3 -I tools/vrm/slim.py <元のフォルダ> public/models"""
 import io, json, struct, sys
 from PIL import Image
-PICK = {'vivi': 'Vivi', 'vita': 'Vita', 'victoria': 'Victoria_Rubin', 'shino': 'Sendagaya_Shino', 'fumiriya': 'Sakurada_Fumiriya', 'shibu': 'Darkness_Shibu'}
+PICK = {'shino': 'Sendagaya_Shino', 'fumiriya': 'Sakurada_Fumiriya', 'shibu': 'Darkness_Shibu'}
 src, out = sys.argv[1:3]
 for key, name in PICK.items():
     b = open(f'{src}/{name}.vrm', 'rb').read()

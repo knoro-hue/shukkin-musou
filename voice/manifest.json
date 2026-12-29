@@ -1,22 +1,96 @@
 {
-  "voiceProfiles": {
-    "clear-girl": { "credit": "VOICEVOX:春歌ナナ", "calm": 54, "strong": 54, "bakePitch": 0, "pace": 1.0 },
-    "cool-male": { "credit": "VOICEVOX:玄野武宏", "calm": 11, "strong": 40, "bakePitch": 0, "pace": 1.03 },
-    "deep-male": { "credit": "VOICEVOX:†聖騎士 紅桜†", "calm": 51, "strong": 51, "bakePitch": -0.03, "pace": 1.0 },
-    "calm-male": { "credit": "VOICEVOX:黒沢冴白", "calm": 100, "strong": 100, "bakePitch": -0.02, "pace": 1.0 },
-    "bright-male": { "credit": "VOICEVOX:白上虎太郎", "calm": 12, "strong": 34, "bakePitch": 0, "pace": 1.04 }
+  "voices": {
+    "shino": {
+      "caption": "澄んだ声の若い女性。凛としていて、芯が強い。",
+      "chant": "[low, solemn]{}",
+      "release": "[cold, commanding]<forceful>{}</forceful>",
+      "cry": "[furious, shouting]<forceful>{}</forceful>",
+      "win": "[calm, relieved]{}",
+      "shout": "[sharp, forceful shout]<forceful>{}</forceful>",
+      "hurt": "[pained, breathy]{}",
+      "atk": [
+        "はっ！",
+        "たあっ！",
+        "せいっ！",
+        "やあっ！"
+      ],
+      "end": [
+        "はああっ！",
+        "せやあっ！",
+        "これで！"
+      ],
+      "hurtLines": [
+        "くっ！",
+        "うっ！",
+        "ああっ！"
+      ]
+    },
+    "shibu": {
+      "caption": "大人びた、低めで艶のある声の若い女性。余裕があり、どこか妖しい。",
+      "chant": "[playful, mysterious]{}",
+      "release": "[confident, commanding]<forceful>{}</forceful>",
+      "cry": "[fierce, shouting]<forceful>{}</forceful>",
+      "win": "[amused, satisfied]{}",
+      "shout": "[sharp, forceful shout]<forceful>{}</forceful>",
+      "hurt": "[pained, breathy]{}",
+      "atk": [
+        "えいっ！",
+        "それっ！",
+        "ほらっ！",
+        "はあっ！"
+      ],
+      "end": [
+        "これでどう！",
+        "はああっ！",
+        "もらったわ！"
+      ],
+      "hurtLines": [
+        "いたっ！",
+        "くっ！",
+        "うっ！"
+      ]
+    },
+    "fumiriya": {
+      "caption": "低めでクールな声の若い男性。少しかすれた、鋭い声。",
+      "chant": "[cold, menacing]{}",
+      "release": "[angry, sharp shout]<forceful>{}</forceful>",
+      "cry": "[furious, shouting]<forceful>{}</forceful>",
+      "win": "[relaxed, satisfied]{}",
+      "shout": "[furious, shouting]<forceful>{}</forceful>",
+      "hurt": "[pained grunt]{}",
+      "atk": [
+        "オラァッ！",
+        "うらぁっ！",
+        "どりゃあっ！",
+        "せいっ！"
+      ],
+      "end": [
+        "オラァァッ！",
+        "うおおっ！",
+        "くらえっ！"
+      ],
+      "hurtLines": [
+        "ぐっ！",
+        "うっ！",
+        "いてっ！"
+      ]
+    }
   },
   "characters": {
-    "taira": {
+    "shino": {
       "gender": "female",
-      "voiceProfile": "clear-girl",
       "pitchSemitones": 0,
-      "gainDb": 0,
-      "slots": { "shout": { "pitchSemitones": 3, "gainDb": -1 } }
+      "gainDb": 0
     },
-    "hayase": { "gender": "male", "voiceProfile": "cool-male", "pitchSemitones": 0, "gainDb": 0 },
-    "iwakura": { "gender": "male", "voiceProfile": "deep-male", "pitchSemitones": 0, "gainDb": 0 },
-    "matoba": { "gender": "male", "voiceProfile": "calm-male", "pitchSemitones": 0, "gainDb": 0 },
-    "fumizuki": { "gender": "male", "voiceProfile": "bright-male", "pitchSemitones": 0, "gainDb": 0 }
+    "shibu": {
+      "gender": "female",
+      "pitchSemitones": 0,
+      "gainDb": 0
+    },
+    "fumiriya": {
+      "gender": "male",
+      "pitchSemitones": 0,
+      "gainDb": 0
+    }
   }
 }

@@ -395,12 +395,12 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
 
   // --- 拳 ---
   /** 途中のカットイン */
-  cutin: ({ F, name }, v = 0.7) => {
+  cutin: ({ F, name, grand }, v = 0.7) => {
     const { p, w } = F;
     audio.sfx('inhale');
     audio.cue('draw', 0.7);
     if (F.verse < 0) F.verse = 0;
-    w.events.cutin(name, VERSES[p.styleId][F.verse].chant[1], p.hue, v);
+    w.events.cutin(name, grand?.line ?? VERSES[p.styleId][F.verse].chant, p.hue, v);
   },
   /** その場から消える */
   blink: ({ F: { p, w } }) => {

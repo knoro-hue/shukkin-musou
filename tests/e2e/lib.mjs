@@ -240,7 +240,7 @@ export const freshSave = (run = null, tutorialDone = true) => ({
   roster: {},
 });
 export const life = (o = {}) => ({
-  hero: 'taira',
+  hero: 'shino',
   day: 3,
   seed: 5,
   phase: 'commute',

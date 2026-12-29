@@ -419,11 +419,11 @@ export abstract class Flow {
 
   protected grown() {
     refill(this.life);
-    if (this.mode !== 'title') this.voices();
     const l = this.life,
       p = this.player,
       h = this.kit;
     l.hero = h.voice;
+    if (this.mode !== 'title') this.voices();
     p.maxHp = PLAYER.hp + l.skill.tough * SKILL_UP.hp;
     p.power = (1 + l.skill.power * SKILL_UP.power) * h.power;
     p.maxHp += LEVEL.hp * (l.lv - 1);

@@ -37,7 +37,7 @@ describe('魔晶石', () => {
   });
   it('魔法と支援の石があった頃の保存は、その石を外して、お金で返す', () => {
     const l = reviveLife({
-      hero: 'taira',
+      hero: 'shino',
       money: 1000,
       orbs: [
         { uid: 1, id: 'fire' as never, xp: 0 },
@@ -103,7 +103,7 @@ describe('魔晶石', () => {
   });
   it('壊れた保存を直す', () => {
     const l = reviveLife({
-      hero: 'taira',
+      hero: 'shino',
       orbs: [
         { uid: 1, id: 'power', xp: -5 },
         { uid: 1, id: 'keen', xp: 0 },

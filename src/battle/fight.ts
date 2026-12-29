@@ -249,7 +249,7 @@ export class Fight {
   get over() {
     return !this.w.living.length;
   }
-  /** いま唱えている詠唱の番号 */ verse = -1;
+  /** いま出している技の番号。詠唱と決め台詞（config/verses.ts）を引く */ verse = -1;
   /** この戦いで、もう全部の名乗りを見せた */ vowed = false;
   later(sec: number, run: () => void) {
     if (sec <= 0) run();

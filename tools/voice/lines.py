@@ -8,7 +8,7 @@ def lines(root):
     out = []
     # 詠唱と決め台詞
     for arm, body in re.findall(r"^  (\w+): \[\n(.*?)^  \],", read('verses'), re.S | re.M):
-        for i, m in enumerate(re.finditer(r"v\((\[[^\]]*\]|'[^']*'),\s*'([^']*)'\)", body), 1):
+        for i, m in enumerate(re.finditer(r"v\(('[^']*'), '([^']*)'\)", body), 1):
             out.append((f'chant-{arm}-{i}', re.findall(r"'([^']*)'", m[1]), 'chant'))
             out.append((f'release-{arm}-{i}', [m[2]], 'release'))
     # 必殺技・奥義・ユニット必殺。始めの一言（溜め）と、放つ瞬間の技名（解放）を、必ず別の音源に分ける

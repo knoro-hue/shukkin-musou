@@ -8,7 +8,7 @@ const note = (o: Partial<Note> = {}): Note => ({
   id: 'a',
   at: '2026-12-28T00:00:00.000Z',
   build: 'abc',
-  hero: 'taira',
+  hero: 'shino',
   gear: 'fists',
   key: 't1',
   move: '灰燼・双連撃',

@@ -106,7 +106,7 @@ describe('給料と評価', () => {
   it('増減は決めた幅に収まり、下限と上限を超えない', () => {
     for (const k of Object.keys(DELTA) as (keyof typeof DELTA)[])
       for (let i = 0; i < 200; i++) {
-        const l = newLife(1, 'taira', 'rulers', 'coat'),
+        const l = newLife(1, 'shino', 'rulers', 'coat'),
           r = apply(l, k);
         expect(r.pay).toBeGreaterThanOrEqual(DELTA[k].pay[0]);
         expect(r.pay).toBeLessThanOrEqual(DELTA[k].pay[1]);
@@ -121,12 +121,12 @@ describe('給料と評価', () => {
   });
   it('スーツを着ていると、増える額は2割増え、減る額は2割減る', () => {
     for (const k of ['great', 'fail'] as const) {
-      const [a, b] = (['coat', 'suit'] as const).map((o) => apply(newLife(1, 'taira', 'rulers', o), k, () => 0.5).pay);
+      const [a, b] = (['coat', 'suit'] as const).map((o) => apply(newLife(1, 'shino', 'rulers', o), k, () => 0.5).pay);
       expect(b / a).toBeCloseTo(k === 'great' ? 1.2 : 0.8, 1);
     }
   });
   it('属性は武器で決まる。別の属性を選んでいた保存も、武器に合わせて直る', () => {
-    const { element: _e, ...old } = newLife(1, 'matoba', 'stapler');
+    const { element: _e, ...old } = newLife(1, 'fumiriya', 'stapler');
     expect(reviveLife(old).element).toBe('bolt');
     expect(reviveLife({ ...old, element: 'fire' }).element).toBe('bolt');
   });
@@ -203,15 +203,15 @@ describe('成長と買い物', () => {
     SHOP.forEach((s, i) => {
       if (i) expect(s.price).toBeGreaterThan(SHOP[i - 1].price);
     });
-    expect(newLife(1, 'matoba').owned).toEqual(['fists', 'psy']);
-    const l2 = reviveLife(newLife(1, 'matoba', 'harisen', 'hoodie' as never));
+    expect(newLife(1, 'fumiriya').owned).toEqual(['fists', 'psy']);
+    const l2 = reviveLife(newLife(1, 'fumiriya', 'harisen', 'hoodie' as never));
     expect([l2.owned, l2.gear, l2.outfit]).toEqual([['fists', 'harisen'], 'harisen', 'tweed']);
     expect(reviveLife({ ...newLife(1), outfit: 'x' } as never).outfit).toBe('suit');
   });
   it('武器を選べなかった頃の保存も読み込める', () => {
     const { hero: _h, ...old } = newLife(4);
     const l = reviveLife({ ...old, day: 40, owned: ['harisen'], gear: null } as never);
-    expect(l.hero).toBe('taira');
+    expect(l.hero).toBe('shino');
     expect(l.day).toBe(40);
     expect(l.owned.sort()).toEqual(['fists', 'harisen', 'psy']);
     expect(l.gear).toBe('psy');

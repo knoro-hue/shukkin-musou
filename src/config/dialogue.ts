@@ -7,7 +7,7 @@ export const TEXT = {
       '街',
       '国土交通省 Project PLATEAU の3D都市モデル（東京都千代田区 2025年度）を加工して作成<br>https://www.mlit.go.jp/plateau/',
     ],
-    ['人物', 'VRoid Studio の公式サンプルモデルと、CC0 のサンプルモデルを加工。主人公の3Dモデル6体も CC0'],
+    ['人物', 'VRoid Studio の公式サンプルモデルと、CC0 のサンプルモデルを加工。主人公の3Dモデル3体も CC0'],
     [
       '動き',
       'Quaternius Universal Animation Library 1・2（CC0）<br>CMU Graphics Lab Motion Capture Database（BVH変換 Bruce Hahne）<br>The motion data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.',
@@ -24,7 +24,7 @@ export const TEXT = {
     ['効果音', 'OpenGameArt.org の CC0 の録音素材を重ねて加工（一覧は CREDITS.md）'],
     [
       '声',
-      'HaelDB、cici fyre（CC0）、SkyRae「Female Warrior Grunts」（CC BY 3.0）の録音を切り出して加工<br>https://opengameart.org　https://creativecommons.org/licenses/by/3.0/<br>VOICEVOX:春歌ナナ、VOICEVOX:玄野武宏、VOICEVOX:†聖騎士 紅桜†、VOICEVOX:黒沢冴白、VOICEVOX:白上虎太郎',
+      '主人公：AIの音声合成 Irodori-TTS（MIT License、Chihiro Arata）で作った架空の声<br>強敵：HaelDB の録音（CC0）を加工<br>https://github.com/Aratako/Irodori-TTS　https://opengameart.org',
     ],
     [
       '音楽',

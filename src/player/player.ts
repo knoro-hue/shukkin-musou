@@ -85,7 +85,7 @@ export class Player {
   speed = 1;
   /** 自分の武器の育ち具合 */ mine: Arm = PLAIN;
   own: GearId = 'fists';
-  hero: HeroId = 'taira';
+  hero: HeroId = 'shino';
   outfit: OutfitId = 'suit';
   /** 服の型紙 */ cut: 'f' | 'm' = 'f';
   model = heroModel('f');

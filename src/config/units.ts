@@ -18,7 +18,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
   fists: {
     name: '双牙猫拳',
     read: 'そうが・ねこけん',
-    line: '息を合わせろ、相棒。二つの牙で、噛み砕く！',
+    line: '行くぞ、相棒！',
     cat: 'box',
     time: 3.1,
     word: 'ドガガガッ',
@@ -56,7 +56,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
   rulers: {
     name: '双影十字爪',
     read: 'そうえい・じゅうじそう',
-    line: '影は二つ、爪は十。交わる一点に、逃げ場は無い',
+    line: '爪を合わせろ',
     cat: 'cross',
     time: 3.1,
     word: 'ザシュゥッ',
@@ -85,7 +85,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
   harisen: {
     name: '黒猫弾・天衝',
     read: 'くろねこだん・てんしょう',
-    line: '丸まれ、相棒。……飛んでいけぇ！',
+    line: '飛んでいけ！',
     cat: 'shot',
     time: 3.1,
     word: 'ドゴォンッ',
@@ -112,7 +112,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
   stapler: {
     name: '雷轟猫弾',
     read: 'らいごう・ねこだん',
-    line: '装填よし。とっておきの、肉球だ',
+    line: '肉球、装填！',
     cat: 'shot',
     time: 3.1,
     word: 'ズドォォン',
@@ -139,7 +139,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
   psy: {
     name: '重力猫星',
     read: 'じゅうりょく・ねこぼし',
-    line: '星よ、猫となれ。……落ちろ！',
+    line: '星になれ、猫よ',
     cat: 'star',
     time: 3.2,
     word: 'ズゥゥゥン',

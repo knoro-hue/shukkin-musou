@@ -42,14 +42,13 @@ interface Beat {
 }
 const ease = (k: number) => k * k * (3 - 2 * k);
 
-/** 詠唱を1つ選んで、声と字幕に出す。続けて同じものは選ばない */
+/** いまの技（F.verse）の詠唱を、声と字幕に出す */
 export function recite(F: Fight) {
   const { p, w } = F,
-    L = VERSES[p.styleId];
-  F.verse = (F.verse + 1 + Math.floor(Math.random() * (L.length - 1))) % L.length;
+    v = VERSES[p.styleId][F.verse];
   audio.say(p.hero, `chant-${p.styleId}-${F.verse + 1}`);
-  w.events.verse(L[F.verse].chant[0], false);
-  return L[F.verse];
+  w.events.verse(v.chant, false);
+  return v;
 }
 /** 詠唱と対になる決め台詞。最初の一言が、放つ瞬間に重なる */
 function decree(F: Fight) {
@@ -196,6 +195,11 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
     psy = p.styleId === 'psy',
     side = Math.random() < 0.5 ? 1 : -1;
   if (psy) p.imbue(m);
+  if (tech)
+    F.verse = Math.max(
+      0,
+      S.techs.findIndex((t) => t.name === m.name),
+    );
   F.phase = 'attack';
   F.engage(all ? foes() : [f]);
   w.events.move(m.name, true);
@@ -350,7 +354,7 @@ function* crafted(F: Fight, m: MoveDef, f: Foe, c: Craft): Script {
   yield* leap(F);
   F.opened = false;
 }
-/** 名乗り。初めての1回だけ、詠唱と顔のカットインを入れる */
+/** 名乗り。その技の詠唱を入れる。顔のカットインは初めての1回だけ */
 export function* vow(F: Fight, name: string, f: Foe, brief = false): Script {
   const { p, w } = F,
     V = CRAFT.vow,
@@ -359,7 +363,8 @@ export function* vow(F: Fight, name: string, f: Foe, brief = false): Script {
     all = first ? V.first + V.cutin : V.again;
   if (!brief) F.vowed = true;
   F.director.play(SHOTS.craft.vow, p, f, 1);
-  const v = first ? recite(F) : null;
+  // 詠唱は技ごとに違うので、毎回唱える。S.own の技は、呼ぶ側で唱え終えている
+  const v = brief ? null : recite(F);
   audio.cue('draw', 0.8);
   audio.sfx('charge');
   // 足元の陣は描かない。踏みしめた床から、土ぼこりが低く広がる
@@ -371,10 +376,10 @@ export function* vow(F: Fight, name: string, f: Foe, brief = false): Script {
     p.face(dirTo(p.x, p.z, f.x, f.z), 14 * F.dt);
     // 銃は、腰を落とさず、立ち姿のまま名乗る
     p.model.pose(p.styleId === 'stapler' ? 'gun' : 'key:vow', t, 24);
-    if (!v || cut || t < V.first) return;
+    if (!v || !first || cut || t < V.first) return;
     cut = true;
     audio.sfx('inhale');
-    if (p.line.open('cutin')) w.events.cutin(name, v.chant[1], p.hue, V.cutin);
+    if (p.line.open('cutin')) w.events.cutin(name, v.chant, p.hue, V.cutin);
   });
 }
 /** 飛びのいた所で切り替え、構えの位置から始める。戻る体で画面をふさがない */
@@ -735,7 +740,7 @@ function* esperCast(
       if (q.cue === 'ON_CAST_START') {
         audio.sfx('charge');
       } else if (q.cue === 'CHANT_VOICE') recite(F);
-      else if (q.cue === 'CUTIN') w.events.cutin(name, VERSES.psy[F.verse].chant[1], p.hue, q.sec);
+      else if (q.cue === 'CUTIN') w.events.cutin(name, VERSES.psy[F.verse].chant, p.hue, q.sec);
       else if (q.cue === 'TORSO_TURN') on.aim();
       else if (q.cue === 'CONVERGE') {
         audio.sfx('inhale');
@@ -875,7 +880,7 @@ function* declare(F: Fight, name: string, ref: SwingRef, f: Foe): Script {
       if (p.styleId !== 'stapler')
         w.fx.blaze.flare(p.x + Math.sin(p.dir) * 0.3, 1.45, p.z + Math.cos(p.dir) * 0.3, 0.4, p.hue, 0.16);
       audio.sfx('inhale');
-      if (p.line.open('cutin')) w.events.cutin(name, v.chant[1], p.hue, GRAND.cutin);
+      if (p.line.open('cutin')) w.events.cutin(name, v.chant, p.hue, GRAND.cutin);
     }
   });
   p.model.brace.low = 0;
