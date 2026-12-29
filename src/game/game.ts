@@ -302,11 +302,6 @@ export class Game extends MenuFlow {
         off: () => this.dropVrm(),
         name: () => AVATAR.body?.name ?? '',
       },
-      imbue: (id) => {
-        this.life.element = id;
-        this.grown();
-        this.save();
-      },
       settings: (s) => {
         store.data.settings = s;
         store.flush();

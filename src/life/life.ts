@@ -1,5 +1,5 @@
 import { WEAPONS } from '../config/weapons';
-import { ELEMENT, elementOf, type ElementId } from '../config/elements';
+import { elementOf, type ElementId } from '../config/elements';
 import { BILLS, DEBT, SKILL_MAX, SKILL_UP, lessonFee, type SkillId } from '../config/grow';
 import { GYM, GYM_XP, RESTS, restNeed, type GymSkill, type RestId } from '../config/rest';
 import { HAIRS, type HairId } from '../config/hairs';
@@ -65,7 +65,7 @@ export interface Life {
   hero: HeroId;
   outfit: OutfitId;
   hair: HairId;
-  /** 技に乗せる属性 */ element: ElementId;
+  /** 持っている武器の属性 */ element: ElementId;
   owned: GearId[];
   gear: GearId;
   /** 武器の育ち具合、集めたカケラ、強敵を倒した回数 */
@@ -175,7 +175,8 @@ export function reviveLife(old: Partial<Life>): Life {
   l.outfit = ({ shirt: 'vest', hoodie: 'tweed', black: 'three' } as Record<string, OutfitId>)[l.outfit] ?? l.outfit;
   if (!(l.outfit in OUTFITS)) l.outfit = 'suit';
   if (!(l.hair in HAIRS)) l.hair = 'own';
-  if (!old.element || !(old.element in ELEMENT)) l.element = elementOf(WEAPONS[l.gear].style);
+  // 属性は、武器で決まる
+  l.element = elementOf(WEAPONS[l.gear].style);
   l.bag = old.bag as Bag;
   if (!old.orbs) l.orbs = undefined as unknown as Orb[];
   reviveOrbs(l);

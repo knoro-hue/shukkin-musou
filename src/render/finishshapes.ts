@@ -232,15 +232,15 @@ export function shapes() {
       prism(),
       14,
       `float grow = back((uF * 1.12 - iB.z) / .2), sn = uX * uX; vS = iB.w;
-       vec3 p = position * vec3(iC.x, iA.w * max(grow, .001), iC.x), n = normal; p += n * sn * .22 + vec3(0., sn * .1 * fract(iB.w * 7.), 0.);
+       float ta = mix(1., .34, smoothstep(0., .74, position.y)) * (1. + .15 * sin(position.y * 24. + iB.w * 9.)); vec3 p = position * vec3(iC.x * ta, iA.w * max(grow, .001), iC.x * ta), n = normal; p += n * sn * .22 + vec3(0., sn * .1 * fract(iB.w * 7.), 0.);
        vec3 up = normalize(vec3(sin(iB.x) * sin(iB.y), cos(iB.y), cos(iB.x) * sin(iB.y))), sx = perp(up), sz = cross(sx, up);
        vec3 w = iA.xyz + sx * p.x + up * p.y + sz * p.z; if (grow <= 0.) w.y = -50.; put(w, sx * n.x + up * n.y + sz * n.z);`,
-      // 透けた氷。奥の青、中を走るひび、根元の霜、縁に集まる光。消えるときは、角張った塊で欠ける
-      `float e = min(vB.x, min(vB.y, vB.z)), y = v.y; vec3 n = normalize(vN); float f = pow(1. - abs(dot(n, normalize(vE))), 2.4), l = dot(n, normalize(vec3(-.4, .8, .45)));
-       vec2 q = vec2(v.x * 9. + vS * 13., y * 7.); float w = fbm(q * .7), veil = fbm(q + w * 2.2), crack = smoothstep(.05, .0, abs(ns(q * 1.7 + w * 1.6) - .5)) * .8 + smoothstep(.03, .0, abs(ns(q * 4.1 + 5.) - .5)) * .4;
+      // 白くにごった氷。消えるときは、角張った塊で欠ける
+      `float y = v.y; vec3 n = normalize(vN); float f = pow(1. - abs(dot(n, normalize(vE))), 2.4), l = dot(n, normalize(vec3(-.4, .8, .45)));
+       vec2 q = vec2(v.x * 9. + vS * 13., y * 7.); float w = fbm(q * .7), veil = fbm(q + w * 2.2);
        float keep = uX <= 0. ? 1. : step(uX * 1.08, h1(floor(vec2(v.x * 26., y * 14.) + vS * 9.)) * .75 + y * .25); if (keep < .5) discard;
-       vec3 deep = mix(uDeep, uMain, .35), pale = mix(uMain, vec3(1.), .62), c = mix(deep, uMain, smoothstep(.25, .75, veil)); c = mix(c, pale, smoothstep(-.1, .9, l) * .55 + f * .6); c += crack * .34 * pale;
-       c = mix(c, vec3(.93, .98, 1.), smoothstep(.34, .0, y + (veil - .5) * .3) * .8); c += vec3(1.) * (smoothstep(.045, .0, e) * .35 + pow(max(0., l), 14.) * .9); gl_FragColor = vec4(c, 1.) * mix(.97, .8, y * (1. - f));`,
+       // 表は白く粉を吹いた霜。青は奥にだけ沈む
+       float grain = ns(q * 11.) * .6 + ns(q * 27.) * .4, rime = smoothstep(.34, .66, veil + l * .22 + (1. - y) * .22 + (grain - .5) * .32); vec3 c = mix(mix(uDeep, uMain, .45), uMain, smoothstep(.2, .75, w)); c = mix(c, vec3(.78, .89, .96) * (.74 + .28 * smoothstep(-.4, .7, l)), rime * .85); c += (grain - .5) * .1 + f * .16; gl_FragColor = vec4(c, 1.) * .98;`,
       4,
       { side: THREE.FrontSide, depthWrite: true },
     ),

@@ -590,4 +590,14 @@ export function poseAt(name: KeyId, t: number): KeyPose {
 /** 銃の姿勢か。刃と銃では、握りから見た向きが違う */
 export const gunned = (id: KeyId) => id in GUN_KEYS;
 /** 「key:」で始まる姿勢の名前から、手付けの姿勢の id を取り出す。それ以外は null */
-export const keyOf = (pose: string): KeyId | null => (pose.startsWith('key:') ? (pose.slice(4) as KeyId) : null);
+export const keyOf = (pose: string): KeyId | null =>
+  pose.startsWith('key:') ? (pose.slice(4) as KeyId) : pose === 'gun' ? 'cool' : pose === 'swing:fire' ? 'bang' : null;
+/** 姿勢の名前と時刻を、手付けの姿勢の中の時刻に直す。構えは繰り返し、撃つ動きは当たる瞬間（0）を合わせる */
+export const keyTime = (pose: string, t: number) =>
+  pose === 'gun'
+    ? ((t % 2.6) + 2.6) % 2.6
+    : pose === 'swing:fire'
+      ? t < 0
+        ? 0.3 * (1 + Math.max(-1, t / 0.05))
+        : 0.3 + t
+      : t;

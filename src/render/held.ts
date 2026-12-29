@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { uncorrected } from '../config/check';
+import { twinGuns } from '../config/gunkeys';
 import { postureOf } from '../config/posture';
 import { GRIP, STANCES, VICTORY, type Holster, type Socket } from '../config/stance';
 import { WEAPONS, type WeaponId } from '../config/weapons';
 import { clamp } from '../core/math';
-import { BOOK, bookHalf, weaponGeometry } from './arsenal';
+import { BOOK, bookHalf, BORE, weaponGeometry } from './arsenal';
 import { shun } from './posture';
 import { metalMaterial, outlineMaterial } from './materials';
 import { caster } from './shade';
@@ -47,6 +48,7 @@ export class Held {
   private stance;
   private mounts: Mount[] = [];
   /** 刃先までの長さ（骨の座標） */ readonly tip: number = 0;
+  /** 銃口の、握りの線からのずれ */ readonly bore: number = 0;
   /** 形に掛けた倍率 */ readonly size: number = 1;
   /** 見ている人（カメラ）の場所 */ eye: THREE.Vector3 | null = null;
   /** 顔から逃がす回転（手の座標の、軸×角度） */ private away = new THREE.Vector3();
@@ -130,22 +132,20 @@ export class Held {
       return;
     }
     this.gripping = [model.bone.handR];
-    if (id === 'rulers' || this.stance.guide) this.gripping.push(model.bone.handL);
+    if (id === 'rulers' || id === 'stapler' || this.stance.guide) this.gripping.push(model.bone.handL);
     hang('R', g);
-    if (id === 'rulers') hang('L', g);
-    // 二丁拳銃の技のときだけ見せる、左手の銃
-    if (id === 'stapler') hang('L', g).visible = false;
+    // 双刀は左手にも持つ。銃の左手の1丁は、連射の間だけ見せる
+    if (id === 'rulers' || id === 'stapler') hang('L', g);
+    if (id === 'stapler') this.bore = BORE * k;
   }
-  /** 左手にも銃を持つ */
-  pairUp(on: boolean) {
-    if (this.id !== 'stapler') return;
-    this.parts[1].visible = on;
-    this.gripping = on ? [this.model.bone.handR, this.model.bone.handL] : [this.model.bone.handR];
+  /** 左手の銃を抜いているか。銃でなければ、いつも持っている */
+  private get paired() {
+    return this.id !== 'stapler' || (!this.stowed && twinGuns(this.model.poseName, this.model.poseT));
   }
   /** いま持っている、全ての刃先・銃口の場所 */
   get muzzles() {
     this.model.group.updateMatrixWorld(true);
-    return this.parts.filter((q) => q.visible).map((q) => q.localToWorld(new THREE.Vector3(0, this.tip, 0)));
+    return this.parts.filter((q) => q.visible).map((q) => q.localToWorld(new THREE.Vector3(0, this.tip, this.bore)));
   }
   /** 手付けの技の間、刃を台本どおりに向ける */ strict = false;
   /** 手に持ったまま本を閉じる */ sealing = false;
@@ -177,7 +177,7 @@ export class Held {
   }
   /** 柄を握っている手の骨 */
   get hands(): THREE.Object3D[] {
-    return this.stowed || graspOf(this.id) !== 'hilt' ? NONE : this.gripping;
+    return this.stowed || graspOf(this.id) !== 'hilt' ? NONE : this.paired ? this.gripping : this.gripping.slice(0, 1);
   }
   /** 主の手に持つ柄。両手持ちの手を添えるのに使う */
   get shaft(): THREE.Object3D | null {
@@ -228,13 +228,14 @@ export class Held {
   /** しまう場所（世界の座標）。手をそこへ運ぶのに使う */
   goal(side: 'L' | 'R', out: THREE.Vector3): boolean {
     const m = this.mounts.find((q) => q.side === side);
-    if (!m?.stow) return false;
+    if (!m?.stow || (side === 'L' && !this.paired)) return false;
     m.stow.getWorldPosition(out);
     return true;
   }
   /** grip は突きの握り（0〜1）。突きでは腕の延長へ、ふだんは親指の側へ向ける */
   pose(grip: number, dt: number, hot = false) {
     if (this.fixed) return;
+    if (this.id === 'stapler' && this.parts[1]) this.parts[1].visible = this.paired;
     if (this.halves.length) {
       this.shut = clamp(this.shut + (this.stowed || this.sealing ? dt : -dt) / SHUT, 0, 1);
       this.fold(this.shut * this.shut * (3 - 2 * this.shut));

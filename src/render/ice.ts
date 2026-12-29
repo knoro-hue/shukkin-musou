@@ -1,27 +1,20 @@
 import * as THREE from 'three';
 
-/** 氷。床を走る霜と、無数の細かい結晶。mirror では、大きな板で周りを囲む */
-const N = 1300,
+/** 氷。床を走る霜と、無数の細かい霜柱。mirror では、大きな板で周りを囲む */
+const N = 850,
   M = 22;
 const FACET = `float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + vec2(1., 1.)), f.x), f.y); }`;
-/** 先のとがった六角の結晶。+y が先 */
-function crystal() {
-  const P: number[] = [],
-    ring = (r: number, y: number) =>
-      Array.from({ length: 6 }, (_, i) => {
-        const a = (i / 6) * Math.PI * 2,
-          q = r * (i % 2 ? 0.82 : 1);
-        return [Math.sin(a) * q, y + (i % 3) * 0.05 * (y > 0.3 ? 1 : 0), Math.cos(a) * q];
-      }),
-    A = ring(1, 0),
-    B = ring(0.86, 0.62);
-  for (let i = 0; i < 6; i++) {
-    const j = (i + 1) % 6;
-    P.push(...A[i], ...A[j], ...B[j], ...A[i], ...B[j], ...B[i], ...B[i], ...B[j], 0.12, 1, -0.08);
+/** 霜柱。根元から細り続け、少し曲がって、でこぼこした針。+y が先 */
+function needle() {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 5, 2, true).translate(0, 0.5, 0),
+    p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i),
+      a = Math.atan2(p.getX(i), p.getZ(i)),
+      r = (1 - y) ** 0.7 * (1 + 0.2 * Math.sin(y * 19 + a * 2));
+    p.setXYZ(i, Math.sin(a) * r + y * y * 0.5, y, Math.cos(a) * r);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.computeVertexNormals();
   return g;
 }
@@ -41,7 +34,7 @@ export class Ice {
   private wide = false;
   /** 粒の量（0〜1） */ spray = 1;
   constructor() {
-    const g = crystal(),
+    const g = needle(),
       seed = new Float32Array(N * 4);
     for (let i = 0; i < seed.length; i++) seed[i] = Math.random();
     g.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4));
@@ -53,8 +46,8 @@ export class Ice {
         vertexShader: `attribute vec4 seed; uniform float uT, uK, uX, uR; varying vec3 vN, vE, vP; varying float vS;
 void main(){
   // 中心ほど高く密に、外ほど細かく。根元から外へ、順に突き出る
-  float r = pow(seed.x, .62), a = seed.y * 6.2832, big = step(.9, seed.z), far = r * uR;
-  float h = (mix(.07, .34, seed.w * seed.w) + big * mix(.18, .72, seed.w)) * (1.3 - r * .75), w = h * mix(.07, .14, seed.z) + .006;
+  float r = pow(seed.x, .62), a = seed.y * 6.2832, big = step(.965, seed.z), far = r * uR;
+  float h = (mix(.05, .2, seed.w * seed.w) + big * mix(.12, .42, seed.w)) * (1.3 - r * .75), w = h * mix(.08, .15, seed.z) + .009;
   float late = clamp((uK * 1.45 - r) * 5., 0., 1.), grow = late * (1. + .25 * sin(late * 3.14));
   vec3 p = position * vec3(w, h * grow, w), n = normal;
   float tilt = (.15 + r * .75) * mix(.5, 1.2, seed.z), c = cos(tilt), s = sin(tilt), tw = seed.z * 6.28, ct = cos(tw), st = sin(tw);
@@ -68,9 +61,9 @@ void main(){
 }`,
         fragmentShader: `varying vec3 vN, vE, vP; varying float vS; uniform float uT; ${FACET}
 void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float f = pow(1. - abs(dot(n, vE)), 2.2), l = dot(n, normalize(vec3(-.35, .8, .5)));
-  float crack = smoothstep(.09, .0, abs(ns(vP.xy * vec2(6., 9.) + vS * 40.) - .5)), deep = 1. - vP.y;
-  vec3 c = mix(vec3(.10, .34, .62), vec3(.46, .80, .96), smoothstep(-.3, .7, l)); c = mix(c, vec3(.92, .985, 1.), smoothstep(.62, .8, l) * .9 + f * .75); c += crack * .22 * (.4 + deep); c = mix(c, vec3(.88, .97, 1.), deep * deep * .45);
-  float glint = step(.985, fract(vS * 7. + uT * .35)) * smoothstep(.5, .9, l); gl_FragColor = vec4(c + glint, mix(.74, .97, f + deep * .4));
+  // 白く白くにごった霜。透き通るのは、先のわずかな所だけ
+  float grain = ns(vP.xy * vec2(14., 26.) + vS * 40.), tip = smoothstep(.55, 1., vP.y); vec3 c = mix(vec3(.38, .58, .73), vec3(.82, .91, .96), smoothstep(-.5, .7, l) * .7 + grain * .35); c = mix(c, vec3(.5, .74, .9), tip * .55) + f * .12;
+  gl_FragColor = vec4(c, mix(.98, .72, tip));
   #include <colorspace_fragment>
 }`,
       }),
@@ -138,7 +131,8 @@ void main(){ vec3 e = normalize(vW - cameraPosition), n = normalize(cross(dFdx(v
         fragmentShader: `varying vec2 v; uniform float uK, uX, uR; ${FACET}
 void main(){ float r = length(v), a = atan(v.y, v.x); float fern = ns(vec2(a * 14., r * 9.)) * .6 + ns(v * uR * 6.) * .4, edge = uK * 1.05 * (.72 + fern * .4);
   float on = smoothstep(edge, edge - .05, r) * (1. - uX); float vein = smoothstep(.07, .0, abs(ns(v * uR * 2.3) - .5)), fine = smoothstep(.12, .0, abs(ns(v * uR * 7.) - .5));
-  vec3 c = mix(vec3(.55, .80, .94), vec3(.95, .99, 1.), fern * .7 + vein * .4); gl_FragColor = vec4(c, on * (.5 + vein * .4 + fine * .25));
+  // 吹きだまった霜と、羽の形の霜。所々に、暗い氷の床がのぞく
+  float drift = smoothstep(.3, .62, ns(v * uR * 1.1) * .65 + ns(v * uR * 3.7) * .35), grain = ns(v * uR * 30.); vec3 c = mix(vec3(.4, .6, .74), vec3(.76, .87, .94), drift * .75 + fern * .25) - (grain - .5) * .07; gl_FragColor = vec4(c, on * clamp(.42 + drift * .55 + vein * .25 + fine * .12, 0., .97));
   #include <colorspace_fragment>
 }`,
       }),

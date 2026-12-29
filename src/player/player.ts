@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type { HairId } from '../config/hairs';
 import { UNIT_FINISH, WEAPON_SKILLS_50, type FinishVfx } from '../config/finish';
 import { Timeline, WINDOWS } from '../battle/timeline';
@@ -22,7 +23,7 @@ import type { KeyId } from '../config/keys';
 import { PLAIN, type Arm } from '../life/arms';
 import { PLAIN_LIGHT, type Element } from '../config/look';
 import { NO_TRAITS, SOCKET, type Traits } from '../config/orbs';
-import { ELEMENT, INFUSE, type ElementDef } from '../config/elements';
+import { ELEMENT, imbued, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
 import type { P3 } from '../render/blaze';
 import { Trail } from '../render/trail';
@@ -55,6 +56,7 @@ const touch = (x: number, z: number, p: { x: number; z: number }): [number, numb
   return [lerp(x, p.x, k), lerp(z, p.z, k)];
 };
 
+const WAKE = new THREE.Vector3();
 /** 主人公の体：歩く、装備を持つ、威力を計算する */
 export class Player {
   x = 0;
@@ -73,6 +75,10 @@ export class Player {
   /** 武器にはめた魔晶石の効き目と、この戦いで起き上がれる残りの回数 */ traits: Traits = NO_TRAITS;
   lives = 0;
   /** 技に乗せる属性（色と効果） */ element: ElementDef = ELEMENT.fire;
+  /** 武器の属性へ戻す。術や必殺が属性を持つなら、それに変える */
+  imbue(m?: { element?: ElementDef['kind']; dark?: boolean }) {
+    this.element = imbued(this.styleId, m?.element as never, m?.element ? !!m.dark : undefined);
+  }
   /** 技・必殺の間だけ、光に属性の色を付ける。体そのものには付けない */ vivid = false;
   get hue(): Element {
     return this.vivid || this.special ? (this.w.fx.finish.light ?? this.element) : PLAIN_LIGHT;
@@ -380,6 +386,7 @@ export class Player {
     this.dir = dirTo(this.x, this.z, f.x, f.z);
     this.state = 'special';
     this.t = 0;
+    if (this.styleId === 'psy') this.imbue(this.finisher(want));
     this.special = new Special(this, w, this.finisher(want), f, this.vfxOf(want), `${KEYS[want]}-${this.own}`);
     const { cat, time } = this.special.d;
     if (cat) w.cat.join(cat, f, lastHit(this.special.d), time);
@@ -469,8 +476,42 @@ export class Player {
           : hand || !P?.length
             ? B[left ? 'handL' : 'handR']
             : P[0];
+    if (on && one && dt > 0 && (this.vivid || this.special)) {
+      this.wake(one, low, L);
+      if (id === 'rulers' && !s?.foot && P?.[1]) this.wake(P[1], low, L);
+    }
     this.trails[0].update(dt, on ? one : null, low, L, c);
     this.trails[1].update(dt, on && id === 'rulers' && !s?.foot ? (P?.[1] ?? null) : null, low, L, c);
+  }
+  /** 振っている間、刃や拳が引く尾。拳は火、双剣は風、刀は冷気と細かい氷の粒 */
+  private wake(o: THREE.Object3D, low: number, tip: number) {
+    const { fx } = this.w,
+      kind = this.element.kind;
+    if (kind !== 'fire' && kind !== 'wind' && kind !== 'water') return;
+    for (let i = 0; i < 2; i++) {
+      const v = o.localToWorld(WAKE.set(0, low + (tip - low) * rand(0.3, 1), 0)),
+        at = { x: v.x, y: v.y, z: v.z };
+      if (kind === 'fire')
+        fx.fire.lick({
+          ...at,
+          v: [rand(-0.4, 0.4), rand(0.4, 1.4), rand(-0.4, 0.4)],
+          life: rand(0.18, 0.34),
+          size: rand(0.1, 0.18),
+          rise: 2,
+        });
+      else {
+        const cold = kind === 'water';
+        fx.fire.smoke({
+          ...at,
+          v: [rand(-0.6, 0.6), cold ? rand(-0.5, 0.1) : rand(0, 0.8), rand(-0.6, 0.6)],
+          life: rand(0.35, 0.7),
+          size: rand(0.1, 0.2),
+          rise: cold ? -0.4 : 0.6,
+          tint: cold ? 0xb8d2e2 : 0xd4f2e0,
+        });
+        if (cold) fx.powder(at.x, at.y, at.z, 2, 1.4);
+      }
+    }
   }
   /** 当たる瞬間に、振った向きへ属性の光を走らせる。n は連続の何発目か */
   arc(b: Blade, big: boolean, n = 0) {

@@ -18,7 +18,7 @@ import {
   type OutfitDef,
   type OutfitId,
 } from '../config/heroes';
-import { ELEMENT, ELEMENT_IDS, type ElementId } from '../config/elements';
+import { ELEMENT, ELEMENT_IDS, elementOf } from '../config/elements';
 import { moveList, STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { LIFE } from '../config/life';
@@ -60,7 +60,6 @@ export interface MenuActions {
   /** 着替える */ wear(id: OutfitId): void;
   /** 髪型を替える */ cut(id: HairId): void;
   /** VRM のファイルを選ぶ、脱ぐ、着ているものの名前 */ vrm: { pick(): void; off(): void; name(): string };
-  /** 属性を替える */ imbue(id: ElementId): void;
   carry(id: GearId): void;
   resume(): void;
   retry(): void;
@@ -129,23 +128,23 @@ export class Ui extends GachaUi {
   get onCats() {
     return this.tab === 'cat';
   }
-  private tab: 'arms' | 'mark' | 'wear' | 'hair' | 'cat' = 'arms';
+  private tab: 'arms' | 'wear' | 'hair' | 'cat' = 'arms';
   /** 主人公選び。左では選んだ人が武器の技を見せる。武器・属性・服装は札で切り替える */
   heroes(a: MenuActions, c: Choice, back: () => void, pick: (c: Choice) => void) {
     const h = HEROES[c.hero],
       st = STYLES[WEAPONS[c.weapon].style],
-      el = ELEMENT[c.element],
+      el = ELEMENT[elementOf(WEAPONS[c.weapon].style)],
       wear = OUTFITS[c.outfit],
       im = this.portraits(),
       acts: Record<string, () => void> = { back, go: () => a.go(c) };
-    for (const tab of ['arms', 'mark', 'wear', 'hair', 'cat'] as const)
+    for (const tab of ['arms', 'wear', 'hair', 'cat'] as const)
       acts[`tab-${tab}`] = () => {
         this.tab = tab;
         pick(c);
       };
     for (const hero of HERO_IDS) acts[hero] = () => pick({ ...c, hero });
-    for (const weapon of STARTERS) acts[weapon] = () => pick({ ...c, weapon });
-    for (const element of ELEMENT_IDS) acts[element] = () => pick({ ...c, element });
+    for (const weapon of STARTERS)
+      acts[weapon] = () => pick({ ...c, weapon, element: elementOf(WEAPONS[weapon].style) });
     for (const outfit of OUTFIT_IDS) acts[outfit] = () => pick({ ...c, outfit });
     for (const hair of HAIR_IDS) acts[`hair-${hair}`] = () => pick({ ...c, hair });
     Object.assign(
@@ -164,11 +163,7 @@ export class Ui extends GachaUi {
     const [list, about] = {
       arms: [
         STARTERS.map((k) => cell(k, k === c.weapon, WEAPONS[k].name, glyph(WEAPONS[k].style, 'light'))),
-        `<h3>${st.name}</h3><p class="say">${st.note}</p><div class="meters">${meter('速さ', (st.quick - 0.7) / 0.5)}${meter('威力', power)}${meter('崩し', crush)}</div>`,
-      ],
-      mark: [
-        ELEMENT_IDS.map((k) => cell(k, k === c.element, ELEMENT[k].name, `<i>${ELEMENT[k].mark}</i>`)),
-        `<h3>${el.name}</h3><p class="say">${el.note}</p><p class="say">敵の弱点に合わせると、威力が1.35倍</p>`,
+        `<h3>${st.name}</h3><p class="say">${st.note}</p><p class="say">属性：${c.weapon === 'psy' ? '術ごとに全属性' : `${el.mark}　${el.note}`}</p><div class="meters">${meter('速さ', (st.quick - 0.7) / 0.5)}${meter('威力', power)}${meter('崩し', crush)}</div>`,
       ],
       wear: [
         OUTFIT_IDS.map((k) => cell(k, k === c.outfit, OUTFITS[k].name, OUTFITS[k].name)),
@@ -194,7 +189,7 @@ export class Ui extends GachaUi {
     }[this.tab] as [string[], string];
     this.open(
       `<div class="plate"><em class="en">${h.en}</em><b>${h.name}</b><span>${h.job}</span></div><div class="to-side who">${HERO_IDS.map((k) => `<button class="btn face${k === c.hero ? ' on' : ''}" data-a="${k}" aria-label="${HEROES[k].name}"><img src="${im[k]}" alt=""></button>`).join('')}</div>
-      <div class="to-side tabs">${tab('arms', '武器', '')}${tab('mark', '属性', '')}${tab('wear', '服装', '')}${tab('hair', '見た目', '')}${tab('cat', '猫', '')}</div>
+      <div class="to-side tabs">${tab('arms', '武器', '')}${tab('wear', '服装', '')}${tab('hair', '見た目', '')}${tab('cat', '猫', '')}</div>
       <div class="to-side arms n${list.length}">${list.join('')}</div>
       <div class="to-side about">${about}</div>
       <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main" data-a="go">${c.plus ? '強くて出勤' : 'この人で出勤'}</button></div>`,
@@ -289,19 +284,16 @@ export class Ui extends GachaUi {
       acts,
     );
   }
-  /** 属性の付け替え */
-  private imbue(a: MenuActions, back: () => void) {
-    const now = this.today().life.element;
-    const acts: Record<string, () => void> = { back };
-    for (const id of ELEMENT_IDS)
-      acts[id] = () => {
-        a.imbue(id);
-        this.imbue(a, back);
-      };
+  /** 属性の説明。武器ごとに決まっていて、弱点を突くには武器を持ち替える */
+  private imbue(back: () => void) {
+    const by = (id: string) =>
+      STARTERS.filter((g) => g !== 'psy' && elementOf(WEAPONS[g].style) === id).map(
+        (g) => STYLES[WEAPONS[g].style].name,
+      );
     this.open(
-      `<h2>属性</h2><p>どの武器にも乗る。強敵の弱点は、体力の上に出る</p><div class="grid three">${ELEMENT_IDS.map((id) => `<button class="btn item" data-a="${id}"><b><i class="mark">${ELEMENT[id].mark}</i>${ELEMENT[id].name}</b><em>${now === id ? '使用中' : ''}</em><small>${ELEMENT[id].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>属性</h2><p>武器ごとに決まっている。強敵の弱点は体力の上に出て、合わせると威力が1.35倍</p><div class="grid three">${ELEMENT_IDS.map((id) => `<div class="btn item"><b><i class="mark">${ELEMENT[id].mark}</i>${ELEMENT[id].name}</b><em>${[...by(id), '魔導書の術'].join('・')}</em><small>${ELEMENT[id].note}</small></div>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
-      acts,
+      { back },
     );
   }
   /** fight は戦いの間、flee は逃げられるとき */
@@ -318,7 +310,7 @@ export class Ui extends GachaUi {
         arm: () => this.carry(a, again),
         wear: () => this.wear(a, again),
         hair: () => this.cut(a, again),
-        mark: () => this.imbue(a, again),
+        mark: () => this.imbue(again),
         cat: () => this.cats(this.today().life, a.cat, false, again),
         gacha: () => this.gacha(this.today().life, a.gacha, again),
         saga: () => this.saga(again),

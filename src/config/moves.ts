@@ -8,6 +8,7 @@ import { WEAPON_SKILLS_50, type FinishVfx } from './finish';
 import { NODES } from './arms';
 import { ARTES } from './artes';
 import type { CraftId } from './crafts';
+import { ELEMENT, type ElementId } from './elements';
 import type { StageId } from './acts';
 import { SPECIALS } from './specials';
 import type { SwingRef } from './swings';
@@ -66,6 +67,8 @@ export interface MoveDef {
   /** 手付けの動きと時間割（config/crafts.ts）で見せる */ craft?: CraftId;
   /** 立ち位置ごと動く、手付けの舞台（config/acts.ts）で見せる */ stage?: StageId;
   /** 振り終えた後の、とどめの舞台 */ tail?: StageId;
+  /** 術の属性と、魔導書の紫のまま見せるか */ element?: ElementId;
+  dark?: boolean;
   /** 痺れさせ、次の番を遅らせる */ stun?: boolean;
 }
 export interface Style {
@@ -297,7 +300,7 @@ export const STYLES: Record<StyleId, Style> = {
   },
   stapler: {
     name: '雷鳴魔銃',
-    note: '遠くから撃つ。体勢の崩れた相手に強い',
+    note: '大型拳銃の片手撃ち。連射のときだけ二丁になる',
     far: true,
     quick: 1,
     attack: hit('魔弾', 44, 'fire', 4, { shot: SLUG, word: 'ズドン' }),
@@ -359,28 +362,53 @@ export const STYLES: Record<StyleId, Style> = {
   // 術の動きは1つだけ。右を向いて本を読み、左手だけで放つ。両手で放つのは、必殺と奥義（specials.ts、artes.ts）
   psy: {
     name: '虚空の魔導書',
-    note: '本を片手に詠唱し、離れた敵を術で押し潰す',
+    note: '術ごとに、炎・氷・雷・風・地・光を使い分ける',
     far: true,
     quick: 1,
     attack: hit('魔弾', 44, 'invoke', 4, { way: 'stay', shot: { ...ORB, n: 2 }, multi: 2, word: 'キィン' }),
     techs: ladder(1, [
-      spell('虚空・微塵', 'こくう・みじん', 5, 'mote', { word: 'ゴォッ', stage: 'mijin' }),
+      spell('虚空・微塵', 'こくう・みじん', 5, 'mote', { element: 'fire', dark: true, word: 'ゴォッ', stage: 'mijin' }),
       spell('深淵読本・鎖縛', 'しんえんどくほん・さばく', 4, 'chains', {
+        element: 'earth',
+        dark: true,
         stun: true,
         word: 'ドゴォン',
         stage: 'sabaku',
       }),
-      spell('重圧・戒律', 'じゅうあつ・かいりつ', 11, 'gravity', { word: 'ズガァァン', stage: 'kairitsu' }),
-      spell('反転・浮遊陣', 'はんてん・ふゆうじん', 5, 'reverse', { launch: true, word: 'ザシュッ', stage: 'fuyujin' }),
+      spell('重圧・戒律', 'じゅうあつ・かいりつ', 11, 'gravity', {
+        element: 'bolt',
+        word: 'ズガァァン',
+        stage: 'kairitsu',
+      }),
+      spell('反転・浮遊陣', 'はんてん・ふゆうじん', 5, 'reverse', {
+        element: 'water',
+        launch: true,
+        word: 'ザシュッ',
+        stage: 'fuyujin',
+      }),
       spell('星霜・断片', 'せいそう・だんぺん', 8, 'plates', {
+        element: 'light',
         float: 1.5,
         slam: true,
         word: 'ズドドドッ',
         stage: 'danpen',
       }),
-      spell('位相・歪曲', 'いそう・わいきょく', 7, 'phase', { word: 'メキメキッ', stage: 'waikyoku' }),
-      spell('境界・蝕領域', 'きょうかい・しょくりょういき', 7, 'domain', { area: 'all', multi: 6, word: 'ゴゴゴゴ' }),
+      spell('位相・歪曲', 'いそう・わいきょく', 7, 'phase', {
+        element: 'earth',
+        dark: true,
+        word: 'メキメキッ',
+        stage: 'waikyoku',
+      }),
+      spell('境界・蝕領域', 'きょうかい・しょくりょういき', 7, 'domain', {
+        element: 'wind',
+        stage: 'shoku',
+        area: 'all',
+        multi: 6,
+        word: 'ゴォォォッ',
+      }),
       spell('禁忌・反響鏡', 'きんき・はんきょうきょう', 10, 'mirror', {
+        element: 'light',
+        dark: true,
         stun: true,
         word: 'ズババババッ',
         stage: 'hankyo',
@@ -417,7 +445,7 @@ const traits = (m: MoveDef) =>
     .join('');
 /** 技の説明。威力と特徴は、数値から作る */
 export const describe = (m: MoveDef): string =>
-  `${AREA[m.area]}　威力 ${Math.round(m.dmg * m.hits.length)}${traits(m)}`;
+  `${m.element ? `${ELEMENT[m.element].mark}属性　` : ''}${AREA[m.area]}　威力 ${Math.round(m.dmg * m.hits.length)}${traits(m)}`;
 /** 技表 [使い方, 技の名前, 説明, 使えるようになるランク, 読み] */
 export const moveList = (id: StyleId): [string, string, string, number, string?][] => [
   ['攻撃', STYLES[id].attack.name, describe(STYLES[id].attack), 1],

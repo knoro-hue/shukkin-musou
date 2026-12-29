@@ -1,9 +1,9 @@
 import type { BossId } from './bosses';
 import type { EnemyId } from './enemies';
-import { ELEMENTS, FROST, HOLY, STONE, type Element } from './look';
+import { ELEMENTS, HOLY, STONE, type Element } from './look';
 import type { StyleId } from './moves';
 
-/** 武器と別に選べる属性 */
+/** 属性。武器ごとに決まり、魔導書だけが術ごとに使い分ける */
 export type ElementId = 'fire' | 'water' | 'bolt' | 'wind' | 'earth' | 'light';
 export interface ElementDef extends Element {
   /** ボタンに出す1文字 */ mark: string;
@@ -12,9 +12,9 @@ export interface ElementDef extends Element {
 }
 export const ELEMENT: Record<ElementId, ElementDef> = {
   fire: { ...ELEMENTS.fists, mark: '炎', name: 'ファイア', note: '当てた相手が燃え、2手番のあいだ体力が減る' },
-  water: { ...FROST, mark: '氷', name: 'ブリザード', note: '当てた相手の番が、2手番のあいだ遅くなる' },
-  bolt: { ...ELEMENTS.rulers, mark: '雷', name: 'サンダー', note: '技が当たると、近くのもう1人にも電気が走る' },
-  wind: { ...ELEMENTS.harisen, mark: '風', name: 'エアロ', note: '遠くへ吹き飛ばし、やる気が3割多くたまる' },
+  water: { ...ELEMENTS.harisen, mark: '氷', name: 'ブリザード', note: '当てた相手の番が、2手番のあいだ遅くなる' },
+  bolt: { ...ELEMENTS.stapler, mark: '雷', name: 'サンダー', note: '技が当たると、近くのもう1人にも電気が走る' },
+  wind: { ...ELEMENTS.rulers, mark: '風', name: 'エアロ', note: '遠くへ吹き飛ばし、やる気が3割多くたまる' },
   earth: { ...STONE, mark: '地', name: 'ストーン', note: '威力が1割上がり、相手の体勢を崩しやすい' },
   light: { ...HOLY, mark: '光', name: 'ホーリー', note: '当てるたびに体力が少し戻る' },
 };
@@ -59,8 +59,10 @@ export const WEAK: Record<EnemyId, ElementId> = {
   joker: 'light',
 };
 
-/** その武器をはじめに選んだときの属性。属性を選べなかった頃の保存にも使う */
-export const elementOf = (style: StyleId): ElementId => {
-  const kind = ELEMENTS[style].kind;
-  return kind === 'plasma' ? 'bolt' : kind;
+/** その武器の属性 */
+export const elementOf = (style: StyleId): ElementId => ELEMENTS[style].kind;
+/** 技に乗せる属性。id は術が決める属性、dark は魔導書の紫のまま見せる術（黒い炎・重力・次元の穴） */
+export const imbued = (style: StyleId, id?: ElementId, dark = !id): ElementDef => {
+  const d = ELEMENT[id ?? elementOf(style)];
+  return style === 'psy' && dark ? { ...d, a: ELEMENTS.psy.a, b: ELEMENTS.psy.b } : d;
 };

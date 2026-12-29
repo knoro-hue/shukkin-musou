@@ -23,7 +23,6 @@ const ELEMENT_SOUND = {
   bolt: 'bolt',
   wind: 'wind',
   earth: 'earth',
-  plasma: 'bolt',
   light: 'light',
 } as const satisfies Record<ElementKind, string>;
 
@@ -141,6 +140,8 @@ export class World {
       el = p.hue;
     this.fx.blaze.hit(x, y, z, heavy, el, flare);
     this.stage.lit.add(x, z, heavy ? 4.2 : 2.2, el.a, heavy ? 1.9 : 0.7);
+    // 技と必殺では、当たった所に属性が散る。連打の途中は、ごく小さく
+    if (p.vivid || p.special) this.fx.touch(x, y, z, p.element, heavy ? 1.3 : stop < 0.035 ? 0.45 : 0.8);
     if (heavy) {
       this.fx.punch(0.35);
       this.fx.shock(x, y, z);

@@ -1,7 +1,7 @@
 import { audio, vibrate } from '../audio/audio';
 import { TEXT } from '../config/dialogue';
 import type { FoeAct } from '../config/enemies';
-import { ELEMENTS, type Element } from '../config/look';
+import { ELEMENTS, SHADOW, type Element } from '../config/look';
 import { STYLES } from '../config/moves';
 import { bladeOf, timeOf, windup, type SwingRef } from '../config/swings';
 import { BARE, AILMENT, COUNTER, GUARD, HOME, REACT, STEP, ZEAL } from '../config/turns';
@@ -12,7 +12,7 @@ import { Mob, type Foe } from './foe';
 
 const LOVE: Element = { kind: 'light', a: 0xff5fae, b: 0xffc4e2 },
   /** 敵の衝撃や光線の色 */ glow = (f: Foe): Element =>
-    f.id === 'maid' ? LOVE : f.id === 'joker' ? ELEMENTS.rulers : ELEMENTS.fists,
+    f.id === 'maid' ? LOVE : f.id === 'joker' ? SHADOW : ELEMENTS.fists,
   ease = (k: number) => k * k * (3 - 2 * k);
 
 /** 主人公の守りの動き */

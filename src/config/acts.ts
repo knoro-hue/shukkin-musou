@@ -69,8 +69,8 @@ export type CueId =
   /** 太刀 */
   | 'ice'
   | 'dragon'
-  | 'bolts'
-  | 'thunder'
+  | 'squall'
+  | 'icefall'
   | 'drag'
   | 'moon'
   | 'mirror'
@@ -121,7 +121,8 @@ export type CueId =
   | 'unwrap'
   | 'blackarm'
   | 'prowl'
-  | 'devour';
+  | 'devour'
+  | 'tempest';
 export type StageShot =
   | 'low'
   | 'side'
@@ -189,7 +190,6 @@ export interface Stage {
   end: number;
   /** 天井を外す */ sky?: boolean;
   /** 台本の中に、自分のカットインがある。始めの名乗りは短くする */ own?: boolean;
-  /** 両手に銃を持つ */ twin?: boolean;
   /** 全員に当てる */ all?: boolean;
   /** 宙でも、体を相手へ倒さない */ level?: boolean;
   /** 走り込まず、いまいる所から始める */ stay?: boolean;
@@ -922,10 +922,10 @@ export const STAGES = {
     cues: [
       [0.2, 'leap'],
       [0.3, 'ghost'],
-      [0.56, 'bolts', 0.9],
+      [0.56, 'squall', 1.1],
       [0.7, 'cutin', 0.66],
       [1.4, 'shing'],
-      [1.63, 'thunder'],
+      [1.63, 'icefall'],
     ],
     end: 2.7,
   },
@@ -1260,6 +1260,29 @@ export const STAGES = {
     ],
     end: 3.2,
   }),
+  /** 境界・蝕領域：全員を黒雲の下の竜巻へ巻き上げ、風の刃で刻み、床へ落とす */
+  shoku: spell({
+    sky: true,
+    all: true,
+    herd: [0.4, 2.1],
+    foe: [
+      { t: 0.5, z: 0, x: 0, y: 0, face: 0, r: 0, a: 0, key: 'limp' },
+      { t: 1.2, y: 3.4, face: 8, r: 1.1, a: 7, e: 1.4 },
+      { t: 2.0, y: 6.4, face: 20, r: 1.2, a: 17, e: 1 },
+      { t: 2.6, y: 0, face: PI * 8, r: 0, a: 20, e: 2 },
+    ],
+    hits: [...Array.from({ length: 9 }, (_, i) => zap(0.6 + i * 0.16, 0.016)), zap(2.62, 0.22, { lie: true })],
+    cuts: [
+      { t: 0, shot: 'siegeA' },
+      { t: 0.7, shot: 'tower', blend: 0.4 },
+      { t: 2.1, shot: 'drop', blend: 0.3 },
+    ],
+    cues: [
+      [0, 'tempest', 2.5],
+      [2.63, 'crash'],
+    ],
+    end: 3.7,
+  }),
   /** 禁忌・反響鏡：周りに次元の穴が開き、あらゆる方向から光線が貫く */
   hankyo: spell({
     foe: [
@@ -1497,7 +1520,6 @@ export const STAGES = {
     keys: 'senmen',
     gap: 3.4,
     ref: 'fire',
-    twin: true,
     all: true,
     path: [
       { t: 0, z: -3.4, x: 0, y: 0, face: 0 },

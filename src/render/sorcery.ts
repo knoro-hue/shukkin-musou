@@ -3,7 +3,7 @@ import { rand } from '../core/math';
 import { SPARE, SPARE_GLSL } from './glare';
 
 /**
- * 術と大技の、大きな光。霊力の球・火球・太陽・光の矢・次元の穴・氷・飛ぶ斬撃・こげ跡・包帯。
+ * 術と大技の、大きな光。霊力の球・火球・太陽・光の矢・次元の穴・氷・ブリザード・風・稲妻・飛ぶ斬撃・こげ跡・包帯。
  * 1つの形につき描画は1回で済ませ、動きは頂点の計算で付ける。画像の素材は使わない
  */
 interface P3 {
@@ -24,11 +24,12 @@ float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); ve
 float f3(vec3 p){ return n3(p) * .56 + n3(p * 2.2 + 3.1) * .29 + n3(p * 4.7 + 7.3) * .15; }
 vec3 pure(vec3 c){ return c / max(.001, max(c.r, max(c.g, c.b))); }
 vec3 burn(float k){ vec3 c = mix(vec3(.07, .004, .001), vec3(.42, .022, .003), smoothstep(0., .26, k)); c = mix(c, vec3(.95, .15, .008), smoothstep(.22, .52, k)); c = mix(c, vec3(1.35, .5, .045), smoothstep(.48, .78, k)); return mix(c, vec3(1.9, 1.3, .5), smoothstep(.8, 1., k)); }
-// 透けた氷。奥の青、中を走るひび、縁に集まる光
-vec4 icy(vec3 n, vec3 e, vec2 q, float root){ float f = pow(1. - abs(dot(n, e)), 2.3), l = dot(n, normalize(vec3(-.4, .8, .45))), w = fbm(q * .7), veil = fbm(q + w * 2.2);
-  float crack = smoothstep(.05, .0, abs(ns(q * 1.7 + w * 1.6) - .5)) * .8 + smoothstep(.03, .0, abs(ns(q * 4.1 + 5.) - .5)) * .4;
-  vec3 c = mix(vec3(.03, .15, .42), vec3(.16, .5, .86), smoothstep(.25, .75, veil)); c = mix(c, vec3(.72, .92, 1.), smoothstep(-.1, .9, l) * .55 + f * .6); c += crack * .34 * vec3(.72, .92, 1.); c = mix(c, vec3(.93, .98, 1.), root);
-  c += pow(max(0., l), 14.) * .9; return vec4(c, clamp(.5 + f * .45 + crack * .2 + root * .4, 0., 1.)); }
+// 白くにごった氷。白い霜の層の奥に、青が沈む
+vec4 icy(vec3 n, vec3 e, vec2 q, float root){ float f = pow(1. - abs(dot(n, e)), 2.), l = dot(n, normalize(vec3(-.4, .8, .45))), w = fbm(q * .8), crust = fbm(q * vec2(2.6, 1.5) + w * 1.6), grain = ns(q * 19.) * .6 + ns(q * 43.) * .4;
+  // 奥にだけ青を残し、表は白く粉を吹いた霜と、細かい空気の粒でにごらせる
+  vec3 c = mix(vec3(.12, .32, .52), vec3(.36, .62, .8), smoothstep(.2, .75, w + l * .25)); float rime = smoothstep(.36, .7, crust + l * .22 + root * .5 + (grain - .5) * .34);
+  c = mix(c, vec3(.74, .87, .95) * (.72 + .3 * smoothstep(-.4, .7, l)), rime * .85); c += (grain - .5) * .1; c += f * .2; c += step(.93, ns(q * 37. + e.xy * 9.)) * smoothstep(.1, .8, l) * .5;
+  return vec4(c, clamp(.7 + rime * .3 + f * .2, 0., 1.)); }
 `,
   TAIL = 'gl_FragColor *= spareAt(gl_FragCoord.xy / uFrame);\n#include <colorspace_fragment>\n}',
   /** 重なるほど明るくなり、下の絵も少し隠す */
@@ -87,7 +88,9 @@ interface Orb {
 const MOTES = 300,
   ARROWS = 340,
   GATES = 18,
-  BLADES = 26;
+  BLADES = 26,
+  FLAKES = 620,
+  ARCS = 40;
 
 export class Sorcery {
   readonly group = new THREE.Group();
@@ -126,6 +129,23 @@ export class Sorcery {
   private bladeU = { uT: this.time, uX: { value: 0 } };
   private bladeI = 0;
   private bladeCut = 99;
+  // --- ブリザードと風 ---
+  private stormU = {
+    uT: this.time,
+    uC: { value: new THREE.Vector4() },
+    uV: { value: new THREE.Vector4() },
+    uK: { value: new THREE.Vector4() },
+    uA: { value: new THREE.Color() },
+    uB: { value: new THREE.Color() },
+  };
+  private flakes: THREE.Mesh;
+  private stormEnd = 0;
+  // --- 稲妻 ---
+  private arcU = { uT: this.time, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() } };
+  private arc;
+  private arcMesh: THREE.Mesh;
+  private arcI = 0;
+  private arcEnd = 0;
   // --- 飛ぶ斬撃 ---
   private moons: { mesh: THREE.Mesh; u: Record<string, { value: any }>; t: number; sec: number; v: THREE.Vector3 }[];
   private moonI = 0;
@@ -278,12 +298,14 @@ float opened(){ float b = iA.w * uFire * .7; return smoothstep(b, b + .24, uT) *
             mat(
               u,
               `attribute vec4 mid; uniform float uK, uX, uS, uW; varying vec3 vN, vE, vP; varying float vS, vG;
-void main(){ vS = mid.w; float bump = 1. + (mid.w - .5) * mix(.05, .5, uS); vec3 c = mid.xyz * bump, p = position * bump; float late = clamp((uK * 1.5 - (mid.y * .5 + .5) - mid.w * .12) * 6., 0., 1.); vG = late; p = c + (p - c) * late * (1. - uX * .75);
-  p += (normalize(mid.xyz + .001) * mix(.5, 1.6, mid.w) * uX + vec3(0., -uX * uX * 1.1, 0.)) * mix(.7, 1.6, uS); vec4 w = modelMatrix * vec4(p, 1.); if (uS < .5) w.y = max(w.y, .02); vP = position * uW; vN = normalize((viewMatrix * vec4(normalize(mid.xyz + (h3v(mid.w) - .5) * .5), 0.)).xyz); vec4 m = viewMatrix * w; vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; if (late <= 0. || (uS < .5 && mid.y < -.02)) gl_Position = vec4(0., 0., 2., 1.); }`.replace(
+void main(){ vS = mid.w; float bump = 1. + (mid.w - .5) * mix(.0, .16, uS); vec3 c = mid.xyz * bump, p = position * bump; float late = clamp((uK * 1.5 - (mid.y * .5 + .5) - mid.w * .12) * 6., 0., 1.); vG = late; p = c + (p - c) * late * (1. - uX * .75);
+  p += (normalize(mid.xyz + .001) * mix(.5, 1.6, mid.w) * uX + vec3(0., -uX * uX * 1.1, 0.)) * mix(.7, 1.6, uS); vec4 w = modelMatrix * vec4(p, 1.); if (uS < .5) w.y = max(w.y, .02); vP = position * uW; vN = normalize((viewMatrix * vec4(normalize(mix(position, mid.xyz, smoothstep(0., .1, uX)) + (h3v(mid.w) - .5) * .08), 0.)).xyz); vec4 m = viewMatrix * w; vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; if (late <= 0. || (uS < .5 && mid.y < -.02)) gl_Position = vec4(0., 0., 2., 1.); }`.replace(
                 'void main()',
                 'vec3 h3v(float n){ return fract(sin(vec3(n * 91.7, n * 53.1 + 2., n * 27.3 + 5.)) * 4375.85); }\nvoid main()',
               ),
-              `varying vec3 vN, vE, vP; varying float vS, vG; uniform float uX, uS; void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec2 q = vec2(atan(vP.x, vP.z) * 3., vP.y * 2.4) + vS * 2.; vec4 c = icy(n, normalize(vE), q, 0.); float a = mix(c.a * .62, c.a * .74, uS) * (1. - smoothstep(.55, 1., uX)) * vG; gl_FragColor = vec4(c.rgb * a * 1.05, a); ${TAIL}`,
+              `varying vec3 vN, vE, vP; varying float vS, vG; uniform float uX, uS, uT; void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec2 q = vec2(atan(vP.x, vP.z) * 3., vP.y * 2.4) + step(.001, uX) * vS * 2.; vec4 c = icy(n, normalize(vE), q, 0.);
+  // 羽の形に育った霜と、薄く白くにごった所のむら。上ほど薄い
+  float fern = fbm(vec2(q.x * 3.4 + fbm(q * 1.7) * 3., q.y * 8.)), thick = smoothstep(.34, .72, fern + (.35 - vP.y * .16) * (1. - uS)); float a = mix(mix(.16, .62, thick), mix(.4, .8, thick), uS); c.rgb = mix(c.rgb * .6, vec3(.6, .77, .88), thick * .6); a *= (1. - smoothstep(.55, 1., uX)) * vG; gl_FragColor = vec4(c.rgb * a, a); ${TAIL}`,
               { ...GLOW, side: uSide(k) },
             ),
           ),
@@ -292,13 +314,15 @@ void main(){ vS = mid.w; float bump = 1. + (mid.w - .5) * mix(.05, .5, uS); vec3
       this.group.add(mesh);
       return { mesh, u, t: 0, sec: 1 };
     });
-    // 巨大な氷の刃。ひし形の断面で、先へ細る
-    const bg = new THREE.CylinderGeometry(1, 1, 1, 4, 5).toNonIndexed(),
+    // 巨大な氷の刃。つららのように細り、縁は欠けて、こぶが連なる
+    const bg = new THREE.CylinderGeometry(1, 1, 1, 7, 9),
       bp = bg.attributes.position;
     for (let i = 0; i < bp.count; i++) {
       const y = bp.getY(i) + 0.5,
-        r = y > 0.99 ? 0 : y > 0.7 ? 0.82 : 0.72 + 0.28 * (1 - Math.abs(y - 0.35));
-      bp.setXYZ(i, bp.getX(i) * r, y, bp.getZ(i) * r * 0.26);
+        a = Math.atan2(bp.getX(i), bp.getZ(i)),
+        lump = 1 + 0.16 * Math.sin(y * 21 + a * 2) + 0.11 * Math.sin(y * 47 + a * 5),
+        r = Math.hypot(bp.getX(i), bp.getZ(i)) && (1 - y) ** 0.62 * lump * (0.86 + 0.14 * Math.cos(a * 3));
+      bp.setXYZ(i, Math.sin(a) * r + Math.sin(y * 9) * 0.07, y, Math.cos(a) * r * 0.46);
     }
     bg.computeVertexNormals();
     this.blade = many(bg, BLADES, ['iA', 'iB', 'iC']);
@@ -312,12 +336,43 @@ void main(){ vS = mid.w; float bump = 1. + (mid.w - .5) * mix(.05, .5, uS); vec3
           `attribute vec4 iA, iB, iC; uniform float uT, uX; varying vec3 vN, vE; varying vec2 vQ; varying float vY, vS;
 void main(){ float t = uT - iA.w, k = clamp(t / iC.w, 0., 1.), g = iC.y > 0. ? smoothstep(0., .12, t) : 1. - pow(1. - k, 3.); vec3 d = iB.xyz, x = normalize(cross(d, abs(d.y) > .95 ? vec3(1., 0., 0.) : vec3(0., 1., 0.))), z = cross(x, d); float c = cos(iC.z), s = sin(iC.z); vec3 X = x * c + z * s, Z = z * c - x * s;
   float L = iB.w * (iC.y > 0. ? g : g * (1. + .08 * sin(k * 3.14))), e = k * k * (3. - 2. * k); vec3 o = iA.xyz + d * iC.y * e, w = o + X * position.x * iC.x * g + Z * position.z * iC.x * g + d * position.y * L; float fall = max(0., uX); w += (fract(sin(vec3(iC.z * 7., iC.z * 13., iC.z * 5.)) * 437.) - .5) * fall * 3. - vec3(0., fall * fall * 2., 0.);
-  vN = normalize((viewMatrix * vec4(X * normal.x + d * normal.y + Z * normal.z * 3., 0.)).xyz); vec4 m = viewMatrix * vec4(w, 1.); vE = normalize(-m.xyz); vY = position.y; vS = fract(iC.z * 3.7); vQ = vec2(position.x * 1.6 + vS * 13., position.y * iB.w * 1.5); gl_Position = projectionMatrix * m; if (t < 0. || fall >= 1.) gl_Position = vec4(0., 0., 2., 1.); }`,
-          `varying vec3 vN, vE; varying vec2 vQ; varying float vY, vS; uniform float uX; void main(){ if (uX > 0. && h1(floor(vQ * vec2(5., 4.)) + vS) < uX * 1.1) discard; vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec4 c = icy(n, normalize(vE), vQ, smoothstep(.22, 0., vY) * .7); float edge = smoothstep(.7, 1., vY); gl_FragColor = vec4(c.rgb * 1.08 + edge * .25, mix(.95, .82, vY)); gl_FragColor.rgb *= gl_FragColor.a; ${TAIL}`,
+  vN = normalize((viewMatrix * vec4(X * normal.x + d * normal.y + Z * normal.z * 1.6, 0.)).xyz); vec4 m = viewMatrix * vec4(w, 1.); vE = normalize(-m.xyz); vY = position.y; vS = fract(iC.z * 3.7); vQ = vec2(position.x * 1.6 + vS * 13., position.y * iB.w * 1.5); gl_Position = projectionMatrix * m; if (t < 0. || fall >= 1.) gl_Position = vec4(0., 0., 2., 1.); }`,
+          `varying vec3 vN, vE; varying vec2 vQ; varying float vY, vS; uniform float uX; void main(){ if (uX > 0. && h1(floor(vQ * vec2(5., 4.)) + vS) < uX * 1.1) discard; vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec4 c = icy(n, normalize(vE), vQ, smoothstep(.22, 0., vY) * .7); gl_FragColor = vec4(c.rgb * 1.04, mix(1., .9, vY)); gl_FragColor.rgb *= gl_FragColor.a; ${TAIL}`,
           { ...GLOW, depthWrite: true },
         ),
       ),
       3.4,
+    );
+    // ブリザードと風。粒が中心のまわりを巻きながら流れ、速いほど長く伸びる
+    const fl = many(quad, FLAKES, ['iA']);
+    seeds(fl.L[0]);
+    this.flakes = show(
+      new THREE.Mesh(
+        fl.g,
+        mat(
+          this.stormU,
+          // uC 中心と半径、uV 高さ・回る速さ・上下の速さ・粒の大きさ、uK 始まり・終わり・細長さ・横風
+          `attribute vec4 iA; uniform float uT; uniform vec4 uC, uV, uK; varying vec2 v; varying float vO, vS;
+vec3 at(float t){ float r = uC.w * sqrt(mix(.02, 1., iA.x)) * (1. + .16 * sin(t * 2. + iA.w * 40.)), a = iA.y * 6.2832 + t * uV.y * mix(1.7, .7, iA.x), y = fract(iA.z + t * uV.z * mix(.7, 1.3, iA.w) / uV.x) * uV.x; return uC.xyz + vec3(sin(a) * r, y, cos(a) * r) + vec3(sin(t * 5. + iA.w * 30.) * .18 + fract(t * .5 + iA.z) * uK.w, sin(t * 4. + iA.x * 50.) * .1, 0.); }
+void main(){ v = position.xy; vS = iA.w; float t = uT - uK.x; vO = smoothstep(0., .25, t - iA.z * .25) * (1. - smoothstep(uK.y - .4, uK.y, t)); vec3 p = at(t), d = at(t + .02) - p; d.y = uV.z * mix(.7, 1.3, iA.w) * .02; vec4 m = viewMatrix * vec4(p, 1.); vec2 g = (viewMatrix * vec4(d, 0.)).xy; float sp = length(g); g = sp > 1e-5 ? g / sp : vec2(0., 1.); float s = uV.w * mix(.4, 1.5, iA.w * iA.w); vO *= smoothstep(.5, 1.6, -m.z); m.xy += g * position.y * s * (1. + uK.z * sp * 18.) + vec2(g.y, -g.x) * position.x * s; gl_Position = projectionMatrix * m; if (vO <= 0. || p.y < .02) gl_Position = vec4(0., 0., 2., 1.); }`,
+          `varying vec2 v; varying float vO, vS; uniform vec3 uA, uB; void main(){ float r = length(v), a = smoothstep(1., .25, r) * vO * mix(.55, 1., vS); vec3 c = mix(uA, uB, step(.45, vS)); gl_FragColor = vec4(c * a, a * .8); ${TAIL}`,
+        ),
+      ),
+      4.68,
+    );
+    // 稲妻。2点の間を、折れながら走る。瞬くたびに道が変わる
+    this.arc = many(new THREE.PlaneGeometry(2, 1).translate(0, 0.5, 0), ARCS, ['iA', 'iB', 'iC']);
+    for (let i = 0; i < ARCS; i++) this.arc.L[0].setW(i, -99);
+    this.arcMesh = show(
+      new THREE.Mesh(
+        this.arc.g,
+        mat(
+          this.arcU,
+          `attribute vec4 iA, iB, iC; uniform float uT; varying vec2 v; varying float vK, vS, vL, vW; void main(){ vW = iC.x; float k = (uT - iA.w) / iB.w; vK = k; v = position.xy; vS = iC.y + floor(k * 5.) * 7.3; vec3 d = iB.xyz - iA.xyz; vL = length(d); d /= max(vL, .001); vec3 p = iA.xyz + d * position.y * vL, s = normalize(cross(d, cameraPosition - p)); gl_Position = projectionMatrix * viewMatrix * vec4(p + s * position.x * iC.x, 1.); if (k < 0. || k >= 1.) gl_Position = vec4(0., 0., 2., 1.); }`,
+          `varying vec2 v; varying float vK, vS, vL, vW; uniform vec3 uA, uB; void main(){ float y = v.y * max(3., vL * 1.6), ends = smoothstep(0., .1, v.y) * smoothstep(1., .9, v.y), o = ((fbm(vec2(y, vS)) - .5) * 1.7 + (ns(vec2(y * 4., vS * 2.)) - .5) * .35) * ends, o2 = ((fbm(vec2(y * 1.3, vS + 40.)) - .5) * 2.6) * ends; float d = abs(v.x - o), e = min(d, abs(v.x - o2) * 2.2 + .02), life = (1. - smoothstep(.45, 1., vK)) * (.6 + .4 * h1(vec2(vS, 3.))), w = e * vW, core = smoothstep(.034, .008, w), aura = (exp(-w * 22.) * .5 + exp(-e * 5.) * .07) * smoothstep(1., .6, abs(v.x)); vec3 c = pure(uA) * aura * 1.25 + mix(uB, vec3(1.), .7) * core * 2.3; gl_FragColor = vec4(c, clamp(core + aura * .3, 0., 1.)) * life; ${TAIL}`,
+        ),
+      ),
+      4.74,
     );
     // 飛ぶ斬撃。刃の通った弧が、そのまま三日月の形で走る
     const arc = new THREE.PlaneGeometry(2, 1, 48, 6).translate(0, 0.5, 0);
@@ -391,7 +446,17 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
       ),
       0,
     );
-    this.group.add(this.moteMesh, this.arrows, this.gates, this.rays, this.bladeMesh, this.scorchMesh, this.weightMesh);
+    this.group.add(
+      this.flakes,
+      this.arcMesh,
+      this.moteMesh,
+      this.arrows,
+      this.gates,
+      this.rays,
+      this.bladeMesh,
+      this.scorchMesh,
+      this.weightMesh,
+    );
   }
 
   /** 霊力の玉を n 個、半径 r の外から1点へ集める */
@@ -533,6 +598,68 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
     this.wrapU.uK.value = k;
     this.wrapMesh.visible = k < 1.7;
   }
+  /**
+   * ブリザードや風。中心のまわりを巻く粒を、sec 秒流す。
+   * spin は回る速さ、rise は上へ（負なら降る）、size は粒の大きさ、long は速さで伸びる度合い、side は横風
+   */
+  storm(
+    p: P3,
+    r: number,
+    h: number,
+    sec: number,
+    el: Hue,
+    { spin = 3, rise = -1.6, size = 0.035, long = 1, side = 0 } = {},
+  ) {
+    const u = this.stormU,
+      t = this.time.value;
+    u.uC.value.set(p.x, p.y, p.z, r);
+    u.uV.value.set(h, spin, rise, size);
+    u.uK.value.set(t, sec, long, side);
+    u.uA.value.set(el.a);
+    u.uB.value.set(el.b);
+    this.stormEnd = t + sec;
+    (this.flakes.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(
+      FLAKES * (0.4 + 0.6 * this.spray),
+    );
+    this.flakes.visible = true;
+  }
+  /** ブリザードの中心を動かす */
+  stormAt(x: number, y: number, z: number) {
+    this.stormU.uC.value.set(x, y, z, this.stormU.uC.value.w);
+  }
+  /** a から b へ走る稲妻。wide は揺れ幅（m） */
+  bolt(a: P3, b: P3, el: Hue, wide = 0.3, sec = 0.2) {
+    const [A, B, D] = this.arc.L,
+      k = this.arcI++ % ARCS,
+      t = this.time.value;
+    A.setXYZW(k, a.x, a.y, a.z, t);
+    B.setXYZW(k, b.x, b.y, b.z, sec);
+    D.setXYZW(k, wide, rand(0, 90), 0, 0);
+    for (const q of [A, B, D]) q.needsUpdate = true;
+    this.arcU.uA.value.set(el.a);
+    this.arcU.uB.value.set(el.b);
+    this.arcEnd = Math.max(this.arcEnd, t + sec);
+    this.arcMesh.visible = true;
+  }
+  /** 1点から四方へ弾ける稲妻 */
+  crackle(p: P3, n: number, r: number, el: Hue, sec = 0.22) {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, 6.283),
+        e = rand(-0.6, 1.1),
+        l = r * rand(0.55, 1.1);
+      this.bolt(
+        p,
+        {
+          x: p.x + Math.cos(a) * Math.cos(e) * l,
+          y: Math.max(0.05, p.y + Math.sin(e) * l),
+          z: p.z + Math.sin(a) * Math.cos(e) * l,
+        },
+        el,
+        l * 0.22,
+        sec * rand(0.7, 1.2),
+      );
+    }
+  }
   clear() {
     for (const o of this.orbs) o.mesh.visible = false;
     for (const d of this.domes) d.mesh.visible = false;
@@ -545,6 +672,8 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
       this.bladeMesh,
       this.scorchMesh,
       this.weightMesh,
+      this.flakes,
+      this.arcMesh,
     ])
       m.visible = false;
     for (let i = 0; i < BLADES; i++) this.blade.L[0].setW(i, 1e6);
@@ -558,6 +687,8 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
     if (this.arrows.visible && (this.arrowU.uT.value += dt) > this.arrowEnd) this.arrows.visible = false;
     if (this.gates.visible && (this.gateU.uT.value += dt) > this.gateU.uEnd.value + 0.6)
       this.gates.visible = this.rays.visible = false;
+    if (this.flakes.visible && t > this.stormEnd) this.flakes.visible = false;
+    if (this.arcMesh.visible && t > this.arcEnd) this.arcMesh.visible = false;
     for (const d of this.domes) {
       if (!d.mesh.visible) continue;
       d.t += dt;

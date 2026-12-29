@@ -4,7 +4,7 @@ import { BOSS_ACTS, BOSS_RULE, BOSSES, type BossDef, type BossId } from '../conf
 import { TEXT } from '../config/dialogue';
 import { WEAK_BOSS } from '../config/elements';
 import type { FoeAct } from '../config/enemies';
-import { ELEMENTS } from '../config/look';
+import { SHADOW } from '../config/look';
 import { JOKER as J } from '../config/rivals';
 import { BREAK } from '../config/turns';
 import { clamp, damp, pick } from '../core/math';
@@ -262,7 +262,7 @@ export class Joker extends Mob {
     this.pace *= 1.15;
     this.say(J.phase2);
     const { fx } = this.w;
-    fx.blaze.slam(this.x, this.z, 2.8, ELEMENTS.rulers);
+    fx.blaze.slam(this.x, this.z, 2.8, SHADOW);
     fx.punch(0.9);
     fx.addShake(0.6);
     audio.sfx('shout');
@@ -272,7 +272,7 @@ export class Joker extends Mob {
     super.react({ ...h, knock: h.knock * 0.6, down: h.down && this.broken });
   }
   update(dt: number) {
-    if (this.alive && dt > 0) this.w.fx.blaze.aura(this.x, 0, this.z, ELEMENTS.rulers, 0.6, this.second ? 2 : 1);
+    if (this.alive && dt > 0) this.w.fx.blaze.aura(this.x, 0, this.z, SHADOW, 0.6, this.second ? 2 : 1);
     super.update(dt);
   }
 }

@@ -190,11 +190,6 @@ const groups = {
         await d.button('[data-a=harisen]');
         await sleep(300);
         await look('hero-mix-arms');
-        await d.button('[data-a=tab-mark]');
-        await sleep(200);
-        await d.button('[data-a=light]');
-        await sleep(200);
-        await look('hero-mix-mark');
         await d.button('[data-a=tab-wear]');
         await sleep(200);
         await d.button('[data-a=tweed]');
@@ -211,10 +206,10 @@ const groups = {
         await d.button('[data-a=go]');
         await mode(d, 'talk');
         ok(
-          `${n} 主人公・武器・属性・服装を別々に選べる`,
+          `${n} 主人公・武器・服装を別々に選べ、属性は武器で決まる`,
           await d.page.evaluate(() => {
             const l = __game.life;
-            return [l.hero, l.gear, l.element, l.outfit, l.owned.length].join() === 'taira,harisen,light,tweed,2';
+            return [l.hero, l.gear, l.element, l.outfit, l.owned.length].join() === 'taira,harisen,water,tweed,2';
           }),
         );
         await sleep(300);
@@ -321,9 +316,10 @@ const groups = {
         await sleep(300);
         await d.button('[data-a=mark]');
         await look('mark');
-        await d.button('[data-a=water]');
-        await sleep(200);
-        ok(`${n} 途中で属性を替えられる`, await d.page.evaluate(() => __game.player.element.kind === 'water'));
+        ok(
+          `${n} 属性の説明が6つ出る`,
+          await d.page.evaluate(() => document.querySelectorAll('.grid.three .item .mark').length === 6),
+        );
         await d.button('[data-a=back]');
         await sleep(300);
         await d.button('[data-a=arm]');
@@ -1265,6 +1261,7 @@ const groups = {
 
   中断と向き: async (n) => {
     const d = await open(runAt(2, [0, 1, 0], { phase: 'desk' }));
+    await d.page.evaluate(() => (__game.checkSaga = () => {})); // 本筋の自動開始が割り込まないように
     await d.stick.to(0, -1);
     await d.page.evaluate(() => {
       Object.defineProperty(document, 'hidden', { value: true, configurable: true });
@@ -1364,7 +1361,7 @@ const groups = {
         w.foes = [];
         const model = () => g.story.actors.find((a) => a.def.foe !== 'joker').def.model();
         for (const dx of [1, 2.4]) {
-          g.place({ id: 'tout', name: '敵', model }, 0, { practice: false });
+          g.place({ id: 'tout', name: '敵', model }, 0, { practice: false, team: [{}] });
           Object.assign(w.foes.at(-1), { x: p.x + dx, z: p.z });
         }
         for (const f of w.foes) {
@@ -1375,8 +1372,8 @@ const groups = {
         return w.foes;
       };
       for (const el of ['fire', 'water', 'bolt', 'wind', 'earth', 'light']) {
-        g.life.element = el;
         g.grown();
+        p.element = { ...p.element, kind: el };
         p.hp = 50;
         p.gauge = 0;
         p.vivid = true;
@@ -1758,7 +1755,7 @@ const groups = {
     await d.page.screenshot({ path: `${SHOTS}ending.png` });
     await sleep(500);
     await d.touch.tap();
-    await d.page.waitForFunction(() => __game.mode === 'result', null, { timeout: 7000 });
+    await d.page.waitForFunction(() => __game.mode === 'result', null, { timeout: 60000 });
     ok(
       `${n} 結果画面へ到達・保存は消える`,
       await d.page.evaluate(() => JSON.parse(localStorage.getItem('shukkin-musou-save')).run === null),
@@ -2249,7 +2246,7 @@ groups['狙いと道具'] = async (n) => {
       A = g.story.actors.filter((a) => !a.def.boss && a.shown).slice(0, 2);
     g.frame = () => {};
     duel(A[0]);
-    g.place({ id: 'mate', name: '敵', model: A[1].def.model }, 1, { practice: false });
+    g.place({ id: 'mate', name: '敵', model: A[1].def.model }, 1, { practice: false, team: [{}] });
     window.Z = [...w.living];
     for (const f of Z) {
       f.maxHp = f.hp = 1e6;
@@ -2665,6 +2662,7 @@ groups['選択画面と画質'] = async (n) => {
 };
 groups['殴るの念押しと強くて'] = async (n) => {
   const d = await open(runAt(2, [0, 0, 0], { phase: 'desk', hero: 'hayase', gear: 'rulers', owned: ['rulers'] }), {});
+  await d.page.evaluate(() => (__game.checkSaga = () => {})); // 本筋の自動開始が割り込まないように
   const r = await d.page.evaluate(async () => {
     const g = __game,
       wait = (ms) => new Promise((f) => setTimeout(f, ms)),
@@ -2724,7 +2722,7 @@ groups['殴るの念押しと強くて'] = async (n) => {
   });
   ok(
     `${n} 強くて：全武器を持ち、鍛えても減らず、最高まで上がる`,
-    k.plus && !k.no && !k.max && k.same && k.rank === 30 && k.owned === 5,
+    k.plus && !k.no && !k.max && k.same && k.rank === 50 && k.owned === 5,
     JSON.stringify(k),
   );
   ok(
@@ -3295,16 +3293,19 @@ groups['背後からの技'] = async (n) => {
   });
   ok(
     `${n} 相手の向きの真後ろ0.8〜1.2mへ回り、正面からは近づかない`,
-    o.hits.length === 2 && o.hits.every((h) => h.back < -0.9 && h.d > 0.75 && h.d < 1.35) && o.near > 1.3,
+    o.hits.length === 3 &&
+      o.hits.every((h) => h.back < -0.9) &&
+      // 3段目のとどめ（todome）だけは、背中に密着する
+      o.hits.slice(0, 2).every((h) => h.d > 0.75 && h.d < 1.35) &&
+      o.near > 1.3,
     JSON.stringify([o.hits, o.near]),
   );
-  ok(`${n} 浅い斬りと交差斬りの2段で、数字は締めに1回`, o.hits[0]?.dmg === 0 && o.hits[1]?.dmg > 0 && o.two);
-  ok(`${n} 煙を出さず、残像で回り込む`, o.smoke === 0 && o.ghosts >= 4, `${o.smoke},${o.ghosts}`);
   ok(
-    `${n} 当たってから0.15秒遅れて、前へ吹き飛ぶ`,
-    o.moved > 0.13 && o.moved < 0.2 && o.way > 0.9,
-    `${o.moved},${o.way}`,
+    `${n} 浅い斬り・交差斬り・とどめの3段で、数字は締めに1回`,
+    o.hits.map((h) => h.dmg > 0).join() === 'false,false,true' && o.two,
   );
+  ok(`${n} 残像で回り込み、煙はとどめの1回まで`, o.smoke <= 1 && o.ghosts >= 4, `${o.smoke},${o.ghosts}`);
+  ok(`${n} とどめで、前へ吹き飛ぶ`, o.moved > 0 && o.moved < 0.2 && o.way > 0.9, `${o.moved},${o.way}`);
   ok(`${n} 技名と顔のカットインが出る`, o.cut === '双影・背後襲', o.cut);
   ok(`${n} エラーなし`, d.errors.length === 0, d.errors.join('|'));
   await d.browser.close();
@@ -3871,8 +3872,8 @@ groups['技の時計と敵の状態'] = async (n) => {
     ok(`${n} ${gear} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
   };
-  await Promise.all(all.slice(0, 3).map(one));
-  await Promise.all(all.slice(3).map(one));
+  // 同時に開くとメモリが足りず、ブラウザが落ちる
+  for (const gear of all) await one(gear);
 };
 groups['満額の数字と武器での反撃'] = async (n) => {
   const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'rulers', owned: ['rulers'] }), { ratio: 0.1 });

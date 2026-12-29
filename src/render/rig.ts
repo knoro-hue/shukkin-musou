@@ -5,7 +5,7 @@ import type { Posture } from '../config/posture';
 import { RITES, riteOf } from '../config/rites';
 import { CEL } from '../config/look';
 import { CHAIN, GRIP, type Stance } from '../config/stance';
-import { keyOf } from '../config/keys';
+import { keyOf, keyTime } from '../config/keys';
 import { palmOf, type Palm } from './grip';
 import { solve } from './keypose';
 import { GeoBag, type PartOpt } from './geo';
@@ -145,7 +145,7 @@ export class CharModel {
   private flashT = 0;
   private flashColor = new THREE.Color(0xffffff);
   poseName = 'idle';
-  private poseT = 0;
+  poseT = 0;
   private rate = 20;
   glow = new THREE.Color(0);
 
@@ -533,7 +533,7 @@ export class CharModel {
   private read(name: string, t: number, out: typeof TO, more: Brace) {
     const id = keyOf(name);
     if (!id) return motion(name, t, out, more);
-    solve(id, t, this.rest, this.leg, this.sole, out);
+    solve(id, keyTime(name, t), this.rest, this.leg, this.sole, out);
     return 'air';
   }
   /** 台本が指定した溜め（brace）を追いかけた、いまの値。急に外しても、足腰は1コマで跳ねない */
