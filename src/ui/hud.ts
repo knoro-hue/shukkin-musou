@@ -663,48 +663,44 @@ export abstract class Hud {
     if (eyes === null) c.add('hide');
     else c.toggle('go', !eyes);
   }
-  cutin(title: string, line: string, face: string | null, long = 1150) {
+  cutin(title: string, line: string, face: string, long = 1150) {
     const c = this.el.cut,
       q = <T extends HTMLElement>(k: string) => c.querySelector<T>(k)!;
     c.style.setProperty('--n', String(Math.max(1, title.length)));
-    if (face) q<HTMLImageElement>('img').src = face;
-    c.classList.toggle('arte', !face);
+    q<HTMLImageElement>('img').src = face;
     q('b').innerHTML = [...title].map((t, i) => `<i style="--i:${i}">${t}</i>`).join('');
     q('span').textContent = line;
     c.classList.remove('hide');
-    // 顔が無いときは、背後で流れる3Dの映像に技名だけを重ねる
-    const wait = face ? 0 : 520,
-      ms = face ? long : 1950,
-      o = { duration: ms, easing: 'cubic-bezier(.15,.9,.25,1)', fill: 'both' as const };
-    c.animate([{ opacity: 1 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], { duration: ms, fill: 'both' }).onfinish =
-      () => c.classList.add('hide');
-    if (face)
-      q('.band').animate(
-        [
-          { clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)' },
-          { clipPath: 'polygon(0 13%, 100% 0, 100% 87%, 0 100%)', offset: 0.14 },
-          { clipPath: 'polygon(0 13%, 100% 0, 100% 87%, 0 100%)', offset: 0.84 },
-          { clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)' },
-        ],
-        { ...o, easing: 'linear' },
-      );
-    if (face)
-      q('img').animate(
-        [
-          { transform: 'translateX(50%) scale(1.2)' },
-          { transform: 'translateX(2%) scale(1.05)', offset: 0.16 },
-          { transform: 'translateX(-1%) scale(1)', offset: 0.86 },
-          { transform: 'translateX(-70%)' },
-        ],
-        { ...o, easing: 'linear' },
-      );
+    const o = { duration: long, easing: 'cubic-bezier(.15,.9,.25,1)', fill: 'both' as const };
+    c.animate([{ opacity: 1 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], {
+      duration: long,
+      fill: 'both',
+    }).onfinish = () => c.classList.add('hide');
+    q('.band').animate(
+      [
+        { clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)' },
+        { clipPath: 'polygon(0 13%, 100% 0, 100% 87%, 0 100%)', offset: 0.14 },
+        { clipPath: 'polygon(0 13%, 100% 0, 100% 87%, 0 100%)', offset: 0.84 },
+        { clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)' },
+      ],
+      { ...o, easing: 'linear' },
+    );
+    q('img').animate(
+      [
+        { transform: 'translateX(50%) scale(1.2)' },
+        { transform: 'translateX(2%) scale(1.05)', offset: 0.16 },
+        { transform: 'translateX(-1%) scale(1)', offset: 0.86 },
+        { transform: 'translateX(-70%)' },
+      ],
+      { ...o, easing: 'linear' },
+    );
     q('.tx').animate(
       [
         { transform: 'translateX(-30%)', opacity: 0 },
-        { transform: 'none', opacity: 1, offset: face ? 0.28 : 0.2 },
+        { transform: 'none', opacity: 1, offset: 0.28 },
         { transform: 'translateX(2%)', opacity: 1 },
       ],
-      { ...o, duration: ms - wait, delay: wait },
+      o,
     );
     for (const e of c.querySelectorAll<HTMLElement>('b i'))
       e.animate(
@@ -714,7 +710,7 @@ export abstract class Hud {
         ],
         {
           duration: 150,
-          delay: wait + 130 + Number(e.style.getPropertyValue('--i')) * 38,
+          delay: 130 + Number(e.style.getPropertyValue('--i')) * 38,
           easing: 'cubic-bezier(.2,1.5,.4,1)',
           fill: 'both',
         },

@@ -129,7 +129,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
       ...swarm(0.75, 9, 0.2, 14),
       { t: 2.62, do: 'step', a: 0, r: 2.3, sec: 0.18 },
       { t: 3.12, do: 'step', a: Math.PI, r: 1.7, sec: 0.16, pass: true },
-      { t: 3.22, do: 'finish', id: 'severance', dmg: 116, last: true, late: 0.12 },
+      { t: 3.22, do: 'finish', dmg: 116, last: true, late: 0.12 },
     ],
     pose: [
       [0, 'dual', 0, 1],

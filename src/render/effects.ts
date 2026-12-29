@@ -99,13 +99,6 @@ export class Effects {
     this.hazeT = sec;
   }
   private darkT = 0;
-  /** 白黒の画面の、残り秒数 */ private monoT = 0;
-  get mono() {
-    return this.monoT > 0 ? Math.min(1, this.monoT / 0.2) : 0;
-  }
-  bleach(sec: number) {
-    this.monoT = Math.max(this.monoT, sec);
-  }
   /** sec 秒だけ暗転する。技の光は見え続ける。0 で、すぐに明ける */
   blackout(sec: number) {
     this.darkT = sec;
@@ -765,7 +758,6 @@ export class Effects {
     this.guard.update(game);
     this.ice.update(game);
     this.board.update(dt);
-    this.monoT = Math.max(0, this.monoT - dt);
     this.darkT = Math.max(0, this.darkT - game);
     this.hazeT = Math.max(0, this.hazeT - game);
     this.haze += ((this.hazeT > 0 ? this.hazeK : 0) - this.haze) * (1 - Math.exp(-2.5 * game));
@@ -830,7 +822,7 @@ export class Effects {
     this.board.hide();
     this.wyrm.hide();
     this.wyrmT = -1;
-    this.darkT = this.monoT = this.hazeT = this.haze = 0;
+    this.darkT = this.hazeT = this.haze = 0;
     this.veil.visible = false;
   }
 }

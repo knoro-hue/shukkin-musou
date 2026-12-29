@@ -72,8 +72,6 @@ export const SWINGS = {
   /** ひじ打ち */ elbow: s('dive', 0.49, 0.44, 0.44, { leap: true, tilt: 1.2, fold: 1.9 }),
   /** 両掌 */ palms: s('palm', 0.52, 0.44, 0.36, { leap: true, deep: true, twin: true }),
   // 体操と演武：宙返り、側宙、旋回、飛び蹴り
-  flip: s('kickFlip', 0.29, 0.27, 0.5, { ...acro, foot: true, tilt: -1.4 }),
-  somer: s('flipSide', 0.45, 0.42, 0.42, { ...acro, foot: true, tilt: 1.4, leap: true }),
   wheel: s('wheel', 0.52, 0.48, 0.42, { ...acro, foot: true, tilt: 1.2 }),
   whirl: s('kickSpin', 0.4, 0.36, 0.34, { ...acro, foot: true }),
   twist: s('twist', 0.5, 0.46, 0.46, { ...acro, foot: true, tilt: 0.4 }),

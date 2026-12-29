@@ -30,13 +30,7 @@ export type Way =
   /** すれ違いざまに斬り抜ける */
   | 'cross'
   /** その場から届かせる */
-  | 'stay'
-  /** 相手に踏み込ませ、弾いてから打つ */
-  | 'counter'
-  /** 横へ滑りながら撃つ */
-  | 'slide'
-  /** 術の後、相手の懐から安全な所へ抜ける */
-  | 'phase';
+  | 'stay';
 export interface MoveDef {
   name: string;
   /** 読み */ read?: string;
@@ -50,8 +44,7 @@ export interface MoveDef {
   word?: string;
   shot?: ShotDef;
   way?: Way;
-  /** 溜め・受けの光 / 途中の1撃の光 / 締めの光 */ omen?: ArtId;
-  via?: ArtId;
+  /** 途中の1撃の光 / 締めの光 */ via?: ArtId;
   art?: ArtId;
   /** 振りの速さの倍率 */ tempo?: number;
   /** 締めの前に止まる秒数。跳ぶ技では、頂点で浮いている長さ */ hold?: number;
@@ -216,7 +209,6 @@ export const STYLES: Record<StyleId, Style> = {
       }),
       tech('十殺陣', 'じゅっさつじん', ['open'], 9, 'open', {
         way: 'cross',
-        omen: 'bar',
         word: 'キィンッ',
         stage: 'fusatsu',
       }),
@@ -376,7 +368,6 @@ const AREA: Record<Area, string> = { one: '1人', side: '1人と隣', all: '全�
 const traits = (m: MoveDef) =>
   [
     m.way === 'behind' && '背後・会心',
-    m.way === 'counter' && '返し技',
     m.launch && '打ち上げ',
     m.slam && '叩き落とし',
     m.stun && '硬直',

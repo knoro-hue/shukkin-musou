@@ -160,29 +160,15 @@ function* slipBehind(F: Fight, f: Foe, gap: number, ref: SwingRef): Script {
   p.model.brace.low = 0;
   p.dir = dirTo(p.x, p.z, f.x, f.z);
 }
-/** 相手に踏み込ませる。k は進み具合（0〜1）。最後の少し前から振りかぶる */
-const lure = (f: Foe, x0: number, z0: number, x: number, z: number, gap: number) => {
-  const a = dirTo(x0, z0, x, z),
-    d = Math.max(0, Math.hypot(x - x0, z - z0) - gap);
-  f.enter('act');
-  return (k: number) => {
-    f.dir = a;
-    f.go(x0 + Math.sin(a) * d * ease(k), z0 + Math.cos(a) * d * ease(k));
-    if (f.isBoss) f.act(f.idlePose, f.t, 14);
-    else if (k < 0.62) f.act('run', f.t, 18);
-    else f.act('swing:heavy', -0.4 + 0.16 * ((k - 0.62) / 0.38), 20);
-  };
-};
 /** 攻撃（1撃）と技。振りの並びに沿って動く。光と当たりは、段階に入った合図（p.line）だけで出す */
 export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Script {
   const { p, w } = F,
     S = STYLES[p.styleId],
     { way } = m,
     behind = way === 'behind',
-    counter = way === 'counter',
     quick = S.quick * (m.tempo ?? 1) * (behind ? GRAND.slip.quick : 1) * (p.flowing ? GIFT.flow.speed : 1),
     start0 = Math.hypot(f.x - p.x, f.z - p.z),
-    stay = S.far || way === 'stay' || counter,
+    stay = S.far || way === 'stay',
     // 相手の中心から離れて立つ距離
     gapOf = (ref: SwingRef, f: Foe) =>
       stay
@@ -228,27 +214,7 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
     if (tech) yield* declare(F, m.name, m.hits[0], f);
     // --- 間合いを取る ---
     if (behind) yield* slipBehind(F, f, gap, m.hits[0]);
-    else if (counter) {
-      F.director.play(SHOTS.parry, p, f, side);
-      const go = lure(f, f.x, f.z, p.x, p.z, S.far ? 2.6 : 1.25 + f.radius * 0.5);
-      yield* F.wait(GRAND.lure, (k) => {
-        go(k);
-        p.face(dirTo(p.x, p.z, f.x, f.z), 12 * F.dt);
-        p.model.brace.low = ease(k) * 0.5;
-        p.model.pose(S.far ? p.stance : 'parry', S.far ? w.time : Math.max(0, k - 0.55) * 0.3, 18);
-      });
-      p.model.brace.low = 0;
-      if (m.omen) {
-        // 弾いた瞬間。相手はここで大きくのけぞる
-        F.cue(() => {
-          art(F, m.omen!, f, 0, 0);
-          p.graze(f, p, 1.2, 0.07);
-          w.fx.punch(0.4);
-          w.fx.addShake(0.3);
-        });
-        yield* F.wait(0.14, () => p.model.pose('parry', 0.2, 24));
-      }
-    } else {
+    else {
       F.director.play(stay ? SHOTS.aim[0] : SHOTS.dash, p, f, side);
       yield* dashTo(F, f, gap, way === 'blink');
     }
@@ -490,9 +456,6 @@ function* swings(
   });
   const first = F.clock,
     lastAt = beats[beats.length - 1].at,
-    hx = p.x,
-    hz = p.z,
-    base = dirTo(hx, hz, f.x, f.z),
     // 宙の相手を続けて打つ間は、自分も浮いている
     aloft = m.float && !far && beats.length > 1 ? m.float * 0.6 : 0;
   if (tech && !spare) {
@@ -609,14 +572,8 @@ function* swings(
           w.stage.move(p, p.radius);
         } else if (stay && !m.fan) p.face(dirTo(p.x, p.z, f.x, f.z), 6 * F.dt);
       }
-      if (way === 'slide') {
-        // 相手を向いたまま、横へ滑る
-        const o = side * GRAND.slide * ease(clamp((F.clock - first) / (lastAt - first), 0, 1));
-        p.x = hx + Math.cos(base) * o;
-        p.z = hz - Math.sin(base) * o;
-      }
       if (m.spin) p.twirl = twirl(m.spin, F.clock - first, lastAt - first, span);
-      if ((way === 'cross' || way === 'slide') && Math.abs(t) < 0.3 && (ghost -= F.dt) <= 0) {
+      if (way === 'cross' && Math.abs(t) < 0.3 && (ghost -= F.dt) <= 0) {
         ghost = 0.06;
         F.cue(() => p.line.open('ghost') && w.fx.blaze.ghost(p.model, 0.22));
       }
@@ -655,7 +612,7 @@ function aimCamera(F: Fight, m: MoveDef, q: Beat, i: number, f: Foe, side: numbe
   else if (m.area === 'all' && i === 0) D.play(SHOTS.wide, p, f, side);
   else if (m.float && !stay && !q.jump) D.play(SHOTS.sky, p, f, i % 2 ? -side : side);
   else if (q.jump) D.play(SHOTS.hang, p, f, 1);
-  else if (m.way !== 'counter' && m.area !== 'all' && i % 2 === (stay ? 1 : 0)) {
+  else if (m.area !== 'all' && i % 2 === (stay ? 1 : 0)) {
     const L = stay ? SHOTS.aim : q.hold ? [SHOTS.brace] : SHOTS.hits;
     D.play(L[(i >> 1) % L.length], p, f, q.hold ? 1 : (i >> 1) % 2 ? -side : side);
   }
@@ -668,9 +625,7 @@ function* castMove(F: Fight, m: MoveDef, f: Foe, tech: boolean, side: number): S
     b = bladeOf(m.hits[0]),
     q: Beat = { m, ref: m.hits[0], b, at: 0, ...timeOf(b), close: true, hold: 0, jump: 0 },
     all = m.area === 'all',
-    span = spanOf(m),
-    // 反射の術は、読んでいる間に相手が踏み込んでくる
-    go = m.way === 'counter' ? lure(f, f.x, f.z, p.x, p.z, 2.3) : null;
+    span = spanOf(m);
   if (tech) {
     const fly = travel(m, true, false);
     arm(F, m, () => f, line.keys.find((k) => k.cue === 'ON_SPECIAL_RELEASE')!.at + fly, fly, {
@@ -681,10 +636,6 @@ function* castMove(F: Fight, m: MoveDef, f: Foe, tech: boolean, side: number): S
     });
   }
   yield* esperCast(F, m.name, f, line, {
-    each: (t) => {
-      const k = (t - 2.5) / (line.sec - 0.12 - 2.5);
-      if (go) go(clamp(k, 0, 1));
-    },
     aim: () => m.float && f.juggle(true, m.float),
     release: () => {
       blow(F, q, 0, f, tech, span);
@@ -695,31 +646,14 @@ function* castMove(F: Fight, m: MoveDef, f: Foe, tech: boolean, side: number): S
       });
     },
   });
-  // 位相・歪曲：残像を残して相手の脇へ移り、離れた所へ戻る
-  const sec = fist.fly + (tech ? GRAND.keep.tech + span : GRAND.keep.attack),
-    x0 = p.x,
-    z0 = p.z,
-    a = dirTo(f.x, f.z, x0, z0) + 0.9 * side,
-    x1 = f.x + Math.sin(a) * (f.radius + 1),
-    z1 = f.z + Math.cos(a) * (f.radius + 1);
-  let g = 0;
-  yield* F.wait(m.way === 'phase' ? sec + 0.4 : sec, (k) => {
-    p.model.pose('release', w.time, 14);
-    if (m.way !== 'phase') return;
-    const e = k < 0.3 ? ease(k / 0.3) : k < 0.65 ? 1 : 1 - ease((k - 0.65) / 0.35);
-    p.x = lerp(x0, x1, e);
-    p.z = lerp(z0, z1, e);
-    p.dir = dirTo(p.x, p.z, f.x, f.z);
-    if (e > 0 && e < 1 && (g -= F.dt) <= 0) {
-      g = 0.05;
-      F.cue(() => w.fx.blaze.ghost(p.model, 0.3));
-    }
-  });
+  yield* F.wait(fist.fly + (tech ? GRAND.keep.tech + span : GRAND.keep.attack), () =>
+    p.model.pose('release', w.time, 14),
+  );
 }
 
 /** 舞台で見せる術の、詠唱。左手を突き出した所で終わり、続きは台本（acts.ts）が受け持つ */
 export function* incant(F: Fight, m: MoveDef, f: Foe): Script {
-  yield* esperCast(F, m.name, f, CASTS.tech, { each: () => {}, aim: () => {}, release: () => {} });
+  yield* esperCast(F, m.name, f, CASTS.tech, { aim: () => {}, release: () => {} });
 }
 /** ふつうの術。右を向いて本を読み、体だけを相手へ回して、左手で放つ。時刻は config/esper.ts */
 function* esperCast(
@@ -727,7 +661,7 @@ function* esperCast(
   name: string,
   f: Foe,
   line: CastLine,
-  on: { each: (t: number) => void; aim: () => void; release: () => void },
+  on: { aim: () => void; release: () => void },
 ): Script {
   const { p, w } = F,
     B = w.fx.blaze,
@@ -770,7 +704,6 @@ function* esperCast(
     const t = k * line.sec;
     if (f.alive) p.face(dirTo(p.x, p.z, f.x, f.z), 14 * F.dt);
     p.line.step(t - hit, hit - still, 1);
-    on.each(t);
     go.update(t);
     p.model.pose(go.pose, w.time, 14);
     // 読む間は開いた本の上へ、霊力の玉が次々に集まって、1つの大きな玉に育つ。

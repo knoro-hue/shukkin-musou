@@ -559,7 +559,7 @@ export class Game extends MenuFlow {
       P.grade = CINEMA_GRADE;
       P.blur = C.flash * 0.6;
       P.split = C.flash * 0.5;
-      P.drama = P.negative = P.lines = P.mono = P.haze = 0;
+      P.drama = P.negative = P.lines = P.haze = 0;
       P.air = null;
       P.flash = C.flash * (store.data.settings.shake ? 0.8 : 0.3);
       P.center.set(0.5, 0.5);
@@ -586,7 +586,6 @@ export class Game extends MenuFlow {
     // 画面の揺れを切っているときは、明暗の反転も出さない
     P.negative = f.inverted && store.data.settings.shake ? 1 : 0;
     P.lines = f.lines;
-    P.mono = f.mono;
     P.haze = f.haze;
     // 放った瞬間は、術の出どころから光が差す
     const g = f.drama > 0.01 ? f.source : null,

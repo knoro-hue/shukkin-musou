@@ -173,7 +173,6 @@ const MAP: Record<string, (t: number) => Play> = {
   sword: ready('lead', 0, 0.22, { clip: 'combat' }),
   // 銃。人物は config/gunkeys.ts の cool で立つ。ここは素材名の表示にだけ使う
   gun: loop('gun'),
-  chargeCard: windup('throw', 0.24),
   cast: once('shoot', 1.1),
   chargeRush: windup('sdash', 0.25, 0.7),
   reload: once('reload', 1.6),

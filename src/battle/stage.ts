@@ -1696,7 +1696,6 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.board.show(name, { x: c.position.x + n.x * k, y: 3.5, z: c.position.z + n.z * k }, c, wide * 0.8, v);
     audio.sfx('stamp');
   },
-  mono: ({ F: { w } }, v = 1.4) => w.fx.bleach(v),
   warrior: ({ F: { p, w } }, v = 1.3) => {
     w.fx.spirit.show('warrior', p.x, 2.7, p.z, 2.3, { ...p.hue, a: 0x4258ff }, v, 2.4);
     audio.cue('boom', 0.6, 0.7);
@@ -1775,8 +1774,6 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       later: (sec, run) => F.later(sec, run),
     });
   },
-  /** 撃ち続ける。v は秒数 */
-  spray: ({ F, f }, v = 0.5) => often(F, Math.max(2, Math.round(v / 0.034)), 0.034, (i) => bullet(F, f, -1, i)),
   /** 左右の銃で、回りながら全方位へ撃つ */
   storm: ({ F }, v = 1.2) => {
     const { p, w } = F;

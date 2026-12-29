@@ -3,3 +3,4 @@ dist
 tests/e2e/shots
 __pycache__
 *.zip
+.vitest

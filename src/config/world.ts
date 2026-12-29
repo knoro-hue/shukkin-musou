@@ -8,5 +8,4 @@ export const WORLD = {
   exit: '電気街口',
   street: '電気街',
   hero: '吉田 つむぎ',
-  heroJob: '入社三年目・平社員',
 };

@@ -70,11 +70,6 @@ const LIST = {
     moon(s, up(s.to, 0.42), 1, 1.1, 0.12, 0.32, 0.92);
     s.fx.blaze.trace(go(s.to, s.dir, 0, 1, 0.42), go(s.to, s.dir, 0, -1.2, 0.5), PLAIN_LIGHT, 0.26, 0.025);
   },
-  /** 腹へめり込む小さな輪 */
-  gut: (s) => {
-    const p = up(s.to, -0.15);
-    s.fx.blaze.ring(p.x, p.y, p.z, s.dir, 0.55, s.el, 0.24);
-  },
   /** 拳のめり込んだ所から、背中へ抜ける圧 */
   dent: (s) => {
     const B = s.fx.blaze,
@@ -103,13 +98,6 @@ const LIST = {
       );
     }
   },
-  /** こめかみへの返し */
-  temple: (s) => {
-    const p = up(s.to, 0.5);
-    moon(s, p, 1.1, 1.2, -0.25, 0.34, 0.92);
-    s.fx.blaze.ring(p.x, p.y, p.z, s.dir + HALF, 0.6, s.el, 0.26);
-    rift(s, p, 2.6, -0.2, 0.26, 0.02);
-  },
   /** 斜め上から振り下ろす、三筋の圧 */
   hammer: (s) => {
     const B = s.fx.blaze;
@@ -126,8 +114,6 @@ const LIST = {
     moon(s, s.to, 1.2, 1.2, 1.45, 0.36, 0.92);
     hoop(s, floor(s.to, 0.1), 1, 0, 0.3);
   },
-  /** 空中からの叩き落とし */
-  spike: (s) => spike(s, s.to),
   /** 胸を打ち抜き、背中へ抜ける輪 */
   pierce: (s) => {
     const B = s.fx.blaze;
@@ -211,15 +197,6 @@ const LIST = {
       s.later(i * 0.05, () => hoop(s, { ...o, y: 0.75 + i * 0.12 }, 2.4 + i * 0.5, 0.05, 0.42));
     for (const p of s.all) rift(s, up(p, -0.3), 2.6, 0.05, 0.3, 0.014);
   },
-  /** 刃と刃が擦れる、金属の火花 */
-  clash: (s) => {
-    const B = s.fx.blaze,
-      p = go(s.hand, s.dir, 0.15);
-    B.sparks(p.x, p.y, p.z, 26, SPARK, 11, 0.9);
-    B.flare(p.x, p.y, p.z, 0.8, SPARK, 0.12);
-    rift(s, p, 2.2, 0.9, 0.22, 0.02);
-    audio.sfx('guard');
-  },
   /** 切っ先が抜ける、一直線の突き */
   thrust: (s) => {
     s.fx.blaze.trace(s.hand, go(s.to, s.dir, 2), s.el, 0.36, 0.045);
@@ -252,10 +229,6 @@ const LIST = {
   },
 
   // --- 二刀流 ---
-  /** 低い牽制 */
-  low: (s) => {
-    moon(s, up(s.to, -0.55), 1.3, 1, 0.15, 0.26, 0.93);
-  },
   /** 螺旋に昇る、左右交互の刃 */
   helix: (s) => {
     const y = -0.55 + (s.n % 4) * 0.36;
@@ -268,15 +241,6 @@ const LIST = {
     for (const k of [-1, 1])
       B.trace(go(p, s.dir, -0.3, k * 1.6, 0.35), go(p, s.dir, 0.2, -k * 0.5, -0.1), s.el, 0.34, 0.04);
     s.later(0.05, () => cross(s, p, 2, 0.3, 0.022));
-  },
-  /** 左右の翼のように、対で昇る弧 */
-  wings: (s) => {
-    const B = s.fx.blaze;
-    for (const k of [-1, 1]) {
-      const p = go(s.to, s.dir, 0, k * 0.55);
-      B.trace(floor(p), go(p, s.dir, 0, k * 0.6, 2.2), s.el, 0.42, 0.03);
-      moon(s, up(p, 0.4), 1.4, 1.1, HALF - k * 0.35, 0.42, 0.93);
-    }
   },
   /** 宙の相手を、いろいろな向きから刻む */
   whirl: (s) => {
@@ -301,11 +265,6 @@ const LIST = {
       audio.cue('land');
     });
   },
-  /** 刻んだ全ての線が一斉に開き、最後に大きなXが残る */
-  severance: (s) => {
-    for (let i = 0; i < 9; i++) rift(s, go(s.to, s.dir, 0, (i - 4) * 0.2), 26, i * 0.349 + 0.1, 0.34, 0.0018);
-    s.later(0.1, () => cross(s, s.to, 30, 1, 0.005));
-  },
   /** 自分の周りに重なる、細いリボンの輪 */
   ribbons: (s) => {
     const o = go(s.hand, s.dir, -0.7);
@@ -313,11 +272,6 @@ const LIST = {
       s.later(i * 0.06, () =>
         hoop(s, { ...o, y: 0.35 + (i % 4) * 0.36 }, 1.6 + i * 0.28, (i % 2 ? 1 : -1) * 0.12, 0.4, 0.955),
       );
-  },
-  /** 交差した刃で弾く */
-  bar: (s) => {
-    LIST.clash(s);
-    cross(s, go(s.hand, s.dir, 0.2), 1.6, 0.26, 0.022);
   },
   /** 交差を開き、両脇を裂く */
   open: (s) => {
@@ -557,19 +511,6 @@ const LIST = {
         });
     s.later(s.fly, () => spike(s, s.to));
   },
-  /** 自分の周りの空間がゆがむ */
-  phase: (s) => {
-    const B = s.fx.blaze,
-      o = go(s.hand, s.dir, -0.6);
-    for (let i = 0; i < 3; i++)
-      s.later(i * 0.05, () => hoop(s, { ...o, y: 0.5 + i * 0.5 }, 1.1 + i * 0.2, i ? 0.3 : -0.3, 0.34));
-    s.fx.shock(o.x, 1.2, o.z);
-    s.later(s.fly, () => {
-      for (const a of [0.2, 1.25, -0.85]) rift(s, s.to, 3.4, a, 0.36, 0.014);
-      B.sign(s.to, 1, 4, s.dir + Math.PI, s.el, 0.4, 0.4, [1.2, 0.5]);
-      s.fx.shock(s.to.x, s.to.y, s.to.z);
-    });
-  },
   /** 敵陣いっぱいの陣と、内側で脈打つ小さな術式 */
   domain: (s) => {
     const B = s.fx.blaze,
@@ -588,16 +529,11 @@ const LIST = {
         audio.sfx('hit');
       });
   },
-  /** 手の前の、六角形の薄い盾 */
-  shield: (s) => {
-    const p = go(s.hand, s.dir, 0.25);
-    s.fx.blaze.sign(p, 1, 6, s.dir + Math.PI, s.el, 0.9, 0, [0.7, 1]);
-  },
   /** 盾が受けた光を、そのまま跳ね返す */
   mirror: (s) => {
     const B = s.fx.blaze,
       p = go(s.hand, s.dir, 0.25);
-    LIST.shield(s);
+    B.sign(p, 1, 6, s.dir + Math.PI, s.el, 0.9, 0, [0.7, 1]);
     B.flare(p.x, p.y, p.z, 1, PLAIN_LIGHT, 0.12);
     audio.sfx('guard');
     for (const x of [-0.5, 0, 0.5])
@@ -613,16 +549,6 @@ const LIST = {
       B.converge(s.to.x, s.to.y, s.to.z, 30, 2.4, s.el);
     });
   },
-  /** 多重の術式の輪が、回りながら閉じていく */
-  orbits: (s) => {
-    const B = s.fx.blaze;
-    for (let i = 0; i < 4; i++)
-      s.later(i * 0.1, () =>
-        B.wheel(s.to, 3.6 - i * 0.5, i * 0.8, [0, 1.1, -0.7, HALF][i], s.el, 1.5 - i * 0.1, i % 2 ? 3 : -3, [1.2, 0.3]),
-      );
-  },
 } satisfies Record<string, Art>;
-/** 金属の火花の色 */
-const SPARK: Element = { kind: 'fire', a: 0xffb040, b: 0xfff0c0 };
 export type ArtId = keyof typeof LIST;
 export const ARTS: Record<ArtId, Art> = LIST;

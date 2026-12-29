@@ -38,7 +38,7 @@ const ease = (k: number) => 1 - (1 - clamp(k, 0, 1)) ** 3,
 const PLAIN = { kind: 0, tier: 0 };
 
 const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 1., 1.); }';
-const FS = `varying vec2 v; uniform sampler2D uMask, uWord; uniform vec3 uA, uB; uniform float uT, uAsp, uKind, uIn, uZoom; uniform vec2 uPx, uFace;
+const FS = `varying vec2 v; uniform sampler2D uMask, uWord; uniform vec3 uA, uB; uniform float uT, uAsp, uKind, uIn; uniform vec2 uPx, uFace;
 float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
 float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= .5; } return s; }
@@ -90,7 +90,6 @@ export class Cinema {
   /** 進んだ時間（秒）。-1 なら映していない */ t = -1;
   el!: Element;
   /** 切り替わった瞬間の白さ */ flash = 0;
-  focus = 3;
   /** 目元だけを見せている間。上下を帯で隠す */ eyes = false;
   /** 話し始める時に呼ぶ。声の長さ（秒）を返す。鳴らなければ 0 */ speak: () => number = () => 0;
   /** いまの声の、口の開きと進み具合 */ voice: () => { open: number; k: number } | null = () => null;
@@ -132,7 +131,6 @@ export class Cinema {
           uAsp: { value: 0.46 },
           uKind: { value: 0 },
           uIn: { value: 0 },
-          uZoom: { value: 1 },
           uPx: { value: new THREE.Vector2() },
           uFace: { value: new THREE.Vector2(0.5, 0.7) },
         },
@@ -239,9 +237,6 @@ export class Cinema {
     this.held.pose(0, 0);
     this.model!.grasp = graspOf(weapon);
   }
-  get hands() {
-    return this.held?.hands ?? [];
-  }
   private dropHeld() {
     this.held?.dispose();
     this.held = null;
@@ -341,7 +336,6 @@ export class Cinema {
     cam.rotateZ(close ? 0.1 : view.roll * (1 - drift * 0.5));
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
-    this.focus = d;
     if (this.cat?.group.visible) {
       const q = this.cat;
       q.group.visible = true;

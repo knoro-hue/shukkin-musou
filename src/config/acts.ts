@@ -97,13 +97,11 @@ export type CueId =
   | 'shing'
   | 'line1'
   | 'title'
-  | 'mono'
   | 'warrior'
   | 'nine'
   /** 銃 */
   | 'reload'
   | 'fire'
-  | 'spray'
   | 'storm'
   | 'lock'
   /** 太刀（その場から放つ斬撃・もや・氷の世界） */
