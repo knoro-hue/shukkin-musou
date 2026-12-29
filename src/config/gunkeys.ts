@@ -282,6 +282,17 @@ export const GUN_KEYS = settle({
     ).slice(1),
   ),
   /** 刹那・対撃弾：その場で両手で弾を込め直し、片手で狙って、雷の光線を放つ */
+  nyandan: chain(
+    start(),
+    ...reload(0.9),
+    K(1.1, REST, 1),
+    K(1.26, AIM, -2),
+    K(1.42, AIM, 1),
+    ...recoil(1.45, AIM, 0.16),
+    K(2.7, AIM, 1),
+    K(3.2, REST, 1.4),
+    K(5.4, REST),
+  ),
   setsuna: chain(
     start(),
     ...reload(),
@@ -339,6 +350,7 @@ export const GUN_BEATS: Partial<Record<keyof typeof GUN_KEYS, readonly number[]>
   soukyu: [0, 1.02, 1.5, 1.7, 1.92],
   kage: [0, 1.24].map(PACE.kage),
   senmen: [0, ...[0.14, 0.26, 0.42].map(PACE.senmen)],
+  nyandan: [0, 1.45],
   setsuna: [0, 1.9],
   shokei: [0, 0.16, 0.36, 1.2, 3],
 };

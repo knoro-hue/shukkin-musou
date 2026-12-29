@@ -17,6 +17,7 @@ const jabs = (at: number[], dmg: number): Beat[] => at.map((t) => ({ t, do: 'jab
 export const UNITS: Record<GearId, SpecialDef> = {
   fists: {
     name: '双牙猫拳',
+    stage: 'sougaken',
     read: 'そうが・ねこけん',
     line: '行くぞ、相棒！',
     cat: 'box',
@@ -84,6 +85,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
   },
   harisen: {
     name: '黒猫弾・天衝',
+    stage: 'kuroneko',
     read: 'くろねこだん・てんしょう',
     line: '飛んでいけ！',
     cat: 'shot',
@@ -111,6 +113,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
   },
   stapler: {
     name: '雷轟猫弾',
+    stage: 'nyandan',
     read: 'らいごう・ねこだん',
     line: '肉球、装填！',
     cat: 'shot',
@@ -138,6 +141,7 @@ export const UNITS: Record<GearId, SpecialDef> = {
   },
   psy: {
     name: '重力猫星',
+    stage: 'nekoboshi',
     read: 'じゅうりょく・ねこぼし',
     line: '星になれ、猫よ',
     cat: 'star',

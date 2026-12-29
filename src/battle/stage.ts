@@ -4,7 +4,7 @@ import { NAMED } from '../config/voice';
 import type { MoveDef } from '../config/moves';
 import { STYLES } from '../config/moves';
 import { totalDamage, type SpecialDef } from '../config/specials';
-import { BANNER, STAGES, track, type CueId, type FoeMark, type Stage, type StageHit } from '../config/acts';
+import { catAt, BANNER, STAGES, track, type CueId, type FoeMark, type Stage, type StageHit } from '../config/acts';
 import { bladeOf } from '../config/swings';
 import { FINISH, HOME } from '../config/turns';
 import { VERSES } from '../config/verses';
@@ -34,6 +34,7 @@ const mid = (o: Foe): P3 => ({ x: o.x, y: o.y + Math.min(1.5, o.model.height * 0
   /** 必殺の爆発が届く距離（m） */ REACH = 6.5,
   /** 竜巻の高さと太さ（m） */ TOWER = { h: 20, r: 1.35, sec: 1.95 };
 const BOLT: Element = { kind: 'bolt', a: 0x58b0ff, b: 0xf4fbff },
+  /** 肉球の色 */ PINK: Element = { kind: 'light', a: 0xff6f9f, b: 0xffe2ec },
   FROST: Element = { kind: 'water', a: 0xb4def2, b: 0xffffff },
   WHITE: Element = { kind: 'light', a: 0xffffff, b: 0xffffff },
   SPARKS: Element = { kind: 'fire', a: 0xff9a30, b: 0xfff0c0 },
@@ -154,6 +155,7 @@ const often = (F: Fight, n: number, gap: number, run: (i: number) => void) => {
 
 /** 撃った数。左右の銃を、代わるがわる使う */
 let gun = 0;
+const HALF = Math.PI / 2;
 /** 雷雲の高さ（m） */
 const CLOUD = 15;
 /** 台本に書いた、光と音の出番 */
@@ -215,6 +217,160 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       const o = mid(f);
       w.fx.air.ring(o.x, o.y, o.z, 0, 2, 0.4, 1.4, true);
       w.fx.powder(o.x, o.y, o.z, 14, 6);
+    });
+  },
+  /** 肉球の形の当たり。相手の体じゅうに、ぽこぽこと残る。v は秒数 */
+  catpaw: ({ F, F: { w }, f }, v = 1) => {
+    often(F, Math.round(v / 0.075), 0.075, (i) => {
+      const c = w.cat.size,
+        o = mid(f),
+        k = Math.min(1.9, 0.62 + c * 0.2),
+        lying = f.state === 'down' || c > 3,
+        q = {
+          x: o.x + rand(-0.36, 0.36) * k,
+          y: lying ? rand(0.35, 0.8) : rand(0.8, 1.65),
+          z: o.z + rand(-0.25, 0.25) * k,
+        };
+      w.fx.paw(q.x, q.y, q.z, 0.27 * k, rand(-0.5, 0.5));
+      w.fx.blaze.sparks(q.x, q.y, q.z, 5, PINK, 7);
+      if (i % 2 === 0) w.fx.air.ring(q.x, q.y, q.z, 0, 0.9 * k, 0.22, 0.8, lying);
+      if (i % 4 === 0) {
+        w.fx.dust(o.x, o.z, rand(0, 6.28));
+        audio.sfx('meow');
+      }
+      audio.sfx('hit');
+      w.fx.punch(0.18 + c * 0.03);
+      w.fx.addShake(0.1 + c * 0.05);
+    });
+    w.events.popup('猫パンチ！', f.x, 3, f.z, 'word');
+  },
+  /** 丸まった猫が、技の色の気をまとって飛ぶ。v は秒数 */
+  catball: ({ F, F: { p, w } }, v = 1) => {
+    audio.sfx('meow');
+    audio.sfx('charge');
+    let was: P3 | null = null;
+    often(F, Math.round(v / 0.025), 0.025, (i) => {
+      const c = w.cat.body,
+        q = { x: c.x, y: c.y + 0.2, z: c.z };
+      w.fx.blaze.aura(q.x, q.y - 0.15, q.z, p.hue, 0.3, 1);
+      if (i % 3 === 0) w.fx.blaze.flare(q.x, q.y, q.z, 0.5, p.hue, 0.09);
+      if (was && Math.hypot(was.x - q.x, was.y - q.y, was.z - q.z) > 0.16) {
+        w.fx.blaze.trace(was, q, p.hue, 0.22, 0.09);
+        w.fx.powder(q.x, q.y, q.z, 3, 2);
+      }
+      was = q;
+    });
+  },
+  /** 銃口から放たれ、猫を乗せて進む雷の球。v は届くまでの秒数 */
+  catorb: ({ F, F: { p, w } }, v = 0.9) => {
+    const t = tipOf(F);
+    w.fx.muzzle(t.x, t.y, t.z, p.dir, 2);
+    w.fx.blaze.flare(t.x, t.y, t.z, 1.8, p.hue, 0.2);
+    w.fx.punch(0.7);
+    w.fx.addShake(0.4);
+    audio.cue('stapler.cannon', 1, 0.8);
+    audio.sfx('meow');
+    vibrate([40, 20, 60]);
+    const n = Math.round(v / 0.016);
+    often(F, n, 0.016, (i) => {
+      const c = w.cat.body,
+        k = Math.min(1, i / 14),
+        r = 0.62 * k,
+        o = { x: c.x, y: c.y - 0.62, z: c.z };
+      w.fx.magic.orb(0, 0, o.x, o.y, o.z, r, p.hue.a, 0.5);
+      w.fx.blaze.light(o.x, o.z, 3, p.hue.a, 0.6);
+      if (i % 3 === 0) {
+        const a = rand(0, 6.283),
+          e = rand(-1, 1),
+          g = r * 1.9;
+        w.fx.magic.bolt(
+          { x: o.x + Math.cos(a) * r * 0.8, y: o.y + e * r * 0.7, z: o.z + Math.sin(a) * r * 0.8 },
+          { x: o.x + Math.cos(a + 0.7) * g, y: Math.max(0.05, o.y + e * g), z: o.z + Math.sin(a + 0.7) * g },
+          BOLT,
+          0.24,
+          0.12,
+        );
+      }
+      if (i % 5 === 0) w.fx.debris(o.x, o.z, 0.1, 2, 0x8a93a8);
+      if (i % 4 === 0) w.fx.blaze.sparks(o.x, o.y, o.z, 3, p.hue, 5);
+      w.fx.addShake(0.06 + (i / n) * 0.14);
+    });
+  },
+  /** 猫の周りだけに、魔力の輪と粒が回り、体が育っていく。v は秒数 */
+  catgrow: ({ F, F: { p, w } }, v = 1.6) => {
+    audio.sfx('charge');
+    audio.sfx('meow');
+    audio.cue('el.light', 0.8, 0.7);
+    const n = Math.round(v / 0.025);
+    often(F, n, 0.025, (i) => {
+      const c = w.cat.body,
+        s = w.cat.size,
+        o = { x: c.x, y: c.y + s * 0.2, z: c.z },
+        r = 0.34 * s + 0.2;
+      w.fx.magic.gather(o.x, o.y, o.z, 3, r * 2.4, p.hue, 0.4);
+      if (i % 9 === 0) {
+        w.fx.blaze.wheel(o, r * 1.5, i * 0.5, HALF * 0.86, p.hue, 0.5, 4, [0.7, 1.15]);
+        w.fx.blaze.wheel(o, r * 1.25, -i * 0.4, 0.5, p.hue, 0.45, -4, [1.1, 0.8]);
+      }
+      const a = i * 0.7;
+      w.fx.blaze.puff(
+        o.x + Math.cos(a) * r,
+        o.y - r * 0.4,
+        o.z + Math.sin(a) * r,
+        [-Math.sin(a) * 4, 2.4, Math.cos(a) * 4],
+        0.5,
+        0.05 + s * 0.012,
+        p.hue.b,
+        1,
+        0,
+        0,
+        0,
+        0,
+      );
+      if (i % 20 === 10) audio.cue('el.wind', 0.5, 0.6 + i / n);
+      w.fx.addShake(0.03 + (i / n) * 0.14);
+    });
+  },
+  /** 猫が乗った衝撃。v は強さ */
+  catstomp: ({ F: { w }, f }, v = 1) => {
+    audio.sfx('meow');
+    audio.sfx('heavy');
+    audio.cue('land');
+    if (v >= 1) audio.cue('boom', 1, 0.7);
+    if (v >= 0.8) w.fx.blaze.crack(f.x, f.z, 1.6 * v, PINK, 2.4);
+    w.fx.paw(f.x, 0.5, f.z, 0.36 + 0.22 * v, 0);
+    w.fx.debris(f.x, f.z, 0.5, Math.round(14 * v), 0x8a93a8);
+    for (let i = 0; i < 8; i++) w.fx.dust(f.x, f.z, i * 0.785);
+    w.fx.air.ring(f.x, 0.16, f.z, 0, 2.4 * v, 0.4, 1.1, true);
+    w.fx.punch(0.5 * v);
+    w.fx.addShake(0.35 * v);
+    vibrate([40, 20, 60]);
+  },
+  /** 猫の連続引っかき。3本の爪あとが、交互に走る。v は秒数 */
+  claws: ({ F, F: { p, w }, f, a }, v = 0.8) => {
+    often(F, Math.round(v / 0.07), 0.07, (i) => {
+      const lying = f.state === 'down' || (f.y < 0.4 && f.model.bone.head.getWorldPosition(V).y < 0.8),
+        h = lying ? f.model.bone.head.getWorldPosition(V) : null,
+        o = h ? { x: h.x, y: h.y + 0.16, z: h.z } : { x: f.x, y: f.y + 1.25, z: f.z },
+        s = i % 2 ? 1 : -1,
+        L = lying ? 0.34 : 0.5;
+      for (const j of [-1, 0, 1]) {
+        const c = Math.cos(a),
+          q = Math.sin(a),
+          x = j * 0.13,
+          d = lying ? 0 : 0.3;
+        w.fx.blaze.trace(
+          { x: o.x + c * (x - s * L) + q * d, y: o.y + L * (lying ? 0.5 : 1), z: o.z - q * (x - s * L) + c * d },
+          { x: o.x + c * (x + s * L) + q * d, y: o.y - L * (lying ? 0.1 : 1), z: o.z - q * (x + s * L) + c * d },
+          p.hue,
+          0.2,
+          0.022,
+        );
+      }
+      w.fx.blaze.sparks(o.x, o.y, o.z, 5, p.hue, 7);
+      audio.sfx('swing', 'rulers');
+      if (i % 4 === 0) audio.sfx('meow');
+      w.fx.addShake(0.12);
     });
   },
   /** 決め台詞 */
@@ -1193,7 +1349,7 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   },
   /** 背後に、守り神の霊が立ち上がる。v は秒数 */
   guard: ({ F: { p, w }, a }, v = 6) => {
-    w.fx.guard.show(p.x - Math.sin(a) * 0.95, 0.75, p.z - Math.cos(a) * 0.95, a, 1.32, p.hue, v);
+    w.fx.guard.show(p.x - Math.sin(a) * 0.95, 0.95, p.z - Math.cos(a) * 0.95, a, 1.4, p.hue, v);
     w.fx.fire.burst(p.x - Math.sin(a), 0.3, p.z - Math.cos(a), 40, 3, 7, 0.6);
     audio.cue('el.fire', 1, 0.6);
     audio.cue('boom', 0.8, 0.6);
@@ -1211,8 +1367,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         s = Math.sin(a),
         c = Math.cos(a);
       // 主人公の踏み込みに、ついて行く
-      G.group.position.x += (p.x - s * 0.85 - G.group.position.x) * 0.3;
-      G.group.position.z += (p.z - c * 0.85 - G.group.position.z) * 0.3;
+      G.group.position.x += (p.x - s * 0.42 - G.group.position.x) * 0.3;
+      G.group.position.z += (p.z - c * 0.42 - G.group.position.z) * 0.3;
       G.target(o);
       const x = o.x + rand(-0.4, 0.4),
         y = o.y + rand(-0.5, 0.6),
@@ -1551,34 +1707,41 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.cue('el.ice', 1);
     audio.cue('crack', 0.7, 1.3);
   },
-  /** 頂点で、刃のまわりにブリザードを呼ぶ。v は秒数 */
-  squall: ({ F }, v = 1) => {
+  /** 宙で掲げた刀へ、四方から冷気が吸い込まれて凍てつく。体の周りには何も出さない */
+  chillblade: ({ F }, v = 0.55) => {
     const { p, w } = F,
-      n = Math.round(v / 0.03);
-    audio.cue('el.ice', 0.8, 0.8);
-    audio.cue('el.wind', 0.8, 0.7);
-    w.fx.magic.storm({ x: p.x, y: p.y - 0.6, z: p.z }, 2.4, 4, v + 0.5, SNOW, {
-      spin: 7,
-      rise: 1.6,
-      size: 0.036,
-      long: 1.6,
-    });
-    often(F, n, 0.03, (i) => {
+      n = Math.round(v / 0.016);
+    audio.sfx('inhale');
+    audio.cue('el.ice', 1, 0.8);
+    audio.cue('el.wind', 0.7, 1.1);
+    often(F, n, 0.016, (i) => {
       const h = part(F, 'handR'),
-        a = i * 0.8,
-        r = 0.9;
-      w.fx.magic.stormAt(p.x, p.y - 0.6, p.z);
+        t = tipOf(F),
+        k = i / n,
+        e = rand(0.12, 1),
+        q = { x: lerp(h.x, t.x, e), y: lerp(h.y, t.y, e), z: lerp(h.z, t.z, e) },
+        c = { x: lerp(h.x, t.x, 0.6), y: lerp(h.y, t.y, 0.6), z: lerp(h.z, t.z, 0.6) };
+      w.fx.magic.gather(c.x, c.y, c.z, 3, 2.6 - k * 0.8, { a: 0x8ed0f0, b: 0xffffff }, 0.3);
+      w.fx.powder(q.x, q.y, q.z, 3, 0.8 + k);
       w.fx.fire.smoke({
-        x: p.x + Math.cos(a) * r,
-        y: p.y + 0.4 + (i % 9) * 0.22,
-        z: p.z + Math.sin(a) * r,
-        v: [-Math.sin(a) * 4, 0.6, Math.cos(a) * 4],
-        life: rand(0.4, 0.7),
-        size: rand(0.2, 0.36),
-        rise: 0.4,
-        tint: 0xb8d2e2,
+        x: q.x,
+        y: q.y,
+        z: q.z,
+        v: [rand(-0.5, 0.5), -0.7, rand(-0.5, 0.5)],
+        life: rand(0.35, 0.6),
+        size: 0.12 + k * 0.2,
+        rise: -0.4,
+        tint: i % 2 ? 0xe2f4ff : 0x9fd0ec,
       });
-      w.fx.powder(h.x, h.y + 0.4, h.z, 2, 2.4);
+      if (i % 3 === 0) w.fx.blaze.trace(h, t, FROST, 0.16, 0.03 + k * 0.08);
+      if (i % 5 === 0) w.fx.blaze.flare(c.x, c.y, c.z, 0.5 + k * 0.9, FROST, 0.1);
+      w.fx.addShake(0.03 + k * 0.12);
+    });
+    F.later(v, () => {
+      const t = tipOf(F);
+      w.fx.blaze.flare(t.x, t.y, t.z, 1.6, FROST, 0.2);
+      audio.cue('crack', 0.7, 1.5);
+      p.model.flash(0xe8f6ff, 0.12);
     });
   },
   /** 刃とともに落ちる冷気。床から霜の刃が突き出し、ブリザードが弾ける */
@@ -1609,41 +1772,6 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.shock(f.x, 1, f.z);
     w.fx.punch(0.9);
     w.fx.addShake(0.65);
-  },
-  /** 刃先が床を削る火花。v は秒数 */
-  drag: ({ F }, v = 0.6) => {
-    const { p, w } = F;
-    audio.cue('draw', 0.9, 0.7);
-    often(F, Math.round(v / 0.02), 0.02, (i) => {
-      const t = tipOf(F);
-      for (let k = 0; k < 3; k++)
-        w.fx.blaze.puff(
-          t.x,
-          0.06,
-          t.z,
-          [
-            -Math.sin(p.dir) * rand(2, 6) + rand(-1.4, 1.4),
-            rand(1.2, 4.2),
-            -Math.cos(p.dir) * rand(2, 6) + rand(-1.4, 1.4),
-          ],
-          rand(0.2, 0.42),
-          rand(0.025, 0.06),
-          k ? 0xffb040 : 0xfff2c0,
-          3.2,
-          0,
-          0,
-          12,
-          0.8,
-        );
-      if (i % 3 === 0)
-        w.fx.blaze.trace(
-          { x: t.x, y: 0.05, z: t.z },
-          { x: t.x - Math.sin(p.dir) * 0.7, y: 0.05, z: t.z - Math.cos(p.dir) * 0.7 },
-          SPARKS,
-          0.5,
-          0.03,
-        );
-    });
   },
   shatter: ({ F: { w }, f }) => {
     w.fx.ice.shatter();
@@ -1927,8 +2055,9 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       M = w.fx.magic,
       x = (p.x + f.x) / 2,
       z = (p.z + f.z) / 2;
-    M.dome(0, x, z, 18.6, 11, v);
-    w.fx.ice.open(x, z, 13.8, v);
+    // 足元から、ゆっくりと世界が氷に閉ざされていく
+    M.dome(0, x, z, 18.6, 11, v, v * 0.62);
+    w.fx.ice.open(x, z, 13.8, v, false, v * 0.55);
     w.fx.shroud(v);
     w.fx.blaze.mood(true, 0x3a86c8);
     p.vivid = true;
@@ -2872,6 +3001,11 @@ export function* staged(
     if (!grand) {
       if (S.own) recite(F);
       if (!S.swift) yield* vow(F, m.name, f, S.own);
+      if (S.lead) {
+        CUES.cutin({ F, f, a: p.dir, name: m.name, grand, at: () => f }, S.lead);
+        D.play(SHOTS.craft.vow, p, f, 1);
+        yield* F.wait(S.lead, () => p.model.pose(`key:${S.keys}`, 0, 20));
+      }
     }
     if (S.stay) p.dir = dirTo(p.x, p.z, f.x, f.z);
     else D.play(SHOTS.craft.run, p, f, 1);
@@ -2982,6 +3116,7 @@ export function* staged(
       audio.sfx(light ? 'hit' : 'heavy');
     };
   let i = -1,
+    turn = 0,
     cut = 0,
     cue = 0,
     rite = 0,
@@ -3055,6 +3190,35 @@ export function* staged(
         });
       });
     }
+    if (S.cat && w.cat.model) {
+      const { A, Z, k } = catAt(S.cat, t),
+        spot = (q: typeof A): P3 & { dir: number } => {
+          if (q.on === 'hero') {
+            const c = Math.cos(p.dir),
+              s = Math.sin(p.dir);
+            return { x: p.x + s * q.z + c * q.x, y: q.y, z: p.z + c * q.z - s * q.x, dir: p.dir + q.face };
+          }
+          if (q.on === 'head') {
+            const h = f.model.bone.head.getWorldPosition(V);
+            return { x: h.x + q.x, y: h.y + q.y, z: h.z + q.z, dir: a + q.face };
+          }
+          return { ...at(q.z, q.x), y: q.y, dir: a + q.face };
+        },
+        u = spot(A),
+        v = spot(Z);
+      turn += A.spin * F.dt;
+      if (!A.spin) turn = 0;
+      w.cat.puppet({
+        x: lerp(u.x, v.x, k),
+        y: lerp(u.y, v.y, k),
+        z: lerp(u.z, v.z, k),
+        dir: lerp(u.dir, v.dir, k),
+        size: lerp(A.size, Z.size, k),
+        roll: turn,
+        pose: k >= 1 ? Z.pose : A.pose,
+      });
+      D.mark = { x: w.cat.x, y: w.cat.body.y + w.cat.size * 0.25, z: w.cat.z, r: 0.42 * w.cat.size };
+    }
     if (S.pin && t < last.at) f.keepDown();
     // --- カメラと光 ---
     while (cut < S.cuts.length && S.cuts[cut].t <= t) {
@@ -3074,6 +3238,7 @@ export function* staged(
   p.model.group.visible = true;
   p.model.level = false;
   D.ride = D.mark = null;
+  if (S.cat) w.cat.puppet(null);
   if (p.weapon?.held.single) p.weapon.held.equip();
   w.fx.magic.wrap(null);
   w.fx.guard.hide();

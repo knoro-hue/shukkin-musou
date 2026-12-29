@@ -99,6 +99,50 @@ export class Effects {
     this.hazeT = sec;
   }
   private darkT = 0;
+  private paws: { m: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; t: number; r: number; roll: number }[] = [];
+  private pawI = 0;
+  /** 画面を向いた、肉球の形の当たり。r は半径（m）、roll は傾き */
+  paw(x: number, y: number, z: number, r: number, roll: number) {
+    if (!this.paws.length)
+      for (let i = 0; i < 14; i++) {
+        const m = new THREE.Mesh(
+          new THREE.PlaneGeometry(2, 2),
+          new THREE.ShaderMaterial({
+            transparent: true,
+            depthWrite: false,
+            uniforms: { uK: { value: 0 }, uS: { value: new THREE.Vector3() } },
+            vertexShader:
+              'uniform vec3 uS; varying vec2 v; void main(){ v = position.xy; float c = cos(uS.z), s = sin(uS.z); vec4 m = modelViewMatrix * vec4(0., 0., 0., 1.); m.xy += mat2(c, s, -s, c) * v * uS.x; m.z += .5; gl_Position = projectionMatrix * m; }',
+            fragmentShader:
+              `uniform float uK; varying vec2 v; float pad(vec2 c, vec2 r){ vec2 q = (v - c) / r; return 1. - length(q); }
+void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-.58, .16), vec2(.2, .27)), pad(vec2(.58, .16), vec2(.2, .27))), max(pad(vec2(-.22, .5), vec2(.2, .29)), pad(vec2(.22, .5), vec2(.2, .29)))));
+  float a = smoothstep(-.02, .05, d), rim = 1. - smoothstep(.05, .22, d); vec3 c = mix(vec3(1., .30, .48), vec3(1., .92, .95), rim); gl_FragColor = vec4(c * 1.25, a * (1. - smoothstep(.55, 1., uK))); #include <colorspace_fragment>
+}`.replace(' #include', '\n#include'),
+          }),
+        );
+        m.renderOrder = 6;
+        m.frustumCulled = false;
+        m.visible = false;
+        this.group.add(m);
+        this.paws.push({ m, t: 9, r: 1, roll: 0 });
+      }
+    const q = this.paws[this.pawI++ % this.paws.length];
+    q.m.position.set(x, y, z);
+    q.m.visible = true;
+    Object.assign(q, { t: 0, r, roll });
+  }
+  private pawStep(dt: number) {
+    for (const q of this.paws) {
+      if (!q.m.visible) continue;
+      q.t += dt;
+      const k = q.t / 0.34,
+        u = q.m.material.uniforms;
+      u.uK.value = k;
+      // 押し当てて、弾むように広がる
+      u.uS.value.set(q.r * (k < 0.25 ? 0.5 + k * 2.6 : 1.15 - (k - 0.25) * 0.2), 0, q.roll);
+      if (k >= 1) q.m.visible = false;
+    }
+  }
   /** sec 秒だけ暗転する。技の光は見え続ける。0 で、すぐに明ける */
   blackout(sec: number) {
     this.darkT = sec;
@@ -758,12 +802,15 @@ export class Effects {
     this.guard.update(game);
     this.ice.update(game);
     this.board.update(dt);
+    this.pawStep(game);
     this.darkT = Math.max(0, this.darkT - game);
     this.hazeT = Math.max(0, this.hazeT - game);
     this.haze += ((this.hazeT > 0 ? this.hazeK : 0) - this.haze) * (1 - Math.exp(-2.5 * game));
     const v = this.veil.material.uniforms.uK;
     v.value = this.darkT > 0 ? Math.min(1, v.value + dt * 14) : Math.max(0, v.value - dt * 9);
     this.veil.visible = v.value > 0;
+    this.fire.dim(this.veil.visible);
+    this.magic.dim(this.veil.visible);
     if (this.wyrmT >= 0) {
       this.wyrmT += game;
       const k = this.wyrmT / this.wyrmSec;

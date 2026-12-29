@@ -20,7 +20,8 @@ const PI = Math.PI,
 
 /** 握りの寸法。形は GRIP.hand の幅の手に合わせて作り、人物の手に合わせて全体を等倍で変える */
 const H = GRIP.hand,
-  /** 柄の半径 */ R = H * GRIP.girth,
+  /** 柄の半径 */ GIRTH = H * GRIP.girth,
+  /** 大太刀の柄。小さな手でも握り込める細さ */ SLIM = GIRTH * 0.66,
   /** 手の中心から柄尻側の端まで。小指の外に隙間を取る */ END = H * (0.5 + GRIP.gap),
   /** 手の中心から鍔まで。折り曲げた親指の外に隙間を取る */ GUARD = H * (0.5 + GRIP.thumb.out + GRIP.gap);
 /** 柄の範囲 [柄尻側, 鍔側]。手1つ分の長さは、手の幅の1.2〜1.5倍に収まる */
@@ -143,7 +144,7 @@ function revolver(g: GeoBag, tier: number) {
   g.add(tube(0.0048, 0.0048, 0.0305), BRASS, { p: [0, -0.004, 0.004], r: [0, 0, PI / 2], line: 0 });
 }
 /** 柄。黒い糸をひし形に巻き、間から鮫皮をのぞかせる */
-const haft = (g: GeoBag, [a, b]: [number, number]) => {
+const haft = (g: GeoBag, [a, b]: [number, number], R = GIRTH) => {
   const L = b - a,
     n = Math.max(3, Math.round(L / 0.026));
   g.add(cyl(R * 0.94, R * 0.98, L).scale(0.86, 1, 1), WRAP, { p: [0, (a + b) / 2, 0] });
@@ -232,7 +233,7 @@ function katana(g: GeoBag, o: { len: number; width: number; thick: number; sori:
   g.add(mesh(band('hamon', 'edge')), EDGE, { p: [0, o.at, 0], line: 0.55 });
 }
 /** 鍔・はばき・縁・柄頭。square は忍者刀の角鍔 */
-const fittings = (g: GeoBag, [a, b]: [number, number], size: number, square = false) => {
+const fittings = (g: GeoBag, [a, b]: [number, number], size: number, square = false, R = GIRTH) => {
   if (square) g.box(size * 1.55, 0.006, size * 1.75, IRON, { p: [0, b + 0.006, 0], line: 0.6 });
   else g.add(cyl(size, size, 0.006).scale(0.92, 1, 1), IRON, { p: [0, b + 0.006, 0], line: 0.6 });
   g.add(cyl(R * 1.02, R * 1.02, 0.009).scale(0.9, 1, 1), IRON, { p: [0, b - 0.003, 0], line: 0.4 })
@@ -251,8 +252,8 @@ class Tinted extends GeoBag {
 }
 /** 育った武器に巻く、細い金具の位置 [高さ, 太さ, 間隔]。10・20・30で1本ずつ増える */
 const BAND: Partial<Record<WeaponId, [number, number, number]>> = {
-  rulers: [-END - 0.012, R * 0.86, -0.008],
-  harisen: [-END - H * GRIP.pair - 0.012, R * 0.86, -0.008],
+  rulers: [-END - 0.012, GIRTH * 0.86, -0.008],
+  harisen: [-END - H * GRIP.pair - 0.012, SLIM * 0.86, -0.008],
 };
 /** 拳甲：黒い布の上に、鉄の板を重ねた手甲 */
 const worn = (g: GeoBag, tier: number, tip: boolean) => {
@@ -325,8 +326,8 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
   /** 大太刀：長く反った刃と、丸鍔 */
   harisen: (g) => {
     const { span } = HILT.harisen!;
-    haft(g, span);
-    fittings(g, span, 0.046);
+    haft(g, span, SLIM);
+    fittings(g, span, 0.046, false, SLIM);
     katana(g, { len: 1.12, width: 0.053, thick: 0.013, sori: 0.105, at: span[1] + 0.01, wave: 0.0035 });
   },
   /** 銃：飾りのない黒い銃。銃口は +y、上は -z */

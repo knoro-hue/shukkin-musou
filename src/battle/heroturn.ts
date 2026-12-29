@@ -11,7 +11,7 @@ import { CRAFT, CRAFTS, type Craft, type CraftHit } from '../config/crafts';
 import { VERSES } from '../config/verses';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
 import { FLING, GRAND, STANCE, HOME, POWER, STEP, ZEAL } from '../config/turns';
-import { clamp, dirTo, lerp, wrap } from '../core/math';
+import { clamp, dirTo, lerp, rand, wrap } from '../core/math';
 import { SHOTS } from '../render/director';
 import { stride } from '../render/motion';
 import type { Finisher } from '../player/player';
@@ -267,6 +267,7 @@ function* crafted(F: Fight, m: MoveDef, f: Foe, c: Craft): Script {
 
   const start = F.clock,
     last = c.hits[c.hits.length - 1];
+  let coiled = false;
   arm(F, m, () => f, last.at, last.whip, {
     STRIKE: () => audio.say(p.hero, `release-${p.styleId}-${F.verse + 1}`),
     BURST: accent(F, m, () => f, 0),
@@ -313,6 +314,24 @@ function* crafted(F: Fight, m: MoveDef, f: Foe, c: Craft): Script {
       p.strike(ref, q.b, t - h.at, 0, q);
       p.model.load = 0;
       p.model.pose(`key:${c.keys}`, t, 40);
+      // 打つ前のため。引いた拳へ、火が吸い寄せられて大きくなる
+      if (!i && t > c.charge[0] && t < c.charge[1]) {
+        const g = (t - c.charge[0]) / (c.charge[1] - c.charge[0]);
+        if (!coiled) audio.sfx('charge');
+        coiled = true;
+        F.cue(() => {
+          const o = source(F, null);
+          w.fx.fire.lick({
+            ...o,
+            v: [rand(-0.6, 0.6), rand(0.8, 2.4), rand(-0.6, 0.6)],
+            life: rand(0.2, 0.36),
+            size: rand(0.12, 0.2) * (0.7 + g),
+            rise: 3,
+          });
+          w.fx.magic.gather(o.x, o.y, o.z, 2, 1.8, p.hue, 0.26);
+          w.fx.addShake(0.03 + g * 0.12);
+        });
+      }
       yield;
     }
   }

@@ -392,7 +392,7 @@ export class Player {
     if (this.styleId === 'psy') this.imbue(this.finisher(want));
     this.special = new Special(this, w, this.finisher(want), f, this.vfxOf(want), `${KEYS[want]}-${this.own}`);
     const { cat, time } = this.special.d;
-    if (cat) w.cat.join(cat, f, lastHit(this.special.d), time);
+    if (cat && !this.special.staged) w.cat.join(cat, f, lastHit(this.special.d), time);
     // 始めの一言は、カットインの口の動きに合わせて、映像の側が言わせる
     w.events.arte(this.special.d.name, this.special.d.line, this.special.el, arte);
     audio.sfx('special');

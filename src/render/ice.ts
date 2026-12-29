@@ -31,7 +31,6 @@ export class Ice {
   private frost: THREE.Mesh;
   private t = 0;
   private sec = 0;
-  private wide = false;
   /** 粒の量（0〜1） */ spray = 1;
   constructor() {
     const g = needle(),
@@ -146,12 +145,13 @@ void main(){ float r = length(v), a = atan(v.y, v.x); float fern = ns(vec2(a * 1
     this.group.visible = false;
   }
   /** r の広さまで氷を広げ、sec 秒たったら砕く。mirror は、鏡の板で囲む */
-  open(x: number, z: number, r: number, sec: number, mirror = false) {
+  private grow = 0.34;
+  open(x: number, z: number, r: number, sec: number, mirror = false, grow = mirror ? 0.6 : 0.34) {
+    this.grow = grow;
     this.group.position.set(x, 0, z);
     this.u.uR.value = r;
     this.u.uK.value = this.u.uX.value = 0;
     this.frost.scale.setScalar(r * (mirror ? 1 : 1.25));
-    this.wide = mirror;
     this.bits.visible = !mirror;
     this.walls.visible = mirror;
     this.bits.count = Math.round(N * (0.4 + 0.6 * this.spray));
@@ -170,7 +170,7 @@ void main(){ float r = length(v), a = atan(v.y, v.x); float fern = ns(vec2(a * 1
     if (!this.group.visible) return;
     this.t += dt;
     this.u.uT.value = this.t;
-    this.u.uK.value = 1 - (1 - Math.min(1, this.t / (this.wide ? 0.6 : 0.34))) ** 2;
+    this.u.uK.value = 1 - (1 - Math.min(1, this.t / this.grow)) ** 2;
     this.u.uX.value = Math.max(0, (this.t - this.sec) / 0.8);
     if (this.u.uX.value > 1) this.group.visible = false;
   }

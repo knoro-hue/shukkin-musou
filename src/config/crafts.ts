@@ -21,6 +21,7 @@ export interface Craft {
   hits: readonly CraftHit[];
   /** 締めの後、決めの形で残る時刻まで */ end: number;
   /** 名乗りと走り込みの速さの倍率 */ fast: number;
+  /** 最初の一撃を打つ前に、力をためる間 */ charge: readonly [number, number];
 }
 export const CRAFTS = {
   kaijin: {
@@ -33,6 +34,7 @@ export const CRAFTS = {
     ],
     end: PACE.kaijin(1.78),
     fast: 2,
+    charge: [0.1, PACE.kaijin(0.24)],
   },
 } as const satisfies Record<string, Craft>;
 export type CraftId = keyof typeof CRAFTS;

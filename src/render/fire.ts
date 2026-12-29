@@ -195,6 +195,10 @@ export class Fire {
   front(x: number, z: number, cam: THREE.Vector3Like, cx: number, cz: number) {
     return (x - cx) * (cam.x - cx) + (z - cz) * (cam.z - cz) > 0;
   }
+  /** 暗転の幕の後ろへ下げる。煙と雪は自分では光らないので、暗くなれば見えなくなる */
+  dim(on: boolean) {
+    this.soot.mesh.renderOrder = on ? 3.4 : 4.4;
+  }
   private chance = () => Math.random() < 0.35 + 0.65 * this.spray;
   lick(p: Lick) {
     if (this.chance()) this.flames.add(p);

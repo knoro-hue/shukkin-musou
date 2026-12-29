@@ -5,7 +5,7 @@ import { clamp, dirTo, lerp, rand, turnTo } from '../core/math';
 import type { Foe } from '../battle/foe';
 import { HOME } from '../config/turns';
 import { hasPerk, pawPower, type CatState } from '../life/cats';
-import { STRIDE, CatModel } from '../render/cat';
+import { STRIDE, CatModel, type CatPose } from '../render/cat';
 
 /** ユニット必殺での動き：box は挟んで殴る、cross は交差して裂く、shot は弾になって飛ぶ、star は星になって落ちる */
 export type CatRole = 'box' | 'cross' | 'shot' | 'star';
@@ -69,6 +69,7 @@ export class Cat {
     this.y = this.stray = 0;
     this.job = null;
     this.stage = null;
+    this.held = null;
     this.sync(0);
   }
   come() {
@@ -76,6 +77,15 @@ export class Cat {
     this.settle(p.x + Math.sin(p.dir + 0.75) * 1.2, p.z + Math.cos(p.dir + 0.75) * 1.2, p.dir);
   }
 
+  /** 舞台（battle/stage.ts）が、毎コマ動かす。null で手を離し、主人公のそばへ戻る */
+  puppet(q: { x: number; y: number; z: number; dir: number; size: number; roll: number; pose: CatPose } | null) {
+    if (!q && this.held) this.come();
+    this.held = q;
+  }
+  private held: Parameters<Cat['puppet']>[0] = null;
+  get size() {
+    return this.held?.size ?? 1;
+  }
   /** 奥義に加わる */
   join(role: CatRole, f: Foe, last: number, end: number) {
     this.job = null;
@@ -109,6 +119,17 @@ export class Cat {
   update(dt: number, fighting: boolean) {
     if (!this.model || dt <= 0) return;
     this.t += dt;
+    if (this.held) {
+      const q = this.held;
+      this.x = q.x;
+      this.y = q.y;
+      this.z = q.z;
+      this.dir = q.dir;
+      this.job = null;
+      this.model.pose(q.pose, this.t);
+      this.sync(dt);
+      return;
+    }
     if (this.stage) this.perform(dt);
     else if (this.job) this.help(dt);
     else this.follow(dt, fighting);
@@ -421,9 +442,10 @@ export class Cat {
   sync(dt: number) {
     const m = this.model;
     if (!m) return;
-    if (!this.stage) m.group.scale.setScalar(1);
-    m.group.position.set(this.x, this.y + (this.stage ? 0 : this.w.stage.lift(this.x, this.z)), this.z);
-    m.group.rotation.set(this.stage ? this.roll : 0, this.dir, 0, 'YXZ');
-    m.update(dt, this.job || this.stage ? 26 : 13);
+    const own = !!this.stage || !!this.held;
+    if (!this.stage) m.group.scale.setScalar(this.size);
+    m.group.position.set(this.x, this.y + (own ? 0 : this.w.stage.lift(this.x, this.z)), this.z);
+    m.group.rotation.set(this.held?.roll ?? (this.stage ? this.roll : 0), this.dir, 0, 'YXZ');
+    m.update(dt, this.job || own ? 26 : 13);
   }
 }

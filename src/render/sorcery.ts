@@ -124,6 +124,7 @@ export class Sorcery {
     u: Record<'uK' | 'uX' | 'uS' | 'uW', { value: number }>;
     t: number;
     sec: number;
+    grow: number;
   }[];
   private blade;
   private bladeMesh: THREE.Mesh;
@@ -314,7 +315,7 @@ void main(){ vS = mid.w; float bump = 1. + (mid.w - .5) * mix(.0, .16, uS); vec3
           k ? 3.2 : 3,
         );
       this.group.add(mesh);
-      return { mesh, u, t: 0, sec: 1 };
+      return { mesh, u, t: 0, sec: 1, grow: 1 };
     });
     // 巨大な氷の刃。つららのように細り、縁は欠けて、こぶが連なる
     const bg = new THREE.CylinderGeometry(1, 1, 1, 7, 9),
@@ -518,8 +519,9 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
     this.gates.visible = this.rays.visible = true;
   }
   /** 氷で覆う。i=0 は半径 r のドーム、1 は高さ h の相手を閉じこめる氷。sec 秒で砕ける */
-  dome(i: 0 | 1, x: number, z: number, r: number, h: number, sec: number) {
+  dome(i: 0 | 1, x: number, z: number, r: number, h: number, sec: number, grow = i ? 0.4 : 0.95) {
     const d = this.domes[i];
+    d.grow = grow;
     d.mesh.position.set(x, i ? h / 2 : 0, z);
     d.mesh.scale.set(r, i ? h / 2 : h, r);
     d.u.uW.value = i ? 0.7 : 1.7;
@@ -640,6 +642,12 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
     );
     this.flakes.visible = true;
   }
+  /** 暗転の幕の後ろへ、吹雪を下げる */
+  dim(on: boolean) {
+    this.snowOrder ??= this.flakes.renderOrder;
+    this.flakes.renderOrder = on ? 3.4 : this.snowOrder;
+  }
+  private snowOrder?: number;
   /** ブリザードの中心を動かす */
   stormAt(x: number, y: number, z: number) {
     this.stormU.uC.value.set(x, y, z, this.stormU.uC.value.w);
@@ -709,7 +717,7 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
     for (const d of this.domes) {
       if (!d.mesh.visible) continue;
       d.t += dt;
-      d.u.uK.value = Math.min(1, d.t / (d.u.uS.value ? 0.4 : 0.95)) * 1.2;
+      d.u.uK.value = Math.min(1, d.t / d.grow) * 1.2;
       d.u.uX.value = Math.max(0, (d.t - d.sec) / 0.9);
       if (d.u.uX.value > 1) d.mesh.visible = false;
     }
