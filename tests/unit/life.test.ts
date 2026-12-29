@@ -13,6 +13,9 @@ import {
   isHoliday,
   newLife,
   nextDay,
+  nextOf,
+  WEEKS,
+  workout,
   payday,
   repay,
   reviveLife,
@@ -74,19 +77,27 @@ describe('暦', () => {
     expect(dateOf(365).text).toContain('3月31日');
     expect(new Set(Array.from({ length: 365 }, (_, i) => dateOf(i + 1).text)).size).toBe(365);
   });
-  it('365日目で終わる', () => {
+  it('1週を、月曜の出勤と土曜の休みの2回で進み、365日目で終わる', () => {
     const l = newLife(1);
     let n = 1;
-    while (nextDay(l)) n++;
-    expect(n).toBe(365);
+    const seen = [l.day];
+    while (nextDay(l)) {
+      n++;
+      seen.push(l.day);
+    }
+    expect(seen.slice(0, 5)).toEqual([1, 6, 8, 13, 15]);
+    expect(new Set(seen.map((d) => dateOf(d).week))).toEqual(new Set(['月', '土']));
+    // 日ごとに進んでいた頃の、週の途中の保存も続けられる
+    expect([3, 5, 7].map(nextOf)).toEqual([6, 6, 8]);
+    expect(n).toBe(WEEKS * 2 - 1);
     expect(l.day).toBe(365);
   });
-  it('給料は出勤した平日に、日割りで入る', () => {
+  it('給料は出勤した日に、1週間ぶんが入る', () => {
     const l = newLife(1);
     let n = 0;
     do if (!isHoliday(l.day)) n += payday(l);
     while (nextDay(l));
-    expect(n).toBe(261 * 11_900);
+    expect(n).toBe(53 * 59_500);
     expect(l.money).toBe(LIFE.startMoney + n);
     expect(l.sum.earned).toBe(n);
   });
@@ -205,7 +216,7 @@ describe('成長と買い物', () => {
     expect(l.owned.sort()).toEqual(['fists', 'harisen', 'psy']);
     expect(l.gear).toBe('psy');
   });
-  it('急な出費は最初の2日と最終日には来ず、年に数十回。文面が収まる', () => {
+  it('急な出費は最初の週と最終日には来ず、年に二十回ほど。文面が収まる', () => {
     let n = 0;
     for (let s = 0; s < 20; s++) {
       const l = newLife(s * 977 + 5);
@@ -221,11 +232,11 @@ describe('成長と買い物', () => {
         }
       } while (nextDay(l));
     }
-    expect(n / 20).toBeGreaterThan(28);
-    expect(n / 20).toBeLessThan(60);
+    expect(n / 20).toBeGreaterThan(15);
+    expect(n / 20).toBeLessThan(32);
     for (const b of BILLS) expect([...b.text].length).toBeLessThanOrEqual(30);
   });
-  it('払えない分は借金になり、翌日から取り立て。返せば止まる', () => {
+  it('払えない分は借金になり、次の出勤日から取り立て。返せば止まる', () => {
     const l = { ...newLife(1), day: 9, money: 10_000, bill: { label: 'x', text: '', cost: 50_000 } };
     expect(settleBill(l)).toBe(40_000);
     expect([l.money, l.debt, l.bill]).toEqual([0, 40_000, null]);
@@ -234,9 +245,9 @@ describe('成長と買い物', () => {
     nextDay(l);
     expect(dunning(l)).toBe(true);
     payday(l);
-    expect(l.debt).toBe(40_800);
-    l.money = 800;
-    expect(repay(l)).toBe(800);
+    expect(l.debt).toBe(43_200);
+    l.money = 3_200;
+    expect(repay(l)).toBe(3_200);
     expect(dunning(l)).toBe(true);
     l.money = 99_000;
     repay(l);
@@ -255,7 +266,7 @@ describe('成長と買い物', () => {
       false,
     ]);
   });
-  it('休日は自宅で始まり、過ごし方を1日1つ選べる', () => {
+  it('週末は自宅で始まり、過ごし方を1つ選べる', () => {
     const l = { ...newLife(1), day: 5 };
     expect(takeRest(l, 'relax'), '平日').toBeNull();
     nextDay(l);
@@ -263,6 +274,8 @@ describe('成長と買い物', () => {
     expect(takeRest(l, 'relax')).toEqual({ up: true, left: 1 });
     expect(l.skill.tough).toBe(1);
     expect(takeRest(l, 'game'), '2つ目').toBeNull();
+    nextDay(l);
+    expect(l.phase).toBe('commute');
     nextDay(l);
     expect(l.phase).toBe('home');
     l.money = 100;
@@ -274,6 +287,7 @@ describe('成長と買い物', () => {
     const m = { ...newLife(1), day: 6, skill: { work: 0, talk: 0, power: 3, tough: SKILL_MAX } };
     expect(takeRest(m, 'sport')).toEqual({ up: false, left: 1 });
     nextDay(m);
+    nextDay(m);
     expect(takeRest(m, 'sport')!.up).toBe(true);
     expect([m.skill.power, m.xp.power]).toEqual([4, 0]);
     m.day = 13;
@@ -281,7 +295,21 @@ describe('成長と買い物', () => {
     expect(takeRest(m, 'relax')).toEqual({ up: false, left: 0 });
     expect(m.skill.tough).toBe(SKILL_MAX);
   });
-  it('休日だけで全ての能力を極めきるには、ほぼ一年かかる', () => {
+  it('自宅の器具は帰宅ごとに1回。出来が良いほど育つ', () => {
+    const l = newLife(1);
+    expect(workout(l, 'power', 'ok')).toEqual({ up: true, left: 1 });
+    expect(workout(l, 'tough', 'great'), '2回目').toBeNull();
+    nextDay(l);
+    expect(workout(l, 'tough', 'fail')).toEqual({ up: false, left: 1 });
+    nextDay(l);
+    workout(l, 'tough', 'great');
+    expect([l.skill.power, l.skill.tough]).toEqual([1, 2]);
+    l.skill.tough = SKILL_MAX;
+    nextDay(l);
+    expect(workout(l, 'tough', 'great')).toEqual({ up: false, left: 0 });
+    expect(reviveLife({ day: 3 }).gym).toBe(0);
+  });
+  it('能力を極めきるには、器具や勉強と合わせて長い時間がかかる', () => {
     let n = 0;
     for (let i = 0; i < SKILL_MAX; i++) n += restNeed(i);
     expect(n * REST_IDS.length).toBeGreaterThan(70);

@@ -1,7 +1,7 @@
 import { WEAPONS } from '../config/weapons';
 import { ELEMENT, elementOf, type ElementId } from '../config/elements';
 import { BILLS, DEBT, SKILL_MAX, SKILL_UP, lessonFee, type SkillId } from '../config/grow';
-import { RESTS, restNeed, type RestId } from '../config/rest';
+import { GYM, GYM_XP, RESTS, restNeed, type GymSkill, type RestId } from '../config/rest';
 import { HEROES, OUTFITS, type HeroId, type OutfitId } from '../config/heroes';
 import type { GearId } from '../config/weapons';
 import type { ShardId } from '../config/arms';
@@ -77,6 +77,7 @@ export interface Life {
   cat: CatId;
   fed: number;
   patted: number;
+  /** 自宅の器具で鍛えた日 */ gym: number;
   saved: number;
   /** 置いた家具と、持っている家具 */
   room: Room;
@@ -134,6 +135,7 @@ export const newLife = (
     cat,
     fed: 0,
     patted: 0,
+    gym: 0,
     saved: 0,
     room: freshRoom(),
     furniture: freshOwned(),
@@ -200,6 +202,10 @@ export function dateOf(day: number) {
     season: month <= 2 || month === 12 ? '冬' : month <= 5 ? '春' : month <= 8 ? '夏' : '秋',
   };
 }
+/** 何週目か。1から始まる */
+export const weekOf = (day: number) => Math.floor((day - 1) / 7) + 1;
+/** 1年の週の数 */
+export const WEEKS = weekOf(LIFE.days);
 /** 土日は会社が休み */
 export const isHoliday = (day: number) => (day - 1) % 7 >= 5;
 export const titleOf = (rating: number) => TITLES.find(([n]) => rating >= n)![1];
@@ -243,13 +249,13 @@ export function apply(l: Life, kind: Outcome, r: () => number = Math.random): Lo
   if (kind === 'overtime') s.overtime++;
   return row;
 }
-/** 今日の分の給料を受け取る。その夜に急な出費が起こることもある */
+/** 1週間ぶんの給料を受け取る。その夜に急な出費が起こることもある */
 export function payday(l: Life): number {
-  const n = Math.round(l.pay / LIFE.payDays / 100) * 100;
+  const n = Math.round((l.pay / LIFE.payDays) * (LIFE.workDays / 100)) * 100;
   l.money += n;
   l.sum.earned += n;
-  l.gems += GACHA.daily;
-  l.log.push({ label: `日給 ${yen(n)}とジェム${GACHA.daily}を受け取った`, pay: 0, rating: 0 });
+  l.gems += GACHA.weekly;
+  l.log.push({ label: `週給 ${yen(n)}とジェム${GACHA.weekly}を受け取った`, pay: 0, rating: 0 });
   if (l.debt > 0) l.debt = Math.ceil((l.debt * (1 + DEBT.interest)) / 100) * 100;
   if (l.day >= DEBT.from && l.day < LIFE.days && roll(l.seed, l.day, 60) < DEBT.rate) {
     const b = BILLS[Math.floor(roll(l.seed, l.day, 61) * BILLS.length)];
@@ -292,6 +298,25 @@ export function train(l: Life, k: SkillId): boolean {
   l.trained = true;
   return true;
 }
+/** 能力の経験をためる。たまりきると1段階上がる */
+function practice(l: Life, k: SkillId, n: number): { up: boolean; left: number } {
+  let up = false;
+  for (; n > 0 && l.skill[k] < SKILL_MAX; n--)
+    if (++l.xp[k] >= restNeed(l.skill[k])) {
+      l.xp[k] = 0;
+      l.skill[k]++;
+      up = true;
+    }
+  return { up, left: l.skill[k] >= SKILL_MAX ? 0 : restNeed(l.skill[k]) - l.xp[k] };
+}
+/** 自宅の器具で鍛える。帰宅ごとに1回。出来が良いほど経験が多い。もう鍛えた日は null */
+export function workout(l: Life, k: SkillId, r: 'great' | 'ok' | 'fail') {
+  if (l.gym === l.day) return null;
+  l.gym = l.day;
+  const n = GYM_XP[r];
+  l.log.push({ label: `${GYM[k as GymSkill].name}（経験+${n}）`, pay: 0, rating: 0 });
+  return practice(l, k, n);
+}
 /** 休日を過ごす。経験がたまると能力が1段階上がる。お金が足りない・もう過ごした日は null */
 export function takeRest(l: Life, id: RestId): { up: boolean; left: number } | null {
   const d = RESTS[id],
@@ -299,14 +324,9 @@ export function takeRest(l: Life, id: RestId): { up: boolean; left: number } | n
   if (!isHoliday(l.day) || l.rest || l.money < d.cost) return null;
   l.money -= d.cost;
   l.rest = id;
-  let up = false;
-  if (l.skill[k] < SKILL_MAX && ++l.xp[k] >= restNeed(l.skill[k])) {
-    l.xp[k] = 0;
-    l.skill[k]++;
-    up = true;
-  }
+  const got = practice(l, k, 1);
   l.log.push({ label: `${d.name}${d.cost ? ` −${yen(d.cost)}` : ''}`, pay: 0, rating: 0 });
-  return { up, left: l.skill[k] >= SKILL_MAX ? 0 : restNeed(l.skill[k]) - l.xp[k] };
+  return got;
 }
 /** 武器を買う。持っていれば持ち替える */
 export function equip(l: Life, id: GearId, price: number): boolean {
@@ -320,11 +340,14 @@ export function equip(l: Life, id: GearId, price: number): boolean {
 }
 /** 取り立て屋が来る日か */
 export const dunning = (l: Life) => l.debt > 0 && l.day >= l.dueDay;
-/** 次の日へ。休日は自宅で始まる。1年が終わったら false */
+/** 次に進む日。出勤した日の次はその週の土曜、休日の次は翌週の月曜 */
+export const nextOf = (day: number) => weekOf(day) * 7 + (isHoliday(day) ? 1 : -1);
+/** 次へ進む。出勤した日の次はその週の土曜、休日の次は翌週の月曜。休日は自宅で始まる。1年が終わったら false */
 export function nextDay(l: Life): boolean {
   if (l.day >= LIFE.days) return false;
-  l.day++;
-  growCat(myCat(l), catComfort(l.room));
+  const day = nextOf(l.day);
+  growCat(myCat(l), catComfort(l.room) * (day - l.day));
+  l.day = day;
   l.phase = isHoliday(l.day) ? 'home' : 'commute';
   l.slot = 0;
   l.job = l.ask = l.rest = null;

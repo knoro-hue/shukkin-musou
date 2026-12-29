@@ -6,14 +6,28 @@ import type { EnemyId } from './enemies';
 /** エンカウント戦の数値。レベル、敵の強さ、レア敵、戦利品は、全てここで決める */
 export const LEVEL = {
   max: 99,
-  /** 次のレベルに必要な経験値 = base + step × (レベル−1)^pow */ base: 40,
-  step: 24,
+  /** 次のレベルに必要な経験値 = base + step × (レベル−1)^pow */ base: 16,
+  step: 10,
   pow: 1.35,
   /** 1レベルごとに増える体力と威力 */ hp: 5,
   power: 0.025,
 };
-/** 敵は主人公のレベルに合わせて強くなる。1レベルごとの伸び */
-export const FOE_GROW = { hp: 0.05, power: 0.02, exp: 0.12, yen: 0.05 };
+/**
+ * 敵の強さの底上げ（体力と威力の倍率）。全体の難しさは、まずここで変える。
+ * mob は街の人や社員、crowd は2人以上で来るときの1人ずつ、elite はメイドさんと取り立て屋、
+ * strong は上司・名前のある強敵、boss は幹部
+ */
+export const TOUGH = {
+  mob: { hp: 2, power: 2.6 },
+  crowd: { hp: 1.7, power: 2 },
+  elite: { hp: 2.2, power: 1.9 },
+  strong: { hp: 1.35, power: 1.25 },
+  boss: { hp: 1.25, power: 1.25 },
+};
+/** 本筋の戦いは避けられないので、負けるたびに相手の威力を下げる。1回ごとの割合と、下限 */
+export const MERCY = { step: 0.12, min: 0.5 };
+/** 敵は主人公のレベルに合わせて強くなる。1レベルごとの伸び。武器や能力の育ちにも負けないようにする */
+export const FOE_GROW = { hp: 0.13, power: 0.038, exp: 0.12, yen: 0.05 };
 
 /** 倒したときの戦利品。lv は主人公のレベルとの差、yen は [下限, 上限]、shard と orb は落とす確率 */
 export interface Reward {

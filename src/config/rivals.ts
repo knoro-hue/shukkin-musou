@@ -13,8 +13,8 @@ export interface RivalDef {
 /** メインストーリーの敵。どちらも架空の人物 */
 export const VILLAINS: RivalDef[] = [
   { id: 'hiruma', name: '蛭間', post: '社長', hp: 530, power: 1, speed: 1.05, poise: 2 },
-  { id: 'hiruma2', name: '蛭間', post: '社長', hp: 1010, power: 1.25, speed: 1.15, poise: 3 },
-  { id: 'mido', name: '御堂', post: '専務', hp: 1820, power: 1.25, speed: 1.2, poise: 5 },
+  { id: 'hiruma2', name: '蛭間', post: '社長', hp: 860, power: 1, speed: 1.15, poise: 3 },
+  { id: 'mido', name: '御堂', post: '専務', hp: 1400, power: 1, speed: 1.2, poise: 5 },
 ];
 export const RIVALS: RivalDef[] = [
   { id: 'president', name: '永井', post: '社長', hp: 1370, power: 1.1, speed: 1.2, poise: 5 },
@@ -25,7 +25,7 @@ export const RIVALS: RivalDef[] = [
   { id: 'noguchi', name: '飯干', post: '係長', hp: 520, power: 1.2, speed: 1.08, poise: 2 },
   { id: 'morishita', name: '松浦', post: '主任', hp: 420, power: 1.1, speed: 1.05, poise: 1 },
 ];
-/** ジョーカー。金曜の夜は必ず、それ以外の夜もまれに、帰り道で待っている */
+/** ジョーカー。4週に一度は必ず、それ以外の夜もまれに、帰り道で待っている */
 export const JOKER = {
   id: 'joker',
   name: 'ジョーカー 西尾',

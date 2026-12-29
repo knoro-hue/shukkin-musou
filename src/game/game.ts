@@ -169,7 +169,8 @@ export class Game extends MenuFlow {
       if (!t) this.player.examine();
       else if (t.kind === 'npc') this.talkTo(t.a);
       else if (t.s.def.id === 'seat') this.sit();
-      else this.startMeeting();
+      else if (t.s.def.id === 'meet') this.startMeeting();
+      else this.use(t.s.def.id);
     };
     this.ui.onTalk = (c) => this.advance(c);
     this.ui.today = () => ({ life: this.life, goal: this.goal?.text ?? '' });
@@ -202,17 +203,17 @@ export class Game extends MenuFlow {
           return `${PAWS[p].name}に替えた`;
         },
         feed: (i) => {
-          if (this.mode !== 'home') return '家に帰ってから';
-          if (this.life.fed === this.life.day) return 'もうおなかいっぱい。また明日';
+          if (!this.atHome) return '家に帰ってから';
+          if (this.life.fed === this.life.day) return 'もうおなかいっぱい。また今度';
           const up = feed(this.life, i);
           if (up === null) return 'お金が足りない';
           this.cared();
           return this.grew(up, 'おいしそうに食べている');
         },
         pat: () => {
-          if (this.mode !== 'home') return '家に帰ってから';
+          if (!this.atHome) return '家に帰ってから';
           const up = pat(this.life);
-          if (up === null) return '今日はもう、そっとしておこう';
+          if (up === null) return 'もう、そっとしておこう';
           this.cared();
           return this.grew(up, 'のどを鳴らしている');
         },
@@ -585,7 +586,12 @@ export class Game extends MenuFlow {
     const p = this.player;
     const playing = this.mode === 'play';
     const mv = this.input.move;
-    p.stick = playing ? { ...w.cam.toWorld(mv.x, mv.y), mag: mv.mag, dash: mv.dash } : { x: 0, y: 0, mag: 0 };
+    // 部屋の中は、ゆっくり歩く
+    const indoor = playing && this.atHome && !this.fighting;
+    p.stick = playing
+      ? { ...w.cam.toWorld(mv.x, mv.y), mag: indoor ? mv.mag * 0.5 : mv.mag, dash: mv.dash && !indoor }
+      : { x: 0, y: 0, mag: 0 };
+    if (indoor) this.follow();
     this.talkCd = Math.max(0, this.talkCd - real);
     this.blockT = Math.max(0, this.blockT - real);
     const dt = w.fx.tickTime(real);
@@ -651,6 +657,7 @@ export class Game extends MenuFlow {
       if (this.mode === 'encounter' && this.battle?.step === 'hit') this.lungePose();
       else if (this.mode !== 'encounter' || this.battle?.step !== 'shut') p.model.pose(this.restPose(), w.time, 10);
       p.sync(real);
+      if (this.mode === 'focus' && this.focusFor === 'gym') this.exercise(real);
       w.time += real;
     }
     for (const f of w.foes)
@@ -671,6 +678,7 @@ export class Game extends MenuFlow {
   private restPose(): string {
     if (this.mode === 'finisher') return 'grab';
     if (this.fighting && this.mode !== 'focus') return this.player.weapon ? this.player.stance : 'stand';
+    if (this.mode === 'focus' && this.focusFor === 'gym') return this.gym === 'power' ? 'squat' : 'jog';
     if (this.seated) return this.mode === 'talk' ? 'sitTalk' : 'sitWork';
     if (this.mode === 'home') return this.homePose;
     return this.player.model.talking ? 'talk' : 'stand';
@@ -964,6 +972,9 @@ export class Game extends MenuFlow {
       this.jokerTold = true;
       this.ui.toast('帰り道に、ただならぬ気配がする……', 2.6);
     }
+    if (d.theme === 'home') return;
+    this.checkSaga();
+    if (this.mode !== 'play') return;
     this.checkDun();
     if (this.mode !== 'play') return;
     if (d.theme === 'top') {

@@ -242,6 +242,10 @@ export class Stage {
     if (this.scenery.ground?.push(p, r)) h.wall = true;
     return h;
   }
+  /** 自宅のバーベル */
+  get bar() {
+    return this.scenery.bar;
+  }
   /** 街の建物の中か */
   get ground() {
     return this.scenery.ground;

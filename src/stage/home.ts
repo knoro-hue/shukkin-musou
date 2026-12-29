@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { caster } from '../render/shade';
-import type { StageDef } from '../config/stages';
+import { GYM_AT, type StageDef } from '../config/stages';
 import { GeoBag } from '../render/geo';
 import { painted } from '../render/paint';
 import { Atlas, fitText, repeatTexture } from '../render/textures';
+import type { Box } from './collision';
 import { disposeGroup, Panels } from './panels';
 import type { Scenery } from './scenery';
 import { SHAPES } from './furniture';
@@ -143,6 +144,60 @@ const DECOR: Draw[] = [
   },
 ];
 
+/** バーベルを置く台の高さと、立ち位置から棒までの距離 */
+export const RACK = { y: 1.28, z: 0.42 };
+/** 筋トレの一角：床の敷物、棒を置く台、ランニングマシン */
+function gym(b: GeoBag) {
+  const P = GYM_AT.power,
+    T = GYM_AT.tough,
+    // 器具の向きに合わせて置く
+    put = (o: typeof P, x: number, y: number, z: number): [number, number, number] => [
+      o.x + x * Math.cos(o.dir) + z * Math.sin(o.dir),
+      y,
+      o.z - x * Math.sin(o.dir) + z * Math.cos(o.dir),
+    ],
+    part = (o: typeof P, w: number, h: number, d: number, c: number, x: number, y: number, z: number, tilt = 0) =>
+      b.box(w, h, d, c, { p: put(o, x, y, z), r: [tilt, o.dir, 0] });
+  part(P, 1.7, 0.03, 1.5, 0x3a3f48, 0, 0.015, 0.1);
+  for (const s of [1, -1]) {
+    part(P, 0.07, RACK.y, 0.07, 0xc83c34, s * 0.5, RACK.y / 2, RACK.z + 0.06);
+    part(P, 0.09, 0.05, 0.7, 0x23262c, s * 0.5, 0.05, RACK.z);
+    part(P, 0.07, 0.05, 0.14, 0x23262c, s * 0.5, RACK.y - 0.05, RACK.z);
+  }
+  part(P, 1, 0.05, 0.05, 0xc83c34, 0, 0.35, RACK.z + 0.1);
+  // ランニングマシン。前（向いている方）に操作盤が立つ
+  part(T, 0.78, 0.1, 1.7, 0x3a3f48, 0, 0.05, 0);
+  part(T, 0.56, 0.02, 1.5, 0x16181c, 0, 0.11, 0);
+  for (const s of [1, -1]) {
+    part(T, 0.06, 1.1, 0.06, 0x8a9098, s * 0.36, 0.6, 0.76);
+    part(T, 0.05, 0.05, 0.55, 0x23262c, s * 0.36, 0.95, 0.52);
+  }
+  part(T, 0.8, 0.3, 0.07, 0x23262c, 0, 1.2, 0.78, -0.4);
+  part(T, 0.4, 0.16, 0.02, 0x50d0a0, 0, 1.22, 0.74, -0.4);
+}
+/** 棒と重り。使う間は、手の動きに合わせて動かす */
+function barbell() {
+  const b = new GeoBag(true),
+    disc = (x: number, r: number, w: number, c: number) =>
+      b.add(new THREE.CylinderGeometry(r, r, w, 24), c, { p: [x, 0, 0], r: [0, 0, Math.PI / 2] });
+  disc(0, 0.016, 1.7, 0xc8ccd4);
+  for (const s of [1, -1]) {
+    disc(s * 0.66, 0.2, 0.05, 0xc83c34);
+    disc(s * 0.72, 0.16, 0.05, 0x2a5a9a);
+    disc(s * 0.77, 0.04, 0.05, 0x8a9098);
+  }
+  const g = b.build(),
+    group = new THREE.Group();
+  group.add(
+    new THREE.Mesh(g, painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.7)),
+    caster(new THREE.Mesh(g)),
+  );
+  const { x, z, dir } = GYM_AT.power;
+  group.position.set(x + Math.sin(dir) * RACK.z, RACK.y, z + Math.cos(dir) * RACK.z);
+  group.rotation.y = dir;
+  return group;
+}
+
 /** 自宅の一間。手前(+z)の壁を抜いて、カメラが中を見られるようにする */
 export function home(def: StageDef, night: boolean, room: Room = freshRoom()): Scenery {
   const group = new THREE.Group(),
@@ -177,6 +232,9 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
   // 選んだ家具
   const place = { half: H, back };
   for (const s of ['rug', 'sofa', 'bed', 'media', 'corner'] as const) SHAPES[s][room[s]](b, place);
+  gym(b);
+  const bar = barbell();
+  group.add(bar);
   // 低い机
   b.box(0.6, 0.05, 1.1, 0x9a6a40, { p: [-0.95, 0.36, -1.2] });
   for (const x of [-1.2, -0.7]) for (const z of [-1.7, -0.7]) b.box(0.06, 0.35, 0.06, 0x7a5030, { p: [x, 0.17, z] });
@@ -289,9 +347,22 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
     caster(new THREE.Mesh(things)),
     panels.mesh(atlas.texture()),
   );
+  const box = (x0: number, x1: number, z0: number, z1: number): Box => ({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 }),
+    P = GYM_AT.power,
+    T = GYM_AT.tough;
   return {
     group,
-    boxes: [],
+    bar,
+    boxes: [
+      box(0.15, 0.97, -2.3, -0.1), // ソファ
+      box(-1.25, -0.65, -1.75, -0.65), // 低い机
+      box(-H, room.media === 1 ? -2.35 : -H + 0.55, -2.8, -0.35), // テレビ
+      box(H - 1.25, H, back, back + 2.2), // ベッド
+      box(-H, -H + 1.2, back, back + 0.4), // 本棚
+      box(-1.85, -1, back, back + 0.75), // 窓ぎわ
+      box(P.x - 0.6, P.x + 0.6, P.z - 0.35, P.z + 0.75),
+      box(T.x - 0.48, T.x + 0.48, T.z - 0.85, T.z + 0.9),
+    ],
     update() {},
     dispose() {
       disposeGroup(group);

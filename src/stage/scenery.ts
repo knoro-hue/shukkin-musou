@@ -28,6 +28,7 @@ export interface View {
 export interface Scenery {
   group: THREE.Group;
   boxes: Box[];
+  /** 自宅のバーベル */ bar?: THREE.Object3D;
   update(t: number, dt: number, v?: View): void;
   dispose(): void;
   /** 実測データの歩ける範囲 */ ground?: Ground;

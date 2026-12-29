@@ -20,9 +20,9 @@ describe('登場人物の名前と強さ', () => {
       expect(n).toContain(r.post);
     }
   });
-  it('ジョーカーは誰よりも強く、金曜の夜は必ずいて、朝はいない', () => {
+  it('ジョーカーは誰よりも強く、4週に一度は必ずいて、朝はいない', () => {
     expect(JOKER.hp).toBeGreaterThan(Math.max(...Object.values(BOSSES).map((b) => b.hp), hpOf(RIVALS[0])));
-    for (let d = 5; d < 100; d += 7) {
+    for (let d = 22; d < 365; d += 28) {
       expect(jokerOut(1, d, true)).toBe(true);
       expect(jokerOut(1, d, false)).toBe(false);
     }

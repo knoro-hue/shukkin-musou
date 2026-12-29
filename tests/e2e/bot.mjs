@@ -6,7 +6,15 @@ function decide() {
     w = g.world,
     p = g.player,
     b = w.stage.area();
-  const base = { mode: g.mode, menu: g.ui.menuOpen, hp: Math.round(p.hp), yaw: w.cam.yaw, x: p.x, z: p.z };
+  const base = {
+    place: g.def.id,
+    mode: g.mode,
+    menu: g.ui.menuOpen,
+    hp: Math.round(p.hp),
+    yaw: w.cam.yaw,
+    x: p.x,
+    z: p.z,
+  };
   const out = (q) => q.x < b.minX - 0.05 || q.x > b.maxX + 0.05 || q.z < b.minZ - 0.05 || q.z > b.maxZ + 0.05,
     oob = !Number.isFinite(p.x + p.z) || out(p) || w.living.some(out);
   const gr = w.stage.ground;
@@ -28,6 +36,7 @@ function decide() {
     return { ...base, act: f && !f.done && g.modeT > 0.65 && Math.abs(f.pos - f.zone) < f.good * 0.4 ? 'tap' : 'wait' };
   }
   if (g.mode !== 'play') return { ...base, act: 'none' };
+  if (g.ui.menuOpen) return { ...base, act: 'none' };
   if (g.battle) {
     const F = w.fight;
     freeze(false);
@@ -165,13 +174,17 @@ export async function play(d, { until, maxSec = 170, log = () => {}, how = 'work
   let lastMove = Date.now(),
     px = 0,
     pz = 0,
-    lastMode = '';
+    lastMode = '',
+    lastPlace = '';
   const lift = () => d.stick.off();
   while ((Date.now() - t0) / 1000 < maxSec) {
     const s = await d.page.evaluate(decide);
     st.minHp = Math.min(st.minHp, s.hp);
     st.maxFoes = Math.max(st.maxFoes, s.foes);
     if (s.oob) st.oob++;
+    // 場所が変わると入力は切れるので、指を置き直す
+    if (s.place !== lastPlace) await lift();
+    lastPlace = s.place;
     if (s.mode !== lastMode) {
       log(`${((Date.now() - t0) / 1000).toFixed(1)}s ${s.mode} hp${s.hp}`);
       st.seen.push(s.mode);
@@ -230,7 +243,7 @@ export async function play(d, { until, maxSec = 170, log = () => {}, how = 'work
       await lift();
       lastMove = Date.now();
       await sleep(400);
-      await d.button('[data-a=p],[data-a=go],[data-a=relax]').catch(() => {});
+      await d.button('[data-a=p],[data-a=go],[data-a=relax],[data-a=bed]').catch(() => {});
       await sleep(300);
       continue;
     }

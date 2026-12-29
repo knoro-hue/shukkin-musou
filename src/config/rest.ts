@@ -1,6 +1,6 @@
 import type { SkillId } from './grow';
 
-/** 土日の過ごし方。1日に1つ選び、対応する能力の経験がたまる */
+/** 週末の過ごし方。1週に1つ選び、対応する能力の経験がたまる */
 export type RestId = 'relax' | 'outing' | 'game' | 'sport';
 export interface RestDef {
   name: string;
@@ -63,3 +63,12 @@ export const RESTS: Record<RestId, RestDef> = {
 export const REST_IDS = Object.keys(RESTS) as RestId[];
 /** 次の段階までに要る休日の回数。段階が高いほど増える */
 export const restNeed = (lv: number) => 1 + Math.floor(lv / 3);
+
+/** 自宅の器具。帰宅ごとに、どれか1つを1回使える */
+export type GymSkill = 'power' | 'tough';
+export const GYM: Record<GymSkill, { name: string; miss: string }> = {
+  power: { name: 'バーベルで筋トレ', miss: 'フォームが崩れた。腰をいたわろう' },
+  tough: { name: 'ランニングマシン', miss: '足がもつれた。機械だけが走っている' },
+};
+/** 出来ごとの経験 */
+export const GYM_XP = { great: 2, ok: 1, fail: 0 };
