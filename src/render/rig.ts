@@ -53,7 +53,8 @@ const M4 = new THREE.Matrix4(),
   TRUNK = [B('spine'), B('torso'), B('neck'), B('head')],
   /** 腰から手までの骨。[左, 右] */
   ARM = ['L', 'R'].map((s) => ['hips', 'spine', 'torso', `clav${s}`, `arm${s}1`, `arm${s}2`, `hand${s}`].map(B)),
-  /** 手付けの姿勢で、腕の骨が1コマ（60分の1秒）に回れる角度 */ FLIP = 1.1,
+  /** 手付けの姿勢で、腕の骨が1コマ（60分の1秒）に回れる角度 */ FLIP = 0.92,
+  /** 銃の構えと撃つ動きでは、もっとゆるやかに */ EASY = 0.7,
   /** 何も持たない握りこぶしの、指の曲げ */ CURL = [1.35, 1.35],
   FINGERS = ['L', 'R'].flatMap((s, i) =>
     [0, 1].map((n): [number, number, number] => [B(`fing${s}${n + 1}`), i ? 1 : -1, n]),
@@ -452,7 +453,7 @@ export class CharModel {
           const to = TO.q[b],
             was = (this.held[b] ??= to.clone());
           if (fresh || snap) was.copy(to);
-          else to.copy(was.rotateTowards(to, FLIP * dt * 60));
+          else to.copy(was.rotateTowards(to, (this.poseName.startsWith('key:') ? FLIP : EASY) * dt * 60));
         }
     if (snap) this.gapT = 9;
     else if (fresh) this.inherit(move, step, dt);

@@ -64,7 +64,7 @@ export class Air {
       ),
     );
     // 球の衝撃波。縁だけが強くゆがむ
-    this.shells = pool(6, new THREE.SphereGeometry(1, 28, 18), (u) =>
+    this.shells = pool(6, new THREE.SphereGeometry(1, 20, 12), (u) =>
       mat(
         'varying vec3 vN, vE; void main(){ vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
         'varying vec3 vN, vE; uniform float uK, uA; void main(){ if (!gl_FrontFacing) discard; float f = 1. - abs(dot(normalize(vN), normalize(vE))), e = smoothstep(.45, .86, f) * smoothstep(1., .9, f), k = (1. - uK) * (1. - uK) * uA; gl_FragColor = vec4(normalize(vN).xy * e * .05 * k, (smoothstep(.72, .9, f) * smoothstep(1., .93, f) * .42 - smoothstep(.4, .7, f) * smoothstep(.85, .7, f) * .12) * k, 1.); }',
