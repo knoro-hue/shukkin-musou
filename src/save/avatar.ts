@@ -1,4 +1,4 @@
-/** 選んだ VRM ファイルを端末の中に残す。外へは送らない */
+/** 選んだモデルを端末の中に残す。用意したものは id だけ、自分の VRM はファイルごと。外へは送らない */
 const open = () =>
   new Promise<IDBDatabase>((ok, no) => {
     const q = indexedDB.open('shukkin-avatar', 1);
@@ -18,6 +18,6 @@ const run = async <T>(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDBR
     db.close();
   }
 };
-export const keepAvatar = (b: ArrayBuffer) => run('readwrite', (s) => s.put(b, 'vrm'));
+export const keepAvatar = (b: ArrayBuffer | string) => run('readwrite', (s) => s.put(b, 'vrm'));
 export const dropAvatar = () => run('readwrite', (s) => s.delete('vrm'));
-export const keptAvatar = () => run<ArrayBuffer | undefined>('readonly', (s) => s.get('vrm'));
+export const keptAvatar = () => run<ArrayBuffer | string | undefined>('readonly', (s) => s.get('vrm'));

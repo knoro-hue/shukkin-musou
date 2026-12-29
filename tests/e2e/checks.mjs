@@ -4099,6 +4099,35 @@ groups['木人道場'] = async (n) => {
   ok(`${n} 木人は倒れず、数も変わらない`, !r.hurt.length, JSON.stringify(r.hurt));
   ok(`${n} 途中で打ち切っても、初めの姿に戻る`, !r.home.length, JSON.stringify(r.home));
   ok(`${n} 遊んでいる保存に触れない`, before === (await kept()));
+  // 見た目の画面：着替え・動き・寄り方を替えても止まらず、技に戻れる
+  const look = await d.page.evaluate(async () => {
+    const g = __game,
+      D = g.dojo,
+      L = D.look,
+      bad = [];
+    L.open();
+    for (const id of ['stand', 'walk', 'run', 'stop', 'turn', 'gale']) {
+      L.page = 'act';
+      L.choose(id);
+      for (let i = 0; i < 120; i++) L.update(1 / 60);
+      const p = g.player;
+      if (![p.x, p.z, p.dir].every(Number.isFinite)) bad.push(id);
+    }
+    L.page = 'hair';
+    L.choose('mash');
+    const hair = g.life.hair;
+    L.close();
+    D.dress();
+    D.play('attack');
+    for (let i = 0; i < 1500 && !D.going; i++) g.tick(1 / 60);
+    return { bad, hair, back: D.going };
+  });
+  ok(
+    `${n} 見た目を替えて動きを確かめ、技に戻れる`,
+    !look.bad.length && look.hair === 'mash' && look.back,
+    JSON.stringify(look),
+  );
+  ok(`${n} 見た目を試しても、決めるまで保存に触れない`, before === (await kept()));
   ok(`${n} エラーなし`, !d.errors.length, d.errors.slice(0, 2).join());
   await d.browser.close();
 };

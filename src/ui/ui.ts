@@ -1,3 +1,4 @@
+import { AVATAR_IDS, AVATARS, type AvatarId } from '../config/avatars';
 import { HAIR_IDS, HAIRS, type HairId } from '../config/hairs';
 import { CHECK, CHECKS, nextCheck } from '../config/check';
 import { LEVEL } from '../config/battle';
@@ -57,9 +58,17 @@ export interface MenuActions {
   /** 持ち物を開く */ bag(back: () => void): void;
   /** 主人公選びへ / 選んで始める / 武器を持ち替える */ start(plus?: boolean): void;
   go(c: Choice): void;
+  /** 題名から見た目を決める / 決めて題名へ戻る */ style(): void;
+  settle(): void;
   /** 着替える */ wear(id: OutfitId): void;
   /** 髪型を替える */ cut(id: HairId): void;
-  /** VRM のファイルを選ぶ、脱ぐ、着ているものの名前 */ vrm: { pick(): void; off(): void; name(): string };
+  /** 3Dモデル：用意した中から選ぶ、ファイルを選ぶ、脱ぐ、着ているものの名前と、用意したものならその id */ vrm: {
+    take(id: AvatarId): void;
+    pick(): void;
+    off(): void;
+    name(): string;
+    id(): string;
+  };
   carry(id: GearId): void;
   resume(): void;
   retry(): void;
@@ -108,13 +117,18 @@ export class Ui extends GachaUi {
       ${run ? `<button class="btn main" data-a="cont">つづきから<small>${run.note}</small></button>` : `<button class="btn main" data-a="new">${name.new}</button>`}
       ${shelf ? `<button class="btn" data-a="other">${shelf.plus ? '強くての続き' : 'ふつうの続き'}<small>${shelf.note}</small></button>` : ''}
       <div class="row">${run ? `<button class="btn" data-a="new">${name.new}</button>` : ''}<button class="btn" data-a="plus">${name.plus}</button></div>
-      <div class="row"><button class="btn" data-a="dojo">木人道場</button><button class="btn" data-a="roster">幹部名簿</button><button class="btn" data-a="set">設定</button></div>`,
+      <div class="row"><button class="btn" data-a="style">キャラ設定</button><button class="btn" data-a="dojo">木人道場</button></div>
+      <div class="row"><button class="btn" data-a="roster">幹部名簿</button><button class="btn" data-a="set">設定</button></div>`,
         '',
         {
           cont: () => a.continueRun(),
           other: () => a.other(),
           new: begin('new'),
           plus: begin('plus'),
+          style: () => {
+            this.tab = 'model';
+            a.style();
+          },
           dojo: () => a.dojo(),
           roster: () => this.roster(again),
           set: () => this.settings(a, s, again),
@@ -122,22 +136,25 @@ export class Ui extends GachaUi {
       );
   }
   /** 猫を選ぶ札を開いているか */
+  /** 題名の「キャラ設定」から開いているか。武器と猫は、出勤するときに選ぶ */ editing = false;
   /** 髪型を選んでいるか */ get onHair() {
-    return this.tab === 'hair';
+    return this.tab === 'hair' || this.tab === 'model';
   }
   get onCats() {
     return this.tab === 'cat';
   }
-  private tab: 'arms' | 'wear' | 'hair' | 'cat' = 'arms';
+  private tab: 'arms' | 'wear' | 'hair' | 'model' | 'cat' = 'arms';
   /** 主人公選び。左では選んだ人が武器の技を見せる。武器・属性・服装は札で切り替える */
   heroes(a: MenuActions, c: Choice, back: () => void, pick: (c: Choice) => void) {
+    if (this.editing && (this.tab === 'arms' || this.tab === 'cat')) this.tab = 'model';
     const h = HEROES[c.hero],
       st = STYLES[WEAPONS[c.weapon].style],
       el = ELEMENT[elementOf(WEAPONS[c.weapon].style)],
       wear = OUTFITS[c.outfit],
       im = this.portraits(),
-      acts: Record<string, () => void> = { back, go: () => a.go(c) };
-    for (const tab of ['arms', 'wear', 'hair', 'cat'] as const)
+      worn = a.vrm.name(),
+      acts: Record<string, () => void> = { back, go: () => (this.editing ? a.settle() : a.go(c)) };
+    for (const tab of ['arms', 'wear', 'hair', 'model', 'cat'] as const)
       acts[`tab-${tab}`] = () => {
         this.tab = tab;
         pick(c);
@@ -175,12 +192,16 @@ export class Ui extends GachaUi {
           .join('')}</div>`,
       ],
       hair: [
+        HAIR_IDS.map((k) => cell(`hair-${k}`, k === c.hair, HAIRS[k].name, HAIRS[k].name)),
+        `<p class="say">${worn ? 'いまはモデルを着ている。髪型は、外すと反映される' : HAIRS[c.hair].note}</p>`,
+      ],
+      model: [
         [
-          ...HAIR_IDS.map((k) => cell(`hair-${k}`, !a.vrm.name() && k === c.hair, HAIRS[k].name, HAIRS[k].name)),
-          cell('vrm-pick', !!a.vrm.name(), 'VRMを選ぶ', 'VRMを選ぶ'),
-          ...(a.vrm.name() ? [cell('vrm-off', false, 'VRMを外す', 'VRMを外す')] : []),
+          cell('vrm-off', !worn, 'なし', 'なし'),
+          ...AVATAR_IDS.map((k) => cell(`vrm-${k}`, a.vrm.id() === k, AVATARS[k].name, AVATARS[k].name)),
+          cell('vrm-pick', !!worn && !a.vrm.id(), '自分のVRM', '自分のVRM'),
         ],
-        `<p class="say">${a.vrm.name() ? `${plain(a.vrm.name())}を使用中。服装と髪型の見た目は変わらない` : HAIRS[c.hair].note}</p>`,
+        `<p class="say">${worn ? (this.model(a)?.note ?? `${plain(worn)}を使用中`) : '3Dモデルに着替える。動きと強さは主人公のまま。端末のVRMファイルも使える'}</p>`,
       ],
       cat: [
         CAT_IDS.map((k) => cell(`cat-${k}`, k === c.cat, CATS[k].name, CATS[k].name)),
@@ -189,10 +210,10 @@ export class Ui extends GachaUi {
     }[this.tab] as [string[], string];
     this.open(
       `<div class="plate"><em class="en">${h.en}</em><b>${h.name}</b><span>${h.job}</span></div><div class="to-side who">${HERO_IDS.map((k) => `<button class="btn face${k === c.hero ? ' on' : ''}" data-a="${k}" aria-label="${HEROES[k].name}"><img src="${im[k]}" alt=""></button>`).join('')}</div>
-      <div class="to-side tabs">${tab('arms', '武器', '')}${tab('wear', '服装', '')}${tab('hair', '見た目', '')}${tab('cat', '猫', '')}</div>
+      <div class="to-side tabs">${this.editing ? '' : tab('arms', '武器', '')}${tab('wear', '服装', '')}${tab('hair', '髪型', '')}${tab('model', 'モデル', '')}${this.editing ? '' : tab('cat', '猫', '')}</div>
       <div class="to-side arms n${list.length}">${list.join('')}</div>
       <div class="to-side about">${about}</div>
-      <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main" data-a="go">${c.plus ? '強くて出勤' : 'この人で出勤'}</button></div>`,
+      <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main" data-a="go">${this.editing ? 'この姿に決める' : c.plus ? '強くて出勤' : 'この人で出勤'}</button></div>`,
       'pick',
       acts,
     );
@@ -261,7 +282,14 @@ export class Ui extends GachaUi {
   /** VRM のボタン。読み込みが終わったら、開いている画面を描き直す */
   private vrmActs(a: MenuActions, again: () => void): Record<string, () => void> {
     this.redraw = again;
-    return { 'vrm-pick': () => a.vrm.pick(), 'vrm-off': () => a.vrm.off() };
+    return {
+      'vrm-pick': () => a.vrm.pick(),
+      'vrm-off': () => a.vrm.off(),
+      ...Object.fromEntries(AVATAR_IDS.map((k) => [`vrm-${k}`, () => a.vrm.take(k)])),
+    };
+  }
+  private model(a: MenuActions) {
+    return AVATARS[a.vrm.id() as AvatarId] as (typeof AVATARS)[AvatarId] | undefined;
   }
   private redraw: () => void = () => {};
   /** 見た目を選ぶ画面を開いていれば、描き直す */
@@ -279,7 +307,7 @@ export class Ui extends GachaUi {
         this.cut(a, back);
       };
     this.open(
-      `<h2>見た目</h2><p>${vrm ? `${plain(vrm)}を使用中。服装と髪型の見た目は変わらない` : `${HAIRS[now].name}：${HAIRS[now].note}`}</p><div class="grid three">${HAIR_IDS.map((id) => `<button class="btn item" data-a="hair-${id}"><b>${HAIRS[id].name}</b><em>${now === id ? '使用中' : ''}</em><small>${HAIRS[id].note}</small></button>`).join('')}<button class="btn item" data-a="vrm-pick"><b>VRMを選ぶ</b><em>${vrm ? '使用中' : ''}</em><small>端末にある3Dモデルを使う</small></button>${vrm ? '<button class="btn item" data-a="vrm-off"><b>VRMを外す</b><small>元の姿に戻す</small></button>' : ''}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>見た目</h2><p>${vrm ? `${this.model(a)?.name ?? plain(vrm)}を使用中。服装と髪型の見た目は変わらない` : `${HAIRS[now].name}：${HAIRS[now].note}`}</p><div class="grid three">${HAIR_IDS.map((id) => `<button class="btn item" data-a="hair-${id}"><b>${HAIRS[id].name}</b><em>${now === id ? '使用中' : ''}</em><small>${HAIRS[id].note}</small></button>`).join('')}${AVATAR_IDS.map((k) => `<button class="btn item" data-a="vrm-${k}"><b>${AVATARS[k].name}</b><em>${a.vrm.id() === k ? '使用中' : ''}</em><small>${AVATARS[k].note}</small></button>`).join('')}<button class="btn item" data-a="vrm-pick"><b>自分のVRM</b><em>${vrm && !a.vrm.id() ? '使用中' : ''}</em><small>端末にある3Dモデルを使う</small></button>${vrm ? '<button class="btn item" data-a="vrm-off"><b>モデルを外す</b><small>元の姿に戻す</small></button>' : ''}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       acts,
     );

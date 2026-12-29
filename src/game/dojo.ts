@@ -12,6 +12,8 @@ import { empower, perfect } from '../life/plus';
 import { dummyModel } from '../render/models';
 import { notes, type MoveKey } from '../save/notes';
 import { DojoUi, type DojoView } from '../ui/dojoui';
+import type { MenuActions } from '../ui/ui';
+import { Look } from './look';
 
 export const GEARS = Object.keys(WEAPONS) as GearId[];
 /** 再生の速さ */ const RATES = [1, 0.5, 0.25];
@@ -39,6 +41,8 @@ interface Host {
   /** 持ち物の変化を体に反映する */ grown(): void;
   /** 必殺技の前の映像を打ち切る */ cut(): void;
   leave(): void;
+  /** いまの姿に決める */ settle(): void;
+  vrm(): MenuActions['vrm'];
 }
 
 /** 木人道場：木人を相手に、全ての武器と技を好きなだけ試し、気づいたことを書き残す */
@@ -54,10 +58,13 @@ export class Dojo {
   private going = false;
   private rest = 0;
   private ui: DojoUi | null = null;
+  /** 見た目を確かめる画面 */ readonly look: Look;
   constructor(
     private h: Host,
     private root: HTMLElement,
-  ) {}
+  ) {
+    this.look = new Look(h);
+  }
   get rate() {
     return RATES[this.rateI];
   }
@@ -81,7 +88,6 @@ export class Dojo {
       play: (k) => this.play(k),
       again: () => this.last && this.play(this.last),
       gear: (g) => this.gear(g),
-      hero: () => this.hero(),
       foes: () => this.crowd(w.foes.length > 1 ? 1 : SPOTS.length),
       rate: () => (this.rateI = (this.rateI + 1) % RATES.length),
       loop: () => (this.loop = !this.loop),
@@ -97,12 +103,30 @@ export class Dojo {
       },
       scene: () => this.scene(),
       leave: () => this.h.leave(),
+      look: () => {
+        if (this.look.on) {
+          this.look.close();
+          this.dress();
+          return;
+        }
+        this.freeze(false);
+        this.reset();
+        this.last = this.want = null;
+        this.look.open();
+      },
+      page: (id) => (this.look.page = id),
+      pick: (id) => this.look.choose(id),
+      shot: (id) => this.look.frame(id),
+      spin: () => this.look.toggleSpin(),
+      rotate: (k) => this.look.rotate(k),
+      settle: () => this.h.settle(),
     });
     this.show();
   }
   stop() {
     if (!this.on) return;
     this.on = this.frozen = false;
+    this.look.close();
     this.ui?.close();
     this.ui = null;
   }
@@ -144,11 +168,6 @@ export class Dojo {
     if (l.gear === g) return;
     l.gear = g;
     if (!l.owned.includes(g)) l.owned.push(g);
-    this.dress();
-  }
-  private hero() {
-    const l = this.h.life();
-    l.hero = HERO_IDS[(HERO_IDS.indexOf(l.hero) + 1) % HERO_IDS.length];
     this.dress();
   }
   /** 持ち替えた・着替えた姿で構え直す */
@@ -251,6 +270,7 @@ export class Dojo {
   private view(): DojoView {
     const p = this.h.world.player;
     return {
+      look: this.look.on ? this.look.view() : null,
       gears: GEARS.map((id) => ({ id, name: WEAPONS[id].name, style: WEAPONS[id].style })),
       gear: p.own,
       hero: HEROES[p.hero].name,

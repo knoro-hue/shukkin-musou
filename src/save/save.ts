@@ -1,3 +1,4 @@
+import type { Choice } from '../config/heroes';
 import type { BossId } from '../config/bosses';
 import type { Quality } from '../render/tier';
 import type { Life } from '../life/life';
@@ -37,11 +38,13 @@ interface SaveData {
   run: RunSave | null;
   /** もう一方の続き。ふつうの始め方と「強くてニューゲーム」は、互いの保存を消さない */ shelf: RunSave | null;
   settings: Settings;
+  /** スタート画面で決めた姿 */ look: Look | null;
   tutorialDone: boolean;
   /** 過去に倒した幹部の最短時間 */
   roster: Partial<Record<BossId, number>>;
 }
 
+export type Look = Pick<Choice, 'hero' | 'outfit' | 'hair'>;
 const KEY = 'shukkin-musou-save';
 export const newStats = (): RunStats => ({ kills: 0, maxCombo: 0, damageCost: 0, deaths: 0, time: 0, bossTimes: {} });
 const defaults = (): SaveData => ({
@@ -58,6 +61,7 @@ const defaults = (): SaveData => ({
     fxaa: true,
     gloss: [2, 2, 2],
   },
+  look: null,
   tutorialDone: false,
   roster: {},
 });

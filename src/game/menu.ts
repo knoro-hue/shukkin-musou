@@ -3,11 +3,15 @@ import { LIFE } from '../config/life';
 import { STAGES } from '../config/stages';
 import { RETRY_MIN_HP } from '../config/tuning';
 import { dateOf, newLife, reviveLife, weekOf, yen } from '../life/life';
-import type { Choice } from '../config/heroes';
+import { HERO_IDS, HEROES, OUTFITS, type Choice } from '../config/heroes';
+import { HAIRS } from '../config/hairs';
+import { CAT_IDS } from '../config/cats';
+import { elementOf } from '../config/elements';
+import { WEAPONS } from '../config/weapons';
 import { ITEMS, type StoreId } from '../config/items';
 import { buyItem, spendItem } from '../life/items';
 import { empower, refill } from '../life/plus';
-import { newStats, store, type RunSave } from '../save/save';
+import { newStats, store, type Look, type RunSave } from '../save/save';
 import { opening } from '../story/script';
 import type { MoveDef } from '../config/moves';
 import { clone, STATION_SHOT } from './common';
@@ -26,6 +30,7 @@ export abstract class MenuFlow extends BattleFlow {
     this.endCinematic();
     this.setMode('title');
     this.life = store.data.run ? reviveLife(clone(store.data.run.life)) : newLife(1);
+    if (!store.data.run) Object.assign(this.life, this.style());
     this.grown();
     this.evening = false;
     this.world.salon(false);
@@ -44,14 +49,43 @@ export abstract class MenuFlow extends BattleFlow {
     this.ui.title(this.actions, note(store.data.run), note(store.data.shelf), store.data.settings);
   }
 
+  /** 決めてある姿。まだなら、はじめの主人公の標準の姿 */
+  protected style(): Look {
+    const q = store.data.look;
+    return q && q.hero in HEROES && q.outfit in OUTFITS && q.hair in HAIRS
+      ? { hero: q.hero, outfit: q.outfit, hair: q.hair }
+      : { hero: HERO_IDS[0], outfit: 'suit', hair: 'own' };
+  }
+  /** いまの姿に決める。続きの保存があれば、その主人公の姿も替える */
+  protected decide() {
+    const { hero, outfit, hair } = this.life;
+    store.data.look = { hero, outfit, hair };
+    if (store.data.run) Object.assign(store.data.run.life, store.data.look);
+    store.flush();
+    this.ui.toast('この姿に決めた', 1.6);
+  }
+  /** 題名から、主人公と見た目を決める */
+  protected styling() {
+    this.ui.editing = true;
+    const l = this.life;
+    this.choose({
+      hero: l.hero,
+      outfit: l.outfit,
+      hair: l.hair,
+      weapon: HEROES[l.hero].weapon,
+      element: elementOf(WEAPONS[HEROES[l.hero].weapon].style),
+      cat: CAT_IDS[0],
+    });
+  }
+
   /** 木人道場を開く。遊んでいる保存には触れない */
   protected openDojo() {
-    const hero = this.life.hero;
+    const { hero, outfit, hair } = this.life;
     this.token++;
     this.demo = null;
     this.world.salon(false);
     this.endCinematic();
-    this.life = master(hero);
+    this.life = Object.assign(master(hero), { outfit, hair });
     this.evening = false;
     this.loadStage('akiba');
     this.dojo.on = true;

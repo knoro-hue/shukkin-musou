@@ -3105,6 +3105,22 @@ button {
   opacity: 0;
   pointer-events: none;
 }
+#dojo .turn {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: auto;
+  touch-action: none;
+}
+#app:has(#dojo.dress) .foe {
+  display: none;
+}
+#dojo.dress .turn {
+  display: block;
+}
+#dojo.dress .gears button {
+  padding: 0;
+}
 #dojo .gears {
   display: grid;
   grid-template-columns: repeat(5, 1fr);

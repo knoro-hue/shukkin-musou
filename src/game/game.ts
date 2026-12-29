@@ -76,6 +76,8 @@ export class Game extends MenuFlow {
         grown: () => this.grown(),
         cut: () => this.cinema.stop(),
         leave: () => this.toTitle(),
+        settle: () => this.decide(),
+        vrm: () => this.actions.vrm,
       },
       root,
     );
@@ -185,19 +187,26 @@ export class Game extends MenuFlow {
   private createActions(): MenuActions {
     return {
       start: (plus) => {
-        const hero = HERO_IDS[0],
+        this.ui.editing = false;
+        const look = this.style(),
+          { hero } = look,
           weapon = HEROES[hero].weapon;
         this.choose({
           hero,
           weapon,
           element: elementOf(WEAPONS[weapon].style),
-          outfit: 'suit',
-          hair: 'own',
+          outfit: look.outfit,
+          hair: look.hair,
           cat: CAT_IDS[0],
           plus,
         });
       },
       go: (c) => this.newRun(c),
+      style: () => this.styling(),
+      settle: () => {
+        this.decide();
+        this.toTitle();
+      },
       cat: {
         pick: (id) => {
           const own = !!this.life.cats[id],
@@ -298,9 +307,11 @@ export class Game extends MenuFlow {
         this.save();
       },
       vrm: {
+        take: (id) => void this.takeVrm(id),
         pick: () => this.pickVrm(),
         off: () => this.dropVrm(),
         name: () => AVATAR.body?.name ?? '',
+        id: () => this.avatar,
       },
       settings: (s) => {
         store.data.settings = s;
@@ -530,7 +541,8 @@ export class Game extends MenuFlow {
       this.tick(real);
       return;
     }
-    if (D.frozen) {
+    if (D.look.on) D.look.update(real);
+    else if (D.frozen) {
       for (; D.steps > 0; D.steps--) this.tick(1 / 60);
     } else this.tick(real * D.rate);
     D.show();

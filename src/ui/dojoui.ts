@@ -2,9 +2,11 @@ import { audio } from '../audio/audio';
 import type { StyleId } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { notes, pack, TAGS, VERDICTS, type MoveKey, type Note, type Tag, type Verdict } from '../save/notes';
+import { PAGES, SHOTS, type LookView, type PageId, type ShotId } from '../game/look';
 import { glyph } from './glyphs';
 
 export interface DojoView {
+  /** 見た目を確かめているとき */ look: LookView | null;
   gears: { id: GearId; name: string; style: StyleId }[];
   gear: GearId;
   hero: string;
@@ -25,7 +27,6 @@ export interface DojoActs {
   play(k: MoveKey): void;
   again(): void;
   gear(g: GearId): void;
-  hero(): void;
   foes(): void;
   rate(): void;
   loop(): void;
@@ -35,6 +36,13 @@ export interface DojoActs {
   note(q: Written): void;
   scene(): Scene | null;
   leave(): void;
+  /** 見た目の画面を開く・閉じる */ look(): void;
+  page(id: PageId): void;
+  pick(id: string): void;
+  shot(id: ShotId): void;
+  spin(): void;
+  rotate(k: number): void;
+  settle(): void;
 }
 const PHASES: Record<string, string> = {
   ANTICIPATION: '溜め',
@@ -64,11 +72,12 @@ export class DojoUi {
   ) {
     this.el.id = 'dojo';
     this.el.innerHTML =
-      '<div class="menu"><div class="gears"></div><div class="list"></div></div><div class="tools"></div><p class="clock"></p>';
+      '<div class="turn"></div><div class="menu"><div class="gears"></div><div class="list"></div></div><div class="tools"></div><p class="clock"></p>';
     this.clock = this.el.querySelector('.clock')!;
     root.append(this.el);
     root.classList.add('in-dojo');
     this.drag(this.el.querySelector('.list')!);
+    this.swivel(this.el.querySelector('.turn')!);
     this.el.addEventListener('pointerdown', (e) => {
       if ((e.target as Element).closest('button')) e.stopPropagation();
     });
@@ -85,15 +94,65 @@ export class DojoUi {
     if (k === 'play') a.play(v as MoveKey);
     else if (k === 'gear') a.gear(v as GearId);
     else if (k === 'menu') this.pinned = !this.pinned;
+    else if (k === 'page') a.page(v as PageId);
+    else if (k === 'pick') a.pick(v);
+    else if (k === 'shot') a.shot(v as ShotId);
     else if (k === 'write') this.write();
     else if (k === 'book') this.book();
-    else (a[k as 'again' | 'hero' | 'foes' | 'rate' | 'loop' | 'freeze' | 'step' | 'leave'] as () => void)();
+    else
+      (
+        a[
+          k as 'again' | 'foes' | 'rate' | 'loop' | 'freeze' | 'step' | 'leave' | 'look' | 'spin' | 'settle'
+        ] as () => void
+      )();
     this.key = '';
   }
   close() {
     this.el.parentElement?.classList.remove('in-dojo');
     this.el.remove();
     this.shut();
+  }
+  /** 何もない所を指でなぞると、姿を回して見られる */
+  private swivel(m: HTMLElement) {
+    let id = -1,
+      at = 0;
+    const pos = (e: PointerEvent) => (m.closest('.turned') ? e.clientY : e.clientX);
+    m.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      [id, at] = [e.pointerId, pos(e)];
+      m.setPointerCapture?.(id);
+    });
+    m.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      this.a.rotate((pos(e) - at) / Math.max(1, m.offsetWidth));
+      at = pos(e);
+    });
+    for (const n of ['pointerup', 'pointercancel'] as const) m.addEventListener(n, () => (id = -1));
+  }
+  /** 見た目を確かめる画面 */
+  private showLook(v: LookView) {
+    this.clock.textContent = '画面をなぞると回せる';
+    this.el.classList.remove('watch');
+    const key = JSON.stringify(v);
+    if (key === this.key) return;
+    this.key = key;
+    const list = this.el.querySelector<HTMLElement>('.list')!,
+      at = list.dataset.gear === v.page ? list.scrollTop : 0,
+      b = (k: string, t: string, on = false, cls = '') =>
+        `<button data-d="${k}" class="${on ? 'on' : ''} ${cls}">${t}</button>`;
+    list.dataset.gear = v.page;
+    this.el.querySelector('.gears')!.innerHTML = (Object.keys(PAGES) as PageId[])
+      .map((k) => b(`page:${k}`, PAGES[k], k === v.page))
+      .join('');
+    list.innerHTML = v.items.map((q) => b(`pick:${q.id}`, `<b>${esc(q.name)}</b>`, q.on)).join('');
+    list.scrollTop = at;
+    this.el.querySelector('.tools')!.innerHTML = [
+      b('look', '技に戻る'),
+      ...(Object.keys(SHOTS) as ShotId[]).map((k) => b(`shot:${k}`, SHOTS[k].name, k === v.shot)),
+      b('spin', '自動で回す', v.spin),
+      b('settle', 'この姿に決める', false, 'main'),
+      b('leave', '終わる'),
+    ].join('');
   }
   /** 一覧は、押さずに指でなぞると送れる */
   private drag(m: HTMLElement) {
@@ -127,6 +186,8 @@ export class DojoUi {
 
   /** 毎コマ呼ぶ。変わった所だけを書き直す */
   show(v: DojoView) {
+    this.el.classList.toggle('dress', !!v.look);
+    if (v.look) return this.showLook(v.look);
     this.clock.textContent = v.last ? `${v.t.toFixed(2)}秒　${phaseName(v.phase)}` : '技を選ぶと、木人に打つ';
     // 打っている間と、途中で止めている間は、一覧をしまって技を見せる
     this.el.classList.toggle('watch', v.playing && !this.pinned);
@@ -169,7 +230,7 @@ export class DojoUi {
       b('rate', `速さ ${v.rate === 1 ? '1' : v.rate === 0.5 ? '1/2' : '1/4'}`, v.rate < 1 ? 'on' : ''),
       b('loop', 'くり返す', v.loop ? 'on' : ''),
       b('foes', `木人 ${v.many ? 3 : 1}`),
-      b('hero', v.hero),
+      b('look', '見た目'),
       b('menu', '一覧', this.pinned ? 'on' : ''),
       b('write', '感想を書く', `main ${off}`),
       b('book', `渡す${v.total ? ` ${v.total}` : ''}`),

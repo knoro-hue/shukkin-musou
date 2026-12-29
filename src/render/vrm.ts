@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { VRM, VRMHumanBoneName } from '@pixiv/three-vrm';
+import type { VRM, VRMHumanBoneName, VRMSpringBoneJoint } from '@pixiv/three-vrm';
 import { HAIR_FLOW, HAIR_MARK } from './materials';
 import type { CharModel } from './rig';
 import { caster } from './shade';
@@ -106,6 +106,21 @@ export function reachTo(a: THREE.Object3D, b: THREE.Object3D, c: THREE.Object3D,
   turn(a, Q.setFromUnitVectors(C.sub(A).normalize(), V.copy(to).sub(A).normalize()));
 }
 
+/** 毛束に骨を入れる条件。top は動き始めの高さ（頭の付け根から、m）、short はこれより短い束を飛ばす長さ、whole は束とみなさない頂点数、fat は束とみなさない太さ、most・phone は束の数の上限 */
+const SOW = { top: 0.13, short: 0.035, whole: 2500, fat: 0.13, most: 140, phone: 90 };
+const nameOf = (m: THREE.SkinnedMesh) => [m.name, ...[m.material].flat().map((q) => q.name)].join();
+/** 頭皮に貼った下地の髪（VRoid の HairBack）は、揺らさない */
+const isHairMesh = (m: THREE.SkinnedMesh) => /hair|髪/i.test(nameOf(m)) && !/hairback/i.test(nameOf(m));
+/** 束の頂点を、いちばん強く動かしている骨 */
+const strongest = (m: THREE.SkinnedMesh, ids: number[]) => {
+  const sk = m.geometry.getAttribute('skinIndex'),
+    wt = m.geometry.getAttribute('skinWeight');
+  let best = 0,
+    at = 0;
+  for (let k = 0; k < 4; k++)
+    if (wt.getComponent(ids[0], k) > best) ((best = wt.getComponent(ids[0], k)), (at = sk.getComponent(ids[0], k)));
+  return at;
+};
 export class VrmBody {
   /** ゲームのモデルの下に入れる入れ物。行列を更新するたびに、骨の動きを写す */
   readonly group = new THREE.Group();
@@ -120,6 +135,7 @@ export class VrmBody {
     uLag: { value: still().lag.value },
     uBreath: { value: 0 },
     uTurned: { value: 1 },
+    uWave: { value: 0.6 },
   };
   /** 髪の揺れの骨と、元の重力、風の受け方 */
   private locks: {
@@ -143,7 +159,12 @@ export class VrmBody {
   private headY: number;
   private ankle: number;
 
-  constructor(private vrm: VRM) {
+  /** 毛束ごとに入れた骨の数 */ added = 0;
+
+  constructor(
+    private vrm: VRM,
+    private Joint: typeof VRMSpringBoneJoint,
+  ) {
     const h = vrm.humanoid,
       at = (n: VRMHumanBoneName) => h.getNormalizedBoneNode(n),
       meta = vrm.meta as { metaVersion?: string; title?: string; name?: string };
@@ -177,6 +198,7 @@ export class VrmBody {
     this.headY = at('head')!.getWorldPosition(A).y;
     this.ankle = at('leftFoot')!.getWorldPosition(A).y;
     this.group.add(vrm.scene);
+    this.sow();
     this.loosen();
     this.dress();
     // 描く直前の行列の更新に合わせて、骨を写す。元の骨は先に更新済み（rig.ts で前に入れてある）
@@ -189,6 +211,170 @@ export class VrmBody {
     };
   }
 
+  /**
+   * 毛束の1本ごとに、揺れの骨を入れ直す。素材の骨は十数本しかなく、何本もの毛束がひとまとめに動くため。
+   * 毛束の中心に沿って骨を並べ、近くにある元の骨から硬さと当たり判定を受け継ぐ
+   */
+  private sow() {
+    const springs = this.vrm.springBoneManager,
+      head = this.vrm.humanoid.getRawBoneNode('head');
+    if (!springs || !head) return;
+    this.vrm.scene.updateMatrixWorld(true);
+    const under = (o: THREE.Object3D | null) => {
+        for (let q = o?.parent; q; q = q.parent) if (q === head) return true;
+        return false;
+      },
+      own = [...springs.joints].filter((j) => under(j.bone)),
+      base = head.getWorldPosition(new THREE.Vector3()),
+      spots = own.map((j) => j.bone.getWorldPosition(new THREE.Vector3())),
+      meshes: THREE.SkinnedMesh[] = [],
+      kept = new Set<THREE.Object3D>();
+    if (!own.length) return;
+    this.vrm.scene.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && meshes.push(o as THREE.SkinnedMesh));
+    /** 1束ぶん：長さと、中心の道筋を求めるための頂点 */
+    const locks: { m: THREE.SkinnedMesh; ids: number[]; at: Float32Array; hi: number; lo: number }[] = [];
+    for (const m of meshes) {
+      const g = m.geometry,
+        pos = g.getAttribute('position');
+      if (!g.index || !isHairMesh(m)) continue;
+      const at = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) m.localToWorld(m.getVertexPosition(i, V)).toArray(at, i * 3);
+      for (const ids of bundles(at, g.index.array, () => true)) {
+        let hi = -9,
+          lo = 9;
+        for (const i of ids) {
+          hi = Math.max(hi, at[i * 3 + 1]);
+          lo = Math.min(lo, at[i * 3 + 1]);
+        }
+        hi = Math.min(hi, base.y + SOW.top);
+        // 頭を包む土台や、短い毛は、元の骨のままにする
+        const xs = ids.map((i) => at[i * 3]),
+          zs = ids.map((i) => at[i * 3 + 2]),
+          fat = Math.max(...xs) - Math.min(...xs) > SOW.fat && Math.max(...zs) - Math.min(...zs) > SOW.fat;
+        if (fat || ids.length > SOW.whole || ids.length < 8 || hi - lo < SOW.short) continue;
+        locks.push({ m, ids, at, hi, lo });
+      }
+    }
+    // 長い束から順に、上限まで
+    locks.sort((a, b) => b.hi - b.lo - (a.hi - a.lo));
+    locks.length = Math.min(locks.length, isTouch() ? SOW.phone : SOW.most);
+    const grown = new Map<THREE.SkinnedMesh, { root: number; bones: THREE.Bone[]; inv: THREE.Matrix4[] }>();
+    for (const { m, ids, at, hi, lo } of locks) {
+      const n = hi - lo > 0.26 ? 4 : hi - lo > 0.12 ? 3 : 2,
+        mid = Array.from({ length: n + 1 }, () => new THREE.Vector3()),
+        sum = new Array<number>(n + 1).fill(0);
+      for (const i of ids) {
+        const u = ((hi - at[i * 3 + 1]) / (hi - lo)) * n;
+        for (let k = 0; k <= n; k++) {
+          const w = Math.max(0, 1 - Math.abs(u - k) * 1.6);
+          if (w) mid[k].addScaledVector(V.fromArray(at, i * 3), w);
+          sum[k] += w;
+        }
+      }
+      // 頂点の少ない段は、前後からつなぐ
+      mid.forEach((p, k) =>
+        sum[k] > 0 ? p.divideScalar(sum[k]) : p.copy(mid[Math.max(0, k - 1)]).setY(hi - ((hi - lo) * k) / n),
+      );
+      if (mid.some((p, k) => k && p.distanceTo(mid[k - 1]) < 0.004)) continue;
+      // 頭の骨と同じ「形 → 立ち姿」の変換を、新しい骨にも持たせる
+      const h = strongest(m, ids),
+        bind = new THREE.Matrix4().multiplyMatrices(m.skeleton.bones[h].matrixWorld, m.skeleton.boneInverses[h]);
+      let set = grown.get(m);
+      if (!set) {
+        const g = m.geometry,
+          sk = g.getAttribute('skinIndex'),
+          wt = g.getAttribute('skinWeight'),
+          // ほかの部品と共有していることがあるので、書き込む前に自分の分を作る
+          sk2 = new Uint16Array(sk.count * 4),
+          wt2 = new Float32Array(sk.count * 4);
+        for (let i = 0; i < sk.count; i++)
+          for (let k = 0; k < 4; k++) {
+            sk2[i * 4 + k] = sk.getComponent(i, k);
+            wt2[i * 4 + k] = wt.getComponent(i, k);
+          }
+        g.setAttribute('skinIndex', new THREE.BufferAttribute(sk2, 4));
+        g.setAttribute('skinWeight', new THREE.BufferAttribute(wt2, 4));
+        set = {
+          root: m.skeleton.bones.length,
+          bones: [...m.skeleton.bones, head as THREE.Bone],
+          inv: [...m.skeleton.boneInverses.map((q) => q.clone()), head.matrixWorld.clone().invert().multiply(bind)],
+        };
+        grown.set(m, set);
+      }
+      let near = 0;
+      spots.forEach((p, k) => p.distanceToSquared(mid[1]) < spots[near].distanceToSquared(mid[1]) && (near = k));
+      const like = own[near],
+        first = set.bones.length,
+        chain: THREE.Bone[] = [];
+      let up: THREE.Object3D = head;
+      for (const p of mid) {
+        const b = new THREE.Bone();
+        up.add(b);
+        up.updateMatrixWorld(true);
+        b.position.copy(up.worldToLocal(V.copy(p)));
+        b.updateMatrixWorld(true);
+        chain.push(b);
+        up = b;
+      }
+      for (const b of chain) {
+        set.bones.push(b);
+        set.inv.push(b.matrixWorld.clone().invert().multiply(bind));
+      }
+      for (let k = 0; k < n; k++) {
+        const j = new this.Joint(
+          chain[k],
+          chain[k + 1],
+          {
+            ...like.settings,
+            // 短い毛束ほど硬く、根元は先より硬い。短髪がめくれたり、前髪が顔をふさいだりしない
+            stiffness:
+              Math.max(0.6, like.settings.stiffness) *
+              THREE.MathUtils.lerp(4.2, 1, THREE.MathUtils.smoothstep(hi - lo, 0.06, 0.34)) *
+              (k ? 1 : 1.9),
+            dragForce: Math.max(
+              like.settings.dragForce,
+              THREE.MathUtils.lerp(0.62, 0.4, THREE.MathUtils.smoothstep(hi - lo, 0.06, 0.34)),
+            ),
+            hitRadius: Math.min(like.settings.hitRadius, 0.012) * 0.5,
+            gravityDir: like.settings.gravityDir.clone(),
+          },
+          like.colliderGroups,
+        );
+        j.setInitState();
+        springs.addJoint(j);
+      }
+      this.added += n;
+      // 頂点は、前後2つの骨の間でなめらかに受け持つ。根元は頭に固定
+      const sk = m.geometry.getAttribute('skinIndex'),
+        wt = m.geometry.getAttribute('skinWeight'),
+        { root } = set;
+      for (const i of ids) {
+        const u = Math.max(0, (hi - at[i * 3 + 1]) / (hi - lo)) * n,
+          k = Math.min(n - 1, Math.floor(u)),
+          f = u - k,
+          a = f < 0.5 ? k - 1 : k,
+          w = f < 0.5 ? 0.5 + f : k === n - 1 ? 1 : 1.5 - f,
+          [p, q, x] = f < 0.5 ? [a, k, 1 - w] : [k, k + 1, w],
+          held = at[i * 3 + 1] >= hi;
+        sk.setXYZW(i, p < 0 || held ? root : first + p, held ? root : first + Math.min(q, n - 1), 0, 0);
+        wt.setXYZW(i, held ? 1 : x, held ? 0 : 1 - x, 0, 0);
+      }
+      sk.needsUpdate = wt.needsUpdate = true;
+    }
+    for (const [m, { bones, inv }] of grown) m.bind(new THREE.Skeleton(bones, inv), m.bindMatrix);
+    // もう何も動かしていない元の髪の骨は、計算から外す
+    for (const m of meshes) {
+      const sk = m.geometry.getAttribute('skinIndex'),
+        wt = m.geometry.getAttribute('skinWeight');
+      for (let i = 0; i < sk.count; i++)
+        for (let k = 0; k < 4; k++) if (wt.getComponent(i, k) > 0.01) kept.add(m.skeleton.bones[sk.getComponent(i, k)]);
+    }
+    for (const j of own) {
+      let used = false;
+      j.bone.traverse((o) => (used ||= kept.has(o)));
+      if (!used) springs.deleteJoint(j);
+    }
+  }
   /** 髪の揺れの骨に、房ごとの個体差を付ける。頭より下に付く、胸や服の設定は変えない */
   private loosen() {
     const head = this.vrm.humanoid.getRawBoneNode('head'),
@@ -247,10 +433,6 @@ export class VrmBody {
       n = pos.count,
       out = new Float32Array(n * 4),
       head = this.vrm.humanoid.getRawBoneNode('head'),
-      names = [m.material]
-        .flat()
-        .map((q) => q.name)
-        .join(),
       sk = g.getAttribute('skinIndex'),
       wt = g.getAttribute('skinWeight'),
       springy = new Set([...(this.vrm.springBoneManager?.joints ?? [])].map((j) => j.bone)),
@@ -259,14 +441,15 @@ export class VrmBody {
         for (let o: THREE.Object3D | null = b; o; o = o.parent) if (o === head) return springy.has(b) || b !== head;
         return false;
       }),
-      named = /hair|髪/i.test(names),
+      named = isHairMesh(m),
       hair = (i: number) => {
         if (named) return true;
         let w = 0;
         for (let k = 0; k < 4; k++) if (onHead[sk.getComponent(i, k)]) w += wt.getComponent(i, k);
         return w > 0.3;
       };
-    if (!head || !g.index) return;
+    if (!head || !g.index || /hairback/i.test(nameOf(m)))
+      return void g.setAttribute('aHair', new THREE.BufferAttribute(out, 4));
     const at = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) at.set([pos.getX(i), pos.getY(i), pos.getZ(i)], i * 3);
     head.getWorldPosition(A);
@@ -291,6 +474,8 @@ export class VrmBody {
   /** 材質に、打たれた光・影絵・髪の印を足す。影だけに写す形も作る */
   private dress() {
     this.sway.uTurned.value = this.old ? -1 : 1;
+    // 毛束ごとに骨が入っていれば、面のなびきは仕上げの分だけにする
+    this.sway.uWave.value = this.added ? 0.35 : 0.6;
     const seen = new Set<THREE.Material>(),
       meshes: THREE.SkinnedMesh[] = [];
     this.vrm.scene.traverse((o) => {
@@ -318,11 +503,11 @@ export class VrmBody {
         `${s.transparent ? '' : 'if (uMark > .5) gl_FragColor.a = .5;'}\n}`;
       Object.assign(s.uniforms, this.sway);
       s.vertexShader =
-        `attribute vec4 aHair; uniform float uBreath, uTurned;\n${HAIR_FLOW}` +
+        `attribute vec4 aHair; uniform float uBreath, uTurned, uWave;\n${HAIR_FLOW}` +
         s.vertexShader.replace(
           '#include <morphtarget_vertex>',
           `#include <morphtarget_vertex>
-          if (aHair.x > 0.) { vec3 d = hairFlow(aHair, uBreath, .25) * aHair.x * aHair.x * .6; transformed += d * vec3(uTurned, 1., uTurned); }`,
+          if (aHair.x > 0.) { vec3 d = hairFlow(aHair, uBreath, .25) * aHair.x * aHair.x * uWave; transformed += d * vec3(uTurned, 1., uTurned); }`,
         );
       s.needsUpdate = true;
     }
@@ -462,7 +647,7 @@ function shrink(root: THREE.Object3D, most: number) {
 /** VRM を読み込んで、着せられる形にする。使うときだけライブラリを取りに行く */
 export async function parseVrm(data: ArrayBuffer): Promise<VrmBody> {
   if (!isVrm(data)) throw new Error('VRMファイルではありません');
-  const [{ GLTFLoader }, { VRMLoaderPlugin, VRMUtils }] = await Promise.all([
+  const [{ GLTFLoader }, { VRMLoaderPlugin, VRMSpringBoneJoint, VRMUtils }] = await Promise.all([
     import('three/addons/loaders/GLTFLoader.js'),
     import('@pixiv/three-vrm'),
   ]);
@@ -475,5 +660,5 @@ export async function parseVrm(data: ArrayBuffer): Promise<VrmBody> {
   VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(vrm);
   if (isTouch()) shrink(gltf.scene, 2048);
-  return new VrmBody(vrm);
+  return new VrmBody(vrm, VRMSpringBoneJoint);
 }

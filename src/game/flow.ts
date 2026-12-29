@@ -21,6 +21,7 @@ import { SKILL_UP } from '../config/grow';
 import { AVATAR, parseVrm } from '../render/vrm';
 import { dropAvatar, keepAvatar, keptAvatar } from '../save/avatar';
 import { elementOf, imbued } from '../config/elements';
+import { AVATARS, type AvatarId } from '../config/avatars';
 import { lookName } from '../config/hairs';
 import { HEROES, OUTFITS } from '../config/heroes';
 import { hasLook, loadLook } from '../render/people';
@@ -96,6 +97,17 @@ export abstract class Flow {
     ));
   }
 
+  /** 着ている用意したものモデルの id。端末のファイルなら空 */ protected avatar: AvatarId | '' = '';
+  private wearing = 0;
+  /** 用意したモデルを着る */
+  protected async takeVrm(id: AvatarId) {
+    if (this.avatar === id && AVATAR.body) return;
+    const get = fetch(`./models/${id}.vrm`).then((r) => {
+      if (!r.ok) throw new Error(`${r.status}`);
+      return r.arrayBuffer();
+    });
+    await this.wearVrm(get, true, id);
+  }
   /** 端末のファイルを選んで着る */
   protected pickVrm() {
     const q = document.createElement('input');
@@ -105,11 +117,15 @@ export abstract class Flow {
     q.click();
   }
   /** VRM を読み込んで着る。keep なら次からも使う */
-  protected async wearVrm(file: Promise<ArrayBuffer> | ArrayBuffer, keep = true) {
+  protected async wearVrm(file: Promise<ArrayBuffer> | ArrayBuffer, keep = true, id: AvatarId | '' = '') {
+    const turn = ++this.wearing;
     if (keep) this.ui.toast('モデルを読み込み中', 20);
     try {
       const data = await file,
         body = await parseVrm(data);
+      // 読み込み中に別のモデルを選んだら、後から選んだ方だけを着る
+      if (turn !== this.wearing) return body.dispose();
+      this.avatar = id;
       AVATAR.body?.dispose();
       AVATAR.body = body;
       this.faces = {};
@@ -118,15 +134,23 @@ export abstract class Flow {
       this.dressed();
       if (keep) {
         this.ui.toast('モデルを着た', 1.6);
-        await keepAvatar(data).catch(() => this.ui.toast('端末に保存できず、次回は選び直しになります', 2.4));
+        await keepAvatar(id || data).catch(() => this.ui.toast('端末に保存できず、次回は選び直しになります', 2.4));
       }
     } catch (e) {
       console.warn(e);
-      if (keep) this.ui.toast('読み込めませんでした。人型のVRMファイルを選んでください', 2.6);
+      if (keep)
+        this.ui.toast(
+          id
+            ? 'モデルを読み込めませんでした。通信を確かめてください'
+            : '読み込めませんでした。人型のVRMファイルを選んでください',
+          2.6,
+        );
     }
     this.ui.vrmChanged();
   }
   protected dropVrm() {
+    this.wearing++;
+    this.avatar = '';
     AVATAR.body?.dispose();
     AVATAR.body = null;
     this.faces = {};
@@ -143,6 +167,15 @@ export abstract class Flow {
       if (f) void this.wearVrm(f.arrayBuffer());
     });
     const kept = await keptAvatar().catch(() => undefined);
+    if (typeof kept === 'string') {
+      if (kept in AVATARS)
+        await this.wearVrm(
+          fetch(`./models/${kept}.vrm`).then((r) => r.arrayBuffer()),
+          false,
+          kept as AvatarId,
+        );
+      return;
+    }
     if (kept) return this.wearVrm(kept, false);
     const r = __MODEL__ ? await fetch('./model.vrm').catch(() => null) : null;
     if (r?.ok) await this.wearVrm(r.arrayBuffer(), false);
