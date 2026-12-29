@@ -179,21 +179,21 @@ const groups = {
         await sleep(500);
         await look('hero');
         const wearing = (id) => d.page.waitForFunction((id) => __game.player.model.body?.id === id, id);
-        for (const h of ['fumiriya', 'victoria']) {
+        for (const h of ['fumiriya', 'shibu', 'shino']) {
           await d.button(`[data-a=vrm-${h}]`);
           await wearing(h);
-          if (h !== 'victoria') await look(`hero-${h}`);
+          if (h !== 'shino') await look(`hero-${h}`);
         }
         // 続けて選んでも、最後に選んだ1体だけになる
-        for (const h of ['shino', 'fumiriya', 'vita', 'victoria']) {
+        for (const h of ['shino', 'fumiriya', 'shibu', 'shino']) {
           await d.page.waitForSelector(`[data-a=vrm-${h}]`);
           await sleep(80);
           await d.page.evaluate((h) => document.querySelector(`[data-a=vrm-${h}]`).click(), h);
         }
-        await wearing('victoria');
+        await wearing('shino');
         ok(
           `${n} 主人公を選べる`,
-          await d.page.evaluate(() => __game.life.hero === 'taira' && __game.player.hero === 'taira'),
+          await d.page.evaluate(() => __game.life.hero === 'shino' && __game.player.hero === 'shino'),
         );
         await d.button('[data-a=harisen]');
         await sleep(300);
@@ -241,7 +241,7 @@ const groups = {
           `${n} 主人公・武器・服装を別々に選べ、属性は武器で決まる`,
           await d.page.evaluate(() => {
             const l = __game.life;
-            return [l.hero, l.gear, l.element, l.outfit, l.owned.length].join() === 'taira,harisen,water,tweed,2';
+            return [l.hero, l.gear, l.element, l.outfit, l.owned.length].join() === 'shino,harisen,water,tweed,2';
           }),
         );
         await sleep(300);
@@ -678,7 +678,7 @@ const groups = {
   },
 
   打撃の姿勢: async (n) => {
-    const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'fists', owned: ['fists'] }), {});
+    const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumiriya', gear: 'fists', owned: ['fists'] }), {});
     const o = await d.page.evaluate(() => {
       const g = __game;
       g.frame = () => {};
@@ -2693,7 +2693,7 @@ groups['選択画面と画質'] = async (n) => {
   await e.browser.close();
 };
 groups['殴るの念押しと強くて'] = async (n) => {
-  const d = await open(runAt(2, [0, 0, 0], { phase: 'desk', hero: 'hayase', gear: 'rulers', owned: ['rulers'] }), {});
+  const d = await open(runAt(2, [0, 0, 0], { phase: 'desk', hero: 'fumiriya', gear: 'rulers', owned: ['rulers'] }), {});
   await d.page.evaluate(() => (__game.checkSaga = () => {})); // 本筋の自動開始が割り込まないように
   const r = await d.page.evaluate(async () => {
     const g = __game,
@@ -2766,7 +2766,7 @@ groups['殴るの念押しと強くて'] = async (n) => {
   await d.browser.close();
 };
 groups['魔導書の詠唱'] = async (n) => {
-  const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumizuki', gear: 'psy', owned: ['psy'] }), {});
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'shibu', gear: 'psy', owned: ['psy'] }), {});
   const r = await d.page.evaluate(() => {
     const g = __game,
       p = g.player,
@@ -2904,7 +2904,7 @@ groups['魔導書の詠唱'] = async (n) => {
   await d.browser.close();
 };
 groups['声のスロットと響き'] = async (n) => {
-  const d = await open(runAt(0, [-6, -40, 0], { hero: 'taira', gear: 'fists', owned: ['fists'] }), {});
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'shino', gear: 'fists', owned: ['fists'] }), {});
   const asked = [];
   d.page.on('request', (q) => /\/voice\//.test(q.url()) && asked.push(q.url()));
   await d.page.mouse.click(400, 200);
@@ -2913,7 +2913,7 @@ groups['声のスロットと響き'] = async (n) => {
     const A = window.__audio,
       nap = (ms) => new Promise((q) => setTimeout(q, ms));
     __game.frame = () => {};
-    await A.voice.equip('hayase', 'rulers');
+    await A.voice.equip('fumiriya', 'rulers');
     await A.voice.load('president');
     const c = A.ctx,
       m = c.createAnalyser(),
@@ -2943,15 +2943,15 @@ groups['声のスロットと響き'] = async (n) => {
       return { said, top, tail: loud() };
     };
     return {
-      atk: await hear('hayase', 'atk'),
-      hurt: await hear('hayase', 'hurt'),
-      special: await hear('hayase', 'special-rulers-cry'),
-      arte: await hear('hayase', 'arte-rulers-cry'),
-      win: await hear('hayase', 'win'),
-      chant: await hear('hayase', 'chant-rulers-1'),
-      release: await hear('hayase', 'release-rulers-1'),
-      none: await hear('hayase', 'chant-none-1'),
-      other: await hear('hayase', 'chant-harisen-1'),
+      atk: await hear('fumiriya', 'atk'),
+      hurt: await hear('fumiriya', 'hurt'),
+      special: await hear('fumiriya', 'special-rulers-cry'),
+      arte: await hear('fumiriya', 'arte-rulers-cry'),
+      win: await hear('fumiriya', 'win'),
+      chant: await hear('fumiriya', 'chant-rulers-1'),
+      release: await hear('fumiriya', 'release-rulers-1'),
+      none: await hear('fumiriya', 'chant-none-1'),
+      other: await hear('fumiriya', 'chant-harisen-1'),
       foe: await hear('president', 'down'),
     };
   });
@@ -2970,7 +2970,7 @@ groups['声のスロットと響き'] = async (n) => {
   );
   ok(
     `${n} 使う人と武器の束だけを読む`,
-    asked.length > 0 && asked.every((u) => /taira|hayase(-rulers)?-[0-9a-f]|president/.test(u)),
+    asked.length > 0 && asked.every((u) => /shino|fumiriya(-rulers)?-[0-9a-f]|president/.test(u)),
     asked.join(),
   );
   if (process.env.SHOW) console.log(show);
@@ -2980,9 +2980,9 @@ groups['声のスロットと響き'] = async (n) => {
 groups['空中の向きと戦いの場'] = async (n) => {
   // 宙にいる間は、頭から足への線が相手の側へ傾き、体の正面も相手を向く
   for (const [gear, hero] of [
-    ['fists', 'hayase'],
-    ['rulers', 'fumizuki'],
-    ['harisen', 'iwakura'],
+    ['fists', 'fumiriya'],
+    ['rulers', 'shibu'],
+    ['harisen', 'shibu'],
   ]) {
     const d = await open(runAt(0, [-6, -40, 0], { hero, gear, owned: [gear] }), {}),
       r = await d.page.evaluate(() => {
@@ -3124,7 +3124,7 @@ groups['セル画調の光'] = async (n) => {
 };
 groups['突入の一閃'] = async (n) => {
   for (const gear of ['psy', 'fists', 'stapler']) {
-    const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear, owned: [gear] }), {}),
+    const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumiriya', gear, owned: [gear] }), {}),
       r = await d.page.evaluate(() => {
         const g = __game,
           L = [],
@@ -3161,7 +3161,7 @@ groups['突入の一閃'] = async (n) => {
   }
 };
 groups['エンカウントの同期'] = async (n) => {
-  const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'rulers', owned: ['rulers'] }), {}),
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumiriya', gear: 'rulers', owned: ['rulers'] }), {}),
     get = (f, a) => d.page.evaluate(f, a),
     log = [];
   d.page.on('console', (m) => m.text().startsWith('[encounter]') && log.push(m.text()));
@@ -3257,7 +3257,7 @@ groups['エンカウントの同期'] = async (n) => {
   await d.browser.close();
 };
 groups['背後からの技'] = async (n) => {
-  const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'rulers', owned: ['rulers'] }), {}),
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumiriya', gear: 'rulers', owned: ['rulers'] }), {}),
     get = (f, a) => d.page.evaluate(f, a);
   const o = await get(() => {
     const g = __game;
@@ -3342,7 +3342,7 @@ groups['背後からの技'] = async (n) => {
 };
 groups['猫の番とユニット必殺'] = async (n) => {
   for (const gear of ['fists', 'rulers', 'harisen', 'stapler', 'psy']) {
-    const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear, owned: [gear] }), {}),
+    const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumiriya', gear, owned: [gear] }), {}),
       get = (f, a) => d.page.evaluate(f, a);
     const o = await get(() => {
       const g = __game;
@@ -3419,7 +3419,7 @@ groups['魔晶石と闇商人'] = async (n) => {
     ].map((id, i) => ({ uid: i + 1, id, xp: i % 3 ? 0 : 30 })),
     arms = { fists: { rank: 25, kind: 0, kinds: [0], nodes: [], slots: [1, 2] } },
     d = await open(
-      runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'fists', owned: ['fists'], money: 9e7, orbs, arms }),
+      runAt(0, [-6, -40, 0], { hero: 'fumiriya', gear: 'fists', owned: ['fists'], money: 9e7, orbs, arms }),
       {},
     ),
     get = (f, a) => d.page.evaluate(f, a),
@@ -3637,7 +3637,7 @@ groups['武器の持ち替えと勝利'] = async (n) => {
     stapler: 'legR1',
     psy: 'hips',
   };
-  const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'harisen', owned: Object.keys(PAIR) }), {});
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumiriya', gear: 'harisen', owned: Object.keys(PAIR) }), {});
   const all = await d.page.evaluate((PAIR) => {
     const g = __game,
       p = g.player,
@@ -3726,7 +3726,7 @@ groups['武器の持ち替えと勝利'] = async (n) => {
       for (const id of ['rulers', 'harisen']) {
         g.life.gear = id;
         g.grown();
-        p.become('taira', hero, 'suit');
+        p.become('shino', hero, 'suit');
         p.fight();
         const m = p.model,
           h = p.weapon.held,
@@ -3798,7 +3798,7 @@ groups['武器の持ち替えと勝利'] = async (n) => {
 groups['技の時計と敵の状態'] = async (n) => {
   const all = ['fists', 'rulers', 'harisen', 'stapler', 'psy'];
   const one = async (gear) => {
-    const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear, owned: [gear] }), { ratio: 0.1 });
+    const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumiriya', gear, owned: [gear] }), { ratio: 0.1 });
     const r = await d.page.evaluate((psy) => {
       const g = __game;
       g.frame = () => {};
@@ -3906,7 +3906,7 @@ groups['技の時計と敵の状態'] = async (n) => {
   for (const gear of all) await one(gear);
 };
 groups['満額の数字と武器での反撃'] = async (n) => {
-  const d = await open(runAt(0, [-6, -40, 0], { hero: 'hayase', gear: 'rulers', owned: ['rulers'] }), { ratio: 0.1 });
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumiriya', gear: 'rulers', owned: ['rulers'] }), { ratio: 0.1 });
   const r = await d.page.evaluate(() => {
     const g = __game;
     g.frame = () => {};
@@ -3970,7 +3970,7 @@ groups['満額の数字と武器での反撃'] = async (n) => {
 
 groups['武器を順に切り替える確認用の表示'] = async (n) => {
   const d = await open(
-    runAt(0, [-6, -40, 0], { phase: 'commute', day: 3, hero: 'hayase', gear: 'rulers', owned: ['rulers'] }),
+    runAt(0, [-6, -40, 0], { phase: 'commute', day: 3, hero: 'fumiriya', gear: 'rulers', owned: ['rulers'] }),
     {
       ratio: 0.3,
     },

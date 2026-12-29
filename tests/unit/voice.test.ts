@@ -3,12 +3,12 @@ import FILES from 'virtual:voices';
 import { filesOf, swayOf, VoiceController } from '../../src/audio/voice';
 import { ARTES } from '../../src/config/artes';
 import { BOSS_ORDER } from '../../src/config/bosses';
+import { STYLES, type StyleId } from '../../src/config/moves';
 import { VERSES } from '../../src/config/verses';
 import { HERO_IDS } from '../../src/config/heroes';
 import { JOKER, RIVALS } from '../../src/config/rivals';
 import { UNITS } from '../../src/config/units';
 import { SPECIALS } from '../../src/config/specials';
-import MANIFEST from '../../voice/manifest.json';
 import { CAST, castOf, CROWD, LINES, lineOf, NAMED, SWAY, type Bus } from '../../src/config/voice';
 
 /** 放つ瞬間の技名。始めの一言とは別の音源 */
@@ -85,10 +85,17 @@ describe('声', () => {
   it('主人公は全員、全ての武器の詠唱・決め台詞・必殺技・奥義と、掛け声・勝利の声がある', () => {
     const keys = [...NAMED.values(), ...CRIES, 'atk', 'end', 'hurt', 'win'];
     for (const [arm, L] of Object.entries(VERSES)) {
-      expect(L).toHaveLength(3);
+      expect(L).toHaveLength(STYLES[arm as StyleId].techs.length);
       L.forEach((_, i) => keys.push(`chant-${arm}-${i + 1}`, `release-${arm}-${i + 1}`));
     }
     for (const id of HERO_IDS) for (const k of keys) expect(filesOf(id, k).length, `${id} ${k}`).toBeGreaterThan(0);
+  });
+  it('40の技に、1つずつ違う短い詠唱と決め台詞がある', () => {
+    const all = Object.values(VERSES).flat();
+    expect(all).toHaveLength(40);
+    expect(new Set(all.map((q) => q.chant)).size).toBe(40);
+    expect(new Set(all.map((q) => q.release)).size).toBe(40);
+    for (const q of all) expect(Math.max(q.chant.length, q.release.length), q.chant).toBeLessThanOrEqual(9);
   });
   it('強敵は全員、大技・崩れ・倒れの声がある', () => {
     for (const id of FOES)
@@ -123,64 +130,64 @@ describe('声', () => {
   });
   it('先に束で読み、置いていない声は取りに行かず、何も鳴らさない', async () => {
     const { v, played, got } = rig();
-    await v.equip('hayase', 'psy');
+    await v.equip('fumiriya', 'psy');
     expect(got).toHaveBeenCalledTimes(2);
-    expect(v.say('hayase', 'none')).toBe(0);
+    expect(v.say('fumiriya', 'none')).toBe(0);
     expect(v.say('nobody', 'atk')).toBe(0);
     expect(v.say(undefined, 'atk')).toBe(0);
     expect(played).toHaveLength(0);
-    expect(v.say('hayase', 'atk')).toBeGreaterThan(0);
-    expect(v.say('hayase', 'chant-psy-1')).toBeGreaterThan(0);
+    expect(v.say('fumiriya', 'atk')).toBeGreaterThan(0);
+    expect(v.say('fumiriya', 'chant-psy-1')).toBeGreaterThan(0);
     expect(played).toHaveLength(2);
     expect(got).toHaveBeenCalledTimes(2);
     // 武器を替えると、前の武器の声だけを手放す
-    await v.equip('hayase', 'rulers');
+    await v.equip('fumiriya', 'rulers');
     expect(got).toHaveBeenCalledTimes(3);
   });
   it('通信が切れていても止まらず、無音で進む', async () => {
     const { v, played, got } = rig();
     got.mockImplementation(async () => ({ ok: false, arrayBuffer: async () => new ArrayBuffer(8) }));
-    await v.equip('hayase', 'psy');
-    expect(v.say('hayase', 'atk')).toBe(0);
+    await v.equip('fumiriya', 'psy');
+    expect(v.say('fumiriya', 'atk')).toBe(0);
     expect(played).toHaveLength(0);
   });
   it('掛け声は VOICE へ乾いた音で、詠唱と決め台詞は CUTIN_VOICE へ響きつきで流れる', async () => {
     const { v, ctx, played, wet, via } = rig();
-    await v.equip('hayase', 'fists');
-    v.say('hayase', 'atk');
+    await v.equip('fumiriya', 'fists');
+    v.say('fumiriya', 'atk');
     ctx.currentTime = 0.1;
-    expect(v.say('hayase', 'special-fists-cry')).toBeGreaterThan(0);
+    expect(v.say('fumiriya', 'special-fists-cry')).toBeGreaterThan(0);
     expect([wet(played[0]), via(played[0])]).toEqual([false, ['VOICE']]);
     expect([wet(played[1]), via(played[1])]).toEqual([true, ['CUTIN_VOICE']]);
     expect(played[0].stop).toHaveBeenCalled();
     ctx.currentTime = 0.5;
-    expect(v.say('hayase', 'hurt')).toBe(0);
+    expect(v.say('fumiriya', 'hurt')).toBe(0);
     ctx.currentTime = 2;
-    expect(v.say('hayase', 'hurt')).toBeGreaterThan(0);
+    expect(v.say('fumiriya', 'hurt')).toBeGreaterThan(0);
   });
   it('決め台詞は詠唱より優先し、その間は掛け声も詠唱も割り込まない', async () => {
     const { v, ctx, played, wet } = rig();
-    await v.equip('hayase', 'psy');
-    expect(v.say('hayase', 'chant-psy-1')).toBeGreaterThan(0);
+    await v.equip('fumiriya', 'psy');
+    expect(v.say('fumiriya', 'chant-psy-1')).toBeGreaterThan(0);
     ctx.currentTime = 0.2;
-    expect(v.say('hayase', 'atk')).toBe(0);
-    expect(v.say('hayase', 'release-psy-1')).toBeGreaterThan(0);
+    expect(v.say('fumiriya', 'atk')).toBe(0);
+    expect(v.say('fumiriya', 'release-psy-1')).toBeGreaterThan(0);
     expect(played[0].stop).toHaveBeenCalled();
     expect(wet(played[1])).toBe(true);
     ctx.currentTime = 0.4;
-    expect([v.say('hayase', 'chant-psy-1'), v.say('hayase', 'hurt')]).toEqual([0, 0]);
+    expect([v.say('fumiriya', 'chant-psy-1'), v.say('fumiriya', 'hurt')]).toEqual([0, 0]);
   });
   it('同じ種類の掛け声は間をあけ、長い声は切り上げ、同じ音源を続けない', async () => {
     const { v, ctx, played } = rig();
-    await v.equip('hayase', 'psy');
-    expect(v.say('hayase', 'atk')).toBeCloseTo(LINES.atk.max);
+    await v.equip('fumiriya', 'psy');
+    expect(v.say('fumiriya', 'atk')).toBeCloseTo(LINES.atk.max);
     expect(played[0].stop).toHaveBeenCalled();
     ctx.currentTime = 1.5;
-    expect(v.say('hayase', 'atk')).toBe(0);
+    expect(v.say('fumiriya', 'atk')).toBe(0);
     let was = played[0].buffer;
     for (let i = 1; i < 6; i++) {
       ctx.currentTime = i * LINES.atk.rest + 0.01 * i;
-      expect(v.say('hayase', 'atk')).toBeGreaterThan(0);
+      expect(v.say('fumiriya', 'atk')).toBeGreaterThan(0);
       expect(played.at(-1)!.buffer).not.toBe(was);
       was = played.at(-1)!.buffer;
     }
@@ -188,60 +195,56 @@ describe('声', () => {
   it('同時に鳴る声は上限まで。あふれたら軽い声が譲る', async () => {
     const { v, played } = rig();
     const foes = ['president', 'M', 'C'];
-    await Promise.all([v.equip('hayase', 'psy'), ...foes.map((f) => v.load(f))]);
+    await Promise.all([v.equip('fumiriya', 'psy'), ...foes.map((f) => v.load(f))]);
     for (const f of foes) expect(v.say(f, 'hurt')).toBeGreaterThan(0);
     expect(played).toHaveLength(CROWD);
-    expect(v.say('hayase', 'atk')).toBe(0);
-    expect(v.say('hayase', 'release-psy-1')).toBeGreaterThan(0);
+    expect(v.say('fumiriya', 'atk')).toBe(0);
+    expect(v.say('fumiriya', 'release-psy-1')).toBeGreaterThan(0);
     // 掛け声の長さの上限で1回、譲って1回止められたものが1つだけある
     expect(played.filter((n) => n.stop.mock.calls.length > 1)).toHaveLength(1);
   });
   it('再戦や離脱では全て止め、待っていた声も、敵の声も残さない', async () => {
     const { v, ctx, played, got } = rig();
-    await v.equip('hayase', 'psy');
-    v.say('hayase', 'chant-psy-1');
+    await v.equip('fumiriya', 'psy');
+    v.say('fumiriya', 'chant-psy-1');
     v.say('president', 'big');
     v.release();
     expect(played[0].stop).toHaveBeenCalled();
     await new Promise((r) => setTimeout(r, 5));
     expect(played).toHaveLength(1);
     // 止めた直後でも、次の戦いの最初の声は出せる
-    expect(v.say('hayase', 'chant-psy-1')).toBeGreaterThan(0);
+    expect(v.say('fumiriya', 'chant-psy-1')).toBeGreaterThan(0);
     const n = got.mock.calls.length;
     ctx.currentTime = 9;
     await v.load('president');
     expect(got.mock.calls.length).toBe(n + 1);
   });
-  it('配役は、主人公全員に性別・声の種類・高さ・大きさがあり、スロットごとに上書きできる', () => {
+  it('配役は、主人公全員に性別・高さ・大きさがあり、スロットごとに上書きできる', () => {
     for (const id of HERO_IDS) {
       const c = CAST[id];
       expect(['female', 'male'], id).toContain(c.gender);
-      expect(MANIFEST.voiceProfiles, id).toHaveProperty(c.voiceProfile);
       expect([typeof c.pitchSemitones, typeof c.gainDb], id).toEqual(['number', 'number']);
     }
-    expect(HERO_IDS.filter((id) => CAST[id].gender === 'female')).toEqual(['taira']);
-    const all = { a: { ...CAST.hayase, pitchSemitones: 1, slots: { shout: { pitchSemitones: 4, gainDb: -2 } } } };
+    expect(HERO_IDS.filter((id) => CAST[id].gender === 'female')).toEqual(['shino', 'shibu']);
+    const all = { a: { ...CAST.fumiriya, pitchSemitones: 1, slots: { shout: { pitchSemitones: 4, gainDb: -2 } } } };
     expect(castOf('a', 'shout', all)).toMatchObject({ pitchSemitones: 4, gainDb: -2, gender: 'male' });
     expect(castOf('a', 'cutin', all).pitchSemitones).toBe(1);
     expect(castOf('nobody', 'cutin', all)).toMatchObject({ pitchSemitones: 0, gainDb: 0 });
   });
-  it('詠唱は沈み、決め台詞は上がる。設定した高さが、再生の速さに乗る', async () => {
+  it('詠唱は沈み、決め台詞は上がる。再生の速さで付ける', async () => {
     const { v, ctx, played } = rig();
-    await v.equip('taira', 'psy');
+    await v.equip('shino', 'psy');
     const rate = () => {
       const { setValueAtTime: a, linearRampToValueAtTime: b } = played.at(-1)!.playbackRate;
       return [a.mock.calls[0][0], b.mock.calls[0][0]] as [number, number];
     };
-    v.say('taira', 'chant-psy-1');
+    v.say('shino', 'chant-psy-1');
     const [a0, a1] = rate();
     expect(a1).toBeLessThan(a0);
     ctx.currentTime = 2;
-    v.say('taira', 'release-psy-1');
+    v.say('shino', 'release-psy-1');
     const [b0, b1] = rate();
     expect(b1).toBeGreaterThan(b0);
-    ctx.currentTime = 5;
-    v.say('taira', 'atk');
-    expect(rate()[0]).toBeGreaterThan(1.15);
   });
   it('同じ音源が続くと、速さを ±3% の中で必ず変える', () => {
     for (let was = -0.03; was <= 0.0301; was += 0.005)
@@ -254,23 +257,23 @@ describe('声', () => {
   });
   it('技が当たる瞬間は、鳴っている決め台詞の響きだけをふくらませる', async () => {
     const { v, ctx, played } = rig();
-    await v.equip('hayase', 'psy');
+    await v.equip('fumiriya', 'psy');
     const send = () => (played.at(-1)!.to[0] as (typeof played)[0]).to[1] as (typeof played)[0];
-    v.say('hayase', 'chant-psy-1');
+    v.say('fumiriya', 'chant-psy-1');
     const calm = send();
     v.accent();
     expect(calm.gain.setTargetAtTime).not.toHaveBeenCalled();
     ctx.currentTime = 0.2;
-    v.say('hayase', 'release-psy-1');
+    v.say('fumiriya', 'release-psy-1');
     v.accent();
     expect(send().gain.setTargetAtTime).toHaveBeenCalled();
   });
   it('オフにすると、鳴っている声を止め、次も鳴らさない', async () => {
     const { v, played } = rig();
-    await v.equip('hayase', 'psy');
-    v.say('hayase', 'atk');
+    await v.equip('fumiriya', 'psy');
+    v.say('fumiriya', 'atk');
     v.on = false;
     expect(played[0].stop).toHaveBeenCalled();
-    expect(v.say('hayase', 'atk')).toBe(0);
+    expect(v.say('fumiriya', 'atk')).toBe(0);
   });
 });

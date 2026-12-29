@@ -15,7 +15,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
   fists: {
     name: '終焉掌・無明崩壊',
     read: 'しゅうえんしょう・むみょうほうかい',
-    line: '無明の底で、終われ',
+    line: 'これで、終わりだ',
     time: 4.3,
     word: 'ゴガァァァン',
     stage: 'mumyo',
@@ -66,7 +66,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
   harisen: {
     name: '黒武者・九曜葬',
     read: 'くろむしゃ・くようそう',
-    line: '目覚めよ、黒き武者',
+    line: '目覚めよ、武者',
     time: 4.7,
     word: 'ザンッ',
     stage: 'kuyo',
@@ -118,7 +118,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
   rulers: {
     name: '絶界・九十九乱舞',
     read: 'ぜっかい・つくもらんぶ',
-    line: '九十九の影に、抱かれて眠れ',
+    line: '影に、眠れ',
     time: 4.5,
     word: 'キィィィン',
     stage: 'tsukumo',
@@ -155,7 +155,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
   stapler: {
     name: '審判・終末照準',
     read: 'しんぱん・しゅうまつしょうじゅん',
-    line: '判決を、言い渡す',
+    line: '判決を下す',
     time: 4.2,
     word: 'ドォォォン',
     fling: { knock: 20, lift: 5, slow: 0.8 },
@@ -190,8 +190,8 @@ export const ARTES: Record<GearId, SpecialDef> = {
   psy: {
     name: '邪王炎殺黒龍殺',
     read: 'じゃおうえんさつこくりゅうさつ',
-    line: '封は解いた。もう二度と戻せん。——目覚めろ、終焉の顎……',
-    cry: '焼き尽くせ——邪王炎殺黒龍殺！',
+    line: '封は、解いた',
+    cry: '邪王炎殺黒龍殺！',
     time: 6.8,
     word: 'ゴォォォッ',
     element: 'fire',

@@ -97,7 +97,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   fists: {
     name: '天狼・覇光掌',
     read: 'てんろう・はこうしょう',
-    line: '吠えろ、天の狼',
+    line: '吠えろ、狼よ',
     time: 2.9,
     word: 'ドゴォォッ',
     stage: 'tenro',
@@ -126,7 +126,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   harisen: {
     name: '漆黒・一閃断罪',
     read: 'しっこく・いっせんだんざい',
-    line: '音も無く、ただ一筋',
+    line: 'ただ、一筋',
     time: 3.3,
     word: 'ズバァンッ',
     stage: 'issen',
@@ -158,7 +158,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   rulers: {
     name: '双影十字斬',
     read: 'そうえいじゅうじざん',
-    line: '影は二つ。墓標は、一つ',
+    line: '墓標は、一つ',
     time: 3,
     word: 'ザシュゥッ',
     stage: 'soei',
@@ -194,7 +194,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   stapler: {
     name: '零距離処刑弾',
     read: 'ぜろきょりしょけいだん',
-    line: '外しようのない、距離だ',
+    line: '外しはしない',
     time: 3.1,
     word: 'ズドォォン',
     stage: 'shokei',
@@ -232,7 +232,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   psy: {
     name: 'クリムゾンフレア',
     read: 'くりむぞんふれあ',
-    line: '落ちろ、紅き太陽。全てを灰に還せ',
+    line: '落ちろ、紅き太陽',
     time: 3.5,
     word: 'ドゴォォォン',
     element: 'fire',

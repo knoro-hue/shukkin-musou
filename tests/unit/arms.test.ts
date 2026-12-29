@@ -140,7 +140,7 @@ describe('武器の成長', () => {
     ).toEqual(new Set(SHARD_IDS)));
   it('古い保存や壊れた値を直す', () => {
     const l = reviveLife({
-      hero: 'taira',
+      hero: 'shino',
       arms: { fists: { rank: 99, kind: 8, kinds: [7], nodes: ['x' as never], slots: [7] } },
     });
     expect(l.arms.fists).toEqual({ rank: LR_MAX, kind: 0, kinds: [0], nodes: [], slots: [] });

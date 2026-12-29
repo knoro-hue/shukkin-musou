@@ -43,15 +43,15 @@ const CUTS = {
       [2.0, 2.8, 'a'],
     ],
   },
-  rulers: duel('hayase', 'rulers', [tech(5), HIT], 7),
-  harisen: duel('iwakura', 'harisen', [tech(4), HIT], 7),
-  fists: duel('taira', 'fists', [tech(4), HIT], 7),
-  stapler: duel('matoba', 'stapler', [HIT, tech(1)], 6),
-  psy: duel('fumizuki', 'psy', [tech(2), HIT], 6),
+  rulers: duel('fumiriya', 'rulers', [tech(5), HIT], 7),
+  harisen: duel('shibu', 'harisen', [tech(4), HIT], 7),
+  fists: duel('shino', 'fists', [tech(4), HIT], 7),
+  stapler: duel('fumiriya', 'stapler', [HIT, tech(1)], 6),
+  psy: duel('shibu', 'psy', [tech(2), HIT], 6),
   // 相手の番：受け流して切り返す
-  parry: { ...duel('hayase', 'rulers', [{ kind: 'guard' }], 6), wait: 0 },
+  parry: { ...duel('fumiriya', 'rulers', [{ kind: 'guard' }], 6), wait: 0 },
   // 必殺技
-  special: { ...duel('hayase', 'rulers', [{ kind: 'special' }], 7), gauge: 100 },
+  special: { ...duel('fumiriya', 'rulers', [{ kind: 'special' }], 7), gauge: 100 },
 };
 const s = await serve(),
   seen = [];

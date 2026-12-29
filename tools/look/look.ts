@@ -39,7 +39,7 @@ const LOOP: Record<string, number> = { walk: 1.4, run: 6.2, rush: 9, zombie: 1.3
   out = sample();
 names.forEach((n, row) => {
   const m: CharModel =
-    who === 'hero' ? heroModel('taira') : who.length === 1 ? bossModel(who as 'M') : enemyModel(who as 'tout');
+    who === 'hero' ? heroModel('shino') : who.length === 1 ? bossModel(who as 'M') : enemyModel(who as 'tout');
   s.add(m.group);
   const wp = q.get('weapon');
   if (wp) {
