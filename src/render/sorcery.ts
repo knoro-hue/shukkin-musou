@@ -154,7 +154,7 @@ export class Sorcery {
           `attribute vec4 iA, iB, iC; uniform float uT; varying vec2 v; varying vec3 vC; varying float vA, vZ;
 void main(){ float k = (uT - iA.w) / iB.w; vA = k; v = position.xy; vC = iC.rgb; if (k < 0. || k >= 1.) { gl_Position = vec4(0., 0., 2., 1.); return; }
   float e = k * k * (1.6 - .6 * k), a = (iC.w - .5) * 5. * e, c = cos(a), s = sin(a); vec3 o = iB.xyz * (1. - e); o.xz = mat2(c, -s, s, c) * o.xz; o.y += sin(k * 3.14) * .16 * (iC.w - .3);
-  float r = (.035 + iC.w * .055) * smoothstep(0., .22, k) * (1. - .55 * smoothstep(.72, 1., k)); vec4 m = viewMatrix * vec4(iA.xyz + o, 1.); vZ = smoothstep(.7, 2.2, -m.z); m.xy += position.xy * r * 3.2; gl_Position = projectionMatrix * m; }`,
+  float r = (.035 + iC.w * .055) * smoothstep(0., .22, k) * (1. - .55 * smoothstep(.72, 1., k)); vec4 m = viewMatrix * vec4(iA.xyz + o, 1.); vZ = smoothstep(1.3, 3., -m.z); m.xy += position.xy * r * 3.2; gl_Position = projectionMatrix * m; }`,
           `varying vec2 v; varying vec3 vC; varying float vA, vZ; void main(){ float r = length(v) * 3.2; if (r > 3.2) discard; float ball = smoothstep(1.05, .75, r), halo = exp(-r * 1.7) * .5 * smoothstep(3.2, 2., r), hi = smoothstep(.75, .0, length(v * 3.2 - vec2(-.28, .34)));
   vec3 m = pure(vC), c = m * halo * 1.1 + mix(m, vec3(1.), .35 + hi * .65) * ball * 1.35; float k = smoothstep(0., .15, vA) * (1. - smoothstep(.93, 1., vA)) * vZ; gl_FragColor = vec4(c, ball * .75 + halo * .2) * k; ${TAIL}`,
         ),
