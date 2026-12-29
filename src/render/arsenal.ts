@@ -351,6 +351,35 @@ export function weaponGeometry(id: WeaponId, kind = 0, tier = 0, tip = false): T
   return g.build();
 }
 
+/** 太刀の鞘。黒い漆に、口と先の金具。tip は刃先までの長さ、k は太刀に掛けた倍率 */
+export function sheathGeometry(tip: number, k: number): THREE.BufferGeometry {
+  const g = new Tinted({}),
+    { span } = HILT.harisen!,
+    a = span[1] * k + 0.012,
+    L = tip + 0.03 - a,
+    N = 7;
+  // 反りに沿って、短い筒をつなぐ
+  for (let i = 0; i < N; i++) {
+    const y = a + (L * (i + 0.5)) / N,
+      q = (i + 0.5) / N,
+      bow = 0.105 * k * q * q * 0.5;
+    g.add(new THREE.CylinderGeometry(1, 1, L / N + 0.012, 14).scale(0.016 * k, 1, 0.038 * k), WRAP, {
+      p: [0, y, -bow],
+      line: 0.8,
+    });
+  }
+  g.add(new THREE.CylinderGeometry(1, 1, 0.02, 14).scale(0.0185 * k, 1, 0.041 * k), BRASS, {
+    p: [0, a + 0.008, 0],
+    line: 0,
+  })
+    .add(new THREE.CylinderGeometry(1, 1, 0.045, 14).scale(0.018 * k, 1, 0.04 * k), BRASS, {
+      p: [0, a + L - 0.02, -0.048 * k],
+      line: 0.6,
+    })
+    .add(new THREE.TorusGeometry(0.012, 0.003, 6, 14), IRON, { p: [0.02 * k, a + L * 0.18, 0], line: 0 });
+  return g.build();
+}
+
 /** 魔導書の片側だけ。開け閉めのために、左右を別々に動かす */
 export function bookHalf(s: 1 | -1, kind = 0, tier = 0): THREE.BufferGeometry {
   const g = new Tinted(tint(kind, tier));

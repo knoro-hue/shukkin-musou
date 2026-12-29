@@ -541,6 +541,7 @@ export class Game extends MenuFlow {
       P.blur = C.flash * 0.6;
       P.split = 0.12 + C.flash * 0.6;
       P.drama = P.negative = P.lines = P.mono = P.haze = 0;
+      P.air = null;
       P.flash = C.flash * (store.data.settings.shake ? 0.8 : 0.3);
       P.center.set(0.5, 0.5);
       P.dof = 1;
@@ -582,6 +583,7 @@ export class Game extends MenuFlow {
       P.heatT = (P.heatT + 1 / 60) % 1000;
     } else P.heat.w = 0;
     w.cast(this.display.shade);
+    P.air = f.air;
     P.render(w.scene, w.cam.cam);
     this.display.shade.off();
     w.shade();

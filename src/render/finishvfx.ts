@@ -266,7 +266,8 @@ export class FinishVFXRunner {
       }
       case 'slash_cross': {
         const mid = spec.tilt ?? 0,
-          fan = spec.fan ?? 0;
+          fan = spec.fan ?? 0,
+          wind = this.el.kind === 'wind';
         for (const f of foes)
           for (let i = 0; i < each; i++) {
             const k = each > 1 ? i / (each - 1) - 0.5 : 0,
@@ -276,11 +277,13 @@ export class FinishVFXRunner {
               [f.x, f.y + off, f.z, mid + k * fan],
               [
                 1.9 * z * (1 - Math.abs(k) * 0.15),
-                (0.075 - Math.min(0.04, each * 0.003)) * Math.sqrt(z),
+                (0.075 - Math.min(0.04, each * 0.003)) * Math.sqrt(z) * (wind ? 0.3 : 0.7),
                 (i * 0.14) / each,
                 i % 2 ? -0.07 : 0.07,
               ],
             );
+            // 風は、線ではなく、飛び抜ける空気の刃が切る
+            if (wind && i < 6) fx.sever(f.x, f.y + off, f.z, dir + k * 0.5, mid + k * fan, 1.05 * Math.sqrt(z), 15);
           }
         break;
       }
@@ -289,6 +292,21 @@ export class FinishVFXRunner {
         for (let i = 0; i < spec.n; i++) {
           // 打った向きへ、体を抜けて進みながら広がる
           const go = lay ? 0 : i * 0.62;
+          if (this.el.kind !== 'light') {
+            // 空気の圧が、体を抜けて走る
+            if (lay) fx.air.ring(T.x, 0.12 + i * 0.1, T.z, 0, (2.3 + i * 0.5) * z, 0.45, 1.2, true);
+            else
+              fx.air.ring(
+                T.x + Math.sin(dir) * go,
+                T.y,
+                T.z + Math.cos(dir) * go,
+                dir,
+                (0.85 + i * 0.32) * z,
+                0.4,
+                1.3,
+              );
+            continue;
+          }
           s.rings.add(
             [
               T.x + Math.sin(dir) * go,
@@ -299,6 +317,12 @@ export class FinishVFXRunner {
             [lay ? 0 : Math.sin(dir), lay ? 1 : 0.04, lay ? 0 : Math.cos(dir), i * 0.045],
             [0.4, (0.13 - i * 0.012) * z, i, 0],
           );
+        }
+        if (this.el.kind !== 'light') {
+          fx.air.shock(T.x, T.y, T.z, 2.2 * z, 0.5, 1.2);
+          fx.ring(T.x, T.z, 2.6 * z);
+          if (spec.crack) fx.blaze.crack(T.x, T.z, 2 * z, this.el, 2);
+          break;
         }
         if (!lay && spec.n > 4) s.rings.add([T.x, 0.1, T.z, 3 * z], [0, 1, 0, 0.03], [0.45, 0.12, 0, 0]);
         if (spec.crack) s.cracks.add([T.x, 0.04, T.z, 2.5 * z], [rand(0, 1), 0, 13, 0]);

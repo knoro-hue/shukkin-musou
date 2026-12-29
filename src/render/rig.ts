@@ -7,7 +7,8 @@ import { CEL } from '../config/look';
 import { CHAIN, GRIP, type Stance } from '../config/stance';
 import { keyOf, keyTime } from '../config/keys';
 import { palmOf, type Palm } from './grip';
-import { solve } from './keypose';
+import { SLACK, solve } from './keypose';
+
 import { GeoBag, type PartOpt } from './geo';
 import { outlineMaterial, toonMaterial } from './materials';
 import { caster } from './shade';
@@ -135,6 +136,8 @@ export class RigBuilder {
 
 /** 手付けの姿勢で、1コマに回る角度を抑える骨 */
 const FLAIL = [...ARM.map((L) => L.slice(4)), ...LEGS.map((L) => L.slice(0, 3))];
+/** 傾けない */
+const NONE = new THREE.Quaternion();
 export class CharModel {
   readonly group = new THREE.Group();
   readonly bone: Record<string, THREE.Bone> = {};
@@ -500,10 +503,15 @@ export class CharModel {
     if (!uncorrected()) this.arms(dt, snap);
   }
   /** 素材か、手付けの姿勢かを見分けて読む */
+  /** 手の中での、柄の傾き（左、右） */ readonly slack = [new THREE.Quaternion(), new THREE.Quaternion()] as const;
   private read(name: string, t: number, out: typeof TO, more: Brace) {
     const id = keyOf(name);
-    if (!id) return motion(name, t, out, more);
+    if (!id) {
+      for (const q of this.slack) q.slerp(NONE, 0.3);
+      return motion(name, t, out, more);
+    }
     solve(id, keyTime(name, t), this.rest, this.leg, this.sole, out);
+    this.slack.forEach((q, i) => q.slerp(SLACK[i], 0.5));
     return 'air';
   }
   /** 台本が指定した溜め（brace）を追いかけた、いまの値。急に外しても、足腰は1コマで跳ねない */

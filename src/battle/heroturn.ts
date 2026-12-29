@@ -362,7 +362,8 @@ export function* vow(F: Fight, name: string, f: Foe, brief = false): Script {
   const v = first ? recite(F) : null;
   audio.cue('draw', 0.8);
   audio.sfx('charge');
-  w.fx.blaze.circle(p.x, 0, p.z, 1.3, p.hue, all, 2);
+  // 足元の陣は描かない。踏みしめた床から、砂が低く広がる
+  w.fx.ring(p.x, p.z, 1.6);
   let cut = false;
   yield* F.wait(all, (k) => {
     const t = k * all;
@@ -855,7 +856,8 @@ function* declare(F: Fight, name: string, ref: SwingRef, f: Foe): Script {
   const v = recite(F);
   audio.cue('draw', 0.8);
   audio.sfx('charge');
-  w.fx.blaze.circle(p.x, 0, p.z, 1.5, p.hue, all, 2);
+  // 足元の陣は描かない。踏みしめた床から、砂が低く広がる
+  w.fx.ring(p.x, p.z, 1.6);
   let cut = false;
   yield* F.wait(all, (k) => {
     const t = k * all;

@@ -58,8 +58,27 @@ function bend(
 /** 手の骨から見た、握った刃の向き。stance.ts の握りと同じ */
 const BLADE = new THREE.Vector3(0, Math.cos(Math.PI / 2 + 0.12), Math.sin(Math.PI / 2 + 0.12)),
   /** 手の骨から見た、銃口の向き */ MUZZLE = new THREE.Vector3(0, Math.cos(Math.PI + 0.23), Math.sin(Math.PI + 0.23)),
-  /** 手首だけで曲げてよい角度 */ WRIST = 2.1,
-  /** 前腕を、自然な向きへ引き戻す強さ。1 でねじりの半分 */ EASE = 1.05;
+  /** 手首を曲げてよい角度。これより先は、折れて見える */ WRIST = 0.62,
+  /** 手の中で、柄を傾けてよい角度 */ TILT = 0.6,
+  /** 前腕をねじってよい角度 */ ROLL = 1.7;
+/** いま解いた姿勢の、手の中での柄の傾き（左、右）。手の骨の座標 */
+export const SLACK = [new THREE.Quaternion(), new THREE.Quaternion()] as const;
+/** 刃を b へ向けるのに要る、前腕のねじりと、残りの角度 */
+function twist(fa: THREE.Quaternion, hand: THREE.Vector3, grip: THREE.Vector3, b: THREE.Vector3) {
+  const bone = vec().copy(hand).applyQuaternion(fa).normalize(),
+    now = vec().copy(grip).applyQuaternion(fa),
+    u = now.clone().projectOnPlane(bone),
+    v = b.clone().projectOnPlane(bone);
+  let roll = 0;
+  if (v.lengthSq() > 1e-4 && u.lengthSq() > 1e-4) {
+    const a = u.angleTo(v),
+      sign = Math.sign(u.cross(v).dot(bone) || 1);
+    // 真裏へ向くときは、裏返らないよう、ねじりを戻す
+    roll =
+      sign * Math.min(a, ROLL) * (1 - Math.max(0, (a - 2.5) / (Math.PI - 2.5)) ** 2) * Math.min(1, v.length() * 2.2);
+  }
+  return { bone, roll, left: now.applyAxisAngle(bone, roll).angleTo(b) };
+}
 const ELBOW = new THREE.Vector3(-1, 0, 0),
   KNEE = new THREE.Vector3(1, 0, 0);
 
@@ -119,30 +138,41 @@ export function solve(id: KeyId, t: number, rest: readonly THREE.Vector3[], leg:
       far = Math.max(-1, Math.min(1, local.z / (rest[a2].length() + rest[hand].length())));
     set(c, world[TORSO], world[TORSO].clone().multiply(spin([-m * far * 0.42, 0, 0])));
     const sho = base.add(V.copy(rest[a1]).applyQuaternion(world[c])),
-      [ua, fa] = bend(rest[a2], rest[hand], ELBOW, sho, to, vec().set(e[0] * m, e[1], e[2]));
-    set(a1, world[c], ua);
-    const b = V.set(...(n === 'L' ? k.bL : k.bR)),
-      wrist = fa.clone();
-    if (b.lengthSq() > 0.04) {
+      pole = vec().set(e[0] * m, e[1], e[2]),
+      b = vec().set(...(n === 'L' ? k.bL : k.bR)),
+      held = b.lengthSq() > 0.04,
+      grip = gunned(id) ? MUZZLE : BLADE;
+    // 刃の向きに手首を合わせるのではなく、手首が楽になる所へ、ひじを逃がす
+    if (held) {
       b.normalize();
-      // まず前腕をねじり、残りを手首で合わせる
-      const bone = vec().copy(rest[hand]).applyQuaternion(fa).normalize(),
-        now = vec()
-          .copy(gunned(id) ? MUZZLE : BLADE)
-          .applyQuaternion(fa),
-        u = now.clone().projectOnPlane(bone),
-        v = b.clone().projectOnPlane(bone);
-      // 自然な向きへ半分だけ引き戻し、刃が腕と重なる所を通っても、前腕が裏返らないようにする
-      v.addScaledVector(u.normalize(), EASE);
-      if (v.lengthSq() > 1e-4) {
-        const roll = u.angleTo(v) * Math.sign(u.cross(v).dot(bone) || 1);
-        fa.premultiply(quat().setFromAxisAngle(bone, roll));
-        wrist.copy(fa);
-        now.applyAxisAngle(bone, roll);
+      const line = to.clone().sub(sho).normalize();
+      let sum = 0,
+        turn = 0;
+      for (let q = -4; q <= 4; q++) {
+        const d = q * 0.24,
+          f = bend(rest[a2], rest[hand], ELBOW, sho, to, pole.clone().applyAxisAngle(line, d))[1],
+          w = Math.exp(-7 * (twist(f, rest[hand], grip, b).left + 0.32 * Math.abs(d)));
+        sum += w;
+        turn += w * d;
       }
-      const bend = quat().setFromUnitVectors(now, b),
-        much = 2 * Math.acos(Math.min(1, Math.abs(bend.w)));
-      wrist.premultiply(quat().slerp(bend, Math.min(1, WRIST / Math.max(0.01, much))));
+      pole.applyAxisAngle(line, turn / sum);
+    }
+    const [ua, fa] = bend(rest[a2], rest[hand], ELBOW, sho, to, pole);
+    set(a1, world[c], ua);
+    const wrist = fa.clone();
+    SLACK[i].identity();
+    if (held) {
+      // 前腕のねじり → 手首 → 手の中での柄の傾き、の順に、人の動く範囲だけで合わせる。届かない分は刃がそれる
+      const { bone, roll } = twist(fa, rest[hand], grip, b);
+      fa.premultiply(quat().setFromAxisAngle(bone, roll));
+      wrist.copy(fa);
+      const need = quat().setFromUnitVectors(vec().copy(grip).applyQuaternion(fa), b),
+        much = 2 * Math.acos(Math.min(1, Math.abs(need.w)));
+      wrist.premultiply(quat().slerp(need, Math.min(1, WRIST / Math.max(0.01, much))));
+      const inHand = b.clone().applyQuaternion(wrist.clone().invert()),
+        rest_ = quat().setFromUnitVectors(grip, inHand),
+        more = 2 * Math.acos(Math.min(1, Math.abs(rest_.w)));
+      SLACK[i].slerp(rest_, Math.min(1, TILT / Math.max(0.01, more)));
     }
     set(a2, ua, fa);
     set(hand, fa, wrist);

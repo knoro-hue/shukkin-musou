@@ -3,6 +3,7 @@ import type { Grade } from '../config/look';
 import type { Level } from './tier';
 import { CELFX } from '../config/celfx';
 import { SPARE, SPARE_GLSL, spare } from './glare';
+import type { Air } from './air';
 
 const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const quad = (fs: string, u: Record<string, unknown>) =>
@@ -33,6 +34,8 @@ export class Post {
   /** 空気のゆがみ：中心、輪の半径、強さ */ readonly wave = new THREE.Vector4(0.5, 0.5, 0, 0);
   /** 熱のゆらぎ：中心、半径（画面の高さに対する割合）、強さ */ readonly heat = new THREE.Vector4(0.5, 0.5, 0.3, 0);
   /** ゆらぎを進める時刻 */ heatT = 0;
+  /** 空気のゆがみの元（air.ts）。描くものがある間だけ使う */ air: Air | null = null;
+  private bend: THREE.WebGLRenderTarget | null = null;
   grade!: Grade;
   /** 武器を握っている手の骨。この周りだけ光を弱める */ hands: THREE.Object3D[] = [];
   private size = new THREE.Vector2();
@@ -71,7 +74,7 @@ export class Post {
     { t: null, px: new THREE.Vector2(), clip: new THREE.Vector2(), tan2: new THREE.Vector2() },
   );
   private mix = quad(
-    `${SPARE_GLSL}varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx, dpx; uniform float ink; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash, drama, neg, lines; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave, heat; uniform float aspect, heatT;
+    `${SPARE_GLSL}varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx, dpx; uniform float ink; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash, drama, neg, lines; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave, heat; uniform float aspect, heatT, airOn; uniform sampler2D air;
     // 明るすぎる色は、色味を残したまま抑え、ごく強い光の芯だけ白くする
     vec3 shoulder(vec3 c){ float m = max(c.r, max(c.g, c.b)); if (m < .78) return c; float n = .78 + .22 * (1. - exp(-(m - .78) / .7)); return mix(c * n / m, vec3(n), smoothstep(2.2, 11., m) * .85); }
     // 奥行きの逆数は、平らな面の上では画面に沿ってまっすぐ変わる。折れや段差の所だけに線が出る
@@ -81,7 +84,9 @@ export class Post {
       vec2 d = v - mid, at = v; if (wave.w > .001) { vec2 q = (v - wave.xy) * vec2(aspect, 1.); float l = length(q), k = (l - wave.z) * 11.; at -= q / max(l, .001) * exp(-k * k) * wave.w / vec2(aspect, 1.); }
       // 熱い空気。下から上へ流れる細かな波で、景色だけをわずかに揺らす
       if (heat.w > .001) { vec2 q = (v - heat.xy) * vec2(aspect, .62); float k = smoothstep(heat.z, 0., length(q)) * heat.w, y = v.y * 58. - heatT * 13.; at += vec2(sin(y + sin(v.x * 31. + heatT * 4.) * 1.6) + .5 * sin(y * 2.3 + v.x * 47.), sin(v.x * 52. + heatT * 7.) * .5) * k * .0022; }
-      vec3 c = texture2D(t, at).rgb;
+      // 空気の濃い所は、向こうの景色をずらし、わずかに明るく・暗くする
+      vec3 thick = vec3(0.); if (airOn > .5) { thick = texture2D(air, v).rgb; at -= clamp(thick.xy, -.05, .05) / vec2(aspect, 1.); }
+      vec3 c = texture2D(t, at).rgb; c = c * (1. + clamp(thick.z, -.4, .7)) + max(thick.z, 0.) * .1;
       if (dof.w > 0.) { float z = texture2D(deep, v).r, solid = step(z, .999999); z = clip.x * clip.y / (clip.y - z * (clip.y - clip.x)); float o = (texture2D(ao, v + apx * vec2(.5, 1.5)).r + texture2D(ao, v + apx * vec2(-1.5, .5)).r + texture2D(ao, v + apx * vec2(-.5, -1.5)).r + texture2D(ao, v + apx * vec2(1.5, -.5)).r) * .25; c *= mix(vec3(.2, .22, .36), vec3(1.), o); if (solid > .5) c *= mix(vec3(1.), vec3(.2, .17, .3), line(at, z) * ink);
         c = mix(c, texture2D(soft, v).rgb, smoothstep(dof.x, dof.y, z) * dof.z * solid); }
       if (blur > .01) { float e = blur * smoothstep(.08, .6, length(d)); for (int i = 1; i < 7; i++) c += texture2D(t, v - d * e * float(i) * .035).rgb; c /= 7.; }
@@ -125,6 +130,8 @@ export class Post {
       wave: this.wave,
       heat: this.heat,
       heatT: 0,
+      airOn: 0,
+      air: null,
       aspect: 2,
     },
   );
@@ -161,6 +168,8 @@ export class Post {
     this.main = null;
     this.last?.dispose();
     this.last = null;
+    this.bend?.dispose();
+    this.bend = null;
     for (const c of [...this.chain, ...this.shade, ...this.soft]) c.dispose();
     this.chain = [];
     this.shade = [];
@@ -258,6 +267,27 @@ export class Post {
     this.r.render(this.scene, this.cam);
   }
 
+  /** 空気のゆがみを、半分の細かさの絵に描く。軽い画質では出さない */
+  private breathe(cam: THREE.PerspectiveCamera) {
+    const u = this.mix.uniforms,
+      r = this.r,
+      on = !!this.air && (this.level === 'full' || this.level === 'mid') && this.air.on;
+    u.airOn.value = on ? 1 : 0;
+    if (!on) return;
+    this.bend ??= new THREE.WebGLRenderTarget(this.main!.width >> 1, this.main!.height >> 1, {
+      type: THREE.HalfFloatType,
+      depthBuffer: false,
+    });
+    const old = r.getClearColor(this.ink),
+      a = r.getClearAlpha();
+    r.setClearColor(0x000000, 0);
+    r.setRenderTarget(this.bend);
+    r.clear();
+    r.render(this.air!.scene, cam);
+    r.setClearColor(old, a);
+    u.air.value = this.bend.texture;
+  }
+  private ink = new THREE.Color();
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
     const r = this.r;
     r.info.autoReset = false;
@@ -272,6 +302,7 @@ export class Post {
     if (!this.main) this.make();
     r.setRenderTarget(this.main);
     r.render(scene, cam);
+    this.breathe(cam);
     const auto = r.autoClear,
       C = this.chain,
       q = this.mix.uniforms,

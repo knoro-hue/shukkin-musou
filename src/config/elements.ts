@@ -1,6 +1,6 @@
 import type { BossId } from './bosses';
 import type { EnemyId } from './enemies';
-import { ELEMENTS, HOLY, STONE, type Element } from './look';
+import { ELEMENTS, HOLY, REAL, STONE, type Element } from './look';
 import type { StyleId } from './moves';
 
 /** 属性。武器ごとに決まり、魔導書だけが術ごとに使い分ける */
@@ -64,5 +64,5 @@ export const elementOf = (style: StyleId): ElementId => ELEMENTS[style].kind;
 /** 技に乗せる属性。id は術が決める属性、dark は魔導書の紫のまま見せる術（黒い炎・重力・次元の穴） */
 export const imbued = (style: StyleId, id?: ElementId, dark = !id): ElementDef => {
   const d = ELEMENT[id ?? elementOf(style)];
-  return style === 'psy' && dark ? { ...d, a: ELEMENTS.psy.a, b: ELEMENTS.psy.b } : d;
+  return style === 'psy' && dark ? { ...d, a: ELEMENTS.psy.a, b: ELEMENTS.psy.b } : { ...d, ...REAL[d.kind] };
 };

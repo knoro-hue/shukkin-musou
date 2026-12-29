@@ -137,6 +137,7 @@ export class Sorcery {
     uK: { value: new THREE.Vector4() },
     uA: { value: new THREE.Color() },
     uB: { value: new THREE.Color() },
+    /** 濃さ */ uO: { value: 1 },
   };
   private flakes: THREE.Mesh;
   private stormEnd = 0;
@@ -174,7 +175,7 @@ export class Sorcery {
           `attribute vec4 iA, iB, iC; uniform float uT; varying vec2 v; varying vec3 vC; varying float vA, vZ;
 void main(){ float k = (uT - iA.w) / iB.w; vA = k; v = position.xy; vC = iC.rgb; if (k < 0. || k >= 1.) { gl_Position = vec4(0., 0., 2., 1.); return; }
   float e = k * k * (1.6 - .6 * k), a = (iC.w - .5) * 5. * e, c = cos(a), s = sin(a); vec3 o = iB.xyz * (1. - e); o.xz = mat2(c, -s, s, c) * o.xz; o.y += sin(k * 3.14) * .16 * (iC.w - .3);
-  float r = (.035 + iC.w * .055) * smoothstep(0., .22, k) * (1. - .55 * smoothstep(.72, 1., k)); vec4 m = viewMatrix * vec4(iA.xyz + o, 1.); vZ = smoothstep(1.3, 3., -m.z); m.xy += position.xy * r * 3.2; gl_Position = projectionMatrix * m; }`,
+  float r = (.02 + iC.w * iC.w * .04) * smoothstep(0., .22, k) * (1. - .55 * smoothstep(.72, 1., k)); vec4 m = viewMatrix * vec4(iA.xyz + o, 1.); vZ = smoothstep(1.3, 3., -m.z); m.xy += position.xy * r * 3.2; gl_Position = projectionMatrix * m; }`,
           `varying vec2 v; varying vec3 vC; varying float vA, vZ; void main(){ float r = length(v) * 3.2; if (r > 3.2) discard; float ball = smoothstep(1.05, .75, r), halo = exp(-r * 1.7) * .5 * smoothstep(3.2, 2., r), hi = smoothstep(.75, .0, length(v * 3.2 - vec2(-.28, .34)));
   vec3 m = pure(vC), c = m * halo * 1.1 + mix(m, vec3(1.), .35 + hi * .65) * ball * 1.35; float k = smoothstep(0., .15, vA) * (1. - smoothstep(.93, 1., vA)) * vZ; gl_FragColor = vec4(c, ball * .75 + halo * .2) * k; ${TAIL}`,
         ),
@@ -355,7 +356,7 @@ void main(){ float t = uT - iA.w, k = clamp(t / iC.w, 0., 1.), g = iC.y > 0. ? s
           `attribute vec4 iA; uniform float uT; uniform vec4 uC, uV, uK; varying vec2 v; varying float vO, vS;
 vec3 at(float t){ float r = uC.w * sqrt(mix(.02, 1., iA.x)) * (1. + .16 * sin(t * 2. + iA.w * 40.)), a = iA.y * 6.2832 + t * uV.y * mix(1.7, .7, iA.x), y = fract(iA.z + t * uV.z * mix(.7, 1.3, iA.w) / uV.x) * uV.x; return uC.xyz + vec3(sin(a) * r, y, cos(a) * r) + vec3(sin(t * 5. + iA.w * 30.) * .18 + fract(t * .5 + iA.z) * uK.w, sin(t * 4. + iA.x * 50.) * .1, 0.); }
 void main(){ v = position.xy; vS = iA.w; float t = uT - uK.x; vO = smoothstep(0., .25, t - iA.z * .25) * (1. - smoothstep(uK.y - .4, uK.y, t)); vec3 p = at(t), d = at(t + .02) - p; d.y = uV.z * mix(.7, 1.3, iA.w) * .02; vec4 m = viewMatrix * vec4(p, 1.); vec2 g = (viewMatrix * vec4(d, 0.)).xy; float sp = length(g); g = sp > 1e-5 ? g / sp : vec2(0., 1.); float s = uV.w * mix(.4, 1.5, iA.w * iA.w); vO *= smoothstep(.5, 1.6, -m.z); m.xy += g * position.y * s * (1. + uK.z * sp * 18.) + vec2(g.y, -g.x) * position.x * s; gl_Position = projectionMatrix * m; if (vO <= 0. || p.y < .02) gl_Position = vec4(0., 0., 2., 1.); }`,
-          `varying vec2 v; varying float vO, vS; uniform vec3 uA, uB; void main(){ float r = length(v), a = smoothstep(1., .25, r) * vO * mix(.55, 1., vS); vec3 c = mix(uA, uB, step(.45, vS)); gl_FragColor = vec4(c * a, a * .8); ${TAIL}`,
+          `varying vec2 v; varying float vO, vS; uniform vec3 uA, uB; uniform float uO; void main(){ float r = length(v), a = smoothstep(1., .25, r) * vO * mix(.55, 1., vS) * uO; vec3 c = mix(uA, uB, step(.45, vS)); gl_FragColor = vec4(c * a, a * .8); ${TAIL}`,
         ),
       ),
       4.68,
@@ -381,6 +382,7 @@ void main(){ v = position.xy; vS = iA.w; float t = uT - uK.x; vO = smoothstep(0.
           uT: this.time,
           uK: { value: 0 },
           uB: { value: 1 },
+          /** 風の刃は、ほぼ透けて、縁の1本だけが光る */ uW: { value: 0 },
           uA: { value: new THREE.Color() },
           uC: { value: new THREE.Color() },
         },
@@ -391,7 +393,7 @@ void main(){ v = position.xy; vS = iA.w; float t = uT - uK.x; vO = smoothstep(0.
               u,
               // 板の x を弧の角度、y を外の刃から内への深さに使う
               `varying vec2 v; uniform float uK, uB; void main(){ v = vec2(position.x, position.y); float a = position.x * 1.32 * min(1., .35 + uK * 5.), thin = (1. - position.x * position.x), r = 1. - position.y * .5 * thin; vec3 p = vec3(sin(a) * r, 0., cos(a) * r - .55); p.y = (position.y - .3) * .05 * sin(position.x * 3.); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
-              `varying vec2 v; uniform vec3 uA, uC; uniform float uT, uK, uB; void main(){ vec3 m = pure(uA), h = pure(uC); float edge = exp(-v.y * 13.), body = pow(max(0., 1. - v.y), 1.6), n = fbm(vec2(v.x * 3. + uT, v.y * 7. - uT * 5.)), st = ns(vec2(v.x * 26., v.y * 2. - uT * 6.)); float a = body * (.35 + n * .6 + st * .22) * smoothstep(1., .8, abs(v.x)); a = max(a, edge); a *= smoothstep(0., .06, uK) * (1. - smoothstep(.7, 1., uK)); a *= smoothstep(1., .93, abs(v.x));
+              `varying vec2 v; uniform vec3 uA, uC; uniform float uT, uK, uB, uW; void main(){ vec3 m = pure(uA), h = pure(uC); float edge = exp(-v.y * mix(13., 46., uW)), body = pow(max(0., 1. - v.y), 1.6) * mix(1., .2, uW), n = fbm(vec2(v.x * 3. + uT, v.y * 7. - uT * 5.)), st = ns(vec2(v.x * 26., v.y * 2. - uT * 6.)); float a = body * (.35 + n * .6 + st * .22) * smoothstep(1., .8, abs(v.x)); a = max(a, edge); a *= smoothstep(0., .06, uK) * (1. - smoothstep(.7, 1., uK)); a *= smoothstep(1., .93, abs(v.x));
   vec3 c = mix(m * .55, m * 1.15, n) * body * uB + mix(h, vec3(1.), .7) * edge * 2.3; gl_FragColor = vec4(c, 1.) * a; gl_FragColor.a = a * .86; ${TAIL}`,
             ),
           ),
@@ -544,7 +546,17 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
    * 飛ぶ斬撃。dir は走る向き、roll は刃の傾き（0 で水平、1.57 で縦）、size は弧の半径。
    * dark を小さくすると、縁だけが光る黒い刃になる
    */
-  slash(p: P3, dir: THREE.Vector3Like, roll: number, size: number, speed: number, sec: number, el: Hue, dark = 1) {
+  slash(
+    p: P3,
+    dir: THREE.Vector3Like,
+    roll: number,
+    size: number,
+    speed: number,
+    sec: number,
+    el: Hue,
+    dark = 1,
+    clear = 0,
+  ) {
     const m = this.moons[this.moonI++ % this.moons.length];
     V.set(dir.x, dir.y, dir.z).normalize();
     m.v.copy(V).multiplyScalar(speed);
@@ -561,6 +573,7 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
     m.u.uA.value.set(el.a);
     m.u.uC.value.set(el.b);
     m.u.uB.value = dark;
+    m.u.uW.value = clear;
     m.u.uK.value = 0;
     m.t = 0;
     m.sec = sec;
@@ -608,7 +621,7 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
     h: number,
     sec: number,
     el: Hue,
-    { spin = 3, rise = -1.6, size = 0.035, long = 1, side = 0 } = {},
+    { spin = 3, rise = -1.6, size = 0.035, long = 1, side = 0, solid = 1 } = {},
   ) {
     const u = this.stormU,
       t = this.time.value;
@@ -617,6 +630,7 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
     u.uK.value.set(t, sec, long, side);
     u.uA.value.set(el.a);
     u.uB.value.set(el.b);
+    u.uO.value = solid;
     this.stormEnd = t + sec;
     (this.flakes.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(
       FLAKES * (0.4 + 0.6 * this.spray),
