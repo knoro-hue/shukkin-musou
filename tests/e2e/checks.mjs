@@ -2947,69 +2947,67 @@ groups['声のスロットと響き'] = async (n) => {
 };
 groups['空中の向きと戦いの場'] = async (n) => {
   // 宙にいる間は、頭から足への線が相手の側へ傾き、体の正面も相手を向く
-  await Promise.all(
-    [
-      ['fists', 'hayase'],
-      ['rulers', 'fumizuki'],
-      ['harisen', 'iwakura'],
-    ].map(async ([gear, hero]) => {
-      const d = await open(runAt(0, [-6, -40, 0], { hero, gear, owned: [gear] }), {}),
-        r = await d.page.evaluate(() => {
-          const g = __game,
-            p = g.player,
-            w = g.world,
-            bad = [];
-          g.frame = () => {};
-          duel(
-            g.story.actors.find((q) => q.def.foe === 'jerk'),
-            false,
-          );
-          const F = w.fight;
-          p.mine = { ...p.mine, rank: 30 };
-          AUTO = { react: 'dodge' };
-          let air = 0;
-          const look = (name, foe) => {
-            const y = p.special ? p.special.y : p.y;
-            if (y < 1) {
-              look.t = 0;
-              return;
-            }
-            // 傾き始めの一瞬は見ない
-            if ((look.t = (look.t ?? 0) + 1) < 14 || !foe) return;
-            air++;
-            const e = p.model.group.rotation,
-              way = Math.atan2(foe.x - p.x, foe.z - p.z),
-              off = Math.abs(Math.atan2(Math.sin(way - e.y), Math.cos(way - e.y))),
-              far = Math.hypot(foe.x - p.x, foe.z - p.z);
-            // 相手も同じ高さに浮いている間は、水平に向き合う
-            const above = y - (foe.y ?? 0);
-            // 体ごと回りながら昇る技は、相手を向き続けない
-            if (name === '蒼天昇撃') return;
-            if (far > 0.8 && (off > 0.5 || (above > 0.8 && e.x < 0.15)))
-              bad.push(`${name} 高さ${y.toFixed(1)} 横${off.toFixed(2)} 傾き${e.x.toFixed(2)}`);
-          };
-          for (let i = -2; i < F.techs.length; i++) {
-            p.maxHp = p.hp = 1e5;
-            for (const f of w.living) f.maxHp = f.hp = 1e6;
-            until('command');
-            p.gauge = 100;
-            F.choose(i < 0 ? { kind: 'special' } : { kind: 'tech', m: F.techs[i] });
-            for (let k = 0; k < 900; k++) {
-              g.tick(1 / 60);
-              look(i < 0 ? '必殺' : F.techs[i].name, p.special?.foe ?? F.target);
-              if (k > 30 && F.phase === 'command' && !p.special) break;
-            }
+  for (const [gear, hero] of [
+    ['fists', 'hayase'],
+    ['rulers', 'fumizuki'],
+    ['harisen', 'iwakura'],
+  ]) {
+    const d = await open(runAt(0, [-6, -40, 0], { hero, gear, owned: [gear] }), {}),
+      r = await d.page.evaluate(() => {
+        const g = __game,
+          p = g.player,
+          w = g.world,
+          bad = [];
+        g.frame = () => {};
+        duel(
+          g.story.actors.find((q) => q.def.foe === 'jerk'),
+          false,
+        );
+        const F = w.fight;
+        p.mine = { ...p.mine, rank: 30 };
+        AUTO = { react: 'dodge' };
+        let air = 0;
+        const look = (name, foe) => {
+          const y = p.special ? p.special.y : p.y;
+          if (y < 1) {
+            look.t = 0;
+            return;
           }
+          // 傾き始めの一瞬は見ない
+          if ((look.t = (look.t ?? 0) + 1) < 14 || !foe) return;
+          air++;
+          const e = p.model.group.rotation,
+            way = Math.atan2(foe.x - p.x, foe.z - p.z),
+            off = Math.abs(Math.atan2(Math.sin(way - e.y), Math.cos(way - e.y))),
+            far = Math.hypot(foe.x - p.x, foe.z - p.z);
+          // 相手も同じ高さに浮いている間は、水平に向き合う
+          const above = y - (foe.y ?? 0);
+          // 体ごと回りながら昇る技は、相手を向き続けない
+          if (name === '蒼天昇撃') return;
+          if (far > 0.8 && (off > 0.5 || (above > 0.8 && e.x < 0.15)))
+            bad.push(`${name} 高さ${y.toFixed(1)} 横${off.toFixed(2)} 傾き${e.x.toFixed(2)}`);
+        };
+        for (let i = -2; i < F.techs.length; i++) {
+          p.maxHp = p.hp = 1e5;
+          for (const f of w.living) f.maxHp = f.hp = 1e6;
           until('command');
-          run(0.5);
-          return { air, bad: bad.slice(0, 6), rest: p.model.group.rotation.x };
-        });
-      ok(`${n} ${gear}：宙では体ごと相手へ傾いて向く`, r.air > 10 && !r.bad.length, JSON.stringify(r));
-      ok(`${n} ${gear}：地上に戻れば、まっすぐ立つ`, Math.abs(r.rest) < 0.02, r.rest);
-      ok(`${n} ${gear} エラーなし`, !d.errors.length, d.errors.join());
-      await d.browser.close();
-    }),
-  );
+          p.gauge = 100;
+          F.choose(i < 0 ? { kind: 'special' } : { kind: 'tech', m: F.techs[i] });
+          for (let k = 0; k < 900; k++) {
+            g.tick(1 / 60);
+            look(i < 0 ? '必殺' : F.techs[i].name, p.special?.foe ?? F.target);
+            if (k > 30 && F.phase === 'command' && !p.special) break;
+          }
+        }
+        until('command');
+        run(0.5);
+        return { air, bad: bad.slice(0, 6), rest: p.model.group.rotation.x };
+      });
+    ok(`${n} ${gear}：宙では体ごと相手へ傾いて向く`, r.air > 10 && !r.bad.length, JSON.stringify(r));
+    ok(`${n} ${gear}：地上に戻れば、まっすぐ立つ`, Math.abs(r.rest) < 0.02, r.rest);
+    ok(`${n} ${gear} エラーなし`, !d.errors.length, d.errors.join());
+    await d.browser.close();
+  }
   // 場は、駅前と18階の2つ。終われば、元の街へそのまま戻る
   for (const [stage, at, phase, want] of [
     [0, [-6, -40, 0], 'commute', 'akiba'],

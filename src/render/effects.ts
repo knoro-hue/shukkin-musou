@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { rand } from '../core/math';
 import { CELFX } from '../config/celfx';
-import { ELEMENTS, type Element } from '../config/look';
+import { ELEMENTS, GRIT, type Element } from '../config/look';
+import { Air } from './air';
 import { Blaze } from './blaze';
 import { FinishVFXRunner } from './finishvfx';
 import { Board } from './board';
@@ -30,7 +31,7 @@ interface P {
 
 /** 氷の粒の色 */
 export const SNOW = { a: 0xffffff, b: 0xe2f2fb };
-const MAX = 220,
+const MAX = 200,
   SHADOWS = 14,
   STARS = 18;
 
@@ -71,6 +72,7 @@ export class Effects {
   readonly ice = new Ice();
   readonly fire = new Fire();
   readonly magic = new Sorcery();
+  /** 空気のゆがみ */ readonly air = new Air();
   readonly board = new Board();
   /** 床から昇る龍 */ private wyrm = new Dragon();
   private wyrmT = -1;
@@ -118,6 +120,15 @@ export class Effects {
     this.wyrmSec = sec;
   }
   private wyrmFar = false;
+  private neck = new THREE.Vector3();
+  /** 龍の目の場所 */
+  mount(eye: THREE.Vector3) {
+    eye.copy(this.wyrm.body(0));
+    this.neck.copy(this.wyrm.body(0.16)).sub(eye).normalize();
+    // 鼻先より少し前。龍の目に映る景色だけを見せる
+    eye.addScaledVector(this.neck, -2.4);
+    eye.y += 0.7;
+  }
   /** 技の締めの光。進み具合1つで、形・画角・暗転・止めを動かす */ readonly finish: FinishVFXRunner;
   /** 締めの光が決める、背景を沈める量（0〜1）と、画角を広げる角度（度） */ duck = 0;
   fov = 0;
@@ -179,6 +190,7 @@ export class Effects {
     }
     this.blaze.fire = this.fire;
     this.blaze.soul = this.magic;
+    this.blaze.air = this.air;
     this.finish = new FinishVFXRunner(this);
     this.group.add(
       this.blaze.group,
@@ -301,6 +313,35 @@ export class Effects {
         i % 4 ? color : 0x282c34,
       );
   }
+  /** 銃口から吹く火と、後に残る煙。dir は撃つ向き */
+  muzzle(x: number, y: number, z: number, dir: number, k = 1) {
+    const s = Math.sin(dir),
+      c = Math.cos(dir);
+    for (let i = 0; i < 5 * k; i++) {
+      const v = rand(2, 6) * k;
+      this.fire.lick({
+        x,
+        y,
+        z,
+        v: [s * v + rand(-0.6, 0.6), rand(-0.3, 0.7), c * v + rand(-0.6, 0.6)],
+        life: rand(0.07, 0.16),
+        size: rand(0.09, 0.15) * k,
+        rise: 1,
+      });
+    }
+    for (let i = 0; i < 3; i++)
+      this.fire.smoke({
+        x,
+        y,
+        z,
+        v: [s * rand(0.6, 2), rand(0.2, 0.6), c * rand(0.6, 2)],
+        life: rand(0.7, 1.2),
+        size: rand(0.1, 0.18) * k,
+        rise: 0.7,
+        tint: 0xb4b2ae,
+      });
+    this.air.shock(x, y, z, 0.7 * k, 0.2, 1);
+  }
   /** 銃から飛び出す薬莢 */
   shell(x: number, y: number, z: number) {
     this.emit(x, y, z, [rand(-1.6, 1.6), rand(1.6, 3), rand(-1.6, 1.6)], rand(0.5, 0.8), rand(0.028, 0.045), 0xd8b050);
@@ -372,8 +413,8 @@ export class Effects {
     }
   }
   /** 渦を巻いて走る風。白い筋と、巻き上げた土ぼこり */
-  gale(x: number, y: number, z: number, n: number, r: number, el: Element) {
-    for (let i = 0; i < n; i++) {
+  gale(x: number, y: number, z: number, n: number, r: number) {
+    for (let i = 0; i < Math.ceil(n * 0.6); i++) {
       const a = rand(0, 6.283),
         q = r * rand(0.3, 1),
         s = 5 + r * 4;
@@ -383,11 +424,66 @@ export class Effects {
         z: z + Math.sin(a) * q,
         v: [-Math.sin(a) * s + Math.cos(a) * 2, rand(0.4, 2.6), Math.cos(a) * s + Math.sin(a) * 2],
         life: rand(0.4, 0.8),
-        size: rand(0.18, 0.4) * Math.min(1.6, r),
+        size: rand(0.4, 0.8) * Math.min(1.6, r),
         rise: 1.5,
-        tint: i % 3 ? 0xdcefe2 : el.a,
+        tint: i % 3 ? GRIT.b : 0xffffff,
       });
     }
+    this.blaze.grit(x, y, z, Math.ceil(n * 0.8), 3 + r * 2);
+  }
+  /** 風に巻き込まれて舞う、切れ端と木の葉 */
+  scraps(x: number, y: number, z: number, n: number, v = 4) {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, 6.28),
+        s = rand(0.4, 1) * v;
+      this.emit(
+        x + Math.cos(a) * 0.2,
+        Math.max(0.1, y + rand(-0.4, 0.4)),
+        z + Math.sin(a) * 0.2,
+        [Math.cos(a) * s, rand(0.5, 1) * v, Math.sin(a) * s],
+        rand(0.7, 1.4),
+        rand(0.035, 0.1),
+        [0x59703a, 0x7d8a4a, 0xcfc8b8, 0x8c7a5a, 0xe6e2d8][i % 5],
+        true,
+        5,
+      );
+    }
+  }
+  /**
+   * 風の刃で切る。見えない刃が dir へ走り、通った床が裂け、遅れて土ぼこりと切れ端が吹き出す。
+   * roll は刃の傾き（0 で水平、1.57 で縦）、s は大きさ
+   */
+  sever(x: number, y: number, z: number, dir: number, roll: number, s = 1, speed = 13) {
+    const sx = Math.sin(dir),
+      sz = Math.cos(dir),
+      sec = 0.34,
+      r = 1.15 * s,
+      p = { x: x - sx * speed * 0.09, y, z: z - sz * speed * 0.09 };
+    this.air.blade(p, dir, roll, r, 1.25, speed, sec, 1.25);
+    this.magic.slash(p, { x: sx, y: 0, z: sz }, roll, r, speed, sec, { a: 0xd9dcda, b: 0xffffff }, 0.5, 1);
+    // 縦に近い刃ほど、床を長く裂く
+    const deep = Math.abs(Math.sin(roll));
+    if (deep > 0.3) {
+      const len = (1.6 + deep * 2.2) * s;
+      this.blaze.gash(x + sx * 0.5, z + sz * 0.5, dir + rand(-0.08, 0.08), len, 0.34 * s);
+      for (let i = 0; i < 7; i++) {
+        const q = (i / 6 - 0.4) * len,
+          gx = x + sx * q,
+          gz = z + sz * q;
+        this.fire.smoke({
+          x: gx,
+          y: 0.12,
+          z: gz,
+          v: [sx * 1.5 + rand(-0.7, 0.7), rand(0.8, 2.6), sz * 1.5 + rand(-0.7, 0.7)],
+          life: rand(0.5, 1),
+          size: rand(0.12, 0.26) * s,
+          rise: 0.3,
+          tint: GRIT.a,
+        });
+        this.blaze.grit(gx, 0.1, gz, 2, 4);
+      }
+    }
+    this.scraps(x, y, z, Math.round(3 * s), 3.4);
   }
   /** 属性に合わせた爆発。s は大きさ */
   blast(x: number, y: number, z: number, s: number, el: Element) {
@@ -400,28 +496,11 @@ export class Effects {
       M.storm({ x, y: 0, z }, 2.6 * s, 3.2 * s, 1.5, SNOW, { spin: 5, rise: 1.4, size: 0.034, long: 1.2 });
       this.debris(x, z, 0.8, Math.round(12 * s), 0xe2f1f8);
     } else if (el.kind === 'wind') {
-      this.gale(x, y, z, Math.round(30 * s), 1.5 * s, el);
-      M.storm(
-        { x, y: 0, z },
-        2.2 * s,
-        4 * s,
-        1.1,
-        { a: 0x9ff0c4, b: 0xffffff },
-        { spin: 11, rise: 5, size: 0.026, long: 3 },
-      );
-      for (let i = 0; i < 4; i++) {
-        const a = i * 1.571 + rand(0, 1);
-        M.slash(
-          { x, y, z },
-          { x: Math.sin(a), y: rand(-0.1, 0.5), z: Math.cos(a) },
-          rand(-0.9, 0.9),
-          1.3 * s,
-          6 * s,
-          0.4,
-          el,
-          0.7,
-        );
-      }
+      this.gale(x, y, z, Math.round(18 * s), 1.5 * s);
+      this.air.shock(x, y, z, 2.6 * s, 0.5, 1.2);
+      M.storm({ x, y: 0, z }, 2.2 * s, 3.4 * s, 0.9, GRIT, { spin: 11, rise: 3, size: 0.013, long: 1.4, solid: 0.5 });
+      for (let i = 0; i < 5; i++) this.sever(x, y, z, i * 1.257 + rand(0, 0.6), rand(-1.5, 1.5), 1.1 * s, 15);
+      this.scraps(x, y, z, Math.round(14 * s), 6);
     } else if (el.kind === 'bolt') {
       M.crackle({ x, y, z }, Math.round(9 * s), 2.4 * s, el, 0.3);
       B.sparks(x, y, z, Math.round(26 * s), el, 13);
@@ -448,8 +527,12 @@ export class Effects {
     else if (el.kind === 'water') {
       this.chill(x, y, z, Math.round(3 * k), 1.6, 0.3 * k);
       this.powder(x, y, z, Math.round(11 * k), 5);
-    } else if (el.kind === 'wind') this.gale(x, y, z, Math.round(5 * k), 0.6 * k, el);
-    else if (el.kind === 'bolt') this.magic.crackle({ x, y, z }, Math.round(2 + 2 * k), 0.8 * k, el, 0.16);
+    } else if (el.kind === 'wind') {
+      // 切れた所から、土ぼこりと布の切れ端が散る
+      this.blaze.grit(x, y, z, Math.round(9 * k), 6);
+      this.scraps(x, y, z, Math.round(3 * k), 3.6);
+      this.air.shock(x, y, z, 0.8 * k, 0.22, 0.8);
+    } else if (el.kind === 'bolt') this.magic.crackle({ x, y, z }, Math.round(2 + 2 * k), 0.8 * k, el, 0.16);
   }
   /** 空を巡る龍の体から、黒い炎がはがれ続ける */
   private trail() {
@@ -576,6 +659,25 @@ export class Effects {
     this.blaze.sparks(x, y, z, 14, ELEMENTS.fists, 9);
   }
   ring(x: number, z: number, r: number, color = 0xffffff, t = 0.4) {
+    // 色を伝えたい輪（回復など）だけ線で描く。足元の衝撃は、床を走る空気と土ぼこりで見せる
+    this.c.set(color);
+    if (Math.min(this.c.r, this.c.g, this.c.b) > 0.3) {
+      this.air.ring(x, 0.12, z, 0, r, t * 1.2, 1, true);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * 6.283 + rand(-0.2, 0.2);
+        this.fire.smoke({
+          x: x + Math.cos(a) * 0.3,
+          y: 0.1,
+          z: z + Math.sin(a) * 0.3,
+          v: [Math.cos(a) * r * 2.6, rand(0.1, 0.5), Math.sin(a) * r * 2.6],
+          life: rand(0.35, 0.6),
+          size: rand(0.1, 0.2),
+          rise: 0.3,
+          tint: GRIT.a,
+        });
+      }
+      return;
+    }
     const b = this.rings.find((q) => q.t <= 0) ?? this.rings[0];
     b.t = b.max = t;
     b.r = r;
@@ -652,6 +754,7 @@ export class Effects {
     this.petals.update(game);
     this.fire.update(game);
     this.magic.update(game);
+    this.air.update(game);
     this.spirit.update(game);
     this.ice.update(game);
     this.board.update(dt);
@@ -713,6 +816,7 @@ export class Effects {
     this.petals.clear();
     this.fire.clear();
     this.magic.clear();
+    this.air.clear();
     this.spirit.hide();
     this.ice.hide();
     this.board.hide();

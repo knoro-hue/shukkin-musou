@@ -14,6 +14,7 @@ export interface Mark {
   /** この印へ入る速さ。0 でなめらか、1 で一定、大きいほど加速、負なら減速 */ e?: number;
 }
 export interface FoeMark extends Mark {
+  /** 呑まれて見えなくなる、また現れる */ gone?: boolean;
   /** 渦に巻かれて回る半径（m）と、角度（rad） */ r?: number;
   a?: number;
   /** この印からの姿勢 */ key?: KeyId;
@@ -122,8 +123,17 @@ export type CueId =
   | 'blackarm'
   | 'prowl'
   | 'devour'
-  | 'tempest';
+  | 'tempest'
+  | 'redball'
+  | 'blackhole'
+  | 'still'
+  | 'ride'
+  | 'sheathe'
+  | 'unsheathe'
+  | 'sonic';
 export type StageShot =
+  | 'meteor'
+  | 'iai'
   | 'low'
   | 'side'
   | 'pass'
@@ -1068,37 +1078,40 @@ export const STAGES = {
   },
   issen: {
     keys: 'issen',
-    gap: 3.3,
+    gap: 4.2,
     ref: 'flat',
     lift: true,
     path: [
-      { t: 0, z: -3.3, x: 0.2, y: 0, face: 0 },
-      { t: 1.62, z: -3.35 },
-      { t: 1.7, z: -0.2, x: 0.7, e: 1 },
-      { t: 1.8, z: 2.4, x: 0.6, e: 1 },
-      { t: 2.2, z: 3.1, x: 0.5, e: -3 },
-      { t: 4.6, z: 3.1 },
+      { t: 0, z: -4.2, x: 0, y: 0, face: 0 },
+      { t: 1.7, z: -4.25 },
+      // 踏み切ってから懐まで、4コマ
+      { t: 1.76, z: -1.25, e: 1 },
+      { t: 1.86, z: -1.0, e: -2 },
+      { t: 4.6, z: -1.0 },
     ],
     foe: [
-      { t: 1.7, z: 0, x: 0, y: 0, face: 0, key: 'cut' },
+      { t: 1.84, z: 0, x: 0, y: 0, face: 0, key: 'cut' },
       { t: 2.96, z: 0.05 },
     ],
     hits: [
-      { at: 1.7, whip: 0.1, stop: 0.1, show: 'cut', art: 'passing' },
+      { at: 1.84, whip: 0.08, stop: 0.2, show: 'cut', art: 'passing' },
       { at: 2.96, whip: 0.1, stop: 0.3, show: 'chin', fling: [3, 6.4] },
     ],
     cuts: [
-      { t: 0, shot: 'charge' },
-      { t: 1.44, shot: 'pass', side: -1 },
-      { t: 2.3, shot: 'calm', side: -1 },
+      { t: 0, shot: 'charge', side: -1 },
+      { t: 0.7, shot: 'iai', side: -1, blend: 0.4 },
+      { t: 1.68, shot: 'duel' },
+      { t: 2.3, shot: 'near', blend: 0.5 },
       { t: 2.8, shot: 'wide' },
     ],
     cues: [
-      [0.14, 'gather'],
-      [0.7, 'gather'],
-      [1.32, 'dark', 0.86],
-      [1.46, 'shing'],
-      [1.7, 'line1', 0.06],
+      [0.3, 'sheathe'],
+      [0.5, 'gather'],
+      [1.1, 'gather'],
+      [1.56, 'hush'],
+      [1.7, 'sonic'],
+      [1.77, 'unsheathe'],
+      [1.84, 'line1', 0.04],
       [2.4, 'line'],
       [2.82, 'title', 1.5],
       [2.84, 'mono', 1.5],
@@ -1156,33 +1169,32 @@ export const STAGES = {
       { t: 0.78, shot: 'near', blend: 0.14 },
     ],
     cues: [
-      [0, 'darkball', 0.92],
-      [0.93, 'blackburst', 1.5],
+      [0, 'redball', 0.92],
+      [0.93, 'boom', 1.6],
+      [1.0, 'cinder', 1.6],
     ],
     end: 2.2,
   }),
-  /** 深淵読本・鎖縛：鎖で縛り、黒い核へ吸い込んでから、大爆発 */
+  /** 深淵読本・鎖縛：竜巻で縛って宙へ巻き上げ、風の刃で切り刻んで、床へ落とす */
   sabaku: spell({
+    sky: true,
     foe: [
-      { t: 0.24, z: 0, x: 0, y: 0, face: 0, key: 'gut' },
-      { t: 1.2, y: 0.75, e: 1 },
-      { t: 1.62, y: 0.95 },
+      { t: 0.34, z: 0, x: 0, y: 0, face: 0, r: 0, a: 0, key: 'limp' },
+      { t: 1.0, y: 2.5, face: 7, r: 0.5, a: 6, e: 1.4 },
+      { t: 2.1, y: 3.3, face: 19, r: 0.4, a: 16, e: 1 },
+      { t: 2.5, y: 0, face: PI * 8, r: 0, a: 18, e: 2 },
     ],
-    hits: [zap(0.22, 0.05, { show: 'cut' }), zap(0.7, 0.04), zap(1.66, 0.26, { show: 'chin', fling: [7, 8] })],
+    hits: [...Array.from({ length: 8 }, (_, i) => zap(0.7 + i * 0.17, 0.03)), zap(2.52, 0.24, { lie: true })],
     cuts: [
-      { t: 0, shot: 'side' },
-      { t: 0.9, shot: 'low', blend: 0.3 },
-      { t: 1.6, shot: 'near', blend: 0.1 },
+      { t: 0, shot: 'siegeA' },
+      { t: 0.8, shot: 'tower', blend: 0.4 },
+      { t: 2.2, shot: 'drop', blend: 0.25 },
     ],
     cues: [
-      [0.06, 'chains'],
-      [0.9, 'implode', 0.76],
-      [1.52, 'hush'],
-      [1.67, 'devour', 1.5],
-      [1.86, 'blackburst', 1.5],
-      [2.02, 'blackburst', 1.2],
+      [0, 'tempest', 2.3],
+      [2.53, 'crash'],
     ],
-    end: 3.4,
+    end: 3.6,
   }),
   /** 重圧・戒律：30m の雲から、特大の雷が落ちる */
   kairitsu: spell({
@@ -1260,28 +1272,31 @@ export const STAGES = {
     ],
     end: 3.2,
   }),
-  /** 境界・蝕領域：全員を黒雲の下の竜巻へ巻き上げ、風の刃で刻み、床へ落とす */
+  /** 境界・蝕領域：宙にブラックホールを開き、全員を渦に巻いて呑み込み、つぶして吐き出す */
   shoku: spell({
     sky: true,
     all: true,
-    herd: [0.4, 2.1],
+    herd: [0.5, 2.75],
     foe: [
-      { t: 0.5, z: 0, x: 0, y: 0, face: 0, r: 0, a: 0, key: 'limp' },
-      { t: 1.2, y: 3.4, face: 8, r: 1.1, a: 7, e: 1.4 },
-      { t: 2.0, y: 6.4, face: 20, r: 1.2, a: 17, e: 1 },
-      { t: 2.6, y: 0, face: PI * 8, r: 0, a: 20, e: 2 },
+      { t: 0.35, z: 0, x: 0, y: 0, face: 0, r: 2.4, a: 0, key: 'limp' },
+      { t: 1.1, y: 1.6, face: 4, r: 2.2, a: 3.5, e: 1.6 },
+      { t: 1.9, y: 2.5, face: 13, r: 1.2, a: 10, e: 1.4 },
+      // 球の中へ落ちて、見えなくなる
+      { t: 2.2, y: 2.9, face: 22, r: 0.1, a: 17, e: 1.6, gone: true },
+      { t: 2.68, y: 2.9, r: 0, gone: false },
+      { t: 2.86, y: 0, face: PI * 8, r: 0, a: 20, e: 2 },
     ],
-    hits: [...Array.from({ length: 9 }, (_, i) => zap(0.6 + i * 0.16, 0.016)), zap(2.62, 0.22, { lie: true })],
+    hits: [...Array.from({ length: 8 }, (_, i) => zap(0.7 + i * 0.2, 0.012)), zap(2.88, 0.28, { lie: true })],
     cuts: [
       { t: 0, shot: 'siegeA' },
-      { t: 0.7, shot: 'tower', blend: 0.4 },
-      { t: 2.1, shot: 'drop', blend: 0.3 },
+      { t: 0.9, shot: 'tower', blend: 0.6 },
+      { t: 2.6, shot: 'gulf', blend: 0.2 },
     ],
     cues: [
-      [0, 'tempest', 2.5],
-      [2.63, 'crash'],
+      [0, 'blackhole', 2.62],
+      [2.9, 'crash'],
     ],
-    end: 3.7,
+    end: 4.1,
   }),
   /** 禁忌・反響鏡：周りに次元の穴が開き、あらゆる方向から光線が貫く */
   hankyo: spell({
@@ -1315,21 +1330,20 @@ export const STAGES = {
       [1.2, 'raise'],
       [3.0, 'unleash'],
     ],
-    hits: [zap(3.62, 0.3, { show: 'chin', fling: [9, 9] })],
+    hits: [zap(3.42, 0.3, { show: 'chin', fling: [9, 9] })],
     cuts: [
       { t: 0, shot: 'power' },
-      { t: 1.2, shot: 'sunup', blend: 0.4 },
-      { t: 2.96, shot: 'sunfall', blend: 0.16 },
-      { t: 3.62, shot: 'gulf', blend: 0.1 },
+      { t: 1.2, shot: 'sunup', blend: 0.5 },
+      { t: 2.98, shot: 'meteor' },
+      { t: 3.44, shot: 'gulf', blend: 0.1 },
     ],
     cues: [
       [0.32, 'stow'],
       [0.45, 'soul', 1.2],
       [1.25, 'sun', 1.75],
       [2.7, 'line'],
-      [3.0, 'sunfall', 0.62],
-      [3.62, 'inferna', 2.6],
-      [4.7, 'title', 1.9],
+      [3.02, 'sunfall', 0.4],
+      [3.42, 'inferna', 2.6],
     ],
     end: 7.2,
   }),
@@ -1349,9 +1363,9 @@ export const STAGES = {
       { t: 2.2, shot: 'power', blend: 0.3 },
       { t: 4.3, shot: 'gunB', blend: 0.3 },
       { t: 5.3, shot: 'beamB' },
-      { t: 6.0, shot: 'beast', blend: 0.4 },
-      { t: 7.2, shot: 'beastB', blend: 0.5 },
-      { t: 8.1, shot: 'struck', blend: 0.2 },
+      { t: 5.6, shot: 'beast', blend: 0.4 },
+      { t: 6.6, shot: 'beastB', blend: 0.5 },
+      { t: 8.48, shot: 'gulf' },
     ],
     cues: [
       [0.2, 'stow'],
@@ -1361,12 +1375,16 @@ export const STAGES = {
       [5.2, 'hush'],
       [5.36, 'line'],
       [5.42, 'prowl', 3.08],
+      // 龍が手を離れた所で、技名を立てて時を止める
+      [5.47, 'title', 1.25],
+      [5.48, 'still', 1.15],
+      // 空を巡った後は、龍の目で見下ろし、そのまま突っ込む
+      [7.15, 'ride', 1.33],
       [8.5, 'devour', 2.6],
       [8.7, 'blackburst', 2.2],
       [8.95, 'blackburst', 1.6],
-      [9.3, 'title', 1.7],
     ],
-    end: 11.2,
+    end: 10.8,
   }),
   // --- 銃 ---
   sodan: {

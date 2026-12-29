@@ -7,7 +7,8 @@ import { CEL } from '../config/look';
 import { CHAIN, GRIP, type Stance } from '../config/stance';
 import { keyOf, keyTime } from '../config/keys';
 import { palmOf, type Palm } from './grip';
-import { solve } from './keypose';
+import { SLACK, solve } from './keypose';
+
 import { GeoBag, type PartOpt } from './geo';
 import { outlineMaterial, toonMaterial } from './materials';
 import { CASTER, caster } from './shade';
@@ -53,7 +54,8 @@ const M4 = new THREE.Matrix4(),
   TRUNK = [B('spine'), B('torso'), B('neck'), B('head')],
   /** 腰から手までの骨。[左, 右] */
   ARM = ['L', 'R'].map((s) => ['hips', 'spine', 'torso', `clav${s}`, `arm${s}1`, `arm${s}2`, `hand${s}`].map(B)),
-  /** 手付けの姿勢で、腕の骨が1コマ（60分の1秒）に回れる角度 */ FLIP = 1.1,
+  /** 手付けの姿勢で、腕の骨が1コマ（60分の1秒）に回れる角度 */ FLIP = 0.92,
+  /** 銃の構えと撃つ動きでは、もっとゆるやかに */ EASY = 0.7,
   /** 何も持たない握りこぶしの、指の曲げ */ CURL = [1.35, 1.35],
   FINGERS = ['L', 'R'].flatMap((s, i) =>
     [0, 1].map((n): [number, number, number] => [B(`fing${s}${n + 1}`), i ? 1 : -1, n]),
@@ -136,6 +138,8 @@ export class RigBuilder {
 
 /** 手付けの姿勢で、1コマに回る角度を抑える骨 */
 const FLAIL = [...ARM.map((L) => L.slice(4)), ...LEGS.map((L) => L.slice(0, 3))];
+/** 傾けない */
+const NONE = new THREE.Quaternion();
 export class CharModel {
   readonly group = new THREE.Group();
   readonly bone: Record<string, THREE.Bone> = {};
@@ -483,7 +487,7 @@ export class CharModel {
           const to = TO.q[b],
             was = (this.held[b] ??= to.clone());
           if (fresh || snap) was.copy(to);
-          else to.copy(was.rotateTowards(to, FLIP * dt * 60));
+          else to.copy(was.rotateTowards(to, (this.poseName.startsWith('key:') ? FLIP : EASY) * dt * 60));
         }
     if (snap) this.gapT = 9;
     else if (fresh) this.inherit(move, step, dt);
@@ -534,10 +538,20 @@ export class CharModel {
     if (!uncorrected()) this.arms(dt, snap);
   }
   /** 素材か、手付けの姿勢かを見分けて読む */
+  private slackOf = '';
+  /** 手の中での、柄の傾き（左、右） */ readonly slack = [new THREE.Quaternion(), new THREE.Quaternion()] as const;
   private read(name: string, t: number, out: typeof TO, more: Brace) {
     const id = keyOf(name);
-    if (!id) return motion(name, t, out, more);
+    if (!id) {
+      this.slackOf = '';
+      for (const q of this.slack) q.slerp(NONE, 0.3);
+      return motion(name, t, out, more);
+    }
     solve(id, keyTime(name, t), this.rest, this.leg, this.sole, out);
+    // 技に入る所だけ、なめらかに移す。振りの途中では、遅れると刃がそれる
+    const same = this.slackOf === name;
+    this.slack.forEach((q, i) => (same ? q.copy(SLACK[i]) : q.slerp(SLACK[i], 0.6)));
+    this.slackOf = name;
     return 'air';
   }
   /** 台本が指定した溜め（brace）を追いかけた、いまの値。急に外しても、足腰は1コマで跳ねない */

@@ -9,7 +9,7 @@ import { bladeOf } from '../config/swings';
 import { FINISH, HOME } from '../config/turns';
 import { VERSES } from '../config/verses';
 import { clamp, dirTo, lerp, rand } from '../core/math';
-import type { Element } from '../config/look';
+import { GRIT, RUBBLE, type Element } from '../config/look';
 import { ARTS, type ArtId } from '../render/arts';
 import type { P3 } from '../render/blaze';
 import { SHOTS } from '../render/director';
@@ -38,7 +38,8 @@ const BOLT: Element = { kind: 'bolt', a: 0x58b0ff, b: 0xf4fbff },
   WHITE: Element = { kind: 'light', a: 0xffffff, b: 0xffffff },
   SPARKS: Element = { kind: 'fire', a: 0xff9a30, b: 0xfff0c0 },
   DUST: Element = { kind: 'earth', a: 0x9a9488, b: 0xd0c8b8 },
-  /** 頭上に育てる太陽の、高さと半径（m） */ SUN = { y: 4.9, r: 1.9 },
+  /** 頭上に育てる太陽の、高さと半径（m） */ SUN = { y: 46, r: 5.4 },
+  /** 境界・蝕領域の、宙に開く穴の高さと半径（m） */ HOLE = { y: 3.7, r: 2.2 },
   V = new Vector3();
 /** 手や足の、いまの場所 */
 const part = ({ p }: Fight, bone: string): P3 => {
@@ -177,14 +178,15 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
           [-s * 5 - c * Math.sin(q) * 5, Math.cos(q) * 5, -c * 5 + s * Math.sin(q) * 5],
           0.34,
           0.07,
-          k % 2 ? p.hue.a : p.hue.b,
-          3,
+          k % 2 ? GRIT.a : GRIT.b,
+          0.9,
         );
       }
+      if (i % 2 === 0) w.fx.sever(p.x + s * 0.8, y, p.z + c * 0.8, p.dir, i * 0.9, 0.8, 14);
       if (i % 3 === 0) {
         B.ghost(p.model, 0.26);
         w.fx.dust(p.x, p.z, p.dir + Math.PI);
-        w.fx.gale(p.x, y, p.z, 6, 0.9, p.element);
+        w.fx.gale(p.x, y, p.z, 6, 0.9);
       }
     });
   },
@@ -220,7 +222,7 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     often(F, 16, 0.1, (i) => {
       const a = i * 2.4;
       w.fx.dust(at.x + Math.sin(a) * 1.3, at.z + Math.cos(a) * 1.3, a + 1.6);
-      w.fx.gale(at.x, 0.6 + (i % 5) * 1.6, at.z, 3, 1.5, p.element);
+      w.fx.gale(at.x, 0.6 + (i % 5) * 1.6, at.z, 3, 1.5);
       w.fx.addShake(0.14);
       if (i % 4 === 0) {
         audio.sfx('swing');
@@ -261,23 +263,20 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         if (!i) {
           const cold = el.kind === 'water';
           if (cold || el.kind === 'wind')
-            w.fx.magic.storm(
-              { x: p.x, y: 0, z: p.z },
-              cold ? 2.4 : 1.7,
-              4.2,
-              1.3,
-              cold ? SNOW : { a: 0x8ff0bc, b: 0xffffff },
-              {
-                spin: cold ? 5 : 12,
-                rise: cold ? 1.2 : 5.5,
-                size: cold ? 0.034 : 0.026,
-                long: cold ? 1 : 3,
-              },
-            );
+            w.fx.magic.storm({ x: p.x, y: 0, z: p.z }, cold ? 2.4 : 1.7, 4.2, 1.3, cold ? SNOW : GRIT, {
+              spin: cold ? 5 : 12,
+              rise: cold ? 1.2 : 5.5,
+              size: cold ? 0.034 : 0.013,
+              long: cold ? 1 : 1.4,
+              solid: cold ? 1 : 0.5,
+            });
         }
         // 風は渦、氷は冷気、雷は放電が、足元の真下から湧き上がる
-        if (el.kind === 'wind') w.fx.gale(p.x, 0.5 + (i % 4) * 0.45, p.z, 3, 0.8, el);
-        else if (el.kind === 'water') w.fx.chill(p.x, 0.2, p.z, 3, 2.4, 0.45);
+        if (el.kind === 'wind') {
+          if (i % 3 === 0) w.fx.air.ring(p.x, 0.3 + (i % 5) * 0.5, p.z, 0, 1.3, 0.4, 0.8, true);
+          if (i % 4 === 1) w.fx.sever(p.x, rand(0.8, 1.6), p.z, i * 1.9, rand(0.5, 1.5), 1, 12);
+          w.fx.gale(p.x, 0.5 + (i % 4) * 0.45, p.z, 3, 0.8);
+        } else if (el.kind === 'water') w.fx.chill(p.x, 0.2, p.z, 3, 2.4, 0.45);
         else {
           const g = i * 2.4;
           w.fx.magic.bolt(
@@ -305,8 +304,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
           [Math.cos(a) * 0.5, rand(4.5, 9) * s * s, Math.sin(a) * 0.5],
           rand(0.28, 0.5) * s,
           rand(0.55, 1.05) * s,
-          k % 3 ? p.hue.a : p.hue.b,
-          2,
+          el.kind === 'wind' ? (k % 2 ? GRIT.a : 0xd6d2ca) : k % 3 ? p.hue.a : p.hue.b,
+          el.kind === 'wind' ? 0.8 : 2,
           1,
         );
       }
@@ -862,8 +861,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   /** 画面を断つ、一本の線。v は傾き */
   line1: ({ F: { p, w }, f }, v = 0) => {
     const o = mid(f);
-    w.fx.blaze.streak(o.x, o.y, o.z, 26, v, WHITE, 0.5, 0.0035);
-    w.fx.blaze.streak(o.x, o.y, o.z, 18, v, p.hue, 0.4, 0.009);
+    w.fx.blaze.streak(o.x, o.y, o.z, 26, v, WHITE, 0.4, 0.0009);
+    w.fx.air.ring(o.x, o.y, o.z, p.dir, 2.4, 0.4, 1.4, true);
     audio.sfx('swingHeavy');
   },
   /** 相手の後ろに、巨大な技名を立てる */
@@ -1230,6 +1229,193 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       w.fx.blaze.light(x, z, 2, 0x8a4cff, 0.7);
     });
   },
+  /** 手元で火球が育ち、相手へ飛んで、燃え上がる。v は当たるまでの秒数 */
+  redball: ({ F, f }, v = 0.92) => {
+    const { w } = F,
+      n = Math.round(v / 0.016),
+      grow = 0.52;
+    audio.sfx('charge');
+    audio.cue('el.fire', 0.9, 0.8);
+    let from: P3 | null = null;
+    often(F, n + 1, 0.016, (i) => {
+      const k = i / n,
+        h = part(F, 'handL'),
+        o = mid(f),
+        go = clamp((k - grow) / (1 - grow), 0, 1),
+        r = 0.1 + 0.36 * Math.min(1, k / grow) + go * 0.16;
+      h.x += Math.sin(F.p.dir) * (0.25 + r);
+      h.z += Math.cos(F.p.dir) * (0.25 + r);
+      if (go > 0 && !from) {
+        from = h;
+        audio.sfx('swingHeavy');
+        w.fx.release(h.x, h.y, h.z, 0.6, 0.6);
+      }
+      const e = go * go * (1.4 - 0.4 * go),
+        c = from ?? h,
+        x = lerp(c.x, o.x, e),
+        y = lerp(c.y, o.y, e) + Math.sin(e * Math.PI) * 0.3,
+        z = lerp(c.z, o.z, e);
+      w.fx.magic.orb(0, 2, x, y, z, r, 0xff6a18);
+      for (let q = 0; q < (go ? 5 : 2); q++)
+        w.fx.fire.lick({
+          x: x + rand(-r, r) * 0.8,
+          y: y + rand(-r, r) * 0.8,
+          z: z + rand(-r, r) * 0.8,
+          v: [rand(-0.6, 0.6), rand(0.6, 1.8), rand(-0.6, 0.6)],
+          life: rand(0.25, 0.5),
+          size: r * rand(0.5, 0.95),
+          rise: 3,
+        });
+      w.fx.fire.spark({ x, y, z, v: [rand(-2, 2), rand(0.5, 3), rand(-2, 2)], life: rand(0.4, 0.9), size: 0.02 });
+      w.fx.fire.warm(x, y, z, 0.6 + k * 0.5);
+      w.fx.blaze.light(x, z, 2.6, 0xff7a24, 0.9);
+    });
+  },
+  /** ブラックホール。宙に開いた球へ、床も光も人も、渦を巻いて落ちていく。v は秒数 */
+  blackhole: ({ F, f }, v = 2.6) => {
+    const { p, w } = F,
+      B = w.fx.blaze,
+      n = Math.round(v / 0.016),
+      at = { x: f.x, y: HOLE.y, z: f.z };
+    B.mood(true, 0x08060c);
+    F.later(v + 0.35, () => B.mood(false));
+    audio.sfx('inhale');
+    audio.cue('boom', 0.8, 0.4);
+    audio.cue('el.wind', 1, 0.5);
+    w.fx.debris(f.x, f.z, 0.3, 20, 0x8a8378);
+    B.crack(f.x, f.z, 3.4, RUBBLE, v + 1.4);
+    often(F, n, 0.016, (i) => {
+      const k = i / n,
+        // 開き、育ち、最後に一瞬でつぶれる
+        r = HOLE.r * (1 - (1 - Math.min(1, k * 1.7)) ** 3) * (k > 0.94 ? (1 - k) / 0.06 : 1);
+      w.fx.magic.orb(1, 3, at.x, at.y, at.z, r, 0xffb070);
+      w.fx.air.lens(at.x, at.y, at.z, r * 3.4, 0.35 + k * 0.9);
+      // 床の欠片と土ぼこりが、筋になって吸い上げられる
+      for (let q = 0; q < 9; q++) {
+        const a = rand(0, 6.283),
+          d = rand(2.4, 8),
+          big = q % 4 === 0,
+          y = q < 6 ? 0.08 : rand(0.4, 7),
+          x = Math.sin(a) * d,
+          z = Math.cos(a) * d,
+          t = rand(0.45, 0.8),
+          g = 1.05 / t;
+        B.puff(
+          at.x + x,
+          y,
+          at.z + z,
+          [-x * g + z * 1.3, (at.y - y) * g, -z * g - x * 1.3],
+          t,
+          big ? rand(0.12, 0.36) : rand(0.02, 0.06),
+          [0x8a8378, 0xb9ab95, 0x6a6258, 0xe8e2d6, 0x9a9084][q % 5],
+          0.8,
+          big ? 2 : 0,
+          0.6,
+          0,
+          0.12,
+        );
+      }
+      if (i % 2 === 0) {
+        const a = rand(0, 6.283),
+          d = rand(3, 7);
+        w.fx.fire.smoke({
+          x: at.x + Math.sin(a) * d,
+          y: rand(0.1, 2.5),
+          z: at.z + Math.cos(a) * d,
+          v: [-Math.sin(a) * d * 3.4 + Math.cos(a) * 5, 6.5, -Math.cos(a) * d * 3.4 - Math.sin(a) * 5],
+          life: 0.8,
+          size: rand(0.5, 1.1),
+          rise: 0,
+          tint: GRIT.b,
+        });
+      }
+      // 吸い込まれる光は、縁で引き伸ばされて消える
+      if (i % 3 === 0) w.fx.magic.gather(at.x, at.y, at.z, 2, 6, { a: 0xffb070, b: 0xffffff }, 0.7);
+      if (i % 9 === 0) {
+        w.fx.air.ring(f.x, 0.14, f.z, 0, 4.6 - k * 2, 0.35, 0.9, true);
+        w.fx.scraps(f.x + rand(-3, 3), 0.3, f.z + rand(-3, 3), 3, 5);
+      }
+      // 画面ごと、穴へ引かれる
+      if (i % 5 === 0) w.fx.punch(0.12 + k * 0.45);
+      if (i % 40 === 20) audio.cue('el.wind', 0.8, 0.4 + k * 0.5);
+      B.light(p.x, p.z, 4, 0x201820, 0.3);
+      w.fx.addShake(0.08 + k * 0.34);
+    });
+    F.later(v * 0.94, () => audio.hush(0.14));
+    // つぶれた反動で、飲み込んだものを全て吐き出す
+    F.later(v + 0.06, () => {
+      w.fx.flash = Math.max(w.fx.flash, 0.6);
+      w.fx.invert(0.06);
+      w.fx.air.shock(at.x, at.y, at.z, 11, 0.7, 2.2);
+      w.fx.air.shock(at.x, at.y, at.z, 6, 0.5, 1.6);
+      w.fx.shock(at.x, at.y, at.z);
+      B.grit(at.x, at.y, at.z, 90, 22);
+      B.flare(at.x, at.y, at.z, 3.2, { kind: 'light', a: 0xffc890, b: 0xffffff }, 0.24);
+      w.fx.debris(f.x, f.z, 3.4, 60, 0x8a8378);
+      w.fx.ring(f.x, f.z, 7);
+      w.fx.punch(1);
+      w.fx.addShake(0.7);
+      audio.cue('boom', 1, 0.5);
+      audio.sfx('break');
+      vibrate([80, 20, 220]);
+    });
+  },
+  /** 時を止めて見せる。v は実時間の秒数 */
+  still: ({ F: { w } }, v = 1) => w.fx.hitStop(v),
+  /** 龍の頭の後ろに乗り、龍の見ている景色を写す。v 秒後に降りる */
+  ride: ({ F, f }, v = 1.2) => {
+    const D = F.director;
+    D.ride = (eye, at) => {
+      F.w.fx.mount(eye);
+      const o = mid(f);
+      at.set(o.x, o.y * 0.6, o.z);
+    };
+    F.later(v, () => (D.ride = null));
+  },
+  /** 太刀を、左の腰の鞘に納める */
+  sheathe: ({ F: { p } }) => {
+    p.weapon?.held.sheathe();
+    audio.sfx('guard');
+    audio.cue('draw', 0.5, 0.8);
+  },
+  /** 一瞬で抜く。鞘走りの火花が散る */
+  unsheathe: ({ F, F: { p, w } }) => {
+    p.weapon?.held.unsheathe();
+    const h = part(F, 'handR');
+    w.fx.blaze.sparks(h.x, h.y, h.z, 14, SPARKS, 9);
+    audio.cue('draw', 1, 1.5);
+  },
+  /** 音より速い踏み込み。空気の壁を破り、通った床が左右へめくれる */
+  sonic: ({ F, a }) => {
+    const { p, w } = F,
+      s = Math.sin(a),
+      c = Math.cos(a);
+    audio.cue('boom', 1, 1.5);
+    audio.sfx('dodge');
+    w.fx.shock(p.x, 1, p.z);
+    w.fx.punch(1);
+    w.fx.addShake(0.5);
+    for (let i = 0; i < 4; i++) w.fx.air.ring(p.x + s * i * 0.8, 1.05, p.z + c * i * 0.8, a, 1.1 + i * 0.25, 0.4, 1.7);
+    w.fx.blaze.gash(p.x + s * 1.5, p.z + c * 1.5, a, 3.2, 0.34);
+    often(F, 5, 0.012, () => w.fx.blaze.ghost(p.model, 0.3));
+    const x0 = p.x,
+      z0 = p.z;
+    for (let i = 0; i < 12; i++) {
+      const d = i * 0.26,
+        q = i % 2 ? 1 : -1;
+      w.fx.fire.smoke({
+        x: x0 + s * d,
+        y: 0.15,
+        z: z0 + c * d,
+        v: [c * q * rand(2, 4) - s, rand(0.6, 1.8), -s * q * rand(2, 4) - c],
+        life: rand(0.5, 0.9),
+        size: rand(0.2, 0.4),
+        rise: 0.4,
+        tint: GRIT.b,
+      });
+      w.fx.blaze.grit(x0 + s * d, 0.15, z0 + c * d, 4, 7);
+    }
+  },
   /** 黒い炎の爆発。v は大きさ */
   blackburst: ({ F: { w }, f }, v = 1.2) => {
     const o = mid(f),
@@ -1595,27 +1781,27 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       E = p.element;
     audio.cue('el.wind', 1, 0.6);
     audio.sfx('inhale');
-    B.mood(true, 0x0c241c);
+    B.mood(true, 0x16171a);
     F.later(v + 0.4, () => B.mood(false));
-    M.storm(
-      { x: f.x, y: 0, z: f.z },
-      3.4,
-      11,
-      v + 0.3,
-      { a: 0xa8f4cc, b: 0xffffff },
-      { spin: 9, rise: 6, size: 0.036, long: 3 },
-    );
+    M.storm({ x: f.x, y: 0, z: f.z }, 3.4, 11, v + 0.3, GRIT, {
+      spin: 10,
+      rise: 5,
+      size: 0.016,
+      long: 1.6,
+      solid: 0.7,
+    });
     B.twister(f.x, f.z, 1.7, 11, E, v);
     F.later(0.2, () => B.twister(f.x, f.z, 2.7, 9, E, v - 0.3));
     often(F, Math.round(v / 0.05), 0.05, (i) => {
       const k = Math.min(1, i / 12),
         a = i * 2.4;
-      w.fx.gale(f.x, 0.4 + (i % 7) * 1.3, f.z, 4, 1.2 + k * 1.4, E);
+      if (i % 4 === 0) w.fx.gale(f.x, 0.3, f.z, 3, 1.6 + k);
+      w.fx.blaze.grit(f.x + Math.sin(a) * 1.6, 0.4 + (i % 9) * 0.8, f.z + Math.cos(a) * 1.6, 3, 6);
       w.fx.dust(f.x + Math.sin(a) * 2.6, f.z + Math.cos(a) * 2.6, a + 1.6);
-      if (i > 10 && i % 3 === 0) {
-        const o = mid(f),
-          d = { x: Math.sin(a), y: rand(-0.3, 0.3), z: Math.cos(a) };
-        M.slash({ x: o.x - d.x * 2.6, y: o.y, z: o.z - d.z * 2.6 }, d, rand(-1.4, 1.4), 1.8, 15, 0.34, E, 0.7);
+      if (i > 9 && i % 3 === 0) {
+        const o = mid(f);
+        w.fx.sever(o.x, o.y, o.z, a, rand(-1.4, 1.4), 1.25, 17);
+        w.fx.scraps(o.x, o.y, o.z, 4, 4);
         audio.sfx('swing');
       }
       if (i % 12 === 0) audio.cue('el.wind', 0.7, 0.7 + (i % 5) * 0.08);
@@ -1672,18 +1858,17 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     often(F, n, 0.016, (i) => {
       const k = i / n,
         r = SUN.r * (1 - (1 - k) ** 2.2),
-        y = SUN.y - (1 - k) * 1.6;
+        y = SUN.y - (1 - k) * 6;
       w.fx.magic.orb(2, 2, p.x, y, p.z, 0.15 + r, 0xff7a20);
-      w.fx.magic.gather(p.x, y, p.z, 2, 3.4 + r, { a: 0xff6a18, b: 0xffe2a0 }, 0.6);
       const a = rand(0, 6.283),
         e = rand(-0.9, 1.2);
       w.fx.fire.lick({
         x: p.x + Math.cos(a) * Math.cos(e) * r,
         y: y + Math.sin(e) * r,
         z: p.z + Math.sin(a) * Math.cos(e) * r,
-        v: [Math.cos(a) * 1.4, rand(0.6, 2.6), Math.sin(a) * 1.4],
-        life: rand(0.4, 0.8),
-        size: rand(0.25, 0.5) * (0.5 + k),
+        v: [Math.cos(a) * 4, rand(1, 6), Math.sin(a) * 4],
+        life: rand(0.5, 1),
+        size: rand(0.9, 1.8) * (0.5 + k),
         rise: 3,
       });
       w.fx.fire.warm(p.x, 0.6, p.z, 0.5 + k * 0.7);
@@ -1693,34 +1878,38 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     });
   },
   /** 太陽が、弧を描いて相手へ落ちる。v は秒数 */
-  sunfall: ({ F, f }, v = 0.62) => {
+  sunfall: ({ F, f }, v = 0.4) => {
     const { p, w } = F,
       n = Math.round(v / 0.016),
       x0 = p.x,
       z0 = p.z;
     audio.sfx('swingHeavy');
     audio.cue('el.fire', 1, 0.8);
+    audio.cue('boom', 0.6, 1.6);
     often(F, n + 1, 0.016, (i) => {
-      const k = i / n,
-        e = k * k,
-        x = lerp(x0, f.x, k ** 1.3),
-        y = lerp(SUN.y, 0.9, e),
-        z = lerp(z0, f.z, k ** 1.3);
-      w.fx.magic.orb(2, 2, x, y, z, SUN.r + 0.15 + k * 0.4, 0xff7a20);
-      for (let q = 0; q < 5; q++) {
-        const a = rand(0, 6.283);
+      const k = Math.min(1, i / n),
+        x = lerp(x0, f.x, k),
+        y = lerp(SUN.y, 1.6, k ** 1.5),
+        z = lerp(z0, f.z, k);
+      w.fx.magic.orb(2, 2, x, y, z, lerp(SUN.r, 3.2, k), 0xff7a20);
+      // 落ちた道筋に、長い炎の尾が残る
+      for (let q = 0; q < 9; q++) {
+        const a = rand(0, 6.283),
+          r = rand(0.3, 1) * 2.4;
         w.fx.fire.lick({
-          x: x + Math.cos(a) * SUN.r * 0.8,
-          y: y + rand(0, SUN.r),
-          z: z + Math.sin(a) * SUN.r * 0.8,
-          v: [rand(-1, 1), rand(1, 4), rand(-1, 1)],
-          life: rand(0.35, 0.7),
-          size: rand(0.4, 0.8),
+          x: x + Math.cos(a) * r,
+          y: y + rand(1, 7),
+          z: z + Math.sin(a) * r,
+          v: [rand(-1, 1), rand(4, 12), rand(-1, 1)],
+          life: rand(0.35, 0.8),
+          size: rand(0.9, 2),
           rise: 3,
         });
       }
-      w.fx.fire.warm(x, 0.5, z, 1.3);
-      w.fx.addShake(0.2 + k * 0.4);
+      w.fx.fire.warm(f.x, 0.5, f.z, 0.6 + k);
+      w.fx.blaze.light(f.x, f.z, 12, 0xff8a30, 0.8 + k * 1.6);
+      if (i % 3 === 0) w.fx.air.ring(x, y, z, 0, 5, 0.3, 1.4, true);
+      w.fx.addShake(0.3 + k * 0.4);
     });
   },
   /** 辺り一面を焼き尽くす、超大爆発。v は燃え続ける秒数 */
@@ -2103,7 +2292,8 @@ export function* staged(
     cut = 0,
     cue = 0,
     rite = 0,
-    key: FoeMark | null = null;
+    key: FoeMark | null = null,
+    gone = false;
   while (F.clock < start + S.end) {
     const t = F.clock - start;
     // --- 次の一撃の段階を始める ---
@@ -2145,12 +2335,17 @@ export function* staged(
     // --- 相手 ---
     const L = S.foe;
     if (L && t >= L[0].t && t < last.at - 1e-4) {
-      for (const q of L) if (q.t <= t && q.key) key = q;
+      for (const q of L)
+        if (q.t <= t) {
+          if (q.key) key = q;
+          if (q.gone !== undefined) gone = q.gone;
+        }
       const herd = S.herd,
         apart = herd ? 1 - clamp((t - herd[0]) / 0.4, 0, 1) + clamp((t - herd[1]) / (last.at - herd[1]), 0, 1) : 1;
       pack.forEach(({ o, x, z }, n) => {
         if (!herd && o !== f && !grand) return;
         if (grand && o !== f) return;
+        o.model.group.visible = !gone;
         const c = at(track(L, t, 'z'), track(L, t, 'x')),
           r = track(L, t, 'r'),
           q = track(L, t, 'a') + n * 2.1,
@@ -2183,10 +2378,15 @@ export function* staged(
   if (S.sky) w.stage.open(false);
   p.model.group.visible = true;
   p.model.level = false;
+  D.ride = null;
+  if (p.weapon?.held.single) p.weapon.held.equip();
   w.fx.magic.wrap(null);
   p.sheer();
   F.phase = 'watch';
-  for (const { o } of pack) o.hang(null);
+  for (const { o } of pack) {
+    o.hang(null);
+    o.model.group.visible = true;
+  }
   if (S.cast && w.living.length) {
     // 術者は動いていないので、切り替えずに、なめらかに構えへ戻る
     p.weapon?.held.take();

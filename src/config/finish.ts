@@ -41,7 +41,7 @@ export interface Palette {
 export type PaletteId = 'self' | 'black_flame' | 'ice' | 'gold' | 'azure' | 'ink' | 'void';
 export const PALETTES: Record<Exclude<PaletteId, 'self'>, Palette> = {
   black_flame: { deep: 0x040106, main: 0x16060f, core: 0x000000, rim: 0xd8122e, dust: 'soot' },
-  ice: { deep: 0x2c6290, main: 0x6cb8e8, core: 0xe8f8ff, rim: 0xffffff, dust: 'ice' },
+  ice: { deep: 0x46687e, main: 0x9cc2d6, core: 0xe8f8ff, rim: 0xffffff, dust: 'ice' },
   gold: { deep: 0x8a4a06, main: 0xf2a828, core: 0xffffff, rim: 0xffc648, dust: 'mote' },
   azure: { deep: 0x123a9c, main: 0x4aa0ff, core: 0xffffff, rim: 0x9adcff, dust: 'mote' },
   ink: { deep: 0x000000, main: 0x0a0a12, core: 0x000000, rim: 0xf4f7ff, dust: 'soot' },
@@ -90,8 +90,6 @@ const dragon = make('black_dragon', 1),
   slash = make('slash_cross', 2),
   wave = make('shockwave_ring', 4),
   hole = make('void_collapse', 1);
-const UP = -1.57,
-  DOWN = 1.57;
 
 /** 5武器×10技。並びは定義書の Slot 1〜10（1〜8 技、9 必殺、10 奥義） */
 export const WEAPON_SKILLS_50: Record<StyleId, readonly FinishVfx[]> = {
@@ -99,8 +97,8 @@ export const WEAPON_SKILLS_50: Record<StyleId, readonly FinishVfx[]> = {
     wave('self', 60, 6, { n: 2, size: 0.7 }),
     wave('self', 65, 6, { n: 3, size: 0.75 }),
     wave('self', 120, 7, { flat: true, crack: true, size: 0.9 }),
-    arrow('self', 80, 7, { n: 5, tilt: UP }),
-    arrow('self', 100, 8, { n: 6, tilt: DOWN }),
+    wave('self', 80, 7, { n: 3, size: 0.85 }),
+    wave('self', 100, 8, { flat: true, crack: true, size: 1 }),
     wave('self', 90, 8, { n: 4 }),
     wave('self', 90, 9, { n: 6, size: 1.5, crack: true }),
     wave('self', 110, 7, { n: 2, size: 0.8 }),
@@ -123,7 +121,7 @@ export const WEAPON_SKILLS_50: Record<StyleId, readonly FinishVfx[]> = {
     slash('self', 60, 6, { fan: 0.7, size: 0.8 }),
     slash('self', 70, 6, { n: 4, fan: 2.2, size: 0.8 }),
     slash('self', 90, 7, { fan: 1.5 }),
-    arrow('self', 80, 7, { n: 6, tilt: UP }),
+    slash('self', 80, 7, { n: 5, tilt: 1.57, fan: 0.7, size: 1.1 }),
     slash('self', 100, 8, { n: 4, tilt: 1.2, fan: 1.4 }),
     slash('self', 130, 8, { fan: 1.44, size: 1.1 }),
     slash('self', 90, 9, { n: 6, fan: 2.6, size: 1.1 }),
@@ -135,17 +133,17 @@ export const WEAPON_SKILLS_50: Record<StyleId, readonly FinishVfx[]> = {
     wave('self', 60, 6, { n: 2, size: 0.7 }),
     wave('self', 65, 6, { n: 3, size: 0.7 }),
     wave('self', 120, 7, { flat: true, crack: true, size: 0.8 }),
-    arrow('self', 80, 7, { n: 4, tilt: UP }),
-    arrow('self', 100, 8, { n: 5, tilt: DOWN }),
-    arrow('self', 80, 8, { n: 6, tilt: 0 }),
-    arrow('self', 90, 9, { n: 10, tilt: 0.25 }),
+    wave('self', 80, 7, { n: 2, size: 0.8 }),
+    wave('self', 100, 8, { n: 3, size: 0.9 }),
+    wave('self', 80, 8, { n: 2, size: 0.7 }),
+    wave('self', 90, 9, { flat: true, n: 3, size: 1 }),
     wave('self', 110, 8, { n: 4 }),
     wave('self', 160, 11, { n: 5, size: 1.6, crack: true }),
-    arrow('self', 240, 12, { n: 16, tilt: 1.1, size: 1.6 }),
+    wave('self', 240, 12, { n: 7, size: 1.9, crack: true }),
   ],
   psy: [
-    hole('void', 70, 6, { size: 0.45 }),
-    hole('void', 80, 7, { size: 0.65 }),
+    wave('self', 70, 6, { n: 3, crack: true, size: 0.9 }),
+    slash('self', 80, 7, { n: 5, tilt: 1.2, fan: 2, size: 1.1 }),
     wave('self', 110, 7, { flat: true, crack: true }),
     ice('ice', 90, 7, { n: 11, size: 1.1 }),
     arrow('gold', 100, 8, { n: 12, tilt: 1.2 }),
@@ -161,7 +159,7 @@ export const UNIT_FINISH: Record<StyleId, FinishVfx> = {
   fists: wave('self', 170, 10, { n: 5, size: 1.5, crack: true }),
   harisen: slash('ice', 170, 10, { n: 3, tilt: 1.3, fan: 0.6, size: 1.9 }),
   rulers: slash('self', 160, 10, { n: 5, tilt: 0.75, fan: 0.5, size: 1.8 }),
-  stapler: arrow('self', 160, 10, { n: 12, tilt: 0.3, size: 1.3 }),
+  stapler: wave('self', 160, 10, { n: 5, size: 1.4, crack: true }),
   psy: hole('void', 180, 11, { size: 1.6 }),
 };
 /** 型に共通の決まり */

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CELFX, onTwos } from '../config/celfx';
-import { ELEMENTS, type Element } from '../config/look';
+import { ELEMENTS, GRIT, RUBBLE, type Element } from '../config/look';
+import type { Air } from './air';
 import { rand } from '../core/math';
 import { SPARE, SPARE_GLSL } from './glare';
 import type { Fire } from './fire';
@@ -55,7 +56,9 @@ type Kind =
   /** 線画の多角形。盾・結晶板・小さな術式 */
   | 'sign'
   /** 線画の球体 */
-  | 'cage';
+  | 'cage'
+  /** 刃や風が床に刻んだ、細い裂け目 */
+  | 'gash';
 const BILL =
   'vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); vec2 s = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));';
 const SH: Record<
@@ -89,7 +92,7 @@ const SH: Record<
     geo: () => new THREE.PlaneGeometry(2, 2),
     vs:
       BILL +
-      'float q = uP.x; mat2 r = mat2(cos(q), sin(q), -sin(q), cos(q)); gl_Position = projectionMatrix * (c + vec4(r * (position.xy * s), 0., 0.));',
+      'float q = uP.x; mat2 r = mat2(cos(q), sin(q), -sin(q), cos(q)); gl_Position = projectionMatrix * (c + vec4(r * (position.xy * vec2(s.x, max(s.y, -c.z * .0017))), 0., 0.));',
     fs: `vec2 p = v * 2. - 1.; float head = smoothstep(0., .22, uK) * 2.4 - 1.2, w = (1. - uK) * (1. - p.x * p.x) * .75, a = ed(abs(p.y), w) * step(p.x, head); gl_FragColor = ink(1. - abs(p.y) / max(w, .01) * .8, a, uA, uB);`,
   },
   // 強敵の背後で渦を巻く赤い弧
@@ -143,7 +146,7 @@ const SH: Record<
     order: 1,
     geo: () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
     vs: 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);',
-    fs: `float r = length(v * 2. - 1.); vec2 m = texture2D(uM, v).rg; float open = step(r, uK * 9.), left = gone(ns(v * 30. + uS), smoothstep(.65, 1., uK) + smoothstep(.75, 1., r)), hot = (1. - smoothstep(.12, .5, uK)); float seam = ed(.35, m.r) * open * left, glow = ed(mix(.2, .9, uK * 2.), m.g) * open * hot; vec3 c = mix(hue(uA) * .8, mix(hue(uB), vec3(1.), .4), ed(.5, m.r)) * hot; float a = max(seam * .85, glow * .9); gl_FragColor = vec4(c * glow, a);`,
+    fs: `float r = length(v * 2. - 1.); vec2 m = texture2D(uM, v).rg; float open = step(r, uK * 9.), left = gone(ns(v * 30. + uS), smoothstep(.65, 1., uK) + smoothstep(.75, 1., r)), hot = (1. - smoothstep(.12, .5, uK)); float seam = ed(.35, m.r) * open * left, glow = ed(mix(.2, .9, uK * 2.), m.g) * open * hot; if (uP.x < .5) { float lip = ed(.16, m.r) * open * left * (1. - seam), a = max(seam * .92, lip * .5); gl_FragColor = vec4(mix(vec3(.62, .58, .51), vec3(.02, .018, .016), seam) * a, a); } else { vec3 c = mix(hue(uA) * .8, mix(hue(uB), vec3(1.), .4), ed(.5, m.r)) * hot; float a = max(seam * .85, glow * .9); gl_FragColor = vec4(c * glow, a); }`,
   },
   twister: {
     n: 3,
@@ -152,7 +155,8 @@ const SH: Record<
       return g;
     },
     vs: 'vec3 q = position; q.x += sin(uT * 5. + q.y * 5.) * .16 * q.y; q.z += cos(uT * 4.2 + q.y * 5.) * .16 * q.y; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(q, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
-    fs: `float n = fbm(vec2(v.x * 9. + uT * 5. + v.y * 5., v.y * 7. - uT * 2.)), e = 1. - abs(dot(normalize(vN), normalize(vE))), x = n + e * .18; float th = .44 + smoothstep(.75, 1., uK) * .5 + smoothstep(.12, 0., uK) * .5 + smoothstep(.75, 1., v.y) * .4, a = smoothstep(th, th + .16, x); gl_FragColor = ink((x - .5) * 2.4, a, uA, uB) * .85;`,
+    fs: `float n = fbm(vec2(v.x * 9. + uT * 5. + v.y * 5., v.y * 7. - uT * 2.)), e = 1. - abs(dot(normalize(vN), normalize(vE))), x = n + e * .18; float th = .44 + smoothstep(.75, 1., uK) * .5 + smoothstep(.12, 0., uK) * .5 + smoothstep(.75, 1., v.y) * .4, a = smoothstep(th, th + .16, x); if (uP.x > .5) { // 土を含んだ空気。らせんの筋が、薄く重なって流れる
+        float f = 1. - e, h = ns(vec2(v.x * 34. + v.y * 19. + uT * 13., v.y * 3. - uT * 2.)) * .6 + ns(vec2(v.x * 88. + v.y * 37. + uT * 21., v.y * 6.)) * .4, on = smoothstep(.12, 0., 1. - uK) > .5 ? (1. - uK) / .12 : smoothstep(0., .12, uK); a = smoothstep(.38, .86, h) * (.22 + .6 * n) * smoothstep(0., .45, f) * smoothstep(1., .55, v.y) * on; vec3 g = mix(vec3(.42, .38, .32), vec3(.92, .89, .83), h); gl_FragColor = vec4(g * a, a) * .62; } else gl_FragColor = ink((x - .5) * 2.4, a, uA, uB) * .85;`,
   },
   // 向きは mesh の +y。uP.x=太さの半分（m） uP.y=鎖の輪の数（0 で線）
   trace: {
@@ -160,7 +164,7 @@ const SH: Record<
     front: true,
     order: 6,
     geo: () => new THREE.PlaneGeometry(2, 1, 1, 12).translate(0, 0.5, 0),
-    vs: 'vec3 o = modelMatrix[3].xyz, d = modelMatrix[1].xyz, w = o + d * position.y; gl_Position = projectionMatrix * viewMatrix * vec4(w + normalize(cross(d, cameraPosition - w)) * position.x * uP.x, 1.);',
+    vs: 'vec3 o = modelMatrix[3].xyz, d = modelMatrix[1].xyz, w = o + d * position.y; gl_Position = projectionMatrix * viewMatrix * vec4(w + normalize(cross(d, cameraPosition - w)) * position.x * max(uP.x, distance(cameraPosition, w) * .0017), 1.);',
     fs: `float x = abs(v.x * 2. - 1.), n = uP.y, a, y = v.y; if (n > .5) { float f = fract(y * n), odd = mod(floor(y * n), 2.), q = length(vec2(x * mix(1., 2.6, odd), (f - .5) * 1.7)); a = ed(.42, q) * ed(q, .8) * step(y, uK * 5.) * gone(ns(vec2(v.x * 4., y * n * 2.) + uS), smoothstep(.75, 1., uK)); }
       else { float w = (1. - uK * uK) * min(1., y * 9. + .25) * mix(1., .55, y); a = ed(x, w) * step(y, uK * 7.); x /= max(w, .01); } gl_FragColor = ink(n > .5 ? .5 : 1. - x * .75, a, uA, uB);`,
   },
@@ -179,6 +183,15 @@ const SH: Record<
     geo: () => new THREE.SphereGeometry(1, 24, 14),
     vs: 'vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
     fs: `vec2 q = abs(fract(vec2(v.x * 14. + uT * .5, v.y * 9.)) - .5); float rim = 1. - abs(dot(normalize(vN), normalize(vE))), keep = gone(ns(vec2(v.x * 24., v.y * 12.) + uS), smoothstep(.8, 1., uK)), line = max(ed(.462, q.x), ed(.455, q.y)); line = max(line, ed(.86, rim)) * keep; gl_FragColor = vec4(mix(hue(uA), vec3(1.), .5) * line + hue(uA) * .05 * keep, max(line * .95, .3 * keep));`,
+  },
+  // uP.x=長さと幅の比
+  gash: {
+    n: 12,
+    order: 1,
+    geo: () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
+    vs: 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);',
+    // 端から端へ一瞬で開く暗い溝と、めくれて欠けた明るい縁。色の光は持たない
+    fs: `float x = v.x * 2. - 1., y = v.y * 2. - 1., w = pow(max(0., 1. - x * x), .7), c = (ns(vec2(x * 3.2 + uS, 1.)) - .5) * .34, j = ns(vec2(x * 14. + uS, 5.)) * .6 + ns(vec2(x * 47. + uS, 9.)) * .4, d = abs(y - c) / max(.001, w * (.16 + j * .2)), side = step(c, y); float open = step(x, uK * 60. - 1.), left = 1. - smoothstep(.72, 1., uK), slit = ed(d, 1.), chip = ed(d, 1.35 + ns(vec2(x * 31. + uS, side * 7.)) * 1.7) * (1. - slit); vec3 k = mix(vec3(.5, .46, .4), vec3(.86, .82, .75), side * j); float a = (slit * .92 + chip * .62) * open * left * step(.02, w); gl_FragColor = vec4(mix(k, vec3(.022, .019, .017), slit) * a, a);`,
   },
   // 光の後ろに敷く影。ぎざぎざの形で、下の絵に掛け算する。uP.x=1 で床に寝かせる
   under: {
@@ -358,6 +371,7 @@ export class Blaze {
   /** 粒の量（0〜1）。画質の段に合わせて減らす */ spray = 1;
   /** 燃えるもの・ただようものを受け持つ */ fire: Fire | null = null;
   /** 霊力の玉を受け持つ */ soul: Sorcery | null = null;
+  /** 空気のゆがみを受け持つ */ air: Air | null = null;
   puff(
     x: number,
     y: number,
@@ -392,6 +406,10 @@ export class Blaze {
   }
   /** 四方へ飛ぶ火花 */
   sparks(x: number, y: number, z: number, n: number, el: Element, speed = 9, up = 0.6) {
+    if (el.kind === 'wind' || el.kind === 'earth') {
+      this.grit(x, y, z, Math.ceil(n * 0.7), speed);
+      return;
+    }
     for (let i = 0; i < n; i++) {
       const a = rand(0, 6.283),
         e = rand(-0.4, 1.2) * up,
@@ -411,6 +429,33 @@ export class Blaze {
         2.4,
       );
     }
+  }
+  /** 風に飛ばされる土の粒と、小さな欠片。自分では光らない */
+  grit(x: number, y: number, z: number, n: number, speed = 7) {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, 6.283),
+        e = rand(-0.3, 0.9),
+        s = speed * rand(0.3, 1.1);
+      this.puff(
+        x,
+        y,
+        z,
+        [Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s, Math.sin(a) * Math.cos(e) * s],
+        rand(0.25, 0.7),
+        rand(0.012, 0.034),
+        i % 3 ? GRIT.a : i % 2 ? GRIT.b : 0x6e675c,
+        0.8,
+        0,
+        0.6,
+        9,
+        2,
+      );
+    }
+  }
+  /** 床に刻まれる裂け目。dir の向きに長さ len */
+  gash(x: number, z: number, dir: number, len: number, wide = 0.2, t = 3.2) {
+    const f = this.take('gash', x, 0.052, z, RUBBLE, t, len / 2, 1, wide);
+    f.mesh.rotation.y = dir + Math.PI / 2;
   }
   /** 砕けて飛ぶ光の破片 */
   shards(x: number, y: number, z: number, n: number, el: Element, speed = 6) {
@@ -527,14 +572,19 @@ export class Blaze {
     this.take('under', x, y, z, el, t, r, r, r, [0.8, 1.1]).u.uP.value.set(flat ? 1 : 0, 0);
   }
   flare(x: number, y: number, z: number, r: number, el: Element, t = 0.22) {
+    // 風は光らない。氷と石は、日を返す程度
+    if (el.kind === 'wind' || el.kind === 'earth') return;
+    if (el.kind === 'water') r *= 0.55;
     this.take('flare', x, y, z, el, t, r, r, r, [0.75, 1.25]);
   }
   /** 画面上の傾き a で相手を貫く線 */
   streak(x: number, y: number, z: number, len: number, a: number, el: Element, t = 0.3, wide = 0.09) {
+    if (el.kind === 'wind') wide *= 0.4;
     this.take('streak', x, y, z, el, t, len, len * wide, 1, [0.9, 1.1]).u.uP.value.set(a, 0);
   }
   /** a から b まで、まっすぐ走る線。links を渡すと鎖になる */
   trace(a: P3, b: P3, el: Element, t = 0.3, wide = 0.03, links = 0) {
+    if (el.kind === 'wind' && !links) wide = Math.max(0.008, wide * 0.35);
     const f = this.take('trace', a.x, a.y, a.z, el, t, 1, 1, 1);
     AIM.set(b.x - a.x, b.y - a.y, b.z - a.z);
     const len = Math.max(0.01, AIM.length());
@@ -570,9 +620,31 @@ export class Blaze {
     f.mesh.position.set(x, y, z);
   }
   dome(x: number, y: number, z: number, r: number, el: Element, t = 0.45) {
+    // 衝撃は、色の球ではなく、空気の圧で見せる。術の光（light）だけは球も描く
+    this.air?.shock(x, y, z, r, t);
+    if (el.kind !== 'light') return;
     this.take('dome', x, y, z, el, t, r, r, r, [0.15, 1]);
   }
   pillar(x: number, z: number, r: number, h: number, el: Element, t = 0.9) {
+    if (el.kind !== 'light' && el.kind !== 'bolt') {
+      // 炎・冷気・土煙が、その場から吹き上がる
+      const hot = el.kind === 'fire';
+      for (let i = 0; i < 16; i++) {
+        const a = rand(0, 6.283),
+          q = r * rand(0.1, 0.8);
+        this.fire?.[hot ? 'lick' : 'smoke']({
+          x: x + Math.cos(a) * q,
+          y: rand(0.05, 0.4),
+          z: z + Math.sin(a) * q,
+          v: [Math.cos(a) * 0.4, h * rand(0.5, 1.7), Math.sin(a) * 0.4],
+          life: t * rand(0.5, 1),
+          size: r * rand(0.35, 0.7),
+          rise: 1,
+          tint: hot ? undefined : el.kind === 'water' ? 0xb8d2e2 : GRIT.a,
+        });
+      }
+      return;
+    }
     const f = this.take('pillar', x, 0, z, el, t, r, h, r, [0.7, 1.15]);
     f.u.uP.value.set(3.2, 0);
   }
@@ -594,11 +666,13 @@ export class Blaze {
     return f;
   }
   crack(x: number, z: number, r: number, el: Element, t = 1.6) {
-    const f = this.take('crack', x, 0.045, z, el, t, r, 1, r);
+    // 割れ目が光るのは、炎と術だけ。ほかは、床が割れて口を開ける
+    const f = this.take('crack', x, 0.045, z, el.kind === 'fire' || el.kind === 'light' ? el : RUBBLE, t, r, 1, r);
+    f.u.uP.value.set(el.kind === 'fire' || el.kind === 'light' ? 1 : 0, 0);
     f.mesh.rotation.y = rand(0, 6);
   }
   twister(x: number, z: number, r: number, h: number, el: Element, t: number) {
-    this.take('twister', x, 0, z, el, t, r, h, r);
+    this.take('twister', x, 0, z, el, t, r, h, r).u.uP.value.set(el.kind === 'wind' ? 1 : 0, 0);
   }
 
   // --- 組み合わせ ---
@@ -624,6 +698,11 @@ export class Blaze {
   }
   /** 立てた輪。dir の向きへ面を向ける。seal は、中に陣の模様を入れる */
   ring(x: number, y: number, z: number, dir: number, r: number, el: Element, t = 0.35, seal = false) {
+    if (el.kind !== 'light') {
+      // 空気の圧の輪
+      this.air?.ring(x, y, z, dir, r, t * 1.2);
+      return;
+    }
     if (seal) {
       const f = this.take('circle', x, y, z, el, t, r, r, r);
       f.mesh.rotation.set(Math.PI / 2, dir, 0, 'YXZ');
@@ -635,7 +714,68 @@ export class Blaze {
   }
   /** 周りから1点へ吸い込まれる、霊力の玉 */
   converge(x: number, y: number, z: number, n: number, r: number, el: Element) {
-    this.soul?.gather(x, y, z, Math.max(1, Math.round(n * 0.55)), r, el, 0.4 + r * 0.1);
+    if (el.kind === 'light') {
+      this.soul?.gather(x, y, z, Math.max(1, Math.round(n * 0.4)), r, el, 0.4 + r * 0.1);
+      return;
+    }
+    if (el.kind === 'bolt') {
+      // 空気中から、細い放電が集まる
+      for (let i = 0; i < Math.max(1, n * 0.2); i++) {
+        const a = rand(0, 6.283),
+          e = rand(-0.7, 0.9),
+          q = r * rand(0.25, 0.5);
+        this.soul?.bolt(
+          {
+            x: x + Math.cos(a) * Math.cos(e) * q,
+            y: Math.max(0.06, y + Math.sin(e) * q),
+            z: z + Math.sin(a) * Math.cos(e) * q,
+          },
+          { x, y, z },
+          el,
+          0.16,
+          0.12,
+        );
+      }
+      return;
+    }
+    // 土・火の粉・氷の粒が、渦を巻いて吸い寄せられる
+    for (let i = 0; i < n * 0.8; i++) {
+      const a = rand(0, 6.283),
+        e = rand(-0.5, 0.9),
+        q = r * rand(0.5, 1.1),
+        life = rand(0.3, 0.55),
+        c = Math.cos(e),
+        k = 1.05 / life,
+        px = Math.cos(a) * c * q,
+        pz = Math.sin(a) * c * q,
+        py = Math.max(0.06 - y, Math.sin(e) * q),
+        v: [number, number, number] = [-px * k - pz * 1.4, -py * k, -pz * k + px * 1.4];
+      if (el.kind === 'fire')
+        this.fire?.spark({
+          x: x + px,
+          y: y + py,
+          z: z + pz,
+          v: [v[0] * 1.6, v[1] * 1.6, v[2] * 1.6],
+          life,
+          size: rand(0.012, 0.026),
+          rise: 0,
+        });
+      else
+        this.puff(
+          x + px,
+          y + py,
+          z + pz,
+          v,
+          life,
+          rand(0.012, 0.03),
+          el.kind === 'water' ? (i % 3 ? 0xffffff : 0xcfe4f0) : i % 3 ? GRIT.a : GRIT.b,
+          el.kind === 'water' ? 1.3 : 0.8,
+          0,
+          0.5,
+          0,
+          0.2,
+        );
+    }
   }
   /** 上から降ってくる弾。着いたら land を呼ぶ */
   drop(
@@ -682,7 +822,7 @@ export class Blaze {
         uniforms: { ...SPARE, uA: { value: new THREE.Color() }, uO: { value: 0 } },
         vertexShader:
           '#include <common>\n#include <skinning_pars_vertex>\nvarying vec3 vN, vE; void main(){\n#include <beginnormal_vertex>\n#include <skinbase_vertex>\n#include <skinnormal_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\nvN = normalMatrix * objectNormal; vec4 m = modelViewMatrix * vec4(transformed, 1.); vE = -m.xyz; gl_Position = projectionMatrix * m; }',
-        fragmentShader: `${SPARE_GLSL}varying vec3 vN, vE; uniform vec3 uA; uniform float uO; void main(){ float f = 1. - abs(dot(normalize(vN), normalize(vE))); vec2 g = floor(gl_FragCoord.xy / max(2., uFrame.y / 160.)); if (fract(sin(dot(g, vec2(41.3, 289.1))) * 43758.5453) > uO * 1.4) discard; gl_FragColor = vec4(uA * mix(1., 2.4, step(.55, f)), ${f2(A.ghost)});${END}}`,
+        fragmentShader: `${SPARE_GLSL}varying vec3 vN, vE; uniform vec3 uA; uniform float uO; void main(){ float f = 1. - abs(dot(normalize(vN), normalize(vE))), a = (.1 + .5 * f * f) * uO; gl_FragColor = vec4(uA * (1. + f) * a, a * .8);${END}}`,
       });
       const mesh = new THREE.SkinnedMesh(m.shape, mat);
       mesh.frustumCulled = false;

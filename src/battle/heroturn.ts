@@ -362,7 +362,8 @@ export function* vow(F: Fight, name: string, f: Foe, brief = false): Script {
   const v = first ? recite(F) : null;
   audio.cue('draw', 0.8);
   audio.sfx('charge');
-  w.fx.blaze.circle(p.x, 0, p.z, 1.3, p.hue, all, 2);
+  // 足元の陣は描かない。踏みしめた床から、土ぼこりが低く広がる
+  w.fx.ring(p.x, p.z, 1.6);
   let cut = false;
   yield* F.wait(all, (k) => {
     const t = k * all;
@@ -825,6 +826,9 @@ function source(F: Fight, b: Blade | null): P3 {
       [x, y, z] = handOf(F, left ? 'handL' : 'handR');
     return { x, y, z };
   }
+  // 銃は、銃口そのもの
+  const tip = p.styleId === 'stapler' ? p.weapon?.held.muzzles[0] : null;
+  if (tip) return { x: tip.x, y: tip.y, z: tip.z };
   return { x: p.x + Math.sin(p.dir) * 0.75, y: 1.36 + p.y, z: p.z + Math.cos(p.dir) * 0.75 };
 }
 /** 技ごとの光を1つ出す（render/arts.ts） */
@@ -855,7 +859,8 @@ function* declare(F: Fight, name: string, ref: SwingRef, f: Foe): Script {
   const v = recite(F);
   audio.cue('draw', 0.8);
   audio.sfx('charge');
-  w.fx.blaze.circle(p.x, 0, p.z, 1.5, p.hue, all, 2);
+  // 足元の陣は描かない。踏みしめた床から、土ぼこりが低く広がる
+  w.fx.ring(p.x, p.z, 1.6);
   let cut = false;
   yield* F.wait(all, (k) => {
     const t = k * all;
@@ -866,7 +871,8 @@ function* declare(F: Fight, name: string, ref: SwingRef, f: Foe): Script {
     p.model.pose(`swing:${ref}`, -s.pre * (1 - 0.25 * ease(Math.min(1, t / P))), 16);
     if (!cut && t >= P) {
       cut = true;
-      w.fx.blaze.flare(p.x + Math.sin(p.dir) * 0.3, 1.45, p.z + Math.cos(p.dir) * 0.3, 0.4, p.hue, 0.16);
+      if (p.styleId !== 'stapler')
+        w.fx.blaze.flare(p.x + Math.sin(p.dir) * 0.3, 1.45, p.z + Math.cos(p.dir) * 0.3, 0.4, p.hue, 0.16);
       audio.sfx('inhale');
       if (p.line.open('cutin')) w.events.cutin(name, v.chant[1], p.hue, GRAND.cutin);
     }

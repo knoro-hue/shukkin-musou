@@ -19,8 +19,8 @@ interface Cut {
 /** 武器が通った跡。実際の刃先の位置をつないで帯にする */
 export class Trail {
   /** 場面に置く入れ物 */ readonly group = new THREE.Group();
-  private mesh: THREE.Mesh;
-  /** 当たった瞬間の帯を写し取り、その場で広がって消える残光 */ private ghosts: Ghost[] = [];
+  readonly mesh: THREE.Mesh;
+  /** 当たった瞬間の帯を写し取り、その場で広がって消える残光 */ readonly ghosts: Ghost[] = [];
   private tint = { value: new THREE.Color() };
   private cuts: Cut[] = [];
   private pos: THREE.BufferAttribute;
@@ -51,9 +51,9 @@ export class Trail {
         vertexShader:
           'attribute vec3 color; varying vec3 k, w; void main(){ k = color; w = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader: `${SPARE_GLSL}varying vec3 k, w; uniform vec3 uTint; float h(vec3 p){ return fract(sin(dot(floor(p), vec3(41.3, 289.1, 97.7))) * 43758.5453); }
-        float ed(float e, float x){ float q = fwidth(x) * .75 + 1e-4; return smoothstep(e - q, e + q, x); }
-        void main(){ float a = ed(mix(.96, .12, k.r), k.g) * step(k.b, h(w * vec3(9., 26., 9.)) + .001) * step(.02, k.r); if (a < .01) discard;
-        vec3 c = uTint / max(.001, max(uTint.r, max(uTint.g, uTint.b))); c = mix(c * c * .3, c * 1.05, smoothstep(.1, .75, k.g * k.r)); c = mix(c, mix(c, vec3(1.), .75) * 1.7, smoothstep(.72, 1., k.g) * k.r);
+        // 刃先の細い光と、その内側の、ごく淡い筋だけ。面は塗りつぶさない
+        void main(){ float s = h(vec3(k.g * 46., 3., 7.)), tip = smoothstep(.82, .97, k.g) * smoothstep(1.02, .985, k.g), a = (tip + smoothstep(.2, .9, k.g) * mix(.05, .3, s * s)) * k.r * (1. - k.b); if (a < .01) discard;
+        vec3 c = uTint / max(.001, max(uTint.r, max(uTint.g, uTint.b))); c = mix(c, vec3(1.), .35 + .5 * tip) * mix(.8, 1.7, tip * k.r);
         gl_FragColor = vec4(c * a, a) * (${CELFX.alpha.trail} - k.b * ${(CELFX.alpha.trail - CELFX.alpha.ghost).toFixed(3)} ) * spareAt(gl_FragCoord.xy / uFrame);
         #include <colorspace_fragment>
         }`,

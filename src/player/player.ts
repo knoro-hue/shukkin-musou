@@ -115,6 +115,7 @@ export class Player {
 
   constructor(private w: World) {
     w.scene.add(this.model.group, ...this.trails.map((q) => q.group));
+    for (const q of this.trails) for (const m of [q.mesh, ...q.ghosts.map((g) => g.mesh)]) w.fx.air.ribbon(m);
   }
 
   get styleId(): StyleId {
@@ -487,7 +488,13 @@ export class Player {
   private wake(o: THREE.Object3D, low: number, tip: number) {
     const { fx } = this.w,
       kind = this.element.kind;
-    if (kind !== 'fire' && kind !== 'wind' && kind !== 'water') return;
+    if (kind === 'wind') {
+      // 刃が切った空気。土の粒が、わずかに引かれるだけ
+      const v = o.localToWorld(WAKE.set(0, tip * 0.9, 0));
+      fx.blaze.grit(v.x, v.y, v.z, 1, 2.4);
+      return;
+    }
+    if (kind !== 'fire' && kind !== 'water') return;
     for (let i = 0; i < 2; i++) {
       const v = o.localToWorld(WAKE.set(0, low + (tip - low) * rand(0.3, 1), 0)),
         at = { x: v.x, y: v.y, z: v.z };
@@ -507,7 +514,7 @@ export class Player {
           life: rand(0.35, 0.7),
           size: rand(0.1, 0.2),
           rise: cold ? -0.4 : 0.6,
-          tint: cold ? 0xb8d2e2 : 0xd4f2e0,
+          tint: cold ? 0xb8d2e2 : 0xc8c2b6,
         });
         if (cold) fx.powder(at.x, at.y, at.z, 2, 1.4);
       }
@@ -541,6 +548,9 @@ export class Player {
     // 刃が実際に通った跡を、その場に残して広げる
     for (const q of this.trails) q.echo(this.ribbon ? 0.12 : (big ? 0.75 : 0.4) + n * 0.12, big ? 0.36 : 0.24);
     B.sparks(this.x + sx * r * 0.8, y, this.z + sz * r * 0.8, big ? 10 : 5, el, big ? 9 : 6);
+    // 双剣は、刃の先から風の刃が飛ぶ
+    if (el.kind === 'wind')
+      this.w.fx.sever(this.x + sx * r * 0.7, y, this.z + sz * r * 0.7, this.dir, b.s.tilt || 0.5, big ? 1.15 : 0.8, 12);
   }
 
   // --- 威力 ---

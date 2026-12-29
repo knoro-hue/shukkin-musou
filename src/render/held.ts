@@ -5,7 +5,7 @@ import { postureOf } from '../config/posture';
 import { GRIP, STANCES, VICTORY, type Holster, type Socket } from '../config/stance';
 import { WEAPONS, type WeaponId } from '../config/weapons';
 import { clamp } from '../core/math';
-import { BOOK, bookHalf, BORE, weaponGeometry } from './arsenal';
+import { BOOK, bookHalf, BORE, sheathGeometry, weaponGeometry } from './arsenal';
 import { shun } from './posture';
 import { metalMaterial, outlineMaterial } from './materials';
 import { caster } from './shade';
@@ -181,10 +181,45 @@ export class Held {
   }
   /** 主の手に持つ柄。両手持ちの手を添えるのに使う */
   get shaft(): THREE.Object3D | null {
-    return this.stowed ? null : (this.mounts[0]?.part ?? null);
+    return this.stowed || this.single ? null : (this.mounts[0]?.part ?? null);
+  }
+  /** 片手で振る間。左手を柄に添えない */ single = false;
+  /** 左の腰の鞘 */ private waist: THREE.Group | null = null;
+  private saya: THREE.Object3D | null = null;
+  /** 太刀を、左の腰の鞘へ納める。鞘は、unsheathe した後も腰に残り、equip で消える */
+  sheathe() {
+    const m = this.mounts[0];
+    if (this.id !== 'harisen' || !m?.stow || this.stowed) return;
+    if (!this.waist) {
+      const s = (this.waist = new THREE.Group());
+      s.position.set(0.17, 0.07, 0.13);
+      s.rotation.set(-2.05, 0, -0.2);
+      this.model.bone.hips.add(s);
+      const g = sheathGeometry(this.tip, this.size),
+        b = new THREE.Group();
+      b.add(new THREE.Mesh(g, metalMaterial()), new THREE.Mesh(g, outlineMaterial(0.007)), caster(new THREE.Mesh(g)));
+      s.add(b);
+      this.saya = b;
+    }
+    this.saya!.visible = true;
+    this.back = m.stow;
+    m.stow = this.waist;
+    this.stow();
+  }
+  /** 背中の鞘の口。腰へ納めている間だけ、預かっておく */ private back: THREE.Group | null = null;
+  /** 鞘から一瞬で抜く */
+  unsheathe() {
+    if (!this.back) return;
+    this.equip();
+    this.saya!.visible = true;
+    this.single = true;
   }
   /** 手に戻す。戦いの始めに必ず呼ぶ */
   equip() {
+    if (this.back) this.mounts[0].stow = this.back;
+    this.back = null;
+    this.single = false;
+    if (this.saya) this.saya.visible = false;
     this.stowT = this.takeT = -1;
     this.sealing = false;
     this.shut = 0;
@@ -263,6 +298,7 @@ export class Held {
       this.model.cock[side === 'R' ? 1 : 0] = cock;
       equip.quaternion.copy(turn(a, QA)).slerp(turn(b, QB), grip);
       equip.quaternion.premultiply(QB.setFromAxisAngle(P.set(1, 0, 0), -cock));
+      equip.quaternion.premultiply(this.model.slack[side === 'R' ? 1 : 0]);
       if (side === 'R') this.avert(equip, dt, hot);
       // 武器の hold の点を、手のひらの中心に重ねる
       equip.position
@@ -328,7 +364,7 @@ export class Held {
   }
   dispose() {
     this.model.cock.fill(0);
-    for (const p of this.parts) {
+    for (const p of this.saya ? [...this.parts, this.saya] : this.parts) {
       p.removeFromParent();
       p.traverse((c) => {
         const m = c as THREE.Mesh;
@@ -341,6 +377,7 @@ export class Held {
       m.equip.removeFromParent();
       m.stow?.removeFromParent();
     }
+    this.waist?.removeFromParent();
     this.parts.length = this.mounts.length = 0;
   }
 }
