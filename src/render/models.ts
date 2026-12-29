@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { BossId } from '../config/bosses';
 import type { EnemyId } from '../config/enemies';
-import { lookName, type HeroId, type OutfitId } from '../config/heroes';
+import { lookName, type HairId } from '../config/hairs';
+import type { HeroId, OutfitId } from '../config/heroes';
 import { figure } from './figure';
 import { person, personBones } from './people';
 import { RigBuilder, type BoneDefs, type CharModel } from './rig';
@@ -11,9 +12,9 @@ const sph = (r: number, w = 10, h = 8) => new THREE.SphereGeometry(r, w, h);
 const PI = Math.PI;
 
 /** 選んだ主人公。胸の社員証が目印 */
-export const heroModel = (id: HeroId, outfit: OutfitId = 'suit') =>
+export const heroModel = (id: HeroId, outfit: OutfitId = 'suit', hair: HairId = 'own') =>
   figure({
-    key: lookName(id, outfit),
+    key: lookName(id, outfit, hair),
     scale: 1.14,
     extra: (b) => {
       // 名札。体の幅に合わせる

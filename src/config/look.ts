@@ -12,9 +12,10 @@ export const HAIR = { sat: 1.45, dark: 0.8, rim: 1.1, gloss: 0.7 };
 
 /**
  * 肌の塗り。top＝いちばん明るい所の上限（白飛びさせない）、soft＝日なたの中のゆるい陰り、
- * blush＝影との境目ににじむ赤み。white＝白いシャツなどの明るさの上限
+ * blush＝影との境目ににじむ赤み。white＝白いシャツなどの明るさの上限、
+ * relief＝顔の立体感（鼻筋・目元・頬・くちびるの陰影）の強さ
  */
-export const SKIN = { top: 0.88, soft: [0.99, 0.92, 0.9], blush: 0.3, tint: [1, 1, 1], white: 0.9 };
+export const SKIN = { top: 0.97, soft: [1, 0.95, 0.94], blush: 0.25, tint: [1.02, 1.02, 1.04], white: 0.9, relief: 1 };
 
 /** 画質の段ごとの、飛び散る粒の量 */
 export const SPRAY = { full: 1, mid: 0.8, lite: 0.55, off: 0.4 } as const;

@@ -1,7 +1,8 @@
 import './style.css';
 import { audio } from './audio/audio';
 import { Game } from './game/game';
-import { HERO_IDS, lookName } from './config/heroes';
+import { lookName } from './config/hairs';
+import { HERO_IDS } from './config/heroes';
 import { loadLook, loadPeople } from './render/people';
 import { loadFonts } from './render/fonts';
 import { loadPhotos } from './render/photo';

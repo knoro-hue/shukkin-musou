@@ -1,3 +1,4 @@
+import { HAIR_IDS, HAIRS, type HairId } from '../config/hairs';
 import { CHECK, CHECKS, nextCheck } from '../config/check';
 import { LEVEL } from '../config/battle';
 import { need } from '../life/level';
@@ -55,6 +56,7 @@ export interface MenuActions {
   /** 主人公選びへ / 選んで始める / 武器を持ち替える */ start(plus?: boolean): void;
   go(c: Choice): void;
   /** 着替える */ wear(id: OutfitId): void;
+  /** 髪型を替える */ cut(id: HairId): void;
   /** 属性を替える */ imbue(id: ElementId): void;
   carry(id: GearId): void;
   resume(): void;
@@ -118,10 +120,13 @@ export class Ui extends GachaUi {
       );
   }
   /** 猫を選ぶ札を開いているか */
+  /** 髪型を選んでいるか */ get onHair() {
+    return this.tab === 'hair';
+  }
   get onCats() {
     return this.tab === 'cat';
   }
-  private tab: 'arms' | 'mark' | 'wear' | 'cat' = 'arms';
+  private tab: 'arms' | 'mark' | 'wear' | 'hair' | 'cat' = 'arms';
   /** 主人公選び。左では選んだ人が武器の技を見せる。武器・属性・服装は札で切り替える */
   heroes(a: MenuActions, c: Choice, back: () => void, pick: (c: Choice) => void) {
     const h = HEROES[c.hero],
@@ -130,7 +135,7 @@ export class Ui extends GachaUi {
       wear = OUTFITS[c.outfit],
       im = this.portraits(),
       acts: Record<string, () => void> = { back, go: () => a.go(c) };
-    for (const tab of ['arms', 'mark', 'wear', 'cat'] as const)
+    for (const tab of ['arms', 'mark', 'wear', 'hair', 'cat'] as const)
       acts[`tab-${tab}`] = () => {
         this.tab = tab;
         pick(c);
@@ -139,6 +144,7 @@ export class Ui extends GachaUi {
     for (const weapon of STARTERS) acts[weapon] = () => pick({ ...c, weapon });
     for (const element of ELEMENT_IDS) acts[element] = () => pick({ ...c, element });
     for (const outfit of OUTFIT_IDS) acts[outfit] = () => pick({ ...c, outfit });
+    for (const hair of HAIR_IDS) acts[`hair-${hair}`] = () => pick({ ...c, hair });
     for (const cat of CAT_IDS) acts[`cat-${cat}`] = () => pick({ ...c, cat });
     const cell = (id: string, on: boolean, label: string, inside: string, look = '') =>
         `<button class="btn arm${on ? ' on' : ''}" data-a="${id}" aria-label="${label}"${look}>${inside}</button>`,
@@ -166,6 +172,10 @@ export class Ui extends GachaUi {
           .map(([t, v]) => meter(t, v))
           .join('')}</div>`,
       ],
+      hair: [
+        HAIR_IDS.map((k) => cell(`hair-${k}`, k === c.hair, HAIRS[k].name, HAIRS[k].name)),
+        `<p class="say">${HAIRS[c.hair].note}</p>`,
+      ],
       cat: [
         CAT_IDS.map((k) => cell(`cat-${k}`, k === c.cat, CATS[k].name, CATS[k].name)),
         `<h3>${CATS[c.cat].name}</h3><p class="say">${BREEDS[CATS[c.cat].breed]}・${CATS[c.cat].coat}</p><p class="say">${CATS[c.cat].nature}</p><p class="say">${pawMark()}${PAWS[CATS[c.cat].best].name}：${PAWS[CATS[c.cat].best].note}</p>`,
@@ -173,7 +183,7 @@ export class Ui extends GachaUi {
     }[this.tab] as [string[], string];
     this.open(
       `<div class="plate"><em class="en">${h.en}</em><b>${h.name}</b><span>${h.job}</span></div><div class="to-side who">${HERO_IDS.map((k) => `<button class="btn face${k === c.hero ? ' on' : ''}" data-a="${k}" aria-label="${HEROES[k].name}"><img src="${im[k]}" alt=""></button>`).join('')}</div>
-      <div class="to-side tabs">${tab('arms', '武器', glyph(WEAPONS[c.weapon].style, 'light'))}${tab('mark', '属性', `<i>${el.mark}</i>`)}${tab('wear', '服装', '')}${tab('cat', '猫', '')}</div>
+      <div class="to-side tabs">${tab('arms', '武器', '')}${tab('mark', '属性', '')}${tab('wear', '服装', '')}${tab('hair', '髪型', '')}${tab('cat', '猫', '')}</div>
       <div class="to-side arms n${list.length}">${list.join('')}</div>
       <div class="to-side about">${about}</div>
       <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main" data-a="go">${c.plus ? '強くて出勤' : 'この人で出勤'}</button></div>`,
@@ -242,6 +252,21 @@ export class Ui extends GachaUi {
       acts,
     );
   }
+  /** 髪型を替える */
+  private cut(a: MenuActions, back: () => void) {
+    const now = this.today().life.hair,
+      acts: Record<string, () => void> = { back };
+    for (const id of HAIR_IDS)
+      acts[`hair-${id}`] = () => {
+        a.cut(id);
+        this.cut(a, back);
+      };
+    this.open(
+      `<h2>髪型</h2><p>${HAIRS[now].name}：${HAIRS[now].note}</p><div class="grid three">${HAIR_IDS.map((id) => `<button class="btn item" data-a="hair-${id}"><b>${HAIRS[id].name}</b><em>${now === id ? '使用中' : ''}</em><small>${HAIRS[id].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      'dark wide',
+      acts,
+    );
+  }
   /** 属性の付け替え */
   private imbue(a: MenuActions, back: () => void) {
     const now = this.today().life.element;
@@ -261,7 +286,7 @@ export class Ui extends GachaUi {
   pauseMenu(a: MenuActions, s: Settings, fight = false, flee = false) {
     const again = () => this.pauseMenu(a, s, fight, flee);
     this.open(
-      `<h2>小休憩</h2><button class="btn main" data-a="res">${fight ? '戦いに戻る' : '仕事に戻る'}</button>${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}${fight ? '' : '<button class="btn" data-a="bag">持ち物</button>'}<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="cat">猫</button></div><div class="row"><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="saga">物語</button><button class="btn" data-a="q">状況</button><button class="btn" data-a="help">操作</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>`,
+      `<h2>小休憩</h2><button class="btn main" data-a="res">${fight ? '戦いに戻る' : '仕事に戻る'}</button>${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}${fight ? '' : '<button class="btn" data-a="bag">持ち物</button>'}<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="hair">髪型</button><button class="btn" data-a="mark">属性</button></div><div class="row"><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="saga">物語</button><button class="btn" data-a="cat">猫</button><button class="btn" data-a="q">状況</button><button class="btn" data-a="help">操作</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>`,
       'dim',
       {
         res: () => a.resume(),
@@ -270,6 +295,7 @@ export class Ui extends GachaUi {
         mv: () => this.moves(again),
         arm: () => this.carry(a, again),
         wear: () => this.wear(a, again),
+        hair: () => this.cut(a, again),
         mark: () => this.imbue(a, again),
         cat: () => this.cats(this.today().life, a.cat, false, again),
         gacha: () => this.gacha(this.today().life, a.gacha, again),

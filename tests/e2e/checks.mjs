@@ -200,6 +200,11 @@ const groups = {
         await d.button('[data-a=tweed]');
         await d.page.waitForFunction(() => __game.player.outfit === 'tweed');
         await look('hero-mix');
+        await d.button('[data-a=tab-hair]');
+        await sleep(200);
+        await d.button('[data-a=hair-wild]');
+        await d.page.waitForFunction(() => __game.player.hair === 'wild');
+        await look('hero-mix-hair');
         await d.button('[data-a=tab-cat]');
         await sleep(200);
         await look('hero-mix-cat');
@@ -323,6 +328,10 @@ const groups = {
         await sleep(300);
         await d.button('[data-a=arm]');
         await look('carry');
+        await d.button('[data-a=back]');
+        await sleep(300);
+        await d.button('[data-a=hair]');
+        await look('hair');
         await d.button('[data-a=back]');
         await sleep(300);
         await d.button('[data-a=q]');

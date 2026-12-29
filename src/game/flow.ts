@@ -19,7 +19,8 @@ import { traitsOf } from '../life/orbs';
 import { apply, Focus, newLife, type Life } from '../life/life';
 import { SKILL_UP } from '../config/grow';
 import { ELEMENT } from '../config/elements';
-import { HEROES, lookName, OUTFITS } from '../config/heroes';
+import { lookName } from '../config/hairs';
+import { HEROES, OUTFITS } from '../config/heroes';
 import { hasLook, loadLook } from '../render/people';
 import { Player } from '../player/player';
 import { renderCutin } from '../render/portraits';
@@ -83,26 +84,30 @@ export abstract class Flow {
 
   /** カットインの顔。主人公・服装・属性の組み合わせごとに1度だけ描く */
   protected face() {
-    const { hero, outfit, element } = this.player;
-    return (this.faces[`${hero}-${outfit}-${element.kind}`] ??= renderCutin(
+    const { hero, outfit, hair, element } = this.player;
+    return (this.faces[`${lookName(hero, outfit, hair)}-${element.kind}`] ??= renderCutin(
       this.display.renderer,
       hero,
       outfit,
       element,
+      hair,
     ));
   }
 
   /** 選んだ服装にする。素材がまだ無ければ、届くまで標準の服で待つ */
   private dress() {
-    const { hero, outfit } = this.life;
-    const look = lookName(hero, outfit);
-    this.player.become(hero, hasLook(look) ? outfit : 'suit');
-    if (hasLook(look)) return;
-    const wanted = () => this.life.hero === hero && this.life.outfit === outfit;
+    const { hero, outfit, hair } = this.life;
+    const look = lookName(hero, outfit, hair);
+    const ready = hasLook(look);
+    this.cinema.hair = ready ? hair : 'own';
+    this.player.become(hero, ready ? outfit : 'suit', this.cinema.hair);
+    if (ready) return;
+    const wanted = () => this.life.hero === hero && this.life.outfit === outfit && this.life.hair === hair;
     loadLook(look).then(
       () => {
         if (!wanted()) return;
-        this.player.become(hero, outfit);
+        this.cinema.hair = hair;
+        this.player.become(hero, outfit, hair);
         this.dressed();
       },
       () => wanted() && this.ui.toast('服を読み込めませんでした。通信を確かめてください', 2.4),

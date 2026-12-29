@@ -186,7 +186,15 @@ export class Game extends MenuFlow {
       start: (plus) => {
         const hero = HERO_IDS[0],
           weapon = HEROES[hero].weapon;
-        this.choose({ hero, weapon, element: elementOf(WEAPONS[weapon].style), outfit: 'suit', cat: CAT_IDS[0], plus });
+        this.choose({
+          hero,
+          weapon,
+          element: elementOf(WEAPONS[weapon].style),
+          outfit: 'suit',
+          hair: 'own',
+          cat: CAT_IDS[0],
+          plus,
+        });
       },
       go: (c) => this.newRun(c),
       cat: {
@@ -280,6 +288,11 @@ export class Game extends MenuFlow {
       },
       wear: (id) => {
         this.life.outfit = id;
+        this.grown();
+        this.save();
+      },
+      cut: (id) => {
+        this.life.hair = id;
         this.grown();
         this.save();
       },
