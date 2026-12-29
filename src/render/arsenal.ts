@@ -45,6 +45,16 @@ const TINTS: Record<number, number>[] = [
   { [WRAP]: 0x563a2a, [IRON]: 0x6e6256 },
   { [WRAP]: 0x5c2028, [BRASS]: 0xc2a052, [STEEL]: 0x4b525d, [EDGE]: 0xd6dde4 },
 ];
+/** LRに進化した武器：黒紫の地金に、金の刃と金具。種類の柄糸の色は残す */
+const LR_TINT: Record<number, number> = {
+  [STEEL]: 0x3c3352,
+  [EDGE]: 0xffe39a,
+  [IRON]: 0xd4a23c,
+  [BRASS]: 0xffd766,
+  [PAPER]: 0xf6d98a,
+  [INK]: 0x5a2478,
+};
+const tint = (kind: number, tier: number): Record<number, number> => ({ ...TINTS[kind], ...(tier > 3 ? LR_TINT : {}) });
 /** 柄。黒い糸をひし形に巻き、間から鮫皮をのぞかせる */
 const haft = (g: GeoBag, [a, b]: [number, number]) => {
   const L = b - a,
@@ -249,9 +259,9 @@ const shapes: Partial<Record<WeaponId, (g: GeoBag, tier: number) => void>> = {
     for (const s of [1, -1] as const) page(g, s, tier);
   },
 };
-/** kind は武器の種類、tier は育ち具合（0〜3）。tip は身に着ける武器の先側（手の甲・足の甲） */
+/** kind は武器の種類、tier は育ち具合（0〜3、LRは4）。tip は身に着ける武器の先側（手の甲・足の甲） */
 export function weaponGeometry(id: WeaponId, kind = 0, tier = 0, tip = false): THREE.BufferGeometry {
-  const g = new Tinted(TINTS[kind] ?? {}),
+  const g = new Tinted(tint(kind, tier)),
     band = BAND[id];
   if (band)
     for (let i = 0; i < tier; i++)
@@ -267,7 +277,7 @@ export function weaponGeometry(id: WeaponId, kind = 0, tier = 0, tip = false): T
 
 /** 魔導書の片側だけ。開け閉めのために、左右を別々に動かす */
 export function bookHalf(s: 1 | -1, kind = 0, tier = 0): THREE.BufferGeometry {
-  const g = new Tinted(TINTS[kind] ?? {});
+  const g = new Tinted(tint(kind, tier));
   page(g, s, tier);
   return g.build();
 }

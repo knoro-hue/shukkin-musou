@@ -549,6 +549,16 @@ export abstract class BattleFlow extends HomeFlow {
     for (const f of w.living)
       if (f instanceof Mob && f.shine && Math.random() < real * 14)
         w.fx.blaze.sparks(f.x, 0.6 + Math.random(), f.z, 1, { kind: 'light', a: f.shine, b: 0xffffff }, 1.5);
+    // LRの武器は、金の火の粉をまとう
+    if (this.player.mine.tier > 3 && this.player.armed && Math.random() < real * 7)
+      w.fx.blaze.sparks(
+        this.player.x + Math.random() - 0.5,
+        0.5 + Math.random(),
+        this.player.z,
+        1,
+        { kind: 'light', a: 0xffc640, b: 0xffffff },
+        1.2,
+      );
     // 最後の一撃の動きが終わってから、勝利の場面へ移る
     if (w.living.length || b.boss) this.quiet = 0;
     else if (!F?.busy || (this.quiet += real) > 2.2) this.win();
@@ -568,7 +578,12 @@ export abstract class BattleFlow extends HomeFlow {
       else off();
       if (!b.practice) {
         b.fallen.push({ id: f.id, who: at?.who, lv: f.lv, rare });
-        w.loot.drop(f.x, 0, f.z, rare ? 14 : 5, rare ? 8 : 2);
+        w.loot.drop(
+          f.x,
+          0,
+          f.z,
+          ...((at?.who && at.who in DROPS ? [36, 60] : rare ? [24, 30] : [6, 9]) as [number, number]),
+        );
       }
       // 本筋の相手が倒れたら、残った用心棒も逃げる
       if (this.sagaFight && f.civil?.who === b.lead.who) for (const o of w.living) if (o instanceof Mob) o.escape();
@@ -577,6 +592,7 @@ export abstract class BattleFlow extends HomeFlow {
     }
     if (!(f instanceof Boss)) return;
     b.fallen.push({ id: 'boss', who: f.who, lv: f.lv });
+    w.loot.drop(f.x, 0, f.z, 36, 60);
     w.stats.bossTimes[f.who] = f.fightTime;
     if (!this.life.plus) store.recordBoss(f.who, f.fightTime);
     w.fx.slow(0.2, 0.7);

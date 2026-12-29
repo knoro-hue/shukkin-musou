@@ -1,8 +1,12 @@
 import {
   APTITUDE,
   DROPS,
+  EXTRA,
   GIFTS,
   KINDS,
+  LR,
+  LR_GIFTS,
+  LR_MAX,
   NODES,
   OLD_NODES,
   RANK_MAX,
@@ -34,26 +38,38 @@ export interface ArmState {
 export interface Arm extends Stats {
   rank: number;
   kind: number;
-  /** 見た目の段階（10・20・30で上がる） */ tier: number;
+  /** 見た目の段階（10・20・30と、LRで上がる） */ tier: number;
   nodes: NodeId[];
   gifts: GiftId[];
 }
 export const freshArm = (): ArmState => ({ rank: 1, kind: 0, kinds: [0], nodes: [], slots: [] });
 export const armState = (l: Life, g: GearId): ArmState => (l.arms[g] ??= freshArm());
 
+/** LRに進化した武器か */
+export const isLR = (s: { rank: number }) => s.rank > RANK_MAX;
+
 /** 能力値：基本の値 ＋ ランクの伸び × 得意 ＋ 種類の増減 */
 export function armOf(s: ArmState, g: GearId): Arm {
   const out = {} as Stats,
     mod = KINDS[g][s.kind].mod;
   for (const id of STAT_IDS)
-    out[id] = STATS[id].base + STATS[id].grow * (APTITUDE[g][id] ?? 1) * (s.rank - 1) + (mod[id] ?? 0);
+    out[id] =
+      STATS[id].base +
+      STATS[id].grow *
+        (APTITUDE[g][id] ?? 1) *
+        (Math.min(s.rank, RANK_MAX) - 1 + Math.max(0, s.rank - RANK_MAX) * LR.boost) +
+      (mod[id] ?? 0) +
+      (isLR(s) ? (LR.add[id] ?? 0) : 0);
   return {
     ...out,
     rank: s.rank,
     kind: s.kind,
-    tier: Math.floor(s.rank / 10),
+    tier: isLR(s) ? 4 : Math.floor(s.rank / 10),
     nodes: s.nodes,
-    gifts: GIFTS[g].filter((_, i) => s.nodes.includes(`gift${i + 1}` as NodeId)).map((q) => q.id),
+    gifts: [
+      ...GIFTS[g].filter((_, i) => s.nodes.includes(`gift${i + 1}` as NodeId)),
+      ...(isLR(s) ? [LR_GIFTS[g]] : []),
+    ].map((q) => q.id),
   };
 }
 /** 拾った物を振るときは、育てた能力が乗らない */
@@ -80,7 +96,7 @@ function pay(l: Life, p: Price) {
 export function rankUp(l: Life, g: GearId): string {
   const s = armState(l, g);
   if (!l.owned.includes(g)) return 'まだ持っていない';
-  if (s.rank >= RANK_MAX) return 'もう最高ランクだ';
+  if (s.rank >= LR_MAX) return 'もう最高ランクだ';
   const price = rankPrice(s.rank),
     no = lacking(l, price);
   if (no) return `${no}が足りない`;
@@ -119,9 +135,15 @@ export function loot(l: Life, who: string | undefined): { id: ShardId; n: number
   const d = who ? DROPS[who] : undefined;
   if (!d) return null;
   const was = l.felled[who!] ?? 0,
-    n = d[1] + Math.min(REMATCH.bonusMax, Math.floor(was / REMATCH.bonusEvery));
+    n = Math.round(d[1] * (1 + REMATCH.bonus * Math.min(REMATCH.bonusMax, Math.floor(was / REMATCH.bonusEvery))));
   l.felled[who!] = was + 1;
   return { id: d[0], n };
+}
+/** 役職者がさらに落とす、珍しい素材。端数は確率 */
+export function extra(who: string | undefined, r: () => number): [ShardId, number][] {
+  return (Object.entries((who && EXTRA[who]) || {}) as [ShardId, number][])
+    .map(([id, v]): [ShardId, number] => [id, Math.floor(v) + (r() < v % 1 ? 1 : 0)])
+    .filter(([, n]) => n > 0);
 }
 const repay = (l: Life, p: Price) => {
   l.money += p.money ?? 0;
@@ -152,7 +174,7 @@ export function reviveArms(l: Life) {
     const s = { ...freshArm(), ...l.arms[g] };
     if (!KINDS[g]) delete l.arms[g];
     else {
-      s.rank = Math.max(1, Math.min(RANK_MAX, Math.floor(s.rank) || 1));
+      s.rank = Math.max(1, Math.min(LR_MAX, Math.floor(s.rank) || 1));
       s.kinds = [...new Set([0, ...s.kinds.filter((i) => KINDS[g][i])])];
       if (!s.kinds.includes(s.kind)) s.kind = 0;
       s.nodes = [...new Set(s.nodes.map((n) => OLD_NODES[n] ?? n))].filter((n) => n in NODES);
