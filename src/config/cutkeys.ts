@@ -40,14 +40,16 @@ export const CUT_KEYS = {
     eR: [0.7, -0.8, 0],
     eL: [0.9, -0.2, -0.9],
   }),
-  /** 双刀：胸の前で二本の刃を交差させる */
+  /** 双刀：両手は体の左右に離して持つ。腕は重ねず、二本の刀身だけを胸の前で交わらせる */
   cutRulers: hold({
-    L: [-0.02, 1.15, 0.31],
-    R: [-0.02, 1.1, 0.38],
-    bL: [-0.66, 0.74, 0.12],
-    bR: [0.66, 0.74, 0.12],
-    eL: [1, -0.5, 0],
-    eR: [1, -0.5, 0],
+    turn: [-0.05, 0, 0.03],
+    chest: [-0.04, -0.04, 0],
+    L: [0.2, 1.1, 0.28],
+    R: [-0.19, 1.07, 0.38],
+    bL: [-0.78, 0.62, 0.08],
+    bR: [0.78, 0.62, 0.08],
+    eL: [1, -0.6, -0.3],
+    eR: [1, -0.6, -0.3],
   }),
   /** 太刀：刃を斜めに立てて、顔の横に構える */
   cutHarisen: hold({
@@ -89,7 +91,7 @@ export const CUT_VIEW: Record<
   { yaw: number; face: number; low: number; roll: number; x: number; high: number }
 > = {
   fists: { yaw: 0.5, face: -0.08, low: 0.16, roll: -0.05, x: 0.075, high: 1 },
-  rulers: { yaw: 0.55, face: -0.12, low: 0.12, roll: 0.05, x: 0.075, high: 1.05 },
+  rulers: { yaw: 0.36, face: -0.04, low: 0.12, roll: 0.05, x: 0.075, high: 1.05 },
   harisen: { yaw: 0.45, face: -0.08, low: 0.14, roll: -0.04, x: 0.07, high: 1.05 },
   stapler: { yaw: 0.36, face: 0, low: 0.02, roll: -0.06, x: 0.11, high: 1.1 },
   psy: { yaw: 0.5, face: -0.1, low: 0.18, roll: 0.04, x: 0.075, high: 1.05 },

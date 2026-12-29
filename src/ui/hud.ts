@@ -682,8 +682,8 @@ export abstract class Hud {
       q('.band').animate(
         [
           { clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)' },
-          { clipPath: 'polygon(0 22%, 100% 0, 100% 78%, 0 100%)', offset: 0.14 },
-          { clipPath: 'polygon(0 22%, 100% 0, 100% 78%, 0 100%)', offset: 0.84 },
+          { clipPath: 'polygon(0 13%, 100% 0, 100% 87%, 0 100%)', offset: 0.14 },
+          { clipPath: 'polygon(0 13%, 100% 0, 100% 87%, 0 100%)', offset: 0.84 },
           { clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)' },
         ],
         { ...o, easing: 'linear' },
@@ -691,9 +691,9 @@ export abstract class Hud {
     if (face)
       q('img').animate(
         [
-          { transform: 'translateX(60%) scale(1.25)' },
-          { transform: 'translateX(3%) scale(1.06)', offset: 0.16 },
-          { transform: 'translateX(-3%) scale(1)', offset: 0.86 },
+          { transform: 'translateX(50%) scale(1.2)' },
+          { transform: 'translateX(2%) scale(1.05)', offset: 0.16 },
+          { transform: 'translateX(-1%) scale(1)', offset: 0.86 },
           { transform: 'translateX(-70%)' },
         ],
         { ...o, easing: 'linear' },

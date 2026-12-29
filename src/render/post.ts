@@ -42,6 +42,7 @@ export class Post {
   private size = new THREE.Vector2();
   /** 背景のぼけの強さと、ピントの合う距離・ぼけ切る距離(m) */
   dof = 0;
+  /** すき間の陰の濃さ。塗り直した絵では消す */ nook = 1;
   near = 6;
   far = 40;
   /** ぶれの中心（画面の 0〜1） */
@@ -78,7 +79,7 @@ export class Post {
     { t: null, px: new THREE.Vector2(), clip: new THREE.Vector2(), tan2: new THREE.Vector2() },
   );
   private mix = quad(
-    `${SPARE_GLSL}varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx, dpx; uniform float ink; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash, drama, neg, lines; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave, heat; uniform float aspect, heatT, airOn; uniform sampler2D air;
+    `${SPARE_GLSL}varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx, dpx; uniform float ink, nook; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash, drama, neg, lines; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave, heat; uniform float aspect, heatT, airOn; uniform sampler2D air;
     // 明るすぎる色は、色味を残したまま抑え、ごく強い光の芯だけ白くする
     vec3 shoulder(vec3 c){ float m = max(c.r, max(c.g, c.b)); if (m < .78) return c; float n = .78 + .22 * (1. - exp(-(m - .78) / .7)); return mix(c * n / m, vec3(n), smoothstep(2.2, 11., m) * .85); }
     // 奥行きの逆数は、平らな面の上では画面に沿ってまっすぐ変わる。折れや段差の所だけに線が出る
@@ -91,7 +92,7 @@ export class Post {
       // 空気の濃い所は、向こうの景色をずらし、わずかに明るく・暗くする
       vec3 thick = vec3(0.); if (airOn > .5) { thick = texture2D(air, v).rgb; at -= clamp(thick.xy, -.05, .05) / vec2(aspect, 1.); }
       vec3 c = texture2D(t, at).rgb; c = c * (1. + clamp(thick.z, -.4, .7)) + max(thick.z, 0.) * .1;
-      if (dof.w > 0.) { float z = texture2D(deep, v).r, solid = step(z, .999999); z = clip.x * clip.y / (clip.y - z * (clip.y - clip.x)); float o = (texture2D(ao, v + apx).r + texture2D(ao, v - apx).r + texture2D(ao, v + apx * vec2(1., -1.)).r + texture2D(ao, v + apx * vec2(-1., 1.)).r) * .25; c *= mix(vec3(.2, .22, .36), vec3(1.), o); if (solid > .5) c *= mix(vec3(1.), vec3(.2, .17, .3), line(at, z) * ink * smoothstep(.1, .3, abs(texture2D(t, at).a - .5)));
+      if (dof.w > 0.) { float z = texture2D(deep, v).r, solid = step(z, .999999); z = clip.x * clip.y / (clip.y - z * (clip.y - clip.x)); float o = (texture2D(ao, v + apx).r + texture2D(ao, v - apx).r + texture2D(ao, v + apx * vec2(1., -1.)).r + texture2D(ao, v + apx * vec2(-1., 1.)).r) * .25; c *= mix(vec3(1.), mix(vec3(.2, .22, .36), vec3(1.), o), nook); if (solid > .5) c *= mix(vec3(1.), vec3(.2, .17, .3), line(at, z) * ink * smoothstep(.1, .3, abs(texture2D(t, at).a - .5)));
         c = mix(c, texture2D(soft, v).rgb, smoothstep(dof.x, dof.y, z) * dof.z * solid); }
       if (blur > .01) { float e = blur * smoothstep(.08, .6, length(d)); for (int i = 1; i < 7; i++) c += texture2D(t, v - d * e * float(i) * .035).rgb; c /= 7.; }
       if (split > .01) { vec2 o = d * split * .03; c.r = texture2D(t, v - o).r; c.b = texture2D(t, v + o).b; }
@@ -116,6 +117,7 @@ export class Post {
       apx: new THREE.Vector2(),
       dpx: new THREE.Vector2(),
       ink: 0.75,
+      nook: 1,
       dof: new THREE.Vector4(),
       bloom: 0.5,
       expo: 1,
@@ -314,6 +316,7 @@ export class Post {
       q = this.mix.uniforms,
       full = this.shade.length > 0;
     r.autoClear = false;
+    q.nook.value = this.nook;
     q.dof.value.set(this.near, this.far, this.dof, full ? 1 : 0);
     if (full) {
       const a = this.ao.uniforms,

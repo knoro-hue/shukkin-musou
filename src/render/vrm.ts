@@ -1,3 +1,4 @@
+import { Beauty, embellish } from './beauty';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { VRM, VRMHumanBoneName, VRMSpringBoneJoint } from '@pixiv/three-vrm';
@@ -247,6 +248,7 @@ export class VrmBody {
   readonly group = new THREE.Group();
   /** いま着ているモデル */ host: CharModel | null = null;
   readonly name: string;
+  /** カットインの顔の描き込み */ beauty!: Beauty;
   private flash = { value: new THREE.Vector4() };
   private glow = { value: new THREE.Color(0) };
   private dark = { value: 0 };
@@ -834,8 +836,10 @@ export class VrmBody {
           `#include <morphtarget_vertex>
           if (aHair.x > 0.) { vec3 d = hairFlow(aHair, uBreath, .25) * aHair.x * aHair.x * uWave; transformed += d * vec3(uTurned, 1., uTurned); }`,
         );
+      embellish(s);
       s.needsUpdate = true;
     }
+    this.beauty = new Beauty(meshes.filter((m) => m.isSkinnedMesh));
     for (const m of meshes) if (m.isSkinnedMesh && !m.geometry.hasAttribute('aHair')) this.comb(m);
     for (const m of fuse(meshes)) {
       if (!m.isSkinnedMesh) continue;
@@ -1032,6 +1036,9 @@ export class Avatar {
   /** 体に主人公の服を着せるか */
   get suit() {
     return this.body.part === 'head';
+  }
+  get beauty() {
+    return this.body.beauty;
   }
   get skin() {
     return this.body.skin;

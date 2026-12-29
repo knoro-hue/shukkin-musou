@@ -567,7 +567,9 @@ export class Game extends MenuFlow {
       P.dof = 0;
       P.hands = [];
       C.mould(this.display.renderer);
+      P.nook = 0;
       P.render(C.scene, C.cam);
+      P.nook = 1;
       P.grade = g;
       return;
     }

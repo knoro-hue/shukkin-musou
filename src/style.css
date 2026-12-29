@@ -44,7 +44,7 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
   width: 100%;
   background: var(--void);
   touch-action: none;
@@ -891,9 +891,9 @@ button {
   position: absolute;
   left: 0;
   right: 0;
-  top: 27%;
-  height: 42%;
-  background: linear-gradient(100deg, var(--void) 8%, var(--a) 62%, var(--b));
+  top: 17%;
+  height: 56%;
+  background: linear-gradient(100deg, var(--void) 4%, var(--a) 50%, var(--b));
 }
 #cut u {
   position: absolute;
@@ -910,19 +910,22 @@ button {
 }
 #cut img {
   position: absolute;
-  right: -6cqw;
-  bottom: 0;
-  height: 112%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
 }
 #cut .tx {
   position: absolute;
   left: calc(var(--sl) + 5cqw);
-  bottom: 32%;
+  right: calc(var(--sr) + 4cqw);
+  bottom: 15%;
   text-shadow: 0 0 14px var(--a);
 }
 #cut b {
   display: block;
-  font: 700 min(15cqw, calc(90cqw / var(--n))) / 1.05 var(--mincho);
+  font: 700 min(15cqw, calc(86cqw / var(--n))) / 1.05 var(--mincho);
   white-space: nowrap;
   color: #fff;
   -webkit-text-stroke: 2px var(--void);

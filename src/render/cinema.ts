@@ -250,6 +250,7 @@ export class Cinema {
     this.model?.paint(AVATAR.colors);
   }
   stop() {
+    AVATAR.body?.beauty.end();
     AVATAR.body?.goHome();
     if (this.model) this.model.speech = null;
     this.t = -1;
@@ -265,6 +266,7 @@ export class Cinema {
     if (this.mask.width !== w || this.mask.height !== h) this.mask.setSize(w, h);
     this.board.material.uniforms.uPx.value.set(1 / 900 / this.cam.aspect, 1 / 900);
     this.board.visible = this.bits.visible = false;
+    AVATAR.body?.beauty.begin(r, this.scene, this.cam, this.el.b);
     const was = r.getClearAlpha();
     r.setClearAlpha(0);
     r.setRenderTarget(this.mask);
@@ -311,10 +313,10 @@ export class Cinema {
     m.group.rotation.y = view.yaw;
     // 髪は、正面からの風で後ろへ流す。横の房が顔に掛からない
     AIR.copy(Springs.air);
-    Springs.air.set(-0.01, 0.002, -0.08);
+    Springs.air.set(-0.05, 0.004, -0.09);
     m.update(first ? 1 : dt);
     Springs.air.copy(AIR);
-    m.rim(this.el.b, 0.9);
+    m.rim(this.el.b, 0.45);
     // 顔も武器も、同じ斜め前を向く。顔だけを、わずかにカメラへ戻す
     const b = m.bone;
     b.head.rotateY(view.face);

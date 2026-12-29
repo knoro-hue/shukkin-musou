@@ -53,38 +53,50 @@ const grab = (r: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, W: number, H:
   g.putImageData(im, 0, 0);
   return cv.toDataURL();
 };
-/** カットイン用の顔。下からあおって、技の光を背負わせる */
+/** 通常技のカットインの顔。縦長の帯に合わせ、顔は上の真ん中、下は技名のために胸元で空ける */
 export function renderCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: OutfitId, el: Element): string {
-  const W = 760,
-    H = 460,
+  const W = 860,
+    H = 1040,
     rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(),
     cam = new THREE.PerspectiveCamera(24, W / H, 0.05, 20),
-    sun = new THREE.DirectionalLight(0xfff4e4, 2.3),
-    back = new THREE.DirectionalLight(el.b, 3);
-  sun.position.set(-2, 2.4, 3);
-  back.position.set(3, 1, -2.4);
-  scene.add(sun, back, new THREE.HemisphereLight(0xdfe4ff, 0x7a5a80, 1.25));
+    sun = new THREE.DirectionalLight(0xffffff, 2.2),
+    back = new THREE.DirectionalLight(el.b, 1.4);
+  sun.position.set(-1.6, 3, 3);
+  back.position.set(2, 3, -2.4);
+  scene.add(sun, back, new THREE.HemisphereLight(0xffffff, 0x9090b0, 1.5));
   const old = r.getRenderTarget(),
     clear = r.getClearColor(new THREE.Color()),
     alpha = r.getClearAlpha(),
     m = heroModel(cut, outfit);
   m.paint(AVATAR.colors);
   AVATAR.body?.wear(m);
-  m.pose('idle', 0.2, 999);
-  m.update(1);
-  m.group.rotation.y = -0.42;
+  m.speech = { vowels: [0, 0, 0, 0, 0], stern: 0.4 };
+  m.group.rotation.y = 0.42;
   scene.add(m.group);
+  m.pose('stand', 0.2, 999);
+  m.update(1);
+  m.bone.head.rotateY(-0.1);
+  m.bone.head.rotateZ(0.05);
   m.group.updateMatrixWorld(true);
   const head = m.bone.head.getWorldPosition(new THREE.Vector3()),
-    k = m.height / 1.75;
-  cam.position.set(head.x - 0.12 * k, head.y - 0.1 * k, head.z + 0.98 * k);
-  cam.lookAt(head.x + 0.03 * k, head.y + 0.045 * k, head.z);
+    k = m.height / 1.75,
+    high = 0.52 * k,
+    d = high / 2 / Math.tan((cam.fov * Math.PI) / 360),
+    y = head.y - 0.005 * k;
+  // 顔の中心を、上から3分の1あたりに置く。わずかに見上げる
+  cam.position.set(head.x + 0.012 * k, y - 0.1 * d, head.z + d);
+  cam.lookAt(head.x + 0.012 * k, y, head.z);
+  cam.rotateZ(-0.05);
+  cam.updateMatrixWorld(true);
+  const beauty = AVATAR.body?.beauty;
+  beauty?.begin(r, scene, cam, el.b);
   r.setRenderTarget(rt);
   r.setClearColor(0x000000, 0);
   r.clear();
   r.render(scene, cam);
+  beauty?.end();
   const out = grab(r, rt, W, H);
   AVATAR.body?.goHome();
   m.dispose();

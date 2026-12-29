@@ -1,4 +1,14 @@
 /**
+ * iPhone のホーム画面から開くと、画面の高さが上の時計の帯の分だけ短く返り、下に黒い余白が残る。
+ * そのときだけ、端末の画面の高さを使う
+ */
+const tall = (h: number, w: number) => {
+  const own = (navigator as { standalone?: boolean }).standalone === true,
+    full = window.screen.height,
+    gap = full - h;
+  return own && h > w && gap > 0 && gap < 70 ? full : h;
+};
+/**
  * 縦画面専用。スマホを横へ倒して画面が回っても、中身を反対へ回して、端末に対して縦のまま見せる。
  * PC やタブレットでは、縦長の枠を中央に置く。
  */
@@ -16,9 +26,10 @@ export class Screen {
   }
   fit() {
     const vw = (this.vw = Math.max(1, window.innerWidth)),
-      vh = (this.vh = Math.max(1, window.innerHeight)),
+      vh = (this.vh = Math.max(1, tall(window.innerHeight, vw))),
       phone = window.matchMedia('(pointer: coarse)').matches && Math.min(vw, vh) < 600,
       s = this.root.style;
+    document.documentElement.style.height = document.body.style.height = `${vh}px`;
     this.spin = !phone || vh >= vw ? 0 : this.angle() === 270 ? 1 : -1;
     this.w = this.spin ? vh : Math.min(vw, Math.round(vh * (phone ? 1 : 0.6)));
     this.h = this.spin ? vw : vh;
