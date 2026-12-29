@@ -7,7 +7,6 @@ import { WORLD } from '../config/world';
 import type { CameraRig } from '../render/camera';
 import { brushLetter } from '../render/textures';
 import { ELEMENT, type ElementId } from '../config/elements';
-import { type HeroId } from '../config/heroes';
 import type { Stick } from '../input/stick';
 import type { Screen } from './screen';
 import { FOCUS } from '../config/life';
@@ -32,7 +31,7 @@ export abstract class Hud {
   protected toastT = 0;
   protected cache = new Map<string, string | number | boolean>();
   protected hudOn = false;
-  portraits: () => Record<BossId | HeroId, string> = () => ({}) as Record<BossId | HeroId, string>;
+  portraits: () => Record<BossId, string> = () => ({}) as Record<BossId, string>;
   /** 選んだ主人公の名前 */ hero = '';
   /** 会話を進める。選択肢では選んだ番号 */
   onTalk: (choice: number) => void = () => {};

@@ -178,11 +178,19 @@ const groups = {
         await d.button('[data-a=new]');
         await sleep(500);
         await look('hero');
-        for (const h of ['hayase', 'iwakura', 'matoba', 'fumizuki', 'taira']) {
-          await d.button(`[data-a=${h}]`);
-          await sleep(350);
-          if (h !== 'taira') await look(`hero-${h}`);
+        const wearing = (id) => d.page.waitForFunction((id) => __game.player.model.body?.id === id, id);
+        for (const h of ['fumiriya', 'victoria']) {
+          await d.button(`[data-a=vrm-${h}]`);
+          await wearing(h);
+          if (h !== 'victoria') await look(`hero-${h}`);
         }
+        // 続けて選んでも、最後に選んだ1体だけになる
+        for (const h of ['shino', 'fumiriya', 'vita', 'victoria']) {
+          await d.page.waitForSelector(`[data-a=vrm-${h}]`);
+          await sleep(80);
+          await d.page.evaluate((h) => document.querySelector(`[data-a=vrm-${h}]`).click(), h);
+        }
+        await wearing('victoria');
         ok(
           `${n} 主人公を選べる`,
           await d.page.evaluate(() => __game.life.hero === 'taira' && __game.player.hero === 'taira'),
@@ -195,11 +203,35 @@ const groups = {
         await d.button('[data-a=tweed]');
         await d.page.waitForFunction(() => __game.player.outfit === 'tweed');
         await look('hero-mix');
-        await d.button('[data-a=tab-hair]');
+        await d.button('[data-a=tab-color]');
         await sleep(200);
-        await d.button('[data-a=hair-mash]');
-        await d.page.waitForFunction(() => __game.player.hair === 'mash');
-        await look('hero-mix-hair');
+        // パレットの右上（いちばん濃く明るい色）と、色みの帯のまん中（水色）
+        const press = (at, x, y) =>
+          d.page.evaluate(
+            ([at, x, y]) => {
+              const m = document.querySelector(at),
+                o = { bubbles: true, pointerId: 1 };
+              for (const n of ['pointerdown', 'pointerup']) {
+                const e = new PointerEvent(n, o);
+                Object.defineProperties(e, {
+                  offsetX: { value: m.clientWidth * x },
+                  offsetY: { value: m.clientHeight * y },
+                });
+                m.dispatchEvent(e);
+              }
+            },
+            [at, x, y],
+          );
+        await d.button('.palette [data-p=coat]');
+        await press('.palette .hue', 0.5, 0.5);
+        await press('.palette .pad', 1, 0);
+        ok(
+          `${n} パレットで選んだ色が服に付く`,
+          await d.page.evaluate(
+            () => __game.style.colors.coat === '#00ffff' && __game.player.model.toon.userData.coat.w > 0,
+          ),
+        );
+        await look('hero-mix-color');
         await d.button('[data-a=tab-cat]');
         await sleep(200);
         await look('hero-mix-cat');
@@ -3690,11 +3722,11 @@ groups['武器の持ち替えと勝利'] = async (n) => {
       p = g.player,
       V = g.world.cam.cam.position.constructor,
       out = [];
-    for (const hero of ['taira', 'hayase', 'iwakura', 'matoba', 'fumizuki'])
+    for (const hero of ['f', 'm'])
       for (const id of ['rulers', 'harisen']) {
         g.life.gear = id;
         g.grown();
-        p.become(hero, 'suit');
+        p.become('taira', hero, 'suit');
         p.fight();
         const m = p.model,
           h = p.weapon.held,
@@ -4111,18 +4143,18 @@ groups['木人道場'] = async (n) => {
       const p = g.player;
       if (![p.x, p.z, p.dir].every(Number.isFinite)) bad.push(id);
     }
-    L.page = 'hair';
-    L.choose('mash');
-    const hair = g.life.hair;
+    L.page = 'wear';
+    L.choose('tweed');
+    const wear = g.life.outfit;
     L.close();
     D.dress();
     D.play('attack');
     for (let i = 0; i < 1500 && !D.going; i++) g.tick(1 / 60);
-    return { bad, hair, back: D.going };
+    return { bad, wear, back: D.going };
   });
   ok(
     `${n} 見た目を替えて動きを確かめ、技に戻れる`,
-    !look.bad.length && look.hair === 'mash' && look.back,
+    !look.bad.length && look.wear === 'tweed' && look.back,
     JSON.stringify(look),
   );
   ok(`${n} 見た目を試しても、決めるまで保存に触れない`, before === (await kept()));

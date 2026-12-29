@@ -30,40 +30,6 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k,
     return k * k * (3 - 2 * k);
   };
 
-/** 必要な頂点だけを抜き出してつなげる */
-function gather(parts: { raw: Raw; keep: (i: number) => boolean }[]): Raw {
-  const maps = parts.map(({ raw, keep }) => {
-      const m = new Int32Array(raw.pos.length / 3).fill(-1);
-      return { raw, m, keep };
-    }),
-    out: Record<string, number[]> = Object.fromEntries(KEYS.map((k) => [k, []]));
-  let n = 0;
-  for (const { raw, m, keep } of maps)
-    for (let i = 0; i < m.length; i++)
-      if (keep(i)) {
-        m[i] = n++;
-        for (const k of KEYS) for (let j = 0; j < SIZE[k]; j++) out[k].push(raw[k][i * SIZE[k] + j]);
-      }
-  const faces = (which: 'index' | 'far') =>
-    Uint16Array.from(
-      maps.flatMap(({ raw, m }) => {
-        const r: number[] = [],
-          I = raw[which];
-        for (let i = 0; i < I.length; i += 3) {
-          const t = [m[I[i]], m[I[i + 1]], m[I[i + 2]]];
-          if (t.every((q) => q >= 0)) r.push(...t);
-        }
-        return r;
-      }),
-    );
-  return {
-    ...(Object.fromEntries(
-      KEYS.map((k) => [k, k === 'sk' ? Uint16Array.from(out[k]) : Float32Array.from(out[k])]),
-    ) as unknown as Raw),
-    index: faces('index'),
-    far: faces('far'),
-  };
-}
 const hairAt = (r: Raw) => (i: number) => isHair(r.uv[i * 2], r.uv[i * 2 + 1]);
 
 /** 頭の表面の点。a は正面 0・右 +・左 −（rad）、e は高さの角度、lift は頭皮からの浮き(m) */
@@ -85,19 +51,6 @@ const append = (r: Raw, add: Record<string, number[]>, face: number[], far = fal
   far: far ? join(r.far, face) : r.far,
 });
 
-/** 別の人物の髪を、頭の形に合わせて付け替える */
-export function graft(body: Raw, k: Skull, donor: Raw, from: Skull): Raw {
-  const d: Raw = { ...donor, pos: donor.pos.slice(), nor: donor.nor.slice(), out: donor.out.slice() },
-    hair = hairAt(d);
-  for (let i = 0; i < d.pos.length / 3; i++)
-    if (hair(i))
-      for (let j = 0; j < 3; j++) d.pos[i * 3 + j] = k.c[j] + ((d.pos[i * 3 + j] - from.c[j]) / from.r[j]) * k.r[j];
-  const own = hairAt(body);
-  return gather([
-    { raw: body, keep: (i) => !own(i) },
-    { raw: d, keep: hair },
-  ]);
-}
 /** 素材の頭は、髪で隠れる所の面が省かれて穴がある。すぐ内側に頭皮を張ってふさぐ */
 function lining(r: Raw, k: Skull, bone: number): Raw {
   // 頭のてっぺんの肌と同じ貼り絵の場所を使い、髪の色に染める

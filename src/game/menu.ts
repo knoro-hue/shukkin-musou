@@ -3,15 +3,14 @@ import { LIFE } from '../config/life';
 import { STAGES } from '../config/stages';
 import { RETRY_MIN_HP } from '../config/tuning';
 import { dateOf, newLife, reviveLife, weekOf, yen } from '../life/life';
-import { HERO_IDS, HEROES, OUTFITS, type Choice } from '../config/heroes';
-import { HAIRS } from '../config/hairs';
+import { OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
 import { CAT_IDS } from '../config/cats';
 import { elementOf } from '../config/elements';
 import { WEAPONS } from '../config/weapons';
 import { ITEMS, type StoreId } from '../config/items';
 import { buyItem, spendItem } from '../life/items';
 import { empower, refill } from '../life/plus';
-import { newStats, store, type Look, type RunSave } from '../save/save';
+import { newStats, store, type RunSave } from '../save/save';
 import { opening } from '../story/script';
 import type { MoveDef } from '../config/moves';
 import { clone, STATION_SHOT } from './common';
@@ -30,7 +29,7 @@ export abstract class MenuFlow extends BattleFlow {
     this.endCinematic();
     this.setMode('title');
     this.life = store.data.run ? reviveLife(clone(store.data.run.life)) : newLife(1);
-    if (!store.data.run) Object.assign(this.life, this.style());
+    if (!store.data.run) this.life.outfit = this.outfit();
     this.grown();
     this.evening = false;
     this.world.salon(false);
@@ -49,43 +48,38 @@ export abstract class MenuFlow extends BattleFlow {
     this.ui.title(this.actions, note(store.data.run), note(store.data.shelf), store.data.settings);
   }
 
-  /** 決めてある姿。まだなら、はじめの主人公の標準の姿 */
-  protected style(): Look {
-    const q = store.data.look;
-    return q && q.hero in HEROES && q.outfit in OUTFITS && q.hair in HAIRS
-      ? { hero: q.hero, outfit: q.outfit, hair: q.hair }
-      : { hero: HERO_IDS[0], outfit: 'suit', hair: 'own' };
+  /** 決めてある服装 */
+  protected outfit(): OutfitId {
+    const o = store.data.look?.outfit;
+    return o && o in OUTFITS ? o : 'suit';
   }
-  /** いまの姿に決める。続きの保存があれば、その主人公の姿も替える */
+  /** いまの姿に決める。続きの保存があれば、その服装も替える */
   protected decide() {
-    const { hero, outfit, hair } = this.life;
-    store.data.look = { hero, outfit, hair };
-    if (store.data.run) Object.assign(store.data.run.life, store.data.look);
+    store.data.look = { outfit: this.life.outfit };
+    if (store.data.run) store.data.run.life.outfit = this.life.outfit;
     store.flush();
     this.ui.toast('この姿に決めた', 1.6);
   }
   /** 題名から、主人公と見た目を決める */
   protected styling() {
     this.ui.editing = true;
-    const l = this.life;
     this.choose({
-      hero: l.hero,
-      outfit: l.outfit,
-      hair: l.hair,
-      weapon: HEROES[l.hero].weapon,
-      element: elementOf(WEAPONS[HEROES[l.hero].weapon].style),
+      hero: this.kit.voice,
+      outfit: this.life.outfit,
+      weapon: STARTERS[0],
+      element: elementOf(WEAPONS[STARTERS[0]].style),
       cat: CAT_IDS[0],
     });
   }
 
   /** 木人道場を開く。遊んでいる保存には触れない */
   protected openDojo() {
-    const { hero, outfit, hair } = this.life;
+    const { outfit } = this.life;
     this.token++;
     this.demo = null;
     this.world.salon(false);
     this.endCinematic();
-    this.life = Object.assign(master(hero), { outfit, hair });
+    this.life = Object.assign(master(), { outfit });
     this.evening = false;
     this.loadStage('akiba');
     this.dojo.on = true;
@@ -99,14 +93,14 @@ export abstract class MenuFlow extends BattleFlow {
   protected choose(choice: Choice) {
     this.token++;
     this.setMode('title');
-    this.life = newLife(1, choice.hero, choice.weapon, choice.outfit, choice.element, choice.cat, choice.hair);
+    this.life = newLife(1, choice.hero, choice.weapon, choice.outfit, choice.element, choice.cat);
     this.grown();
     const p = this.player;
     p.reset(0, 6.5, p.maxHp, 0);
     p.dir = 0.35;
-    // 髪を選ぶ間は、武器を出さずに立つ
+    // 色を選ぶ間は、武器を出さずに立つ
     this.demo = null;
-    if (this.ui.onHair) p.dropWeapon();
+    if (this.ui.onColor) p.dropWeapon();
     else {
       p.draw();
       this.demo = { t: 0 };
@@ -117,7 +111,7 @@ export abstract class MenuFlow extends BattleFlow {
     this.world.cat.settle(cat ? 0 : -0.75, cat ? 7.6 : 6.95, cat ? 0.5 : 0.35);
     this.world.cam.focus = cat
       ? { x: 0, y: 0.3, z: 7.6, dist: 1.6, height: 0.62, side: 0, yaw: 0, shift: 0.27 }
-      : this.ui.onHair
+      : this.ui.onColor
         ? {
             x: 0,
             y: p.model.height - 0.24,
@@ -155,7 +149,6 @@ export abstract class MenuFlow extends BattleFlow {
       hero: this.life.hero,
       weapon: this.life.gear,
       outfit: this.life.outfit,
-      hair: this.life.hair,
       element: this.life.element,
       cat: this.life.cat,
       plus: this.life.plus,
@@ -164,7 +157,7 @@ export abstract class MenuFlow extends BattleFlow {
     this.demo = null;
     this.world.salon(false);
     this.world.stats = newStats();
-    this.life = newLife(undefined, c.hero, c.weapon, c.outfit, c.element, c.cat, c.hair);
+    this.life = newLife(undefined, c.hero, c.weapon, c.outfit, c.element, c.cat);
     if (c.plus) empower(this.life);
     store.shelve(!!c.plus);
     this.grown();

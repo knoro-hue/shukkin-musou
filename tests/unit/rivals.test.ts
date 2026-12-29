@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { BOSSES } from '../../src/config/bosses';
-import { HERO_IDS, HEROES } from '../../src/config/heroes';
 import { JOKER, RIVALS } from '../../src/config/rivals';
-import { WORLD } from '../../src/config/world';
 import { jokerOut, NPCS } from '../../src/story/script';
 
 const hpOf = (r: (typeof RIVALS)[number]) => r.hp ?? BOSSES[r.id as 'M' | 'C' | 'G'].hp;
 describe('登場人物の名前と強さ', () => {
-  it('仲間は5人', () => {
-    expect(HERO_IDS.map((h) => HEROES[h].name.split(' ')[0])).toEqual(['吉田', '情野', '藤原', '野呂', '上間']);
-    expect(WORLD.hero).toBe(HEROES[HERO_IDS[0]].name);
-  });
   it('強敵は上から順に強く、会話相手の名前と一致する', () => {
     expect(RIVALS.map((r) => r.name)).toEqual(['永井', '長田', '尾崎', '西村', '木村', '飯干', '松浦']);
     for (let i = 1; i < RIVALS.length; i++) expect(hpOf(RIVALS[i])).toBeLessThan(hpOf(RIVALS[i - 1]));

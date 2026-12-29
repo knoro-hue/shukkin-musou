@@ -1,8 +1,6 @@
 import type { World } from '../combat/world';
 import { AVATAR_IDS, AVATARS, type AvatarId } from '../config/avatars';
-import { DYE_IDS, DYES, type DyeId } from '../config/dyes';
-import { HAIR_IDS, HAIRS, type HairId } from '../config/hairs';
-import { HERO_IDS, HEROES, OUTFIT_IDS, OUTFITS, type HeroId, type OutfitId } from '../config/heroes';
+import { OUTFIT_IDS, OUTFITS, type OutfitId } from '../config/heroes';
 import { HOME } from '../config/turns';
 import type { Life } from '../life/life';
 import { Springs } from '../render/spring';
@@ -25,7 +23,7 @@ export const SHOTS = {
   full: { name: '全身', drop: 0.78, dist: 3.5 },
 } as const;
 export type ShotId = keyof typeof SHOTS;
-export const PAGES = { hero: '主人公', model: '顔', hair: '髪型', dye: '髪色', wear: '服装', act: '動き' } as const;
+export const PAGES = { model: 'キャラ', wear: '服装', color: 'カラー', act: '動き' } as const;
 export type PageId = keyof typeof PAGES;
 
 export interface LookView {
@@ -81,20 +79,11 @@ export class Look {
       this.t = 0;
       return;
     }
-    if (this.page === 'model') {
-      if (id === 'off') vrm.off();
-      else if (id === 'pick') vrm.pick();
-      else vrm.take(id as AvatarId);
-      return;
-    }
-    if (this.page === 'dye') return vrm.dye(id as DyeId);
-    if (this.page === 'hair' && id.startsWith('m:')) return vrm.hair(id.slice(2) as AvatarId);
+    if (this.page === 'model') return id === 'pick' ? vrm.pick() : vrm.take(id as AvatarId);
     if (this.page === 'wear' && id === 'own') return vrm.own(true);
-    if (this.page === 'hair') vrm.hair('');
-    if (this.page === 'wear') vrm.own(false);
-    if (this.page === 'hero') l.hero = id as HeroId;
-    else if (this.page === 'hair') l.hair = id as HairId;
-    else l.outfit = id as OutfitId;
+    if (this.page !== 'wear') return;
+    vrm.own(false);
+    l.outfit = id as OutfitId;
     this.h.grown();
     this.h.world.player.model.closeup = true;
   }
@@ -155,35 +144,20 @@ export class Look {
   view(): LookView {
     const l = this.h.life(),
       vrm = this.h.vrm(),
-      mine = vrm.name() && !vrm.id(),
       items = {
-        hero: HERO_IDS.map((id) => ({ id, name: HEROES[id].name, on: l.hero === id })),
         model: [
-          { id: 'off', name: '主人公', on: !vrm.name() },
-          ...AVATAR_IDS.map((id) => ({ id: id as string, name: AVATARS[id].name as string, on: vrm.id() === id })),
-          { id: 'pick', name: '自分のVRM', on: !!mine },
+          ...AVATAR_IDS.map((id) => ({ id: id as string, name: AVATARS[id].name, on: vrm.id() === id })),
+          { id: 'pick', name: '自分のVRM', on: !vrm.id() },
         ],
-        hair: [
-          ...(vrm.id()
-            ? []
-            : HAIR_IDS.map((id) => ({ id: id as string, name: HAIRS[id].name, on: !vrm.hairId() && l.hair === id }))),
-          ...(mine
-            ? []
-            : AVATAR_IDS.map((id) => ({
-                id: `m:${id}`,
-                name: AVATARS[id].name as string,
-                on: (vrm.hairId() || vrm.id()) === id,
-              }))),
-        ],
-        dye: DYE_IDS.map((id) => ({ id, name: DYES[id].name, on: vrm.dyeId() === id })),
         wear: [
           ...OUTFIT_IDS.map((id) => ({
             id: id as string,
             name: OUTFITS[id].name,
-            on: !(vrm.id() && vrm.isOwn()) && l.outfit === id,
+            on: !vrm.isOwn() && l.outfit === id,
           })),
-          ...(vrm.id() ? [{ id: 'own', name: 'モデルの服', on: vrm.isOwn() }] : []),
+          { id: 'own', name: 'モデルの服', on: vrm.isOwn() },
         ],
+        color: [],
         act: (Object.keys(ACTS) as ActId[]).map((id) => ({ id, name: ACTS[id], on: this.act === id })),
       }[this.page];
     return { page: this.page, items, shot: this.shot, spin: this.spin };

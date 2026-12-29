@@ -18,13 +18,13 @@ import { armOf, armState } from '../life/arms';
 import { traitsOf } from '../life/orbs';
 import { apply, Focus, newLife, type Life } from '../life/life';
 import { SKILL_UP } from '../config/grow';
-import { Avatar, AVATAR, parseVrm, type Part, type VrmBody } from '../render/vrm';
+import { Avatar, AVATAR, isVrm, parseVrm } from '../render/vrm';
 import { dropAvatar, keepAvatar, keptAvatar } from '../save/avatar';
 import { elementOf, imbued } from '../config/elements';
-import { DYES, type DyeId } from '../config/dyes';
-import { AVATARS, type AvatarId } from '../config/avatars';
-import { lookName } from '../config/hairs';
-import { HEROES, OUTFITS } from '../config/heroes';
+import { AVATAR_IDS, AVATARS, type AvatarId, type DyeId } from '../config/avatars';
+import { suitName } from '../render/models';
+import { stockAll, stocked } from '../save/stock';
+import { OUTFIT_IDS, OUTFITS } from '../config/heroes';
 import { hasLook, loadLook } from '../render/people';
 import { Player } from '../player/player';
 import { renderCutin } from '../render/portraits';
@@ -88,78 +88,54 @@ export abstract class Flow {
 
   /** カットインの顔。主人公・服装・属性の組み合わせごとに1度だけ描く */
   protected face() {
-    const { hero, outfit, hair, element } = this.player;
-    return (this.faces[`${AVATAR.body ? 'vrm' : lookName(hero, outfit, hair)}-${element.kind}`] ??= renderCutin(
-      this.display.renderer,
-      hero,
-      outfit,
-      element,
-      hair,
-    ));
+    const { cut, outfit, element } = this.player;
+    return (this.faces[`${outfit}-${element.kind}`] ??= renderCutin(this.display.renderer, cut, outfit, element));
   }
 
-  /** 顔と髪を借りているモデル。空なら主人公の顔 */ protected avatar: AvatarId | '' = '';
-  /** 端末から選んだ VRM。丸ごと着る */ protected file: ArrayBuffer | null = null;
-  private wearing = 0;
-  private stock = new Map<AvatarId, Promise<ArrayBuffer>>();
-  protected get parts() {
-    return store.data.parts;
+  /** 端末から選んだ VRM。選んだキャラの代わりに、丸ごと着る */ protected file: ArrayBuffer | null = null;
+  protected get style() {
+    return store.data.style;
   }
-  private fetchModel(id: AvatarId) {
-    const old = this.stock.get(id);
-    if (old) return old;
-    const get = fetch(`./models/${id}.vrm`).then((r) => {
-      if (!r.ok) throw new Error(`${r.status}`);
-      return r.arrayBuffer();
-    });
-    // 続けて組み替えるときのために、最近の2つだけ持っておく
-    this.stock.set(id, get);
-    if (this.stock.size > 2) this.stock.delete(this.stock.keys().next().value!);
-    get.catch(() => this.stock.delete(id));
-    return get;
+  protected get kit() {
+    return AVATARS[this.style.who];
   }
-  /** 顔をモデルに替える。体は、いまの組み合わせのまま */
+  /** モデルを組み立てる順番。重い読み込みを重ねず、いつも1つずつ、最後に選んだものを着る */
+  private turn = 0;
+  private work: Promise<void> = Promise.resolve();
+
+  /** キャラを替える */
   protected takeVrm(id: AvatarId) {
-    if (this.avatar === id) return;
-    const { avatar, file } = this,
-      { hair } = this.parts;
-    this.avatar = id;
-    this.file = null;
-    // 顔を替えたら、その顔に付いてきた髪から始める
-    this.parts.hair = '';
-    void this.compose(true, () => {
-      this.avatar = avatar;
-      this.file = file;
-      this.parts.hair = hair;
-    });
-  }
-  /** モデルの髪を借りる。空なら、顔に付いてきた髪か主人公の髪型に戻す */
-  protected takeHair(id: AvatarId | '') {
-    const to = id === this.avatar ? '' : id,
-      was = this.parts.hair;
-    if (was === to) return;
-    this.parts.hair = to;
-    void this.compose(true, () => (this.parts.hair = was));
-  }
-  /** 体を、モデルの服にするか主人公の服にするか */
-  protected takeBody(own: boolean) {
-    if (this.parts.own === own) return;
-    this.parts.own = own;
-    if (this.avatar) void this.compose(true);
-    else store.flush();
-  }
-  protected dyeHair(id: DyeId) {
-    this.parts.dye = id;
+    if (this.style.who === id && !this.file) return;
+    this.style.who = id;
     store.flush();
-    this.tint();
-    this.ui.vrmChanged();
+    if (this.file) {
+      this.file = null;
+      void dropAvatar().catch(() => {});
+    }
+    this.grown();
+    void this.compose();
   }
-  /** 髪の色を、いま出ている全ての姿に付ける */
-  private tint() {
-    AVATAR.dye = DYES[this.parts.dye]?.hex ?? '';
-    AVATAR.body?.dye(AVATAR.dye);
-    this.player.model.dye(AVATAR.dye);
-    this.cinema.dye(AVATAR.dye);
+  /** 服を、モデルのものにするか、選んだ服装にするか */
+  protected takeBody(own: boolean) {
+    if (this.style.own === own) return;
+    this.style.own = own;
+    store.flush();
+    void this.compose();
+  }
+  private inked = 0;
+  /** 色を替える。空なら元の色 */
+  protected tint(part: DyeId, hex: string) {
+    this.style.colors[part] = hex;
+    this.paint();
+    // なぞっている間は何度も呼ばれるので、指が止まってから保存する
+    window.clearTimeout(this.inked);
+    this.inked = window.setTimeout(() => store.flush(), 400);
+  }
+  private paint() {
+    AVATAR.colors = this.style.colors;
+    AVATAR.body?.paint(AVATAR.colors);
+    this.player.model.paint(AVATAR.colors);
+    this.cinema.paint();
     this.faces = {};
   }
   /** 端末のファイルを選んで着る */
@@ -170,78 +146,54 @@ export abstract class Flow {
     q.onchange = () => q.files?.[0] && void this.wearVrm(q.files[0].arrayBuffer());
     q.click();
   }
-  /** 端末の VRM を丸ごと着る。keep なら次からも使う */
-  protected async wearVrm(data: Promise<ArrayBuffer> | ArrayBuffer, keep = true) {
-    const { avatar, file } = this;
-    this.file = await data;
-    this.avatar = '';
-    await this.compose(keep, () => {
-      this.avatar = avatar;
-      this.file = file;
-    });
-  }
-  /** 選んだ顔・髪・体を組み立てて着る。keep なら次からも使う。失敗したら undo で選ぶ前に戻す */
-  private async compose(keep: boolean, undo: () => void = () => {}) {
-    const turn = ++this.wearing,
-      { avatar: face, file } = this,
-      { own } = this.parts,
-      hair = (this.parts.hair in AVATARS ? this.parts.hair : '') as AvatarId | '',
-      layers: Promise<VrmBody>[] = [],
-      add = (id: AvatarId, part: Part) => layers.push(this.fetchModel(id).then((b) => parseVrm(b, part, id)));
-    if (keep && (face || file || hair)) this.ui.toast('モデルを読み込み中', 20);
-    this.ui.vrmChanged();
-    if (file) layers.push(parseVrm(file));
-    else {
-      if (face) add(face, own ? (hair ? 'body' : 'all') : hair ? 'face' : 'head');
-      if (hair) add(hair, 'hair');
+  protected async wearVrm(data: Promise<ArrayBuffer> | ArrayBuffer) {
+    const file = await data;
+    if (!isVrm(file)) {
+      this.ui.toast('人型のVRMファイルを選んでください', 2.4);
+      return;
     }
-    try {
-      const done = await Promise.allSettled(layers),
-        ready = done.flatMap((d) => (d.status === 'fulfilled' ? [d.value] : [])),
-        bad = done.find((d) => d.status === 'rejected');
-      // 読み込み中に別のものを選んだら、後から選んだ方だけを着る
-      if (bad || turn !== this.wearing) {
-        for (const l of ready) l.dispose();
-        if (turn !== this.wearing) return;
-        throw bad!.reason;
-      }
-      AVATAR.body?.dispose();
-      AVATAR.body = ready.length
-        ? new Avatar(ready, file || (face && own) ? 'all' : face ? 'head' : 'hair', ready[0].name)
-        : null;
-      this.tint();
-      this.player.suitUp();
-      this.player.sync(0);
-      this.dressed();
-      if (keep) {
-        store.flush();
-        this.ui.toast(ready.length ? '着替えた' : '元の姿に戻した', 1.4);
-        await (file || face ? keepAvatar(file ?? face) : dropAvatar()).catch(() =>
-          this.ui.toast('端末に保存できず、次回は選び直しになります', 2.4),
-        );
-      }
-    } catch (e) {
-      console.warn(e);
-      if (turn === this.wearing) undo();
-      if (keep)
-        this.ui.toast(
-          file
-            ? '読み込めませんでした。人型のVRMファイルを選んでください'
-            : 'モデルを読み込めませんでした。通信を確かめてください',
-          2.6,
-        );
-    }
+    this.file = file;
+    await this.compose();
+    if (this.file === file)
+      await keepAvatar(file).catch(() => this.ui.toast('端末に保存できず、次回は選び直しになります', 2.4));
+  }
+  /** 選んだキャラを組み立てて着る */
+  protected compose(): Promise<void> {
+    const turn = ++this.turn;
     this.ui.vrmChanged();
+    return (this.work = this.work.then(async () => {
+      if (turn !== this.turn) return;
+      const { file, style } = this,
+        slow = window.setTimeout(() => this.ui.toast('着替え中', 20), 500);
+      try {
+        const data = file ?? (await stocked(`models/${style.who}.vrm`));
+        if (turn !== this.turn) return;
+        // 2体分の絵がメモリに重なると、電話では落ちることがある。前のモデルを片づけてから組み立てる
+        AVATAR.body?.dispose();
+        AVATAR.body = null;
+        AVATAR.body = new Avatar(
+          await parseVrm(data, file || style.own ? 'all' : 'head', file ? '' : style.who, file ? 1 : this.kit.tall),
+        );
+        this.paint();
+        this.player.suitUp();
+        this.player.sync(0);
+        this.dressed();
+        window.clearTimeout(slow);
+        this.ui.toast('', 0.01);
+      } catch (e) {
+        console.warn(e);
+        window.clearTimeout(slow);
+        if (file && this.file === file) {
+          // 読めないファイルだったら、選んでいたキャラに戻す
+          this.file = null;
+          this.ui.toast('読み込めませんでした。人型のVRMファイルを選んでください', 2.6);
+          void this.compose();
+        } else this.ui.toast('モデルを読み込めませんでした。通信を確かめて、選び直してください', 3);
+      }
+      this.ui.vrmChanged();
+    }));
   }
-  /** 主人公の顔に戻す。借りた髪も返す */
-  protected dropVrm() {
-    if (!this.avatar && !this.file && !this.parts.hair) return;
-    this.avatar = '';
-    this.file = null;
-    this.parts.hair = '';
-    void this.compose(true);
-  }
-  /** 前に選んだモデル、なければ置いてある model.vrm を着る。画面へのドラッグも受け付ける */
+  /** 起動したとき。いまのキャラを着て、残りの素材は遊んでいる裏で端末に入れる */
   protected async startVrm() {
     addEventListener('dragover', (e) => e.preventDefault());
     addEventListener('drop', (e) => {
@@ -249,40 +201,38 @@ export abstract class Flow {
       const f = e.dataTransfer?.files[0];
       if (f) void this.wearVrm(f.arrayBuffer());
     });
-    this.tint();
     const kept = await keptAvatar().catch(() => undefined);
-    if (typeof kept === 'string') this.avatar = kept in AVATARS ? (kept as AvatarId) : '';
-    else if (kept) this.file = kept;
-    else {
-      const r = __MODEL__ ? await fetch('./model.vrm').catch(() => null) : null;
-      if (r?.ok) this.file = await r.arrayBuffer();
-    }
-    if (this.avatar || this.file || this.parts.hair) await this.compose(false);
+    if (kept && typeof kept !== 'string') this.file = kept;
+    await this.compose();
+    void stockAll([
+      ...AVATAR_IDS.map((id) => `models/${id}.vrm`),
+      ...(['f', 'm'] as const).flatMap((c) =>
+        OUTFIT_IDS.flatMap((o) => ['bin', 'webp'].map((x) => `people/${suitName(c, o)}.${x}`)),
+      ),
+    ]);
   }
 
   /** 選んだ服装にする。素材がまだ無ければ、届くまで標準の服で待つ */
   private dress() {
-    const { hero, outfit, hair } = this.life;
-    const look = lookName(hero, outfit, hair);
-    const ready = hasLook(look);
-    this.cinema.hair = ready ? hair : 'own';
-    this.player.become(hero, ready ? outfit : 'suit', this.cinema.hair);
+    const { hero, outfit } = this.life,
+      { cut } = this.kit,
+      look = suitName(cut, outfit),
+      ready = hasLook(look);
+    this.player.become(hero, cut, ready ? outfit : 'suit');
     if (ready) return;
-    const wanted = () => this.life.hero === hero && this.life.outfit === outfit && this.life.hair === hair;
     loadLook(look).then(
       () => {
-        if (!wanted()) return;
-        this.cinema.hair = hair;
-        this.player.become(hero, outfit, hair);
+        if (this.life.outfit !== outfit || this.kit.cut !== cut) return;
+        this.player.become(hero, cut, outfit);
         this.dressed();
       },
-      () => wanted() && this.ui.toast('服を読み込めませんでした。通信を確かめてください', 2.4),
+      () => this.life.outfit === outfit && this.ui.toast('服を読み込めませんでした。通信を確かめてください', 2.4),
     );
   }
   /** 着替えた姿を、出す前に準備しておく */
   protected dressed() {
     const gear = this.life.gear;
-    this.cinema.prepare(this.player.hero, this.player.outfit, gear, this.player.mine);
+    this.cinema.prepare(this.player.cut, this.player.outfit, gear, this.player.mine);
     void this.display.prepare(this.world.scene, this.world.cam.cam);
   }
 
@@ -345,7 +295,7 @@ export abstract class Flow {
 
   protected begin() {
     this.voices();
-    this.cinema.prepare(this.player.hero, this.player.outfit, this.life.gear, this.player.mine);
+    this.cinema.prepare(this.player.cut, this.player.outfit, this.life.gear, this.player.mine);
     this.setMode('play');
     this.ui.closeSheet();
     this.ui.hud(true);
@@ -472,7 +422,8 @@ export abstract class Flow {
     if (this.mode !== 'title') this.voices();
     const l = this.life,
       p = this.player,
-      h = HEROES[l.hero];
+      h = this.kit;
+    l.hero = h.voice;
     p.maxHp = PLAYER.hp + l.skill.tough * SKILL_UP.hp;
     p.power = (1 + l.skill.power * SKILL_UP.power) * h.power;
     p.maxHp += LEVEL.hp * (l.lv - 1);

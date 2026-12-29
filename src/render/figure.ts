@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PartOpt } from './geo';
-import { farShape, lineShape, lowShape, person, personBones, type Mark } from './people';
+import { JACKET, farShape, lineShape, lowShape, person, personBones, type Mark } from './people';
 import { characterMaterial } from './materials';
 import { still } from './spring';
 import { CharModel, RigBuilder } from './rig';
@@ -178,7 +178,8 @@ export function figure(o: FigureOpt): CharModel {
   sway.span.value.set(
     p.mark.top[1],
     hip + 0.06,
-    (p.skirt ? 1 : p.long ? -1 : 0) * (hip - (hip - p.bones.legR2[1]) * (p.long ? 0.85 : 0.62)),
+    (p.skirt ? 1 : p.long ? -1 : 0) *
+      (hip - (hip - p.bones.legR2[1]) * (JACKET.test(o.key) ? 0.45 : p.long ? 0.85 : 0.62)),
     p.bones.torso[1] + 0.12,
   );
   return new CharModel(

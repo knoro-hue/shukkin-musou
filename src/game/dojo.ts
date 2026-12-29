@@ -2,7 +2,6 @@ import type { World } from '../combat/world';
 import type { Command } from '../battle/fight';
 import { Mob } from '../battle/foe';
 import { RANK_MAX } from '../config/arms';
-import { HERO_IDS, HEROES } from '../config/heroes';
 import { describe, STYLES } from '../config/moves';
 import { BREAK, HOME } from '../config/turns';
 import { WEAPONS, type GearId } from '../config/weapons';
@@ -26,8 +25,8 @@ const SPOTS: [number, number][] = [
 /** くり返すとき、次に打つまで（秒） */ const REST = 0.7;
 
 /** 何も失わない、全部を極めた体。保存には残さない */
-export function master(hero = HERO_IDS[0]): Life {
-  const l = empower(newLife(1, hero));
+export function master(): Life {
+  const l = empower(newLife(1));
   for (const g of GEARS) {
     armState(l, g);
     perfect(l, g, RANK_MAX);
@@ -120,6 +119,8 @@ export class Dojo {
       spin: () => this.look.toggleSpin(),
       rotate: (k) => this.look.rotate(k),
       settle: () => this.h.settle(),
+      colors: () => this.h.vrm().colors(),
+      paint: (part, hex) => this.h.vrm().paint(part, hex),
     });
     this.show();
   }
@@ -273,7 +274,7 @@ export class Dojo {
       look: this.look.on ? this.look.view() : null,
       gears: GEARS.map((id) => ({ id, name: WEAPONS[id].name, style: WEAPONS[id].style })),
       gear: p.own,
-      hero: HEROES[p.hero].name,
+      hero: p.hero,
       moves: this.moves().map((m) => ({ ...m, n: notes.of(p.own, m.key).length })),
       last: this.last,
       playing: this.playing,

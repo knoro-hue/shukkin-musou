@@ -1,83 +1,45 @@
 import type { CatId } from './cats';
 import type { ElementId } from './elements';
-import type { HairId } from './hairs';
 import type { GearId } from './weapons';
 
 export type HeroId = 'taira' | 'hayase' | 'iwakura' | 'matoba' | 'fumizuki';
 export interface HeroDef {
-  name: string;
-  job: string;
-  /** 部署の欧文。名札に添える */ en: string;
   line: string;
   /** 勝ったときの一言（声だけ）。声の鍵は win-<番号> */ win: string[];
   /** はじめに薦める武器。全員が超能力（魔導書）。選ぶ画面で替えられる */
   weapon: GearId;
-  /** 最大体力（足し算）、足の速さと威力（倍率） */
-  hp: number;
-  speed: number;
-  power: number;
 }
-/** 最初に選ぶ主人公。全員が架空の人物 */
+/** 声の持ち主ごとの台詞。どのキャラがどの声かは config/avatars.ts の voice */
 export const HEROES: Record<HeroId, HeroDef> = {
   taira: {
-    name: '吉田 つむぎ',
-    job: '営業・三年目',
-    en: 'Sales',
     line: 'この一頁で、定時までの道を開く。',
     win: ['今日の頁は、ここで閉じます', '見えました。定時の光が'],
     weapon: 'psy',
-    hp: 0,
-    speed: 1,
-    power: 1,
   },
   hayase: {
-    name: '情野 進一',
-    job: '設計・二年目',
-    en: 'Design',
     line: '影も残さず、終わらせます。',
     win: ['影は、影に還れ', 'これで、済みました'],
     weapon: 'psy',
-    hp: -10,
-    speed: 1.1,
-    power: 1,
   },
   iwakura: {
-    name: '藤原 大吾',
-    job: '総務・五年目',
-    en: 'General affairs',
     line: 'でかい壁ほど、崩しがいがある。',
     win: ['また一つ、壁を越えたな', 'いい勝負だった。胸が、熱い'],
     weapon: 'psy',
-    hp: 30,
-    speed: 0.93,
-    power: 1.05,
   },
   matoba: {
-    name: '野呂 レイ',
-    job: '経理・四年目',
-    en: 'Accounting',
     line: '一発も、無駄にはしない。',
     win: ['計算どおりの幕切れだ', '一手も、無駄は無い'],
     weapon: 'psy',
-    hp: -10,
-    speed: 1,
-    power: 1,
   },
   fumizuki: {
-    name: '上間 つかさ',
-    job: '広報・新人',
-    en: 'Public relations',
     line: '今日の星は、わたしの味方です！',
     win: ['星が、味方してくれました！', '今日のわたし、輝いてます！'],
     weapon: 'psy',
-    hp: 0,
-    speed: 1.06,
-    power: 0.95,
   },
 };
 export const HERO_IDS = Object.keys(HEROES) as HeroId[];
 
-/** 服装。形と色は tools/people/cast.py、素材は public/people の「主人公-服装」 */
+/** 服装。形と色は tools/people/cast.py、素材は public/people の「型紙-服装」 */
 export type OutfitId = 'suit' | 'three' | 'double' | 'blazer' | 'tweed' | 'knit' | 'vest' | 'coat';
 export interface OutfitDef {
   name: string;
@@ -191,7 +153,6 @@ export interface Choice {
   weapon: GearId;
   element: ElementId;
   outfit: OutfitId;
-  hair: HairId;
   cat: CatId;
   /** 強くてニューゲーム */ plus?: boolean;
 }

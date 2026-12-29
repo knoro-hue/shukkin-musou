@@ -3,6 +3,8 @@ import type { StyleId } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { notes, pack, TAGS, VERDICTS, type MoveKey, type Note, type Tag, type Verdict } from '../save/notes';
 import { PAGES, SHOTS, type LookView, type PageId, type ShotId } from '../game/look';
+import type { Colors, DyeId } from '../config/avatars';
+import { Palette } from './palette';
 import { glyph } from './glyphs';
 
 export interface DojoView {
@@ -43,6 +45,8 @@ export interface DojoActs {
   spin(): void;
   rotate(k: number): void;
   settle(): void;
+  colors(): Colors;
+  paint(part: DyeId, hex: string): void;
 }
 const PHASES: Record<string, string> = {
   ANTICIPATION: '溜め',
@@ -144,7 +148,8 @@ export class DojoUi {
     this.el.querySelector('.gears')!.innerHTML = (Object.keys(PAGES) as PageId[])
       .map((k) => b(`page:${k}`, PAGES[k], k === v.page))
       .join('');
-    list.innerHTML = v.items.map((q) => b(`pick:${q.id}`, `<b>${esc(q.name)}</b>`, q.on)).join('');
+    if (v.page === 'color') list.replaceChildren(new Palette(this.a.colors, this.a.paint).el);
+    else list.innerHTML = v.items.map((q) => b(`pick:${q.id}`, `<b>${esc(q.name)}</b>`, q.on)).join('');
     list.scrollTop = at;
     this.el.querySelector('.tools')!.innerHTML = [
       b('look', '技に戻る'),
