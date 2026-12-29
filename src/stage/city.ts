@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import data from '../city/akiba.bin?inline';
 import { overlay, painted } from '../render/paint';
 import { photoTexture } from '../render/photo';
 import { splitByArea } from '../render/materials';
@@ -8,6 +7,7 @@ import { facade, HOLES } from './facade';
 import { finTower, louver, mirrorGlass } from './landmarks';
 import type { Rect } from '../config/hall';
 import type { Point } from './collision';
+import { kitOf } from '../save/kit';
 
 /**
  * 国土交通省 Project PLATEAU の3D都市モデル（千代田区 2025年度）を加工した街の形。
@@ -31,9 +31,7 @@ interface Head {
   fronts: [number, number, number, number, number, number, string][];
   bytes: number[];
 }
-const raw = atob(data.slice(data.indexOf(',') + 1)),
-  u8 = new Uint8Array(raw.length);
-for (let i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i);
+const u8 = kitOf('city/akiba.bin');
 const HN = new DataView(u8.buffer).getUint32(0, true),
   HEAD = JSON.parse(new TextDecoder().decode(u8.subarray(4, 4 + HN))) as Head;
 const up4 = (n: number) => (n + 3) & ~3,

@@ -1,15 +1,17 @@
 /** モデルと服の素材を、端末に入れておく。中身を替えたら番号を上げると、次に開いたときに入れ直す */
 const SHELF = 'shukkin-assets-1';
+/** 名前に中身の印が入る素材（kit.ts）の置き場 */
+export const KIT = 'shukkin-kit';
 const going = new Map<string, Promise<ArrayBuffer>>();
 
 /** 素材を取り出す。端末になければ取りに行き、次からは通信しない */
-export function stocked(path: string): Promise<ArrayBuffer> {
+export function stocked(path: string, on = SHELF): Promise<ArrayBuffer> {
   const url = `${import.meta.env.BASE_URL}${path}`,
     old = going.get(url);
   if (old) return old;
   const get = (async () => {
     // 端末の保存が使えない開き方でも、遊べるようにする
-    const shelf = await (globalThis.caches?.open(SHELF) ?? Promise.resolve(null)).catch(() => null),
+    const shelf = await (globalThis.caches?.open(on) ?? Promise.resolve(null)).catch(() => null),
       kept = await shelf?.match(url).catch(() => undefined);
     if (kept) return kept.arrayBuffer();
     // 電波が途切れることがあるので、だめなら間をおいて2回までやり直す
@@ -28,6 +30,16 @@ export function stocked(path: string): Promise<ArrayBuffer> {
   const done = () => going.delete(url);
   get.then(done, done);
   return get;
+}
+/** paths に無いもの（前の版の素材）を、置き場から消す */
+export async function prune(on: string, paths: string[]) {
+  try {
+    const shelf = await caches.open(on),
+      keep = new Set(paths.map((p) => new URL(`${import.meta.env.BASE_URL}${p}`, location.href).href));
+    for (const q of await shelf.keys()) if (!keep.has(q.url)) await shelf.delete(q);
+  } catch {
+    // 端末の保存が使えない開き方では、消す物もない
+  }
 }
 /** 残りを、遊んでいる裏で1つずつ端末に入れる。古い版の素材は消す */
 export async function stockAll(paths: string[]) {

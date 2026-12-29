@@ -1,18 +1,19 @@
 import * as THREE from 'three';
+import { kitIn, takeKit } from '../save/kit';
 
 /** 実写の質感（Poly Haven、CC0）。-n は凹凸 */
-const PICS = import.meta.glob<string>('../photo/*.webp', { query: '?inline', import: 'default', eager: true }),
-  IMG = new Map<string, HTMLImageElement>(),
+const IMG = new Map<string, HTMLImageElement>(),
   TEX = new Map<string, THREE.Texture>();
+/** 画像の中身から、すぐ描ける絵を作る */
+export async function decode(body: BlobPart): Promise<HTMLImageElement> {
+  const im = new Image(),
+    src = URL.createObjectURL(new Blob([body], { type: 'image/webp' }));
+  im.src = src;
+  await im.decode().finally(() => URL.revokeObjectURL(src));
+  return im;
+}
 export async function loadPhotos() {
-  await Promise.all(
-    Object.entries(PICS).map(async ([p, src]) => {
-      const im = new Image();
-      im.src = src;
-      await im.decode();
-      IMG.set(p.replace(/^.*\/|\.webp$/g, ''), im);
-    }),
-  );
+  await Promise.all(kitIn('photo', '.webp').map(async (k) => void IMG.set(k.slice(6, -5), await decode(takeKit(k)))));
 }
 export const photo = (name: string) => IMG.get(name)!;
 /** 使い回すので、破棄しない */

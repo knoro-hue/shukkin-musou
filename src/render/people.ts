@@ -3,15 +3,14 @@ import LOW from '../people/crowd.json';
 import { BONES, PARENT } from './motion';
 import type { BoneDefs } from './rig';
 import { HAIR } from '../config/look';
+import { hasKit, kitIn, kitOf, takeKit } from '../save/kit';
 import { stocked } from '../save/stock';
+import { decode } from './photo';
 import { root, type Raw } from './hair';
 import { isHair, skullOf, strands, type Skull } from './strands';
 import { makeCanvas } from './textures';
 
 /** 人物素材の読み込み。VRoid Studio のサンプルモデルから tools/people で作った形・表情・貼り絵を使う */
-const BINS = import.meta.glob<string>('../people/*.bin', { query: '?inline', import: 'default', eager: true });
-const PICS = import.meta.glob<string>('../people/*.webp', { query: '?inline', import: 'default', eager: true });
-const id = (p: string) => p.slice(p.lastIndexOf('/') + 1, p.lastIndexOf('.'));
 type V3 = [number, number, number];
 /** 小物を合わせるための目印（モデル座標） */
 export interface Mark {
@@ -44,10 +43,8 @@ const maps = new Map<string, THREE.Texture>(),
   files = new Map<string, Uint8Array>(),
   waits = new Map<string, Promise<void>>();
 
-async function picture(name: string, src: string) {
-  const im = new Image();
-  im.src = src;
-  await im.decode();
+async function paste(name: string, body: BlobPart) {
+  const im = await decode(body);
   const t = new THREE.Texture(im);
   t.flipY = false;
   t.colorSpace = THREE.SRGBColorSpace;
@@ -63,8 +60,7 @@ export function loadLook(name: string): Promise<void> {
   if (!w) {
     w = (async () => {
       const [bin, pic] = await Promise.all(['bin', 'webp'].map((ext) => stocked(`people/${name}.${ext}`)));
-      const src = URL.createObjectURL(new Blob([pic], { type: 'image/webp' }));
-      await picture(name, src).finally(() => URL.revokeObjectURL(src));
+      await paste(name, pic);
       files.set(name, new Uint8Array(bin));
     })();
     waits.set(name, w);
@@ -72,19 +68,17 @@ export function loadLook(name: string): Promise<void> {
   }
   return w;
 }
-export const hasLook = (name: string): boolean => files.has(name) || `../people/${name}.bin` in BINS;
+export const hasLook = (name: string): boolean => files.has(name) || hasKit(`people/${name}.bin`);
 
 /** 貼り絵を先に読み込む。遊び始めてから人物が白く見えるのを防ぐ */
 export async function loadPeople() {
-  await Promise.all(Object.entries(PICS).map(([p, src]) => picture(id(p), src)));
+  await Promise.all(kitIn('people', '.webp').map((k) => paste(k.slice(7, -5), takeKit(k))));
 }
 
 function bytes(name: string): Uint8Array<ArrayBuffer> {
   const file = files.get(name);
   if (file) return file as Uint8Array<ArrayBuffer>;
-  const src = BINS[`../people/${name}.bin`];
-  if (!src) throw new Error(`人物の素材がありません: ${name}`);
-  return Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+  return kitOf(`people/${name}.bin`);
 }
 
 /** 貼り絵の中で、顔の肌と、目や口などの部品が置いてある所か */

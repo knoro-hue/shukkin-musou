@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import data from '../motion/clips.bin?inline';
 import { uncorrected } from '../config/check';
 import { CHAIN, RECOIL } from '../config/stance';
 import { bladeOf, type SwingRef } from '../config/swings';
+import { kitOf } from '../save/kit';
 
 /**
  * 配布モーションの再生。tools/people/motion.mjs で25本の骨へ移したものを読む。
@@ -16,9 +16,7 @@ interface Clip {
   /** 1周で進む距離（脚の長さ=1） */ go?: number;
   /** 左足が最も前に出る位相 */ ph?: number;
 }
-const raw = atob(data.slice(data.indexOf(',') + 1)),
-  u8 = new Uint8Array(raw.length);
-for (let i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i);
+const u8 = kitOf('motion/clips.bin');
 const size = new DataView(u8.buffer).getUint32(0, true),
   CLIPS = (JSON.parse(new TextDecoder().decode(u8.subarray(4, 4 + size))) as { clips: Record<string, Clip> }).clips,
   D = new Int16Array(u8.buffer, 4 + size);

@@ -1,9 +1,5 @@
 import './style.css';
-import { audio } from './audio/audio';
-import { Game } from './game/game';
-import { loadLook, loadPeople } from './render/people';
-import { loadFonts } from './render/fonts';
-import { loadPhotos } from './render/photo';
+import { loadKit } from './save/fetchkit';
 
 const root = document.getElementById('app')!;
 
@@ -25,10 +21,6 @@ document.addEventListener(
   { passive: false },
 );
 
-// 最初のタップで音を有効にする
-for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
-  document.addEventListener(t, () => audio.unlock(), { passive: true });
-
 try {
   const boot = document.getElementById('boot'),
     bar = boot?.querySelector('i'),
@@ -37,9 +29,12 @@ try {
       if (bar) bar.style.transform = `scaleX(${k})`;
       if (text) text.textContent = `準備中　${what}`;
     };
-  show(0.02, '人物');
-  await Promise.all([loadFonts(), loadPeople(), loadPhotos(), loadLook('f-suit'), loadLook('m-suit')]);
-  await new Game(root).start((k, what) => show(0.1 + k * 0.9, what));
+  show(0.02, '素材');
+  // 本体は素材を使いながら組み立つので、素材がそろってから読み込む
+  await loadKit((k) => show(0.02 + k * 0.38, '素材'));
+  show(0.4, '人物');
+  const { boot: start } = await import('./boot');
+  await start(root, (k, what) => show(0.45 + k * 0.55, what));
   boot?.remove();
 } catch (err) {
   console.error(err);

@@ -8,4 +8,8 @@
     display: block;
   }
 </style>
-<script type="module" src="./look.ts"></script>
+<script type="module">
+  import { loadKit } from '../../src/save/fetchkit.ts';
+  await loadKit();
+  await import('./look.ts');
+</script>
