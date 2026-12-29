@@ -69,6 +69,7 @@ export class DojoUi {
   private pad: HTMLElement | null = null;
   private key = '';
   private pinned = false;
+  /** 操作の一覧を開いている */ private opt = false;
   private clock: HTMLElement;
 
   constructor(
@@ -78,7 +79,7 @@ export class DojoUi {
   ) {
     this.el.id = 'dojo';
     this.el.innerHTML =
-      '<div class="turn"></div><div class="menu"><div class="gears"></div><div class="list"></div></div><div class="tools"></div><p class="clock"></p>';
+      '<div class="turn"></div><div class="menu"><div class="gears"></div><div class="list"></div></div><div class="opts"></div><div class="tools"></div><p class="clock"></p>';
     this.clock = this.el.querySelector('.clock')!;
     root.append(this.el);
     root.classList.add('in-dojo');
@@ -97,7 +98,10 @@ export class DojoUi {
   }
   private press(k: string, v: string) {
     const a = this.a;
-    if (k === 'play') a.play(v as MoveKey);
+    // 別の画面へ移る操作と技を選ぶ操作で、操作の一覧を閉じる
+    if (['look', 'book', 'write', 'play', 'menu'].includes(k)) this.opt = false;
+    if (k === 'opt') this.opt = !this.opt;
+    else if (k === 'play') a.play(v as MoveKey);
     else if (k === 'gear') a.gear(v as GearId);
     else if (k === 'menu') this.pinned = !this.pinned;
     else if (k === 'page') a.page(v as PageId);
@@ -191,6 +195,7 @@ export class DojoUi {
   /** 毎コマ呼ぶ。変わった所だけを書き直す */
   show(v: DojoView) {
     this.el.classList.toggle('dress', !!v.look);
+    this.el.classList.toggle('opt', this.opt && !v.look);
     if (v.look) return this.showLook(v.look);
     this.clock.textContent = v.last ? `${v.t.toFixed(2)}秒　${phaseName(v.phase)}` : '技を選ぶと、木人に打つ';
     // 打っている間と、途中で止めている間は、一覧をしまって技を見せる
@@ -206,6 +211,7 @@ export class DojoUi {
       v.many,
       v.total,
       this.pinned,
+      this.opt,
     ]);
     if (key === this.key) return;
     this.key = key;
@@ -227,19 +233,25 @@ export class DojoUi {
     list.scrollTop = at;
     const b = (k: string, t: string, cls = '') => `<button data-d="${k}" class="${cls}">${t}</button>`,
       off = v.last ? '' : 'off';
+    // いつも出すのは、よく使う3つだけ。ほかはオプションの中に置き、技の一覧を広く取る
     this.el.querySelector('.tools')!.innerHTML = [
       b('again', 'もう一度', off),
-      b('freeze', v.frozen ? '動かす' : '止める', v.frozen ? 'on' : ''),
-      b('step', '1コマ', off),
-      b('rate', `速さ ${v.rate === 1 ? '1' : v.rate === 0.5 ? '1/2' : '1/4'}`, v.rate < 1 ? 'on' : ''),
-      b('loop', 'くり返す', v.loop ? 'on' : ''),
-      b('foes', `木人 ${v.many ? 3 : 1}`),
-      b('look', '見た目'),
-      b('menu', '一覧', this.pinned ? 'on' : ''),
       b('write', '感想を書く', `main ${off}`),
-      b('book', `渡す${v.total ? ` ${v.total}` : ''}`),
-      b('leave', '終わる'),
+      b('opt', this.opt ? '閉じる' : 'オプション', this.opt ? 'on' : ''),
     ].join('');
+    this.el.querySelector('.opts')!.innerHTML = this.opt
+      ? [
+          b('freeze', v.frozen ? '動かす' : '止める', v.frozen ? 'on' : ''),
+          b('step', '1コマ', off),
+          b('rate', `速さ ${v.rate === 1 ? '1' : v.rate === 0.5 ? '1/2' : '1/4'}`, v.rate < 1 ? 'on' : ''),
+          b('loop', 'くり返す', v.loop ? 'on' : ''),
+          b('foes', `木人 ${v.many ? 3 : 1}`),
+          b('menu', '一覧を固定', this.pinned ? 'on' : ''),
+          b('look', '見た目'),
+          b('book', `感想を渡す${v.total ? ` ${v.total}` : ''}`),
+          b('leave', '終わる'),
+        ].join('')
+      : '';
   }
 
   // --- 感想の紙。文字を打つので、画面の回転に合わせず、端末の向きのまま出す ---

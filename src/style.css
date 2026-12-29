@@ -1175,7 +1175,7 @@ button {
 }
 #talk .op {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 7px 10px;
 }
 #talk.ask .tx {
@@ -1186,7 +1186,7 @@ button {
 }
 #talk .btn {
   font-size: 15px;
-  min-height: 46px;
+  min-height: 44px;
   padding: 3px 14px;
   text-align: left;
 }
@@ -1380,8 +1380,8 @@ button {
   background: linear-gradient(90deg, #fff, #b4d6e8);
   color: var(--void);
   border-color: #fff;
-  min-height: 54px;
-  font: 700 20px var(--mincho);
+  min-height: 46px;
+  font: 700 18px var(--mincho);
   letter-spacing: 0.12em;
 }
 .btn.main:active {
@@ -1576,7 +1576,7 @@ button {
 }
 .cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 7px;
 }
 .card {
@@ -1619,7 +1619,7 @@ button {
 }
 .grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 9px;
   padding-bottom: 5px;
 }
@@ -1665,6 +1665,16 @@ button {
 .item b {
   font: 700 16px var(--mincho);
   letter-spacing: 0.04em;
+}
+.grid .item {
+  grid-template-columns: minmax(3.9em, 1fr) auto;
+  padding: 5px 9px;
+}
+.grid .item b {
+  letter-spacing: 0;
+}
+.grid .item em {
+  font-size: 14px;
 }
 .item small {
   grid-column: 1 / span 2;
@@ -1814,7 +1824,7 @@ button {
   color: var(--deep);
 }
 .grid.one {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* 猫 */
@@ -1839,7 +1849,7 @@ button {
 }
 .row.four {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 .row.four .btn {
@@ -1849,7 +1859,7 @@ button {
 /* 部屋と福引 */
 .slots {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
 }
 .slots .tab {
@@ -1923,7 +1933,7 @@ button {
 .lure {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 2px 8px;
 }
 .lure span {
@@ -1975,7 +1985,7 @@ button {
 }
 .prizes {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 .prizes.n1 {
@@ -2087,7 +2097,7 @@ button {
 }
 .who {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 5px;
 }
 .face {
@@ -2118,7 +2128,7 @@ button {
 /* カラーパレット */
 .palette {
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 6px 8px;
 }
 .arms.n0 {
@@ -2127,7 +2137,7 @@ button {
 .palette .parts {
   grid-column: 1/-1;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 .palette button {
@@ -2185,10 +2195,11 @@ button {
   top: 50%;
 }
 #dojo .list .palette {
-  grid-template-columns: 1fr;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
 }
 #dojo .list .palette .parts {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 #dojo .list .palette button {
   min-width: 0;
@@ -2214,13 +2225,13 @@ button {
 }
 .arms {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 .arms.n4,
 .arms.n12,
 .arms.n8 {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 /* 魔晶石の穴 */
 .holes {
@@ -2301,7 +2312,7 @@ button {
 }
 /* 狭い画面では、石を1列に並べる */
 .sheet .grid.orbs {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 .holes {
   gap: 4px;
@@ -2313,7 +2324,7 @@ button {
 }
 .arms:is(.n9, .n10) {
   gap: 4px;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 /* 武器と服装は2段になるので、下の説明を詰める */
 .pick .arms:is(.n8, .n9, .n10, .n12) + .about {
@@ -2339,7 +2350,7 @@ button {
   letter-spacing: 0;
 }
 .arms.n6.words {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   letter-spacing: 0;
 }
 .arms.n9.words + .about .meters {
@@ -2368,7 +2379,7 @@ button {
 }
 .arms.n7 {
   gap: 4px;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   letter-spacing: -1px;
 }
 .arms.n7 .arm {
@@ -2376,7 +2387,7 @@ button {
   letter-spacing: -1px;
 }
 .arms.n6 {
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   letter-spacing: -1px;
 }
 .tabs {
@@ -2427,7 +2438,7 @@ button {
   margin-right: 6px;
 }
 .sheet .grid.three {
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .dim .row .btn {
   padding-inline: 4px;
@@ -2636,29 +2647,34 @@ button {
 }
 #cmd .grid2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
 }
 #cmd .grid2 button {
-  height: 60px;
-  display: grid;
-  grid-template: 1fr auto / 46px 1fr;
-  column-gap: 8px;
-  padding: 6px 8px 6px 7px;
+  height: 44px;
+  display: flex;
+  justify-content: center;
   align-items: center;
+  gap: 7px;
+  padding: 0 6px;
 }
 #cmd .grid2 i {
-  grid-row: 1 / 3;
-  height: 42px;
+  width: 26px;
+  height: 26px;
+  flex: none;
 }
 #cmd .grid2 svg {
   width: 100%;
   height: 100%;
   display: block;
 }
+/* 数や状態は、開いた先の一覧と、色で伝える */
+#cmd .grid2 small {
+  display: none;
+}
 #cmd .grid2 b {
-  font: 700 19px/1.2 var(--mincho);
-  letter-spacing: 0.1em;
+  font: 700 17px/1.2 var(--mincho);
+  letter-spacing: 0.06em;
 }
 #cmd small {
   font: 500 14px/1.25 var(--gothic);
@@ -2671,7 +2687,6 @@ button {
 #cmd .grid2 .main {
   border-color: var(--line);
   background: var(--brace), linear-gradient(100deg, #1b3f5ce8, #10233ae0);
-  grid-column: 1 / -1;
 }
 #cmd .ready {
   --cut: #cfe8f6;
@@ -2687,7 +2702,7 @@ button {
   opacity: 0.5;
 }
 #cmd .aim {
-  height: 43px;
+  height: 34px;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -2695,6 +2710,12 @@ button {
   background: linear-gradient(90deg, var(--pane), #0a152480);
   border-width: 0 0 0 2px;
   border-color: var(--ice);
+}
+/* 見た目は薄く、押せる範囲は広く */
+#cmd :is(.aim, .back)::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0 -2px;
 }
 #cmd .aim.one {
   pointer-events: none;
@@ -2712,7 +2733,7 @@ button {
 }
 /* 技と道具の一覧。なぞらなくても選べるよう、全部を一度に並べる */
 #cmd.wide {
-  grid-template-columns: 1fr 112px;
+  grid-template-columns: minmax(0, 1fr) 96px;
 }
 #cmd .rows {
   grid-column: 1 / -1;
@@ -2721,12 +2742,12 @@ button {
   gap: 5px;
 }
 #cmd .row {
-  height: 64px;
+  min-height: 46px;
   display: grid;
   grid-template: auto auto / minmax(0, 1fr) auto;
   align-content: center;
   gap: 0 6px;
-  padding: 2px 10px;
+  padding: 2px 9px;
 }
 #cmd .row :is(b, small) {
   overflow: hidden;
@@ -2734,10 +2755,10 @@ button {
   text-overflow: ellipsis;
 }
 #cmd .row b {
-  font: 700 17px/1.25 var(--mincho);
+  font: 700 16px/1.25 var(--mincho);
 }
 #cmd .row em {
-  font: 500 18px/1.2 var(--latin);
+  font: 500 16px/1.2 var(--latin);
   color: var(--line);
 }
 #cmd .row small {
@@ -2746,7 +2767,7 @@ button {
   line-height: 1.2;
 }
 #cmd .pal {
-  height: 43px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2762,9 +2783,9 @@ button {
   flex: none;
 }
 #cmd .back {
-  height: 43px;
+  height: 34px;
   text-align: center;
-  font-size: 16px;
+  font-size: 15px;
 }
 
 /* この先の行動順。上が次 */
@@ -3129,16 +3150,34 @@ button {
   position: absolute;
   left: calc(10px + var(--sl));
   top: auto;
-  bottom: calc(116px + var(--sb));
+  bottom: calc(58px + var(--sb));
   width: auto;
   display: flex;
   flex-direction: column;
+  flex-wrap: nowrap;
   gap: 6px;
   transition:
     transform 0.16s,
     opacity 0.16s;
   right: calc(10px + var(--sr));
-  height: 42cqh;
+  max-height: calc(100cqh - 120px - var(--st) - var(--sb));
+}
+#dojo.opt .menu {
+  display: none;
+}
+#dojo .opts {
+  position: absolute;
+  left: calc(10px + var(--sl));
+  right: calc(10px + var(--sr));
+  bottom: calc(58px + var(--sb));
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  pointer-events: auto;
+}
+#dojo .opts:empty,
+#dojo.dress .opts {
+  display: none;
 }
 #dojo.watch .menu {
   transform: translateY(24px);
@@ -3160,22 +3199,23 @@ button {
 }
 #dojo.dress .menu {
   width: auto;
-  height: 34cqh;
+  max-height: 34cqh;
+  bottom: calc(108px + var(--sb));
 }
 #dojo.dress .gears {
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 #dojo.dress .gears button {
   padding: 0;
 }
 #dojo .gears {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
 }
 #dojo .gears button {
   padding: 4px;
-  height: 44px;
+  height: 40px;
   --fg: currentColor;
 }
 #dojo .gears svg {
@@ -3185,19 +3225,20 @@ button {
 #dojo .list {
   flex: 1;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
 }
 #dojo .list button {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
+  padding: 0 8px;
   text-align: left;
 }
 #dojo .list small {
-  width: 52px;
+  width: auto;
   font: 500 14px/1 var(--gothic);
   opacity: 0.8;
 }
@@ -3224,7 +3265,7 @@ button {
 #dojo .tools button {
   flex: 1 1 auto;
   padding: 0 6px;
-  min-height: 44px;
+  min-height: 42px;
 }
 #dojo .clock {
   position: absolute;
@@ -3286,12 +3327,12 @@ button {
 }
 .notepad .picks {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   margin: 10px 0;
 }
 .notepad .picks.many {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .notepad .picks.many button {
   padding: 0 4px;
@@ -3313,7 +3354,7 @@ button {
 }
 .notepad .ends {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
   margin: 10px 0;
 }
@@ -3374,6 +3415,9 @@ button {
 }
 
 /* 道場では、下の操作に字幕を重ねない */
-.in-dojo :is(#verse, #chain) {
-  bottom: calc(var(--sb) + 124px);
+.in-dojo #verse {
+  bottom: calc(var(--sb) + 64px);
+}
+.in-dojo #chain {
+  bottom: calc(var(--sb) + 116px);
 }

@@ -1,3 +1,4 @@
+import { frame, shoulder } from '../render/framing';
 import { audio, vibrate } from '../audio/audio';
 import { PLAIN_LIGHT, type Element } from '../config/look';
 import { firstHit, lastHit, SEAL, type Beat, type SpecialDef } from '../config/specials';
@@ -527,13 +528,23 @@ export class Special {
       cutNext = Z[6] === 1,
       k = Z === A || cutNext ? 0 : ease(clamp((t - A[0]) / (Z[0] - A[0]), 0, 1)),
       m = (n: number) => lerp(A[n] as number, Z[n] as number, k);
-    const who = m(5),
-      hy = this.y * (1 - who),
-      base = dirTo(this.cx, this.cz, T.x, T.z) + Math.PI;
-    const yaw = base + m(1),
-      h = Math.max(0.35, hy + m(3));
-    this.w.cam.shot = { x: lerp(p.x, T.x, who), y: hy + m(4), z: lerp(p.z, T.z, who), dist: m(2), height: h, yaw };
-    if (A[6] === 1 && t - A[0] < 0.02) this.w.cam.cut();
+    // 引きの広さと画角だけを台本から取り、向きは、いつも斜め後ろにする
+    const base = dirTo(this.cx, this.cz, T.x, T.z) + Math.PI,
+      gap = Math.hypot(T.x - p.x, T.z - p.z),
+      yaw = base + shoulder(gap),
+      q = frame(
+        [
+          { x: p.x, y: Math.max(0, this.y), z: p.z, h: p.model.height },
+          { x: T.x, y: Math.max(0, T.y), z: T.z, h: T.model.height },
+        ],
+        yaw,
+        0.24,
+        54,
+        this.w.cam.cam.aspect,
+        { min: Math.max(3.6, m(2) >= 5 ? m(2) : 0) },
+      );
+    this.w.cam.shot = { ...q, yaw, fov: 54 };
+    if (t < 0.02) this.w.cam.cut();
   }
   private gone = false;
   /** 途中でやめるときも、必ず後片付けをする */

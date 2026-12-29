@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CAMERA, DASH } from '../config/tuning';
 import { clamp, damp, rand } from '../core/math';
 import type { Box } from '../stage/collision';
+import { tallFov } from './framing';
 
 interface Pt {
   x: number;
@@ -62,14 +63,6 @@ export class CameraRig {
 
   get wide() {
     return Math.tan((this.cam.fov * Math.PI) / 360) * this.cam.aspect;
-  }
-  /**
-   * 構図の画角（横画面で決めたもの）を、縦画面の縦の画角へ直す。
-   * 横に写る広さが狭くなり過ぎないよう縦へ広げ、広げ過ぎてゆがむ手前で止める
-   */
-  private tall(fov: number) {
-    const k = Math.max(1, 0.66 / this.cam.aspect);
-    return Math.min(84, (Math.atan(Math.tan((fov * Math.PI) / 360) * k) * 360) / Math.PI);
   }
   resize(w: number, h: number) {
     this.cam.aspect = w / h;
@@ -220,9 +213,10 @@ export class CameraRig {
     this.cam.position.copy(this.pos);
     this.cam.lookAt(this.look);
     const own = (shot ?? this.focus)?.fov,
-      fov = this.tall(
+      fov = tallFov(
         wide +
           (own ? own - kick * 7 : CAMERA.fov - kick * 7 + (this.wasShot ? 6 : this.focus ? 0 : this.rush * DASH.fov)),
+        this.cam.aspect,
       );
     if (Math.abs(fov - this.cam.fov) > 0.05) {
       this.cam.fov = fov;

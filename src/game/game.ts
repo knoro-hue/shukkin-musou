@@ -644,6 +644,7 @@ export class Game extends MenuFlow {
     this.outfitTurn();
 
     const turn = this.mode === 'play' && mv.mag > 0 ? mv.x * mv.mag : 0;
+    if (w.fight) w.fight.director.aspect = w.cam.cam.aspect;
     if (w.fight && (!p.special || p.special.staged))
       w.cam.shot = this.mode === 'play' || this.mode === 'dead' ? w.fight.director.update(real) : null;
     w.cam.rush = p.rush;

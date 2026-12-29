@@ -77,6 +77,7 @@ export class Fight {
     this.turns.push({ key: 0, pace: 1, wait: 0.3 });
     if (w.cat.joins && !w.practice) this.turns.push({ key: PAL, pace: CAT.pace, wait: 0.42 });
     this.enlist();
+    this.director.lead = this.p;
     this.director.zoom = STANCES[this.p.styleId].cam;
     this.director.bound = this.w.stage.def.theme === 'akiba' ? 99 : 8.4;
     this.p.gauge = Math.max(this.p.gauge, ZEAL.start + (this.p.has('zeal1') ? BOOST.start : 0));

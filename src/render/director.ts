@@ -1,7 +1,8 @@
 import type * as THREE from 'three';
 import { Vector3 } from 'three';
-import { dirTo, damp, wrap } from '../core/math';
+import { dirTo, wrap } from '../core/math';
 import type { Focus } from './camera';
+import { frame, shoulder } from './framing';
 
 interface Who {
   x: number;
@@ -20,6 +21,7 @@ export interface Shot {
   fov: Pair;
   roll?: Pair;
   /** 下の命令に重ならないよう、上へ寄せる割合 */ shift?: number;
+  /** 主人公の背後に大きな霊が立つ場面。その体で相手が隠れないよう、横へ開く角度 */ open?: number;
   sec: number;
   /** 手持ちの揺れ */ hand?: number;
   /** そのとき、カメラ自身が昇る割合 */ lift?: number;
@@ -489,8 +491,9 @@ export const SHOTS = {
       hand: 1.4,
     }),
     /** 霊ごと殴る背丈まで入れて、低い横から */ titan: s({
+      open: 1.3,
       yaw: [1.3, 1.62],
-      dist: [5, 4.5],
+      dist: [6.4, 6],
       height: [0.45, 0.6],
       on: [0.45, 0.5],
       look: [1.75, 1.7],
@@ -500,8 +503,9 @@ export const SHOTS = {
       hand: 2,
     }),
     /** 殴られる相手の背中ごしに、迫る霊を見上げる */ titanB: s({
+      open: 1.3,
       yaw: [2.62, 2.86],
-      dist: [3.7, 3.4],
+      dist: [6.4, 6],
       height: [0.8, 0.6],
       on: [0.6, 0.6],
       look: [1.8, 1.95],
@@ -1129,24 +1133,23 @@ export const SHOTS = {
   }),
 };
 
-const KEYS = ['x', 'y', 'z', 'dist', 'height', 'yaw', 'fov', 'roll', 'shift'] as const;
-/** 戦いのカメラ。攻める側と相手を結ぶ線を基準に、カットを切り替えて動かす */
-/** 縦画面に合わせた、構図の直し。yaw は横向きを和らげる割合、dist は距離の倍率、far は離れた2人を写すために引く割合 */
-const TALL = { yaw: 0.78, dist: 1.2, far: 0.85 };
+/**
+ * 戦いのカメラ。どの場面でも、主人公の斜め後ろから、主人公と相手の両方を画面に収める。
+ * 構図の一覧から使うのは、見下ろす角度・画角・引きの広さだけ。横や正面へは回り込まない
+ */
 export class Director {
   private q: Shot | null = null;
   private a!: Who;
   private b!: Who;
   private t = 0;
   private axis = 0;
-  private x = 0;
-  private z = 0;
-  private side = 1;
   private clock = 0;
   readonly focus: Focus = { x: 0, y: 1, z: 0, dist: 4, height: 1.5, yaw: 0, hard: true };
   get on() {
     return !!this.q;
   }
+  /** 主人公。相手を先に渡された構図でも、必ずこの人の後ろから写す */ lead: Who | null = null;
+  /** 画面の縦横比 */ aspect = 390 / 844;
   /** 武器の長さに合わせた、距離の倍率 */ zoom = 1;
   /** カメラを置ける、戦いの場の中心からの距離（m）。室内では、机やガラスの手前で止める */ bound = 99;
   /** 切り替わった直後か */ fresh = false;
@@ -1155,34 +1158,25 @@ export class Director {
   ride: ((eye: THREE.Vector3, at: THREE.Vector3) => void) | null = null;
   private eye = new Vector3();
   private see = new Vector3();
-  /** 前の構図から移る残り時間と、その長さ。0 なら切り替え */ private left = 0;
-  private long = 1;
-  private from = { x: 0, y: 1, z: 0, dist: 4, height: 1.5, yaw: 0, fov: 50, roll: 0, shift: 0 };
-  /** blend 秒かけて、いまの構図から滑らかに移る */
-  play(shot: Shot, a: Who, b: Who, side = this.side, blend = 0, axis?: number) {
-    this.left = this.q ? blend : 0;
-    this.long = blend || 1;
-    if (this.left) for (const k of KEYS) this.from[k] = this.focus[k] ?? this.from[k];
+  /** なめらかに追っている、いまの構図 */
+  private now = { x: 0, y: 1, z: 0, dist: 5, height: 1.8, yaw: 0, fov: 50, pitch: 0.24 };
+  private snap = true;
+  /** 構図を移す。向きが同じなので、切り替えずに滑らかにつなぐ */
+  play(shot: Shot, a: Who, b: Who, _side = 1, _blend = 0, axis?: number) {
+    if (b === this.lead && a !== b) [a, b] = [b, a];
+    this.snap = !this.q;
     this.q = shot;
     this.a = a;
     this.b = b;
-    this.side = side;
     this.t = 0;
-    this.axis = dirTo(a.x, a.z, b.x, b.z);
-    [this.x, this.z] = this.mid(shot.on[0]);
-    this.fresh = !this.left;
-    this.hold = false;
-    // 駆け抜けて左右が入れ替わる技では、始めの向きを基準にし続ける
-    if (axis !== undefined) {
-      this.axis = axis;
-      this.hold = true;
-    }
+    this.fresh = this.snap;
+    this.hold = axis !== undefined;
+    // 駆け抜けて前後が入れ替わる技では、始めの向きを基準にし続ける
+    if (axis !== undefined) this.axis = axis;
+    else if (this.snap || shot.shift !== undefined) this.axis = dirTo(a.x, a.z, b.x, b.z);
   }
   stop() {
     this.q = null;
-  }
-  private mid(k: number): Pair {
-    return [this.a.x + (this.b.x - this.a.x) * k, this.a.z + (this.b.z - this.a.z) * k];
   }
   /** dt は実時間。遅い見せ場でも、カメラは止まらない */
   update(dt: number): Focus | null {
@@ -1193,36 +1187,43 @@ export class Director {
     const k = Math.min(1, this.t / q.sec),
       e = 1 - (1 - k) ** 2.4,
       v = (p: Pair) => p[0] + (p[1] - p[0]) * e,
-      // 縦画面では横並びの2人が入りきらないので、真横の構図を、背中側か正面側へ少し寄せる
-      base = q.yaw[0] + q.yaw[1] < Math.PI ? 0 : Math.PI,
-      yaw = base + (v(q.yaw) - base) * TALL.yaw,
       f = this.focus,
-      d = Math.hypot(this.b.x - this.a.x, this.b.z - this.a.z);
-    if (d > 0.6 && !this.hold)
-      this.axis += wrap(dirTo(this.a.x, this.a.z, this.b.x, this.b.z) - this.axis) * (1 - Math.exp(-3 * dt));
-    const [mx, mz] = this.mid(v(q.on));
-    this.x = damp(this.x, mx, 11, dt);
-    this.z = damp(this.z, mz, 11, dt);
-    // 大きな相手や、離れた2人は、引いて写す
-    const tall = Math.max(this.a.model.height, this.b.model.height),
-      big = Math.max(1, tall / 2.05),
-      far =
-        Math.max(0, d - 2.2) *
-        TALL.far *
-        (1 - Math.abs(Math.cos(yaw)) * 0.6) *
-        (q.on[1] > 0.15 && q.on[1] < 0.85 ? 1 : 0.15),
-      h = q.hand ?? 0,
-      c = this.clock,
-      rise = q.rise ?? 0.6,
-      up = (Math.max(this.a.y, 0) * (1 - v(q.on)) + Math.max(this.b.y, 0) * v(q.on)) * rise;
-    f.x = this.x + Math.sin(c * 1.7) * 0.025 * h;
-    f.z = this.z + Math.sin(c * 1.3 + 1) * 0.025 * h;
-    f.y = v(q.look) * (0.35 + big * 0.65) + up + Math.sin(c * 2.1) * 0.015 * h;
-    f.yaw = this.axis + Math.PI + yaw * this.side;
-    f.dist = (v(q.dist) * TALL.dist + far) * big * this.zoom;
-    // 見上げる構図では、カメラは低い所に残す
-    f.height = v(q.height) * (0.5 + big * 0.5) + (q.rise === undefined ? up * 0.5 : (q.lift ?? 0) * up);
-    f.fov = v(q.fov);
+      n = this.now,
+      { a, b } = this,
+      d = Math.hypot(b.x - a.x, b.z - a.z),
+      menu = q.shift !== undefined;
+    if (d > 0.6 && !this.hold) {
+      const w = wrap(dirTo(a.x, a.z, b.x, b.z) - this.axis);
+      // 相手の向こうへ抜けたときは、後ろへ回り込み直さない
+      if (Math.abs(w) < 1.7) this.axis += w * (1 - Math.exp(-3 * dt));
+    }
+    const lean = Math.atan2(v(q.height) - v(q.look), v(q.dist)),
+      // 上から見下ろす構図だけは、その角度を生かす
+      pitch = lean > 0.45 ? Math.min(1.05, lean) : 0.24,
+      fov = Math.max(46, Math.min(58, v(q.fov))),
+      yaw = this.axis + Math.PI + (q.open ?? shoulder(d)),
+      body = (o: Who) => ({ x: o.x, y: Math.max(0, o.y), z: o.z, h: o.model.height });
+    // いつもより引いて見せる構図は、その広さを残す
+    const min = Math.max(3.6, q.dist[1] >= 5 ? v(q.dist) * 1.15 : 0) * this.zoom;
+    const rate = (x: number) => (this.snap ? 1 : 1 - Math.exp(-x * dt));
+    n.yaw += wrap(yaw - n.yaw) * rate(7);
+    n.pitch += (pitch - n.pitch) * rate(7);
+    n.fov += (fov - n.fov) * rate(7);
+    const to = frame([body(a), body(b)], n.yaw, n.pitch, n.fov, this.aspect, { min, menu });
+    for (const i of ['x', 'y', 'z', 'height'] as const) n[i] += (to[i] - n[i]) * rate(11);
+    // 引くのは速く、寄るのはゆっくり。飛ばされた相手を見失わない
+    n.dist += (to.dist - n.dist) * rate(to.dist > n.dist ? 13 : 4);
+    this.snap = false;
+
+    const c = this.clock,
+      h = q.hand ?? 0;
+    f.x = n.x + Math.sin(c * 1.7) * 0.02 * h;
+    f.z = n.z + Math.sin(c * 1.3 + 1) * 0.02 * h;
+    f.y = n.y + Math.sin(c * 2.1) * 0.012 * h;
+    f.yaw = n.yaw;
+    f.dist = n.dist;
+    f.height = Math.max(0.5, n.height);
+    f.fov = n.fov;
     if (this.bound < 99) {
       const far = f.dist;
       while (f.dist > 2.4 && Math.hypot(f.x + Math.sin(f.yaw) * f.dist, f.z + Math.cos(f.yaw) * f.dist) > this.bound)
@@ -1231,8 +1232,8 @@ export class Director {
       if (f.dist < far)
         f.fov = Math.min(86, (Math.atan((Math.tan((f.fov * Math.PI) / 360) * far) / f.dist) * 360) / Math.PI);
     }
-    f.shift = q.shift ?? 0;
-    f.roll = q.roll ? v(q.roll) * this.side : 0;
+    f.shift = 0;
+    f.roll = q.roll ? v(q.roll) * 0.3 : 0;
     if (this.ride) {
       const E = this.eye,
         S = this.see;
@@ -1242,16 +1243,7 @@ export class Director {
       f.yaw = Math.atan2(E.x - S.x, E.z - S.z);
       f.height = E.y;
       f.fov = 82;
-      f.shift = 0;
       f.roll = Math.sin(this.clock * 3) * 0.12;
-      this.left = 0;
-      return f;
-    }
-    if (this.left > 0) {
-      this.left -= dt;
-      const r = Math.max(0, this.left / this.long),
-        m = r * r * (3 - 2 * r);
-      for (const k of KEYS) f[k] = f[k]! + (k === 'yaw' ? wrap(this.from.yaw - f.yaw!) : this.from[k] - f[k]!) * m;
     }
     return f;
   }
