@@ -119,6 +119,8 @@ export type CueId =
   | 'cloud'
   | 'judge'
   | 'spears'
+  | 'glacier'
+  | 'fade'
   | 'siege'
   | 'volley'
   | 'nova'
@@ -211,6 +213,8 @@ export type StageShot =
   | 'near'
   | 'heaven'
   | 'struck'
+  | 'stormhead'
+  | 'impale'
   | 'siegeA'
   | 'gulf'
   | 'sunup'
@@ -277,6 +281,7 @@ const PI = Math.PI,
 /** 時刻を付け替えて、速くした台本 */
 const brisk = (at: (t: number) => number, S: Stage): Stage => ({
     ...S,
+    glide: S.glide && [at(S.glide[0]), at(S.glide[1])],
     path: S.path.map((q) => ({ ...q, t: at(q.t) })),
     foe: S.foe?.map((q) => ({ ...q, t: at(q.t) })),
     hits: S.hits.map((q) => ({ ...q, at: at(q.at), whip: q.whip * 0.6, stop: q.stop * 0.8 })),
@@ -546,12 +551,14 @@ export const STAGES = {
     end: 4.9,
   },
   /** 夜叉・空中乱斬 */
-  yasha: {
+  yasha: brisk(PACE.yasha, {
     keys: 'yasha',
     gap: 1.5,
     ref: 'xcut',
-    // 近づくのは1.5倍の速さで
-    fast: 1.5,
+    // 走り込まない。離れた所から、最初から最高速で懐へ飛び込む
+    stay: true,
+    glide: [0, 0.22],
+    swift: true,
     lift: true,
     path: [
       { t: 0, z: -1.5, x: 0, y: 0, face: 0 },
@@ -586,7 +593,7 @@ export const STAGES = {
       { t: 1.66, shot: 'ground', blend: 0.3 },
     ],
     cues: [
-      [0.02, 'dust'],
+      [0, 'dash', 0.14],
       [0.5, 'leap'],
       [0.7, 'ghost'],
       [0.9, 'ghost'],
@@ -594,9 +601,9 @@ export const STAGES = {
       [1.53, 'crash'],
     ],
     end: 2.4,
-  },
+  }),
   /** 絶界・九十九乱舞 */
-  tsukumo: {
+  tsukumo: timed(PACE.tsukumo, {
     keys: 'tsukumo',
     gap: 2.7,
     ref: 'xcut',
@@ -638,7 +645,7 @@ export const STAGES = {
       [0.05, 'gather'],
       [0.1, 'line'],
       [0.5, 'abyss', 3.4],
-      [0.53, 'blink'],
+      [0.5, 'fade', 0.82],
       [0.6, 'legion', 2.36],
       [3.05, 'launch', 0.34],
       [3.4, 'encircle', 0.4],
@@ -649,7 +656,7 @@ export const STAGES = {
       [4.5, 'title', 1],
     ],
     end: 5.7,
-  },
+  }),
   // --- 拳 ---
   tettsui: timed(PACE.tettsui, {
     keys: 'tettsui',
@@ -1219,60 +1226,70 @@ export const STAGES = {
       { t: 0.34, z: 0, x: 0, y: 0, face: 0, r: 0, a: 0, key: 'limp' },
       { t: 1.0, y: 3, face: 7, r: 0.5, a: 6, e: 1.4 },
       { t: 1.9, y: 6.4, face: 19, r: 0.4, a: 16, e: -1.4 },
-      { t: 2.66, y: 6.6, face: PI * 8, r: 0, a: 18, e: 1 },
+      { t: 3.22, y: 6.7, face: PI * 11, r: 0, a: 20, e: 1 },
     ],
     // 斬るのは、一番高く上がった所だけ
     hits: [
-      ...Array.from({ length: 8 }, (_, i) => zap(+(1.98 + i * 0.07).toFixed(2), 0.012)),
-      zap(2.64, 0.24, { show: 'chin', fling: [2, 1] }),
+      ...Array.from({ length: 16 }, (_, i) => zap(+(1.98 + i * 0.07).toFixed(2), 0.012)),
+      zap(3.2, 0.24, { show: 'chin', fling: [2, 1] }),
     ],
     cuts: [
       { t: 0, shot: 'siegeA' },
       { t: 0.8, shot: 'tower', blend: 0.4 },
     ],
     cues: [
-      [0, 'tempest', 2.5],
-      [1.96, 'mince', 0.66],
+      [0, 'tempest', 3.06],
+      [1.96, 'mince', 1.24],
     ],
-    end: 4.2,
+    end: 4.7,
   }),
   /** 重圧・戒律：30m の雲から、特大の雷が落ちる */
   kairitsu: spell({
     sky: true,
-    hits: [zap(1.36, 0.24, { show: 'chin', fling: [4.4, 6] })],
+    hits: [zap(1.72, 0.24, { show: 'chin', fling: [4.4, 6] })],
     cuts: [
-      { t: 0, shot: 'heaven' },
-      { t: 1.24, shot: 'struck' },
+      // 先に、頭上で渦を巻く雷雲だけを映す
+      { t: 0, shot: 'stormhead' },
+      { t: 1.5, shot: 'struck' },
     ],
     cues: [
-      [0, 'cloud', 2.2],
-      [1.18, 'hush'],
-      [1.36, 'judge'],
+      [0, 'cloud', 2.6],
+      [1.54, 'hush'],
+      [1.72, 'judge'],
     ],
-    end: 2.9,
+    end: 3.3,
   }),
   /** 反転・浮遊陣：床から氷の刃が突き出して貫き、一閃で砕ける */
   fuyujin: spell({
+    sky: true,
     foe: [
       { t: 1.24, z: 0, x: 0, y: 0, face: 0, key: 'limp' },
       { t: 1.4, y: 1.9, e: -2 },
       { t: 2.2, y: 1.8 },
+      // 足元から突き抜けた巨大な槍に貫かれ、一気に空へ運ばれる
+      { t: 2.36, y: 7.2, e: -1.8 },
+      { t: 3.3, y: 7.5 },
     ],
-    hits: [zap(1.22, 0.13, { show: 'chin' }), zap(2.22, 0.22, { show: 'chin', fling: [3, 7] })],
+    hits: [
+      zap(1.22, 0.13, { show: 'chin' }),
+      zap(2.22, 0.26, { show: 'gut' }),
+      zap(3.3, 0.12, { show: 'chin', fling: [2, 1] }),
+    ],
     cuts: [
       { t: 0, shot: 'siegeA' },
       { t: 1.0, shot: 'near', blend: 0.3 },
+      { t: 2.16, shot: 'impale', blend: 0.08 },
     ],
     cues: [
       // 四方の遠くから、吹雪が押し寄せて集まる
       [0, 'flock', 1.15],
-      [0.9, 'ice', 3.6],
+      [0.9, 'ice', 4.4],
       [1.12, 'spears'],
-      [2.0, 'hush'],
-      [2.22, 'line1', 0.12],
-      [2.4, 'shatter'],
+      [1.9, 'hush'],
+      [2.18, 'glacier'],
+      [3.32, 'shatter'],
     ],
-    end: 3.6,
+    end: 4.7,
   }),
   /** 星霜・断片：無数の光の矢で囲み、一斉に放って爆発 */
   danpen: spell({

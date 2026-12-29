@@ -10,7 +10,7 @@ import { canStage, settle, staged, stagedSpecial } from './stage';
 import { CRAFT, CRAFTS, type Craft, type CraftHit } from '../config/crafts';
 import { VERSES } from '../config/verses';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
-import { FLING, GRAND, HOME, POWER, STEP, ZEAL } from '../config/turns';
+import { FLING, GRAND, STANCE, HOME, POWER, STEP, ZEAL } from '../config/turns';
 import { clamp, dirTo, lerp, wrap } from '../core/math';
 import { SHOTS } from '../render/director';
 import { stride } from '../render/motion';
@@ -189,8 +189,9 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
         ? start0
         : behind
           ? clamp(p.reachOf(ref, f.radius), ...GRAND.slip.near)
-          : p.reachOf(ref, f.radius) + p.arm.reach * 0.3,
-    gap = gapOf(m.hits[0], f),
+          : p.reachOf(ref, f.radius) + p.arm.reach * 0.3 + (tech ? 0 : STANCE.arm),
+    // 通常攻撃は、拳が届かない間合いで止まって構え、打つ瞬間に踏み込む
+    gap = gapOf(m.hits[0], f) + (tech || stay || behind ? 0 : STANCE.step),
     foes = () => w.living,
     all = m.area === 'all',
     psy = p.styleId === 'psy',

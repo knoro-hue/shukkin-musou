@@ -11,6 +11,10 @@ interface Playing {
   rank: number;
   from: number;
   end: number;
+  /** 鳴らしている音源と、始まる位置、再生の速さ。口の動きに使う */
+  b: AudioBuffer;
+  at: number;
+  rate: number;
 }
 /** at は、声が始まる位置。録音や MP3 の先頭の空白を飛ばす */
 interface Clip {
@@ -227,9 +231,35 @@ export class VoiceController {
     s.start(t, list[n].at);
     g.gain.setTargetAtTime(0, t + sec - fall, fall / 3);
     if (sec < full) s.stop(t + sec + 0.05);
-    this.now.set(id, { s, g, send, wet: d.reverb, rank: d.rank, from: t, end: t + sec });
+    this.now.set(id, {
+      s,
+      g,
+      send,
+      wet: d.reverb,
+      rank: d.rank,
+      from: t,
+      end: t + sec,
+      b: list[n].b,
+      at: list[n].at,
+      rate: (r0 + r1) / 2,
+    });
     this.rest.set(kind, t + d.rest);
     return sec;
+  }
+  /** いま話している声の、口の開き（0〜1）と、どこまで話したか（0〜1）。話していなければ null */
+  mouth(who: string): { open: number; k: number } | null {
+    const t = this.ctx?.currentTime ?? 0;
+    for (const [id, q] of this.now) {
+      if (!id.startsWith(`${who}.`) || t < q.from || t > q.end) continue;
+      const L = q.b.getChannelData(0),
+        r = q.b.sampleRate,
+        i0 = Math.floor((q.at + (t - q.from) * q.rate) * r),
+        n = Math.floor(r * 0.03);
+      let sum = 0;
+      for (let i = 0; i < n; i += 4) sum += (L[i0 + i] ?? 0) ** 2;
+      return { open: Math.min(1, Math.sqrt((sum * 4) / n) * 3.6), k: (t - q.from) / (q.end - q.from) };
+    }
+    return null;
   }
   /** 技が当たる瞬間。鳴っている決め台詞の響きを、一瞬だけふくらませる */
   accent() {

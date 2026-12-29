@@ -8,6 +8,7 @@ import { resolve, type Box, type Point } from './collision';
 import { vendingModel } from './models';
 import { PROPS, type PropSpec } from './props';
 import { ARENA_R, CLEAR_R, type Site } from '../config/arenas';
+import { GROUND } from '../render/ground';
 import { FloorGlow } from './glow';
 import { buildScenery, type View } from './scenery';
 
@@ -145,7 +146,7 @@ export class Stage {
   fight(site: Site | null) {
     this.site = site;
     this.lit.mesh.visible = !!site;
-    if (site) this.lit.mesh.position.set(site.x, this.level(0, 0) + 0.03, site.z);
+    if (site) this.lit.mesh.position.set(site.x, this.level(0, 0) + GROUND.glow, site.z);
     this.scenery.loft?.(!!site);
     this.open(false);
     this.rise(0, 0);

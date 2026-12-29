@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { ARENA_R } from '../config/arenas';
+import { GROUND } from '../render/ground';
 
 const N = 4;
-/** 床が照り返す技の光。戦いの間だけ、床のすぐ上に1枚重ねる。色の段は2つで、境目をはっきりさせる */
+/** 床が照り返す技の光。戦いの間だけ、床のすぐ上に1枚重ねる。縁へ向かって、なだらかに消える */
 export class FloorGlow {
   private at = Array.from({ length: N }, () => new THREE.Vector4(0, 0, 1, 0));
   private tint = Array.from({ length: N }, () => new THREE.Color());
@@ -17,11 +18,11 @@ export class FloorGlow {
       vertexShader:
         'varying vec2 p; void main(){ p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `varying vec2 p; uniform vec4 uAt[${N}]; uniform vec3 uTint[${N}];
-      void main(){ vec3 c = vec3(0.); for (int i = 0; i < ${N}; i++) { vec2 q = p - uAt[i].xy; float l = uAt[i].w * exp(-dot(q, q) / (uAt[i].z * uAt[i].z)); c += uTint[i] * (smoothstep(.16, .2, l) * .1 + smoothstep(.5, .56, l) * .16); } gl_FragColor = vec4(c, 1.); }`,
+      void main(){ vec3 c = vec3(0.); for (int i = 0; i < ${N}; i++) { vec2 q = p - uAt[i].xy; float l = uAt[i].w * exp(-dot(q, q) / (uAt[i].z * uAt[i].z)); c += uTint[i] * (smoothstep(.04, .9, l) * .3); } gl_FragColor = vec4(c, 1.); }`,
     }),
   );
   constructor() {
-    this.mesh.position.y = 0.03;
+    this.mesh.position.y = GROUND.glow;
     this.mesh.renderOrder = 1;
     this.mesh.visible = false;
   }

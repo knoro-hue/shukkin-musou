@@ -1,6 +1,7 @@
 import { audio } from '../audio/audio';
 import { PLAIN_LIGHT, type Element } from '../config/look';
 import { rand } from '../core/math';
+import { GROUND } from './ground';
 import type { P3 } from './blaze';
 import type { Effects } from './effects';
 
@@ -511,7 +512,7 @@ const LIST = {
     for (let i = 0; i < 6; i++)
       s.later(s.fly * 0.4 + i * 0.03, () => {
         const a = (i / 6) * 6.283,
-          p = { x: s.to.x + Math.sin(a) * 1.45, y: 0.05, z: s.to.z + Math.cos(a) * 1.45 };
+          p = { x: s.to.x + Math.sin(a) * 1.45, y: GROUND.circle, z: s.to.z + Math.cos(a) * 1.45 };
         B.trace(p, go(s.to, a + Math.PI, 0.25, 0, 0.3 - (i % 3) * 0.35), s.el, 1, 0.075, 9);
       });
     audio.sfx('guard');
@@ -540,7 +541,7 @@ const LIST = {
     for (let i = 0; i < 6; i++)
       s.later(s.fly * 0.5 + i * 0.05, () => {
         const a = i * 1.9,
-          p = { x: s.to.x + Math.sin(a) * 1.1, y: 0.05, z: s.to.z + Math.cos(a) * 1.1 };
+          p = { x: s.to.x + Math.sin(a) * 1.1, y: GROUND.circle, z: s.to.z + Math.cos(a) * 1.1 };
         B.trace(p, up(p, 2.6), s.el, 0.4, 0.022);
       });
   },

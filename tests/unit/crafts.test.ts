@@ -55,6 +55,8 @@ const place = (id: KeyId, t: number) => {
   return { at, o };
 };
 /** 舞台の技の姿勢。腕の裏返りは、人物の側（rig.ts）で数コマに分ける */
+/** 2倍の速さに詰めた技。1コマで動く量も大きい */
+const TWICE: string[] = ['kaijin', 'yasha'];
 const FAST = { ...BLADE_KEYS, ...FIST_KEYS, ...GREAT_KEYS, ...GUN_KEYS };
 const IDS = Object.keys(KEYS) as (keyof typeof KEYS)[];
 
@@ -63,9 +65,11 @@ describe('手付けの姿勢', () => {
     for (const id of IDS)
       for (const k of KEYS[id] as readonly Key[]) {
         const p = poseAt(id, k.t);
-        k.L.forEach((v, i) => expect(Math.abs(p.L[i] - v), `${id} ${k.t}`).toBeLessThan(0.16));
+        k.L.forEach((v, i) =>
+          expect(Math.abs(p.L[i] - v), `${id} ${k.t}`).toBeLessThan(TWICE.includes(id) ? 0.32 : 0.16),
+        );
         k.hip.forEach((v, i) =>
-          expect(Math.abs(p.hip[i] - v), `${id} ${k.t}`).toBeLessThan(id === 'kaijin' ? 0.11 : 0.1),
+          expect(Math.abs(p.hip[i] - v), `${id} ${k.t}`).toBeLessThan(TWICE.includes(id) ? 0.17 : 0.1),
         );
       }
   });
@@ -88,7 +92,9 @@ describe('手付けの姿勢', () => {
         o.q.forEach(
           (q, i) =>
             (id in FAST && /^(arm|hand|fing|leg|foot|toe)/.test(BONES[i])) ||
-            expect(q.angleTo(was.q[i]), `${id} ${t.toFixed(2)} ${BONES[i]}`).toBeLessThan(id === 'kaijin' ? 1.7 : 1.4),
+            expect(q.angleTo(was.q[i]), `${id} ${t.toFixed(2)} ${BONES[i]}`).toBeLessThan(
+              TWICE.includes(id) ? 2.3 : 1.4,
+            ),
         );
         was = o;
       }

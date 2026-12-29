@@ -74,7 +74,14 @@ export const retime = (P: readonly (readonly [number, number])[]) => (t: number)
 /** 溜めを削り、動きを速めた技の、時刻の付け替え。姿勢と台本で同じものを使う */
 export const PACE = {
   /** 全体を1.2倍の速さに */ bassen: (t: number) => t / 1.2,
-  /** 全体を1.5倍の速さに */ kaijin: (t: number) => t / 1.5,
+  /** 全体を2倍の速さに */ kaijin: (t: number) => t / 2,
+  /** 全体を2倍の速さに */ yasha: (t: number) => t / 2,
+  /** 残像だけを残して消え、間を置いてから斬り始める */
+  tsukumo: retime([
+    [0, 0],
+    [0.5, 0.2],
+    [0.58, 1.05],
+  ]),
   /** 飛び立つ前に、顔のカットインを入れる */
   tettsui: retime([
     [0, 0],

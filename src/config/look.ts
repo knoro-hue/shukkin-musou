@@ -82,13 +82,13 @@ export const GRADES: Record<string, Grade> = {
 export const MENACE = { kind: 'fire', a: 0xff1420, b: 0xff8a6a } as const;
 /** 必殺技の前の映像 */
 export const CINEMA_GRADE: Grade = {
-  bloom: 0.85,
+  bloom: 0.22,
   expo: 1,
-  contrast: 1.14,
+  contrast: 1.04,
   sat: 1.08,
-  low: [0, 0, 0.03],
-  high: [1, 1, 1.02],
-  vignette: 0.5,
+  low: [0, 0, 0],
+  high: [1, 1, 1],
+  vignette: 0.12,
 };
 
 /** 技の属性。色と、当たったときに散るもの */

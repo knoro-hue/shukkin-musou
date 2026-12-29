@@ -40,6 +40,8 @@ export const GAP: Record<StyleId, number> = {
 };
 /** 素手と蹴りの間合い（m）。skin＝拳や足首から相手の体の中心まで、body＝人の体の半径、min＝近づく限度 */
 export const BARE = { skin: 0.2, body: 0.45, min: 0.5 };
+/** 通常攻撃の間合い（m）。step は構える所から踏み込む距離、arm は当たる瞬間に腕の分だけ離れる距離 */
+export const STANCE = { step: 0.6, arm: 0.2 };
 /** 走り込み、元の位置へ戻る時間 */
 export const STEP = { dash: { base: 0.24, perM: 0.08, max: 0.85 }, back: 0.5, foe: 0.32, think: 0.28 };
 /** 主人公の立ち位置 */

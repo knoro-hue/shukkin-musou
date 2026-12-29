@@ -325,6 +325,8 @@ export class CharModel {
       y += this.rest[this.bones.indexOf(b)].y;
     return y;
   }
+  /** 口の形（あ・い・う・え・お の強さ）と、にらむ強さ。カットインで使う。null ならふだんの口 */
+  speech: { vowels: readonly number[]; stern: number } | null = null;
   /** 話している間は口を動かす */
   talking = false;
   private blink = Math.random() * 4;
@@ -335,7 +337,7 @@ export class CharModel {
     if (this.blink < -0.16) this.blink = 1.6 + Math.random() * 3.4;
     this.say += dt * 15;
     const m = this.talking ? 0.35 + 0.65 * Math.abs(Math.sin(this.say) * Math.sin(this.say * 0.37 + 1)) : 0;
-    f.x = this.shut ? 1 : this.blink < 0 ? Math.sin((-this.blink / 0.16) * Math.PI) : 0;
+    f.x = this.shut ? 1 : this.blink < 0 && !this.speech ? Math.sin((-this.blink / 0.16) * Math.PI) : 0;
     if (this.smile) f.x = Math.max(f.x, this.smile.eyes);
     f.y += (Math.max(m, this.smile?.mouth ?? 0) - f.y) * (1 - Math.exp(-24 * dt));
   }
@@ -458,6 +460,7 @@ export class CharModel {
     this.body?.tick(dt, {
       blink: f?.x ?? 0,
       talk: f?.y ?? 0,
+      speech: this.speech,
       hit: this.flashColor,
       hitK: Math.min(1, this.flashT / 0.07),
       glow: this.glow,

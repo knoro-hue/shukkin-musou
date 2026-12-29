@@ -1,112 +1,171 @@
-import { BLEND } from './blaze';
-import { CatModel } from './cat';
 import * as THREE from 'three';
 import { type OutfitId } from '../config/heroes';
+import { CUT_VIEW } from '../config/cutkeys';
+import { vowelsOf } from '../config/lips';
 import type { Element } from '../config/look';
 import type { WeaponId } from '../config/weapons';
-import { rand } from '../core/math';
+import { clamp, damp, rand } from '../core/math';
+import { CatModel } from './cat';
 import { graspOf, Held } from './held';
 import { heroModel, suitName } from './models';
-import { AVATAR } from './vrm';
 import type { CharModel } from './rig';
+import { Springs } from './spring';
+import { AVATAR } from './vrm';
 
 /**
- * 必殺技の前に入る短い映像。光を背負った主人公を、武器の手元 → 顔 → 構えの3カットで写す。
- * 街や部屋とは別の空間で、主人公だけを描く
+ * 必殺技の前に入る、アニメのカットイン。塗りで描いた背景の前に、白く縁取った主人公の立ち絵を置く。
+ * 奥義は 目元の帯 → 腰から上の立ち絵 → 寄り。セリフの声に合わせて口が動く
  */
-const CUTS = [0, 0.5, 1.3, 1.85] as const,
-  NP = 46;
-export const CINEMA_SEC = CUTS[3];
-const ease = (k: number) => 1 - (1 - k) ** 3,
-  V = new THREE.Vector3(),
+const NP = 26,
+  /** 目元だけを見せる長さ、立ち絵の最短と最長、最後の寄り（秒） */ T = { eyes: 0.5, min: 1.45, max: 2.5, out: 0.24 },
+  POSE: Record<string, string> = {
+    fists: 'cutFists',
+    rulers: 'cutRulers',
+    harisen: 'cutHarisen',
+    stapler: 'cutStapler',
+    psy: 'cutPsy',
+  },
+  /** 背景の絵柄。属性ごとに変わる */ MOTIF: Record<string, number> = {
+    fire: 0,
+    water: 1,
+    wind: 2,
+    bolt: 3,
+    light: 4,
+    earth: 0,
+  };
+const ease = (k: number) => 1 - (1 - clamp(k, 0, 1)) ** 3,
   W = new THREE.Vector3();
-
 const PLAIN = { kind: 0, tier: 0 };
+
+const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 1., 1.); }';
+const FS = `varying vec2 v; uniform sampler2D uMask, uWord; uniform vec3 uA, uB; uniform float uT, uAsp, uKind, uIn, uZoom; uniform vec2 uPx, uFace;
+float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
+float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= .5; } return s; }
+// 塗り分け。e の所で色が変わり、境目は1画素だけなじませる
+float cel(float x, float e){ float w = fwidth(x) * .8 + .002; return smoothstep(e - w, e + w, x); }
+vec3 sat(vec3 c, float k){ float l = dot(c, vec3(.3, .59, .11)); return mix(vec3(l), c, k); }
+void main(){
+  vec2 p = (v - .5) * vec2(uAsp, 1.) * 2., f = (uFace - .5) * vec2(uAsp, 1.) * 2., q = p - f; float r = length(q), a = atan(q.y, q.x);
+  vec3 deep = uA * uA * .12 + vec3(.012, .01, .035), dark = uA * .34 + vec3(.0, .0, .03), hi = mix(uA, uB, .55), top = mix(uB, vec3(1.), .55);
+  // 斜めの大きな塗り。明るい所は顔の後ろに来る
+  float t = 1.05 - r * .62 + (p.x * .35 + p.y * .12) + (fbm(p * 1.4 + uT * .12) - .5) * .5;
+  vec3 c = mix(deep, dark, cel(t, .28)); c = mix(c, uA * .72, cel(t, .52)); c = mix(c, uA, cel(t, .74)); c = mix(c, hi, cel(t, .98));
+  float ink = 0.;
+  if (uKind < .5) { // 炎：下から巻き上がる舌
+    vec2 u = p * vec2(1.9, 1.05) - vec2(0., uT * 1.5); u.x += (fbm(u * 1.3) - .5) * 1.1; float g = fbm(u * 1.7) + fbm(u * 3.7 + 4.) * .35 - (p.y + 1.) * .3 + abs(p.x) * .42 + .06;
+    c = mix(c, uA * vec3(.62, .3, .25), cel(g, .5)); c = mix(c, uA, cel(g, .575)); c = mix(c, hi, cel(g, .66)); c = mix(c, top, cel(g, .78)); ink = cel(g, .485) - cel(g, .5);
+  } else if (uKind < 1.5) { // 氷：顔から放射に走る、割れた結晶
+    vec2 u = vec2(a * 2.6, log(r + .12) * 2.2 - uT * .1), i = floor(u), o = fract(u); float d1 = 9., d2 = 9., id = 0.;
+    for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(x, y), k = g + vec2(h(i + g), h(i + g + 7.3)) - o; float d = dot(k, k); if (d < d1) { d2 = d1; d1 = d; id = h(i + g + 1.7); } else if (d < d2) d2 = d; }
+    float e = d2 - d1; vec3 s = mix(uA * .3 + vec3(0., .02, .1), hi, floor(id * 5.) / 5.); s = mix(s, top, step(.86, id)); s += (fract(id * 7.) - .5) * .1 * (o.x + o.y); c = mix(c, s, cel(r, .34) * .9); c = mix(c, vec3(1.), (1. - cel(e, .035)) * cel(r, .36));
+  } else if (uKind < 2.5) { // 風：顔の周りを巻く、幅の広い帯
+    float g = a * 1.5 + log(r + .1) * 3.6 - uT * 2.4 + (fbm(p * 2.) - .5) * 1.2, s = sin(g) * .5 + .5, w = sin(g * 2.03 + 1.3) * .5 + .5; float k = cel(r, .3);
+    c = mix(c, uA * .5 + vec3(0., .05, .06), cel(s, .5) * k); c = mix(c, hi, cel(s, .72) * k); c = mix(c, top, cel(s, .9) * k); c = mix(c, vec3(1.), cel(w, .975) * k); ink = (cel(s, .47) - cel(s, .5)) * k;
+  } else if (uKind < 3.5) { // 雷：暗い雲と、折れ曲がる太い稲妻
+    float g = fbm(p * 1.8 + vec2(uT * .25, 0.)) - r * .12; c = mix(vec3(.03, .03, .1), uA * .2 + vec3(.05, .04, .16), cel(g, .34)); c = mix(c, uA * .5 + vec3(.05, .02, .14), cel(g, .46)); c = mix(c, hi * .9, cel(g, .6));
+    for (int i = 0; i < 4; i++) { float k = float(i), s = floor(uT * 9. + k * 2.3) + k * 17., y = p.y * 3.4, b = (n(vec2(y, s)) - .5) * .7 + (n(vec2(y * 4., s + 5.)) - .5) * .22 + (k - 1.5) * .42 + p.y * (h(vec2(s, 1.)) - .5) * .5, d = abs(p.x - b), w = (.012 + .03 * h(vec2(s, 3.))) * (1.1 - p.y * .4) * step(.35, h(vec2(s, 9.))); c = mix(c, uA, 1. - cel(d, w * 2.6)); c = mix(c, vec3(1.), 1. - cel(d, w)); }
+  } else { // 闇：黒い炎と、背後の大きな光の輪
+    float ring = abs(r - .74 - (fbm(vec2(a * 3., uT)) - .5) * .06); c = mix(c, top, 1. - cel(ring, .035)); c = mix(c, uA, (1. - cel(ring, .07)) * cel(ring, .035));
+    vec2 u = p * vec2(2.1, 1.) - vec2(0., uT * 1.2); u.x += (fbm(u * 1.4) - .5) * 1.2; float g = fbm(u * 1.8) + fbm(u * 4.) * .3 - (p.y + 1.) * .34 + abs(p.x) * .5 + .08; c = mix(c, uA, cel(g, .5)); c = mix(c, vec3(.03, .01, .07), cel(g, .54));
+  }
+  c = mix(c, deep * .5, clamp(ink, 0., 1.) * .8);
+  // 集中線。顔へ向かって細る
+  float l = n(vec2(a * 26., floor(uT * 14.) * 3.)), lines = cel(l, .8 - (r - .55) * .16) * cel(r, .62 + n(vec2(a * 9., 2.)) * .3); c = mix(c, uKind > 2.5 && uKind < 3.5 ? top : vec3(1.), lines * .5);
+  // 網点。右下と左上の暗がりへ
+  vec2 g = mat2(.7071, .7071, -.7071, .7071) * p * 21.; float dot_ = length(fract(g) - .5), tone = clamp((p.x * .6 - p.y) * .62 - .16, 0., .62); c = mix(c, deep, (1. - cel(dot_, tone)) * .55);
+  // 背負う大きな文字。背景の絵に溶かす
+  vec2 w = (p - vec2(uAsp * .28 - uIn * .05, .06)) / vec2(1.02, 2.04) + .5; float word = all(lessThan(abs(w - .5), vec2(.5))) ? texture2D(uWord, w).a : 0.; c = mix(c, c * .35 + deep * .4, word * .62);
+  // 立ち絵の縁取り：落ち影 → 属性の色 → 白
+  float m = texture2D(uMask, v).a, o1 = m, o2 = m, sh = texture2D(uMask, v + uPx * vec2(-26., 16.)).a;
+  for (int i = 0; i < 16; i++) { float k = float(i) * .3927; vec2 d = vec2(cos(k), sin(k)) * uPx; o1 = max(o1, texture2D(uMask, v + d * 6.).a); o2 = max(o2, texture2D(uMask, v + d * 11.).a); }
+  c = mix(c, deep * .35, sh * .75); c = mix(c, deep * .6, step(.5, o2)); c = mix(c, vec3(1.), step(.5, o1));
+  gl_FragColor = vec4(c, 1.);
+  #include <colorspace_fragment>
+}`;
+
 export class Cinema {
   readonly scene = new THREE.Scene();
-  readonly cam = new THREE.PerspectiveCamera(34, 2, 0.05, 60);
-  /** 残り時間（秒） */ t = -1;
+  readonly cam = new THREE.PerspectiveCamera(24, 0.46, 0.05, 60);
+  /** 進んだ時間（秒）。-1 なら映していない */ t = -1;
   el!: Element;
   /** 切り替わった瞬間の白さ */ flash = 0;
-  focus = 2;
-  private back = new THREE.DirectionalLight(0xffffff, 3);
-  private front = new THREE.DirectionalLight(0xffffff, 0.7);
-  private hemi = new THREE.HemisphereLight(0x8090ff, 0x100818, 0.5);
+  focus = 3;
+  /** 目元だけを見せている間。上下を帯で隠す */ eyes = false;
+  /** 話し始める時に呼ぶ。声の長さ（秒）を返す。鳴らなければ 0 */ speak: () => number = () => 0;
+  /** いまの声の、口の開きと進み具合 */ voice: () => { open: number; k: number } | null = () => null;
+  private key = new THREE.DirectionalLight(0xffffff, 2.2);
+  private back = new THREE.DirectionalLight(0xffffff, 2);
+  private hemi = new THREE.HemisphereLight(0xffffff, 0x9090b0, 1.5);
   private model: CharModel | null = null;
   private who = '';
   private held: Held | null = null;
   private armed: string | null | undefined;
-  private sky: THREE.ShaderMaterial;
+  private board: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private mask = new THREE.WebGLRenderTarget(8, 8, { samples: 4 });
+  private word = document.createElement('canvas');
+  private wordTex = new THREE.CanvasTexture(this.word);
   private bits: THREE.InstancedMesh;
   private seeds: number[][];
-  private glow: THREE.ShaderMaterial;
-  private spark: THREE.Mesh;
   private o = new THREE.Object3D();
-  private cut = -1;
+  private grand = false;
+  private end = 2;
+  private said = -1;
+  private talk = 0;
+  private lips: number[] = [];
+  private mouth = [0, 0, 0, 0, 0];
 
   constructor() {
-    this.sky = new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      uniforms: {
-        uA: { value: new THREE.Color() },
-        uB: { value: new THREE.Color() },
-        uT: { value: 0 },
-        uL: { value: new THREE.Vector3(0, 0.3, -1) },
-        uK: { value: 1 },
-      },
-      vertexShader:
-        'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec3 d; uniform vec3 uA, uB, uL; uniform float uT, uK; float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
-        void main(){ vec3 q = normalize(d), l = normalize(uL); float a = max(dot(q, l), 0.); vec3 s = normalize(cross(l, vec3(.1, 1., 0.))), u = cross(s, l); vec2 p = vec2(dot(q, s), dot(q, u)); float ang = atan(p.y, p.x), ray = pow(n(vec2(ang * 7., uT * .5)) * n(vec2(ang * 17. + 4., -uT * .8)), 2.) * 2.4;
-          vec3 c = mix(vec3(.004, .005, .022), uA * .06, smoothstep(-.5, .9, q.y * .5 + a)); c += uA * (pow(a, 6.) * .13 + pow(a, 16.) * (.1 + ray * .55)) * uK + uB * pow(a, 90.) * .9 * uK; gl_FragColor = vec4(c, 1.);
-          #include <colorspace_fragment>
-        }`,
-    });
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(40, 32, 20), this.sky);
-    dome.renderOrder = -9;
-    this.scene.add(dome);
-    // 舞い上がる、角張った光の粒
-    const g = new THREE.OctahedronGeometry(0.02, 0).scale(1, 1.8, 1);
-    this.bits = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), NP);
+    this.word.width = 256;
+    this.word.height = 512;
+    this.board = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        depthWrite: false,
+        depthTest: false,
+        uniforms: {
+          uMask: { value: this.mask.texture },
+          uWord: { value: this.wordTex },
+          uA: { value: new THREE.Color() },
+          uB: { value: new THREE.Color() },
+          uT: { value: 0 },
+          uAsp: { value: 0.46 },
+          uKind: { value: 0 },
+          uIn: { value: 0 },
+          uZoom: { value: 1 },
+          uPx: { value: new THREE.Vector2() },
+          uFace: { value: new THREE.Vector2(0.5, 0.7) },
+        },
+        vertexShader: VS,
+        fragmentShader: FS,
+      }),
+    );
+    this.board.frustumCulled = false;
+    this.board.renderOrder = -9;
+    // 立ち絵の後ろを舞う、角張った光の粒。顔には掛けない
+    this.bits = new THREE.InstancedMesh(
+      new THREE.OctahedronGeometry(0.012, 0).scale(1, 2.2, 1),
+      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+      NP,
+    );
     this.bits.frustumCulled = false;
     this.seeds = Array.from({ length: NP }, () => [
-      rand(-1.9, 1.9),
-      rand(-1.3, 1.6),
-      rand(-2.2, 1.3),
-      rand(0.4, 1.5),
+      rand(-0.6, 0.6),
+      rand(-1, 1),
+      rand(0.2, 1),
+      rand(0.3, 1),
       rand(0, 6.28),
-      rand(0.5, 1.3),
+      rand(0.5, 1.5),
     ]);
-    this.scene.add(this.bits);
-    // 手元や瞳の輝き
-    this.glow = new THREE.ShaderMaterial({
-      ...BLEND,
-      depthTest: false,
-      uniforms: {
-        uA: { value: new THREE.Color() },
-        uB: { value: new THREE.Color() },
-        uK: { value: 0 },
-        uT: { value: 0 },
-      },
-      vertexShader:
-        'varying vec2 v; void main(){ v = uv * 2. - 1.; vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); float s = length(modelMatrix[0].xyz); gl_Position = projectionMatrix * (c + vec4(position.xy * s, 0., 0.)); }',
-      fragmentShader:
-        // 足し算せず、芯・主・縁の3段で塗った、鋭い十字の光
-        'varying vec2 v; uniform vec3 uA, uB; uniform float uK, uT; void main(){ vec2 p = abs(v); float k = min(uK, 1.2), s = max(max(0., 1. - p.x / .9) * .05 - p.y, max(0., 1. - p.y / .5) * .035 - p.x) * 14. * k, l = max(s, k * .3 - length(v) * 1.6); float a = step(.02, l); gl_FragColor = vec4(mix(mix(uA, uB, step(.12, l)), vec3(1.), step(.26, l)), 1.) * a;\n#include <colorspace_fragment>\n}',
-    });
-    this.spark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.glow);
-    this.spark.frustumCulled = false;
-    this.spark.renderOrder = 9;
-    this.scene.add(this.spark, this.back, this.back.target, this.front, this.hemi);
+    this.scene.add(this.board, this.bits, this.key, this.back, this.hemi);
   }
   get on() {
     return this.t >= 0;
   }
 
-  /** 必殺ボタンを押した瞬間に呼ぶ。人と武器は変わったときだけ作り直す */
   /** 奥義のときだけ、猫も映る */
   private cat: CatModel | null = null;
+  /** 必殺ボタンを押した瞬間に呼ぶ。人と武器は変わったときだけ作り直す */
   play(
     cut: 'f' | 'm',
     outfit: OutfitId,
@@ -114,6 +173,7 @@ export class Cinema {
     el: Element,
     arm = PLAIN,
     cat: CatModel | null = null,
+    { name = '', line = '', grand = false } = {},
   ) {
     this.prepare(cut, outfit, weapon, arm);
     if (cat && (this.cat?.id !== cat.id || this.cat.collar !== cat.collar)) {
@@ -124,20 +184,32 @@ export class Cinema {
     if (this.cat) this.cat.group.visible = !!cat;
     this.el = el;
     this.t = 0;
-    this.cut = -1;
+    this.said = -1;
+    this.talk = 0;
+    this.grand = grand;
+    this.end = (grand ? T.eyes : 0) + T.min + T.out;
+    this.lips = vowelsOf(line);
+    this.mouth.fill(0);
     this.flash = 1;
-    const u = this.sky.uniforms,
-      g = this.glow.uniforms;
-    for (const q of [u, g]) {
-      q.uA.value.set(el.a);
-      q.uB.value.set(el.b);
-    }
+    const u = this.board.material.uniforms;
+    u.uA.value.set(el.a);
+    u.uB.value.set(el.b);
+    u.uKind.value = MOTIF[el.kind] ?? 0;
     this.back.color.set(el.b);
-    this.hemi.color.set(el.a).lerp(new THREE.Color(0x90a0ff), 0.5);
-    (this.bits.material as THREE.MeshBasicMaterial).color
-      .set(el.b)
-      .lerp(new THREE.Color(1, 1, 1), 0.55)
-      .multiplyScalar(0.72);
+    (this.bits.material as THREE.MeshBasicMaterial).color.set(el.b).lerp(new THREE.Color(1, 1, 1), 0.4);
+    this.write(name);
+  }
+  /** 背景に背負う文字。技名の頭の2文字を、縦に大きく書く */
+  private write(name: string) {
+    const c = this.word.getContext('2d')!,
+      two = [...name.replace(/[・\\s]/g, '')].slice(0, 2);
+    c.clearRect(0, 0, 256, 512);
+    c.fillStyle = '#fff';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = "700 250px 'Game Title', serif";
+    two.forEach((t, i) => c.fillText(t, 128, 128 + i * 256));
+    this.wordTex.needsUpdate = true;
   }
   /** 遊び始めるときに用意しておき、初回の引っかかりをなくす */
   prepare(
@@ -179,155 +251,138 @@ export class Cinema {
   }
   stop() {
     AVATAR.body?.goHome();
+    if (this.model) this.model.speech = null;
     this.t = -1;
     this.flash = 0;
+    this.eyes = false;
+  }
+  /** 立ち絵の形だけを、先に別の絵へ描く。背景が、その周りに縁取りと影を付ける */
+  mould(r: THREE.WebGLRenderer) {
+    r.getDrawingBufferSize(SIZE);
+    const k = Math.min(1, 900 / SIZE.y),
+      w = Math.round(SIZE.x * k),
+      h = Math.round(SIZE.y * k);
+    if (this.mask.width !== w || this.mask.height !== h) this.mask.setSize(w, h);
+    this.board.material.uniforms.uPx.value.set(1 / 900 / this.cam.aspect, 1 / 900);
+    this.board.visible = this.bits.visible = false;
+    const was = r.getClearAlpha();
+    r.setClearAlpha(0);
+    r.setRenderTarget(this.mask);
+    r.clear();
+    r.render(this.scene, this.cam);
+    r.setRenderTarget(null);
+    r.setClearAlpha(was);
+    this.board.visible = this.bits.visible = true;
   }
 
   /** 進める。終わったら true */
   update(dt: number, aspect: number): boolean {
     if (!this.on) return false;
     this.t += dt;
-    if (this.t >= CINEMA_SEC) {
+    const eyes = this.grand ? T.eyes : 0,
+      t = this.t;
+    // 声は、立ち絵に切り替わる少し前から。終わりは、言い終わりに合わせて延ばす
+    if (this.said < 0 && t >= Math.max(0.1, eyes - 0.12)) {
+      this.said = t;
+      this.talk = this.speak() || this.lips.length * 0.13;
+      this.end = clamp(t + this.talk + 0.3, eyes + T.min, eyes + T.max) + T.out;
+    }
+    if (t >= this.end) {
       this.stop();
       return true;
     }
     const m = this.model!;
     AVATAR.body?.wear(m);
-    const t = this.t,
-      c = t < CUTS[1] ? 0 : t < CUTS[2] ? 1 : 2,
-      k = (t - CUTS[c]) / (CUTS[c + 1] - CUTS[c]),
-      first = c !== this.cut;
-    if (first) {
-      this.cut = c;
-      if (c) this.flash = 0.75;
-    }
-    this.flash = Math.max(0, this.flash - dt * 5);
-    // 姿勢：握って下げた手 → 手を前へ伸ばす → 腰を落とした構え
-    // 術は、本を閉じる手元から見せる。明けた後の、しまって手を合わせる動きへ続く
-    const id = this.held?.id,
-      calm = id === 'psy' ? 'seal' : null;
-    m.pose(calm ?? (c === 1 ? 'idle' : 'charge'), calm ? t : c === 2 ? 0.2 + k * 0.1 : 0.3, first ? 999 : 20);
-    if (this.held && calm) {
-      this.held.sealing = t > CUTS[0] + 0.12;
-      this.held.pose(0, dt);
-    }
-    m.shut = c === 1 && k < (id === 'psy' ? 0.35 : 0.2);
+    const close = t < eyes,
+      first = t <= dt + 1e-6 || (!close && t - dt < eyes),
+      s = m.height / 1.75,
+      k = close ? t / eyes : (t - eyes) / (this.end - eyes),
+      out = clamp((t - (this.end - T.out)) / T.out, 0, 1);
+    this.eyes = close;
+    if (first && !close) this.flash = 1;
+    this.flash = Math.max(0, this.flash - dt * 5, out ** 3);
+    m.pose(`key:${POSE[this.held?.id ?? 'fists'] ?? 'cutFists'}`, t, first ? 999 : 20);
+    if (this.held) this.held.pose(0, dt);
+    // 目元の帯では、閉じた目を開く
+    m.shut = close && k < 0.42;
+    this.speech(m, dt);
     m.group.position.set(0, 0, 0);
-    m.group.rotation.y = c === 1 ? 0.5 - k * 0.12 : c === 0 ? 0 : 0.35;
+    const view = CUT_VIEW[this.held?.id ?? 'fists'] ?? CUT_VIEW.fists;
+    m.group.rotation.y = view.yaw;
+    // 髪は、正面からの風で後ろへ流す。横の房が顔に掛からない
+    AIR.copy(Springs.air);
+    Springs.air.set(-0.01, 0.002, -0.08);
     m.update(first ? 1 : dt);
-    m.rim(0xe6ecf4, c === 2 ? 1.1 : 0.7);
-    if (c === 1) {
-      const e = ease(Math.min(1, k * 1.6)),
-        b = m.bone;
-      b.torso.rotateX(0.2);
-      b.torso.rotateY(-0.16);
-      b.head.rotateX(-0.12);
-      b.head.rotateY(-0.3 + 0.05 * k);
-      b.head.rotateZ(0.09);
-      if (!calm) this.reach(m, e);
-    }
-    for (const h of this.held?.parts ?? []) h.visible = c !== 1; // 大きな武器が顔を隠すので、顔のカットでは外す
+    Springs.air.copy(AIR);
+    m.rim(this.el.b, 0.9);
+    // 顔も武器も、同じ斜め前を向く。顔だけを、わずかにカメラへ戻す
+    const b = m.bone;
+    b.head.rotateY(view.face);
+    b.head.rotateZ(0.05);
     m.group.updateMatrixWorld(true);
-    const s = m.height / 1.75,
-      hand = m.bone.handR.getWorldPosition(V),
-      head = m.bone.head.getWorldPosition(W),
-      u = this.sky.uniforms,
-      cam = this.cam;
+    const head = b.head.getWorldPosition(W),
+      cam = this.cam,
+      th = Math.tan((cam.fov * Math.PI) / 360),
+      slide = ease(k * 5),
+      drift = k,
+      // 画面の縦に入れる高さ（m）と、頭の骨を置く高さ（0〜1、上が1）
+      high = (close ? 0.62 - k * 0.05 : lerp3(1.2, 0.98, 0.88, slide, drift) * view.high * (1 - out * 0.45)) * s,
+      line = close ? 0.55 : 0.7,
+      eye = head.y + 0.06 * s,
+      y = eye - (line - 0.5) * high,
+      d = high / 2 / th;
+    // 横は、立ち絵が左から滑り込んで、わずかに流れる
+    const x = head.x - (close ? (0.5 - k) * 0.05 : (1 - slide) * -0.2 - view.x - drift * 0.03) * s;
     cam.aspect = aspect;
-    let roll = 0,
-      fov = 34,
-      glow = 0;
-    if (c === 0) {
-      // 武器の手元をなめる
-      const a = -0.95 + k * 0.4;
-      cam.position.set(hand.x + Math.sin(a) * 0.92 * s, hand.y + 0.02 + k * 0.12, hand.z + Math.cos(a) * 0.92 * s);
-      cam.lookAt(hand.x + 0.05, hand.y + 0.05 * s, hand.z);
-      roll = -0.22 + k * 0.1;
-      this.focus = 0.92;
-      glow = 0.6 * Math.sin(Math.min(1, k * 1.3) * Math.PI);
-      this.spark.position.copy(hand);
-      this.spark.scale.setScalar(0.6);
-    } else if (c === 1) {
-      // 顔。少し下からあおる
-      const z = 0.98 - ease(k) * 0.14;
-      cam.position.set(head.x + 0.2 * s, head.y - 0.13 * s, head.z + z * s);
-      cam.lookAt(head.x + 0.1 * s, head.y + 0.015 * s, head.z);
-      roll = 0.13 - k * 0.07;
-      fov = 33;
-      this.focus = 0.95;
-      glow = k > 0.2 ? Math.max(0, 0.75 - (k - 0.2) * 2.6) : 0;
-      this.spark.position.set(head.x + 0.035 * s, head.y + 0.075 * s, head.z + 0.12 * s);
-      this.spark.scale.setScalar(0.24);
-    } else {
-      // 引きの構え。背中に光
-      const z = 3.3 - ease(k) * 0.75;
-      cam.position.set(-0.75 * s, 0.75 * s, z * s);
-      cam.lookAt(0, 0.98 * s, 0);
-      roll = -0.09 + k * 0.06;
-      fov = 40;
-      this.focus = 3;
-      glow = 0.06 + k ** 5 * 1.5;
-      this.spark.position.set(0.1, 1.15 * s, -0.8);
-      this.spark.scale.setScalar(1.5 + k ** 3 * 1.8);
-    }
+    cam.position.set(x, y - view.low * d, d);
+    cam.lookAt(x, y, 0);
+    cam.rotateZ(close ? 0.1 : view.roll * (1 - drift * 0.5));
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    this.focus = d;
     if (this.cat?.group.visible) {
-      // 顔のカットでは肩に乗り、引きの構えでは隣で立ち上がる
       const q = this.cat;
-      q.group.position.set(
-        c === 1 ? head.x + 0.3 * s : 0.62,
-        c === 1 ? head.y - 0.42 * s : 0,
-        c === 1 ? head.z - 0.02 : 0.3,
-      );
-      q.group.rotation.y = c === 1 ? -0.1 : -0.15;
-      q.pose(c === 1 ? 'sit' : 'cheer', t * 0.8);
+      q.group.visible = true;
+      q.group.position.set(head.x + 0.26 * s, head.y - 0.58 * s, head.z - 0.05);
+      q.group.rotation.y = -0.1;
+      q.pose('sit', t * 0.8);
       q.update(first ? 1 : dt);
     }
-    if (fov !== cam.fov || first) cam.fov = fov;
-    cam.updateProjectionMatrix();
-    cam.rotateZ(roll);
-    cam.updateMatrixWorld();
-    // 光はいつもカメラの向こう側の上から
-    const f = cam.getWorldDirection(V);
-    u.uL.value.set(f.x + (c === 1 ? -0.42 : 0.2) * f.z * -1, f.y + (c === 2 ? 0.06 : 0.3), f.z);
+    // 絵の光：左上の正面から顔を明るく、後ろの右上から属性の色で縁を照らす
+    this.key.position.set(-1.6, head.y + 1.6, 3);
+    this.back.position.set(2, head.y + 1.4, -2.4);
+    const u = this.board.material.uniforms;
+    W.set(head.x, eye, head.z).project(cam);
+    u.uFace.value.set(W.x / 2 + 0.5, W.y / 2 + 0.5);
     u.uT.value = t;
-    u.uK.value = c === 2 ? 0.9 + k * 1.3 : 0.75;
-    this.back.position.set(f.x * 4 + 1.5, 3, f.z * 4);
-    this.back.intensity = 2.6;
-    this.front.position.set(cam.position.x + 1.2, cam.position.y + 1.2, cam.position.z);
-    this.front.intensity = c === 1 ? 1.0 : 0.75;
-    this.front.color.set(0xe8e4ff);
-    this.hemi.intensity = c === 1 ? 1.0 : 0.85;
-    this.glow.depthTest = c === 2;
-    this.glow.uniforms.uK.value = glow;
-    this.glow.uniforms.uT.value = t * 2.2;
-    const base = c === 1 ? head : c === 0 ? m.bone.handR.getWorldPosition(W) : W.set(0, 1, 0),
-      o = this.o;
-    this.seeds.forEach(([x, y, z, v, a, q], i) => {
-      const w = c === 2 ? 1.5 : 0.62;
-      o.position.set(
-        base.x + (x + Math.sin(t * v + a) * 0.15) * w,
-        base.y + (((y + t * v * 1.1 + 1.6) % 3) - 1.4) * w,
-        base.z + z * w - (c === 2 ? 0 : 0.35),
-      );
+    u.uAsp.value = aspect;
+    u.uIn.value = k;
+    const o = this.o;
+    this.seeds.forEach(([sx, sy, z, v, a, q], i) => {
+      o.position.set(x + sx * high * 0.7, y + (((sy + t * v * 0.7 + 1) % 2) - 1) * high * 0.6, -0.25 - z * 0.5);
       o.rotation.set(a + t * v * 3, a * 2 + t * v * 2, a);
-      o.scale.setScalar(q * (c === 2 ? 1 : 0.5));
+      o.scale.setScalar(q);
       o.updateMatrix();
       this.bits.setMatrixAt(i, o.matrix);
     });
     this.bits.instanceMatrix.needsUpdate = true;
     return false;
   }
-  /** 左手をカメラのほうへ伸ばす */
-  private reach(m: CharModel, k: number) {
-    const aim = (bone: string, child: string, d: THREE.Vector3) => {
-      const b = m.bone[bone];
-      b.updateWorldMatrix(true, false);
-      const p = b.parent!.getWorldQuaternion(new THREE.Quaternion()).invert(),
-        dir = d.clone().applyQuaternion(p).normalize(),
-        rest = m.bone[child].position.clone().normalize();
-      b.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(rest, dir), k);
-    };
-    aim('armL1', 'armL2', new THREE.Vector3(0.55, -0.55, 0.72));
-    aim('armL2', 'handL', new THREE.Vector3(0.12, 0.42, 0.9));
+  /** 声の大きさで口の開きを、読みの並びで口の形を決める。音が出ないときは、読みだけで動かす */
+  private speech(m: CharModel, dt: number) {
+    const n = this.lips.length,
+      go = this.said >= 0 ? (this.t - this.said) / Math.max(0.1, this.talk) : -1,
+      v = this.voice(),
+      k = v ? v.k : go,
+      at = Math.floor(k * n),
+      open = !n || k < 0 || k >= 1 ? 0 : v ? Math.min(1, v.open * 1.15) : 0.45 + 0.4 * Math.sin((k * n - at) * Math.PI),
+      now = this.lips[at] ?? -1;
+    for (let i = 0; i < 5; i++) this.mouth[i] = damp(this.mouth[i], i === now ? open : 0, 26, dt);
+    m.speech = { vowels: this.mouth, stern: this.eyes ? 0.55 : 0.4 };
   }
 }
+const SIZE = new THREE.Vector2(),
+  AIR = new THREE.Vector3();
+/** 入ってくる間は a から b へ、その後は b から c へゆっくり */
+const lerp3 = (a: number, b: number, c: number, k: number, j: number) =>
+  (a + (b - a) * k) * (1 - j) + (c + (a - b) * (1 - k)) * j;

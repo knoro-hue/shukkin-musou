@@ -393,9 +393,9 @@ export class Player {
     this.special = new Special(this, w, this.finisher(want), f, this.vfxOf(want), `${KEYS[want]}-${this.own}`);
     const { cat, time } = this.special.d;
     if (cat) w.cat.join(cat, f, lastHit(this.special.d), time);
-    w.events.arte(this.special.d.name, this.special.d.line, this.special.el);
+    // 始めの一言は、カットインの口の動きに合わせて、映像の側が言わせる
+    w.events.arte(this.special.d.name, this.special.d.line, this.special.el, arte);
     audio.sfx('special');
-    audio.say(this.hero, this.special.d.name);
     vibrate([20, 30, 60]);
     return true;
   }

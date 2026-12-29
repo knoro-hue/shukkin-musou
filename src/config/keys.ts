@@ -1,3 +1,4 @@
+import { CUT_KEYS } from './cutkeys';
 import { BLADE_BEATS, BLADE_KEYS } from './bladekeys';
 import { FIST_BEATS, FIST_KEYS } from './fistkeys';
 import { GREAT_BEATS, GREAT_KEYS } from './greatkeys';
@@ -18,6 +19,7 @@ export const KEYS = {
   ...FIST_KEYS,
   ...GREAT_KEYS,
   ...GUN_KEYS,
+  ...CUT_KEYS,
   /** 名乗り。足を開いて腰を落とし、右の拳を引き絞る */
   vow: chain(
     {
@@ -634,7 +636,7 @@ export function poseAt(name: KeyId, t: number): KeyPose {
   };
 }
 /** 銃の姿勢か。刃と銃では、握りから見た向きが違う */
-export const gunned = (id: KeyId) => id in GUN_KEYS;
+export const gunned = (id: KeyId) => id in GUN_KEYS || id === 'cutStapler';
 /** 「key:」で始まる姿勢の名前から、手付けの姿勢の id を取り出す。それ以外は null */
 export const keyOf = (pose: string): KeyId | null =>
   pose.startsWith('key:') ? (pose.slice(4) as KeyId) : pose === 'gun' ? 'cool' : pose === 'swing:fire' ? 'bang' : null;

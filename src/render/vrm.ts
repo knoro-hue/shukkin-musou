@@ -110,6 +110,8 @@ export function reachTo(a: THREE.Object3D, b: THREE.Object3D, c: THREE.Object3D,
   c.getWorldPosition(C);
   turn(a, Q.setFromUnitVectors(C.sub(A).normalize(), V.copy(to).sub(A).normalize()));
 }
+/** 口の形の名前。あ・い・う・え・お */
+const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'] as const;
 
 /** 毛束に骨を入れる条件。top は動き始めの高さ（頭の付け根から、m）、short はこれより短い束を飛ばす長さ、whole は束とみなさない頂点数、fat は束とみなさない太さ、most・phone は束の数の上限 */
 const SOW = { top: 0.13, short: 0.035, whole: 2500, fat: 0.13, most: 140, phone: 90 };
@@ -946,12 +948,21 @@ export class VrmBody {
   /** 1コマ進める。表情と光を写し、揺れに使う時間をためる */
   tick(
     dt: number,
-    look: { blink: number; talk: number; hit: THREE.Color; hitK: number; glow: THREE.Color; dark: boolean },
+    look: {
+      blink: number;
+      talk: number;
+      speech?: { vowels: readonly number[]; stern: number } | null;
+      hit: THREE.Color;
+      hitK: number;
+      glow: THREE.Color;
+      dark: boolean;
+    },
   ) {
     this.pending = Math.min(0.05, this.pending + dt);
     const e = this.vrm.expressionManager;
     e?.setValue('blink', look.blink);
-    e?.setValue('aa', look.talk);
+    VOWELS.forEach((n, i) => e?.setValue(n, look.speech ? look.speech.vowels[i] : i ? 0 : look.talk));
+    e?.setValue('angry', look.speech?.stern ?? 0);
     this.flash.value.set(look.hit.r, look.hit.g, look.hit.b, look.hitK);
     this.glow.value.copy(look.glow);
     this.dark.value = look.dark ? 1 : 0;

@@ -38,7 +38,7 @@ export interface WorldEvents {
   verse(text: string, hit: boolean): void;
   /** 画面を暗転させ、技名を画面いっぱいに出す */ banner(name: string, read: string, sec: number): void;
   /** 必殺技の前の映像 */
-  arte(title: string, line: string, el: Element): void;
+  arte(title: string, line: string, el: Element, grand: boolean): void;
   combo(n: number): void;
   /** 出した技。first は連続の最初 */
   move(name: string, first: boolean): void;

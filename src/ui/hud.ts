@@ -98,6 +98,7 @@ export abstract class Hud {
     add(
       '<div id="cut" class="hide"><div class="band"><u></u><img alt=""><div class="tx"><b></b><span></span></div></div></div>',
     );
+    add('<div id="arte" class="hide"></div>');
     add(
       '<div id="intro" class="hide"><div class="vig"></div><div class="e"></div><div class="v"></div><div class="l"></div></div>',
     );
@@ -641,6 +642,27 @@ export abstract class Hud {
     });
   }
   /** 必殺技のカットイン。顔の帯が走り、技名が叩きつけられる */
+  /** 必殺・奥義のカットインの文字。絵は 3D の側（render/cinema.ts）が描く */
+  arte(title: string, line: string, el: { a: number; b: number }, grand: boolean) {
+    const c = this.el.arte,
+      hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`,
+      parts = title.split('・');
+    c.style.setProperty('--a', hex(el.a));
+    c.style.setProperty('--b', hex(el.b));
+    c.style.setProperty('--n', String(Math.max(...parts.map((q) => [...q].length))));
+    c.classList.toggle('grand', grand);
+    let n = 0;
+    c.innerHTML = `<div class="bar"></div><div class="bar low"></div><b>${parts
+      .map((q) => `<u>${[...q].map((t) => `<i style="--i:${n++}">${t}</i>`).join('')}</u>`)
+      .join('')}</b><span>${[...line].map((t, i) => `<i style="--i:${i}">${t}</i>`).join('')}</span>`;
+    c.classList.remove('hide', 'go');
+  }
+  /** 目元の帯から立ち絵へ移ったら、文字を出す。null で消す */
+  arteStep(eyes: boolean | null) {
+    const c = this.el.arte.classList;
+    if (eyes === null) c.add('hide');
+    else c.toggle('go', !eyes);
+  }
   cutin(title: string, line: string, face: string | null, long = 1150) {
     const c = this.el.cut,
       q = <T extends HTMLElement>(k: string) => c.querySelector<T>(k)!;

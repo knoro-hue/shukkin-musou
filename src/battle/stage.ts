@@ -154,6 +154,8 @@ const often = (F: Fight, n: number, gap: number, run: (i: number) => void) => {
 
 /** 撃った数。左右の銃を、代わるがわる使う */
 let gun = 0;
+/** 雷雲の高さ（m） */
+const CLOUD = 15;
 /** 台本に書いた、光と音の出番 */
 const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   dust: ({ F: { p, w } }) => {
@@ -168,6 +170,53 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     });
   },
   ghost: ({ F }) => often(F, 4, 0.045, () => F.w.fx.blaze.ghost(F.p.model, 0.34)),
+  /** 残像を置いて、姿を消す。v は消えている秒数 */
+  fade: ({ F, F: { p, w }, f }, v = 0.7) => {
+    audio.sfx('dodge');
+    // 左右へ割れた残像が、その場に薄く残る
+    for (const [i, d] of [0, -0.2, 0.2, -0.38, 0.38].entries())
+      w.fx.blaze.ghost(p.model, 0.8 - i * 0.07, i ? { x: f.x, z: f.z, a: d } : undefined, 2.4);
+    w.fx.ring(p.x, p.z, 1.3, p.hue.b, 0.3);
+    p.model.group.visible = false;
+    audio.hush(v * 0.6);
+    F.later(v, () => (p.model.group.visible = true));
+  },
+  /** 巨大な氷の槍が、床を突き破って相手を貫き、空まで運ぶ */
+  glacier: ({ F, f }) => {
+    const { w } = F,
+      M = w.fx.magic,
+      B = w.fx.blaze;
+    audio.cue('el.ice', 1, 0.6);
+    audio.cue('boom', 1, 0.6);
+    audio.sfx('break');
+    B.crack(f.x, f.z, 5, FROST, 3);
+    M.spear({ x: f.x, y: -0.3, z: f.z }, { x: 0, y: 1, z: 0 }, 10.6, 1.25, 0, 0, 0.17);
+    // 根元を固める、ひと回り小さい氷の柱
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.698 + 0.3,
+        r = 0.9 + (i % 2) * 0.5;
+      M.spear(
+        { x: f.x + Math.sin(a) * r, y: -0.2, z: f.z + Math.cos(a) * r },
+        { x: Math.sin(a) * 0.34, y: 1, z: Math.cos(a) * 0.34 },
+        rand(2.6, 4.8),
+        rand(0.36, 0.55),
+        0.02 + (i % 3) * 0.03,
+      );
+    }
+    w.fx.debris(f.x, f.z, 1, 44, 0xe2f1f8);
+    w.fx.powder(f.x, 0.6, f.z, 90, 11);
+    w.fx.chill(f.x, 0.4, f.z, 26, 5, 1);
+    w.fx.flash = Math.max(w.fx.flash, 0.5);
+    w.fx.addShake(1);
+    w.fx.punch(1);
+    vibrate([60, 30, 180]);
+    // 昇っていく体のまわりで、氷の輪が次々に割れる
+    often(F, 5, 0.035, () => {
+      const o = mid(f);
+      w.fx.air.ring(o.x, o.y, o.z, 0, 2, 0.4, 1.4, true);
+      w.fx.powder(o.x, o.y, o.z, 14, 6);
+    });
+  },
   /** 決め台詞 */
   shout: ({ F, F: { p, w } }) => {
     audio.say(p.hero, `release-${p.styleId}-${F.verse + 1}`);
@@ -299,10 +348,10 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         z = o.z + rand(-0.4, 0.4);
       w.fx.sever(x, y, z, i * 2.4, rand(-1.4, 1.4), rand(0.9, 1.5), 20);
       // 体を突き抜ける、白い太刀筋
-      for (let q = 0; q < 2; q++) {
+      for (let q = 0; q < 4; q++) {
         const c = rand(0, 6.283),
           u = rand(-0.9, 0.9),
-          r = rand(1.1, 1.9),
+          r = rand(1.1, 2.3),
           d = { x: Math.cos(c) * Math.cos(u) * r, y: Math.sin(u) * r, z: Math.sin(c) * Math.cos(u) * r };
         w.fx.blaze.trace(
           { x: x - d.x, y: y - d.y, z: z - d.z },
@@ -2232,26 +2281,27 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       B = w.fx.blaze;
     audio.cue('el.wind', 0.8, 0.5);
     B.mood(true, 0x141c30);
+    F.director.mark = { x: f.x, y: CLOUD - 1, z: f.z, r: 6 };
     F.later(v + 0.3, () => B.mood(false));
     for (let i = 0; i < 90; i++) {
       const a = i * 2.4,
         r = 1 + Math.sqrt(i) * 1.7;
       w.fx.fire.smoke({
         x: f.x + Math.cos(a) * r,
-        y: 26 + rand(-1.5, 2.5) - r * 0.12,
+        y: CLOUD + rand(-1.5, 2.5) - r * 0.12,
         z: f.z + Math.sin(a) * r,
         v: [-Math.sin(a) * 5, 0, Math.cos(a) * 5],
         life: v * rand(1, 1.5),
         size: rand(2.6, 4.6),
         rise: 0,
-        tint: i % 3 ? 0x2a3044 : 0x46506c,
+        tint: i % 3 ? 0x262c40 : 0x5c6888,
       });
     }
-    often(F, 6, 0.19, (i) => {
+    often(F, 9, 0.17, (i) => {
       const a = i * 2.1;
       // 雲の中で、光だけが先に走る
-      B.flare(f.x + Math.cos(a) * 5, 25, f.z + Math.sin(a) * 5, 6 + i, BOLT, 0.16);
-      B.streak(f.x + Math.cos(a) * 3, 24.6, f.z + Math.sin(a) * 3, 12, a, BOLT, 0.16, 0.012);
+      B.flare(f.x + Math.cos(a) * 5, CLOUD - 1, f.z + Math.sin(a) * 5, 6 + i, BOLT, 0.16);
+      B.streak(f.x + Math.cos(a) * 3, CLOUD - 1.4, f.z + Math.sin(a) * 3, 12, a, BOLT, 0.16, 0.012);
       if (i % 2) audio.cue('el.bolt', 0.35 + i * 0.08, 0.7);
       w.fx.addShake(0.1 + i * 0.03);
     });

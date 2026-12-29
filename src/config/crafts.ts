@@ -32,7 +32,7 @@ export const CRAFTS = {
       { at: PACE.kaijin(0.94), whip: 0.12, stop: 0.17, by: 'legL2', show: 'chin', fling: [4.6, 7.2] },
     ],
     end: PACE.kaijin(1.78),
-    fast: 1.5,
+    fast: 2,
   },
 } as const satisfies Record<string, Craft>;
 export type CraftId = keyof typeof CRAFTS;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rand } from '../core/math';
+import { GROUND, nearer } from './ground';
 import { SPARE, SPARE_GLSL } from './glare';
 
 /**
@@ -369,7 +370,9 @@ void main(){ v = position.xy; vS = iA.w; float t = uT - uK.x; vO = smoothstep(0.
         this.arc.g,
         mat(
           this.arcU,
-          `attribute vec4 iA, iB, iC; uniform float uT; varying vec2 v; varying float vK, vS, vL, vW; void main(){ vW = iC.x; float k = (uT - iA.w) / iB.w; vK = k; v = position.xy; vS = iC.y + floor(k * 5.) * 7.3; vec3 d = iB.xyz - iA.xyz; vL = length(d); d /= max(vL, .001); vec3 p = iA.xyz + d * position.y * vL, s = normalize(cross(d, cameraPosition - p)); gl_Position = projectionMatrix * viewMatrix * vec4(p + s * position.x * iC.x, 1.); if (k < 0. || k >= 1.) gl_Position = vec4(0., 0., 2., 1.); }`,
+          nearer(
+            `attribute vec4 iA, iB, iC; uniform float uT; varying vec2 v; varying float vK, vS, vL, vW; void main(){ vW = iC.x; float k = (uT - iA.w) / iB.w; vK = k; v = position.xy; vS = iC.y + floor(k * 5.) * 7.3; vec3 d = iB.xyz - iA.xyz; vL = length(d); d /= max(vL, .001); vec3 p = iA.xyz + d * position.y * vL, s = normalize(cross(d, cameraPosition - p)); gl_Position = projectionMatrix * viewMatrix * vec4(p + s * position.x * iC.x, 1.); if (k < 0. || k >= 1.) gl_Position = vec4(0., 0., 2., 1.); }`,
+          ),
           `varying vec2 v; varying float vK, vS, vL, vW; uniform vec3 uA, uB; void main(){ float y = v.y * max(3., vL * 1.6), ends = smoothstep(0., .1, v.y) * smoothstep(1., .9, v.y), o = ((fbm(vec2(y, vS)) - .5) * 1.7 + (ns(vec2(y * 4., vS * 2.)) - .5) * .35) * ends, o2 = ((fbm(vec2(y * 1.3, vS + 40.)) - .5) * 2.6) * ends; float d = abs(v.x - o), e = min(d, abs(v.x - o2) * 2.2 + .02), life = (1. - smoothstep(.45, 1., vK)) * (.6 + .4 * h1(vec2(vS, 3.))), w = e * vW, core = smoothstep(.034, .008, w), aura = (exp(-w * 22.) * .5 + exp(-e * 5.) * .07) * smoothstep(1., .6, abs(v.x)); vec3 c = pure(uA) * aura * 1.25 + mix(uB, vec3(1.), .7) * core * 2.3; gl_FragColor = vec4(c, clamp(core + aura * .3, 0., 1.)) * life; ${TAIL}`,
         ),
       ),
@@ -416,7 +419,7 @@ void main(){ v = position.xy; vS = iA.w; float t = uT - uK.x; vO = smoothstep(0.
       ),
       0.9,
     );
-    this.scorchMesh.position.y = 0.055;
+    this.scorchMesh.position.y = GROUND.crack;
     // 重力の柱。暗い空気が、筋になって床へ落ち続ける
     const tube = new THREE.CylinderGeometry(1, 1.12, 1, 40, 1, true).translate(0, 0.5, 0);
     this.weightMesh = show(
@@ -581,7 +584,7 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
   }
   /** 半径 r の床を、sec 秒のあいだこがす */
   scorch(x: number, z: number, r: number, sec: number) {
-    this.scorchMesh.position.set(x, 0.055, z);
+    this.scorchMesh.position.set(x, GROUND.crack, z);
     this.scorchMesh.scale.set(r, 1, r);
     this.scorchT = 0;
     this.scorchSec = sec;

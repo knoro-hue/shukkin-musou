@@ -208,14 +208,20 @@ class AudioEngine {
     return true;
   }
   /** 声を出す。who は主人公か強敵の id、line は鍵か必殺技の名前。音源の無い声は何も起きない */
-  say(who: string | undefined, line: string) {
+  /** 鳴り始めた声の長さ（秒）を返す。鳴らなければ 0 */
+  say(who: string | undefined, line: string): number {
     // セリフの間は、曲を下げる
     const sec = this.voice.say(who, line);
-    if (!sec) return;
+    if (!sec) return 0;
     const { slot } = lineOf(NAMED.get(line) ?? line);
     if (SLOTS[slot].duck) this.duckFor(sec);
     // 決め台詞の出だしは、曲をもう一段下げて言葉を立たせる
     if (slot === 'cutin') this.duckFor(DUCK.sting.sec, DUCK.sting.to);
+    return sec;
+  }
+  /** いま話している声の、口の開きと進み具合 */
+  mouth(who: string) {
+    return this.voice.mouth(who);
   }
   /** 顔のカットイン。曲を下げて、声と技名を前に出す */
   cutin() {

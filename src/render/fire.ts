@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rand } from '../core/math';
+import { GROUND } from './ground';
 import { SPARE, SPARE_GLSL } from './glare';
 
 /**
@@ -34,6 +35,8 @@ void main(){
   // 床に近い所は薄め、板の切れ目を見せない
   vG = dot(viewMatrix[1].xyz, c.xyz) + cameraPosition.y;
   gl_Position = projectionMatrix * c;
+  // 床や段差に、炎の根元を切らせない
+  gl_Position.z -= .15 / max(gl_Position.w, .6);
 }`;
 const HEAD = `${SPARE_GLSL}varying vec2 v; varying vec3 vC; varying float vA, vS, vT, vG;
 float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
@@ -182,7 +185,7 @@ export class Fire {
           'varying vec2 v; uniform float uK; void main(){ float d = max(0., 1. - length(v)); gl_FragColor = vec4(vec3(.62, .17, .025) * d * d * uK, 0.); }',
       }),
     );
-    this.floor.position.y = 0.05;
+    this.floor.position.y = GROUND.glow;
     this.floor.scale.setScalar(4.2);
     this.floor.visible = false;
     this.floor.renderOrder = 1;
@@ -227,7 +230,7 @@ export class Fire {
   warm(x: number, y: number, z: number, k = 1) {
     this.glow = Math.min(1.3, Math.max(this.glow, k / (1 + y * 0.3)));
     this.heat.set(x, y, z, Math.max(this.heat.w, k));
-    this.floor.position.set(x, 0.05, z);
+    this.floor.position.set(x, GROUND.glow, z);
   }
   /** 一気に燃え広がる。out は横、up は上への勢い */
   burst(x: number, y: number, z: number, n: number, out: number, up: number, size: number) {

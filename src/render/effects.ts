@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rand } from '../core/math';
+import { GROUND } from './ground';
 import { CELFX } from '../config/celfx';
 import { ELEMENTS, GRIT, type Element } from '../config/look';
 import { Air } from './air';
@@ -218,7 +219,7 @@ export class Effects {
         new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }),
       );
       m.visible = false;
-      m.position.y = 0.06;
+      m.position.y = GROUND.ring;
       this.group.add(m);
       this.rings.push({ m, t: 0, max: 0.4, r: 3 });
     }
@@ -466,9 +467,9 @@ export class Effects {
       p = { x: x - sx * speed * 0.09, y, z: z - sz * speed * 0.09 };
     this.air.blade(p, dir, roll, r, 1.25, speed, sec, 1.25);
     this.magic.slash(p, { x: sx, y: 0, z: sz }, roll, r, speed, sec, { a: 0xd9dcda, b: 0xffffff }, 0.5, 1);
-    // 縦に近い刃ほど、床を長く裂く
+    // 縦に近い刃ほど、床を長く裂く。床に届かない高さの刃は、何も残さない
     const deep = Math.abs(Math.sin(roll));
-    if (deep > 0.3) {
+    if (deep > 0.3 && y - r < 0.6) {
       const len = (1.6 + deep * 2.2) * s;
       this.blaze.gash(x + sx * 0.5, z + sz * 0.5, dir + rand(-0.08, 0.08), len, 0.34 * s);
       for (let i = 0; i < 7; i++) {
@@ -686,7 +687,7 @@ export class Effects {
     const b = this.rings.find((q) => q.t <= 0) ?? this.rings[0];
     b.t = b.max = t;
     b.r = r;
-    b.m.position.set(x, 0.06, z);
+    b.m.position.set(x, GROUND.ring, z);
     (b.m.material as THREE.MeshBasicMaterial).color.set(color).multiplyScalar(1.9);
     b.m.visible = true;
   }
@@ -695,7 +696,7 @@ export class Effects {
   }
   shadow(x: number, z: number, r: number) {
     if (this.nShadow >= SHADOWS) return;
-    this.o.position.set(x, 0.02, z);
+    this.o.position.set(x, 0.052, z);
     this.o.rotation.set(0, 0, 0);
     this.o.scale.set(r * 2.6, 1, r * 2.2);
     this.o.updateMatrix();

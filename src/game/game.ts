@@ -351,17 +351,22 @@ export class Game extends MenuFlow {
       },
       verse: (t, hit) => this.ui.verse(t, hit),
       banner: (n, r, sec) => this.ui.banner(n, r, sec),
-      arte: (a, b, el) => {
-        this.cinema.play(
+      arte: (a, b, el, grand) => {
+        const C = this.cinema,
+          who = this.player.hero;
+        C.speak = () => audio.say(who, a);
+        C.voice = () => audio.mouth(who);
+        C.play(
           this.player.cut,
           this.player.outfit,
           this.player.armed,
           el,
           this.player.arm,
           this.player.special?.d.cat ? this.world.cat.model : null,
+          { name: a, line: b, grand },
         );
         audio.cutin();
-        this.ui.cutin(a, b, null);
+        this.ui.arte(a, b, el, grand);
       },
       combo: (n) => this.ui.combo(n),
       move: (n, first) => {
@@ -553,15 +558,15 @@ export class Game extends MenuFlow {
       const g = P.grade;
       P.grade = CINEMA_GRADE;
       P.blur = C.flash * 0.6;
-      P.split = 0.12 + C.flash * 0.6;
+      P.split = C.flash * 0.5;
       P.drama = P.negative = P.lines = P.mono = P.haze = 0;
       P.air = null;
       P.flash = C.flash * (store.data.settings.shake ? 0.8 : 0.3);
       P.center.set(0.5, 0.5);
-      P.dof = 1;
-      P.near = C.focus + 0.25;
-      P.far = C.focus + 2.6;
-      P.hands = C.hands;
+      // 絵なので、ぼかさない
+      P.dof = 0;
+      P.hands = [];
+      C.mould(this.display.renderer);
       P.render(C.scene, C.cam);
       P.grade = g;
       return;
@@ -606,7 +611,7 @@ export class Game extends MenuFlow {
   private tick(real: number) {
     this.modeT += real;
     // 必殺技の前の映像と、術を放つ間は、髪が巻き上がる
-    const gale = this.cinema.on ? 1 : Math.min(1, this.world.fx.drama * 1.2);
+    const gale = this.cinema.on ? 0 : Math.min(1, this.world.fx.drama * 1.2);
     Springs.gale += (gale - Springs.gale) * Math.min(1, real * (gale > Springs.gale ? 7 : 2.5));
     if (Springs.gale < 0.003) Springs.gale = 0;
     if (this.cinema.on) {
@@ -662,7 +667,9 @@ export class Game extends MenuFlow {
   /** 必殺技の前の映像。その間、戦いの時間は止まる */
   private playCinema(real: number) {
     this.ui.cinema(true);
-    if (!this.cinema.update(real, this.world.cam.cam.aspect)) return;
+    const done = this.cinema.update(real, this.world.cam.cam.aspect);
+    this.ui.arteStep(done ? null : this.cinema.eyes);
+    if (!done) return;
     this.world.fx.flash = 0.9;
     this.world.fx.white = true;
     this.world.fx.slow(0.4, 0.3);
