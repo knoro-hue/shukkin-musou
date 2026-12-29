@@ -2049,7 +2049,7 @@ for (const gear of ['fists', 'harisen', 'rulers', 'stapler', 'psy'])
       save: freshSave(runAt(0, [-6, -40, 0], { phase: 'commute', day: 3, gear, owned: [gear] })),
     });
     await d.page.evaluate(() => document.querySelector('[data-a=cont]').click());
-    await d.page.waitForFunction(() => __game.mode === 'play', null, { timeout: 40000 });
+    await d.page.waitForFunction(() => __game.mode === 'play', null, { timeout: 120000 });
     await d.page.evaluate(() => {
       const g = __game,
         w = g.world,

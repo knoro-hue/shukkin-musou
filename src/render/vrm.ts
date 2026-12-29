@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { VRM, VRMHumanBoneName, VRMSpringBoneJoint } from '@pixiv/three-vrm';
 import { HAIR_FLOW, HAIR_MARK } from './materials';
 import type { CharModel } from './rig';
@@ -113,6 +114,79 @@ export function reachTo(a: THREE.Object3D, b: THREE.Object3D, c: THREE.Object3D,
 /** 毛束に骨を入れる条件。top は動き始めの高さ（頭の付け根から、m）、short はこれより短い束を飛ばす長さ、whole は束とみなさない頂点数、fat は束とみなさない太さ、most・phone は束の数の上限 */
 const SOW = { top: 0.13, short: 0.035, whole: 2500, fat: 0.13, most: 140, phone: 90 };
 const nameOf = (m: THREE.SkinnedMesh) => [m.name, ...[m.material].flat().map((q) => q.name)].join();
+/**
+ * 同じ材質の毛束を1つの形にまとめ、描く回数を減らす。揺れの骨は束ごとのまま残し、番号だけを付け替える。
+ * 表情を持つ形や、置き方の違う形は、まとめない
+ */
+function fuse(meshes: readonly THREE.SkinnedMesh[]): THREE.SkinnedMesh[] {
+  const out: THREE.SkinnedMesh[] = [],
+    sets = new Map<string, THREE.SkinnedMesh[]>();
+  for (const m of meshes) {
+    const g = m.geometry;
+    if (!m.isSkinnedMesh || Array.isArray(m.material) || !isHairPart(m) || Object.keys(g.morphAttributes).length) {
+      out.push(m);
+      continue;
+    }
+    m.updateWorldMatrix(true, false);
+    const kind = Object.keys(g.attributes)
+        .sort()
+        .map(
+          (k) =>
+            `${k}${g.attributes[k].itemSize}${g.attributes[k].normalized}${g.attributes[k].array.constructor.name}`,
+        )
+        .join(),
+      place = [...m.bindMatrix.elements, ...m.matrixWorld.elements].map((v) => v.toFixed(5)).join(),
+      key = [m.material.uuid, !!g.index, m.visible, m.layers.mask, m.renderOrder, kind, place].join('|');
+    sets.set(key, [...(sets.get(key) ?? []), m]);
+  }
+  for (const L of sets.values()) {
+    if (L.length < 2) {
+      out.push(...L);
+      continue;
+    }
+    const bones: THREE.Bone[] = [],
+      inverses: THREE.Matrix4[] = [],
+      seat = new Map<string, number>(),
+      parts = L.map((m) => {
+        const g = m.geometry.clone(),
+          old = g.attributes.skinIndex,
+          idx = new Uint16Array(old.count * 4);
+        g.clearGroups();
+        const to = m.skeleton.bones.map((b, i) => {
+          const inv = m.skeleton.boneInverses[i],
+            k = b.uuid + inv.elements.map((v) => v.toFixed(5)).join();
+          if (!seat.has(k)) {
+            seat.set(k, bones.length);
+            bones.push(b);
+            inverses.push(inv.clone());
+          }
+          return seat.get(k)!;
+        });
+        for (let i = 0; i < old.count; i++)
+          for (let j = 0; j < 4; j++) idx[i * 4 + j] = to[old.getComponent(i, j)] ?? 0;
+        g.setAttribute('skinIndex', new THREE.BufferAttribute(idx, 4));
+        return g;
+      }),
+      whole = mergeGeometries(parts);
+    if (!whole) {
+      out.push(...L);
+      continue;
+    }
+    const one = new THREE.SkinnedMesh(whole, L[0].material);
+    one.name = L[0].name;
+    one.layers.mask = L[0].layers.mask;
+    one.renderOrder = L[0].renderOrder;
+    one.frustumCulled = false;
+    one.position.copy(L[0].position);
+    one.quaternion.copy(L[0].quaternion);
+    one.scale.copy(L[0].scale);
+    L[0].parent!.add(one);
+    one.bind(new THREE.Skeleton(bones, inverses), L[0].bindMatrix);
+    for (const m of L) m.removeFromParent();
+    out.push(one);
+  }
+  return out;
+}
 /** 頭皮に貼った下地の髪（VRoid の HairBack）は、揺らさない */
 const isHairMesh = (m: THREE.SkinnedMesh) => /hair|髪/i.test(nameOf(m)) && !/hairback/i.test(nameOf(m));
 /** 束の頂点を、いちばん強く動かしている骨 */
@@ -760,9 +834,9 @@ export class VrmBody {
         );
       s.needsUpdate = true;
     }
-    for (const m of meshes) {
+    for (const m of meshes) if (m.isSkinnedMesh && !m.geometry.hasAttribute('aHair')) this.comb(m);
+    for (const m of fuse(meshes)) {
       if (!m.isSkinnedMesh) continue;
-      if (!m.geometry.hasAttribute('aHair')) this.comb(m);
       const c = caster(new THREE.SkinnedMesh(m.geometry));
       c.bind(m.skeleton, m.bindMatrix);
       c.frustumCulled = false;

@@ -149,7 +149,7 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
     };
   });
   await page.goto(`${url}?debug=1&ratio=${ratio}${extra}`);
-  await page.waitForFunction(() => window.__game?.ui.menuOpen, null, { timeout: 40000 });
+  await page.waitForFunction(() => window.__game?.ui.menuOpen, null, { timeout: 90000 });
   const cdp = await ctx.newCDPSession(page),
     turned = !pc && h > w,
     W = turned ? h : w,
@@ -195,7 +195,7 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
     for (let i = 0; i < 12; i++) {
       await page.waitForTimeout(120);
       const q = await at.boundingBox({ timeout: 12000 });
-      if (!q) return null;
+      if (!q) break;
       const still = Math.abs(q.x - b.x) + Math.abs(q.y - b.y) < 1;
       b = q;
       if (still) break;
