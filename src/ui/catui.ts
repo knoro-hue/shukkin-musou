@@ -71,7 +71,7 @@ export abstract class CatUi extends ForgeUi {
             return `<button class="btn item${!home || ate || l.money < f.cost ? ' off' : ''}" data-a="food${i}"><b>${f.name}</b><em>${ate ? '満腹' : yen(f.cost)}</em><small>経験+${f.xp}　なつき+${f.bond}</small></button>`;
           }).join(
             '',
-          )}<button class="btn item${!home || petted ? ' off' : ''}" data-a="pat"><b>なでて遊ぶ</b><em>${petted ? 'また明日' : '無料'}</em><small>経験+${CAT.pat.xp}　なつき+${CAT.pat.bond}</small></button></div><div class="help">${(
+          )}<button class="btn item${!home || petted ? ' off' : ''}" data-a="pat"><b>なでて遊ぶ</b><em>${petted ? 'また今度' : '無料'}</em><small>経験+${CAT.pat.xp}　なつき+${CAT.pat.bond}</small></button></div><div class="help">${(
             Object.keys(PERKS) as PerkId[]
           )
             .map(

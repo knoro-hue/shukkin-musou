@@ -1,7 +1,7 @@
 /**
  * 実タッチによる通し確認。
  *   npm run build && npm run test:e2e            場面ごとに並列で確認
- *   npm run test:e2e -- full                     初日の朝から翌朝まで通し（働く／殴る の2通り）
+ *   npm run test:e2e -- full                     初日の朝から翌週の朝まで通し（働く／殴る の2通り）
  */
 import { freshSave, phone, runAt, serve, sleep, SHOTS } from './lib.mjs';
 import { play } from './bot.mjs';
@@ -42,7 +42,7 @@ if (full) {
     await sleep(500);
     await d.button('[data-a=go]');
     const r = await play(d, {
-      until: () => __game.life.day === 2 && __game.mode === 'play',
+      until: () => __game.life.day === 8 && __game.mode === 'play',
       maxSec: 560,
       how,
       log: (t) => console.log('  ', name, t),
@@ -69,12 +69,12 @@ if (full) {
     [
       '一日の仕事・引き受ける',
       runAt(2, D, desk),
-      () => __game.life.phase === 'leave' && __game.mode === 'play' && __game.life.sum.jobs + __game.life.sum.fail >= 3,
+      () => __game.life.phase === 'leave' && __game.mode === 'play' && __game.life.sum.jobs + __game.life.sum.fail >= 1,
     ],
     [
       '一日の仕事・断る',
       runAt(2, D, { ...desk, seed: 8 }),
-      () => __game.life.sum.refuse === 3 && __game.life.phase === 'leave',
+      () => __game.life.sum.refuse === 1 && __game.life.phase === 'leave',
       'refuse',
     ],
     [
@@ -148,7 +148,7 @@ if (full) {
       '残業を頼む上司を殴り倒して帰る',
       runAt(2, [0, -4, 3.14], leave, eve),
       () =>
-        __game.life.day === 4 &&
+        __game.life.day === 8 &&
         __game.mode === 'play' &&
         __game.life.sum.punch === 1 &&
         __game.life.sum.overtime === 0,
@@ -164,15 +164,20 @@ if (full) {
       "(()=>{const g=__game;g.life.ask='M';g.askOvertime('M')})()",
     ],
     [
-      '金曜の退勤から土日をはさんで月曜へ',
+      '退勤から週末をはさんで翌週の月曜へ',
       runAt(2, [0, -4, 3.14], { ...leave, day: 5 }, eve),
       () =>
-        __game.life.day === 8 && __game.mode === 'play' && __game.def.id === 'akiba' && __game.life.skill.tough === 2,
+        __game.life.day === 8 && __game.mode === 'play' && __game.def.id === 'akiba' && __game.life.skill.tough === 1,
+    ],
+    [
+      '自宅を歩いてベッドへ、週末から翌週へ',
+      runAt(0, [0, 6, 0], { phase: 'home', day: 15 }, eve),
+      () => __game.life.day === 22 && __game.mode === 'play' && __game.def.id === 'akiba',
     ],
     [
       '退勤・会社から駅、翌朝へ',
       runAt(2, [0, -4, 3.14], leave, eve),
-      () => __game.life.day === 4 && __game.mode === 'play',
+      () => __game.life.day === 8 && __game.mode === 'play',
     ],
     [
       '365日目・幹部H戦から総決算',
@@ -203,7 +208,7 @@ if (full) {
       await d.browser.close();
     }
   };
-  await Promise.all([work(), work(), work(), work()]);
+  await Promise.all((process.env.ONE ? [1] : [1, 2, 3, 4]).map(work));
 }
 s.stop();
 process.exit(bad ? 1 : 0);

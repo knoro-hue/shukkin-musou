@@ -2,7 +2,7 @@ import { WORLD } from '../config/world';
 import type { Life } from '../life/life';
 import type { Ctx, Step, Talk } from './types';
 
-/** メインストーリー「押していない判」。日々の仕事の合間に、1つずつ進む */
+/** メインストーリー「押していない判」。出勤した日に、向こうから始まる */
 export interface Saga {
   /** 次の場面の番号 */ at: number;
   /** 最後に進んだ日 */ day: number;
@@ -12,7 +12,7 @@ export interface SagaStep {
   /** 章の番号（1から） */ ch: number;
   /** 話す相手 */ who: string;
   /** 18階は仕事の合間か定時後、街は帰り道 */ stage: 'office' | 'akiba';
-  /** 前の場面から何日あけるか */ wait: number;
+  /** 0 なら前の場面と同じ日に続き、1 なら次の出勤日（翌週）から */ wait: number;
   goal: string;
   /** 手に入る証拠 [名前, 説明] */ clue?: [string, string];
   talk: (c: Ctx) => Talk;

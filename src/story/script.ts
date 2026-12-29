@@ -1,13 +1,13 @@
 import { STORES, type StoreId } from '../config/items';
 import { EXEC, MEET } from '../config/office';
-import { MY_SEAT } from '../config/stages';
+import { GYM_AT, MY_SEAT } from '../config/stages';
 import { JOKER } from '../config/rivals';
 import { REWARD } from '../config/battle';
 import { PARTY, type PartyId } from '../config/street';
 import { WORLD } from '../config/world';
 import { sagaNow } from './saga';
 import type { Job } from '../life/jobs';
-import { dateOf, dunning, roll, yen } from '../life/life';
+import { dateOf, dunning, roll, weekOf, yen } from '../life/life';
 import { bossModel, enemyModel } from '../render/models';
 import { LOOKS } from './cast';
 import type { Ctx, NpcDef, SpotDef, Step, Talk } from './types';
@@ -35,7 +35,7 @@ const chat = (name: string, salt: number, lines: string[]) =>
 export function* opening(c: Ctx): Talk {
   yield say(ME, `${WORLD.station}、${WORLD.exit}。今日から新しい年度だ。`);
   yield say(ME, `会社は${WORLD.building}の18階。中央通りを渡って、歩いてすぐ。`);
-  yield say(ME, '来年の3月31日まで、平日は働いて帰る。土日は休み。気に入らないことがあれば……その時だ。');
+  yield say(ME, '来年の3月31日まで、週の頭に働いて、週末は休む。気に入らないことがあれば……その時だ。');
   if ((yield ask('始業は9時。どうする？', ['このまま出勤する', '体を動かしておく（操作の練習）'])) === 1)
     c.after.practice = true;
 }
@@ -173,9 +173,9 @@ const partyNpcs = (id: PartyId): NpcDef[] =>
   );
 
 export const COLLECTOR = 'collector';
-/** ジョーカーがいる夜か。金曜は必ず */
+/** ジョーカーがいる夜か。4週に一度は必ず */
 export const jokerOut = (seed: number, day: number, evening: boolean) =>
-  evening && (dateOf(day).week === '金' || roll(seed, day, 77) < JOKER.chance);
+  evening && (weekOf(day) % 4 === 0 || roll(seed, day, 77) < JOKER.chance);
 /** メインストーリーの出番だけ現れる人 */
 const sagaNpc = (
   id: string,
@@ -277,7 +277,7 @@ export const NPCS: NpcDef[] = [
         (yield ask(`勝てば賞金${yen(REWARD.joker.yen[0])}。勝負するかい？`, ['勝負する', '今日はやめておく'], n)) === 0
       )
         c.after.hit = true;
-      else yield say(n, '賢明だ。金曜の夜は、いつもここにいるよ。');
+      else yield say(n, '賢明だ。4週に一度は、必ずここにいるよ。');
     },
   },
   // --- 通勤路 ---
@@ -586,7 +586,7 @@ export const NPCS: NpcDef[] = [
     talk: chat('松浦主任', 9, [
       '締切は昨日よ。何の、とは言ってないけど。',
       '相手の性格に合わせた一言が、お使いのコツよ。',
-      '給料は毎日その日の分が出るわ。勉強に使うか、武器に使うかよ。',
+      '給料は毎週その週の分が出るわ。勉強に使うか、武器に使うかよ。',
     ]),
   },
   {
@@ -658,6 +658,16 @@ export const NPCS: NpcDef[] = [
 export const nameOf = (id: string) => NPCS.find((n) => n.id === id)!.name;
 
 export const SPOTS: SpotDef[] = [
+  ...(['power', 'tough'] as const).map((k): SpotDef => ({
+    id: k,
+    stage: 'home',
+    x: GYM_AT[k].spot[0],
+    z: GYM_AT[k].spot[1],
+    label: '鍛える',
+  })),
+  { id: 'bed', stage: 'home', x: 1.95, z: -2.5, label: '寝る' },
+  { id: 'shelf', stage: 'home', x: -2.55, z: -3.05, label: '学ぶ' },
+  { id: 'sofa', stage: 'home', x: 0.55, z: 0.45, label: 'くつろぐ' },
   { id: 'seat', stage: 'office', x: MY_SEAT.x + 0.7, z: MY_SEAT.z, label: '座る' },
   { id: 'meet', stage: 'office', x: MEET.me.x, z: MEET.me.z + 1.1, label: '着席' },
 ];

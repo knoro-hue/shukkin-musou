@@ -41,7 +41,7 @@ export function refill(l: Life) {
   l.debt = 0;
   // 一晩に1つ・1日1回の決まりも無い
   l.trained = false;
-  l.fed = l.patted = 0;
+  l.fed = l.patted = l.gym = 0;
 }
 /** その武器を一気に最高まで鍛える。できたら空文字 */
 export function perfect(l: Life, g: GearId): string {

@@ -38,15 +38,15 @@ export const RETIRED_GEAR: Record<string, number> = {
 };
 
 export const DEBT = {
-  /** 急な出費が起こる確率（1晩）と、起こらない最初の日数 */
-  rate: 0.16,
-  from: 3,
-  /** 借金の利息（1日）、待ってもらうときの上乗せ、会社へ電話される評価 */
-  interest: 0.02,
+  /** 急な出費が起こる確率（1週）と、起こらない最初の日数 */
+  rate: 0.45,
+  from: 8,
+  /** 借金の利息（1週）、待ってもらうときの上乗せ、会社へ電話される評価 */
+  interest: 0.08,
   delayFee: 0.1,
   /** 次に来るまでの日数：待ってもらった・追い払った */
-  waitDays: 2,
-  beatDays: 4,
+  waitDays: 7,
+  beatDays: 14,
   /** 追い払うたびに連れてくる子分の上限と、体力の伸び */
   helpers: 3,
   tougher: 0.15,

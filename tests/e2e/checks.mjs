@@ -374,6 +374,16 @@ const groups = {
         await look('bill');
         await d.button('[data-a=p]');
         await sleep(3300);
+        ok(
+          `${n} 帰宅すると部屋を歩ける`,
+          await d.page.evaluate(() => __game.mode === 'play' && __game.def.id === 'home' && !__game.ui.menuOpen),
+        );
+        await look('home');
+        await d.page.evaluate(() => __game.use('bed'));
+        await look('bed');
+        await d.button('[data-a=back]');
+        await d.page.evaluate(() => __game.use('sofa'));
+        await sleep(300);
         await look('day');
         await d.page.evaluate(() => {
           __game.life.money = 70000;
@@ -429,7 +439,7 @@ const groups = {
         ok(
           `${n} 休日に能力が上がる`,
           await d.page.evaluate(
-            () => __game.life.rest === 'sport' && __game.life.skill.power === 2 && __game.mode === 'home',
+            () => __game.life.rest === 'sport' && __game.life.skill.power === 2 && __game.mode === 'play',
           ),
         );
         await d.page.evaluate(() => {
@@ -1176,12 +1186,12 @@ const groups = {
   },
 
   ジョーカー: async (n) => {
-    const d = await open(runAt(0, [-138, -122, -1.57], { day: 5, phase: 'leave' }));
+    const d = await open(runAt(0, [-138, -122, -1.57], { day: 22, phase: 'leave' }));
     const r = await d.page.evaluate(async () => {
       const g = __game,
         w = g.world,
         p = g.player;
-      g.life.day = 5;
+      g.life.day = 22;
       g.evening = true;
       g.loadStage('akiba');
       g.enter([-138, -122, -1.57], 100, 0);
@@ -1235,7 +1245,7 @@ const groups = {
         calls,
       };
     });
-    ok(`${n} 金曜の帰り道にいる`, !!r && r.near < 24 && r.name === 'ジョーカー 西尾', JSON.stringify(r));
+    ok(`${n} 4週目の帰り道にいる`, !!r && r.near < 24 && r.name === 'ジョーカー 西尾', JSON.stringify(r));
     ok(`${n} 5つの技を使う`, r.used.length === 5, r.used.join());
     ok(`${n} 何もしなければ攻撃が当たる`, r.hurt > 100, r.hurt);
     ok(`${n} 半分で切り札、倒すと賞金`, r.half && r.dead && r.prize === 300000 && r.count === 1, JSON.stringify(r));
@@ -1456,8 +1466,8 @@ const groups = {
       cases = [
         ['朝の街', runAt(0, [-60, -83, 1.5])],
         ['ビルの2階', runAt(0, [-180, -134, 0], { phase: 'arrive' })],
-        ['仕事の合間', runAt(2, [0, -9, 0], { phase: 'desk', slot: 1 })],
-        ['仕事の途中', runAt(2, [0, -9, 0], { phase: 'job', slot: 2, job: 'x' })],
+        ['仕事の合間', runAt(2, [0, -9, 0], { phase: 'desk', slot: 0 })],
+        ['仕事の途中', runAt(2, [0, -9, 0], { phase: 'job', slot: 0, job: 'x' })],
         ['定時後', runAt(2, [0, -9, 0], { phase: 'leave', slot: 3 }, { evening: true })],
         ['夕方の街', runAt(0, [-60, -83, 1.5], { phase: 'leave', slot: 3 }, { evening: true })],
         ['最上階', runAt(3, [0, 1, 0], { phase: 'leave', day: 365 }, { evening: true })],
@@ -1519,19 +1529,29 @@ const groups = {
         g.goHome();
         g.toTitle();
       },
-      life({ phase: 'leave', slot: 3, day: 25 }),
+      life({ phase: 'leave', slot: 3, day: 22 }),
     );
     await sleep(300);
     await d.button('[data-a=cont]');
     await sleep(400);
     const pay = await d.page.evaluate(() => [__game.mode, __game.life.money, __game.life.pay]);
-    ok(`${n} まとめ画面から再開しても給料は一度だけ`, pay[0] === 'home' && pay[1] === 61900, pay.join());
+    ok(`${n} 自宅から再開しても給料は一度だけ`, ['home', 'play'].includes(pay[0]) && pay[1] === 109500, pay.join());
+    await d.page.evaluate(() => {
+      __game.life.bill = null;
+      __game.morning(false);
+    });
+    await sleep(400);
+    ok(`${n} 出勤の次は土曜`, await d.page.evaluate(() => __game.life.day === 27 && __game.mode === 'home'));
+    await d.button('[data-a=relax]');
+    await sleep(2200);
+    await d.page.evaluate(() => __game.use('bed'));
+    await sleep(300);
     await d.button('[data-a=near]');
     await sleep(500);
     const nx = await d.page.evaluate(() =>
       [__game.life.day, __game.life.slot, __game.life.absent.length, __game.evening, __game.player.x < -120].join(),
     );
-    ok(`${n} 翌朝は会社の近くから`, nx === '26,0,0,false,true', nx);
+    ok(`${n} 次の週は会社の近くから`, nx === '29,0,0,false,true', nx);
     const old = await phone(s.url, { save: { ...freshSave(), run: { cp: 'office', flags: {}, hp: 50 } } });
     ok(
       `${n} 旧版の途中保存があっても起動する`,
@@ -2320,6 +2340,7 @@ for (const [w, h] of [
         await d.page.screenshot({ path: `${SHOTS}ui-${w}x${h}-${k}.png` });
       },
       get = (f) => d.page.evaluate(f);
+    await get(() => __game.use('sofa'));
     await look('夜');
     await tap('forge');
     await look('鍛える');
@@ -2429,16 +2450,8 @@ groups['物語'] = async (n) => {
       }, i),
     talk = async (i) => {
       ok(`${n} ${i} 相手がいる`, await at(i));
-      await sleep(600);
-      await d.touch.tap(
-        ...(await d.page.evaluate(() => {
-          const r = document.querySelector('.act.on, #grab, .grab')?.getBoundingClientRect();
-          return r ? [r.left + r.width / 2, r.top + r.height / 2] : [0, 0];
-        })),
-      );
-      await sleep(200);
-      if (await d.page.evaluate(() => __game.mode === 'play'))
-        await d.page.evaluate(() => __game.talkTo(__game.story.actor(__game.saga.id)));
+      // 何も押さなくても、向こうから始まる
+      await d.page.waitForFunction(() => __game.mode === 'talk', null, { timeout: 20000 });
     };
   await talk(0);
   await mode(d, 'talk');

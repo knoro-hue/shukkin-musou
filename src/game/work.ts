@@ -13,6 +13,8 @@ import { TalkFlow } from './talk';
 
 /** 18階での仕事と、定時・残業 */
 export abstract class WorkFlow extends TalkFlow {
+  /** 自宅で鍛え終えた（home.ts） */ protected abstract trained(r: 'great' | 'ok' | 'fail'): void;
+
   // --- 仕事 ---
   /** 暗転して時刻を進める */
   protected skip(text: string, then: () => void) {
@@ -108,16 +110,16 @@ export abstract class WorkFlow extends TalkFlow {
     p.seat(MY_SEAT.x + 1.15, MY_SEAT.z, Math.PI / 2);
   }
 
-  protected startFocus(kind: 'job' | 'overtime') {
+  protected startFocus(kind: 'job' | 'overtime' | 'gym') {
     this.focusFor = kind;
     this.focus = new Focus(Math.min(1, this.player.gauge / PLAYER.gaugeMax), Math.random, this.life.skill.work);
     this.seated = true;
-    this.player.seat(MY_SEAT.x, MY_SEAT.z, MY_SEAT.dir);
+    if (kind !== 'gym') this.player.seat(MY_SEAT.x, MY_SEAT.z, MY_SEAT.dir);
     this.setMode('focus');
     this.ui.hud(false);
     this.input.setEnabled(true);
     this.world.cam.focus = { x: MY_SEAT.x, y: 0.55, z: MY_SEAT.z, dist: 2.6, height: 1.6, yaw: 0.9 };
-    this.ui.focus(this.focus, kind === 'job' ? this.job!.title : '残業');
+    this.ui.focus(this.focus, kind === 'job' ? this.job!.title : kind === 'gym' ? '自宅で筋トレ' : '残業');
   }
 
   protected updateFocus(real: number) {
@@ -132,7 +134,11 @@ export abstract class WorkFlow extends TalkFlow {
     const r = f.result;
     this.focus = null;
     this.ui.focus(null);
-    this.player.gauge *= 0.5;
+    if (this.focusFor !== 'gym') this.player.gauge *= 0.5;
+    if (this.focusFor === 'gym') {
+      this.trained(r);
+      return;
+    }
     if (this.focusFor === 'overtime') {
       this.clock = LIFE.overtimeMin;
       this.outcome(r === 'fail' ? 'fail' : 'overtime');

@@ -4,7 +4,7 @@ import { Boss, Joker, summonBoss } from '../battle/bosses';
 import { Mob, type Foe } from '../battle/foe';
 import { DROPS } from '../config/arms';
 import { ARENAS, type ArenaId } from '../config/arenas';
-import { ENCOUNTER, FIGHT_MIN, FRIENDS, LUNGE, RARES, type RareId, type SpoilId } from '../config/battle';
+import { ENCOUNTER, FIGHT_MIN, FRIENDS, LUNGE, MERCY, RARES, TOUGH, type RareId, type SpoilId } from '../config/battle';
 import { BOSSES, FINISHER, type BossId } from '../config/bosses';
 import { STAGES, stageIndex } from '../config/stages';
 import { TEXT } from '../config/dialogue';
@@ -50,6 +50,7 @@ export interface Battle {
   /** 自由に始めた喧嘩だけ、途中で逃げられる */ flee: boolean;
   /** 道をふさぐ集団 */ crowd: boolean;
   practice: boolean;
+  /** この相手に負けた回数 */ lost: number;
   /** 物語や仕事の相手 */ lead: { who?: string; foe: SpoilId };
   field: Stage;
   /** 元の立ち位置と体の具合。保存にも使う */
@@ -198,6 +199,7 @@ export abstract class BattleFlow extends HomeFlow {
       flee: false,
       crowd: false,
       practice: false,
+      lost: 0,
       field: this.world.stage,
       back: { x: p.x, z: p.z, dir: p.dir, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge },
       fallen: [],
@@ -450,8 +452,20 @@ export abstract class BattleFlow extends HomeFlow {
     } else if (f.id === 'maid') m.poise = 3;
     if (f.id === 'joker') m.power = JOKER.power;
     else m.steady(BREAK.mob + m.poise * BREAK.poise);
-    m.maxHp = m.hp = Math.round((rv?.hp ?? m.hp) * k.hp * (f.hp ?? 1) * (rare?.hp ?? 1));
-    m.power *= k.power * (rare?.power ?? 1);
+    const T = b.practice
+      ? { hp: 1, power: 1 }
+      : TOUGH[
+          rv || f.id === 'chief' || f.id === 'joker'
+            ? 'strong'
+            : f.id === 'maid' || f.id === 'collector'
+              ? 'elite'
+              : b.team.length > 1
+                ? 'crowd'
+                : 'mob'
+        ];
+    m.maxHp = m.hp = Math.round((rv?.hp ?? m.hp) * k.hp * T.hp * (f.hp ?? 1) * (rare?.hp ?? 1));
+    m.power *= k.power * T.power * (rare?.power ?? 1);
+    if (this.sagaFight) m.power *= Math.max(MERCY.min, 1 - MERCY.step * b.lost);
     if (rare) {
       m.model.glow.set(rare.color).multiplyScalar(0.16);
       m.shine = rare.color;
@@ -672,6 +686,7 @@ export abstract class BattleFlow extends HomeFlow {
   protected rematch() {
     const b = this.battle;
     if (!b) return;
+    b.lost++;
     audio.voice.stopAll();
     this.ui.closeSheet();
     this.boss = null;
@@ -794,7 +809,7 @@ export abstract class BattleFlow extends HomeFlow {
     } else if (foe === 'collector') {
       l.repelled++;
       l.dueDay = l.day + DEBT.beatDays;
-      this.ui.report({ label: `取り立てを追い払った！ ${DEBT.beatDays}日は来ない`, pay: 0, rating: 0 });
+      this.ui.report({ label: `取り立てを追い払った！ ${DEBT.beatDays / 7}週間は来ない`, pay: 0, rating: 0 });
     } else if (street) {
       l.sum.street += b.fallen.length;
       this.player.addGauge(foe === 'jerk' ? 25 : 10);
@@ -835,7 +850,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.boss = b;
     const lv = foeLevel(this.life, 'boss', id),
       k = foeScale(lv);
-    b.toughen(lv, k.hp, k.power);
+    b.toughen(lv, k.hp * TOUGH.boss.hp, k.power * TOUGH.boss.power);
     w.foes.push(b);
     b.model.closeup = true;
     b.sync(1);

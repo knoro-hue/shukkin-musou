@@ -171,7 +171,10 @@ export class Story {
   }
 
   near(x: number, z: number): Target | null {
-    for (const s of this.spots) if (s.shown && Math.hypot(s.def.x - x, s.def.z - z) < 1.5) return { kind: 'spot', s };
+    const spot = this.spots
+      .map((s) => ({ s, d: s.shown ? Math.hypot(s.def.x - x, s.def.z - z) : Infinity }))
+      .sort((a, b) => a.d - b.d)[0];
+    if (spot && spot.d < (spot.s.def.stage === 'home' ? 1 : 1.5)) return { kind: 'spot', s: spot.s };
     let best: Target | null = null,
       bd = Infinity;
     for (const a of this.actors)
@@ -280,9 +283,9 @@ export class Story {
       a.model.update(dt);
     }
     for (const s of this.spots) {
-      s.shown = s.def.id === this.open;
+      s.shown = s.def.stage === 'home' ? !seated : s.def.id === this.open;
       s.mesh.visible = s.shown;
-      if (s.shown) s.mesh.scale.setScalar(1 + Math.sin(t * 5) * 0.14);
+      if (s.shown) s.mesh.scale.setScalar((s.def.stage === 'home' ? 0.6 : 1) + Math.sin(t * 5) * 0.1);
     }
   }
 }

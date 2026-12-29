@@ -76,6 +76,56 @@ export abstract class TalkFlow extends Flow {
     this.talkTo(a);
   }
 
+  /** 向こうから始めた本筋の場面。同じ場所にいる間は、1場面につき1度だけ */
+  private called = '';
+  /** 本筋が進められるなら、相手の前へ連れて行って始める */
+  protected checkSaga() {
+    const g = this.saga,
+      p = this.player,
+      l = this.life,
+      key = `${l.seed}-${l.day}-${l.saga.at}`;
+    if (!g || this.called === key || this.tutorial.active || p.state !== 'free' || this.talkCd > 0 || this.modeT < 0.8)
+      return;
+    const a = this.story.actor(g.id)!;
+    this.called = key;
+    this.input.release();
+    this.setMode('lift');
+    this.input.setEnabled(false);
+    this.ui.hud(false);
+    p.stick = { x: 0, y: 0, mag: 0 };
+    audio.sfx('warn');
+    this.ui.fade(true, g.text);
+    const tk = ++this.token;
+    window.setTimeout(() => {
+      if (tk !== this.token) return;
+      const [x, z] = this.facing(a);
+      p.seat(x, z, dirTo(x, z, a.x, a.z));
+      this.world.stage.rise(x, z);
+      this.world.cat.come();
+      this.world.cam.snap(p.dir + Math.PI);
+    }, 900);
+    window.setTimeout(() => {
+      if (tk !== this.token) return;
+      this.ui.fade(false);
+      this.scene(a);
+    }, 1500);
+  }
+  /** 相手の正面から順に、机や壁に当たらない立ち位置を探す */
+  private facing(a: Actor): [number, number] {
+    for (const d of [1.6, 1.3, 2])
+      // 席にいる人は、画面の陰にならないよう横から
+      for (const t of a.pose === 'sitWork' || a.pose === 'sit'
+        ? [1.6, -1.6, 1.9, -1.9, 2.4, -2.4, 1.2, -1.2, 0.5, 0]
+        : [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
+        const x = a.x + Math.sin(a.dir + t) * d,
+          z = a.z + Math.cos(a.dir + t) * d,
+          q = { x, z };
+        this.world.stage.move(q, this.player.radius);
+        if (Math.hypot(q.x - x, q.z - z) < 0.12) return [x, z];
+      }
+    return [a.x + Math.sin(a.dir) * 1.6, a.z + Math.cos(a.dir) * 1.6];
+  }
+
   protected talkTo(a: Actor) {
     const j = this.job;
     if (j?.kind === 'errand' && a.def.id === j.to) {
@@ -129,6 +179,8 @@ export abstract class TalkFlow extends Flow {
             return;
           }
           this.sagaFight = true;
+          // 避けられない戦いなので、万全の体で始める
+          this.player.heal(999);
           this.enrage(a);
         });
     if (!opens(this.life)) {

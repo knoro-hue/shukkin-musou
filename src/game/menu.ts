@@ -2,7 +2,7 @@ import { audio } from '../audio/audio';
 import { LIFE } from '../config/life';
 import { STAGES } from '../config/stages';
 import { RETRY_MIN_HP } from '../config/tuning';
-import { dateOf, newLife, reviveLife, yen } from '../life/life';
+import { dateOf, newLife, reviveLife, weekOf, yen } from '../life/life';
 import type { Choice } from '../config/heroes';
 import { ITEMS, type StoreId } from '../config/items';
 import { buyItem, spendItem } from '../life/items';
@@ -38,7 +38,7 @@ export abstract class MenuFlow extends BattleFlow {
     this.world.cam.snap();
     const note = (r: RunSave | null) =>
       r && {
-        note: `${r.life.plus ? '強くて　' : ''}${dateOf(r.life.day).text}・${r.life.day}日目　月給${yen(r.life.pay)}`,
+        note: `${r.life.plus ? '強くて　' : ''}${dateOf(r.life.day).text}・第${weekOf(r.life.day)}週　月給${yen(r.life.pay)}`,
         plus: !!r.life.plus,
       };
     this.ui.title(this.actions, note(store.data.run), note(store.data.shelf), store.data.settings);
@@ -145,6 +145,11 @@ export abstract class MenuFlow extends BattleFlow {
     this.used = [];
     const l = this.life;
     if (l.phase === 'job') l.phase = 'desk';
+    // 仕事が1日3件だった頃の、2件目以降の保存は、1件目からにする
+    if (l.phase === 'desk' && l.slot >= LIFE.slots.length) {
+      l.slot = 0;
+      this.clock = Math.min(this.clock, LIFE.workMin);
+    }
     l.job = null;
     if (l.phase === 'home') {
       this.goHome();

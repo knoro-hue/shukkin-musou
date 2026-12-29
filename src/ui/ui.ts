@@ -22,7 +22,7 @@ import { moveList, STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { LIFE } from '../config/life';
 import { REST_IDS, restNeed, RESTS, type RestId } from '../config/rest';
-import { dateOf, isHoliday, signed, titleOf, yen, type Life } from '../life/life';
+import { dateOf, isHoliday, nextOf, signed, titleOf, WEEKS, weekOf, yen, type Life } from '../life/life';
 import { glyph, pawMark } from './glyphs';
 import type { CatActions } from './catui';
 import { GachaUi, type GachaActions } from './gachaui';
@@ -311,23 +311,21 @@ export class Ui extends GachaUi {
   private report1(back: () => void) {
     const { life: l, goal } = this.today();
     this.open(
-      `<h2>${dateOf(l.day).text}</h2><p>${l.day}日目 / ${LIFE.days}日　${titleOf(l.rating)}${goal ? `<br>今やること：${goal}` : ''}</p><div class="stats"><span>レベル</span><b>${l.lv}${l.lv < LEVEL.max ? ` <i>あと${need(l.lv) - l.exp}</i>` : ''}</b><span>月給</span><b>${yen(l.pay)}</b><span>評価</span><b>${l.rating} / 100</b><span>所持金</span><b>${yen(l.money)}</b>${this.owe(l)}<span>能力</span><b class="sk">${this.skills(l)}</b><span>武器・属性</span><b class="sk">${WEAPONS[l.gear].name}・${ELEMENT[l.element].name}</b><span>服装</span><b class="sk">${OUTFITS[l.outfit].name}「${OUTFITS[l.outfit].skill}」</b></div><h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>${dateOf(l.day).text}</h2><p>第${weekOf(l.day)}週 / ${WEEKS}週　${titleOf(l.rating)}${goal ? `<br>今やること：${goal}` : ''}</p><div class="stats"><span>レベル</span><b>${l.lv}${l.lv < LEVEL.max ? ` <i>あと${need(l.lv) - l.exp}</i>` : ''}</b><span>月給</span><b>${yen(l.pay)}</b><span>評価</span><b>${l.rating} / 100</b><span>所持金</span><b>${yen(l.money)}</b>${this.owe(l)}<span>能力</span><b class="sk">${this.skills(l)}</b><span>武器・属性</span><b class="sk">${WEAPONS[l.gear].name}・${ELEMENT[l.element].name}</b><span>服装</span><b class="sk">${OUTFITS[l.outfit].name}「${OUTFITS[l.outfit].skill}」</b></div><h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark',
       { back },
     );
   }
   /** 一日のまとめ */
-  day(a: MenuActions, l: Life, st: RunStats, said: string, n1: NightActions) {
-    const again = () => this.day(a, l, st, said, n1),
-      off = isHoliday(l.day),
-      next = l.day < LIFE.days && isHoliday(l.day + 1);
+  day(a: MenuActions, l: Life, st: RunStats, n1: NightActions, walk: () => void) {
+    const again = () => this.day(a, l, st, n1, walk),
+      off = isHoliday(l.day);
     const last = l.day >= LIFE.days,
       dp = l.pay - l.start.pay,
-      dr = l.rating - l.start.rating,
-      n = l.day < LIFE.days ? dateOf(l.day + 1) : null;
+      dr = l.rating - l.start.rating;
     this.open(
-      `<h2>${off ? '休日の夜' : 'おつかれさま'}</h2><p>${dateOf(l.day).text}　${l.day}日目 / ${LIFE.days}日　<b class="rk">${titleOf(l.rating)}</b>${said ? `<br>${said}` : ''}</p><div class="stats"><span>月給</span><b>${yen(l.pay)} <i class="${dp < 0 ? 'down' : 'up'}">${dp ? yen(dp, true) : '±0'}</i></b><span>評価</span><b>${l.rating} <i class="${dr < 0 ? 'down' : 'up'}">${dr ? signed(dr) : '±0'}</i></b><span>所持金</span><b>${yen(l.money)}</b>${off ? `<span>能力</span><b class="sk">${this.skills(l)}</b>` : ''}${this.owe(l) || off ? this.owe(l) : `<span>早退させた人（累計）</span><b>${st.kills}人</b>`}</div>
-      <h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div>${last ? '<button class="btn main" data-a="go">一年を振り返る</button>' : `<div class="row four">${off ? '' : `<button class="btn" data-a="study">自分<small>${l.trained ? '済み' : '鍛える'}</small></button>`}<button class="btn" data-a="forge">武器<small>ランク${l.arms[l.gear]?.rank ?? 1}</small></button><button class="btn" data-a="cat">猫<small>${l.fed === l.day ? '満腹' : 'ごはん'}</small></button><button class="btn" data-a="shop">買い物<small>${l.debt ? '返済' : '武器'}</small></button><button class="btn" data-a="room">部屋<small>快適さ${comfort(l.room)}</small></button><button class="btn" data-a="gacha">福引<small>${l.gems >= 1000 ? '10回できる' : `ジェム${l.gems}`}</small></button></div><button class="btn main" data-a="go">翌朝 ${n!.text} へ<small>${next ? '会社は休み。過ごし方を選べる' : `${WORLD.station}から歩いて出勤`}</small></button>${next ? '' : '<button class="btn" data-a="near">会社の近くまで早送り</button>'}`}<button class="btn" data-a="t">保存してタイトルへ</button>`,
+      `<h2>${off ? '休日の夜' : 'おつかれさま'}</h2><p>${dateOf(l.day).text}　第${weekOf(l.day)}週 / ${WEEKS}週　<b class="rk">${titleOf(l.rating)}</b></p><div class="stats"><span>月給</span><b>${yen(l.pay)} <i class="${dp < 0 ? 'down' : 'up'}">${dp ? yen(dp, true) : '±0'}</i></b><span>評価</span><b>${l.rating} <i class="${dr < 0 ? 'down' : 'up'}">${dr ? signed(dr) : '±0'}</i></b><span>所持金</span><b>${yen(l.money)}</b>${off ? `<span>能力</span><b class="sk">${this.skills(l)}</b>` : ''}${this.owe(l) || off ? this.owe(l) : `<span>早退させた人（累計）</span><b>${st.kills}人</b>`}</div>
+      <h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div>${last ? '<button class="btn main" data-a="go">一年を振り返る</button>' : `<div class="row four">${off ? '' : `<button class="btn" data-a="study">自分<small>${l.trained ? '済み' : '鍛える'}</small></button>`}<button class="btn" data-a="forge">武器<small>ランク${l.arms[l.gear]?.rank ?? 1}</small></button><button class="btn" data-a="cat">猫<small>${l.fed === l.day ? '満腹' : 'ごはん'}</small></button><button class="btn" data-a="shop">買い物<small>${l.debt ? '返済' : '武器'}</small></button><button class="btn" data-a="room">部屋<small>快適さ${comfort(l.room)}</small></button><button class="btn" data-a="gacha">福引<small>${l.gems >= 1000 ? '10回できる' : `ジェム${l.gems}`}</small></button></div><button class="btn main" data-a="walk">部屋を歩く</button><button class="btn" data-a="bed">寝る</button>`}<button class="btn" data-a="t">保存してタイトルへ</button>`,
       'dim day',
       {
         study: () => this.study(l, n1, again),
@@ -337,9 +335,20 @@ export class Ui extends GachaUi {
         room: () => this.decorate(l, a.room, again),
         gacha: () => this.gacha(l, a.gacha, again),
         go: () => a.nextDay(false),
-        near: () => a.nextDay(true),
+        walk,
+        bed: () => this.bed(a, l, again),
         t: () => a.title(),
       },
+    );
+  }
+  /** 寝て、次の週末か出勤日へ進む */
+  bed(a: MenuActions, l: Life, back: () => void) {
+    const off = isHoliday(l.day),
+      n = dateOf(nextOf(l.day));
+    this.open(
+      `<h2>寝る</h2><p>${dateOf(l.day).text}　第${weekOf(l.day)}週 / ${WEEKS}週<br>次は ${n.text}　${off ? '新しい週の出勤日' : '週末。会社は休み'}</p><button class="btn main" data-a="go">${n.text} へ<small>${off ? `${WORLD.station}から歩いて出勤` : '過ごし方を選べる'}</small></button>${off ? '<button class="btn" data-a="near">会社の近くまで早送り</button>' : ''}<button class="btn" data-a="back">まだ起きている</button>`,
+      'dim day',
+      { go: () => a.nextDay(false), near: () => a.nextDay(true), back },
     );
   }
   /** 休日の過ごし方を選ぶ */
@@ -359,7 +368,7 @@ export class Ui extends GachaUi {
         return `<button class="btn cell rest${no ? ' off' : ''}" data-a="${id}"><b>${d.name}</b><small class="note">${d.note}</small><u><s style="width:${max ? 100 : (l.xp[k] / need) * 100}%"></s></u><em>${SKILLS[k].name} <i>${max ? '最大' : `Lv${lv}→${lv + 1}　あと${need - l.xp[k]}回`}</i></em><small>${d.cost ? yen(d.cost) : '無料'}・やる気+${d.spirit}</small></button>`;
       };
     this.open(
-      `<div class="to-side cap"><h2>今日は休み。どう過ごす？</h2><p>${dateOf(l.day).text}　${l.day}日目　所持金 <b class="rk">${yen(l.money)}</b></p></div><div class="to-side grid">${REST_IDS.map(cell).join('')}</div><button class="btn" data-a="t">保存してタイトルへ</button>`,
+      `<div class="to-side cap"><h2>週末。どう過ごす？</h2><p>${dateOf(l.day).text}　第${weekOf(l.day)}週　所持金 <b class="rk">${yen(l.money)}</b></p></div><div class="to-side grid">${REST_IDS.map(cell).join('')}</div><button class="btn" data-a="t">保存してタイトルへ</button>`,
       'pick rest',
       acts,
     );
@@ -375,13 +384,13 @@ export class Ui extends GachaUi {
     const b = l.bill!,
       rest = Math.max(0, b.cost - l.money);
     this.open(
-      `<h2>急な出費！</h2><p><b class="rk">${b.label}</b><br>${b.text}</p><div class="stats"><span>請求額</span><b>${yen(b.cost)}</b><span>所持金</span><b>${yen(l.money)}</b>${rest ? `<span>足りない分</span><b class="owe">${yen(rest)}</b>` : ''}</div><button class="btn main" data-a="p">${rest ? `借金して払う<small>次の出勤日から取り立てが来る。利息は出勤日ごとに${Math.round(DEBT.interest * 100)}%</small>` : '払う'}</button>`,
+      `<h2>急な出費！</h2><p><b class="rk">${b.label}</b><br>${b.text}</p><div class="stats"><span>請求額</span><b>${yen(b.cost)}</b><span>所持金</span><b>${yen(l.money)}</b>${rest ? `<span>足りない分</span><b class="owe">${yen(rest)}</b>` : ''}</div><button class="btn main" data-a="p">${rest ? `借金して払う<small>次の出勤日から取り立てが来る。利息は1週ごとに${Math.round(DEBT.interest * 100)}%</small>` : '払う'}</button>`,
       'dim day',
       { p: pay },
     );
   }
   /** 給料で能力を伸ばす */
-  private study(l: Life, n: NightActions, back: () => void) {
+  study(l: Life, n: NightActions, back: () => void) {
     const acts: Record<string, () => void> = { back },
       cell = (k: SkillId) => {
         const d = SKILLS[k],
@@ -390,13 +399,13 @@ export class Ui extends GachaUi {
           max = lv >= SKILL_MAX,
           no = max || l.trained || l.money < fee;
         acts[k] = () => {
-          if (no) this.toast(max ? 'もう十分に極めた' : l.trained ? '今夜はもう寝たほうがいい' : 'お金が足りない', 1.6);
+          if (no) this.toast(max ? 'もう十分に極めた' : l.trained ? '今夜はもう十分に学んだ' : 'お金が足りない', 1.6);
           else if (n.train(k)) this.study(l, n, back);
         };
         return `<button class="btn cell${no ? ' off' : ''}" data-a="${k}"><b>${d.name} <i>Lv${lv}</i></b><u><s style="width:${(lv / SKILL_MAX) * 100}%"></s></u><small>${d.lesson}<br>${d.effect}</small><em>${max ? '最大' : yen(fee)}</em></button>`;
       };
     this.open(
-      `<h2>鍛える・学ぶ</h2><p>${l.trained ? '今夜はもう済んだ。また明日' : '仕事か、拳か。今夜は1つだけ'}　所持金 <b class="rk">${yen(l.money)}</b></p><div class="grid">${(Object.keys(SKILLS) as SkillId[]).map(cell).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>鍛える・学ぶ</h2><p>${l.trained ? '今夜はもう済んだ。また今度' : '仕事か、拳か。今夜は1つだけ'}　所持金 <b class="rk">${yen(l.money)}</b></p><div class="grid">${(Object.keys(SKILLS) as SkillId[]).map(cell).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       acts,
     );
