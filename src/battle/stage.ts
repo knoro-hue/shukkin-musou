@@ -1795,7 +1795,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     often(F, Math.round(v / 0.05), 0.05, (i) => {
       const k = Math.min(1, i / 12),
         a = i * 2.4;
-      w.fx.gale(f.x, 0.4 + (i % 7) * 1.3, f.z, 4, 1.2 + k * 1.4);
+      if (i % 4 === 0) w.fx.gale(f.x, 0.3, f.z, 3, 1.6 + k);
+      w.fx.blaze.grit(f.x + Math.sin(a) * 1.6, 0.4 + (i % 9) * 0.8, f.z + Math.cos(a) * 1.6, 3, 6);
       w.fx.dust(f.x + Math.sin(a) * 2.6, f.z + Math.cos(a) * 2.6, a + 1.6);
       if (i > 9 && i % 3 === 0) {
         const o = mid(f);
