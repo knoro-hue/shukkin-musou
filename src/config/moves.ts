@@ -268,12 +268,12 @@ export const STYLES: Record<StyleId, Style> = {
     quick: 1,
     attack: hit('魔弾', 44, 'fire', 4, { shot: SLUG, word: 'ズドン' }),
     techs: ladder(1, [
-      tech('断続・双弾', 'だんぞく・そうだん', ['fire', 'fire'], 4, 'double', {
+      tech('3連装・咆哮', 'さんれんそう・ほうこう', ['fire', 'fire', 'fire'], 3, 'double', {
         via: 'shot',
         shot: BULLET,
         tempo: 1.3,
-        word: 'ババンッ',
-        stage: 'sodan',
+        word: 'ドドドンッ',
+        stage: 'sanren',
       }),
       tech('蒼穹・撃墜弾', 'そうきゅう・げきついだん', ['fire', 'fire'], 4, 'shootdown', {
         via: 'shot',

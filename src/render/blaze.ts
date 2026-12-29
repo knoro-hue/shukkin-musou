@@ -660,11 +660,22 @@ export class Blaze {
     f.u.uP.value.set(3.2, 0);
   }
   /** 主人公から前へ伸びる光線 */
-  /** flare は、先へ行くほど広がる倍率。0 なら広がらない */
-  beam(x: number, y: number, z: number, dir: number, len: number, r: number, el: Element, t: number, flare = 0) {
+  /** flare は、先へ行くほど広がる倍率。0 なら広がらない。down は下へ向ける角度（rad） */
+  beam(
+    x: number,
+    y: number,
+    z: number,
+    dir: number,
+    len: number,
+    r: number,
+    el: Element,
+    t: number,
+    flare = 0,
+    down = 0,
+  ) {
     for (const k of [1, 0.5]) {
       const f = this.take('beam', x, y, z, el, t, r * k, len, r * k);
-      f.mesh.rotation.set(Math.PI / 2, dir, 0, 'YXZ');
+      f.mesh.rotation.set(Math.PI / 2 + down, dir, 0, 'YXZ');
       f.u.uP.value.set(len, flare);
     }
   }

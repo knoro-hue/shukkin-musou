@@ -644,7 +644,7 @@ export abstract class Hud {
   cutin(title: string, line: string, face: string | null, long = 1150) {
     const c = this.el.cut,
       q = <T extends HTMLElement>(k: string) => c.querySelector<T>(k)!;
-    c.style.setProperty('--n', String(title.length));
+    c.style.setProperty('--n', String(Math.max(1, title.length)));
     if (face) q<HTMLImageElement>('img').src = face;
     c.classList.toggle('arte', !face);
     q('b').innerHTML = [...title].map((t, i) => `<i style="--i:${i}">${t}</i>`).join('');

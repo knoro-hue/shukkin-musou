@@ -432,6 +432,26 @@ export const SHOTS = {
       lift: 1,
       hand: 0.8,
     }),
+    /** 空の上の主人公を手前に、真下の相手と床を、ずっと上から見下ろす */ heavenly: s({
+      yaw: [0.5, 0.8],
+      dist: [5, 5.4],
+      height: [6.4, 6],
+      on: [0.3, 0.4],
+      look: [0.4, 0.4],
+      fov: [58, 58],
+      sec: 2,
+      hand: 1.2,
+    }),
+    /** 頭上に掲げた巨大な玉よりも、さらに上から見下ろす */ crown: s({
+      yaw: [0.5, 0.8],
+      dist: [16.5, 17],
+      height: [21, 22],
+      on: [0.3, 0.4],
+      look: [0.4, 0.4],
+      fov: [58, 58],
+      sec: 2,
+      hand: 1,
+    }),
     /** 真上から、落ちていく体を追いかける */ dunk: s({
       yaw: [0.9, 1.15],
       dist: [2.9, 3.6],
@@ -1209,7 +1229,7 @@ export class Director {
     n.yaw += wrap(yaw - n.yaw) * rate(7);
     n.pitch += (pitch - n.pitch) * rate(7);
     n.fov += (fov - n.fov) * rate(7);
-    const to = frame([body(a), body(b)], n.yaw, n.pitch, n.fov, this.aspect, { min, menu });
+    const to = frame([body(a), body(b)], n.yaw, n.pitch, n.fov, this.aspect, { min, menu, max: Math.max(13, min) });
     for (const i of ['x', 'y', 'z', 'height'] as const) n[i] += (to[i] - n[i]) * rate(11);
     // 引くのは速く、寄るのはゆっくり。飛ばされた相手を見失わない
     n.dist += (to.dist - n.dist) * rate(to.dist > n.dist ? 13 : 4);

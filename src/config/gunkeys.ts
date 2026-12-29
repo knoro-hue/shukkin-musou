@@ -1,4 +1,4 @@
-import { chain, K, UNDER, type Key, type Part, type V3 } from './key';
+import { chain, haste, K, PACE, UNDER, type Key, type Part, type V3 } from './key';
 
 /**
  * 拳銃の技の、手付けの姿勢。b は銃口の向き。
@@ -101,24 +101,15 @@ const /** 宙に浮いた相手を、見上げて狙う */ SKY: Part = {
     fR: [-0.16, -0.5, 0.8],
   },
   /** 後頭部へ突きつける */ NAPE: Part = { ...AIM, R: [-0.1, 1.58, 0.6], bR: [0, 0.1, 0.99] };
-/** 宙返りの途中でも、銃口を相手へ向ける。左手はポケットのまま。a は体の回った角度 */
-const flying = (a: number): Part => {
-  const s = Math.sin(a),
-    c = Math.cos(a) - 0.12;
-  return {
-    ...AIM,
-    R: [-0.12, 1.36 + s * 0.52, c * 0.52],
-    bR: [0.02, s, c],
-    head: [0, -s * 0.7, 0],
-    hip: [0, 0, 0],
-    turn: [0, -0.2, 0],
-    chest: [0, -0.2, 0],
-    fL: [0.1, 0.1, 0.7],
-    fR: [-0.1, -0.06, 0.9],
-    lift: [0.22, 0.1],
-    tilt: [a, 0],
-  };
-};
+/** 二丁の弾込め：両手の銃を胸の前へ寄せ、横へ振って弾倉を開き、手首を返して閉じ、前へ向ける */
+const LOAD2 = [
+  K(0.18, BOTH, -2, { R: [-0.2, 1.2, 0.38], bR: [0.2, 0.62, 0.76], head: [0, 0.34, 0] }),
+  K(0.34, {}, -2, { R: [-0.3, 1.14, 0.36], bR: [-0.5, 0.72, 0.48] }),
+  K(0.62, {}, 1, { R: [-0.29, 1.12, 0.37], bR: [-0.46, 0.76, 0.46] }),
+  K(0.76, {}, 2, { R: [-0.2, 1.22, 0.42], bR: [0.16, 0.5, 0.85] }),
+  K(0.94, BOTH, -2, { head: [0, 0.02, 0] }),
+  K(1.42, BOTH, 1),
+];
 /** 撃った反動で、銃口がわずかに跳ねる */
 const recoil = (t: number, k: Part, up = 0.06): (Part & { t: number; e?: Key['e'] })[] => {
   const [x, y, z] = k.R!,
@@ -147,9 +138,11 @@ const reload = (sec = 0.98) => {
     K(0.98 * q, REST, -2, { head: [0, 0.04, 0.05] }),
   ];
 };
-const TURN = Math.PI * 2,
-  /** 印を付けた左手の場所を決める。PAIR は右手と左右対称、POCKET は腰の左のポケット */
-  settle = <T extends Record<string, Key[]>>(all: T): T => {
+const /** 印を付けた左手の場所を決める。PAIR は右手と左右対称、POCKET は腰の左のポケット */ settle = <
+    T extends Record<string, Key[]>,
+  >(
+    all: T,
+  ): T => {
     for (const L of Object.values(all))
       L.forEach((k, i) => {
         if (k.bL === PAIR) {
@@ -176,7 +169,7 @@ const TURN = Math.PI * 2,
   /** 腰から見た、左のポケットの中 */ PLACE: V3 = [0.205, 0.945, 0.03];
 /** 連射の間だけ、左手がポケットからもう1丁を抜く。[抜く時刻, しまう時刻] */
 const TWIN: Record<string, readonly [number, number]> = {
-  senmen: [0.1, 2.6],
+  senmen: [0.04, 4],
 };
 /** その姿勢で、二丁を構えているか */
 export const twinGuns = (pose: string, t: number) => {
@@ -202,21 +195,17 @@ export const GUN_KEYS = settle({
   ),
   /** 審判・終末照準：銃口を水平に構えたまま、微動だにせず狙い続ける */
   shinpan: chain(start(), K(0.22, AIM, -2), K(1.86, AIM, 1), ...recoil(1.9, AIM, 0.14), K(4.4, {}, 1)),
-  /** 断続・双弾：ポケットに手を入れたまま、ひねりのない宙返りの中で2発撃つ */
-  sodan: chain(
+  /** 3連装・咆哮：立ったまま、片手で続けざまに3発撃つ */
+  sanren: chain(
     start(),
-    K(0.17, AIM, -2, { fL: [0.12, -0.12, 0.7], fR: [-0.08, 0.1, 0.7], hip: [0, -0.12, 0] }),
-    K(0.28, flying(-0.3), 1.4),
-    K(0.42, flying(-2.2)),
-    ...recoil(0.5, flying(-3)),
-    K(0.66, flying(-4.4)),
-    K(0.8, flying(-5.6)),
-    // 着地で沈み、腕を伸ばして狙い直す
-    K(0.92, AIM, 1, { tilt: [-TURN, 0], hip: [0.02, -0.2, 0] }),
-    K(1.08, AIM, -2, { tilt: [-TURN, 0] }),
-    ...recoil(1.24, { ...AIM, tilt: [-TURN, 0] }, 0.09),
-    K(1.45, AIM, 1, { tilt: [-TURN, 0] }),
-    K(1.95, REST, 1.4, { tilt: [-TURN, 0] }),
+    K(0.26, AIM, 1),
+    ...recoil(0.3, AIM, 0.05),
+    K(0.44, AIM, 1),
+    ...recoil(0.48, AIM, 0.06),
+    K(0.62, AIM, 1),
+    ...recoil(0.66, AIM, 0.12),
+    K(1.0, AIM, 1),
+    K(1.7, REST, 1.4),
   ),
   /** 蒼穹・撃墜弾：消えては現れ、二丁であらゆる所から撃つ */
   soukyu: chain(
@@ -253,35 +242,44 @@ export const GUN_KEYS = settle({
     K(2.8, REST, 1.4),
   ),
   /** 影滑り・制圧射：消えて背後へ現れ、片手で頭を撃ち抜く */
-  kage: chain(
-    start(),
-    // 銃を胸に引き寄せ、低い姿勢で滑り込む
-    K(0.12, SLIDE, -2),
-    K(0.7, SLIDE, 1),
-    K(0.9, NAPE, -2),
-    K(1.2, NAPE, 1),
-    ...recoil(1.24, NAPE, 0.1),
-    K(1.7, NAPE, 1),
-    K(2.2, REST, 1.4),
+  kage: haste(
+    PACE.kage,
+    chain(
+      start(),
+      // 銃を胸に引き寄せ、低い姿勢で滑り込む
+      K(0.12, SLIDE, -2),
+      K(0.7, SLIDE, 1),
+      K(0.9, NAPE, -2),
+      K(1.2, NAPE, 1),
+      ...recoil(1.24, NAPE, 0.1),
+      K(1.7, NAPE, 1),
+      K(2.2, REST, 1.4),
+    ),
   ),
   /** 扇面・掃射：床に立ったまま、二丁を真横へ伸ばし、つま先で回りながら撃ち続ける */
   senmen: chain(
     start(),
-    K(0.1, CALM, 1),
-    K(0.26, WINGS, -2, { ...FLOOR, R: [-0.2, 1.3, 0.4], bR: [-0.4, 0.5, 0.8] }),
-    K(0.42, WINGS, -2, FLOOR),
-    K(1.66, WINGS, 1, FLOOR),
-    K(1.86, WINGS, 1.4, {
-      hip: [0, -0.04, 0],
-      R: [-0.62, 1.14, 0.2],
-      bR: [-0.9, -0.2, 0.4],
-      fL: [0.16, 0.1, 0],
-      fR: [-0.16, -0.12, 0],
-      lift: [0, 0],
-    }),
-    K(2.3, {}, 1),
-    K(2.6, CALM, 1.4),
-    K(2.7, CALM, 1),
+    ...LOAD2,
+    ...haste(
+      PACE.senmen,
+      chain(
+        { ...AIM, ...BOTH, t: 0 } as Key,
+        K(0.26, WINGS, -2, { ...FLOOR, R: [-0.2, 1.3, 0.4], bR: [-0.4, 0.5, 0.8] }),
+        K(0.42, WINGS, -2, FLOOR),
+        K(1.66, WINGS, 1, FLOOR),
+        K(1.86, WINGS, 1.4, {
+          hip: [0, -0.04, 0],
+          R: [-0.62, 1.14, 0.2],
+          bR: [-0.9, -0.2, 0.4],
+          fL: [0.16, 0.1, 0],
+          fR: [-0.16, -0.12, 0],
+          lift: [0, 0],
+        }),
+        K(2.3, {}, 1),
+        K(2.6, CALM, 1.4),
+        K(2.7, CALM, 1),
+      ),
+    ).slice(1),
   ),
   /** 刹那・対撃弾：その場で両手で弾を込め直し、片手で狙って、雷の光線を放つ */
   setsuna: chain(
@@ -337,10 +335,10 @@ export const GUN_KEYS = settle({
 } satisfies Record<string, Key[]>);
 export const GUN_BEATS: Partial<Record<keyof typeof GUN_KEYS, readonly number[]>> = {
   shinpan: [0, 1.9],
-  sodan: [0, 0.5, 1.24],
+  sanren: [0, 0.3, 0.48, 0.66],
   soukyu: [0, 1.02, 1.5, 1.7, 1.92],
-  kage: [0, 1.24],
-  senmen: [0, 0.14, 0.26, 0.42],
+  kage: [0, 1.24].map(PACE.kage),
+  senmen: [0, ...[0.14, 0.26, 0.42].map(PACE.senmen)],
   setsuna: [0, 1.9],
   shokei: [0, 0.16, 0.36, 1.2, 3],
 };

@@ -1,5 +1,6 @@
 import type { SwingRef } from './swings';
 import { FLURRY, TEN } from './bladekeys';
+import { BARRAGE } from './fistkeys';
 import { PACE } from './key';
 import type { KeyId } from './keys';
 
@@ -40,6 +41,17 @@ export type CueId =
   | 'dust'
   /** 目で追える速さの駆け込みと、飛び立ち。残像を引く */
   | 'dash'
+  /** 決め台詞を、この時刻に言う。書かなければ、締めの一撃で言う */
+  | 'shout'
+  | 'cry'
+  | 'face'
+  | 'kiai'
+  | 'skybeam'
+  | 'mince'
+  | 'flock'
+  | 'supernova'
+  | 'skyray'
+  | 'reload2'
   | 'launch'
   | 'pit'
   | 'airburst'
@@ -211,7 +223,9 @@ export type StageShot =
   | 'zenith'
   | 'dunk'
   | 'skeet'
-  | 'orbit';
+  | 'orbit'
+  | 'heavenly'
+  | 'crown';
 export interface Stage {
   keys: KeyId;
   /** 走り込みを終える、相手までの距離（m） */ gap: number;
@@ -229,6 +243,7 @@ export interface Stage {
   /** 全員に当てる */ all?: boolean;
   /** 宙でも、体を相手へ倒さない */ level?: boolean;
   /** 走り込まず、いまいる所から始める */ stay?: boolean;
+  /** 走り込みの速さの倍率 */ fast?: number;
   /** 名乗りの構えも省き、技を選んだらすぐに始める */ swift?: boolean;
   /** 術。立ったまま、詠唱の後に放つ。rite は両手の形（rites.ts）の出番 */ cast?: boolean;
   rite?: readonly (readonly [number, string])[];
@@ -264,6 +279,17 @@ const brisk = (at: (t: number) => number, S: Stage): Stage => ({
     foe: S.foe?.map((q) => ({ ...q, t: at(q.t) })),
     hits: S.hits.map((q) => ({ ...q, at: at(q.at), whip: q.whip * 0.6, stop: q.stop * 0.8 })),
     cuts: S.cuts.map((q) => ({ ...q, t: at(q.t), blend: q.blend && q.blend * 0.6 })),
+    cues: S.cues.map(([t, ...q]) => [at(t), ...q] as const),
+    end: at(S.end),
+  }),
+  /** 時刻だけを付け替える。当たりの重さは変えない */
+  timed = (at: (t: number) => number, S: Stage): Stage => ({
+    ...S,
+    glide: S.glide && [at(S.glide[0]), at(S.glide[1])],
+    path: S.path.map((q) => ({ ...q, t: at(q.t) })),
+    foe: S.foe?.map((q) => ({ ...q, t: at(q.t) })),
+    hits: S.hits.map((q) => ({ ...q, at: at(q.at) })),
+    cuts: S.cuts.map((q) => ({ ...q, t: at(q.t) })),
     cues: S.cues.map(([t, ...q]) => [at(t), ...q] as const),
     end: at(S.end),
   }),
@@ -382,6 +408,13 @@ export const STAGES = {
       { at: 0.48, whip: 0.1, stop: 0.04, show: 'cut~', art: 'whirl' },
       { at: 0.66, whip: 0.1, stop: 0.04, show: 'cut', art: 'whirl' },
       { at: 0.84, whip: 0.1, stop: 0.03, art: 'whirl' },
+      // 竜巻の中では、落ちて床に着くまで、ずっと刻まれ続ける
+      ...Array.from({ length: 26 }, (_, i) => ({
+        at: +(0.94 + i * 0.095).toFixed(3),
+        whip: 0.04,
+        stop: 0.004,
+        shot: true,
+      })),
       { at: 3.42, whip: 0.1, stop: 0.16, lie: true },
     ],
     cuts: [
@@ -396,6 +429,7 @@ export const STAGES = {
       [0.7, 'ghost'],
       [0.74, 'petals'],
       [0.8, 'lift'],
+      [0.86, 'mince', 2.54],
       [1.0, 'ghost'],
       [2.62, 'fall'],
       [3.43, 'crash'],
@@ -514,6 +548,8 @@ export const STAGES = {
     keys: 'yasha',
     gap: 1.5,
     ref: 'xcut',
+    // 近づくのは1.5倍の速さで
+    fast: 1.5,
     lift: true,
     path: [
       { t: 0, z: -1.5, x: 0, y: 0, face: 0 },
@@ -613,7 +649,7 @@ export const STAGES = {
     end: 5.7,
   },
   // --- 拳 ---
-  tettsui: {
+  tettsui: timed(PACE.tettsui, {
     keys: 'tettsui',
     gap: 2.6,
     ref: 'dive',
@@ -645,24 +681,27 @@ export const STAGES = {
       { at: 1.5, whip: 0.1, stop: 0.18, by: 'handR', show: 'chin', fling: [3.4, 8] },
     ],
     cuts: [
-      { t: 0, shot: 'takeoff' },
+      { t: 0, shot: 'charge' },
+      { t: 0.06, shot: 'takeoff', blend: 0.1 },
       { t: 0.42, shot: 'above', blend: 0.16 },
       { t: 1.0, shot: 'plunge', blend: 0.1 },
       { t: 1.56, shot: 'ground', blend: 0.3 },
     ],
     cues: [
+      [0, 'cutin', 0.68],
       [0.07, 'launch', 0.28],
-      [0.42, 'cutin', 0.56],
       [0.9, 'fist', 1],
       [1.02, 'ghost'],
       [1.51, 'boom', 1.4],
     ],
     end: 2.4,
-  },
+  }),
   shoten: {
     keys: 'shoten',
     gap: 1.5,
     ref: 'upper',
+    // 近づくのは1.5倍の速さで
+    fast: 1.5,
     lift: true,
     path: [
       { t: 0, z: -1.5, x: 0, y: 0, face: 0 },
@@ -696,7 +735,7 @@ export const STAGES = {
     ],
     end: 2.0,
   },
-  zero: {
+  zero: timed(PACE.zero, {
     keys: 'zero',
     gap: 3.4,
     ref: 'straight',
@@ -719,8 +758,8 @@ export const STAGES = {
       { t: 1.32, shot: 'blown', blend: 0.22 },
     ],
     cues: [
-      [0.06, 'fist', 0.98],
-      [0.12, 'cutin', 0.6],
+      [0.06, 'fist', 1.95],
+      [0.12, 'cutin', 0.7],
       [0.24, 'dust'],
       [0.97, 'crack'],
       [0.98, 'dash', 0.12],
@@ -729,7 +768,7 @@ export const STAGES = {
       [1.24, 'wall'],
     ],
     end: 2.35,
-  },
+  }),
   zetsu: {
     keys: 'zetsu',
     gap: 1.5,
@@ -737,35 +776,32 @@ export const STAGES = {
     path: [
       { t: 0, z: -1.5, x: 0, y: 0, face: 0 },
       { t: 0.22, z: -1.16 },
-      { t: 0.9, z: -1.05, e: 1 },
-      { t: 1.22, z: -1.2 },
-      { t: 1.32, z: -1.02, e: 2 },
-      { t: 1.44, z: -0.95, e: -2 },
+      { t: 1.42, z: -1.0, e: 1 },
+      { t: 1.56, z: -0.95, e: -2 },
     ],
-    hits: [
-      ...Array.from({ length: 9 }, (_, i) => ({
-        at: 0.22 + i * 0.08,
-        whip: 0.05,
-        stop: 0.022,
-        by: i % 2 ? ('handR' as const) : ('handL' as const),
-        show: i % 2 ? ('cut' as const) : ('cut~' as const),
-        push: 0.12,
-        art: 'flurry' as const,
-      })),
-      { at: 1.32, whip: 0.1, stop: 0.2, by: 'handR', show: 'chin', fling: [9, 5] },
-    ],
+    hits: BARRAGE.map((at, i) => ({
+      at,
+      whip: 0.05,
+      by: i % 2 ? ('handR' as const) : ('handL' as const),
+      ...(i === BARRAGE.length - 1
+        ? { stop: 0.2, show: 'gut' as const, fling: [9, 5] as const }
+        : {
+            stop: 0.018,
+            show: i % 2 ? ('cut' as const) : ('cut~' as const),
+            push: 0.1,
+            art: 'flurry' as const,
+          }),
+    })),
     cuts: [
       { t: 0, shot: 'duel' },
       { t: 0.2, shot: 'rush', blend: 0.1 },
-      { t: 0.96, shot: 'wind', blend: 0.14 },
-      { t: 1.24, shot: 'side', blend: 0.1 },
+      { t: 1.36, shot: 'side', blend: 0.1 },
     ],
     cues: [
       [0.14, 'dust'],
-      [0.98, 'fist', 0.3],
-      [1.33, 'speed'],
+      [1.42, 'speed'],
     ],
-    end: 2.1,
+    end: 2.2,
   },
   /** 終焉掌・無明崩壊 */
   mumyo: {
@@ -773,6 +809,8 @@ export const STAGES = {
     gap: 2.2,
     ref: 'straight',
     any: true,
+    stay: true,
+    glide: [0.98, 1.1],
     path: [
       { t: 0, z: -2.2, x: 0, y: 0, face: 0 },
       { t: 0.98, z: -2.2 },
@@ -806,14 +844,13 @@ export const STAGES = {
       { t: 3.4, shot: 'titan' },
       { t: 4.2, shot: 'titan', side: -1 },
       { t: 5.72, shot: 'titan', blend: 0.1 },
-      { t: 6.22, shot: 'aloft', blend: 0.2 },
-      { t: 8.02, shot: 'hurl', blend: 0.12 },
-      { t: 8.62, shot: 'eruption', blend: 0.12 },
+      { t: 6.22, shot: 'crown', blend: 0.2 },
+      { t: 8.2, shot: 'heavenly', blend: 0.2 },
     ],
     cues: [
       [0.1, 'gather'],
+      [0.3, 'kiai', 0.72],
       [0.44, 'guard', 6.1],
-      [0.5, 'roar'],
       [0.6, 'line'],
       [1.04, 'maul', 4.8],
       [5.95, 'speed'],
@@ -833,55 +870,60 @@ export const STAGES = {
     gap: 3.6,
     ref: 'straight',
     lift: true,
+    // 一歩も歩かず、その場で気を溜める
+    stay: true,
+    glide: [1.58, 1.68],
     path: [
       { t: 0, z: -3.6, x: 0, y: 0, face: 0 },
-      { t: 1.6, z: -3.6 },
-      { t: 1.66, z: -1.3, y: 0.5, e: 1 },
-      { t: 1.72, z: -1.15, y: 0.8, face: -1.4, e: 1 },
-      { t: 1.84, z: -1.0, y: 0.9, face: 0.1, e: 1 },
-      { t: 2.0, z: -1.05, y: 0.7, face: PI * 1.4, e: 1 },
-      { t: 2.16, z: -1.3, y: 0, face: PI * 2, e: 1.4 },
-      { t: 3.28, z: -1.45, face: PI * 2 },
-      { t: 4.2, z: -1.75 },
-      { t: 5.3, z: -1.7 },
+      { t: 1.58, z: -3.6 },
+      { t: 1.68, z: -1.3, y: 0.5, e: 1 },
+      { t: 1.74, z: -1.15, y: 0.8, face: -1.4, e: 1 },
+      { t: 1.86, z: -1.0, y: 0.9, face: 0.1, e: 1 },
+      // 蹴った勢いのまま回って、空へ昇る
+      { t: 2.06, z: -1.5, y: 2.4, face: PI * 1.2, e: 1 },
+      { t: 2.46, z: -3.1, y: 5.4, face: PI * 2, e: -1.8 },
+      { t: 3.5, z: -3.2, y: 5.7 },
+      { t: 4.7, z: -3.6, y: 5.8 },
+      { t: 5.3, z: -3.8, y: 0, e: 1.7 },
+      { t: 6.3, z: -3.8 },
     ],
     foe: [
-      { t: 1.86, z: 0, x: 0, y: 0, face: 0, key: 'cut' },
-      { t: 2.1, z: 1.5, y: 0.35, e: -2 },
-      { t: 2.4, z: 2.6, y: 0, e: 1.4 },
-      { t: 3.3, z: 2.9 },
-      { t: 4.2, z: 3.9 },
+      { t: 1.88, z: 0, x: 0, y: 0, face: 0, key: 'fell' },
+      { t: 2.12, z: 1.0, y: 0.3, e: -2 },
+      { t: 2.36, z: 1.7, y: 0, e: 1.4 },
+      { t: 4.5, z: 1.9 },
     ],
     hits: [
-      { at: 1.84, whip: 0.12, stop: 0.15, by: 'footR', show: 'cut', art: 'hook' },
-      ...[3.42, 3.56, 3.7, 3.84, 3.98].map((at) => ({ at, whip: 0.05, stop: 0.012, shot: true })),
-      { at: 4.12, whip: 0.1, stop: 0.16, show: 'chin', fling: [9, 7] },
+      { at: 1.86, whip: 0.12, stop: 0.15, by: 'footR', show: 'cut', art: 'hook' },
+      ...[3.68, 3.8, 3.92, 4.04, 4.16, 4.28].map((at) => ({ at, whip: 0.05, stop: 0.012, shot: true })),
+      { at: 4.46, whip: 0.1, stop: 0.2, shot: true, show: 'chin', fling: [7, 8] },
     ],
     cuts: [
-      { t: 0, shot: 'idol' },
-      { t: 1.6, shot: 'duel' },
-      { t: 2.2, shot: 'beamA', blend: 0.16 },
-      { t: 3.2, shot: 'beamB', blend: 0.1 },
-      { t: 4.4, shot: 'skid', blend: 0.6 },
+      { t: 0, shot: 'charge' },
+      { t: 1.54, shot: 'duel', blend: 0.1 },
+      { t: 2.0, shot: 'takeoff', blend: 0.14 },
+      { t: 2.36, shot: 'zenith', blend: 0.3 },
+      { t: 3.5, shot: 'heavenly', blend: 0.2 },
     ],
     cues: [
-      [0.1, 'gather'],
+      [0.1, 'kiai', 1.4],
       [0.36, 'wolf', 1.24],
-      [0.8, 'roar'],
-      [1.58, 'blink'],
-      [2.17, 'dust'],
-      [2.4, 'ball', 0.86],
-      [2.9, 'line'],
-      [3.28, 'beam', 0.95],
-      [4.12, 'boom', 2],
+      [1.58, 'dash', 0.1],
+      [1.9, 'launch', 0.5],
+      [2.5, 'ball', 0.98],
+      [3.2, 'line'],
+      [3.54, 'skybeam', 1.1],
+      [4.46, 'boom', 2],
+      [5.31, 'dust'],
     ],
-    end: 5.3,
+    end: 6.3,
   },
   // --- 太刀 ---
-  bassen: {
+  bassen: timed(PACE.bassen, {
     keys: 'bassen',
     gap: 3.6,
     ref: 'flat',
+    fast: 1.2,
     path: [
       { t: 0, z: -3.6, x: 0.1, y: 0, face: 0 },
       { t: 0.2, z: -1.75, x: 0.45, e: 1 },
@@ -900,7 +942,7 @@ export const STAGES = {
       [0.44, 'dust'],
     ],
     end: 1.6,
-  },
+  }),
   kabuto: brisk(PACE.kabuto, {
     keys: 'kabuto',
     gap: 2,
@@ -910,7 +952,7 @@ export const STAGES = {
     // 選んだ瞬間に、その場から跳ぶ
     stay: true,
     swift: true,
-    glide: [0.05, 0.4],
+    glide: [0.7, 1.05],
     path: [
       { t: 0, z: -2, x: 0, y: 0, face: 0 },
       { t: 0.2, z: -2 },
@@ -927,10 +969,10 @@ export const STAGES = {
       { t: 1.8, shot: 'ground', blend: 0.3 },
     ],
     cues: [
+      [0, 'cutin', 0.68],
       [0.2, 'leap'],
       [0.3, 'ghost'],
       [0.56, 'squall', 1.1],
-      [0.7, 'cutin', 0.66],
       [1.4, 'shing'],
       [1.63, 'icefall'],
     ],
@@ -980,6 +1022,7 @@ export const STAGES = {
       [1.04, 'leap'],
       [1.08, 'ghost'],
       [1.7, 'shing'],
+      [1.97, 'shout'],
       [2.07, 'crescent'],
       [2.75, 'crash'],
       [2.8, 'dust'],
@@ -1021,6 +1064,7 @@ export const STAGES = {
       [1.33, 'blink'],
       [1.38, 'ghost'],
       [1.7, 'shing'],
+      [1.92, 'shout'],
       [2.12, 'icecut'],
       [2.3, 'line1', 1.57],
       [2.48, 'shatter'],
@@ -1052,6 +1096,7 @@ export const STAGES = {
     ],
     cues: [
       [0.02, 'haze', 2.5],
+      [0.22, 'shout'],
       [1.5, 'vanish', 0.72],
       [2.2, 'appear'],
       [2.24, 'shing'],
@@ -1094,10 +1139,11 @@ export const STAGES = {
       [0.04, 'sheathe'],
       [0.12, 'gather'],
       [0.3, 'frostblade', 2.2],
-      [0.6, 'cutin', 0.85],
-      [0.62, 'line'],
+      // 技名は、この後の暗転で出す。ここでは顔と一言だけ
+      [0.6, 'face', 0.85],
       [1.46, 'dark', 0.94],
       [1.54, 'title', 0.8],
+      [1.58, 'cry'],
       [2.3, 'hush'],
       [2.42, 'sonic'],
       [2.49, 'unsheathe'],
@@ -1154,38 +1200,42 @@ export const STAGES = {
   // --- 魔導書 ---
   /** 虚空・微塵：黒い火球 */
   mijin: spell({
-    hits: [zap(0.92, 0.18, { show: 'chin', fling: [6, 5] })],
+    hits: [zap(0.77, 0.18, { show: 'chin', fling: [6, 5] })],
     cuts: [
       { t: 0, shot: 'beamB', blend: 0.2 },
-      { t: 0.78, shot: 'near', blend: 0.14 },
+      { t: 0.62, shot: 'near', blend: 0.14 },
     ],
     cues: [
-      [0, 'redball', 0.92],
-      [0.93, 'boom', 1.6],
-      [1.0, 'cinder', 1.6],
+      [0, 'redball', 0.77],
+      [0.78, 'boom', 1.6],
+      [0.86, 'cinder', 1.6],
     ],
-    end: 2.2,
+    end: 2.1,
   }),
   /** 深淵読本・鎖縛：竜巻で縛って宙へ巻き上げ、風の刃で切り刻んで、床へ落とす */
   sabaku: spell({
     sky: true,
+    bare: true,
     foe: [
       { t: 0.34, z: 0, x: 0, y: 0, face: 0, r: 0, a: 0, key: 'limp' },
-      { t: 1.0, y: 2.5, face: 7, r: 0.5, a: 6, e: 1.4 },
-      { t: 2.1, y: 3.3, face: 19, r: 0.4, a: 16, e: 1 },
-      { t: 2.5, y: 0, face: PI * 8, r: 0, a: 18, e: 2 },
+      { t: 1.0, y: 3, face: 7, r: 0.5, a: 6, e: 1.4 },
+      { t: 1.9, y: 6.4, face: 19, r: 0.4, a: 16, e: -1.4 },
+      { t: 2.66, y: 6.6, face: PI * 8, r: 0, a: 18, e: 1 },
     ],
-    hits: [...Array.from({ length: 8 }, (_, i) => zap(0.7 + i * 0.17, 0.03)), zap(2.52, 0.24, { lie: true })],
+    // 斬るのは、一番高く上がった所だけ
+    hits: [
+      ...Array.from({ length: 8 }, (_, i) => zap(+(1.98 + i * 0.07).toFixed(2), 0.012)),
+      zap(2.64, 0.24, { show: 'chin', fling: [2, 1] }),
+    ],
     cuts: [
       { t: 0, shot: 'siegeA' },
       { t: 0.8, shot: 'tower', blend: 0.4 },
-      { t: 2.2, shot: 'drop', blend: 0.25 },
     ],
     cues: [
-      [0, 'tempest', 2.3],
-      [2.53, 'crash'],
+      [0, 'tempest', 2.5],
+      [1.96, 'mince', 0.66],
     ],
-    end: 3.6,
+    end: 4.2,
   }),
   /** 重圧・戒律：30m の雲から、特大の雷が落ちる */
   kairitsu: spell({
@@ -1205,24 +1255,25 @@ export const STAGES = {
   /** 反転・浮遊陣：床から氷の刃が突き出して貫き、一閃で砕ける */
   fuyujin: spell({
     foe: [
-      { t: 0.44, z: 0, x: 0, y: 0, face: 0, key: 'limp' },
-      { t: 0.6, y: 1.9, e: -2 },
-      { t: 1.4, y: 1.8 },
+      { t: 1.24, z: 0, x: 0, y: 0, face: 0, key: 'limp' },
+      { t: 1.4, y: 1.9, e: -2 },
+      { t: 2.2, y: 1.8 },
     ],
-    hits: [zap(0.42, 0.13, { show: 'chin' }), zap(1.42, 0.22, { show: 'chin', fling: [3, 7] })],
+    hits: [zap(1.22, 0.13, { show: 'chin' }), zap(2.22, 0.22, { show: 'chin', fling: [3, 7] })],
     cuts: [
-      { t: 0, shot: 'near' },
-      { t: 0.9, shot: 'siegeA', blend: 0.3 },
-      { t: 1.3, shot: 'near', blend: 0.1 },
+      { t: 0, shot: 'wide' },
+      { t: 1.0, shot: 'near', blend: 0.3 },
     ],
     cues: [
-      [0, 'ice', 3.6],
-      [0.32, 'spears'],
-      [1.2, 'hush'],
-      [1.42, 'line1', 0.12],
-      [1.6, 'shatter'],
+      // 四方の遠くから、吹雪が押し寄せて集まる
+      [0, 'flock', 1.15],
+      [0.9, 'ice', 3.6],
+      [1.12, 'spears'],
+      [2.0, 'hush'],
+      [2.22, 'line1', 0.12],
+      [2.4, 'shatter'],
     ],
-    end: 2.8,
+    end: 3.6,
   }),
   /** 星霜・断片：無数の光の矢で囲み、一斉に放って爆発 */
   danpen: spell({
@@ -1248,6 +1299,7 @@ export const STAGES = {
   /** 境界・蝕領域：宙にブラックホールを開き、全員を渦に巻いて呑み込み、つぶして吐き出す */
   shoku: spell({
     sky: true,
+    bare: true,
     all: true,
     herd: [0.5, 2.75],
     foe: [
@@ -1257,17 +1309,19 @@ export const STAGES = {
       // 球の中へ落ちて、見えなくなる
       { t: 2.2, y: 2.9, face: 22, r: 0.1, a: 17, e: 1.6, gone: true },
       { t: 2.68, y: 2.9, r: 0, gone: false },
-      { t: 2.86, y: 0, face: PI * 8, r: 0, a: 20, e: 2 },
     ],
-    hits: [...Array.from({ length: 8 }, (_, i) => zap(0.7 + i * 0.2, 0.012)), zap(2.88, 0.28, { lie: true })],
+    hits: [
+      ...Array.from({ length: 8 }, (_, i) => zap(0.7 + i * 0.2, 0.012)),
+      zap(2.74, 0.3, { show: 'chin', fling: [64, 13] }),
+    ],
     cuts: [
       { t: 0, shot: 'siegeA' },
       { t: 0.9, shot: 'tower', blend: 0.6 },
-      { t: 2.6, shot: 'gulf', blend: 0.2 },
+      { t: 2.6, shot: 'wide', blend: 0.2 },
     ],
     cues: [
       [0, 'blackhole', 2.62],
-      [2.9, 'crash'],
+      [2.72, 'supernova', 1.4],
     ],
     end: 4.1,
   }),
@@ -1276,22 +1330,28 @@ export const STAGES = {
     foe: [
       { t: 0.92, z: 0, x: 0, y: 0, face: 0, key: 'cut' },
       { t: 1.0, y: 0.5, key: 'limp' },
-      { t: 2.3, y: 1.1, face: 1.4, e: 1 },
+      { t: 2.2, y: 1.1, face: 1.4, e: 1 },
+      // 頭上からの光に、床へ押し付けられる
+      { t: 2.46, y: 0, face: 1.4, e: 2, key: 'fell' },
+      { t: 3.3, y: 0 },
     ],
     hits: [
       ...Array.from({ length: 12 }, (_, i) => zap(0.92 + i * 0.11, 0.016)),
-      zap(2.34, 0.28, { show: 'chin', fling: [5, 8] }),
+      ...Array.from({ length: 7 }, (_, i) => zap(+(2.46 + i * 0.11).toFixed(2), 0.02)),
+      zap(3.3, 0.28, { show: 'chin', fling: [5, 8] }),
     ],
     cuts: [
       { t: 0, shot: 'siegeA' },
       { t: 0.9, shot: 'near', blend: 0.2 },
+      { t: 2.3, shot: 'wide', blend: 0.2 },
     ],
     cues: [
       [0, 'rift', 0.9],
-      [2.34, 'devour', 1.25],
-      [2.5, 'blackburst', 1.2],
+      [2.36, 'skyray', 0.96],
+      [3.3, 'devour', 1.25],
+      [3.46, 'blackburst', 1.2],
     ],
-    end: 3.7,
+    end: 4.7,
   }),
   /** クリムゾンフレア：頭上に太陽を育て、投げ落として、辺り一面を焼き尽くす */
   crimson: spell({
@@ -1360,39 +1420,33 @@ export const STAGES = {
     end: 10.8,
   }),
   // --- 銃 ---
-  sodan: {
-    keys: 'sodan',
+  sanren: {
+    keys: 'sanren',
     gap: 4,
     ref: 'fire',
     stay: true,
     glide: [98, 99],
     path: [
       { t: 0, z: -4, x: 0, y: 0, face: 0 },
-      { t: 0.18, z: -4 },
-      { t: 0.54, z: -4.3, x: -0.5, y: 2.1, e: -1.7 },
-      { t: 0.92, z: -4.9, x: -0.9, y: 0, e: 1.7 },
-      { t: 1.06, z: -5.0 },
-      { t: 1.5, z: -5.1, e: -2 },
+      { t: 0.3, z: -4 },
+      { t: 0.8, z: -4.12, e: -2 },
+      { t: 1.7, z: -4.12 },
     ],
     hits: [
-      { at: 0.5, whip: 0.06, stop: 0.06, shot: true, show: 'cut', push: 0.6 },
-      // 二発目は、着地して足を止めてから
-      { at: 1.24, whip: 0.06, stop: 0.16, shot: true, show: 'chin', fling: [6, 4.6] },
+      { at: 0.3, whip: 0.05, stop: 0.05, shot: true, show: 'cut', push: 0.5 },
+      { at: 0.48, whip: 0.05, stop: 0.05, shot: true, show: 'cut~', push: 0.5 },
+      { at: 0.66, whip: 0.06, stop: 0.18, shot: true, show: 'chin', fling: [8, 5] },
     ],
     cuts: [
       { t: 0, shot: 'gunA' },
-      { t: 0.2, shot: 'takeoff', blend: 0.14 },
-      { t: 0.94, shot: 'barrel', blend: 0.2 },
-      { t: 1.32, shot: 'wide', blend: 0.4 },
+      { t: 0.78, shot: 'wide', blend: 0.4 },
     ],
     cues: [
-      [0.18, 'leap'],
-      [0.24, 'ghost'],
-      [0.5, 'fire'],
-      [0.93, 'dust'],
-      [1.24, 'fire', 1],
+      [0.3, 'fire', 1],
+      [0.48, 'fire', 1],
+      [0.66, 'fire', 2],
     ],
-    end: 1.95,
+    end: 1.7,
   },
   soukyu: {
     keys: 'soukyu',
@@ -1441,7 +1495,7 @@ export const STAGES = {
     ],
     end: 2.8,
   },
-  kage: {
+  kage: timed(PACE.kage, {
     keys: 'kage',
     gap: 3.6,
     ref: 'fire',
@@ -1482,18 +1536,20 @@ export const STAGES = {
       { t: 1.4, shot: 'side', blend: 0.3 },
     ],
     cues: [
-      [0.1, 'dash', 0.64],
+      [0.1, 'dash', 0.4],
       [0.76, 'dust'],
       [0.86, 'lock'],
       [1.24, 'fire', 3],
     ],
     end: 2.2,
-  },
-  senmen: {
+  }),
+  senmen: timed(PACE.senmen, {
     keys: 'senmen',
     gap: 3.4,
     ref: 'fire',
     stay: true,
+    own: true,
+    swift: true,
     glide: [0.15, 0.17],
     all: true,
     path: [
@@ -1522,12 +1578,14 @@ export const STAGES = {
       { t: 1.76, shot: 'wide', blend: 0.3 },
     ],
     cues: [
+      [0, 'reload2', 0.86],
+      [0.06, 'cutin', 0.6],
       [0.14, 'blink'],
       [0.4, 'storm', 1.3],
       [1.9, 'dust'],
     ],
     end: 2.6,
-  },
+  }),
   setsuna: {
     keys: 'setsuna',
     gap: 4,

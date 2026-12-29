@@ -148,15 +148,18 @@ const stride = (i: number): Part =>
 
 export const GREAT_KEYS = {
   /** 宵闇・抜閃：走り込みのまま、止まらずに抜き払って抜ける */
-  bassen: chain(
-    start({ ...IAI, ...stride(0) }),
-    K(0.1, IAI, 1, stride(1)),
-    K(0.2, IAI, 1, stride(0)),
-    K(0.3, DRAWN, 2.2),
-    K(0.42, DRAWN_END, -2),
-    K(0.7, DRAWN_END, 1, { hip: [-0.02, -0.4, 0.04] }),
-    K(1.1, CALM, 1.4),
-    K(1.6, CALM),
+  bassen: haste(
+    PACE.bassen,
+    chain(
+      start({ ...IAI, ...stride(0) }),
+      K(0.1, IAI, 1, stride(1)),
+      K(0.2, IAI, 1, stride(0)),
+      K(0.3, DRAWN, 2.2),
+      K(0.42, DRAWN_END, -2),
+      K(0.7, DRAWN_END, 1, { hip: [-0.02, -0.4, 0.04] }),
+      K(1.1, CALM, 1.4),
+      K(1.6, CALM),
+    ),
   ),
 
   /** 天翔兜割：倍の高さへ跳び、雷をまとって真上から断つ */
@@ -348,7 +351,7 @@ export const GREAT_KEYS = {
   ),
 } satisfies Record<string, Key[]>;
 export const GREAT_BEATS: Partial<Record<keyof typeof GREAT_KEYS, readonly number[]>> = {
-  bassen: [0, 0.3],
+  bassen: [0, 0.3].map(PACE.bassen),
   kabuto: [0, 1.62].map(PACE.kabuto),
   mikazuki: [0, 0.72, 2.1],
   koori: [0, 2.2],

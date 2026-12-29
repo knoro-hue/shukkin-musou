@@ -1,4 +1,5 @@
 import type { KeyId } from './keys';
+import { PACE } from './key';
 
 /**
  * 手付けの技の時間割。動き（keys.ts）・当たり・カメラ・文字の出番を、ここの秒で合わせる。
@@ -19,6 +20,7 @@ export interface Craft {
   /** 走り込みの最後の、技の中で進む距離（m）。keys の始まりの腰の位置と合わせる */ run: number;
   hits: readonly CraftHit[];
   /** 締めの後、決めの形で残る時刻まで */ end: number;
+  /** 名乗りと走り込みの速さの倍率 */ fast: number;
 }
 export const CRAFTS = {
   kaijin: {
@@ -26,10 +28,11 @@ export const CRAFTS = {
     gap: 0.92,
     run: 0.5,
     hits: [
-      { at: 0.34, whip: 0.08, stop: 0.11, by: 'handR', show: 'gut', push: 1.9 },
-      { at: 0.94, whip: 0.12, stop: 0.17, by: 'legL2', show: 'chin', fling: [4.6, 7.2] },
+      { at: PACE.kaijin(0.34), whip: 0.08, stop: 0.11, by: 'handR', show: 'gut', push: 1.9 },
+      { at: PACE.kaijin(0.94), whip: 0.12, stop: 0.17, by: 'legL2', show: 'chin', fling: [4.6, 7.2] },
     ],
-    end: 1.78,
+    end: PACE.kaijin(1.78),
+    fast: 1.5,
   },
 } as const satisfies Record<string, Craft>;
 export type CraftId = keyof typeof CRAFTS;

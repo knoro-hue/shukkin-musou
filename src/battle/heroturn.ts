@@ -59,7 +59,7 @@ function decree(F: Fight) {
 }
 const dashTime = (m: number) => (m < 0.5 ? 0 : Math.min(STEP.dash.max, STEP.dash.base + m * STEP.dash.perM));
 /** 走り込む。相手の手前 gap で止まる。blink は、低い姿勢の残像で一瞬に詰める */
-export function* dashTo(F: Fight, f: Foe, gap: number, blink = false, brisk = false): Script {
+export function* dashTo(F: Fight, f: Foe, gap: number, blink = false, brisk = false, fast = 1): Script {
   const { p, w } = F,
     x0 = p.x,
     z0 = p.z,
@@ -67,7 +67,7 @@ export function* dashTo(F: Fight, f: Foe, gap: number, blink = false, brisk = fa
   p.dir = dirTo(x0, z0, f.x, f.z);
   if (d - gap < 0.5) return;
   // 遠いほど長く走り、出だしと止まり際をなめらかにする
-  const sec = blink ? GRAND.blink : dashTime(d - gap);
+  const sec = (blink ? GRAND.blink : dashTime(d - gap)) / fast;
   let g = 0;
   audio.sfx('dodge');
   w.fx.dust(p.x, p.z, p.dir + Math.PI);
@@ -290,9 +290,9 @@ function* crafted(F: Fight, m: MoveDef, f: Foe, c: Craft): Script {
     S = SHOTS.craft,
     // 相手の立ち位置に近づきすぎない。体の大きい相手には、その分だけ離れる
     gap = c.gap + Math.max(0, f.radius - 0.42);
-  yield* vow(F, m.name, f);
+  yield* vow(F, m.name, f, false, c.fast);
   D.play(S.run, p, f, 1);
-  yield* dashTo(F, f, gap + c.run, false, true);
+  yield* dashTo(F, f, gap + c.run, false, true, c.fast);
   p.dir = dirTo(p.x, p.z, f.x, f.z);
   // 体は後ろに残したまま、立ち位置だけを進める。続きの一歩は、手付けの動きが踏む
   p.x += Math.sin(p.dir) * c.run;
@@ -356,12 +356,12 @@ function* crafted(F: Fight, m: MoveDef, f: Foe, c: Craft): Script {
   F.opened = false;
 }
 /** 名乗り。その技の詠唱を入れる。顔のカットインは初めての1回だけ */
-export function* vow(F: Fight, name: string, f: Foe, brief = false): Script {
+export function* vow(F: Fight, name: string, f: Foe, brief = false, fast = 1): Script {
   const { p, w } = F,
     V = CRAFT.vow,
     // 技の途中に自分のカットインがあるなら、ここでは構えるだけにする
     first = !F.vowed && !brief,
-    all = first ? V.first + V.cutin : V.again;
+    all = first ? V.first / fast + V.cutin : V.again / fast;
   if (!brief) F.vowed = true;
   F.director.play(SHOTS.craft.vow, p, f, 1);
   // 詠唱は技ごとに違うので、毎回唱える。S.own の技は、呼ぶ側で唱え終えている
@@ -379,7 +379,7 @@ export function* vow(F: Fight, name: string, f: Foe, brief = false): Script {
     p.face(dirTo(p.x, p.z, f.x, f.z), 14 * F.dt);
     // 銃は、振らずに、相手へまっすぐ向けたまま名乗る
     p.model.pose(p.styleId === 'stapler' ? 'key:hold' : 'key:vow', t, 24);
-    if (!v || !first || cut || t < V.first) return;
+    if (!v || !first || cut || t < V.first / fast) return;
     cut = true;
     audio.sfx('inhale');
     if (p.line.open('cutin')) w.events.cutin(name, v.chant, p.hue, V.cutin);

@@ -99,6 +99,35 @@ const VS =
   CUT = `uniform float uT, uK; varying vec3 vN, vE, vP; varying float vG; ${NOISE}
 float keep(){ float n = fbm(vec2(vP.x * 3. + vP.z * 2., vP.y * 3. - uT * 2.4)); return smoothstep(-.25, .5, vP.y + (n - .5) * .7) * step(n * .96 + .02, uK); }`;
 const ARMS = 6,
+  /** 打つ順。左右と、上・中・下の段が、毎回入れ替わる */ ORDER = [0, 3, 4, 1, 2, 5],
+  /**
+   * 腕の段ごとの、肩の高さ・引いた拳・通り道・当てる高さ・肘の向き（x は体の外側が正）。
+   * 上の腕は振り下ろし、中の腕は真横からの鉤突き、下の腕は突き上げ。6本とも別の筋を通る
+   */
+  ROWS = [
+    {
+      sho: [0.6, 1.2, -0.02],
+      rest: [0.95, 2.1, -0.1],
+      via: [0.5, 2.3, 0.7],
+      hit: [0.16, 0.42],
+      pole: [0.8, 0.7, -0.4],
+    },
+    {
+      sho: [0.7, 0.92, 0.02],
+      rest: [1.45, 0.95, 0.1],
+      via: [1.7, 0.95, 0.85],
+      hit: [0.34, 0.04],
+      pole: [0.5, 0.1, -1],
+    },
+    {
+      sho: [0.52, 0.62, 0.06],
+      rest: [0.95, -0.05, 0.05],
+      via: [0.6, -0.35, 0.8],
+      hit: [0.1, -0.34],
+      pole: [0.6, -1, -0.2],
+    },
+  ],
+  VIA = new THREE.Vector3(),
   SHO = new THREE.Vector3(),
   TO = new THREE.Vector3(),
   EL = new THREE.Vector3(),
@@ -163,7 +192,13 @@ void main(){ float k = keep(); if (k < .3) discard; // 筋の束に沿った細�
     const u = upper(),
       f = fore();
     for (let i = 0; i < ARMS; i++)
-      this.arms.push({ up: make(u, 1), fo: make(f, 1), side: i % 2 ? -1 : 1, at: i / ARMS, hit: new THREE.Vector3() });
+      this.arms.push({
+        up: make(u, 1),
+        fo: make(f, 1),
+        side: i % 2 ? -1 : 1,
+        at: ORDER[i] / ARMS,
+        hit: new THREE.Vector3(),
+      });
     this.group.visible = false;
   }
   /** x・z に、dir を向いて現れる。sec 秒で炎に戻る */
@@ -196,16 +231,21 @@ void main(){ float k = keep(); if (k < .3) discard; // 筋の束に沿った細�
     TO.set(this.aim.x, this.aim.y, this.aim.z);
     const foe = g.worldToLocal(TO).clone();
     this.arms.forEach((a, i) => {
-      const rate = this.busy ? 4.6 : 0,
-        was = a.at;
+      const rate = this.busy ? 2.7 : 0,
+        was = a.at,
+        q = ROWS[Math.floor(i / 2)];
       a.at = (a.at + dt * rate) % 1;
-      if (a.at < was || !rate) a.hit.set(foe.x + rand(-0.3, 0.3), foe.y + rand(-0.35, 0.4), foe.z - 0.18);
-      const row = Math.floor(i / 2);
-      SHO.set(a.side * (0.68 - row * 0.05), 1.02 - row * 0.13, 0.04 - row * 0.12);
+      if (a.at < was || !rate)
+        a.hit.set(foe.x + a.side * q.hit[0] + rand(-0.08, 0.08), foe.y + q.hit[1] + rand(-0.08, 0.08), foe.z - 0.16);
+      SHO.set(a.side * q.sho[0], q.sho[1], q.sho[2]);
       // 引いた拳。殴っていない間は、ゆっくり息をする
-      TO.set(a.side * (0.86 + row * 0.3), 0.62 + row * 0.42 + Math.sin(t * 2.4 + i) * 0.03, 0.42 - row * 0.18);
-      const k = this.busy ? (a.at < 0.3 ? (a.at / 0.3) ** 2 : 1 - Math.min(1, (a.at - 0.3) / 0.55)) : 0;
-      TO.lerp(a.hit, k);
+      TO.set(a.side * q.rest[0], q.rest[1] + Math.sin(t * 2.4 + i) * 0.03, q.rest[2]);
+      // 拳は、段ごとの通り道を回り込んで当たり、来た道を戻る
+      const k = this.busy ? (a.at < 0.34 ? (a.at / 0.34) ** 1.8 : (1 - Math.min(1, (a.at - 0.34) / 0.56)) ** 1.4) : 0;
+      VIA.set(a.side * q.via[0], q.via[1], Math.max(q.via[2], a.hit.z * 0.72));
+      TO.multiplyScalar((1 - k) ** 2)
+        .addScaledVector(VIA, 2 * k * (1 - k))
+        .addScaledVector(a.hit, k * k);
       LINE.copy(TO).sub(SHO);
       // 相手が遠ければ、腕ごと伸びて届く
       const d = LINE.length(),
@@ -213,7 +253,9 @@ void main(){ float k = keep(); if (k < .3) discard; // 筋の束に沿った細�
         half = d / 2,
         out = Math.sqrt(Math.max(0, (LEN * s) ** 2 - half * half));
       LINE.normalize();
-      POLE.set(a.side, -0.55, -0.35).addScaledVector(LINE, -LINE.dot(POLE)).normalize();
+      POLE.set(a.side * q.pole[0], q.pole[1], q.pole[2])
+        .addScaledVector(LINE, -LINE.dot(POLE))
+        .normalize();
       EL.copy(SHO).addScaledVector(LINE, half).addScaledVector(POLE, out);
       for (const [o, from, to] of [
         [a.up, SHO, EL],
