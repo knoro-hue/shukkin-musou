@@ -408,6 +408,7 @@ export function arm(
   strike: number,
   on: FinishPlan['on'],
   duck: number = FINISH_FEEL.duck.tech,
+  bare = false,
 ) {
   const { p, w } = F,
     spec = m.finishVfxPreset;
@@ -423,6 +424,7 @@ export function arm(
       rest: FINISH_FEEL.rest,
       duck,
       on,
+      bare,
     },
     {
       el: p.element,
@@ -703,6 +705,10 @@ function* castMove(F: Fight, m: MoveDef, f: Foe, tech: boolean, side: number): S
   });
 }
 
+/** 舞台で見せる術の、詠唱。左手を突き出した所で終わり、続きは台本（acts.ts）が受け持つ */
+export function* incant(F: Fight, m: MoveDef, f: Foe): Script {
+  yield* esperCast(F, m.name, f, CASTS.tech, { each: () => {}, aim: () => {}, release: () => {} });
+}
 /** ふつうの術。右を向いて本を読み、体だけを相手へ回して、左手で放つ。時刻は config/esper.ts */
 function* esperCast(
   F: Fight,
@@ -725,13 +731,11 @@ function* esperCast(
       if (q.shot) F.director.play(SHOTS[q.shot], p, f, 1);
       if (q.cue === 'ON_CAST_START') {
         audio.sfx('charge');
-        B.circle(p.x, 0, p.z, full ? 1.6 : 1.1, p.hue, hit, 2);
       } else if (q.cue === 'CHANT_VOICE') recite(F);
       else if (q.cue === 'CUTIN') w.events.cutin(name, VERSES.psy[F.verse].chant[1], p.hue, q.sec);
       else if (q.cue === 'TORSO_TURN') on.aim();
       else if (q.cue === 'CONVERGE') {
         audio.sfx('inhale');
-        B.ring(...handOf(F, 'handL'), p.dir, full ? 0.5 : 0.34, p.hue, hit - pull, true);
       } else if (q.cue === 'HOLD') {
         // 音も光も一度止めて、次の一瞬を立たせる
         if (full) audio.hush(hit - still);
@@ -757,15 +761,34 @@ function* esperCast(
     on.each(t);
     go.update(t);
     p.model.pose(go.pose, w.time, 14);
-    // 読む間は本へ、わずかな光が集まる。唱え終わると、遠くから左手へ一気に吸い込まれ、溜めの間は止まる
-    if (t < still && (spark -= F.dt) <= 0) {
-      const rush = t >= pull;
-      spark = rush ? 0.025 : 0.09;
+    // 読む間は開いた本の上へ、霊力の玉が次々に集まって、1つの大きな玉に育つ。
+    // 唱え終わると左手へ移り、遠くの玉まで一気に吸い込んで、溜めの間は止まる
+    if (t < hit)
       F.cue(() => {
-        const [x, y, z] = handOf(F, go.pose === 'chant' ? 'handR' : 'handL');
-        B.converge(x, y, z, rush ? (full ? 9 : 4) : 3, rush ? (full ? 2.4 : 1.2) : 0.7, p.hue);
+        const rush = t >= pull,
+          book = go.pose === 'chant',
+          [hx, hy, hz] = handOf(F, book ? 'handR' : 'handL'),
+          k = Math.min(1, t / pull),
+          r =
+            (full ? 0.05 + 0.09 * k : 0.03 + 0.05 * k) +
+            (rush ? (full ? 0.07 : 0.03) * ((t - pull) / (hit - pull)) : 0),
+          x = hx + Math.sin(p.dir) * (book ? 0.06 : 0.1 + r),
+          y = hy + (book ? 0.2 + r : 0),
+          z = hz + Math.cos(p.dir) * (book ? 0.06 : 0.1 + r);
+        w.fx.magic.orb(0, 0, x, y, z, r * (1 + 0.06 * Math.sin(t * 22)), p.hue.a);
+        B.light(p.x, p.z, 1.8, p.hue.a, 0.2 + k * 0.4);
+        if (t >= still || (spark -= F.dt) > 0) return;
+        spark = rush ? 0.016 : 0.045;
+        w.fx.magic.gather(
+          x,
+          y,
+          z,
+          rush ? (full ? 5 : 2) : full ? 2 : 1,
+          rush ? (full ? 3 : 1.5) : full ? 1.7 : 1,
+          p.hue,
+          rush ? 0.34 : 0.85,
+        );
       });
-    }
   });
   go.update(line.sec);
 }
@@ -863,10 +886,11 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
     // 片手の術は、放ってから届くまでの間合いと、届いたときの止め・揺れを別に決める
     fist = p.styleId === 'psy' ? (tech ? PUNCH.tech : PUNCH.attack) : null,
     // すれ違いは、駆け抜けてから遅れて斬れる
-    fly = fist ? fist.fly : (shoot ? m.shot!.fly : 0) + (m.way === 'cross' ? (m.late ?? 0) : 0),
+    // 手付けの技と舞台の術は、台本の時刻がそのまま当たる時刻
+    fly = q.craft ? 0 : fist ? fist.fly : (shoot ? m.shot!.fly : 0) + (m.way === 'cross' ? (m.late ?? 0) : 0),
     look = final ? m.art : m.via;
   p.arc(b, big && !tech);
-  if (fist) sigil(F);
+  if (fist && !q.craft) sigil(F);
   // 術と銃の光は、手元から出て相手へ走る。斬撃は、当たる時刻に出す
   // 技の締めの光は、FinishVFXRunner だけが出す
   if (look && !(tech && final)) F.later(fist || shoot ? 0 : fly, () => art(F, look, f, i, fist ? fly : 0));

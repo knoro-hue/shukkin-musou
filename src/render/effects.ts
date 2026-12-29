@@ -6,7 +6,8 @@ import { Blaze } from './blaze';
 import { FinishVFXRunner } from './finishvfx';
 import { Board } from './board';
 import { Dragon } from './dragon';
-import { Fire } from './fire';
+import { BLACK, Fire } from './fire';
+import { Sorcery } from './sorcery';
 import { Ice } from './ice';
 import { Spirit } from './spirit';
 import { Petals } from './petals';
@@ -67,6 +68,7 @@ export class Effects {
   readonly spirit = new Spirit();
   readonly ice = new Ice();
   readonly fire = new Fire();
+  readonly magic = new Sorcery();
   readonly board = new Board();
   /** 床から昇る龍 */ private wyrm = new Dragon();
   private wyrmT = -1;
@@ -82,6 +84,11 @@ export class Effects {
       fragmentShader: 'uniform float uK; void main(){ gl_FragColor = vec4(.004, .006, .014, uK); }',
     }),
   );
+  /** もやの濃さ（0〜1）と、残り秒数 */ haze = 0;
+  private hazeT = 0;
+  shroud(sec: number) {
+    this.hazeT = sec;
+  }
   private darkT = 0;
   /** 白黒の画面の、残り秒数 */ private monoT = 0;
   get mono() {
@@ -97,9 +104,18 @@ export class Effects {
   /** 床から龍を昇らせる */
   ascend(x: number, z: number, size: number, high: number, sec: number) {
     this.wyrm.ascend({ x, y: 0, z }, size, high);
+    this.wyrmFar = false;
     this.wyrmT = 0;
     this.wyrmSec = sec;
   }
+  /** 手元から黒い龍を放つ。空を大きく巡り、sec 秒後に、相手へ真上から突っ込む */
+  prowl(hand: THREE.Vector3Like, foe: THREE.Vector3Like, size: number, sec: number) {
+    this.wyrm.prowl(hand, foe, size);
+    this.wyrmFar = true;
+    this.wyrmT = 0;
+    this.wyrmSec = sec;
+  }
+  private wyrmFar = false;
   /** 技の締めの光。進み具合1つで、形・画角・暗転・止めを動かす */ readonly finish: FinishVFXRunner;
   /** 締めの光が決める、背景を沈める量（0〜1）と、画角を広げる角度（度） */ duck = 0;
   fov = 0;
@@ -157,9 +173,10 @@ export class Effects {
     this.stars = new THREE.InstancedMesh(starGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true }), STARS);
     for (const m of [this.pm, this.shadows, this.stars]) {
       m.frustumCulled = false;
-      this.blaze.fire = this.fire;
       this.group.add(m);
     }
+    this.blaze.fire = this.fire;
+    this.blaze.soul = this.magic;
     this.finish = new FinishVFXRunner(this);
     this.group.add(
       this.blaze.group,
@@ -167,6 +184,7 @@ export class Effects {
       this.finish.group,
       this.petals.mesh,
       this.fire.group,
+      this.magic.group,
       this.spirit.mesh,
       this.ice.group,
       this.board.mesh,
@@ -312,6 +330,64 @@ export class Effects {
       });
     }
   }
+  /** 空を巡る龍の体から、黒い炎がはがれ続ける */
+  private trail() {
+    for (let i = 0; i < 7; i++) {
+      const p = this.wyrm.body(i < 2 ? 0 : Math.random());
+      this.fire.lick({
+        x: p.x + rand(-0.4, 0.4),
+        y: p.y + rand(-0.3, 0.5),
+        z: p.z + rand(-0.4, 0.4),
+        v: [rand(-1, 1), rand(0.2, 1.6), rand(-1, 1)],
+        life: rand(0.35, 0.8),
+        size: rand(0.45, 0.85),
+        rise: 2,
+        tint: BLACK,
+      });
+    }
+  }
+  /** 黒い火球の爆発。黒い炎がふくらみ、紫の縁を残して消える。s は大きさ */
+  blackfire(x: number, y: number, z: number, s = 1) {
+    const F = this.fire;
+    for (let i = 0; i < 34 * s; i++) {
+      const a = rand(0, 6.283),
+        e = rand(-0.2, 1.2),
+        v = rand(1.2, 4.6) * s;
+      F.lick({
+        x: x + Math.cos(a) * 0.3 * s,
+        y: y + rand(-0.3, 0.4) * s,
+        z: z + Math.sin(a) * 0.3 * s,
+        v: [Math.cos(a) * Math.cos(e) * v, Math.sin(e) * v, Math.sin(a) * Math.cos(e) * v],
+        life: rand(0.45, 1.05),
+        size: rand(0.36, 0.72) * s,
+        rise: 3,
+        tint: BLACK,
+      });
+      F.spark({
+        x,
+        y,
+        z,
+        v: [Math.cos(a) * v * 2.2, Math.sin(e) * v * 2, Math.sin(a) * v * 2.2],
+        life: rand(0.6, 1.3),
+        size: rand(0.02, 0.045),
+        rise: 0.6,
+        tint: BLACK,
+      });
+    }
+    for (let i = 0; i < 9 * s; i++) {
+      const a = rand(0, 6.283);
+      F.smoke({
+        x: x + Math.cos(a) * 0.5 * s,
+        y: y + rand(0, 0.6),
+        z: z + Math.sin(a) * 0.5 * s,
+        v: [Math.cos(a) * 2 * s, rand(0.8, 2.4), Math.sin(a) * 2 * s],
+        life: rand(1, 1.8),
+        size: rand(0.5, 0.9) * s,
+        rise: 1.2,
+        tint: 0x1a1024,
+      });
+    }
+  }
   /** 走る足元の土ぼこり。a は流れる向き */
   dust(x: number, z: number, a: number) {
     for (let i = 0; i < 2; i++) {
@@ -454,18 +530,24 @@ export class Effects {
     this.blaze.updateReal(dt, game);
     this.petals.update(game);
     this.fire.update(game);
+    this.magic.update(game);
     this.spirit.update(game);
     this.ice.update(game);
     this.board.update(dt);
     this.monoT = Math.max(0, this.monoT - dt);
     this.darkT = Math.max(0, this.darkT - game);
+    this.hazeT = Math.max(0, this.hazeT - game);
+    this.haze += ((this.hazeT > 0 ? 0.85 : 0) - this.haze) * (1 - Math.exp(-2.5 * game));
     const v = this.veil.material.uniforms.uK;
     v.value = this.darkT > 0 ? Math.min(1, v.value + dt * 14) : Math.max(0, v.value - dt * 9);
     this.veil.visible = v.value > 0;
     if (this.wyrmT >= 0) {
       this.wyrmT += game;
       const k = this.wyrmT / this.wyrmSec;
-      this.wyrm.draw(Math.min(1.7, k * 1.7), 0, this.wyrmT);
+      // 空を巡る間は一定の速さで、最後は落ちるほど速く
+      if (this.wyrmFar) this.wyrm.draw(k < 0.8 ? k * 0.98 : 0.784 + 0.216 * ((k - 0.8) / 0.2) ** 1.5, 0, this.wyrmT);
+      else this.wyrm.draw(Math.min(1.7, k * 1.7), 0, this.wyrmT);
+      if (this.wyrmFar && game > 0) this.trail();
       if (k > 1) {
         this.wyrm.hide();
         this.wyrmT = -1;
@@ -509,12 +591,13 @@ export class Effects {
     this.realm.close();
     this.petals.clear();
     this.fire.clear();
+    this.magic.clear();
     this.spirit.hide();
     this.ice.hide();
     this.board.hide();
     this.wyrm.hide();
     this.wyrmT = -1;
-    this.darkT = this.monoT = 0;
+    this.darkT = this.monoT = this.hazeT = this.haze = 0;
     this.veil.visible = false;
   }
 }

@@ -4,6 +4,7 @@ import { ELEMENTS, type Element } from '../config/look';
 import { rand } from '../core/math';
 import { SPARE, SPARE_GLSL } from './glare';
 import type { Fire } from './fire';
+import type { Sorcery } from './sorcery';
 import type { CharModel } from './rig';
 import { makeCanvas } from './textures';
 
@@ -356,6 +357,7 @@ export class Blaze {
   /** kind 0=筋 1=炎や煙。solid は 0 で光、1 で煙 */
   /** 粒の量（0〜1）。画質の段に合わせて減らす */ spray = 1;
   /** 燃えるもの・ただようものを受け持つ */ fire: Fire | null = null;
+  /** 霊力の玉を受け持つ */ soul: Sorcery | null = null;
   puff(
     x: number,
     y: number,
@@ -631,28 +633,9 @@ export class Blaze {
     f.mesh.rotation.set(Math.PI / 2, dir, 0, 'YXZ');
     f.u.uP.value.set(3.14, 0.8);
   }
-  /** 周りから1点へ吸い込まれる光 */
+  /** 周りから1点へ吸い込まれる、霊力の玉 */
   converge(x: number, y: number, z: number, n: number, r: number, el: Element) {
-    for (let i = 0; i < n; i++) {
-      const a = rand(0, 6.28),
-        e = rand(-0.9, 0.9),
-        k = Math.sqrt(1 - e * e) * r,
-        v = 3.4;
-      this.puff(
-        x + Math.cos(a) * k,
-        y + e * r,
-        z + Math.sin(a) * k,
-        [-Math.cos(a) * k * v, -e * r * v, -Math.sin(a) * k * v],
-        0.28,
-        rand(0.03, 0.06),
-        i % 3 ? el.a : el.b,
-        3,
-        0,
-        0,
-        0,
-        0,
-      );
-    }
+    this.soul?.gather(x, y, z, Math.max(1, Math.round(n * 0.55)), r, el, 0.4 + r * 0.1);
   }
   /** 上から降ってくる弾。着いたら land を呼ぶ */
   drop(

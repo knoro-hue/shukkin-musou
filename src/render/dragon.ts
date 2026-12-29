@@ -7,7 +7,7 @@ const N = 44,
   W = new THREE.Vector3(),
   UP = new THREE.Vector3(0, 1, 0);
 /** 背骨の、進み u（0〜1）の所を読む */
-const SPINE = `uniform vec3 uP[${N}], uQ[${N}]; uniform float uFrom, uTo, uFat, uShell, uGrip; uniform vec3 uEat;
+const SPINE = `uniform vec3 uP[${N}], uQ[${N}]; uniform float uFrom, uTo, uFat, uShell, uGrip, uLen; uniform vec3 uEat;
 vec3 at(float u){ float f = clamp(u, 0., 1.) * ${N - 1}., k = fract(f); int i = int(min(floor(f), ${N - 2}.)); vec3 a = uP[max(i - 1, 0)], b = uP[i], c = uP[i + 1], d = uP[min(i + 2, ${N - 1})]; return .5 * (2. * b + (c - a) * k + (2. * a - 5. * b + 4. * c - d) * k * k + (3. * b - a - 3. * c + d) * k * k * k); }
 vec3 side(float u){ float f = clamp(u, 0., 1.) * ${N - 1}.; int i = int(min(floor(f), ${N - 2}.)); return normalize(mix(uQ[i], uQ[i + 1], fract(f))); }\n`;
 
@@ -193,6 +193,7 @@ export class Dragon {
     uFrom: { value: 0 },
     uTo: { value: 0 },
     uFat: { value: 0.3 },
+    /** 道のりが長いほど、模様を細かく刻む */ uLen: { value: 1 },
     /** 縮む量（0〜1）と、縮んで集まる場所 */ uGrip: { value: 0 },
     uEat: { value: new THREE.Vector3() },
   };
@@ -205,18 +206,18 @@ export class Dragon {
       skin = (shell: number) =>
         material(
           `${SPINE}${'float hh(float n){ return fract(sin(n) * 43758.5453); } float n1(float x){ float i = floor(x), f = fract(x); return mix(hh(i), hh(i + 1.), f * f * (3. - 2. * f)); }'}
-          void main(){ float x = position.x, a = position.y * 6.28318, u = mix(uFrom, uTo, x); v = vec2(u * 26., position.y); vS = x;
+          void main(){ float x = position.x, a = position.y * 6.28318, u = mix(uFrom, uTo, x); v = vec2(u * 26. * uLen, position.y); vS = x;
             vec3 c = at(u), d = normalize(at(u + .006) - at(u - .006) + vec3(1e-5)), s = side(u); s = normalize(s - d * dot(s, d)); vec3 t = cross(d, s), o = s * cos(a) + t * sin(a);
             // 首は細く、胴は太く、尾は長く細る。背はたてがみの炎で逆立つ
             float fat = uFat * smoothstep(0., .45, x) * (1. - .32 * smoothstep(.82, 1., x)) * (1. + .12 * sin(u * 70. - uT * 9.)), top = smoothstep(.55, 1., dot(o, t));
-            float flame = n1(u * 60. - uT * 13. + position.y * 7.); fat *= 1. + top * (.35 + flame * .9) + uShell * (.55 + flame * 1.3); fat *= 1. - uGrip * .5;
+            float flame = n1(u * 60. * uLen - uT * 13. + position.y * 7.); fat *= 1. + top * (.35 + flame * .9) + uShell * (.55 + flame * 1.3); fat *= 1. - uGrip * .5;
             vec3 w = c + o * fat; w = mix(w, uEat + (w - uEat) * .16, uGrip); vN = normalize((viewMatrix * vec4(o, 0.)).xyz); vec4 m = viewMatrix * vec4(w, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`,
           shell
             ? // 外側の煙。塊ごとに大きく欠けた黒に、燃える縁だけを細く付ける
               `float f = abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 1.5 + uT * 5., v.y * 7. + uT)), x = n + f * .34 - smoothstep(.25, 0., vS) * .4 - uX * .9; float a = ed(.66, x); vec3 c = mix(uRim, uDeep, ed(.72, x)); gl_FragColor = vec4(c, 1.) * a * .9;`
             : // 胴。黒く潰した芯、鱗の筋、輪郭だけの深紅と暗紫
               `float f = 1. - abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 1.3 + uT * 4., v.y * 6.)), x = f + (n - .5) * .42; vec2 q = vec2(v.x * 2.2 + (abs(v.y - .5) * 4.), v.y * 10.); float scale = step(.86, fract(q.x)) * step(.45, n);
-               vec3 c = mix(uCore, uMain, ed(.42, x)); c = mix(c, vec3(.2, .03, .3), ed(.6, x)); c = mix(c, uRim, ed(.76, x)); c = mix(c, uRim * .45, scale * (1. - ed(.6, x))); float keep = gone(ns(vec2(v.x * 3., v.y * 14.)), uX); gl_FragColor = vec4(c, 1.) * keep * step(.015, vS);`,
+               vec3 c = mix(mix(uCore, uMain, .45 + n * .3), uMain, ed(.42, x)); c = mix(c, vec3(.2, .03, .3), ed(.6, x)); c = mix(c, uRim, ed(.76, x)); c = mix(c, uRim * .45, scale * (1. - ed(.6, x))); float keep = gone(ns(vec2(v.x * 3., v.y * 14.)), uX); gl_FragColor = vec4(c, 1.) * keep * step(.015, vS);`,
           {
             uniforms: { ...this.u, uShell: { value: shell } },
             side: shell ? THREE.DoubleSide : THREE.FrontSide,
@@ -245,6 +246,8 @@ export class Dragon {
   /** 背骨を引く。a=手元 b=相手 */
   aim(a: THREE.Vector3Like, b: THREE.Vector3Like, size: number) {
     this.size = size;
+    this.span = 0.7;
+    this.u.uLen.value = 1;
     const dx = b.x - a.x,
       dz = b.z - a.z,
       L = Math.max(2.5, Math.hypot(dx, dz)),
@@ -304,6 +307,8 @@ export class Dragon {
   /** 床の下から渦を巻いて昇り、相手をくわえて天へ抜ける道筋 */
   ascend(b: THREE.Vector3Like, size: number, high: number) {
     this.size = size;
+    this.span = 0.7;
+    this.u.uLen.value = 1;
     for (let i = 0; i < 14; i++) {
       const k = i / 13,
         a = 2.4 + k * 11,
@@ -315,13 +320,50 @@ export class Dragon {
     this.u.uFat.value = 0.34 * size;
     this.group.visible = true;
   }
+  /** 体の長さ（道のりに対する割合） */ private span = 0.7;
+  /** 手元を飛び出し、空を2周巡ってから、相手の真上へ回り、一直線に突っ込む道筋 */
+  prowl(a: THREE.Vector3Like, b: THREE.Vector3Like, size: number) {
+    this.size = size * 1.15;
+    const g = Math.atan2(b.x - a.x, b.z - a.z),
+      cx = (a.x + b.x) / 2,
+      cz = (a.z + b.z) / 2,
+      put = (i: number, q: number, r: number, y: number) =>
+        this.way[i].set(cx + Math.sin(g + q) * r, y, cz + Math.cos(g + q) * r);
+    this.way[0].copy(a);
+    this.way[1].set(a.x + Math.sin(g) * 1.6, a.y + 0.9, a.z + Math.cos(g) * 1.6);
+    put(2, 0.5, 4.2, 4.4);
+    put(3, 1.7, 5.4, 6.2);
+    put(4, 2.9, 5.8, 7);
+    put(5, 4.1, 5.4, 6);
+    put(6, 5.3, 5.8, 7.2);
+    put(7, 6.5, 6, 8.2);
+    put(8, 7.7, 5.4, 7.4);
+    put(9, 8.9, 4.8, 9);
+    put(10, 10.1, 3.8, 11);
+    this.way[11].set(b.x + Math.sin(g) * 1.2, 11.8, b.z + Math.cos(g) * 1.2);
+    this.way[12].set(b.x, 7, b.z);
+    this.way[13].set(b.x, 0.3, b.z);
+    this.spine();
+    this.u.uEat.value.set(b.x, b.y, b.z);
+    this.u.uFat.value = 0.5 * size;
+    this.u.uLen.value = 3.4;
+    this.span = 0.3;
+    this.group.visible = true;
+  }
+  /** 体の途中の点。k は 0 で頭、1 で尾 */
+  body(k: number) {
+    const u = this.u,
+      f = Math.max(0, Math.min(1, u.uTo.value - k * (u.uTo.value - u.uFrom.value))) * (N - 1),
+      i = Math.min(N - 2, Math.floor(f));
+    return V.lerpVectors(u.uP.value[i], u.uP.value[i + 1], f - i);
+  }
   /** to=先端の進み（0〜1） grip=縮む量 t=揺らぎの時刻 */
   draw(to: number, grip: number, t: number) {
     const u = this.u,
       P = u.uP.value,
       Q = u.uQ.value;
     u.uTo.value = Math.max(0.02, to);
-    u.uFrom.value = Math.max(0, to - 0.7);
+    u.uFrom.value = Math.max(0, to - this.span);
     u.uGrip.value = grip;
     // 頭の台座。背骨の先端の位置と向きに付ける
     const f = Math.max(0.02, Math.min(1, to)) * (N - 1),

@@ -997,7 +997,7 @@ const groups = {
           last -= a[2];
           crash.apply(w, a);
         };
-        const end = run(14, () => {
+        const end = run(17, () => {
           if (!p.special) return true;
           if (i++ % 24 === 0) {
             g.draw();
@@ -2842,7 +2842,7 @@ groups['魔導書の詠唱'] = async (n) => {
   );
   ok(
     `${n} 必殺は、本をしまい、手を合わせ、両手で放ち、本を戻す`,
-    grand.L.join().includes('seal,seal（本なし）,pray（本なし）,well（本なし）,unleash（本なし）') &&
+    grand.L.join().includes('seal,seal（本なし）,pray（本なし）,raise（本なし）,unleash（本なし）') &&
       grand.two < 0.12 &&
       grand.far > 0.45 &&
       grand.back,

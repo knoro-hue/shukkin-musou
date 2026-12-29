@@ -16,7 +16,7 @@ export class Board {
     );
     this.mesh.visible = false;
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 2;
+    this.mesh.renderOrder = 6;
   }
   show(text: string, at: THREE.Vector3Like, cam: THREE.Camera, w: number, sec: number) {
     const [cv, g] = this.cv,

@@ -78,6 +78,7 @@ export class Fight {
     if (w.cat.joins && !w.practice) this.turns.push({ key: PAL, pace: CAT.pace, wait: 0.42 });
     this.enlist();
     this.director.zoom = STANCES[this.p.styleId].cam;
+    this.director.bound = this.w.stage.def.theme === 'akiba' ? 99 : 8.4;
     this.p.gauge = Math.max(this.p.gauge, ZEAL.start + (this.p.has('zeal1') ? BOOST.start : 0));
   }
   /** 行動順に、加わった相手を足す */

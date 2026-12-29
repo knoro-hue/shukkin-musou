@@ -161,7 +161,18 @@ describe('舞台の技', () => {
     expect(SPECIALS.rulers.stage).toBe('soei');
     const of = (id: 'fists' | 'harisen' | 'stapler') => STYLES[id].techs.map((m) => m.stage ?? m.craft ?? null);
     expect(of('fists')).toEqual(['hoga', 'kaijin', 'tettsui', 'shoten', 'insei', 'zero', null, 'zetsu']);
-    expect(of('harisen')).toEqual(['bassen', 'shimotsuki', null, 'gekirin', 'kabuto', null, 'mikazuki', 'kyomen']);
+    expect(of('harisen')).toEqual(['bassen', 'shimotsuki', 'kokkan', 'gekirin', 'kabuto', 'yuki', 'mikazuki', 'koori']);
+    expect(STYLES.psy.techs.map((m) => m.stage ?? null)).toEqual([
+      'mijin',
+      'sabaku',
+      'kairitsu',
+      'fuyujin',
+      'danpen',
+      'waikyoku',
+      null,
+      'hankyo',
+    ]);
+    expect([SPECIALS.psy.stage, ARTES.psy.stage]).toEqual(['crimson', 'kokuryu']);
     expect(of('stapler')).toEqual([null, 'sodan', null, 'chodan', 'soukyu', 'kage', 'senmen', 'setsuna']);
     expect([SPECIALS.fists.stage, SPECIALS.harisen.stage, SPECIALS.stapler.stage, ARTES.harisen.stage]).toEqual([
       'tenro',
