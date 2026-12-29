@@ -420,6 +420,62 @@ export function lineShape(geo: THREE.BufferGeometry) {
   return farShape(geo, all instanceof Uint32Array ? Uint32Array.from(idx) : Uint16Array.from(idx));
 }
 
+/** 着るものに合わせて外す所。head は首から上の全部、hair は髪だけ */
+export type Bare = 'head' | 'hair';
+const bared = new WeakMap<THREE.BufferGeometry, Partial<Record<Bare, THREE.BufferGeometry>>>();
+/** 頭か髪の面を省いた形 */
+export function bareShape(geo: THREE.BufferGeometry, bare: Bare): THREE.BufferGeometry {
+  const kept = bared.get(geo) ?? {};
+  bared.set(geo, kept);
+  if (kept[bare]) return kept[bare];
+  const uv = geo.getAttribute('uv'),
+    sk = geo.getAttribute('skinIndex'),
+    wt = geo.getAttribute('skinWeight'),
+    all = geo.index!.array,
+    head = BONES.indexOf('head'),
+    neck = BONES.indexOf('neck'),
+    idx: number[] = [],
+    gone = (i: number) => {
+      const u = uv.getX(i),
+        v = uv.getY(i);
+      if (isHair(u, v)) return true;
+      if (bare === 'hair') return false;
+      let h = 0,
+        n = 0;
+      for (let k = 0; k < 4; k++) {
+        const b = sk.getComponent(i, k);
+        if (b === head) h += wt.getComponent(i, k);
+        else if (b === neck) n += wt.getComponent(i, k);
+      }
+      // 首は肌だけを外す。えりは残す
+      return h > 0.5 || (h + n > 0.5 && (isSkin(u, v) || (u < 0.25 && v > 0.4375 && v < 0.6875)));
+    };
+  for (let i = 0; i < all.length; i += 3)
+    if (!(gone(all[i]) && gone(all[i + 1]) && gone(all[i + 2]))) idx.push(all[i], all[i + 1], all[i + 2]);
+  const g = farShape(geo, all instanceof Uint32Array ? Uint32Array.from(idx) : Uint16Array.from(idx));
+  Object.assign(g.userData, { ...geo.userData, shared: true });
+  if (geo.getAttribute('aOut')) g.userData.line = lineShape(g);
+  return (kept[bare] = g);
+}
+/** 顔の肌のだいたいの色（sRGB 0〜1） */
+export function skinTone(map: THREE.Texture): V3 {
+  const im = map.image as HTMLImageElement,
+    W = im.width,
+    [, g] = makeCanvas(8, 8);
+  g.drawImage(im, W * 0.55, W * 0.17, W * 0.08, W * 0.06, 0, 0, 8, 8);
+  return mean(g.getImageData(0, 0, 8, 8).data);
+}
+export const mean = (d: Uint8ClampedArray): V3 => {
+  const sum: V3 = [0, 0, 0];
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4)
+    if (d[i + 3] > 200) {
+      n++;
+      for (let j = 0; j < 3; j++) sum[j] += d[i + j] / 255;
+    }
+  return sum.map((v) => v / Math.max(1, n)) as V3;
+};
+
 /** 大勢を遠くに描くときの、いちばん粗い形。無い人物は遠くの形を使う */
 export function lowShape(geo: THREE.BufferGeometry, key: string) {
   const t = (LOW as Record<string, string>)[key];

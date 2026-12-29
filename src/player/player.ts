@@ -172,6 +172,7 @@ export class Player {
   }
   /** VRM を選んでいれば着る */
   suitUp() {
+    this.model.dye(AVATAR.dye);
     if (!AVATAR.body) return;
     AVATAR.body.home = this.model;
     AVATAR.body.goHome();

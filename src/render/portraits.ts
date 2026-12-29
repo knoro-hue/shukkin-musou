@@ -78,6 +78,7 @@ export function renderCutin(
     clear = r.getClearColor(new THREE.Color()),
     alpha = r.getClearAlpha(),
     m = heroModel(id, outfit, hair);
+  m.dye(AVATAR.dye);
   AVATAR.body?.wear(m);
   m.pose('idle', 0.2, 999);
   m.update(1);

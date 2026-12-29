@@ -147,6 +147,7 @@ export class Cinema {
       this.model?.group.removeFromParent();
       this.model?.dispose();
       this.model = heroModel(id, outfit, this.hair);
+      this.model.dye(AVATAR.dye);
       this.who = who;
       this.armed = undefined;
       this.model.group.children[2].visible = false;
@@ -167,6 +168,9 @@ export class Cinema {
   private dropHeld() {
     this.held?.dispose();
     this.held = null;
+  }
+  dye(hex: string) {
+    this.model?.dye(hex);
   }
   stop() {
     AVATAR.body?.goHome();

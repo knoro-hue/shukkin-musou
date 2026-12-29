@@ -2251,6 +2251,30 @@ button {
   padding: 0 2px;
   letter-spacing: 0;
 }
+.arms.n6.words {
+  grid-template-columns: repeat(3, 1fr);
+  letter-spacing: 0;
+}
+.arms.n9.words + .about .meters {
+  grid-template-columns: repeat(4, auto 1fr);
+}
+.arms.n9.words .arm {
+  padding: 0 2px;
+  letter-spacing: 0;
+  font-size: 14px;
+}
+.arms.n14 {
+  gap: 3px;
+}
+.arms.n14 .arm {
+  padding: 0 2px;
+  min-height: 34px;
+  letter-spacing: 0;
+}
+.pick .arms:is(.n6, .n14).words + .about {
+  min-height: 0;
+  padding: 2px 14px 5px;
+}
 .arms.n8 + .about .meters {
   grid-template-columns: repeat(4, auto 1fr);
   gap: 0 6px;
@@ -3117,6 +3141,12 @@ button {
 }
 #dojo.dress .turn {
   display: block;
+}
+#dojo.dress .menu {
+  width: 300px;
+}
+#dojo.dress .gears {
+  grid-template-columns: repeat(6, 1fr);
 }
 #dojo.dress .gears button {
   padding: 0;
