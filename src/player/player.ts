@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { UNIT_FINISH, WEAPON_SKILLS_50, type FinishVfx } from '../config/finish';
+import { UNIT_FINISH, WEAPON_FINISH, type FinishVfx } from '../config/finish';
 import { Timeline, WINDOWS } from '../battle/timeline';
 import type { HeroId, OutfitId } from '../config/heroes';
 import { STYLES, type MoveDef, type Style, type StyleId } from '../config/moves';
@@ -410,7 +410,7 @@ export class Player {
   }
   /** 必殺・奥義・ユニット必殺の締めの光。定義書の Slot 9・10 */
   vfxOf(want: Finisher): FinishVfx {
-    return want === 'unit' ? UNIT_FINISH[this.styleId] : WEAPON_SKILLS_50[this.styleId][want === 'arte' ? 9 : 8];
+    return want === 'unit' ? UNIT_FINISH[this.styleId] : WEAPON_FINISH[this.styleId].at(want === 'arte' ? -1 : -2)!;
   }
   /** 必殺技の台本。solo は1人で、unit は猫と、arte は奥義 */
   finisher(want: Finisher): SpecialDef {

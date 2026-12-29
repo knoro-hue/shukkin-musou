@@ -149,33 +149,23 @@ describe('舞台の技', () => {
   const every = Object.entries(STAGES) as [string, Stage][],
     rulers = STYLES.rulers.techs;
   it('感想をもらった技と必殺が、全て舞台で動く', () => {
-    expect(rulers.map((m) => m.stage ?? m.tail ?? null)).toEqual([
-      'kagekari',
-      'rasen',
-      'kyogeki',
-      'hien',
-      'yasha',
-      'todome',
-      'senjin',
-      'fusatsu',
-    ]);
+    expect(rulers.map((m) => m.stage ?? m.tail ?? null)).toEqual(['rasen', 'yasha', 'todome', 'senjin', 'fusatsu']);
     expect(SPECIALS.rulers.stage).toBe('soei');
     const of = (id: 'fists' | 'harisen' | 'stapler') => STYLES[id].techs.map((m) => m.stage ?? m.craft ?? null);
-    expect(of('fists')).toEqual(['hoga', 'kaijin', 'tettsui', 'shoten', 'insei', 'zero', 'rasetsu', 'zetsu']);
-    expect(of('harisen')).toEqual(['bassen', 'shimotsuki', 'kokkan', 'gekirin', 'kabuto', 'yuki', 'mikazuki', 'koori']);
+    expect(of('fists')).toEqual(['kaijin', 'tettsui', 'shoten', 'zero', 'zetsu']);
+    expect(of('harisen')).toEqual(['bassen', 'kabuto', 'yuki', 'mikazuki', 'koori']);
     expect(STYLES.psy.techs.map((m) => m.stage ?? null)).toEqual([
       'mijin',
       'sabaku',
       'kairitsu',
       'fuyujin',
       'danpen',
-      'waikyoku',
       'shoku',
       'hankyo',
     ]);
     expect([ARTES.fists.stage, ARTES.rulers.stage]).toEqual(['mumyo', 'tsukumo']);
     expect([SPECIALS.psy.stage, ARTES.psy.stage]).toEqual(['crimson', 'kokuryu']);
-    expect(of('stapler')).toEqual([null, 'sodan', null, 'chodan', 'soukyu', 'kage', 'senmen', 'setsuna']);
+    expect(of('stapler')).toEqual(['sodan', 'soukyu', 'kage', 'senmen', 'setsuna']);
     expect([SPECIALS.fists.stage, SPECIALS.harisen.stage, SPECIALS.stapler.stage, ARTES.harisen.stage]).toEqual([
       'tenro',
       'issen',
@@ -209,18 +199,18 @@ describe('舞台の技', () => {
             track(s.path, h.at, 'z') - (lift ? track(lift, h.at, 'z') : 0),
             track(s.path, h.at, 'x') - (lift ? track(lift, h.at, 'x') : 0),
           );
-        expect(d, `${id} ${h.at}`).toBeLessThan(id === 'gekirin' ? 1.9 : 1.6);
+        expect(d, `${id} ${h.at}`).toBeLessThan(1.6);
       }
   });
   it('絶脈・鎖骨砕は10連打。拳と蹴りの一撃は、どれも打つ部位が決まっている', () => {
     expect(STAGES.zetsu.hits.length).toBe(10);
-    for (const id of ['hoga', 'tettsui', 'shoten', 'insei', 'zero', 'zetsu'] as const)
+    for (const id of ['tettsui', 'shoten', 'zero', 'zetsu'] as const)
       for (const h of STAGES[id].hits as Stage['hits']) expect(h.by, `${id} ${h.at}`).toBeTruthy();
   });
   it('天翔兜割は、前の倍の高さから、相手の真上へ落ちる', () => {
-    const P = STAGES.kabuto.path;
-    expect(Math.max(...P.map((m) => ('y' in m ? m.y : 0)))).toBeGreaterThanOrEqual(5.2);
-    expect(Math.abs(track(P, 1.4, 'z'))).toBeLessThan(0.6);
+    const P: Stage['path'] = STAGES.kabuto.path;
+    expect(Math.max(...P.map((m) => m.y ?? 0))).toBeGreaterThanOrEqual(5.2);
+    expect(Math.abs(track(P, 1.22, 'z'))).toBeLessThan(0.6);
   });
   it('千刃・旋風輪は、相手を20mの高さまで巻き上げる', () => {
     const s: Stage = STAGES.senjin;
@@ -233,8 +223,8 @@ describe('舞台の技', () => {
     expect(blows.at(-1)!.at - blows[0].at).toBeGreaterThan(4.5);
     expect(Math.max(...S.path.map((m) => m.y ?? 0))).toBeGreaterThan(6);
   });
-  it('その場で撃つ・殴る技は、立ち位置を動かさない。扇面・掃射は宙に浮かない', () => {
-    for (const id of ['rasetsu', 'setsuna'] as const)
+  it('その場で撃つ技は、立ち位置を動かさない。扇面・掃射は宙に浮かない', () => {
+    for (const id of ['setsuna'] as const)
       for (const m of (STAGES[id] as Stage).path) expect(m.z ?? STAGES[id].path[0].z, id).toBe(STAGES[id].path[0].z);
     for (const m of STAGES.senmen.path as Stage['path']) expect(m.y ?? 0).toBe(0);
   });

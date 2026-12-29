@@ -92,7 +92,9 @@ export class Effects {
   );
   /** もやの濃さ（0〜1）と、残り秒数 */ haze = 0;
   private hazeT = 0;
-  shroud(sec: number) {
+  private hazeK = 0.85;
+  shroud(sec: number, k = 0.85) {
+    this.hazeK = k;
     this.hazeT = sec;
   }
   private darkT = 0;
@@ -765,7 +767,7 @@ export class Effects {
     this.monoT = Math.max(0, this.monoT - dt);
     this.darkT = Math.max(0, this.darkT - game);
     this.hazeT = Math.max(0, this.hazeT - game);
-    this.haze += ((this.hazeT > 0 ? 0.85 : 0) - this.haze) * (1 - Math.exp(-2.5 * game));
+    this.haze += ((this.hazeT > 0 ? this.hazeK : 0) - this.haze) * (1 - Math.exp(-2.5 * game));
     const v = this.veil.material.uniforms.uK;
     v.value = this.darkT > 0 ? Math.min(1, v.value + dt * 14) : Math.max(0, v.value - dt * 9);
     this.veil.visible = v.value > 0;

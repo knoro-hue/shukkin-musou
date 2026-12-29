@@ -211,6 +211,8 @@ export async function phone(url, { w = 844, h = 390, ratio = 0.3, dpr = 1, save 
         document.querySelector(q)?.closest('.sheet') && document.querySelector(q).scrollIntoView({ block: 'nearest' }),
       sel,
     );
+    // 開いた直後の連打よけ（0.25秒）が切れるまで待つ
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
     const [x, y] = await center(sel);
     await touch.tap(x, y, 9);
   };

@@ -18,7 +18,7 @@ import {
   type ZealId,
 } from '../config/arms';
 import { ARTES } from '../config/artes';
-import { STYLES, TIERS } from '../config/moves';
+import { STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { armOf, armState, isLR } from '../life/arms';
 import { yen, type Life } from '../life/life';
@@ -101,7 +101,7 @@ export abstract class ForgeUi extends CommandUi {
         this.forge(l, a, back);
       };
     // 次のランクで覚える技
-    const learn = STYLES[w.style].techs[TIERS.findIndex((q) => q.rank === s.rank + 1)];
+    const learn = STYLES[w.style].techs.find((q) => q.rank === s.rank + 1);
     act(
       'rank',
       () => a.rank(g),

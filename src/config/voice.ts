@@ -124,8 +124,8 @@ export const LINES: Record<string, LineDef> = {
   ),
   arte: line(3, 0.3, 'cutin'),
   /** ユニット必殺。unit-<武器> */ unit: line(3, 0.3, 'cutin'),
-  /** 技の前の詠唱。chant-<武器>-<1〜8> */ chant: line(2, 0.26, 'chant'),
-  /** 技の決め台詞。release-<武器>-<1〜8> */ release: line(3, 0.26, 'cutin', 'end'),
+  /** 技の前の詠唱。chant-<武器>-<番号> */ chant: line(2, 0.26, 'chant'),
+  /** 技の決め台詞。release-<武器>-<番号> */ release: line(3, 0.26, 'cutin', 'end'),
 };
 /** 必殺技の始めの一言は、溜め。放つ瞬間の声より弱い詠唱として扱う */
 const OPENING = new Set(['special', 'arte', 'unit']);

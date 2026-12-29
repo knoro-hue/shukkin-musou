@@ -1,4 +1,4 @@
-import { chain, flip, K, OUT, PACE, UNDER, type Key, type Part } from './key';
+import { chain, haste, flip, K, OUT, PACE, UNDER, type Key, type Part } from './key';
 
 /**
  * 双刀の技の、手付けの姿勢。書き方は keys.ts と同じ。
@@ -187,29 +187,11 @@ const /** 二刀の構え */ READY = {
     lift: [0, 0],
   };
 
-const start = (k: Part = {}): Key => ({ ...READY, ...k, t: 0 }),
-  haste = (at: (t: number) => number, L: Key[]) => L.map((k) => ({ ...k, t: at(k.t) }));
+const start = (k: Part = {}): Key => ({ ...READY, ...k, t: 0 });
 /** 九十九乱舞で、斬りつける時刻 */
 export const FLURRY = Array.from({ length: 26 }, (_, i) => +(0.62 + i * 0.092).toFixed(3));
 
 export const BLADE_KEYS = {
-  /** 雙牙・影刈：右で斬り込み、左で払いながら駆け抜ける */
-  kagekari: haste(
-    PACE.kagekari,
-    chain(
-      start({ ...COCK, hip: [0, -0.12, 0] }),
-      K(0.2, COCK, -2),
-      K(0.32, CUT, 2),
-      K(0.42, CUT_END, -2),
-      K(0.62, COIL, -2),
-      K(0.7, COIL, 1, { hip: [0.04, -0.34, -0.09] }),
-      K(0.84, PASS, 2),
-      K(1.0, SKID, -2),
-      K(1.24, SKID, 1, { hip: [0, -0.38, 0] }),
-      K(1.62, CALM, 1.4),
-      K(2.2, CALM, 1, { chest: [0.14, 0.01, 0] }),
-    ),
-  ),
   /** 螺旋・双刃舞：斬り込みの勢いで独楽になり、最後は跳んで両手で割る */
   rasen: haste(
     PACE.rasen,
@@ -239,63 +221,6 @@ export const BLADE_KEYS = {
         bR: [-0.12, -0.36, 0.92],
       }),
       K(2.1, {}, 1, { hip: [0, -0.48, 0.02] }),
-    ),
-  ),
-  /** 挟撃・顎砕：X に振りかぶり、両手で X に斬る */
-  kyogeki: chain(
-    start(),
-    K(0.14, CROSS, 1, { hip: [0, -0.24, 0], L: [0.02, 1.36, 0.36], R: [-0.02, 1.32, 0.4], chest: [0, 0.1, 0] }),
-    K(0.34, CROSS, -2),
-    K(0.6, CROSS, 1, { hip: [0, -0.03, -0.08], chest: [0, -0.34, 0], turn: [0, -0.18, 0] }),
-    K(0.72, XCUT, 2.2),
-    K(0.8, XCUT_END, -2),
-    K(1.5, XCUT_END, 1, { hip: [0, -0.36, 0.06] }),
-  ),
-  /** 緋燕・双翼揚：ひざを落として溜め、体ごと横向きの竜巻になって突き抜ける */
-  hien: haste(
-    PACE.hien,
-    chain(
-      start(),
-      K(0.2, COIL, -2, {
-        hip: [0, -0.46, 0],
-        turn: [-0.5, 0.36, 0],
-        chest: [-0.6, 0.16, 0],
-        L: [0.0, 1.04, 0.46],
-        R: [-0.36, 0.78, -0.12],
-        bL: [-0.6, 0.66, 0.45],
-        eL: [0.95, -0.4, 0.35],
-        bR: [-0.62, 0.02, -0.78],
-        fL: [0.2, 0.32, 0],
-        fR: [-0.22, -0.36, 0.5],
-      }),
-      K(0.72, {}, 1, { hip: [0, -0.6, -0.06], turn: [-0.62, 0.42, 0], chest: [-0.72, 0.18, 0] }),
-      K(0.84, HIGH, 1.4, {
-        hip: [0, 0, 0],
-        turn: [0, 0, 0],
-        chest: [0, 0, 0],
-        head: [0, -0.5, 0],
-        L: [0.2, 1.78, 0],
-        R: [-0.2, 1.78, 0],
-        bL: [0.55, 0.82, 0],
-        bR: [-0.55, 0.82, 0],
-        fL: [0.07, -0.03, 1],
-        fR: [-0.07, 0.03, 1],
-        lift: [0.02, 0.02],
-        tilt: [1.4, 5.2],
-      }),
-      K(1.14, {}, 1, { tilt: [1.45, 21.6] }),
-      K(1.3, SKID, 1, {
-        turn: [0, 0.4, 0],
-        chest: [0, 0.2, 0],
-        L: [0.6, 0.92, -0.2],
-        R: [-0.6, 0.92, -0.2],
-        bL: [0.7, 0.35, -0.6],
-        bR: [-0.7, 0.35, -0.6],
-        tilt: [0, Math.PI * 8],
-      }),
-      K(1.62, {}, 1, { hip: [0, -0.5, 0] }),
-      K(2.0, CALM, 1.4),
-      K(2.4, CALM),
     ),
   ),
   /** 双影・背後襲のとどめ：跳び上がり、二本の刃を真下へ立てて落ちる */
@@ -707,10 +632,7 @@ export const BLADE_KEYS = {
 } satisfies Record<string, Key[]>;
 /** 当たる瞬間。部位ごとの時間のずれを、ここでそろえる */
 export const BLADE_BEATS: Partial<Record<keyof typeof BLADE_KEYS, readonly number[]>> = {
-  kagekari: [0, 0.32, 0.84].map(PACE.kagekari),
   rasen: [0, 0.28, 1.52].map(PACE.rasen),
-  kyogeki: [0, 0.72],
-  hien: [0, 0.84, 1.14].map(PACE.hien),
   todome: [0, 0.7],
   senjin: [0],
   fusatsu: [0, 0.82, 1.16, 1.43, 1.67, 1.97].map(PACE.fusatsu),

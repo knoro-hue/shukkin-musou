@@ -91,25 +91,19 @@ const dragon = make('black_dragon', 1),
   wave = make('shockwave_ring', 4),
   hole = make('void_collapse', 1);
 
-/** 5武器×10技。並びは定義書の Slot 1〜10（1〜8 技、9 必殺、10 奥義） */
-export const WEAPON_SKILLS_50: Record<StyleId, readonly FinishVfx[]> = {
+/** 武器ごとの締めの光。並びは moves.ts の技の順で、最後の2つが必殺と奥義 */
+export const WEAPON_FINISH: Record<StyleId, readonly FinishVfx[]> = {
   fists: [
-    wave('self', 60, 6, { n: 2, size: 0.7 }),
     wave('self', 65, 6, { n: 3, size: 0.75 }),
     wave('self', 120, 7, { flat: true, crack: true, size: 0.9 }),
     wave('self', 80, 7, { n: 3, size: 0.85 }),
-    wave('self', 100, 8, { flat: true, crack: true, size: 1 }),
     wave('self', 90, 8, { n: 4 }),
-    wave('self', 90, 9, { n: 6, size: 1.5, crack: true }),
     wave('self', 110, 7, { n: 2, size: 0.8 }),
     wave('self', 160, 11, { n: 6, size: 1.7, crack: true }),
     wave('self', 280, 12, { n: 7, size: 1.9, crack: true }),
   ],
   harisen: [
     slash('ice', 70, 6, { n: 1, tilt: 0.05 }),
-    ice('ice', 80, 7, { n: 7, size: 0.75 }),
-    slash('ice', 180, 7, { n: 1, tilt: 1.57, size: 1.1 }),
-    slash('ice', 80, 8, { n: 3, tilt: 1.35, fan: 0.36 }),
     slash('ice', 120, 9, { n: 1, tilt: 1.57, size: 1.4 }),
     slash('ice', 90, 8, { n: 2, tilt: 0.06, fan: 0.05, size: 1.3 }),
     slash('ice', 90, 9, { n: 4, tilt: 0, fan: 0.5, size: 1.2 }),
@@ -118,10 +112,7 @@ export const WEAPON_SKILLS_50: Record<StyleId, readonly FinishVfx[]> = {
     slash('ice', 260, 12, { n: 5, tilt: 1.57, fan: 2.2, size: 2 }),
   ],
   rulers: [
-    slash('self', 60, 6, { fan: 0.7, size: 0.8 }),
     slash('self', 70, 6, { n: 4, fan: 2.2, size: 0.8 }),
-    slash('self', 90, 7, { fan: 1.5 }),
-    slash('self', 80, 7, { n: 5, tilt: 1.57, fan: 0.7, size: 1.1 }),
     slash('self', 100, 8, { n: 4, tilt: 1.2, fan: 1.4 }),
     slash('self', 130, 8, { fan: 1.44, size: 1.1 }),
     slash('self', 90, 9, { n: 6, fan: 2.6, size: 1.1 }),
@@ -130,10 +121,7 @@ export const WEAPON_SKILLS_50: Record<StyleId, readonly FinishVfx[]> = {
     slash('self', 220, 12, { n: 12, fan: 2.9, size: 2.4 }),
   ],
   stapler: [
-    wave('self', 60, 6, { n: 2, size: 0.7 }),
     wave('self', 65, 6, { n: 3, size: 0.7 }),
-    wave('self', 120, 7, { flat: true, crack: true, size: 0.8 }),
-    wave('self', 80, 7, { n: 2, size: 0.8 }),
     wave('self', 100, 8, { n: 3, size: 0.9 }),
     wave('self', 80, 8, { n: 2, size: 0.7 }),
     wave('self', 90, 9, { flat: true, n: 3, size: 1 }),
@@ -147,7 +135,6 @@ export const WEAPON_SKILLS_50: Record<StyleId, readonly FinishVfx[]> = {
     wave('self', 110, 7, { flat: true, crack: true }),
     ice('ice', 90, 7, { n: 11, size: 1.1 }),
     arrow('gold', 100, 8, { n: 12, tilt: 1.2 }),
-    wave('void', 110, 8, { flat: true, crack: true, size: 1.4 }),
     wave('self', 110, 9, { flat: true, n: 5, size: 1.6 }),
     hole('void', 110, 8, { size: 0.8 }),
     wave('gold', 280, 12, { flat: true, crack: true, size: 2 }),

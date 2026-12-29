@@ -301,7 +301,7 @@ const groups = {
                 ].every(Boolean);
               });
             });
-            ok(`${n} 8つの技が一画面に並び、どれも押せる`, L.length === 8 && L.every(Boolean), L.join());
+            ok(`${n} 技が一画面に並び、どれも押せる`, L.length >= 5 && L.every(Boolean), L.join());
           }
           await d.button('#cmd [data-k=back]');
           await sleep(150);
@@ -661,7 +661,7 @@ const groups = {
         if (blow.no || !(blow.dmg > S.attack.dmg * 0.8)) out.push(`${id} 攻撃 ${JSON.stringify(blow)}`);
         if (!blow.one) out.push(`${id} 攻撃の数字が${blow.nums.length}回`);
         if (blow.far > 0.3) out.push(`${id} 戻らない ${blow.far}`);
-        if (F.techs.length !== 8) out.push(`${id} 技が${F.techs.length}種類`);
+        if (F.techs.length !== (id === 'psy' ? 7 : 5)) out.push(`${id} 技が${F.techs.length}種類`);
         for (const [i, m] of S.techs.entries()) {
           const t = count({ kind: 'tech', m });
           if (t.no || t.dmg < m.dmg * m.hits.length * 0.8 || t.far > 0.3)
@@ -672,7 +672,7 @@ const groups = {
       p.has = has;
       return { out, slow };
     });
-    ok(`${n} 全武器の攻撃と技8種が当たり、元の位置へ戻る`, !r.out.length, r.out.join(' / '));
+    ok(`${n} 全武器の攻撃と全ての技が当たり、元の位置へ戻る`, !r.out.length, r.out.join(' / '));
     ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
     await d.browser.close();
   },
@@ -2066,7 +2066,7 @@ for (const gear of ['fists', 'harisen', 'rulers', 'stapler', 'psy'])
       p.mine = { ...p.mine, rank: 30, nodes: ['arte'] };
     });
     const rows = [];
-    for (const k of [0, 1, 2, 3, 4, 5, 6, 7, 'solo', 'arte', 'unit'])
+    for (const k of [...Array(gear === 'psy' ? 7 : 5).keys(), 'solo', 'arte', 'unit'])
       rows.push(
         await d.page.evaluate((k) => {
           const g = __game,

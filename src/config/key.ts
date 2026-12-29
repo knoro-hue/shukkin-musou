@@ -73,15 +73,16 @@ export const retime = (P: readonly (readonly [number, number])[]) => (t: number)
 };
 /** 溜めを削り、動きを速めた技の、時刻の付け替え。姿勢と台本で同じものを使う */
 export const PACE = {
-  kagekari: retime([
+  /** 九曜葬の溜めを、半分に */
+  kuyo: retime([
     [0, 0],
-    [0.2, 0.09],
-    [0.32, 0.17],
-    [0.5, 0.24],
-    [0.7, 0.34],
-    [0.84, 0.42],
-    [0.94, 0.48],
-    [1.24, 0.72],
+    [1.86, 0.98],
+  ]),
+  kabuto: retime([
+    [0, 0],
+    [0.2, 0.05],
+    [0.62, 0.42],
+    [1.42, 1.24],
   ]),
   rasen: retime([
     [0, 0],
@@ -95,13 +96,6 @@ export const PACE = {
     [1.4, 0.71],
     [1.54, 0.8],
   ]),
-  hien: retime([
-    [0, 0],
-    [0.2, 0.03],
-    [0.72, 0.07],
-    [0.84, 0.21],
-    [1.3, 0.64],
-  ]),
   fusatsu: retime([
     [0, 0],
     [0.7, 0.36],
@@ -109,3 +103,6 @@ export const PACE = {
     [2.08, 1.3],
   ]),
 };
+
+/** 時刻を付け替えた姿勢 */
+export const haste = (at: (t: number) => number, L: readonly Key[]): Key[] => L.map((k) => ({ ...k, t: at(k.t) }));

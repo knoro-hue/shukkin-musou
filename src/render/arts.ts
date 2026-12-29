@@ -137,19 +137,6 @@ const LIST = {
         B.ring(p.x, p.y, p.z, s.dir, 0.45 + i * 0.3, s.el, 0.34);
       });
   },
-  /** 足元から前へ、扇に広がる拳圧の輪 */
-  fan: (s) => {
-    const B = s.fx.blaze,
-      far = Math.hypot(s.to.x - s.hand.x, s.to.z - s.hand.z) + 1.5;
-    B.crack(s.hand.x, s.hand.z, 1.1, s.el, 1.2);
-    for (let k = 0; k < 3; k++)
-      s.later(k * 0.07, () => {
-        for (const a of [-0.42, 0, 0.42]) {
-          const p = go(s.hand, s.dir + a, far * (0.25 + k * 0.33));
-          B.ring(p.x, 1.05, p.z, s.dir + a, 0.5 + k * 0.32, s.el, 0.38);
-        }
-      });
-  },
   /** 短く硬直させる、急所の小さなX */
   lock: (s) => {
     const p = up(s.to, 0.35);
@@ -188,14 +175,6 @@ const LIST = {
   recut: (s) => {
     moon(s, s.to, 1.9, 1.2, -0.85, 0.4);
     rift(s, s.to, 4, 0.8, 0.3, 0.012);
-  },
-  /** 頭上から床までの、一本の縦線 */
-  coffin: (s) => {
-    const B = s.fx.blaze;
-    B.trace(up(s.to, 2.4), floor(s.to), s.el, 0.5, 0.06);
-    moon(s, s.to, 1.8, 1.1, HALF, 0.42, 0.92);
-    B.crack(s.to.x, s.to.z, 1.7, s.el, 1.4);
-    B.trace(floor(go(s.to, s.dir, -1.2)), floor(go(s.to, s.dir, 1.6)), s.el, 0.5, 0.04);
   },
   /** 地面すれすれから、天へ昇る弧 */
   dragon: (s) => {
@@ -275,11 +254,6 @@ const LIST = {
   /** 低い牽制 */
   low: (s) => {
     moon(s, up(s.to, -0.55), 1.3, 1, 0.15, 0.26, 0.93);
-  },
-  /** 首元を払う */
-  neck: (s) => {
-    moon(s, up(s.to, 0.45), 1.4, 1.1, -0.12, 0.34, 0.94);
-    rift(s, up(s.to, 0.45), 2.8, -0.08, 0.26, 0.012);
   },
   /** 螺旋に昇る、左右交互の刃 */
   helix: (s) => {
@@ -387,16 +361,6 @@ const LIST = {
     B.trace(s.hand, go(p, s.dir, 1, 0, -0.35), s.el, 0.34, 0.045);
     hoop(s, p, 0.9, 0, 0.34);
     B.crack(s.to.x, s.to.z, 0.9, s.el, 1.1);
-    s.fx.shell(s.hand.x, s.hand.y, s.hand.z);
-  },
-  /** 床で跳ねて、斜め上へ抜ける */
-  ricochet: (s) => {
-    const B = s.fx.blaze,
-      p = floor(go(s.to, s.dir, -0.9));
-    B.flare(s.hand.x, s.hand.y, s.hand.z, 0.8, s.el, 0.1);
-    B.trace(s.hand, p, s.el, 0.26, 0.03);
-    B.sparks(p.x, p.y, p.z, 10, SPARK, 7, 1.2);
-    s.later(0.04, () => B.trace(p, go(s.to, s.dir, 1.4, 0, 2.2), s.el, 0.36, 0.04));
     s.fx.shell(s.hand.x, s.hand.y, s.hand.z);
   },
   /** 宙の相手を撃ち、最後に叩き落とす */

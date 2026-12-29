@@ -13,22 +13,16 @@ const all = Object.entries(STYLES) as [StyleId, (typeof STYLES)[StyleId]][],
   total = (m: MoveDef) => m.dmg * m.hits.length;
 const NAMES: Record<StyleId, string[]> = {
   fists: [
-    '黒曜・崩牙',
     '灰燼・双連撃',
     '断罪の鉄槌',
     '蒼天昇撃',
-    '隕星・肘壊',
     '影歩・零距離閃',
-    '震脈波・羅刹',
     '絶脈・鎖骨砕',
     '天狼・覇光掌',
     '終焉掌・無明崩壊',
   ],
   harisen: [
     '宵闇・抜閃',
-    '霜月・二段返',
-    '黒棺・縦断',
-    '逆鱗・昇竜斬',
     '天翔兜割',
     '幽鬼・すり抜け閃',
     '嵐舞・三日月払',
@@ -37,10 +31,7 @@ const NAMES: Record<StyleId, string[]> = {
     '黒武者・九曜葬',
   ],
   rulers: [
-    '雙牙・影刈',
     '螺旋・双刃舞',
-    '挟撃・顎砕',
-    '緋燕・双翼揚',
     '夜叉・空中乱斬',
     '双影・背後襲',
     '千刃・旋風輪',
@@ -49,10 +40,7 @@ const NAMES: Record<StyleId, string[]> = {
     '絶界・九十九乱舞',
   ],
   stapler: [
-    '鉛の宣告',
     '断続・双弾',
-    '穿骨・膝崩',
-    '跳弾・昇撃',
     '蒼穹・撃墜弾',
     '影滑り・制圧射',
     '扇面・掃射',
@@ -61,14 +49,13 @@ const NAMES: Record<StyleId, string[]> = {
     '審判・終末照準',
   ],
   psy: [
-    '虚空・微塵',
-    '深淵読本・鎖縛',
-    '重圧・戒律',
-    '反転・浮遊陣',
-    '星霜・断片',
-    '位相・歪曲',
-    '境界・蝕領域',
-    '禁忌・反響鏡',
+    'ファイアーボール',
+    'トルネード',
+    'ライトニング',
+    'ブリザード',
+    'シャイニングレイ',
+    'ブラックホール',
+    'アトミックレイ',
     'クリムゾンフレア',
     '邪王炎殺黒龍殺',
   ],
@@ -91,7 +78,7 @@ describe('武器ごとの技', () => {
           expect(a.tail + b.lead, `${id} ${m.name} ${i}`).toBeGreaterThan(0.3);
         }
   });
-  it('5武器×10技の名前と並びは、定義書のとおり。どの技にも読みと専用の光がある', () => {
+  it('技の名前と並びは、決めたとおり。どの技にも読みと専用の光がある', () => {
     const arts: string[] = [];
     for (const [id, s] of all) {
       expect([...s.techs.map((m) => m.name), SPECIALS[id].name, ARTES[id].name], id).toEqual(NAMES[id]);
@@ -103,10 +90,10 @@ describe('武器ごとの技', () => {
       }
       for (const d of [SPECIALS[id], ARTES[id]]) expect(d.read, d.name).toMatch(/^[ぁ-んー・]+$/);
     }
-    expect(new Set(arts).size).toBe(40);
+    expect(new Set(arts).size).toBe(27);
   });
   it('天翔兜割は、頂点で0.15秒とどまって真下へ斬り、着地した後に次の振りがない', () => {
-    const m = STYLES.harisen.techs[4];
+    const m = STYLES.harisen.techs[1];
     expect([m.name, m.hits, m.hold, m.still]).toEqual(['天翔兜割', ['down'], 0.15, true]);
     expect(m.high).toBeGreaterThan(2);
   });
@@ -123,21 +110,22 @@ describe('武器ごとの技', () => {
       expect(s.attack.cost, id).toBe(0);
     }
   });
-  it('技は武器ごとに8種類あり、ランクが上がるごとに順に使える', () => {
+  it('技は武器ごとに5種類（魔導書は7種類）あり、ランクが上がるごとに順に使える', () => {
     for (const [id, s] of all) {
-      expect(s.techs.length, id).toBe(8);
-      expect(techsOf(id, 1).length, id).toBe(4);
-      for (const { rank } of TIERS) expect(techsOf(id, rank).at(-1)!.rank, id).toBe(rank);
+      const n = id === 'psy' ? 7 : 5;
+      expect(s.techs.length, id).toBe(n);
+      expect(techsOf(id, 1).length, id).toBe(n === 7 ? 3 : 2);
+      for (const { rank } of TIERS[n]) expect(techsOf(id, rank).at(-1)!.rank, id).toBe(rank);
       expect(techsOf(id, RANK_MAX), id).toEqual(s.techs);
     }
   });
   it('上の段の技ほど、やる気を多く使い、ランクが高く、強い', () => {
     for (const [id, s] of all) {
-      for (let i = 1; i < 8; i++) {
+      for (let i = 1; i < s.techs.length; i++) {
         expect(s.techs[i].cost, `${id} ${s.techs[i].name}`).toBeGreaterThan(s.techs[i - 1].cost);
         expect(s.techs[i].rank, `${id} ${s.techs[i].name}`).toBeGreaterThanOrEqual(s.techs[i - 1].rank);
       }
-      expect(s.techs[7].cost).toBeLessThanOrEqual(100);
+      expect(s.techs.at(-1)!.cost).toBeLessThanOrEqual(100);
       const solo = s.techs.filter((m) => m.area === 'one').map(total);
       for (let i = 1; i < solo.length; i++) expect(solo[i], id).toBeGreaterThan(solo[i - 1]);
     }
@@ -154,13 +142,13 @@ describe('武器ごとの技', () => {
           s.techs.map((m) => [m.way, m.via, m.art, m.hits, m.high, m.area, m.shot?.n, m.multi, m.float].join('/')),
         ).size,
         id,
-      ).toBe(8);
+      ).toBe(s.techs.length);
   });
   it('武器ごとに技名と技表が違う', () => {
     for (const [id] of all) {
       const n = every(id).map((m) => m.name);
       expect(new Set(n).size, id).toBe(n.length);
-      expect(moveList(id).length).toBe(11);
+      expect(moveList(id).length).toBe(STYLES[id].techs.length + 3);
     }
     expect(new Set(all.map(([id]) => JSON.stringify(moveList(id)))).size).toBe(all.length);
   });

@@ -6,23 +6,23 @@ import {
   finishPhaseOf,
   progressAt,
   UNIT_FINISH,
-  WEAPON_SKILLS_50,
+  WEAPON_FINISH,
 } from '../../src/config/finish';
 import { STYLES } from '../../src/config/moves';
 import { ARTES } from '../../src/config/artes';
 import { lastHit, SEAL } from '../../src/config/specials';
 
-const all = [...Object.values(WEAPON_SKILLS_50).flat(), ...Object.values(UNIT_FINISH)];
+const all = [...Object.values(WEAPON_FINISH).flat(), ...Object.values(UNIT_FINISH)];
 describe('技の締めの光', () => {
-  it('50技とユニット必殺の全てに型があり、6つの型を全て使う', () => {
-    for (const [id, L] of Object.entries(WEAPON_SKILLS_50)) {
-      expect(L, id).toHaveLength(10);
+  it('全ての技とユニット必殺の全てに型があり、6つの型を全て使う', () => {
+    for (const [id, L] of Object.entries(WEAPON_FINISH)) {
+      expect(L, id).toHaveLength(STYLES[id as keyof typeof STYLES].techs.length + 2);
       STYLES[id as keyof typeof STYLES].techs.forEach((m, i) => expect(m.finishVfxPreset, m.name).toBe(L[i]));
     }
     expect(new Set(all.map((f) => f.preset)).size).toBe(6);
-    expect(WEAPON_SKILLS_50.psy[9].preset).toBe('black_dragon');
+    expect(WEAPON_FINISH.psy.at(-1)!.preset).toBe('black_dragon');
     // 天翔兜割は、縦の1本だけ
-    expect(WEAPON_SKILLS_50.harisen[4]).toMatchObject({ preset: 'slash_cross', n: 1, tilt: 1.57 });
+    expect(WEAPON_FINISH.harisen[1]).toMatchObject({ preset: 'slash_cross', n: 1, tilt: 1.57 });
   });
   it('止め・画角・溜め・反転は、決めた範囲に収まる', () => {
     for (const f of all) {
@@ -57,7 +57,7 @@ describe('技の締めの光', () => {
   it('黒龍殺は、両手を突き出す瞬間に放たれる', () => {
     const d = ARTES.psy,
       out = d.pose.find((q) => q[1] === 'unleash')![0] + SEAL.push;
-    expect(lastHit(d) - WEAPON_SKILLS_50.psy[9].strike! - FINISH_FEEL.squeeze).toBeCloseTo(out, 1);
+    expect(lastHit(d) - WEAPON_FINISH.psy.at(-1)!.strike! - FINISH_FEEL.squeeze).toBeCloseTo(out, 1);
     expect(d.cry).toContain(d.name);
   });
 });

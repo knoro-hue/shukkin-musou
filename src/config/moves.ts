@@ -1,10 +1,10 @@
 /**
  * 武器ごとの技。ここだけを変えれば、動き・威力・光・技表の全てに反映される。
- * 「攻撃」は渾身の1撃。「技」は武器ごとに8種類（1〜5 通常、6〜8 特殊）で、上の段ほど強く、やる気も多く使う。
- * 9番目の必殺は specials.ts、10番目の奥義は artes.ts。光の形は render/arts.ts。
+ * 「攻撃」は渾身の1撃。「技」は武器ごとに5種類（魔導書だけ7種類）で、上の段ほど強く、やる気も多く使う。
+ * 必殺は specials.ts、奥義は artes.ts。光の形は render/arts.ts。
  */
 import type { ArtId } from '../render/arts';
-import { WEAPON_SKILLS_50, type FinishVfx } from './finish';
+import { WEAPON_FINISH, type FinishVfx } from './finish';
 import { NODES } from './arms';
 import { ARTES } from './artes';
 import type { CraftId } from './crafts';
@@ -77,20 +77,29 @@ export interface Style {
   /** 離れて戦う */ far: boolean;
   /** 振りの速さの倍率 */ quick: number;
   /** 命令の「攻撃」。1撃だけ */ attack: MoveDef;
-  /** 弱い順に8種類 */ techs: MoveDef[];
+  /** 弱い順 */ techs: MoveDef[];
   /** 敵の攻撃を受け流した後の反撃。必ず、持っている武器で打つ */ counter: SwingRef;
 }
-/** 技の8段。上の段ほど、必要なランク・やる気・威力（合計）が大きい */
-export const TIERS = [
-  { rank: 1, cost: 12, dmg: 54 },
-  { rank: 1, cost: 18, dmg: 62 },
-  { rank: 1, cost: 24, dmg: 72 },
-  { rank: 1, cost: 32, dmg: 84 },
-  { rank: 3, cost: 42, dmg: 98 },
-  { rank: 6, cost: 54, dmg: 114 },
-  { rank: 10, cost: 68, dmg: 132 },
-  { rank: 16, cost: 84, dmg: 152 },
-];
+type Tier = { rank: number; cost: number; dmg: number };
+/** 技の段。上の段ほど、必要なランク・やる気・威力（合計）が大きい。最初から2つ以上使え、最後の1つはランク10か16で覚える */
+export const TIERS: Record<5 | 7, readonly Tier[]> = {
+  5: [
+    { rank: 1, cost: 12, dmg: 54 },
+    { rank: 1, cost: 24, dmg: 72 },
+    { rank: 3, cost: 42, dmg: 98 },
+    { rank: 6, cost: 60, dmg: 120 },
+    { rank: 10, cost: 84, dmg: 152 },
+  ],
+  7: [
+    { rank: 1, cost: 12, dmg: 54 },
+    { rank: 1, cost: 20, dmg: 66 },
+    { rank: 1, cost: 30, dmg: 82 },
+    { rank: 3, cost: 42, dmg: 98 },
+    { rank: 6, cost: 54, dmg: 114 },
+    { rank: 10, cost: 68, dmg: 132 },
+    { rank: 16, cost: 84, dmg: 152 },
+  ],
+};
 /** 全員に届く技は、1人あたりを軽くする */
 const SPREAD = 0.74;
 type Opt = Partial<MoveDef>;
@@ -119,7 +128,7 @@ const hit = (name: string, dmg: number, ref: SwingRef, crush: number, o: Opt = {
   /** power は武器の重さによる威力の倍率 */
   ladder = (power: number, L: Opt[]): MoveDef[] =>
     L.map((m, i) => {
-      const { rank, cost, dmg } = TIERS[i],
+      const { rank, cost, dmg } = TIERS[L.length as 5 | 7][i],
         area = m.area ?? 'one',
         all = area === 'all' ? SPREAD : 1;
       return {
@@ -144,12 +153,6 @@ export const STYLES: Record<StyleId, Style> = {
     quick: 1.12,
     attack: hit('牙突拳', 44, 'lunge', 5, { word: 'ドゴッ' }),
     techs: ladder(1, [
-      tech('黒曜・崩牙', 'こくよう・ほうが', ['lead', 'straight'], 3, 'hook', {
-        via: 'jab',
-        tempo: 1.2,
-        word: 'ドゴッ',
-        stage: 'hoga',
-      }),
       tech('灰燼・双連撃', 'かいじん・そうれんげき', ['body', 'chopL'], 3, 'rise', {
         via: 'dent',
         tempo: 1.1,
@@ -158,25 +161,10 @@ export const STYLES: Record<StyleId, Style> = {
       }),
       tech('断罪の鉄槌', 'だんざいのてっつい', ['dive'], 9, 'hammer', { hold: 0.15, word: 'ズドン', stage: 'tettsui' }),
       tech('蒼天昇撃', 'そうてんしょうげき', ['upper'], 6, 'soar', { launch: true, word: 'ドッゴォ', stage: 'shoten' }),
-      tech('隕星・肘壊', 'いんせい・ちゅうかい', ['elbow'], 8, 'spike', {
-        float: 1.5,
-        high: 2.4,
-        hold: 0.12,
-        slam: true,
-        word: 'ズガァン',
-        stage: 'insei',
-      }),
       tech('影歩・零距離閃', 'かげあゆみ・ぜろきょりせん', ['palm'], 8, 'pierce', {
         way: 'blink',
         word: 'ズンッ',
         stage: 'zero',
-      }),
-      tech('震脈波・羅刹', 'しんみゃくは・らせつ', ['palms'], 6, 'fan', {
-        way: 'stay',
-        area: 'all',
-        launch: true,
-        word: 'ズオォォ',
-        stage: 'rasetsu',
       }),
       tech('絶脈・鎖骨砕', 'ぜつみゃく・さこつくだき', ['straight'], 9, 'lock', {
         way: 'blink',
@@ -194,28 +182,12 @@ export const STYLES: Record<StyleId, Style> = {
     quick: 1.14,
     attack: hit('月牙', 43, 'cross', 4, { multi: 2, tempo: 0.92, word: 'ザンッ' }),
     techs: ladder(0.98, [
-      tech('雙牙・影刈', 'そうが・かげかり', ['slashA~', 'slashA'], 3, 'neck', {
-        via: 'low',
-        tempo: 1.25,
-        word: 'ザシュッ',
-        stage: 'kagekari',
-      }),
       tech('螺旋・双刃舞', 'らせん・そうじんぶ', ['slashA', 'slashB', 'cross', 'back'], 2, 'helix', {
         via: 'helix',
         tempo: 1.45,
         spin: 1,
         word: 'ザザザンッ',
         stage: 'rasen',
-      }),
-      tech('挟撃・顎砕', 'きょうげき・がくさい', ['xcut'], 9, 'scissor', {
-        hold: 0.12,
-        word: 'ガキンッ',
-        stage: 'kyogeki',
-      }),
-      tech('緋燕・双翼揚', 'ひえん・そうよくあげ', ['wings'], 5, 'wings', {
-        launch: true,
-        word: 'ザァンッ',
-        stage: 'hien',
       }),
       tech('夜叉・空中乱斬', 'やしゃ・くうちゅうらんざん', ['slashA', 'slashB', 'xcut'], 3, 'talon', {
         via: 'whirl',
@@ -263,22 +235,6 @@ export const STYLES: Record<StyleId, Style> = {
         word: 'シャッ',
         stage: 'bassen',
       }),
-      tech('霜月・二段返', 'しもつき・にだんがえし', ['cross', 'back'], 4, 'recut', {
-        via: 'kesa',
-        tempo: 1.2,
-        word: 'ズバッ',
-        stage: 'shimotsuki',
-      }),
-      tech('黒棺・縦断', 'くろひつぎ・じゅうだん', ['down'], 10, 'coffin', {
-        hold: 0.2,
-        word: 'ガァンッ',
-        stage: 'kokkan',
-      }),
-      tech('逆鱗・昇竜斬', 'げきりん・しょうりゅうざん', ['low'], 6, 'dragon', {
-        launch: true,
-        word: 'ズバァン',
-        stage: 'gekirin',
-      }),
       tech('天翔兜割', 'てんしょうかぶとわり', ['down'], 9, 'kabuto', {
         high: 5.2,
         hold: 0.15,
@@ -312,25 +268,12 @@ export const STYLES: Record<StyleId, Style> = {
     quick: 1,
     attack: hit('魔弾', 44, 'fire', 4, { shot: SLUG, word: 'ズドン' }),
     techs: ladder(1, [
-      tech('鉛の宣告', 'なまりのせんこく', ['fire'], 5, 'shot', { shot: SLUG, word: 'ズドン' }),
       tech('断続・双弾', 'だんぞく・そうだん', ['fire', 'fire'], 4, 'double', {
         via: 'shot',
         shot: BULLET,
         tempo: 1.3,
         word: 'ババンッ',
         stage: 'sodan',
-      }),
-      tech('穿骨・膝崩', 'せんこつ・ひざくずし', ['fire'], 11, 'knee', {
-        shot: SLUG,
-        hold: 0.2,
-        stun: true,
-        word: 'ドガッ',
-      }),
-      tech('跳弾・昇撃', 'ちょうだん・しょうげき', ['fire'], 6, 'ricochet', {
-        shot: SLUG,
-        launch: true,
-        word: 'ギィンッ',
-        stage: 'chodan',
       }),
       tech('蒼穹・撃墜弾', 'そうきゅう・げきついだん', ['fire', 'fire'], 4, 'shootdown', {
         via: 'shot',
@@ -374,45 +317,39 @@ export const STYLES: Record<StyleId, Style> = {
     quick: 1,
     attack: hit('魔弾', 44, 'invoke', 4, { way: 'stay', shot: { ...ORB, n: 2 }, multi: 2, word: 'キィン' }),
     techs: ladder(1, [
-      spell('虚空・微塵', 'こくう・みじん', 5, 'mote', { element: 'fire', word: 'ゴォッ', stage: 'mijin' }),
-      spell('深淵読本・鎖縛', 'しんえんどくほん・さばく', 4, 'chains', {
+      spell('ファイアーボール', 'ふぁいあーぼーる', 5, 'mote', { element: 'fire', word: 'ゴォッ', stage: 'mijin' }),
+      spell('トルネード', 'とるねーど', 4, 'chains', {
         element: 'wind',
         stun: true,
         word: 'ズバババッ',
         stage: 'sabaku',
       }),
-      spell('重圧・戒律', 'じゅうあつ・かいりつ', 11, 'gravity', {
+      spell('ライトニング', 'らいとにんぐ', 11, 'gravity', {
         element: 'bolt',
         word: 'ズガァァン',
         stage: 'kairitsu',
       }),
-      spell('反転・浮遊陣', 'はんてん・ふゆうじん', 5, 'reverse', {
+      spell('ブリザード', 'ぶりざーど', 5, 'reverse', {
         element: 'water',
         launch: true,
         word: 'ザシュッ',
         stage: 'fuyujin',
       }),
-      spell('星霜・断片', 'せいそう・だんぺん', 8, 'plates', {
+      spell('シャイニングレイ', 'しゃいにんぐれい', 8, 'plates', {
         element: 'light',
         float: 1.5,
         slam: true,
         word: 'ズドドドッ',
         stage: 'danpen',
       }),
-      spell('位相・歪曲', 'いそう・わいきょく', 7, 'phase', {
-        element: 'earth',
-        dark: true,
-        word: 'メキメキッ',
-        stage: 'waikyoku',
-      }),
-      spell('境界・蝕領域', 'きょうかい・しょくりょういき', 7, 'domain', {
+      spell('ブラックホール', 'ぶらっくほーる', 7, 'domain', {
         element: 'earth',
         stage: 'shoku',
         area: 'all',
         multi: 6,
         word: 'ゴォォォッ',
       }),
-      spell('禁忌・反響鏡', 'きんき・はんきょうきょう', 10, 'mirror', {
+      spell('アトミックレイ', 'あとみっくれい', 10, 'mirror', {
         element: 'light',
         dark: true,
         stun: true,
@@ -426,7 +363,7 @@ export const STYLES: Record<StyleId, Style> = {
 // 締めの光は、定義書の Slot の並び（config/finish.ts）から付ける
 for (const [id, s] of Object.entries(STYLES))
   s.techs.forEach((m, i) => {
-    m.finishVfxPreset = WEAPON_SKILLS_50[id as StyleId][i];
+    m.finishVfxPreset = WEAPON_FINISH[id as StyleId][i];
     // 技の弾は、放つ段階が見える長さで飛ぶ。矢になるものは、さらに長く
     if (m.shot) m.shot = { ...m.shot, fly: m.finishVfxPreset.preset === 'light_arrows' ? 0.2 : 0.14 };
   });

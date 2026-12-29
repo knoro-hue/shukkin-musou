@@ -90,11 +90,11 @@ describe('声', () => {
     }
     for (const id of HERO_IDS) for (const k of keys) expect(filesOf(id, k).length, `${id} ${k}`).toBeGreaterThan(0);
   });
-  it('40の技に、1つずつ違う短い詠唱と決め台詞がある', () => {
+  it('どの技にも、1つずつ違う短い詠唱と決め台詞がある', () => {
     const all = Object.values(VERSES).flat();
-    expect(all).toHaveLength(40);
-    expect(new Set(all.map((q) => q.chant)).size).toBe(40);
-    expect(new Set(all.map((q) => q.release)).size).toBe(40);
+    expect(all).toHaveLength(27);
+    expect(new Set(all.map((q) => q.chant)).size).toBe(27);
+    expect(new Set(all.map((q) => q.release)).size).toBe(27);
     for (const q of all) expect(Math.max(q.chant.length, q.release.length), q.chant).toBeLessThanOrEqual(9);
   });
   it('強敵は全員、大技・崩れ・倒れの声がある', () => {
