@@ -26,11 +26,11 @@ export interface BossDef {
 export const BOSSES: Record<BossId, BossDef> = {
   M: {
     letter: 'M',
-    callName: '部長 長田',
+    callName: 'エグゼクティブ・オフィサー 松浦',
     ability: '無限会議',
     abilityEn: 'MEETING',
-    realName: '長田 めぐる',
-    realTitle: '無限会議部長',
+    realName: '松浦 めぐる',
+    realTitle: '無限会議の主',
     hp: 1040,
     pace: 0.82,
     radius: 0.62,
@@ -43,7 +43,7 @@ export const BOSSES: Record<BossId, BossDef> = {
   },
   C: {
     letter: 'C',
-    callName: '部長 尾崎',
+    callName: 'エグゼクティブ・オフィサー 尾崎',
     ability: '経費削減',
     abilityEn: 'COST CUT',
     realName: '尾崎 せつ',
@@ -60,10 +60,10 @@ export const BOSSES: Record<BossId, BossDef> = {
   },
   G: {
     letter: 'G',
-    callName: '部長 西村',
+    callName: 'エグゼクティブ・オフィサー 佐久間',
     ability: '根性論',
     abilityEn: 'GUTS',
-    realName: '西村 熱斗',
+    realName: '佐久間 熱斗',
     realTitle: '根性論の獅子',
     hp: 910,
     pace: 0.88,
@@ -124,7 +124,7 @@ export const BOSS_ACTS = {
 } satisfies Record<BossId, Record<string, FoeAct>>;
 export const BOSS_RULE = {
   /** 尾崎が攻めに転じる体力と、手番の早まり */ spree: { at: 0.5, pace: 1.15 },
-  /** 西村が仲間を呼ぶ体力と、その人数 */ call: { at: [0.72, 0.38], n: 2 },
+  /** 佐久間が仲間を呼ぶ体力と、その人数 */ call: { at: [0.72, 0.38], n: 2 },
   /** ハンコリオンの段階が変わる体力と、最終承認までの手番 */ phase: 0.5,
   last: 0.15,
   count: 3,

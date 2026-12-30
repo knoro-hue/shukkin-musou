@@ -32,13 +32,13 @@ export const STAT_IDS = Object.keys(STATS) as StatId[];
 /** 倒すと落とすカケラ */
 export type ShardId = 'post' | 'meet' | 'cost' | 'guts' | 'top' | 'trump' | 'lr';
 export const SHARDS: Record<ShardId, { name: string; from: string }> = {
-  post: { name: '霊銀のカケラ', from: '木村・飯干・松浦' },
-  meet: { name: '風晶のカケラ', from: '部長 長田' },
-  cost: { name: '雷晶のカケラ', from: '部長 尾崎' },
-  guts: { name: '炎晶のカケラ', from: '部長 西村' },
-  top: { name: '天晶のカケラ', from: '社長 永井' },
-  trump: { name: '星晶のカケラ', from: 'ジョーカー 西尾' },
-  lr: { name: '覇晶', from: '社長・専務・ジョーカー・伝説の敵（まれに役職者）' },
+  post: { name: '霊銀のカケラ', from: 'リーダーの4人' },
+  meet: { name: '風晶のカケラ', from: 'エグゼクティブ・オフィサー 松浦' },
+  cost: { name: '雷晶のカケラ', from: 'エグゼクティブ・オフィサー 尾崎' },
+  guts: { name: '炎晶のカケラ', from: 'エグゼクティブ・オフィサー 佐久間' },
+  top: { name: '天晶のカケラ', from: 'プレジデント 永井' },
+  trump: { name: '星晶のカケラ', from: 'ジョーカーの2人' },
+  lr: { name: '覇晶', from: 'プレジデント・御堂・ジョーカー・伝説の敵（まれに役職者）' },
 };
 export const SHARD_IDS = Object.keys(SHARDS) as ShardId[];
 export type Price = { money?: number } & Partial<Record<ShardId, number>>;
@@ -46,6 +46,7 @@ export type Price = { money?: number } & Partial<Record<ShardId, number>>;
 export const DROPS: Record<string, [ShardId, number]> = {
   kawabe: ['post', 70],
   noguchi: ['post', 55],
+  nagashima: ['post', 50],
   morishita: ['post', 45],
   M: ['meet', 90],
   C: ['cost', 90],
@@ -56,6 +57,7 @@ export const DROPS: Record<string, [ShardId, number]> = {
 /** 役職者がさらに落とす、珍しい素材の個数。1未満は確率。覇晶（LR用）だけは絞る */
 export const EXTRA: Record<string, Partial<Record<ShardId, number>>> = {
   morishita: { top: 2, lr: 0.1 },
+  nagashima: { top: 2, lr: 0.1 },
   noguchi: { top: 2, lr: 0.1 },
   kawabe: { top: 3, trump: 0.3, lr: 0.15 },
   M: { top: 5, trump: 1, lr: 0.35 },

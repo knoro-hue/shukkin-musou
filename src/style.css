@@ -263,54 +263,95 @@ button {
 #boss .bar i.main {
   background: linear-gradient(90deg, var(--ice), #7fb0cc);
 }
+/* 行き先の案内。親指の届く高さで、ボタンと同じ側の端に付ける。端の矢印で畳める */
 #quest {
   position: absolute;
-  z-index: 8;
-  left: calc(var(--sl) + 14px);
-  top: calc(var(--st) + 100px);
-  max-width: calc(100cqw - 28px);
-  padding: 5px 26px 6px 12px;
-  background: linear-gradient(90deg, var(--pane) 60%, #0a152400);
-  border-left: 2px solid var(--ice);
+  z-index: 9;
+  right: var(--sr);
+  bottom: calc(var(--sb) + 292px);
+  display: flex;
+  max-width: 78cqw;
   pointer-events: auto;
+}
+#quest button {
+  min-height: 52px;
+  padding: 0;
+  color: var(--ice);
+  text-align: left;
+  background: var(--pane);
   touch-action: none;
 }
+#quest .run {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px 7px 10px;
+  border-left: 3px solid var(--ice);
+}
+#quest .run div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  width: max-content;
+  max-width: 142px;
+}
 #quest b {
-  font: 700 14px var(--gothic);
-  color: var(--line);
   margin-right: 10px;
-  letter-spacing: 0.08em;
+  white-space: nowrap;
+  font: 700 14px/1.35 var(--gothic);
+  color: var(--line);
 }
 #quest span {
+  grid-column: 1 / -1;
   font: 500 15px/1.35 var(--gothic);
+  line-break: strict;
+  word-break: auto-phrase;
 }
-#quest i {
-  display: block;
+#quest small {
+  text-align: right;
   font: 500 14px/1.3 var(--gothic);
   color: var(--line);
-  opacity: 0.85;
 }
-#quest i::before {
-  content: '';
-  display: inline-block;
-  margin-right: 6px;
-  border: solid transparent;
-  border-width: 5px 0 5px 8px;
-  border-left-color: currentColor;
+/* 三角は歩き出す、四角は止まる */
+#quest .run i {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  background: var(--ice);
+  clip-path: polygon(18% 6%, 94% 50%, 18% 94%);
 }
-#quest.auto {
-  border-left-width: 5px;
-  background: linear-gradient(90deg, #1b4a78 60%, #0a152400);
+#quest.auto .run {
+  background: #1b4a78;
 }
-#quest.auto i {
+#quest.auto .run i {
+  clip-path: inset(16%);
+}
+#quest.auto small {
   color: #fff;
-  opacity: 1;
 }
-#quest.auto i::before {
-  width: 9px;
-  height: 9px;
-  border: 0;
-  background: currentColor;
+#quest .fold {
+  flex: none;
+  width: 44px;
+  border-left: 1px solid var(--hair);
+}
+#quest .fold::before {
+  content: '';
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: auto;
+  border: solid var(--ice);
+  border-width: 3px 3px 0 0;
+  transform: translateX(-2px) rotate(45deg);
+}
+#quest.shut .run div {
+  display: none;
+}
+#quest.shut .run {
+  padding-inline: 12px;
+}
+#quest.shut .fold::before {
+  transform: translateX(2px) rotate(-135deg);
 }
 #combo {
   position: absolute;
@@ -718,6 +759,49 @@ button {
 .left .act {
   right: auto;
   left: calc(var(--sl) + var(--x));
+}
+/* 左利き：画面の並びを左右反転する。文字の向きは変えない */
+.left #quest {
+  right: auto;
+  left: var(--sl);
+  flex-direction: row-reverse;
+}
+.left #quest .run {
+  border-width: 0 3px 0 0;
+  border-right: 3px solid var(--ice);
+}
+.left #quest .fold {
+  border-width: 0 1px 0 0;
+  border-right: 1px solid var(--hair);
+}
+.left #quest .fold::before {
+  transform: translateX(2px) rotate(-135deg);
+}
+.left #quest.shut .fold::before {
+  transform: translateX(-2px) rotate(45deg);
+}
+.left :is(#hud, #dock, #cmd, #cmd .grid2, #cmd .aimrow, #talk .op) {
+  direction: rtl;
+}
+.left :is(#hud, #dock, #cmd .grid2, #cmd .aimrow, #talk .op) > * {
+  direction: ltr;
+}
+.left #talk .btn[data-hit] {
+  right: auto;
+  left: -1px;
+}
+.left #clock {
+  margin: 0 0 0 56px;
+}
+.left #hud::before {
+  transform: scaleX(-1);
+}
+.left #pause {
+  right: auto;
+  left: calc(var(--sl) + 14px);
+}
+#cmd .aim .post {
+  display: none;
 }
 
 /* 街や会社では、話す・殴るだけを親指の下に置く */
@@ -1260,6 +1344,21 @@ button {
   padding: 7px 44px 8px 14px;
   border-left: 2px solid var(--ice);
   border-bottom: 1px solid var(--hair);
+}
+#talk .nm {
+  white-space: nowrap;
+}
+.post {
+  margin-right: 8px;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+#versus b small {
+  font-size: 17px;
+  letter-spacing: 0;
+}
+#versus b .more {
+  margin-left: 14px;
 }
 #talk .me .nm {
   background: linear-gradient(90deg, var(--ice) 60%, #e8f4fb00);

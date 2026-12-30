@@ -182,7 +182,7 @@ export function streetOf(seed: number, day: number, evening: boolean) {
   (['tour', 'pack'] as const).forEach((id, i) => {
     if (r(20 + i) < PARTY.chance[id]) party[id] = free.pop()!;
   });
-  const n = JERK.count.find(([p]) => r(22) < p)?.[1] ?? 2,
+  const n = JERK.count.find(([p]) => r(22) < p)?.[1] ?? 1,
     jerks: Meeting[] = PESTS.map((p, i) => ({ id: p.id, r: r(24 + i) }))
       .sort((a, b) => a.r - b.r)
       .slice(0, n)
@@ -323,6 +323,11 @@ export const COLLECTOR = 'collector';
 /** ジョーカーがいる夜か。4週に一度は必ず */
 export const jokerOut = (seed: number, day: number, evening: boolean) =>
   evening && (weekOf(day) % 4 === 0 || roll(seed, day, 77) < JOKER.chance);
+/** その夜に出るのは、2人のどちらか。必ず出る週は交互 */
+export const jokerOf = (seed: number, day: number) => {
+  const w = weekOf(day);
+  return w % 4 === 0 ? (w / 4 + 1) % 2 : roll(seed, day, 78) < 0.5 ? 0 : 1;
+};
 /** メインストーリーの出番だけ現れる人 */
 const sagaNpc = (
   id: string,
@@ -349,7 +354,7 @@ const sagaNpc = (
   },
 });
 export const NPCS: NpcDef[] = [
-  sagaNpc('mido', '専務 御堂', 'office', 0, -21, 0, LOOKS.mido, 'fold'),
+  sagaNpc('mido', 'バイスプレジデント 御堂', 'office', 0, -21, 0, LOOKS.mido, 'fold'),
   sagaNpc('hiruma', '社長 蛭間', 'akiba', -66, -79.6, -P / 2, LOOKS.hiruma, 'fold'),
   sagaNpc('hiruma2', '社長 蛭間', 'akiba', -66, -79.6, -P / 2, LOOKS.hiruma),
   sagaNpc('shiraishi', '税務調査官 白石', 'akiba', -148.5, -113.4, P, LOOKS.shiraishi),
@@ -401,33 +406,38 @@ export const NPCS: NpcDef[] = [
     },
   },
   // --- 帰り道の隠し強敵 ---
-  {
-    id: JOKER.id,
+  ...JOKER.names.map((name, i): NpcDef => ({
+    id: i ? 'joker2' : JOKER.id,
     stage: 'akiba',
-    name: JOKER.name,
+    name,
     x: -131.5,
     z: -113.5,
     dir: -P * 0.7,
     pose: 'fold',
-    model: LOOKS.joker,
+    model: i ? LOOKS.joker2 : LOOKS.joker,
     foe: 'joker',
-    when: (l, e) => jokerOut(l.seed, l.day, e),
+    when: (l, e) => jokerOut(l.seed, l.day, e) && jokerOf(l.seed, l.day) === i,
     *talk(c) {
-      const n = JOKER.name,
-        w = c.life.jokers ?? 0;
+      const w = c.life.jokers ?? 0,
+        other = JOKER.names[1 - i].split(' ')[1];
       yield say(
-        n,
+        name,
         w
-          ? `また会ったね。${w}敗では、まだ足りないらしい。`
-          : 'こんばんは。社内の誰よりも強い人間が、なぜ外にいると思う？',
+          ? i
+            ? `${other}から聞いたよ。${w}回も勝ったんだって？ 次は、こちらの番だ。`
+            : `また会ったね。${w}敗では、まだ足りないらしい。`
+          : i
+            ? 'こんばんは。切り札が1枚だけだと、誰が決めた？'
+            : 'こんばんは。社内の誰よりも強い人間が、なぜ外にいると思う？',
       );
       if (
-        (yield ask(`勝てば賞金${yen(REWARD.joker.yen[0])}。勝負するかい？`, ['勝負する', '今日はやめておく'], n)) === 0
+        (yield ask(`勝てば賞金${yen(REWARD.joker.yen[0])}。勝負するかい？`, ['勝負する', '今日はやめておく'], name)) ===
+        0
       )
         c.after.hit = true;
-      else yield say(n, '賢明だ。4週に一度は、必ずここにいるよ。');
+      else yield say(name, `賢明だ。4週に一度は、私か${other}が、必ずここにいるよ。`);
     },
-  },
+  })),
   // --- 通勤路 ---
   {
     id: 'staff',
@@ -566,15 +576,15 @@ export const NPCS: NpcDef[] = [
   {
     id: 'sakura',
     stage: 'office',
-    name: '佐倉',
+    name: 'オフィサー 佐野',
     x: -5.25,
     z: -11.3,
     dir: -P / 2,
     pose: 'sitWork',
     model: LOOKS.sakura,
     foe: 'mate',
-    talk: chat('佐倉', 3, [
-      'おはようございます。長田さんの会議は、結論を先に言うと早く終わりますよ。',
+    talk: chat('オフィサー 佐野', 3, [
+      'おはようございます。松浦さんの会議は、結論を先に言うと早く終わりますよ。',
       '断るなら、早いほうが傷は浅いです。経験上。',
       '昨日の議事録、まだ昨日が終わっていません。',
       '席、代わりましょうか？ ……冗談です。',
@@ -583,45 +593,45 @@ export const NPCS: NpcDef[] = [
   {
     id: 'kuroki',
     stage: 'office',
-    name: '黒木',
+    name: 'オフィサー 村瀬',
     x: 5.25,
     z: -11.3,
     dir: P / 2,
     pose: 'sitWork',
     model: LOOKS.kuroki,
     foe: 'mate',
-    talk: chat('黒木', 4, [
+    talk: chat('オフィサー 村瀬', 4, [
       '……サーバーは生きている。私は、どうだろう。',
       '……尾崎さんは、数字の根拠だけは聞いてくれる。',
-      '……西村さんの声で、監視装置が鳴った。',
+      '……佐久間さんの声で、監視装置が鳴った。',
       '……殴ると、評価が下がる。たまに、上がる。',
     ]),
   },
   {
     id: 'noguchi',
     stage: 'office',
-    name: '飯干係長',
+    name: 'リーダー 飯打',
     ...headAt('noguchi'),
     pose: 'sitWork',
     model: LOOKS.noguchi,
     foe: 'chief',
-    talk: chat('飯干係長', 5, [
+    talk: chat('リーダー 飯打', 5, [
       '私は何も見ていない。君も見ていない。いいね？',
       '仕事？ 席にいれば、向こうからやって来るよ。',
-      '係長とは、謝る係の長のことだ。',
+      'リーダーとは、先頭で謝る人のことだ。',
     ]),
   },
   {
     id: 'tamura',
     stage: 'office',
-    name: '営業 田村',
+    name: 'オフィサー 坂巻',
     x: 5.25,
     z: 4.9,
     dir: P / 2,
     pose: 'sitWork',
     model: LOOKS.tamura,
     foe: 'mate',
-    talk: chat('営業 田村', 6, [
+    talk: chat('オフィサー 坂巻', 6, [
       '領収書って、なくすために存在するんですかね。',
       '集中ゲージは、やる気があると緑が広がるんですよ。',
       '通勤中に暴れてきた日は、仕事がはかどるらしいです。',
@@ -630,14 +640,14 @@ export const NPCS: NpcDef[] = [
   {
     id: 'ichinose',
     stage: 'office',
-    name: '新人 一ノ瀬',
+    name: 'オフィサー 飯星',
     x: 5.25,
     z: 1.5,
     dir: P / 2,
     pose: 'sitWork',
     model: LOOKS.ichinose,
     foe: 'mate',
-    talk: chat('新人 一ノ瀬', 7, [
+    talk: chat('オフィサー 飯星', 7, [
       '先輩、定時って都市伝説ですか？',
       '先輩みたいに断れる大人になりたいです。',
       '昨日、寝言で「承知しました」と言ってたそうです。',
@@ -646,14 +656,14 @@ export const NPCS: NpcDef[] = [
   {
     id: 'kawabe',
     stage: 'office',
-    name: '木村課長',
+    name: 'リーダー 喜田村',
     x: -5.25,
     z: 1.5,
     dir: -P / 2,
     pose: 'sitWork',
     model: LOOKS.kawabe,
     foe: 'chief',
-    talk: chat('木村課長', 8, [
+    talk: chat('リーダー 喜田村', 8, [
       '胃薬を切らしてね。君、持ってない？',
       '頼み事は、まとめて席に持っていくよ。',
       '評価？ 気分だよ。いや、総合的な判断だよ。',
@@ -662,30 +672,62 @@ export const NPCS: NpcDef[] = [
   {
     id: 'morishita',
     stage: 'office',
-    name: '松浦主任',
+    name: 'リーダー 前島',
     x: -5.25,
     z: -14.7,
     dir: -P / 2,
     pose: 'sitWork',
     model: LOOKS.morishita,
     foe: 'chief',
-    talk: chat('松浦主任', 9, [
+    talk: chat('リーダー 前島', 9, [
       '締切は昨日よ。何の、とは言ってないけど。',
       '相手の性格に合わせた一言が、お使いのコツよ。',
       '給料は毎週その週の分が出るわ。勉強に使うか、武器に使うかよ。',
     ]),
   },
   {
+    id: 'kowaku',
+    stage: 'office',
+    name: 'オフィサー 小和朽',
+    x: -5.25,
+    z: 8.3,
+    dir: -P / 2,
+    pose: 'sitWork',
+    model: LOOKS.kowaku,
+    foe: 'mate',
+    talk: chat('オフィサー 小和朽', 14, [
+      '企画書の1枚目だけ、12回直しました。中身は、まだ白紙です。',
+      '松浦さんの会議、始まる前の会議から出ると楽ですよ。',
+      '入口に近い席なので、定時の足音が全部聞こえます。',
+    ]),
+  },
+  {
+    id: 'nagashima',
+    stage: 'office',
+    name: 'リーダー 長島',
+    x: 5.25,
+    z: 8.3,
+    dir: P / 2,
+    pose: 'sitWork',
+    model: LOOKS.nagashima,
+    foe: 'chief',
+    talk: chat('リーダー 長島', 15, [
+      '数字は後からついてくる。……まだ、来ていないがね。',
+      '佐久間さんの朝礼は、耳栓より笑顔で乗り切るんだ。',
+      '坂巻の領収書を見たら、教えてくれ。3枚ほど行方不明だ。',
+    ]),
+  },
+  {
     id: 'president',
     stage: 'office',
-    name: '社長 永井',
+    name: 'プレジデント 永井',
     x: 16,
     z: -36.75,
     dir: 0,
     pose: 'sit',
     model: LOOKS.president,
     foe: 'chief',
-    talk: chat('社長 永井', 13, [
+    talk: chat('プレジデント 永井', 13, [
       'うむ。……で、君は誰だったかな。',
       '最上階？ あそこは、私もまだ入れてもらえない。',
       '「早く帰れ」と額に入れたら、誰も帰らなくなってね。',
@@ -695,13 +737,13 @@ export const NPCS: NpcDef[] = [
   {
     id: 'M',
     stage: 'office',
-    name: '部長 長田',
+    name: 'エグゼクティブ・オフィサー 松浦',
     ...headAt('M'),
     pose: 'sitWork',
     boss: 'M',
     model: () => bossModel('M', false),
     foe: 'chief',
-    talk: chat('部長 長田', 10, [
+    talk: chat('エグゼクティブ・オフィサー 松浦', 10, [
       '今、立ち話をしたね。これは会議だ。議事録を頼む。',
       '会議室は空いているかね。いや、常に私が使っている。',
     ]),
@@ -709,13 +751,13 @@ export const NPCS: NpcDef[] = [
   {
     id: 'C',
     stage: 'office',
-    name: '部長 尾崎',
+    name: 'エグゼクティブ・オフィサー 尾崎',
     ...headAt('C'),
     pose: 'sitWork',
     boss: 'C',
     model: () => bossModel('C', false),
     foe: 'chief',
-    talk: chat('部長 尾崎', 11, [
+    talk: chat('エグゼクティブ・オフィサー 尾崎', 11, [
       'その靴、床を減らしています。静かに歩きなさい。',
       '私に話しかけると、時給から引きます。',
     ]),
@@ -723,13 +765,16 @@ export const NPCS: NpcDef[] = [
   {
     id: 'G',
     stage: 'office',
-    name: '部長 西村',
+    name: 'エグゼクティブ・オフィサー 佐久間',
     ...headAt('G'),
     pose: 'sitWork',
     boss: 'G',
     model: () => bossModel('G', false),
     foe: 'chief',
-    talk: chat('部長 西村', 12, ['声が小さァい！！ もう一度！！', '熱があるだと？ それは情熱だァ！！']),
+    talk: chat('エグゼクティブ・オフィサー 佐久間', 12, [
+      '声が小さァい！！ もう一度！！',
+      '熱があるだと？ それは情熱だァ！！',
+    ]),
   },
   // --- 道をふさぐ集団 ---
   ...partyNpcs('tour'),
@@ -788,7 +833,7 @@ const HAND: Record<string, [string, [string, string], [string, string], [string,
       'うむ。私に、何の用かね。',
       ['要点を3行で伝える', '3行！ 君は話がわかる。通しなさい。'],
       ['書類を丁寧に差し出す', 'うむ、預かろう。'],
-      ['「誰でしたっけ」と聞く', '……社長だ。'],
+      ['「誰でしたっけ」と聞く', '……プレジデントだ。'],
     ],
     [
       'その書類は、長いのかね。',
@@ -839,6 +884,20 @@ const HAND: Record<string, [string, [string, string], [string, string], [string,
       ['「うん」', '…………（無言）'],
     ],
   ],
+  kowaku: [
+    [
+      '今、企画書の題名で悩んでいて。',
+      ['題名を一緒に考える', 'それです！ 中身も書けそうです！'],
+      ['横に置いておく', 'ありがとうございます。あとで見ますね。'],
+      ['「中身は？」と聞く', '…………（目をそらされた）'],
+    ],
+    [
+      'それ、締切はいつですか？',
+      ['余裕のある日を伝える', 'その日までに、必ず。約束します。'],
+      ['書いてあります、と言う', '本当だ。小さく書いてありますね。'],
+      ['「昨日」と答える', '昨日の自分に、言ってください……。'],
+    ],
+  ],
   kuroki: [
     [
       '……何の用だ。',
@@ -864,7 +923,7 @@ const HAND: Record<string, [string, [string, string], [string, string], [string,
       'また誰かの尻拭いか？',
       ['お茶も一緒に出す', '……君は出世するよ。'],
       ['うなずく', 'だろうな。貸しなさい。'],
-      ['係長の件です、と言う', '私の!? 何の!?'],
+      ['リーダーの件です、と言う', '私の!? 何の!?'],
     ],
   ],
   morishita: [
@@ -876,7 +935,7 @@ const HAND: Record<string, [string, [string, string], [string, string], [string,
     ],
     [
       'それ、私の仕事だっけ？',
-      ['「主任の一押しで決まります」', '……上手ね。はい、押したわ。'],
+      ['「リーダーの一押しで決まります」', '……上手ね。はい、押したわ。'],
       ['「お願いします」', 'まあ、いいけど。'],
       ['「違いますけど」', '違うなら持ってこないで。'],
     ],

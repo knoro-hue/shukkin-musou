@@ -1,3 +1,4 @@
+import { putName } from './named';
 import { audio } from '../audio/audio';
 import { SHARD_IDS, SHARDS } from '../config/arms';
 import { ENCOUNTER, LEVEL } from '../config/battle';
@@ -157,14 +158,20 @@ export abstract class BattleUi extends SheetUi {
   }
 
   // --- 敵の紹介と体力 ---
-  versus(v: { name: string; lv: number; note: string; rare: boolean } | null) {
+  versus(v: { name: string; more?: string; lv: number; note: string; rare: boolean } | null) {
     const e = this.el.versus;
     e.classList.toggle('hide', !v);
     if (!v) return;
     const q = (s: string) => e.querySelector<HTMLElement>(s)!;
     e.classList.toggle('rare', v.rare);
     q('em').textContent = v.rare ? 'レア敵 出現！' : 'Encounter';
-    q('b').textContent = v.name;
+    putName(q('b'), v.name);
+    if (v.more) {
+      const s = document.createElement('small');
+      s.className = 'more';
+      s.textContent = v.more;
+      q('b').append(s);
+    }
     q('.lv').textContent = `Lv ${v.lv}`;
     q('p').textContent = v.note;
     q('.band').animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });

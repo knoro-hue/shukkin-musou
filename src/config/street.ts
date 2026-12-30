@@ -133,7 +133,7 @@ export const SPOTS: [number, number, number][] = [
 export type PartyId = 'tour' | 'pack';
 /** 道をふさぐ集団 */
 export const PARTY = {
-  /** いる確率（朝と夕方で別々に決まる） */ chance: { tour: 0.4, pack: 0.4 } as Record<PartyId, number>,
+  /** いる確率（朝と夕方で別々に決まる） */ chance: { tour: 0.12, pack: 0.12 } as Record<PartyId, number>,
   /** 横並びの位置と、前後のずれ。歩道をほぼふさぐ */
   row: [
     [-1.65, 0.1],
@@ -145,11 +145,11 @@ export const PARTY = {
 /** 一人で道をふさぐ、迷惑な人 */
 export const JERK = {
   /** 1回の通り道に出る人数。確率ごと */ count: [
-    [0.15, 1],
-    [0.6, 2],
-    [1, 3],
+    [0.35, 0],
+    [0.9, 1],
+    [1, 2],
   ] as [number, number][],
-  /** 問答無用で殴りかかってくる確率 */ hot: 0.45,
+  /** 問答無用で殴りかかってくる確率 */ hot: 0.35,
   /** この距離まで近づくと、向こうから来る */ near: 3,
   /** 体力がこれより少ないときは、いきなり戦いにはならない */ mercy: 0.35,
 };

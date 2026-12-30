@@ -81,7 +81,7 @@ export const FX: Record<FxId, FxDef> = {
     name: '一撃必殺',
     title: '冥府の',
     v: [0.03, 0.06, 0.12],
-    note: (v) => `${p(v)}で即撃破（幹部を除く）`,
+    note: (v) => `${p(v)}で即撃破（エグゼクティブを除く）`,
     special: true,
     max: 0.3,
   },

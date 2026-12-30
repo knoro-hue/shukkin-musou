@@ -19,7 +19,7 @@ const HEADS: Record<string, string> = {
   素材の出典: 'Credits',
   本日は体調不良: 'Down',
   戦闘終了: 'Victory',
-  幹部名簿: 'Archive',
+  エグゼクティブ名簿: 'Archive',
   覇晶の集め方: 'Material',
   福引所: 'Lottery',
   福引の確率: 'Odds',

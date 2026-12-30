@@ -861,7 +861,7 @@ const groups = {
         f.maxHp = f.hp = 1e6;
         return f;
       };
-      // 長田：突進をかわすと崩れる
+      // 松浦：突進をかわすと崩れる
       const M = on('M');
       AUTO = { react: 'dodge' };
       const pick = M.choose.bind(M);
@@ -886,7 +886,7 @@ const groups = {
       const weak = h - C.hp;
       for (let i = 0; i < 3 && !C.broken; i++) act({ kind: 'attack' });
       out.push(C.shield <= 0 || C.broken, weak > 0);
-      // 西村：息を吸った後に崩すと、大声が止まる
+      // 佐久間：息を吸った後に崩すと、大声が止まる
       const G = on('G');
       AUTO = { react: 'dodge' };
       run(80, () => {

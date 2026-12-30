@@ -108,7 +108,7 @@ export const WEAR = W({
   dragonrider: { part: 'top', genre: '高級', name: '黒龍の革ジャン', cloth: '腰丈の漆黒の革。背と胸に金の龍鱗', price: 380_000, dye: '#17171c', dye2: '#c9a045', print: 'brocade', from: 'double', zip: '#e2bd5c', shirt: '#22222a', short: 0.05, power: 0.16, guard: 0.08, keen: 0.05 },
   brocade: { part: 'top', genre: '高級', name: '金襴の上着', cloth: '紅の絹に、金糸の唐草', price: 450_000, dye: '#7a1a2a', dye2: '#e0b552', print: 'brocade', from: 'suit', shirt: '#fbf6ea', power: 0.1, yen: 0.35, start: 15 },
   vicuna: { part: 'top', genre: '高級', name: '最高級の毛織りコート', cloth: '幻の獣毛。羽のように軽い砂金色', price: 620_000, dye: '#cfae7c', from: 'coat', shirt: '#fdfbf4', hp: 80, guard: 0.14, exp: 0.12 },
-  emperor: { part: 'top', genre: '高級', name: '覇王の外套', cloth: '黒地に金の唐草。社長も道を空ける', price: 980_000, dye: '#131318', dye2: '#d8ab48', print: 'brocade', from: 'coat', shirt: '#1e1e26', hp: 60, power: 0.2, guard: 0.12, keen: 0.06, start: 20 },
+  emperor: { part: 'top', genre: '高級', name: '覇王の外套', cloth: '黒地に金の唐草。プレジデントも道を空ける', price: 980_000, dye: '#131318', dye2: '#d8ab48', print: 'brocade', from: 'coat', shirt: '#1e1e26', hp: 60, power: 0.2, guard: 0.12, keen: 0.06, start: 20 },
   aurora: { part: 'top', genre: '高級', name: '極光のシェル', cloth: '宇宙服の布。白銀に青い肩。フード付き', price: 340_000, dye: '#dfe6ee', yoke: '#2f6fc0', from: 'knit', zip: '#2f6fc0', hood: true, shirt: '#22304a', short: -0.045, closed: true, collar: '#2f6fc0', speed: 0.14, guard: 0.1 },
   // --- パンツ ---
   jeans: { part: 'bottom', genre: 'デニム', name: 'ジーンズ', cloth: '藍の綾織り。まっすぐな形', price: 6_800, dye: '#3d5f8e', print: 'denim', from: 'blazer', hp: 8 },

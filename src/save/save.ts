@@ -30,7 +30,8 @@ export interface Settings {
   /** 声 */ voice: boolean;
   shake: boolean;
   vibrate: boolean;
-  leftHand: boolean;
+  /** 左利き：画面の並びを左右反転する */ leftHand: boolean;
+  /** 行き先の案内を畳んでいる */ fold: boolean;
   quality: Quality;
   /** 輪郭のギザギザをならす */ fxaa: boolean;
   /** 肌・髪・服のツヤ。0 なし、1 控えめ、2 標準、3 強め */ gloss: [number, number, number];
@@ -61,6 +62,7 @@ const defaults = (): SaveData => ({
     shake: true,
     vibrate: true,
     leftHand: false,
+    fold: false,
     quality: 'auto',
     fxaa: true,
     gloss: [2, 2, 2],

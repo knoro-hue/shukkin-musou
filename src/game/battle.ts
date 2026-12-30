@@ -112,7 +112,7 @@ export abstract class BattleFlow extends HomeFlow {
         .map((q) => q.def),
     ]
       .slice(0, MAX_FOES)
-      .map((q) => ({ id: q.foe, name: q.name, model: q.model, who: q.id }));
+      .map((q) => ({ id: q.foe, name: q.name, model: q.model, who: q.foe === 'joker' ? JOKER.id : q.id }));
     const helpers = (n: number, name: string) => {
       for (let i = 0; i < n; i++)
         team.push({ id: 'thug', name, model: [LOOKS.oda, LOOKS.student, LOOKS.guard][i % 3] });
@@ -487,7 +487,8 @@ export abstract class BattleFlow extends HomeFlow {
     audio.sfx(rare ? 'perfect' : 'warn');
     this.input.setEnabled(true);
     this.ui.versus({
-      name: m.name + (n ? `　ほか${n}人` : ''),
+      name: m.name,
+      more: n ? `ほか${n}人` : '',
       lv: m.lv,
       note: b.practice
         ? '好きなだけ試せる。時計は止まっている'

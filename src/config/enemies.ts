@@ -177,7 +177,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     leave: '……今日のところは帰る',
   },
   joker: {
-    name: JOKER.name,
+    name: JOKER.names[0],
     hp: JOKER.hp,
     pace: 1.15,
     radius: JOKER.radius,

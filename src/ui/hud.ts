@@ -1,3 +1,4 @@
+import { putName } from './named';
 import { audio } from '../audio/audio';
 import { CHECK } from '../config/check';
 import { BOSSES, type BossId } from '../config/bosses';
@@ -44,6 +45,7 @@ export abstract class Hud {
   protected talkBorn = 0;
   /** もちゃの吹き出しを押した / 案内の札を押した */ onTip = () => {};
   onAsk = () => {};
+  /** 案内を畳んだ・開いた */ onFold: (shut: boolean) => void = () => {};
   onGrab = () => {};
   onSkip = () => {};
   onPause = () => {};
@@ -83,7 +85,7 @@ export abstract class Hud {
     add(`<div id="saved">● ${TEXT.checkpoint}</div>`);
     for (let i = 0; i < 26; i++) this.pops.push(add('<div class="pop"></div>'));
     add(
-      '<div id="quest" class="hide" role="button" aria-label="行き先まで自動で歩く"><b></b><span></span><i></i></div>',
+      '<div id="quest" class="hide"><button class="run" aria-label="行き先まで自動で歩く"><i></i><div><b></b><small></small><span></span></div></button><button class="fold" aria-label="案内を開く・閉じる"></button></div>',
     );
     add('<div id="way" class="hide"><i></i><span></span></div>');
     add('<div id="tag" class="hide"></div>');
@@ -129,7 +131,17 @@ export abstract class Hud {
         f();
       });
     press('mocha', () => this.onTip());
-    press('quest', () => this.onAsk());
+    const quest = (k: string, f: () => void) =>
+      this.el.quest.querySelector(k)!.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        f();
+      });
+    quest('.run', () => this.onAsk());
+    quest('.fold', () => {
+      audio.sfx('ui');
+      this.onFold(this.el.quest.classList.toggle('shut'));
+    });
     press('grab', () => this.onGrab());
     press('pause', () => this.onPause());
     press('skip', () => this.onSkip());
@@ -333,7 +345,7 @@ export abstract class Hud {
     const h = Math.round(hp * 300) / 300;
     this.set('bossName', name + weak, () => {
       const nm = this.el.boss.querySelector('.nm')!;
-      nm.textContent = name;
+      putName(nm, name);
       if (!weak) return;
       const tag = document.createElement('em');
       tag.textContent = `弱点 ${ELEMENT[weak].mark}`;
@@ -418,7 +430,7 @@ export abstract class Hud {
     e.querySelector('.panel')!.classList.toggle('me', me && s.k === 'say');
     const tx = e.querySelector<HTMLElement>('.tx')!,
       op = e.querySelector<HTMLElement>('.op')!;
-    e.querySelector('.nm')!.textContent = s.who === WORLD.hero ? this.hero : s.who;
+    putName(e.querySelector('.nm')!, s.who === WORLD.hero ? this.hero : s.who);
     op.innerHTML = '';
     e.classList.toggle('ask', s.k === 'ask');
     e.classList.remove('full');
@@ -494,7 +506,7 @@ export abstract class Hud {
     this.set('questAuto', String(!!q.auto), () => {
       const e = this.el.quest;
       e.classList.toggle('auto', !!q.auto);
-      e.querySelector('i')!.textContent = q.auto ? '自動移動中　押すと停止' : '押すと自動移動';
+      e.querySelector('small')!.textContent = q.auto ? '移動中' : '自動移動';
     });
     this.set('questText', q.title + q.goal, () => {
       const e = this.el.quest;
@@ -503,7 +515,7 @@ export abstract class Hud {
       e.classList.toggle('side', !q.main);
       e.animate(
         [
-          { transform: 'translateX(-24px)', opacity: 0 },
+          { transform: `translateX(${this.root.classList.contains('left') ? -24 : 24}px)`, opacity: 0 },
           { transform: 'none', opacity: 1 },
         ],
         { duration: 220 },
@@ -525,7 +537,7 @@ export abstract class Hud {
     }
     const inside = !p.behind && x > 0.05 && x < 0.95 && y > 0.16 && y < 0.8,
       cx = Math.max(0.08, Math.min(0.92, x)),
-      cy = Math.max(0.36, Math.min(0.5, y));
+      cy = Math.max(0.27, Math.min(0.38, y));
     e.classList.toggle('in', inside);
     e.style.transform = `translate(${(inside ? x : cx) * W}px, ${(inside ? y : cy) * H}px)`;
     if (!inside)
@@ -865,8 +877,9 @@ export abstract class Hud {
     this.el.fade.style.opacity = on ? '1' : '0';
     if (on) this.el.fade.firstElementChild!.textContent = text;
   }
-  mirror(on: boolean) {
+  mirror(on: boolean, shut = false) {
     this.root.classList.toggle('left', on);
+    this.el.quest.classList.toggle('shut', shut);
   }
   /** 必殺技の間は、操作の表示を隠して上下に帯を出す */
   cinema(on: boolean) {

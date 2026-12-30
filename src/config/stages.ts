@@ -115,7 +115,7 @@ export const STAGES: StageDef[] = [
     zMax: 13.5,
     doors: [{ x: 0, z: 12.4, r: 1.3 }],
     props: [
-      ...([4.9, 1.5, -11.3, -14.7] as const).flatMap((z) => [...seat(-1, z), ...seat(1, z)]),
+      ...([8.3, 4.9, 1.5, -11.3, -14.7] as const).flatMap((z) => [...seat(-1, z), ...seat(1, z)]),
       { kind: 'copier', x: 6.3, z: -3.3, rot: -P / 2 },
       { kind: 'shelf', x: -6.3, z: -3.3, rot: P / 2 },
       { kind: 'plant', x: -6.4, z: -19.6 },

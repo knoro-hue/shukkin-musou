@@ -141,7 +141,7 @@ export const LEGEND_LR = 1;
 export const RARE_IDS = Object.keys(RARES) as RareId[];
 
 /** 1戦で進む時刻（分）。朝に寄り道しすぎると遅刻する */
-export const FIGHT_MIN = 6;
+export const FIGHT_MIN = 3;
 /** 斬りかかる前に引く距離の下限（m）。近すぎる相手には、溜めで一歩下がってから踏み込む */
 export const LUNGE = { step: 0.85, back: 0.6, quick: 1.12 };
 /** 戦いへの突入。どの武器を持っていても、刀の一閃で画面を切り裂く。武器ごとの違いは、戦いの場で構える所から出す */

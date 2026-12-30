@@ -32,8 +32,39 @@ const camera = (b: Props) => {
   );
 };
 
+/** 燕尾の上着と、鈴の付いた三つ角の帽子。色は、真ん中・左・右の角と上着 */
+const jester = (top: number, left: number, right: number, coat: number) => (b: Props) => {
+  const h = b.rig.origin('head'),
+    y = b.mark.top[1] - h[1] - 0.035,
+    z = 0.012;
+  for (const [q, r, c] of [
+    [0, 0, top],
+    [-1, 0.95, left],
+    [1, -0.95, right],
+  ] as const)
+    b.add('head', new THREE.ConeGeometry(0.085, 0.27, 14), c, {
+      p: [q * 0.1, y + (q ? 0.07 : 0.13), z],
+      r: [q ? 0 : -0.25, 0, r],
+    }).add('head', new THREE.SphereGeometry(0.024, 10, 8), 0xf0c84a, {
+      p: [q * 0.215, y + (q ? 0.145 : 0.27), z - (q ? 0 : 0.035)],
+    });
+  b.add('head', new THREE.CylinderGeometry(b.mark.wide + 0.02, b.mark.wide + 0.012, 0.035, 26), 0xf0c84a, {
+    p: [0, y + 0.005, z],
+  });
+  b.box('torso', 0.34, 0.62, 0.02, coat, { p: [0, -0.02, -0.17], r: [0.12, 0, 0] }).box(
+    'torso',
+    0.05,
+    0.05,
+    0.02,
+    left,
+    { p: [0, 0.36, 0.155], r: [0, 0, 0.78] },
+  );
+};
+
 /** 会話相手の見た目 */
 export const LOOKS = {
+  kowaku: make('student', { variant: 'kowaku', scale: 1.08, glasses: true, extra: lanyard }),
+  nagashima: make('oda', { variant: 'nagashima', scale: 1.13, glasses: true, extra: lanyard }),
   film: make('tamura', { variant: 'film', scale: 1.08, glasses: true, extra: camera }),
   smoke: make('oda', { variant: 'smoke', scale: 1.12, mustache: 0x3a2c24 }),
   preach: make('kawabe', { variant: 'preach', scale: 1.06, glasses: true, mustache: 0xb4b0ac }),
@@ -175,38 +206,8 @@ export const LOOKS = {
     },
   }),
   shiraishi: make('guard', { variant: 'shiraishi', scale: 1.14, glasses: true, extra: badge }),
-  // 燕尾の上着と、鈴の付いた三つ角の帽子
-  joker: make('kuroki', {
-    variant: 'joker',
-    scale: 1.2,
-    extra: (b) => {
-      const h = b.rig.origin('head'),
-        y = b.mark.top[1] - h[1] - 0.035,
-        z = 0.012;
-      for (const [q, r, c] of [
-        [0, 0, 0x7a28c8],
-        [-1, 0.95, 0xc81e3a],
-        [1, -0.95, 0x18181f],
-      ] as const)
-        b.add('head', new THREE.ConeGeometry(0.085, 0.27, 14), c, {
-          p: [q * 0.1, y + (q ? 0.07 : 0.13), z],
-          r: [q ? 0 : -0.25, 0, r],
-        }).add('head', new THREE.SphereGeometry(0.024, 10, 8), 0xf0c84a, {
-          p: [q * 0.215, y + (q ? 0.145 : 0.27), z - (q ? 0 : 0.035)],
-        });
-      b.add('head', new THREE.CylinderGeometry(b.mark.wide + 0.02, b.mark.wide + 0.012, 0.035, 26), 0xf0c84a, {
-        p: [0, y + 0.005, z],
-      });
-      b.box('torso', 0.34, 0.62, 0.02, 0x3a1060, { p: [0, -0.02, -0.17], r: [0.12, 0, 0] }).box(
-        'torso',
-        0.05,
-        0.05,
-        0.02,
-        0xc81e3a,
-        { p: [0, 0.36, 0.155], r: [0, 0, 0.78] },
-      );
-    },
-  }),
+  joker: make('kuroki', { variant: 'joker', scale: 1.2, extra: jester(0x7a28c8, 0xc81e3a, 0x18181f, 0x3a1060) }),
+  joker2: make('ichinose', { variant: 'joker2', scale: 1.22, extra: jester(0x18181f, 0x1c8a6a, 0xe0a020, 0x0c4034) }),
   tamura: make('tamura', { extra: lanyard }),
   ichinose: make('ichinose', { scale: 1.1, extra: lanyard }),
 };

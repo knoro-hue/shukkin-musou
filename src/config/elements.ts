@@ -40,6 +40,7 @@ export const WEAK_RIVAL: Record<string, ElementId> = {
   president: 'light',
   kawabe: 'earth',
   noguchi: 'bolt',
+  nagashima: 'fire',
   morishita: 'water',
 };
 export const WEAK: Record<EnemyId, ElementId> = {

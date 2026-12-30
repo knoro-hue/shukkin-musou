@@ -372,7 +372,9 @@ describe('仕事', () => {
         j = pickJob(l, 0)!;
       expect(['M', 'kawabe'].includes(j.by) || j.to === 'sakura').toBe(false);
     }
-    expect(pickJob({ ...newLife(7), absent: ['kawabe', 'morishita', 'noguchi', 'M', 'C', 'G'] }, 0)).toBeNull();
+    expect(
+      pickJob({ ...newLife(7), absent: ['kawabe', 'morishita', 'noguchi', 'nagashima', 'M', 'C', 'G'] }, 0),
+    ).toBeNull();
   });
   it('全ての会話が最後まで進み、文字数が画面に収まり、いつでも殴れる', () => {
     for (let n = 0; n < 60; n++) {

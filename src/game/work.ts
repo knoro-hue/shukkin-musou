@@ -205,7 +205,9 @@ export abstract class WorkFlow extends TalkFlow {
     l.phase = 'leave';
     l.ask = null;
     this.evening = true;
-    const boss = ['kawabe', 'morishita', 'noguchi', 'M', 'C', 'G'].filter((id) => this.story.actor(id)?.shown),
+    const boss = ['kawabe', 'morishita', 'noguchi', 'nagashima', 'M', 'C', 'G'].filter(
+        (id) => this.story.actor(id)?.shown,
+      ),
       late = roll(l.seed, l.day, 40) < LIFE.overtimeRate && l.day < LIFE.days;
     this.skip(hm(LIFE.endMin), () => {
       this.clock = Math.max(this.clock, LIFE.endMin);

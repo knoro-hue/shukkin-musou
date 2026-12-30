@@ -1,3 +1,4 @@
+import { putName } from './named';
 import type { Command, Phase } from '../battle/fight';
 import type { MoveDef, StyleId } from '../config/moves';
 import type { ItemId } from '../config/items';
@@ -83,7 +84,7 @@ export abstract class CommandUi extends BattleUi {
     if (v.phase !== 'command') this.page = 'main';
     this.set('orderKey', v.order.map((o) => o.name + o.me).join(), () => {
       this.el.order.innerHTML = v.order
-        .map((o, i) => `<span class="${o.me ? 'me' : ''}${i ? '' : ' now'}">${o.name}</span>`)
+        .map((o, i) => `<span class="${o.me ? 'me' : ''}${i ? '' : ' now'}">${o.name.split(' ').pop()}</span>`)
         .join('');
     });
     if (mine) this.commands(v);
@@ -168,7 +169,7 @@ export abstract class CommandUi extends BattleUi {
     A.menu = () => this.onPause();
     this.el.cmd.classList.toggle('wide', this.page !== 'main' || v.phase === 'cat');
     this.el.cmd.innerHTML = `<div class="aimrow"><button data-k="aim" class="aim${v.many ? '' : ' one'}"><small>狙い</small><b></b>${v.many ? '<em>替える</em>' : ''}</button><button data-k="menu" class="menu">メニュー</button></div>${html}`;
-    this.el.cmd.querySelector('.aim b')!.textContent = v.target;
+    putName(this.el.cmd.querySelector('.aim b')!, v.target);
   }
 
   /** キーボードの 1〜6 で選ぶ */

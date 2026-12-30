@@ -15,6 +15,7 @@ import {
   TABLE,
 } from '../config/office';
 import { CLEAR_R, LOFT } from '../config/arenas';
+import { WORLD } from '../config/world';
 import type { StageDef } from '../config/stages';
 import { crowdGeometry, walkerGeometry } from '../render/figure';
 import { chairModel, stationModel } from './models';
@@ -29,7 +30,7 @@ import type { Scenery, View } from './scenery';
 
 const P = Math.PI,
   WALL = 3.2,
-  NAMED = 11;
+  NAMED = 13;
 const BLACK = 0x2a2d34,
   WOOD = 0xe4e6ea,
   PALE = 0xf4f5f7,
@@ -257,6 +258,44 @@ export function office(def: StageDef, night: boolean): Scenery {
     signs = new Panels();
   group.add(near);
   signs.add(0, 2.95, zE - 0.02, 2.4, 0.5, sign, P);
+  // 両脇の青い壁：社名と、この階の案内
+  const wallArt = (draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) =>
+    atlas.add(500, 200, (g, w, h) => {
+      g.fillStyle = '#2f569c';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#fff';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      draw(g, w, h);
+    });
+  signs.add(
+    6.4,
+    1.6,
+    zE - 0.03,
+    4.9,
+    1.96,
+    wallArt((g, w, h) => {
+      fitText(g, WORLD.company, w / 2, h * 0.42, w - 60, 72);
+      g.fillRect(w * 0.2, h * 0.66, w * 0.6, 4);
+      fitText(g, '18階 オフィス', w / 2, h * 0.81, w - 60, 32);
+    }),
+    P,
+  );
+  signs.add(
+    -6.4,
+    1.6,
+    zE - 0.03,
+    4.9,
+    1.96,
+    wallArt((g, w) => {
+      [
+        ['営業部', '企画部'],
+        ['総務部', '経理部'],
+        ['プレジデント室', '会議室1〜3'],
+      ].forEach((r, i) => r.forEach((t, k) => fitText(g, t, w * (0.27 + k * 0.46), 42 + i * 58, w * 0.42, 38)));
+    }),
+    P,
+  );
 
   // --- 植え込みのある木の大机 ---
   {
@@ -303,7 +342,7 @@ export function office(def: StageDef, night: boolean): Scenery {
       solid(x, z, Math.max(w, 0.24), Math.max(d, 0.24));
     },
     post = (x: number, z: number) => b.box(0.12, 2.54, 0.12, 0x3c4450, { p: [x, 1.27, z] });
-  const name = (t: string, x: number, z: number, w: number, side = false) => {
+  const name = (t: string, x: number, z: number, w: number, side = false, back = false) => {
     const u = atlas.add(300, 80, (g, a, h) => {
       g.fillStyle = '#2f569c';
       g.fillRect(0, 0, a, h);
@@ -313,6 +352,7 @@ export function office(def: StageDef, night: boolean): Scenery {
       fitText(g, t, a / 2, h / 2 + 2, a - 24, 50);
     });
     panels.add(side ? x + 0.09 : x, 2.28, side ? z : z + 0.09, w, w * 0.267, u, side ? P / 2 : 0);
+    if (back) panels.add(x, 2.28, z - 0.01, w, w * 0.267, u, P);
   };
   {
     const u = atlas.add(420, 240, (g, w, h) => {
@@ -401,7 +441,7 @@ export function office(def: StageDef, night: boolean): Scenery {
     const sx = 6.6 * d.s,
       sz = z1 - 0.5;
     for (const q of [-1.05, 1.05]) b.box(0.03, 0.6, 0.03, 0x3c4450, { p: [sx + q, WALL - 0.3, sz] });
-    name(d.name, sx, sz, 2.6);
+    name(d.name, sx, sz, 2.6, false, true);
     b.box(2.64, 0.72, 0.06, BLUE, { p: [sx, 2.28, sz + 0.04] });
   });
 
@@ -415,7 +455,7 @@ export function office(def: StageDef, night: boolean): Scenery {
     pane(R.x0 + w1 / 2, R.z1, w1, 0);
     pane(R.x1 - w2 / 2, R.z1, w2, 0);
     for (const x of [R.x0, R.door - 0.95, R.door + 0.95]) post(x, R.z1);
-    name('社 長 室', R.door - 1.95, R.z1, 1.4);
+    name('プレジデント室', R.door - 1.95, R.z1, 1.4);
     b.box(R.x1 - R.x0 - 0.2, 0.02, R.z1 - R.z0 - 0.3, 0x7a3440, {
       p: [(R.x0 + R.x1) / 2, 0.012, (R.z0 + R.z1) / 2],
     }).box(6.4, 0.022, 7.2, 0x954652, { p: [dx, 0.014, dz + 3.6] });

@@ -6,7 +6,7 @@ export const LIFE = {
   startRating: 50,
   /** 月給をこの日数（ひと月の平日）で割った額の、1週間ぶんを、出勤した日の退勤時に受け取る */ payDays: 21,
   workDays: 5,
-  startMin: 8 * 60 + 30,
+  startMin: 8 * 60,
   /** 休日に起きる時刻 */ holidayMin: 10 * 60,
   workMin: 9 * 60,
   endMin: 18 * 60,
@@ -14,7 +14,7 @@ export const LIFE = {
   /** 仕事の時刻。1日1件 */
   slots: [10 * 60],
   /** 歩いている間、実時間1秒で進むゲーム内の分 */
-  minPerSec: 0.25,
+  minPerSec: 0.15,
   overtimeRate: 0.35,
   /** 殴ったのに見直される確率、断っても許される確率 */
   punchLuck: 0.12,
@@ -55,12 +55,12 @@ export const DELTA: Record<Outcome, { pay: [number, number]; rating: [number, nu
   dunned: { pay: [0, 0], rating: [-6, -3], label: '会社に取り立ての電話' },
 };
 export const TITLES: [number, string][] = [
-  [95, '係長待遇'],
-  [80, '主任'],
-  [65, '主任候補'],
-  [35, '平社員'],
-  [15, '要観察社員'],
-  [0, '窓際社員'],
+  [95, 'リーダー待遇'],
+  [80, 'オフィサー'],
+  [65, 'オフィサー候補'],
+  [35, 'スタッフ'],
+  [15, '要観察スタッフ'],
+  [0, '窓際スタッフ'],
 ];
 /** 仕事の集中ゲージ */
 export const FOCUS = {

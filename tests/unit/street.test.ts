@@ -64,9 +64,10 @@ describe('通勤路', () => {
       }
     expect(seen.size).toBe(NPCS.filter((q) => isPest(q.id)).length);
     expect(where.size).toBe(SPOTS.length);
-    expect(hot / n).toBeGreaterThan(0.3);
-    expect(hot / n).toBeLessThan(0.6);
-    expect(crowd).toBeGreaterThan(200);
+    expect(n + crowd).toBeLessThan(400 * 1.3);
+    expect(hot / n).toBeGreaterThan(0.2);
+    expect(hot / n).toBeLessThan(0.5);
+    expect(crowd).toBeGreaterThan(40);
     expect(streetOf(7, 1, false).jerks.some((j) => j.hot)).toBe(false);
   });
 });

@@ -195,6 +195,10 @@ export class Game extends MenuFlow {
     };
     this.ui.onTip = () => this.guide.hush();
     this.ui.onAsk = () => this.toggleAuto();
+    this.ui.onFold = (shut) => {
+      store.data.settings.fold = shut;
+      store.flush();
+    };
     this.ui.onTalk = (c) => this.advance(c);
     this.ui.today = () => ({ life: this.life, goal: this.goal?.text ?? '' });
     this.ui.onPause = () => this.pause();
@@ -433,7 +437,7 @@ export class Game extends MenuFlow {
     audio.voice.on = s.voice;
     this.world.fx.shakeOn = s.shake;
     setVibrate(s.vibrate);
-    this.ui.mirror(s.leftHand);
+    this.ui.mirror(s.leftHand, s.fold);
     this.world.cam.hand = s.leftHand ? -1 : 1;
     this.display.setQuality(s.quality);
     this.post.smooth = s.fxaa;
@@ -1121,7 +1125,7 @@ export class Game extends MenuFlow {
       d.theme === 'akiba' &&
       !this.jokerTold &&
       jokerOut(this.life.seed, this.life.day, this.evening) &&
-      !this.life.absent.includes(JOKER.id)
+      !this.life.absent.some((id) => id.startsWith(JOKER.id))
     ) {
       this.jokerTold = true;
       this.ui.toast('帰り道に、ただならぬ気配がする……', 2.6);
