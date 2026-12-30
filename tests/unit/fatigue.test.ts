@@ -38,7 +38,7 @@ describe('疲労度', () => {
     expect(b.nimble).toBeLessThan(a.nimble);
     expect(b.taken).toBeGreaterThan(a.taken);
     expect(b.hp).toBe(a.hp);
-    expect(tiredText(l)).toContain('能力-25%');
+    expect(tiredText(l)).toContain('能力-50%');
   });
   it('古い保存には無いので、0から始める', () => {
     const { tired: _, ...old } = newLife(1);
