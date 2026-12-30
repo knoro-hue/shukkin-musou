@@ -31,7 +31,7 @@ export interface WearActions {
 }
 /** 装備の3枚を行き来する札 */
 export type GearTab = 'arms' | 'wear' | 'board' | 'body';
-export const GEAR_TABS: Record<GearTab, string> = { arms: '武器', wear: '服装', board: '結晶盤', body: '能力' };
+const GEAR_TABS: Record<GearTab, string> = { arms: '武器', wear: '服装', board: '結晶盤', body: '能力' };
 
 const isSet = (id: AnyWear): id is (typeof OUTFIT_IDS)[number] => id in OUTFITS;
 const effect = (id: AnyWear) => (isSet(id) ? suitText(id) : gainText(garment(id)));

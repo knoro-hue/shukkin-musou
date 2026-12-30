@@ -2,7 +2,6 @@ import { Cat } from '../player/cat';
 import { Loot } from '../render/loot';
 import { Salon } from '../render/salon';
 import * as THREE from 'three';
-import { MAX_FOES } from '../config/tuning';
 import { Effects } from '../render/effects';
 import { CameraRig } from '../render/camera';
 import { TEXT } from '../config/dialogue';
@@ -92,9 +91,6 @@ export class World {
 
   get living() {
     return this.foes.filter((f) => f.alive);
-  }
-  get slotsLeft() {
-    return MAX_FOES - this.living.length;
   }
 
   // --- 器物 ---

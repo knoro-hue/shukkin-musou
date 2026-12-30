@@ -39,7 +39,7 @@ export interface Palette {
   dust: 'soot' | 'ice' | 'mote' | 'spark';
 }
 export type PaletteId = 'self' | 'black_flame' | 'ice' | 'gold' | 'azure' | 'ink' | 'void';
-export const PALETTES: Record<Exclude<PaletteId, 'self'>, Palette> = {
+const PALETTES: Record<Exclude<PaletteId, 'self'>, Palette> = {
   black_flame: { deep: 0x040106, main: 0x16060f, core: 0x000000, rim: 0xd8122e, dust: 'soot' },
   ice: { deep: 0x46687e, main: 0x9cc2d6, core: 0xe8f8ff, rim: 0xffffff, dust: 'ice' },
   gold: { deep: 0x8a4a06, main: 0xf2a828, core: 0xffffff, rim: 0xffc648, dust: 'mote' },

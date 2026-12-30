@@ -10,7 +10,7 @@ import {
   START,
   TRAIT_MAX,
 } from '../../src/config/crystal';
-import { blockOf, buyShard, canLight, light, litCount, nextOf, traitsOf } from '../../src/life/crystal';
+import { blockOf, buyShard, light, litCount, nextOf, traitsOf } from '../../src/life/crystal';
 import { newLife, reviveLife } from '../../src/life/life';
 import { totalOf } from '../../src/life/total';
 import { fillBoard } from '../../src/life/crystal';
@@ -67,7 +67,7 @@ describe('結晶盤', () => {
     expect(light(l, 'str', nextOf(l, 'str')!)).toContain(`${RING_LV[1]}`);
     const poor = newLife(1);
     poor.money = 0;
-    expect(canLight(poor)).toBe(false);
+    expect(PATH_IDS.some((p) => NODES_OF[p].some((q) => !blockOf(poor, p, q)))).toBe(false);
     expect(light(poor, 'dex', nextOf(poor, 'dex')!)).toContain('お金');
   });
   it('全部灯しても、上限を超えない', () => {

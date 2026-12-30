@@ -7,7 +7,7 @@ import { Springs } from '../render/spring';
 import type { MenuActions } from '../ui/ui';
 
 /** 見た目を確かめる動き */
-export const ACTS = {
+const ACTS = {
   stand: '立つ',
   walk: '歩く',
   run: '走る',

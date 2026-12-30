@@ -10,7 +10,7 @@ import { GLOW, heavens, rand, UV } from './space';
  * 福引の演出。星の門に力が集まり、★の色へ染まって割れ、当たりの数だけ流星が飛ぶ。
  * そのあと1つずつ、封じた結晶が砕けて中の武器が現れる。★5だけは、間を取ってから金の光で割る
  */
-export const STAR_HUE: Record<3 | 4 | 5, string> = { 3: '#58a8ff', 4: '#b67cff', 5: '#ffc23c' };
+const STAR_HUE: Record<3 | 4 | 5, string> = { 3: '#58a8ff', 4: '#b67cff', 5: '#ffc23c' };
 /** 場面の長さ（秒）：力を集める、飛ぶ、封印（★3・★4・★5） */
 const CHARGE = 2.3,
   WARP = 1.5,

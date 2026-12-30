@@ -130,7 +130,7 @@ class CostCutBoss extends Boss {
 }
 
 /** ラスボス H「ハンコリオン」。半分で第2段階、15%で最終承認の数え上げを始める */
-export class HankoBoss extends Boss {
+class HankoBoss extends Boss {
   phase: 1 | 2 | 3 = 1;
   finishing = false;
   /** 最終承認までの手番。-1 は数えていない */ count = -1;

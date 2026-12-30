@@ -97,7 +97,7 @@ export function* dashTo(F: Fight, f: Foe, gap: number, blink = false, brisk = fa
   });
 }
 /** 後ろ宙返りで、元の位置へ戻る */
-export function* goHome(F: Fight): Script {
+function* goHome(F: Fight): Script {
   const { p } = F,
     x0 = p.x,
     z0 = p.z,

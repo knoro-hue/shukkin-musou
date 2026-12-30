@@ -3,7 +3,6 @@ import type { FoeAct } from './enemies';
 
 export type BossId = 'M' | 'C' | 'G' | 'H';
 export interface BossDef {
-  letter: BossId;
   /** 登場時に縦書きで出す能力名 */
   ability: string;
   abilityEn: string;
@@ -26,7 +25,6 @@ export interface BossDef {
 
 export const BOSSES: Record<BossId, BossDef> = {
   M: {
-    letter: 'M',
     callName: 'エグゼクティブ・オフィサー 松浦',
     ability: '無限会議',
     abilityEn: 'MEETING',
@@ -44,7 +42,6 @@ export const BOSSES: Record<BossId, BossDef> = {
     accent: '#ff5a3c',
   },
   C: {
-    letter: 'C',
     callName: 'エグゼクティブ・オフィサー 尾崎',
     ability: '経費削減',
     abilityEn: 'COST CUT',
@@ -62,7 +59,6 @@ export const BOSSES: Record<BossId, BossDef> = {
     accent: '#ff3c78',
   },
   G: {
-    letter: 'G',
     callName: 'エグゼクティブ・オフィサー 佐久間',
     ability: '根性論',
     abilityEn: 'GUTS',
@@ -80,7 +76,6 @@ export const BOSSES: Record<BossId, BossDef> = {
     accent: '#ff8a1e',
   },
   H: {
-    letter: 'H',
     callName: 'ハンコリオン',
     ability: '稟議大魔神',
     abilityEn: 'HANKO',

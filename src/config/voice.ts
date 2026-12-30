@@ -68,7 +68,7 @@ export const FEELS: Record<Slot, Feel> = {
 /** 速さの揺らぎ。同じ音源が続いたら again まで揺らし、前と must 以上は変える。ふだんは soft まで */
 export const SWAY = { soft: 0.008, again: 0.03, must: 0.012 };
 
-export type Gender = 'female' | 'male';
+type Gender = 'female' | 'male';
 /** 人物の声の設定。元は voice/manifest.json で、書き出しの道具（tools/voice/speak.py）も同じものを読む */
 export interface CastVoice {
   gender: Gender;

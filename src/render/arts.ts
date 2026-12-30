@@ -9,7 +9,7 @@ import type { Effects } from './effects';
  * 技ごとの固有の光。武器5種×10技の、溜め・途中・締めに1つずつ割り当てる（config/moves.ts、specials.ts、artes.ts）。
  * どれも細い線・輪・線画の図形だけで描き、共通の爆発や煙は使わない。
  */
-export interface Scene {
+interface Scene {
   fx: Effects;
   el: Element;
   /** 打つ側の手元（銃口・手のひら） */ hand: P3;

@@ -468,6 +468,10 @@ export abstract class MenuFlow extends BattleFlow {
     };
   }
   /** 周りを暗くして、自分だけを正面から映す */
+  /** 鏡の前では、選んでいる服を見せる */
+  protected get cozy() {
+    return !this.glass && super.cozy;
+  }
   private mirror(on: boolean) {
     const w = this.world,
       p = this.player;
@@ -485,6 +489,7 @@ export abstract class MenuFlow extends BattleFlow {
       };
       w.lamp = true;
       p.dropWeapon();
+      this.dress();
       w.salon(true, p.x, p.z);
       return;
     }
@@ -496,6 +501,7 @@ export abstract class MenuFlow extends BattleFlow {
     w.salon(false);
     w.cam.focus = q.focus;
     if (w.cat.model) w.cat.model.group.visible = !w.cat.away;
+    this.dress();
     w.cam.snap(q.view);
     w.mood();
   }

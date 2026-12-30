@@ -261,21 +261,6 @@ export class Leaves {
     }
     this.ball(x + 0.2, h * 0.88, z, rad * 0.6, h * 0.1, 26, 0.42);
   }
-  hedge(x0: number, x1: number, z: number, h: number, d: number) {
-    const n = Math.round((x1 - x0) * 13);
-    for (let i = 0; i < n; i++) {
-      const top = this.r() < 0.45,
-        f = this.r() < 0.7 ? 1 : -1;
-      this.card(
-        x0 + this.r() * (x1 - x0),
-        top ? h : this.r() * h,
-        z + (top ? (this.r() - 0.5) * d : (f * d) / 2),
-        0.24,
-        new THREE.Vector3(0, top ? 1 : 0.35, top ? 0 : f).normalize(),
-        0.7 + this.r() * 0.3,
-      );
-    }
-  }
   mesh() {
     const [c, g] = makeCanvas(256, 256),
       r = this.r;

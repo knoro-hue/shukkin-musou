@@ -16,7 +16,7 @@ export interface TestActions {
   back(): void;
 }
 /** 選べる相手。幹部、役職者、街の強敵の順 */
-export const TEST_FOES = [
+const TEST_FOES = [
   ...BOSS_ORDER,
   'president',
   'mido',

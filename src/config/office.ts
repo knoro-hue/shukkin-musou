@@ -51,7 +51,7 @@ export const roomAt = (i: number) => {
   return { x0, x1, gate: x0 + 1.5, table: { x: x0 + 4.4, z: -36.5 } };
 };
 /** 主人公が呼ばれる会議室 */
-export const MEET_ROOM = 1;
+const MEET_ROOM = 1;
 const table = roomAt(MEET_ROOM).table;
 /** 会議の席。入口に近い側に主人公、奥に呼んだ上司、机の両側に同僚 */
 export const MEET = {
@@ -73,7 +73,7 @@ export const LOUNGE: [number, number][] = [
   [-14.6, -33.2],
   [-17.9, -33.2],
 ];
-export const SEAT_GAP = 1.27;
+const SEAT_GAP = 1.27;
 
 /** 名前の無い社員の席。空席は決まった席だけにして、毎日同じ景色にする */
 export function crowdSeats(named: number, walking: number): Seat[] {

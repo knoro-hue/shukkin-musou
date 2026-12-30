@@ -7,7 +7,7 @@
  * 位置は両肩の真ん中を原点に、腕の長さを 1 とした割合。どちらの手も「体の外側が +x、上が +y、前が +z」で書く
  */
 type V3 = [number, number, number];
-export interface Hand {
+interface Hand {
   /** 手のひらの場所 */ at: V3;
   /** 手のひらの向き */ palm: V3;
   /** 指先の向き */ tip: V3;

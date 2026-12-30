@@ -34,7 +34,7 @@ export const ARM_ACTS: Record<FoeArmId, FoeAct[]> = {
   ],
 };
 /** 役職者の奥義 */
-export const ARM_ARTE: Record<FoeArmId, FoeAct> = {
+const ARM_ARTE: Record<FoeArmId, FoeAct> = {
   sword: { name: '奥義・天断一文字', kind: 'arte', dmg: 2, beats: [0.95], poses: ['heavy'], heavy: true },
   axe: { name: '奥義・崩山', kind: 'arte', dmg: 2.1, beats: [1.1], poses: ['down'], heavy: true },
   kusari: { name: '奥義・縛鎖月輪', kind: 'arte', dmg: 1.9, beats: [0.9], poses: ['sweepA'], heavy: true },

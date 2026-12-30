@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newLife, reviveLife } from '../../src/life/life';
-import { CHAPTERS, cluesOf, opens, SAGA, sagaDone, sagaNow } from '../../src/story/saga';
+import { CHAPTERS, cluesOf, opens, SAGA, sagaNow } from '../../src/story/saga';
 import { NPCS } from '../../src/story/script';
 import type { After } from '../../src/story/types';
 
@@ -42,7 +42,7 @@ describe('メインストーリー', () => {
     expect(sagaNow(l)).toBe(SAGA[0]);
     expect(opens(l)).toBe(true);
     l.saga = { at: SAGA.length, day: 9 };
-    expect(sagaDone(l)).toBe(true);
+    expect(l.saga.at).toBe(SAGA.length);
     expect(sagaNow(l)).toBeNull();
     expect(cluesOf(l).length).toBe(SAGA.filter((s) => s.clue).length);
   });

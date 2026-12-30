@@ -16,7 +16,7 @@ import { armState, rankUp } from '../../src/life/arms';
 import { draw } from '../../src/life/gacha';
 import { foeLevel } from '../../src/life/level';
 import { newLife, reviveLife } from '../../src/life/life';
-import { canLight, nextOf } from '../../src/life/crystal';
+import { nextOf } from '../../src/life/crystal';
 import { empower, perfect, refill } from '../../src/life/plus';
 
 describe('強くてニューゲーム', () => {
@@ -27,7 +27,6 @@ describe('強くてニューゲーム', () => {
       expect(armState(l, id).bag.length).toBe(KINDS[id].length);
     }
     for (const p of PATH_IDS) expect(nextOf(l, p), p).toBeNull();
-    expect(canLight(l)).toBe(false);
   });
   it('使っても元に戻り、最高まで鍛え続けられる', () => {
     const l = empower(newLife(1));

@@ -12,8 +12,6 @@ export type { Key } from './key';
  * 向きは、左が +x、上が +y、前が +z。角度は rad で、[左へ回す, 前へ倒す, 右へ傾ける]。
  * 倒す・傾けるは、体のひねりに関わらず、進む方向を前とする
  */
-export const ELBOW = DOWN;
-
 export const KEYS = {
   ...BLADE_KEYS,
   ...FIST_KEYS,

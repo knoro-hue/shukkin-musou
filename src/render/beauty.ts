@@ -5,7 +5,7 @@ import * as THREE from 'three';
  * 顔は丸みに沿った影と、鼻すじ・口・頬の色。瞳は上を暗く下を光らせ、髪は輪の形のつやと房の濃淡。
  * 前髪が額に落とす影は、髪だけを先に描いた奥行きの絵から求める。ふだんの画面では働かない（uArt が 0）
  */
-export const ART = {
+const ART = {
   uArt: { value: 0 },
   /** 両目の真ん中と、目と目の間の半分の長さ（m） */ uEyeM: { value: new THREE.Vector4(0, 1.4, 0, 0.03) },
   /** 瞳の中心の高さと奥行き、瞳の半径 */ uIris: { value: new THREE.Vector4() },
@@ -16,9 +16,9 @@ export const ART = {
   uProj: { value: new THREE.Vector2(1, 1) },
 };
 /** 髪だけを描くための層 */
-export const HAIR_LAYER = 5;
+const HAIR_LAYER = 5;
 
-export const ART_VERT = {
+const ART_VERT = {
   head: 'varying vec3 vArt, vArtN; uniform float uArt, uFront; uniform vec4 uEyeM;\n',
   /** あごを細く、目を少しだけ大きくする */
   body: (face: boolean) => `

@@ -12,12 +12,17 @@ import {
   suitText,
   topOf,
   WEAR_IDS,
+  PAJAMA,
 } from '../../src/config/wear';
 import { buyWear, owns, putOn, strip } from '../../src/life/closet';
 import { newLife, reviveLife } from '../../src/life/life';
 import { needs } from '../../src/render/closet';
 
 describe('服', () => {
+  it('パジャマは店にも衣装棚にも並ばない', () => {
+    for (const id of Object.values(PAJAMA.on)) expect(WEAR_IDS).not.toContain(id);
+    expect(readCode(lookCode(PAJAMA.outfit, PAJAMA.on))).toEqual(PAJAMA);
+  });
   it('上着・パンツ・スカート・飾りが、どれも8種類以上ある', () => {
     for (const s of SHELF_IDS.filter((q) => q !== 'set'))
       expect(WEAR_IDS.filter((id) => shelfOf(id) === s).length, s).toBeGreaterThanOrEqual(8);

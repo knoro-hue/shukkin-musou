@@ -1,4 +1,4 @@
-import { OUTFIT_IDS, OUTFITS, type OutfitId } from './heroes';
+import { OUTFITS, type OutfitId } from './heroes';
 
 /**
  * 部位ごとの服。一式（heroes.ts の OUTFITS）の上に重ねて着る。
@@ -7,17 +7,12 @@ import { OUTFIT_IDS, OUTFITS, type OutfitId } from './heroes';
  */
 export type PartId = 'top' | 'bottom' | 'face' | 'neck' | 'hand';
 export const PART_IDS: PartId[] = ['top', 'bottom', 'face', 'neck', 'hand'];
-export const PART_NAME: Record<PartId, string> = {
-  top: 'ジャケット',
-  bottom: 'パンツ・スカート',
-  face: '頭と顔',
-  neck: '首もと',
-  hand: '小物',
-};
 /** 柄 */
 export type Print =
   | 'plain'
   | 'pin'
+  | 'sleep'
+  | 'sleep2'
   | 'stripe'
   | 'check'
   | 'tartan'
@@ -70,10 +65,11 @@ export interface Garment extends Gain {
   /** 太もものポケット */ cargo?: boolean;
   /** 太さ。1 が型紙のまま、小さいほど細い */ width?: number;
   skirt?: SkirtCut;
+  /** 部屋着。売り場と衣装棚には出さない */ home?: boolean;
 }
 const W = <T extends Record<string, Garment>>(t: T) => t;
 // prettier-ignore
-export const WEAR = W({
+const WEAR = W({
   // --- ジャケット ---
   denim: { part: 'top', genre: 'カジュアル', name: 'デニムジャケット', cloth: '腰丈の藍。銅のファスナー', price: 9_800, dye: '#4a6f9e', print: 'denim', from: 'knit', hp: 10, speed: 0.02, short: 0.045, closed: true, collar: '#42648f', zip: '#d0a85c' },
   leather: { part: 'top', genre: '革', name: 'レザージャケット', cloth: '黒い革。照りのある細身', price: 28_000, dye: '#24242a', print: 'leather', from: 'suit', shirt: '#e8e8ec', power: 0.04, guard: 0.03 },
@@ -110,6 +106,8 @@ export const WEAR = W({
   vicuna: { part: 'top', genre: '高級', name: '最高級の毛織りコート', cloth: '幻の獣毛。羽のように軽い砂金色', price: 620_000, dye: '#cfae7c', from: 'coat', shirt: '#fdfbf4', hp: 80, guard: 0.14, exp: 0.12 },
   emperor: { part: 'top', genre: '高級', name: '覇王の外套', cloth: '黒地に金の唐草。プレジデントも道を空ける', price: 980_000, dye: '#131318', dye2: '#d8ab48', print: 'brocade', from: 'coat', shirt: '#1e1e26', hp: 60, power: 0.2, guard: 0.12, keen: 0.06, start: 20 },
   aurora: { part: 'top', genre: '高級', name: '極光のシェル', cloth: '宇宙服の布。白銀に青い肩。フード付き', price: 340_000, dye: '#dfe6ee', yoke: '#2f6fc0', from: 'knit', zip: '#2f6fc0', hood: true, shirt: '#22304a', short: -0.045, closed: true, collar: '#2f6fc0', speed: 0.14, guard: 0.1 },
+  pajama: { part: 'top', genre: '部屋着', name: 'パジャマの上', cloth: '空色の縞。やわらかい綿', price: 0, dye: '#e4edf8', print: 'sleep', from: 'knit', shirt: '#f7f8fa', closed: true, collar: '#e9f0f8', rib: '#e9f0f8', short: -0.03, home: true },
+  pajamapants: { part: 'bottom', genre: '部屋着', name: 'パジャマの下', cloth: '空色の縞。ゆったりした形', price: 0, dye: '#e4edf8', print: 'sleep2', from: 'tweed', width: 1.16, home: true },
   // --- パンツ ---
   jeans: { part: 'bottom', genre: 'デニム', name: 'ジーンズ', cloth: '藍の綾織り。まっすぐな形', price: 6_800, dye: '#3d5f8e', print: 'denim', from: 'blazer', hp: 8 },
   blackjeans: { part: 'bottom', genre: 'デニム', name: 'ブラックジーンズ', cloth: '黒の綾織り。細身', price: 7_800, dye: '#2a2b32', print: 'denim', from: 'coat', speed: 0.02 },
@@ -180,7 +178,8 @@ export const WEAR = W({
 });
 export type WearId = keyof typeof WEAR;
 export const garment = (id: WearId): Garment => WEAR[id];
-export const WEAR_IDS = Object.keys(WEAR) as WearId[];
+/** 店と衣装棚に並ぶ服 */
+export const WEAR_IDS = (Object.keys(WEAR) as WearId[]).filter((id) => !garment(id).home);
 export const isWear = (id: string): id is WearId => id in WEAR;
 /** 一式の値段 */
 export const SUIT_PRICE: Record<OutfitId, number> = {
@@ -219,6 +218,11 @@ export const freshCloset = (outfit: OutfitId): Closet => ({
   items: [],
   on: {},
 });
+/** 家でのパジャマ姿 */
+export const PAJAMA: { outfit: OutfitId; on: Closet['on'] } = {
+  outfit: 'knit',
+  on: { top: 'pajama', bottom: 'pajamapants' },
+};
 /** 着ている物の並びを、1つの文字にする。形と貼り絵の鍵になる */
 export const lookCode = (outfit: OutfitId, on: Closet['on'] = {}) =>
   [outfit, ...PART_IDS.flatMap((p) => (on[p] ? [on[p]] : []))].join('+');
@@ -253,7 +257,7 @@ export function gainsOf(outfit: OutfitId, on: Closet['on']): Required<Gain> {
   }
   return t;
 }
-export const GAIN_IDS = ['hp', 'speed', 'power', 'guard', 'keen', 'start', 'yen', 'exp'] as const;
+const GAIN_IDS = ['hp', 'speed', 'power', 'guard', 'keen', 'start', 'yen', 'exp'] as const;
 const LABEL: Record<(typeof GAIN_IDS)[number], [string, boolean]> = {
   hp: ['体力', false],
   speed: ['足の速さ', true],
@@ -277,4 +281,3 @@ export const suitText = (id: OutfitId): string[] => {
     t = gainText({ hp: o.hp, speed: o.speed - 1, power: o.power - 1, guard: 1 - o.taken });
   return [...t, o.note];
 };
-export { OUTFIT_IDS };

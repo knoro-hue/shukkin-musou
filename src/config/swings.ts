@@ -122,7 +122,7 @@ export const bladeOf = (ref: SwingRef): Blade => {
   };
 };
 /** ひと振りの緩急。ゆっくり引きつけ、ほとんど止まってから振り抜き、余韻を残す */
-export const PACE = {
+const PACE = {
   /** 元の動きに対する、ひと振りの長さ */ long: 1.5,
   /** 引きつけのうち、振り抜きに使う割合 */ whip: 0.5,
   /** 振り抜きの速さ（元の動きに対する倍率） */ speed: 0.85,

@@ -228,7 +228,7 @@ function bake(key: string, run: (m: CharModel, put: (row: number, i: number, e: 
   bones.needsUpdate = true;
   return { ...src, low: lowShape(src.near, key), map: p.map, bones, go };
 }
-export const WALK = 32;
+const WALK = 32;
 /** 歩く1周と立ち姿 */
 export const walkerGeometry = (key: string): Baked => bake(key, (m, put) => m.bakeWalk(WALK, put));
 /** 席で働く姿 */

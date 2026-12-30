@@ -22,7 +22,7 @@ import { AVATAR_IDS, AVATARS, type AvatarId, type DyeId } from '../config/avatar
 import { suitName } from '../render/models';
 import { stockAll, stocked } from '../save/stock';
 import { OUTFIT_IDS, OUTFITS, type OutfitId } from '../config/heroes';
-import { gainsOf, lookCode, type Closet } from '../config/wear';
+import { gainsOf, lookCode, PAJAMA, type Closet } from '../config/wear';
 import { hasLook, loadLook } from '../render/people';
 import { Player } from '../player/player';
 import { renderCutin } from '../render/portraits';
@@ -118,6 +118,11 @@ export abstract class Flow {
     store.flush();
     void this.compose();
   }
+  /** モデルの服を着る設定でも、パジャマの間は頭だけを借りる */
+  protected get wantsWhole() {
+    return this.style.own && !this.cozy;
+  }
+  private whole: boolean | null = null;
   private inked = 0;
   /** 色を替える。空なら元の色 */
   protected tint(part: DyeId, hex: string) {
@@ -160,6 +165,7 @@ export abstract class Flow {
     return (this.work = this.work.then(async () => {
       if (turn !== this.turn) return;
       const { file, style } = this,
+        whole = !!file || (this.whole = this.wantsWhole),
         slow = window.setTimeout(() => this.ui.toast('着替え中', 20), 500);
       try {
         const data = file ?? (await stocked(`models/${style.who}.vrm`));
@@ -168,7 +174,7 @@ export abstract class Flow {
         AVATAR.body?.dispose();
         AVATAR.body = null;
         AVATAR.body = new Avatar(
-          await parseVrm(data, file || style.own ? 'all' : 'head', file ? '' : style.who, file ? 1 : this.kit.tall),
+          await parseVrm(data, whole ? 'all' : 'head', file ? '' : style.who, file ? 1 : this.kit.tall),
         );
         AVATAR.body.deck(this.worn.on.face ?? null);
         this.paint();
@@ -209,13 +215,20 @@ export abstract class Flow {
     ]);
   }
 
+  /** シャワーの後、家を出るまではパジャマで過ごす。能力は、選んでいる服のまま変わらない */
+  protected get cozy() {
+    const l = this.life;
+    return l.phase === 'home' && Math.abs(l.washed) === l.day;
+  }
   /** 試着している服。null なら、着ている服のまま */ protected trial: { outfit: OutfitId; on: Closet['on'] } | null =
     null;
   protected get worn() {
+    if (this.cozy && !this.trial) return PAJAMA;
     return this.trial ?? { outfit: this.life.outfit, on: this.life.closet.on };
   }
   /** 選んだ服装にする。素材がまだ無ければ、届くまで標準の服で待つ */
   protected dress() {
+    if (!this.file && this.whole !== null && this.whole !== this.wantsWhole) void this.compose();
     AVATAR.body?.deck(this.worn.on.face ?? null);
     const { hero } = this.life,
       code = () => lookCode(this.worn.outfit, this.worn.on),

@@ -103,7 +103,7 @@ const SHAPES: Record<FoeArmId, (g: GeoBag) => void> = {
 /** 握りから刃の届く所まで（m） */
 export const ARM_REACH: Record<FoeArmId, number> = { sword: 0.62, axe: 0.5, kusari: 0.24 };
 const shapes = new Map<FoeArmId, THREE.BufferGeometry>();
-export const foeArmGeometry = (id: FoeArmId) => {
+const foeArmGeometry = (id: FoeArmId) => {
   let g = shapes.get(id);
   if (!g) {
     const b = new GeoBag();

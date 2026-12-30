@@ -49,7 +49,7 @@ interface SaveData {
   roster: Partial<Record<BossId, number>>;
 }
 
-export type Look = Pick<Choice, 'outfit'>;
+type Look = Pick<Choice, 'outfit'>;
 const KEY = 'shukkin-musou-save';
 export const newStats = (): RunStats => ({ kills: 0, maxCombo: 0, damageCost: 0, deaths: 0, time: 0, bossTimes: {} });
 const defaults = (): SaveData => ({

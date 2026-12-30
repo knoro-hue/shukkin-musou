@@ -63,7 +63,7 @@ export const UNDER: V3 = [0.7, -0.8, -0.3];
 export const K = (t: number, k: Part, e?: Key['e'], more: Part = {}) => ({ ...k, ...more, t, e });
 
 /** 時刻の付け替え。P は [元の時刻, 新しい時刻] の並び。並びの後は、そのままの速さで続く */
-export const retime = (P: readonly (readonly [number, number])[]) => (t: number) => {
+const retime = (P: readonly (readonly [number, number])[]) => (t: number) => {
   let [a, b] = P[0];
   for (const [c, d] of P) {
     if (t <= c) return c === a ? d : b + ((t - a) / (c - a)) * (d - b);

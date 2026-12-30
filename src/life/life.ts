@@ -22,7 +22,7 @@ import { catComfort, freshOwned, freshRoom, reviveRoom, type Owned, type Room } 
 import { DELTA, FOCUS, LIFE, TITLES, type Outcome } from '../config/life';
 
 /** その日のどこまで進んだか */
-export type Phase = 'commute' | 'arrive' | 'desk' | 'job' | 'leave' | 'home';
+type Phase = 'commute' | 'arrive' | 'desk' | 'job' | 'leave' | 'home';
 export interface LogRow {
   label: string;
   pay: number;

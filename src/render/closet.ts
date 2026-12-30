@@ -376,6 +376,11 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
     form
       ? (o) => {
           form.shape(o);
+          // 部屋では靴を脱いで、白い靴下
+          if (top!.home && o.p[1] < b.legL2[1] && !within(TOPS, o.uv[0], o.uv[1])) {
+            o.uv[0] = TIGHTS[0] + 0.05;
+            o.uv[1] = TIGHTS[1] + 0.045;
+          }
           if (!top!.zip || !top!.closed || o.uv[0] > TOPS[2] / 2 || o.uv[1] > SLEEVE[1] || Math.abs(o.p[0]) > 0.035)
             return;
           const k = Math.round(o.p[1] / 0.02);
@@ -513,6 +518,9 @@ function print(g: G, r: number[], kind: Print, thread: string, across = false) {
   g.clip();
   if (kind === 'pin') lines('rgba(230,236,248,.42)', 13, 1.6, true, 4);
   else if (kind === 'stripe') lines('rgba(255,255,255,.5)', 22, 9, true);
+  // パジャマの縞。上下の型紙は目の細かさが違うので、下は細く塗ってそろえる
+  else if (kind === 'sleep') lines('rgba(96,140,204,.62)', 22, 7, true);
+  else if (kind === 'sleep2') lines('rgba(96,140,204,.62)', 11, 3.5, true);
   else if (kind === 'side')
     // 脚の外側の2本線。型紙の端が、体の横に当たる
     for (const f of [0, 0.5])
@@ -749,6 +757,10 @@ function paint(A: Cloth, B: Cloth, top: Garment | null, low: Garment | null, tie
       if (sleeved && !top.sleeve) print(g, SLEEVE, top.print, top.dye2 ?? top.dye, true);
     }
     trims(g, top, sleeved);
+    if (top.home) {
+      g.fillStyle = '#eef1f7';
+      g.fillRect(...(TIGHTS.map((v) => v * S) as [number, number, number, number]));
+    }
   }
   if (low?.skirt) {
     const f = (v: number) => v * S,

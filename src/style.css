@@ -2061,14 +2061,6 @@ button {
   background: var(--ice);
   color: var(--void);
 }
-.row.four {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.row.four .btn {
-  padding-inline: 2px;
-}
 
 /* 部屋と福引 */
 .slots {

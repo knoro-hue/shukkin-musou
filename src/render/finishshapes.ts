@@ -26,14 +26,14 @@ export const paint = (p: Palette) => {
   INK.uCore.value.set(p.core);
   INK.uRim.value.set(p.rim);
 };
-export const HEAD = `varying vec2 v; varying vec3 vN, vE, vB; varying float vS;
+const HEAD = `varying vec2 v; varying vec3 vN, vE, vB; varying float vS;
 uniform float uF, uH, uX, uT; uniform vec3 uDeep, uMain, uCore, uRim;\n`;
 const VERT = `attribute vec4 iA, iB, iC; attribute vec3 aB;
 float back(float k){ k = clamp(k, 0., 1.) - 1.; return 1. + k * k * (2.7 * k + 1.7); }
 vec3 perp(vec3 d){ return normalize(cross(d, abs(d.y) > .95 ? vec3(1., 0., 0.) : vec3(0., 1., 0.))); }
 void put(vec3 w, vec3 n){ vec4 m = viewMatrix * vec4(w, 1.); vN = normalize((viewMatrix * vec4(n, 0.)).xyz); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }\n`;
 /** x の大きい所ほど芯に近い。芯は白く抜けて、にじむ。rim は縁 */
-export const TONE = `vec3 tone(float x){ return mix(mix(uDeep, uMain, smoothstep(.08, .56, x)), uCore * 1.25, smoothstep(.56, .95, x)); }\n`;
+const TONE = `vec3 tone(float x){ return mix(mix(uDeep, uMain, smoothstep(.08, .56, x)), uCore * 1.25, smoothstep(.56, .95, x)); }\n`;
 
 export function material(
   vs: string,
@@ -159,7 +159,7 @@ function prism() {
   }
   return geometry(P, N, U, B);
 }
-export function geometry(P: number[], N: number[], U: number[], B: number[]) {
+function geometry(P: number[], N: number[], U: number[], B: number[]) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
@@ -223,7 +223,6 @@ function arrow() {
 /** 縦に刻んだ帯。x=横（−1〜1） y=長さ（0〜1） */
 const strip = (n: number) => new THREE.PlaneGeometry(2, 1, 1, n).translate(0, 0.5, 0);
 
-export type Shapes = ReturnType<typeof shapes>;
 /** 全部の形。1度だけ呼ぶ */
 export function shapes() {
   const bob = { uR: { value: 1 }, uC: { value: new THREE.Vector3() } },

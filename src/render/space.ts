@@ -81,9 +81,9 @@ export const FADE = 'float fade(float d) { return smoothstep(22., 9., d) * .86 +
 export const UV =
   'varying vec2 v; void main() { v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
 /** またたく星。大きな星には十字の光 */
-export const STAR = `float tw = .62 + .38 * sin(uT * (1. + q.z * 2.) + q.y * 3.), k = exp(-r * r * 7.) + q.w * (exp(-abs(c.x) * 26.) * exp(-abs(c.y) * 3.4) + exp(-abs(c.y) * 26.) * exp(-abs(c.x) * 3.4)) * .8;
+const STAR = `float tw = .62 + .38 * sin(uT * (1. + q.z * 2.) + q.y * 3.), k = exp(-r * r * 7.) + q.w * (exp(-abs(c.x) * 26.) * exp(-abs(c.y) * 3.4) + exp(-abs(c.y) * 26.) * exp(-abs(c.x) * 3.4)) * .8;
     gl_FragColor = vec4(mix(vec3(.62, .78, 1.), vec3(1., .86, .7), q.z) * k * tw * smoothstep(1., .75, r) * 1.2, 1.);`;
-export const GALAXY = `gl_FragColor = vec4(mix(mix(vec3(.45, .62, 1.), uHue, .55), vec3(1., .88, .7), smoothstep(.8, 1., q.z)) * exp(-r * r * 4.) * (.5 + .25 * sin(uT + q.y)) * .62 * smoothstep(1., .7, r), 1.);`;
+const GALAXY = `gl_FragColor = vec4(mix(mix(vec3(.45, .62, 1.), uHue, .55), vec3(1., .88, .7), smoothstep(.8, 1., q.z)) * exp(-r * r * 4.) * (.5 + .25 * sin(uT + q.y)) * .62 * smoothstep(1., .7, r), 1.);`;
 export const MOTE = `gl_FragColor = vec4((uHue * .6 + .35) * exp(-r * r * 3.4) * (.3 + .3 * sin(uT * .8 + q.y)) * smoothstep(1., .6, r) * smoothstep(1.6, 4.2, d) * .55, 1.);`;
 /** 結晶のまわりのにじみ。q は (大きさ, 番号, 灯り, 次の番) */
 export const HALO = `float k = exp(-r * r * 9.) * .22 + exp(-r * 3.6) * .1, ray = (exp(-abs(c.y) * 34.) * exp(-abs(c.x) * 3.2) + exp(-abs(c.x) * 34.) * exp(-abs(c.y) * 2.6)) * .2; vec3 on = uHue * (k + ray) * 2.1, nx = vec3(.5, .78, 1.) * k * q.w * (.7 + .35 * sin(uT * 4.4));

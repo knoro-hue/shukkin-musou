@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** 白・灰・黒と青だけの配色に寄せる。r, g, b は 0〜1 の画面の色で、その場で書き換える */
-export function monoAt(a: { [i: number]: number }, i: number, top = 1) {
+function monoAt(a: { [i: number]: number }, i: number, top = 1) {
   const r = a[i] / top,
     g = a[i + 1] / top,
     b = a[i + 2] / top,

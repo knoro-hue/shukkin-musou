@@ -22,7 +22,7 @@ export type EnemyId =
  * quake は足元から広がる衝撃、arte は役職者の奥義。shot（書類）と slam（叩きつけ）と final はハンコリオンだけ。
  * count は攻撃ではなく、最終承認の数え上げ
  */
-export type ActKind = 'swing' | 'rush' | 'chain' | 'quake' | 'arte' | 'shot' | 'slam' | 'count' | 'final';
+type ActKind = 'swing' | 'rush' | 'chain' | 'quake' | 'arte' | 'shot' | 'slam' | 'count' | 'final';
 export interface FoeAct {
   name: string;
   kind: ActKind;

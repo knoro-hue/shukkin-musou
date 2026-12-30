@@ -50,7 +50,7 @@ export interface Arm extends Stats {
   gifts: GiftId[];
   /** 特殊効果の合計 */ fx: Partial<Record<FxId, number>>;
 }
-export const freshArm = (): ArmState => ({ rank: 1, use: 1, bag: [{ uid: 1, kind: 0, fx: [] }], nodes: [] });
+const freshArm = (): ArmState => ({ rank: 1, use: 1, bag: [{ uid: 1, kind: 0, fx: [] }], nodes: [] });
 export const armState = (l: Life, g: GearId): ArmState => (l.arms[g] ??= freshArm());
 
 /** いま使っている1本 */

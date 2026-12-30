@@ -648,10 +648,6 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
     this.flakes.renderOrder = on ? 3.4 : this.snowOrder;
   }
   private snowOrder?: number;
-  /** ブリザードの中心を動かす */
-  stormAt(x: number, y: number, z: number) {
-    this.stormU.uC.value.set(x, y, z, this.stormU.uC.value.w);
-  }
   /** a から b へ走る稲妻。wide は揺れ幅（m） */
   bolt(a: P3, b: P3, el: Hue, wide = 0.3, sec = 0.2) {
     const [A, B, D] = this.arc.L,

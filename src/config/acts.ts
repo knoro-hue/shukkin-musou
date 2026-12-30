@@ -8,7 +8,7 @@ import type { KeyId } from './keys';
  * 舞台の技の台本。駆け抜け・往復・打ち上げ・空中戦など、立ち位置ごと動く技に使う。
  * 時刻は keys の時計と同じ秒。場所は、相手の元の位置を原点、攻める向きを +z、その左手側を +x とする
  */
-export interface Mark {
+interface Mark {
   t: number;
   /** 書いていない所は、1つ前のまま */ z?: number;
   x?: number;
@@ -194,7 +194,7 @@ export type CueId =
   /** 足元を撃つ・雷の光線 */
   | 'feet'
   | 'verdict';
-export type StageShot =
+type StageShot =
   | 'titan'
   | 'titanB'
   | 'titanC'

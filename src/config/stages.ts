@@ -5,7 +5,7 @@ export type Theme = 'akiba' | 'office' | 'top' | 'home';
 export type PropKind =
   'desk' | 'shelf' | 'monitor' | 'plant' | 'copier' | 'counter' | 'cone' | 'crate' | 'chair' | 'table';
 
-export interface PosterDef {
+interface PosterDef {
   x: number;
   z: number;
   text: string;

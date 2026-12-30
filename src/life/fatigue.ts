@@ -9,7 +9,7 @@ export const relax = (l: Life, k: Relief | number) => put(l, l.tired - (typeof k
 /** 能力が落ちる割合（0〜worst）。決まった値を超えた分だけ、少しずつ効く */
 export const wearyOf = (l: Life) =>
   (Math.max(0, l.tired - FATIGUE.free) / (FATIGUE.max - FATIGUE.free)) * FATIGUE.worst;
-export const tiredName = (l: Life) => FATIGUE.stages.find(([n]) => l.tired >= n)![1];
+const tiredName = (l: Life) => FATIGUE.stages.find(([n]) => l.tired >= n)![1];
 /** 画面に出す一言。能力が落ちていれば、その割合も */
 export function tiredText(l: Life): string {
   const n = Math.round(wearyOf(l) * 100);

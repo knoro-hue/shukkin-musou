@@ -25,6 +25,9 @@ import {
   yearRank,
   yen,
 } from '../life/life';
+import { lookCode, PAJAMA } from '../config/wear';
+import { suitName } from '../render/models';
+import { loadLook } from '../render/people';
 import * as THREE from 'three';
 import { store } from '../save/save';
 import { sagaNow } from '../story/saga';
@@ -78,12 +81,21 @@ export abstract class HomeFlow extends WorkFlow {
     this.player.reset(0, 0, hp, gauge);
     this.lounge();
   }
+  /** 着替えるのは、浴室を出てから */
+  protected get cozy() {
+    return this.move?.k !== 'shower' && super.cozy;
+  }
+  /** モデルの服のままでは湯を浴びられないので、浴室では頭だけを借りる */
+  protected get wantsWhole() {
+    return this.move?.k !== 'shower' && super.wantsWhole;
+  }
   /** ソファに落ち着く。下半分は画面の札なので、部屋は上へ寄せて見せる */
   protected lounge() {
+    this.move = null;
+    this.dress();
     const p = this.player,
       m = p.model,
       [x, z] = HOME.sofa;
-    this.move = null;
     this.demo = null;
     p.dropWeapon();
     m.group.rotation.x = 0;
@@ -143,7 +155,8 @@ export abstract class HomeFlow extends WorkFlow {
     if (this.testing)
       Object.assign(this.life, {
         acts: 0,
-        washed: 0,
+        // 浴びた印だけ残して、パジャマのままにする
+        washed: -Math.abs(this.life.washed),
         ate: 0,
         watched: 0,
         lazed: 0,
@@ -280,11 +293,12 @@ export abstract class HomeFlow extends WorkFlow {
     } else if (k === 'tv') {
       // ソファの後ろから、画面と座っている人を一緒に写す
       this.sitOn(SOFA, 'sit');
-      cat.stay(-0.28, -0.12, -2.1);
+      // 真横に座らせる。尻尾が背もたれに刺さらないよう、少し飼い主のほうを向かせる
+      cat.pin('sit', p.x - 0.1, SOFA.seat + 0.02, p.z + 0.4, SOFA.dir - 1.05);
       if (this.world.stage.tv) this.world.stage.tv.on = true;
       cam.focus = { x: -0.66, y: 0.8, z: -1.2, dist: 3.9, height: 1.6, yaw: 0.98, shift: 0.05 };
     } else if (k === 'cuddle') {
-      // 掛け布団の上に寝転び、横に丸まった猫のほうへ体を向ける
+      // 掛け布団の上で、猫と同じ枕に頭を並べて眠る
       at(BED_X, 0, 0, 'cuddle');
       const m = p.model;
       m.pose('cuddle', 0, 999);
@@ -292,9 +306,10 @@ export abstract class HomeFlow extends WorkFlow {
       m.group.updateMatrixWorld(true);
       const neck = m.bones[BONES.indexOf('head')].getWorldPosition(new THREE.Vector3()).y,
         head = this.def.zMin + BED.pillow + 0.07;
-      at(BED_X + 0.06, head + neck, 0, 'cuddle', BED.top + 0.23);
-      cat.pin('sleep', BED_X - 0.2, BED.top + 0.1, head + 0.56, 2.7);
-      cam.focus = { x: BED_X - 0.04, y: 0.66, z: head + 0.52, dist: 1.85, height: 2.05, yaw: -0.42, shift: 0.05 };
+      at(BED_X + 0.14, head + neck, 0, 'cuddle', BED.top + 0.22);
+      m.shut = true;
+      cat.pin('sleep', BED_X - 0.11, BED.top + 0.1, head + 0.42, 2.95);
+      cam.focus = { x: BED_X + 0.06, y: 0.62, z: head + 0.5, dist: 2.1, height: 2.2, yaw: -0.25, shift: 0.05 };
     } else if (k === 'feed') {
       // ソファから見守る前で、皿に顔を寄せる
       this.sitOn(SOFA, 'sit');
@@ -391,6 +406,8 @@ export abstract class HomeFlow extends WorkFlow {
       this.ui.toast('今日はもう浴びた', 1.6);
       return;
     }
+    // 浴びている間に、パジャマの素材を届けておく
+    void loadLook(suitName(this.kit.cut, lookCode(PAJAMA.outfit, PAJAMA.on))).catch(() => {});
     this.act('shower', 'シャワー', 'さっぱりしている……', TRAIN.sec, () => {
       wash(l);
       this.grown();
@@ -406,6 +423,7 @@ export abstract class HomeFlow extends WorkFlow {
         [{ text: 'もどる', go: () => this.night() }],
       );
     });
+    this.dress();
   }
   private cook() {
     const l = this.life,
@@ -475,14 +493,14 @@ export abstract class HomeFlow extends WorkFlow {
       bond = s.bond;
     if (l.lazed === l.day) return;
     audio.sfx('meow');
-    this.act('cuddle', '猫とゴロゴロ', `${CATS[l.cat].name}が、のどを鳴らしている……`, TRAIN.sec, () => {
+    this.act('cuddle', '猫とゴロゴロ', `${CATS[l.cat].name}と、うとうとしている……`, TRAIN.sec, () => {
       cuddle(l);
       this.grown();
       this.save();
       audio.sfx('clear');
       this.ui.grown(
         l,
-        'ふかふかだった',
+        'よく眠れた',
         `${CATS[l.cat].name}は、もう起きる気がない`,
         was,
         [{ name: 'なつき度', was: `${bond}`, now: `${s.bond}` }, toil()],
@@ -578,12 +596,12 @@ export abstract class HomeFlow extends WorkFlow {
     // 立ち姿を、あおむけに倒す
     if (d.k === 'sleep') m.group.rotation.x = -Math.PI / 2;
     if (d.k === 'str') this.plank();
-    // 猫のほうへ、ゆっくり寝返りを打つ
+    // 猫のほうへ少し体を向け、寝息に合わせてゆっくり揺れる
     if (d.k === 'cuddle') {
-      m.group.rotation.set(-Math.PI / 2, -0.5 + Math.sin(d.t * 1.5) * 0.22, 0);
+      m.group.rotation.set(-Math.PI / 2, -0.34 + Math.sin(d.t * 1.3) * 0.03, 0);
       if (loud && Math.floor(d.t / 1.4) !== Math.floor(was / 1.4)) {
         const { cat, events } = this.world;
-        events.popup('ゴロゴロ', cat.x, 1.25, cat.z, 'say');
+        events.popup(Math.floor(d.t / 1.4) % 2 ? 'すやすや' : 'ゴロゴロ', cat.x, 1.25, cat.z, 'say');
       }
     }
     if (d.k === 'int') {

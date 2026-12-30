@@ -14,7 +14,7 @@ export interface Point {
 }
 
 /** 円を箱の外へ押し出す。戻り値は当たったかどうか */
-export function pushOut(p: Point, r: number, b: Box): boolean {
+function pushOut(p: Point, r: number, b: Box): boolean {
   if (b.off) return false;
   const cx = Math.max(b.minX, Math.min(p.x, b.maxX)),
     cz = Math.max(b.minZ, Math.min(p.z, b.maxZ));

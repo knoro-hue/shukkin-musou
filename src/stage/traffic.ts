@@ -57,7 +57,7 @@ export function track(line: Lane['line'], round = 4.5): { len: number; at: (s: n
 }
 
 const TINT = [0xfaf4e6, 0x3a4666, 0xd85a4a, 0xa8b4c4, 0x6aa080, 0x3a6ab0];
-export interface Car {
+interface Car {
   x: number;
   z: number;
   turn: number;

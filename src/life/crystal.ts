@@ -46,8 +46,6 @@ export function light(l: Life, p: PathId, q: Node): string {
   else s.n++;
   return '';
 }
-/** どれか1つでも、いま灯せるか */
-export const canLight = (l: Life) => PATH_IDS.some((p) => NODES_OF[p].some((q) => !blockOf(l, p, q)));
 /** 鍛錬と、灯した結晶の効き目の合計。plus は、これから灯したつもりの1つ */
 export function traitsOf(l: Life, plus?: Node): Traits {
   // 自宅で鍛えた分から数え始める

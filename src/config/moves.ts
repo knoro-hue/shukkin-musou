@@ -14,7 +14,7 @@ import { SPECIALS } from './specials';
 import type { SwingRef } from './swings';
 
 /** one は選んだ1人、all は全員。side は選んだ1人と、そばの相手に半分 */
-export type Area = 'one' | 'side' | 'all';
+type Area = 'one' | 'side' | 'all';
 /** 飛び道具の見た目。n は1回に出す数 */
 export interface ShotDef {
   kind: 'bullet' | 'slug' | 'orb';
@@ -22,7 +22,7 @@ export interface ShotDef {
   /** 光や弾が届くまでの秒数 */ fly: number;
 }
 /** 間合いの取り方 */
-export type Way =
+type Way =
   /** 残像を引いて、相手の真後ろ 0.8〜1.2m へ回り込む */
   | 'behind'
   /** 残像を引いて、一瞬で懐へ入る */

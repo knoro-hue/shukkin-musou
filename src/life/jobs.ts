@@ -1,7 +1,7 @@
 import { roll, type Life } from './life';
 
 /** 上司からの依頼。desk は自席で集中、errand は社内の人へ届ける、meeting は会議室で受け答え */
-export interface Choice {
+interface Choice {
   t: string;
   /** 2=名案 1=無難 0=失言 */ s: 0 | 1 | 2;
   a: string;

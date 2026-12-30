@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const GOTHIC =
+const GOTHIC =
   '"Hiragino Kaku Gothic StdN","Hiragino Kaku Gothic ProN","Noto Sans JP","Noto Sans CJK JP","Yu Gothic",sans-serif';
 
 export function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
