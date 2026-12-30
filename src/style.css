@@ -3603,7 +3603,7 @@ button {
 }
 .sheet .lattice {
   position: absolute;
-  z-index: -1;
+  z-index: 0;
   inset: 0 0 auto;
   width: 100%;
   height: 62cqh;
@@ -3628,7 +3628,7 @@ button {
 }
 .sheet.board {
   isolation: isolate;
-  background: linear-gradient(#050b16, #050b16 50%, #081220);
+  background: linear-gradient(transparent 46%, #050b16a0 60%, #050b16e6 74%);
 }
 .node-info {
   display: grid;
@@ -3672,4 +3672,16 @@ button {
 }
 .board .btn.main {
   touch-action: none;
+}
+
+#app:has(.sheet.board) :is(#hud, #quest, #way, #mocha, .act, #dock, #tag, #pause) {
+  display: none;
+}
+.board > .main > .path {
+  position: relative;
+  z-index: 1;
+}
+/* 知らせは題字の下に出す */
+#app:has(.sheet.board) #toast {
+  top: calc(var(--st) + 124px);
 }

@@ -391,6 +391,7 @@ PC の確認用キー：WASD/矢印 = 移動、J/Space = 殴る、1〜9 = 命令
 | 宙での体の傾き | `src/config/turns.ts` の `DIVE` |
 | 道をふさぐ集団（確率・場所） | `src/config/street.ts`（台詞は `src/story/script.ts`） |
 | 結晶盤（道・効き目・値段・開くレベル） | `src/config/crystal.ts` |
+| 結晶盤の宇宙（星雲・銀河・惑星・結晶の見た目とカメラ） | `src/render/cosmos.ts` |
 | 武器と弾の形 | `src/render/arsenal.ts`（持ち替えは `src/render/held.ts`） |
 | 武器ごとの握り・しまう場所・構え・腰・足の開き・ひざ・カメラの距離 | `src/config/stance.ts` の `STANCES` |
 | 柄の長さと太さ、鍔や柄尻との隙間、手の周りで光を弱める範囲と強さ | `src/config/stance.ts` の `GRIP`（手のひらの幅に対する割合。`glare` だけは m と強さ） |

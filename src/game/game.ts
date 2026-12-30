@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Cosmos } from '../render/cosmos';
 import { FURY } from '../config/turns';
 import { readCode } from '../config/wear';
 import { OUTFIT_IDS } from '../config/heroes';
@@ -70,6 +71,7 @@ export class Game extends MenuFlow {
     this.screen = new Screen(root);
     this.screen.fit();
     this.ui = new Ui(root, this.world.cam, this.screen);
+    this.ui.cosmos = this.cosmos;
     this.player = this.world.player = new Player(this.world);
     this.tutorial = new Tutorial(this.world, this.ui, () => {
       store.data.tutorialDone = true;
@@ -521,6 +523,7 @@ export class Game extends MenuFlow {
     });
   }
 
+  /** 結晶盤の宇宙 */ private readonly cosmos = new Cosmos();
   // --- 毎フレーム ---
   /** 直近で最も長かった1コマ（秒） */ private dtMax = 0;
   private frame = (now: number) => {
@@ -531,6 +534,13 @@ export class Game extends MenuFlow {
     const real = steady(ms);
     this.dtMax = Math.max(real, this.dtMax * 0.98);
     this.inspect();
+    if (this.cosmos.on) {
+      // 結晶盤を開いている間は、宇宙だけを描く
+      this.cosmos.update(real, this.screen.w, this.screen.h);
+      this.ui.update(real);
+      if (!this.display.probing && !this.veiled) this.cosmos.render(this.display.renderer);
+      return;
+    }
     if (this.glass) {
       this.reflect(real);
       this.ui.update(real);
