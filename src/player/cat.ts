@@ -13,7 +13,7 @@ export type CatRole = 'box' | 'cross' | 'shot' | 'star';
 /** 主人公についてくる猫。戦いでは自分の番に、選ばれた手を使う */
 export class Cat {
   model: CatModel | null = null;
-  id: CatId = 'soba';
+  id: CatId = 'kinako';
   s!: CatState;
   x = 0;
   z = 0;

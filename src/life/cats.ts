@@ -35,16 +35,6 @@ export function growCat(s: CatState, xp: number): number {
   return s.lv - was;
 }
 export const myCat = (l: Life) => l.cats[l.cat]!;
-/** 迎える・連れて行く猫を替える。できなければ理由 */
-export function pickCat(l: Life, id: CatId): string {
-  if (!l.cats[id]) {
-    if (l.money < CAT.adopt) return 'お金が足りない';
-    l.money -= CAT.adopt;
-    l.cats[id] = freshCat(id);
-  }
-  l.cat = id;
-  return '';
-}
 export function pickPaw(l: Life, p: PawId): string {
   const s = myCat(l);
   if (!pawsOf(l.cat, s.lv).includes(p)) return `Lv${pawAt(l.cat, p)}で覚える`;
@@ -68,8 +58,16 @@ export function pat(l: Life): number | null {
   s.bond = Math.min(100, s.bond + CAT.pat.bond);
   return growCat(s, CAT.pat.xp);
 }
+/** 保存の読み込み。猫が何匹もいた頃の記録は、連れていた猫の育ち具合を今の猫へ引き継ぐ */
 export function reviveCats(l: Life) {
   l.cats ??= {};
+  const old = l.cats as Record<string, CatState | undefined>,
+    was = old[l.cat];
+  if (!CATS[l.cat]) {
+    l.cat = CAT_IDS[0];
+    const now = old[l.cat];
+    if (was && !(now && now.lv > was.lv)) old[l.cat] = was;
+  }
   for (const id of Object.keys(l.cats) as CatId[]) {
     if (!CATS[id]) {
       delete l.cats[id];
@@ -82,6 +80,5 @@ export function reviveCats(l: Life) {
     if (!pawsOf(id, s.lv).includes(s.paw)) s.paw = CATS[id].best;
     l.cats[id] = s;
   }
-  if (!CATS[l.cat]) l.cat = CAT_IDS[0];
   l.cats[l.cat] ??= freshCat(l.cat);
 }

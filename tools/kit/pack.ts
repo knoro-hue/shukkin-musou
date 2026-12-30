@@ -9,7 +9,7 @@ export interface Item {
   zip: boolean;
 }
 /** 始める前に要る素材の置き場所。src/<置き場所>/<名前> が、そのまま鍵になる */
-const DIRS = ['people', 'motion', 'city', 'photo', 'font'],
+const DIRS = ['people', 'motion', 'city', 'photo', 'font', 'cat'],
   KIND = /\.(bin|webp|woff2)$/;
 
 /** 鍵 → ファイルの場所 */

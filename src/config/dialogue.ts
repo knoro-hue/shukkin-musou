@@ -13,6 +13,10 @@ export const TEXT = {
       'Quaternius Universal Animation Library 1・2（CC0）<br>CMU Graphics Lab Motion Capture Database（BVH変換 Bruce Hahne）<br>The motion data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.',
     ],
     [
+      '猫の体',
+      '"Maine Coon" by vinish.dev（CC BY 4.0）から肌の形を取り出して加工。毛と色は独自<br>https://vinish.dev/free-3d-models/<br>https://creativecommons.org/licenses/by/4.0/',
+    ],
+    [
       '猫の歩き',
       'Khronos glTF Sample Assets「Fox」の動き（tomkranis、glTF変換 @AsoboStudio・@scurest、CC BY 4.0）を加工<br>https://creativecommons.org/licenses/by/4.0/',
     ],

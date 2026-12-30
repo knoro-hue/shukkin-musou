@@ -16,7 +16,6 @@ import {
   pawPower,
   pawsOf,
   pawRest,
-  pickCat,
   pickPaw,
 } from '../../src/life/cats';
 import { armsOf, draw, giveArm } from '../../src/life/gacha';
@@ -37,26 +36,27 @@ describe('猫', () => {
     expect(feed(l, 0)).toBeNull();
     expect(pat(l)).not.toBeNull();
     expect(pat(l)).toBeNull();
-    const a = freshCat('soba'),
-      b = freshCat('soba');
+    const a = freshCat('kinako'),
+      b = freshCat('kinako');
     growCat(b, 1e6);
     b.bond = 100;
     expect(b.lv).toBe(CAT.max);
-    expect(pawPower('soba', b)).toBeGreaterThan(pawPower('soba', a));
+    expect(pawPower('kinako', b)).toBeGreaterThan(pawPower('kinako', a));
     expect(pawRest(b, 'heal')).toBeLessThan(pawRest(a, 'heal'));
     expect(pawRest(a, 'claw')).toBe(0);
-    expect(pawMenu('soba', { ...b, paw: 'cheer' })[0]).toBe('cheer');
-    expect(new Set(pawMenu('soba', b)).size).toBe(Object.keys(PAWS).length);
+    expect(pawMenu('kinako', { ...b, paw: 'cheer' })[0]).toBe('cheer');
+    expect(new Set(pawMenu('kinako', b)).size).toBe(Object.keys(PAWS).length);
     expect(hasPerk(b, 'save')).toBe(true);
   });
-  it('お金がないと迎えられず、覚えていない手は選べない', () => {
-    const l = newLife(1);
-    l.money = 0;
-    expect(pickCat(l, 'kinako')).not.toBe('');
-    l.money = CAT.adopt;
-    expect(pickCat(l, 'kinako')).toBe('');
-    expect(l.money).toBe(0);
-    expect(pickPaw(l, 'cheer')).not.toBe('');
+  it('覚えていない手は選べない', () => {
+    expect(pickPaw(newLife(1), 'claw')).toBe('');
+    expect(pickPaw(newLife(1), 'cheer')).not.toBe('');
+  });
+  it('ほかの猫を連れていた保存は、育ち具合を引き継ぐ', () => {
+    const old = { ...newLife(1), cat: 'gin', cats: { gin: { lv: 9, xp: 4, bond: 80, paw: 'claw' }, mike: { lv: 3 } } },
+      l = reviveLife(old as never);
+    expect(l.cat).toBe('kinako');
+    expect(l.cats).toEqual({ kinako: { lv: 9, xp: 4, bond: 80, paw: 'claw' } });
   });
 });
 describe('部屋', () => {

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import GAIT from '../motion/gait.json';
-import { CATS, type BreedId, type CatId } from '../config/cats';
+import type { CatId } from '../config/cats';
+import { coatOf, EYE, NOSE, SPINE, TAIL } from './fur';
 import { GeoBag, type V3 } from './geo';
-import { outlineMaterial, toonMaterial } from './materials';
+import { furMaterial, toonMaterial } from './materials';
 import { caster } from './shade';
 
 /**
- * 猫の体。太さの違う棒をなめらかに溶け合わせた形を式で決め、その表面を網目にする。継ぎ目や角が出ない。
+ * 猫。体と毛は fur.ts、ここは骨・姿勢・足運び・顔。
  * 向きは +z が前。骨の並びは B の順
  */
 const B = {
@@ -16,503 +17,126 @@ const B = {
   head: 3,
   eyes: 4,
   t0: 5,
-  // 脚は付け根から先へ4本ずつ（前脚は3本）
+  // 脚は付け根から先へ4本ずつ
   fl: 9,
   fr: 13,
   bl: 17,
   br: 21,
 };
-type Rod = [a: V3, b: V3, ra: number, rb: number, bone: number];
-const pair = (r: Rod, bone: number): Rod[] => [
-  r,
-  [[-r[0][0], r[0][1], r[0][2]], [-r[1][0], r[1][1], r[1][2]], r[2], r[3], bone],
-];
-const TAIL: V3[] = [
-  [0, 0.235, -0.18],
-  [0, 0.275, -0.26],
-  [0, 0.35, -0.315],
-  [0, 0.44, -0.32],
-  [0, 0.525, -0.285],
-];
-/** 脚の節の長さと、立っているときの向き（度。真下が0で前が正） */
+const RAD = Math.PI / 180;
+/** 脚の節の位置（tools/cat/bake.mjs が取り出した体に合わせる）と、立っているときの向き（度。真下が0で前が正） */
 const LEG = {
   front: {
-    at: [0.046, 0.185, 0.1] as V3,
-    len: [0.1, 0.115, 0.04],
-    rest: [-20, 6, 62],
-    r: [0.036, 0.028, 0.024, 0.023],
+    at: [
+      [0.032, 0.221, 0.151],
+      [0.034, 0.181, 0.095],
+      [0.032, 0.06, 0.103],
+      [0.032, 0.022, 0.114],
+    ] as V3[],
+    rest: [-20, 6, 62, 62],
   },
   back: {
-    at: [0.052, 0.18, -0.115] as V3,
-    len: [0.09, 0.095, 0.07, 0.035],
+    at: [
+      [0.03, 0.276, -0.181],
+      [0.039, 0.168, -0.117],
+      [0.035, 0.081, -0.234],
+      [0.035, 0.021, -0.217],
+    ] as V3[],
     rest: [30, -42, 4, 78],
-    r: [0.056, 0.036, 0.022, 0.024, 0.023],
   },
-};
-const RAD = Math.PI / 180;
-/** 付け根から先までの節の位置 */
-const chain = (l: (typeof LEG)['front' | 'back']): V3[] => {
-  const out: V3[] = [l.at];
-  l.len.forEach((n, i) => {
-    const [x, y, z] = out[i],
-      a = l.rest[i] * RAD;
-    out.push([x, y - Math.cos(a) * n, z + Math.sin(a) * n]);
-  });
-  return out;
-};
-const legRods = (l: (typeof LEG)['front' | 'back'], left: number, right: number) => {
-  const c = chain(l);
-  return l.len.flatMap((_, i) => pair([c[i], c[i + 1], l.r[i], l.r[i + 1], left + i], right + i));
-};
-/** 脚の高さを、足先0から付け根0.15までの割合に直す。毛の色と長さを決めるのに使う */
-const tall = (y: number) => (y < 0.15 ? 0.15 - (0.15 - y) * 0.7 : y);
-/** 品種ごとの体つき。長い毛のかたまりも、太さとして含める */
-interface Build {
-  /** 胴・頭・ほお・口元・襟毛・尻尾の太さ */ trunk: number;
-  head: number;
-  cheek: number;
-  muzzle: number;
-  ruff: number;
-  tail: number;
-  /** 耳の付け根・高さ・開き */ ear: [root: number, up: number, out: number];
-  /** 毛束の長さと数 */ fur: number;
-  locks: number;
-}
-type Shape = BreedId | 'plume';
-const shape = (id: CatId): Shape => (CATS[id].plume ? 'plume' : CATS[id].breed);
-const BUILD: Record<Shape, Build> = {
-  siberian: {
-    trunk: 0.08,
-    head: 0.09,
-    cheek: 0.046,
-    muzzle: 0.031,
-    ruff: 0.074,
-    tail: 0.05,
-    ear: [0.031, 0.05, 0.026],
-    fur: 1,
-    locks: 430,
-  },
-  norwegian: {
-    trunk: 0.072,
-    head: 0.08,
-    cheek: 0.036,
-    muzzle: 0.031,
-    ruff: 0.068,
-    tail: 0.058,
-    ear: [0.036, 0.084, 0.026],
-    fur: 1.2,
-    locks: 460,
-  },
-  ragamuffin: {
-    trunk: 0.078,
-    head: 0.092,
-    cheek: 0.052,
-    muzzle: 0.029,
-    ruff: 0.064,
-    tail: 0.052,
-    ear: [0.032, 0.05, 0.02],
-    fur: 0.85,
-    locks: 400,
-  },
-  plume: {
-    trunk: 0.084,
-    head: 0.092,
-    cheek: 0.052,
-    muzzle: 0.031,
-    ruff: 0.078,
-    tail: 0.066,
-    ear: [0.033, 0.054, 0.028],
-    fur: 1.35,
-    locks: 560,
-  },
-};
-const rods = (b: Build): Rod[] => [
-  [[0, 0.205, -0.12], [0, 0.215, -0.02], b.trunk + 0.004, b.trunk, B.hip],
-  [[0, 0.215, -0.02], [0, 0.215, 0.09], b.trunk, b.trunk, B.chest],
-  [[0, 0.19, 0.115], [0, 0.245, 0.135], b.ruff * 0.94, b.ruff * 0.86, B.neck],
-  [[-0.02, 0.33, 0.185], [0.02, 0.33, 0.185], b.head, b.head, B.head],
-  ...pair([[0.036, 0.302, 0.215], [0.032, 0.302, 0.228], b.cheek, b.cheek * 0.9, B.head], B.head),
-  [[0, 0.297, 0.25], [0, 0.297, 0.273], b.muzzle, b.muzzle * 0.92, B.head],
-  ...pair([[0.05, 0.385, 0.175], [0.05 + b.ear[2], 0.385 + b.ear[1] + 0.018, 0.168], b.ear[0], 0.004, B.head], B.head),
-  ...legRods(LEG.front, B.fl, B.fr),
-  ...legRods(LEG.back, B.bl, B.br),
-  ...TAIL.slice(0, 4).map((p, i): Rod => {
-    const w = [0.56, 0.84, 1, 0.9, 0.42];
-    return [p, TAIL[i + 1], b.tail * w[i], b.tail * w[i + 1], B.t0 + i];
-  }),
-];
-let RODS: Rod[] = [];
-const near = (x: number, y: number, z: number, [a, b, ra, rb]: Rod) => {
-  const ux = b[0] - a[0],
-    uy = b[1] - a[1],
-    uz = b[2] - a[2],
-    k = Math.max(0, Math.min(1, ((x - a[0]) * ux + (y - a[1]) * uy + (z - a[2]) * uz) / (ux * ux + uy * uy + uz * uz))),
-    d = Math.hypot(x - a[0] - ux * k, y - a[1] - uy * k, z - a[2] - uz * k);
-  return d - ra - (rb - ra) * k;
-};
-const SOFT = 0.018;
-const field = (x: number, y: number, z: number) => {
-  let s = 0;
-  for (const r of RODS) {
-    const d = near(x, y, z, r);
-    if (d < 0.14) s += Math.exp(-d / SOFT);
-  }
-  return s ? -SOFT * Math.log(s) : 0.14;
-};
-
-interface Skin {
-  pos: number[];
-  nor: number[];
-  idx: number[];
-  si: number[];
-  sw: number[];
-  /** 毛束の陰影。根元は暗く、先は明るい */ tone: number[];
-}
-const skins: Record<string, Skin | undefined> = {};
-/** 式の値が0になる面を拾って網目にする（品種ごとに最初の1回だけ） */
-function surface(breed: Shape, rough = false): Skin {
-  RODS = rods(BUILD[breed]);
-  const key = breed + (rough ? '~' : ''),
-    made = skins[key];
-  if (made) return made;
-  const K = rough ? 1.7 : 1,
-    H = 0.0145 * K,
-    lo = [-0.166, -0.095, -0.42],
-    N = [24, 49, 55].map((n) => Math.ceil(n / K) + (rough ? 1 : 0)),
-    at = (i: number, j: number, k: number) => i + N[0] * (j + N[1] * k),
-    v = new Float32Array(N[0] * N[1] * N[2]),
-    cell = new Int32Array(v.length).fill(-1),
-    out: Skin = { pos: [], nor: [], idx: [], si: [], sw: [], tone: [] };
-  for (let k = 0; k < N[2]; k++)
-    for (let j = 0; j < N[1]; j++)
-      for (let i = 0; i < N[0]; i++) v[at(i, j, k)] = field(lo[0] + i * H, lo[1] + j * H, lo[2] + k * H);
-  const E = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((a) => [1, 2, 4].filter((d) => !(a & d)).map((d) => [a, a | d]));
-  for (let k = 0; k < N[2] - 1; k++)
-    for (let j = 0; j < N[1] - 1; j++)
-      for (let i = 0; i < N[0] - 1; i++) {
-        const c = [0, 1, 2, 3, 4, 5, 6, 7].map((q) => v[at(i + (q & 1), j + ((q >> 1) & 1), k + (q >> 2))]);
-        let n = 0,
-          x = 0,
-          y = 0,
-          z = 0;
-        for (const [a, b] of E)
-          if (c[a] < 0 !== c[b] < 0) {
-            const t = c[a] / (c[a] - c[b]);
-            x += (a & 1) + ((b & 1) - (a & 1)) * t;
-            y += ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * t;
-            z += (a >> 2) + ((b >> 2) - (a >> 2)) * t;
-            n++;
-          }
-        if (!n) continue;
-        cell[at(i, j, k)] = out.pos.length / 3;
-        const p: V3 = [lo[0] + (i + x / n) * H, lo[1] + (j + y / n) * H, lo[2] + (k + z / n) * H],
-          e = 0.003,
-          g = new THREE.Vector3(
-            field(p[0] + e, p[1], p[2]) - field(p[0] - e, p[1], p[2]),
-            field(p[0], p[1] + e, p[2]) - field(p[0], p[1] - e, p[2]),
-            field(p[0], p[1], p[2] + e) - field(p[0], p[1], p[2] - e),
-          ).normalize();
-        out.pos.push(...p);
-        out.nor.push(g.x, g.y, g.z);
-        out.tone.push(1);
-        const w = new Map<number, number>();
-        for (const r of RODS) {
-          const d = near(...p, r);
-          if (d < 0.09) w.set(r[4], Math.max(w.get(r[4]) ?? 0, Math.exp(-d / 0.014)));
-        }
-        const L = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4),
-          sum = L.reduce((a, q) => a + q[1], 0) || 1;
-        for (let q = 0; q < 4; q++) {
-          out.si.push(L[q]?.[0] ?? 0);
-          out.sw.push((L[q]?.[1] ?? 0) / sum);
-        }
-      }
-  const quad = (a: number, b: number, c: number, d: number, f: boolean) =>
-    out.idx.push(...(f ? [a, b, c, a, c, d] : [a, c, b, a, d, c]));
-  for (let k = 1; k < N[2] - 1; k++)
-    for (let j = 1; j < N[1] - 1; j++)
-      for (let i = 1; i < N[0] - 1; i++) {
-        const o = v[at(i, j, k)] < 0;
-        if (o !== v[at(i + 1, j, k)] < 0)
-          quad(cell[at(i, j - 1, k - 1)], cell[at(i, j, k - 1)], cell[at(i, j, k)], cell[at(i, j - 1, k)], o);
-        if (o !== v[at(i, j + 1, k)] < 0)
-          quad(cell[at(i - 1, j, k - 1)], cell[at(i - 1, j, k)], cell[at(i, j, k)], cell[at(i, j, k - 1)], o);
-        if (o !== v[at(i, j, k + 1)] < 0)
-          quad(cell[at(i - 1, j - 1, k)], cell[at(i, j - 1, k)], cell[at(i, j, k)], cell[at(i - 1, j, k)], o);
-      }
-  comb(out, BUILD[breed]);
-  return (skins[key] = out);
-}
-/**
- * 長い毛。表面に、毛の流れに沿った先細りの毛束を植える。
- * 法線は植えた所の表面と同じにするので、束ごとに光がばらつかず、やわらかく見える
- */
-function comb(s: Skin, b: Build) {
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
-    n = s.pos.length / 3,
-    P = new THREE.Vector3(),
-    N = new THREE.Vector3(),
-    F = new THREE.Vector3(),
-    W = new THREE.Vector3(),
-    Q = new THREE.Vector3();
-  for (let made = 0, tries = 0; made < b.locks && tries < 9000; tries++) {
-    const i = Math.floor(rnd() * n);
-    P.fromArray(s.pos, i * 3);
-    N.fromArray(s.nor, i * 3);
-    const { x, z } = P,
-      y = tall(P.y),
-      side = Math.sign(x) || 1;
-    let len = 0,
-      keep = 1;
-    if (z < -0.19 && y > 0.2) {
-      // 尻尾：先へ向かって広がる
-      const k = Math.min(3, Math.max(0, Math.floor((y - 0.235) / 0.075)));
-      F.set(TAIL[k + 1][0] - TAIL[k][0], TAIL[k + 1][1] - TAIL[k][1], TAIL[k + 1][2] - TAIL[k][2]).normalize();
-      F.addScaledVector(N, 0.42);
-      len = 0.068;
-    } else if (y > 0.385) {
-      // 耳の先と内側の飾り毛
-      if (y < 0.4 + b.ear[1] * 0.55) continue;
-      F.set(0.35 * side, 1, 0.1);
-      len = 0.034;
-      keep = 0.8;
-    } else if (y > 0.262 && z > 0.12) {
-      // 顔の正面は短いまま、ほおだけ外へ流す
-      if (z > 0.225 || y > 0.35) continue;
-      F.set(0.75 * side, -0.55, -0.25);
-      len = 0.04;
-    } else if (z > 0.06 && y > 0.13) {
-      // 襟毛
-      F.set(N.x * 0.35, -1, N.z * 0.3);
-      len = 0.066;
-    } else if (y < 0.075) {
-      // 足先は、つま先の間の毛だけ
-      if (y > 0.045 || rnd() > 0.12) continue;
-      F.set(N.x, -0.2, N.z);
-      len = 0.016;
-    } else if (y < 0.15) {
-      F.set(N.x * 0.3, -1, z < 0 ? -0.55 : -0.3);
-      len = z < 0 ? 0.052 : 0.036;
-    } else {
-      F.set(N.x * 0.2, -0.55, -0.9);
-      len = y < 0.19 ? 0.056 : 0.042;
-      keep = y > 0.25 ? 0.6 : 1;
-    }
-    if (rnd() > keep) continue;
-    len *= b.fur * (0.75 + rnd() * 0.5);
-    // 面に沿わせ、少しだけ浮かせる
-    F.addScaledVector(N, -F.dot(N))
-      .normalize()
-      .addScaledVector(N, 0.2 + rnd() * 0.16);
-    if (F.lengthSq() < 0.01) continue;
-    F.normalize();
-    W.crossVectors(F, N).normalize();
-    const w = len * 0.24,
-      at = s.pos.length / 3,
-      put = (along: number, wide: number, lift: number) => {
-        Q.copy(P).addScaledVector(F, along).addScaledVector(W, wide).addScaledVector(N, lift);
-        s.pos.push(Q.x, Q.y, Q.z);
-        s.nor.push(N.x, N.y, N.z);
-        s.tone.push(along < 0 ? 0.8 : along < len ? 0.96 : 1.06);
-        for (let q = 0; q < 4; q++) {
-          s.si.push(s.si[i * 4 + q]);
-          s.sw.push(s.sw[i * 4 + q]);
-        }
-      };
-    // 根元3点・中ほど3点・先1点の、山なりの束
-    put(-len * 0.15, -w, -0.007);
-    put(-len * 0.15, w, -0.007);
-    put(-len * 0.1, 0, 0.002);
-    put(len * 0.42, -w * 0.8, -0.003);
-    put(len * 0.42, w * 0.8, -0.003);
-    put(len * 0.42, 0, 0.007);
-    put(len, 0, -0.002);
-    for (const f of [0, 2, 5, 0, 5, 3, 2, 1, 4, 2, 4, 5, 3, 5, 6, 5, 4, 6]) s.idx.push(at + f);
-    made++;
-  }
-}
-
-const wave = (x: number, y: number, z: number) =>
-  Math.sin(x * 31 + 1.3) + Math.sin(z * 24 + y * 9 + 0.6) + Math.sin(y * 27 - z * 13 + x * 11);
-/** 口元から胸・腹・足先の白い所 */
-const bib = (x: number, y: number, z: number) =>
-  (z > 0.215 && y < 0.318 && Math.abs(x) < 0.055) ||
-  (z > 0.09 && y < 0.27 && y > 0.1 && Math.abs(x) < 0.058) ||
-  y < 0.055;
-/** トラ柄の濃い所。毛の長い品種なので、しま目は太くぼかす */
-const tabby = (x: number, y: number, z: number, at = 0.3) => {
-  const a = Math.abs(x);
-  if (z > 0.19 && y > 0.35) return Math.sin(a * 190 + 0.9) > 0.2;
-  return Math.sin((z + a * 0.55 + (z < -0.2 ? y * 1.1 : 0)) * 74 + Math.sin(y * 40) * 0.5) > at && y > 0.07;
-};
-/** 毛の色。場所ごとに決める */
-const COAT: Record<CatId, (x: number, y: number, z: number) => number> = {
-  soba: (x, y, z) => (bib(x, y, z) ? 0xf4e2c4 : tabby(x, y, z) ? 0x5e4230 : y > 0.25 ? 0xa87a4c : 0xc49a68),
-  gin: (x, y, z) => (bib(x, y, z) ? 0xfafafa : tabby(x, y, z) ? 0x5a616e : y > 0.25 ? 0xb4bcc8 : 0xd4dae2),
-  mori: (x, y, z) => {
-    if (bib(x, y, z) || (y < 0.14 && z > 0) || (z > 0.24 && Math.abs(x) < 0.02)) return 0xfff8ec;
-    return tabby(x, y, z) ? 0xc06a24 : 0xec9c4c;
-  },
-  sumi: (x, y, z) => {
-    const face = z > 0.16 && y < 0.385 - Math.abs(x) * 1.5 && y > 0.2;
-    return face || bib(x, y, z) || y < 0.085 ? 0xfffaf2 : 0x2b2a34;
-  },
-  mochi: (x, y, z) => {
-    if (y > 0.4 || (z < -0.24 && y > 0.3)) return 0xe0b48c;
-    return z > 0.2 && Math.abs(x) > 0.03 && y > 0.32 ? 0xf0d0ae : bib(x, y, z) ? 0xfffaf2 : 0xfbead2;
-  },
-  kinako: (x, y, z) => {
-    if (z < -0.19 && y > 0.22) return y > 0.45 ? 0xb8a898 : Math.abs(x) < 0.034 ? 0x54494a : 0x94867c;
-    if (y > 0.262 && z > 0.1) {
-      // 白は鼻筋から片側のほおへ広がり、もう片方の目のまわりは茶のまま
-      const edge = x > 0 ? 0.352 - Math.max(0, x - 0.05) * 0.4 : 0.35 + x * 2.6;
-      if (z > 0.165 && y < edge) return 0xfffaf4;
-      if (y > 0.41) return 0x6a4c34;
-      if (Math.abs(x) > 0.066) return 0xb48a5a;
-      return Math.sin(Math.abs(x) * 190 + 0.9) > 0.15 ? 0x5c4230 : 0xa67c50;
-    }
-    if (z > 0.075 || y < 0.06 || (z > 0.02 && y < 0.16)) return 0xfffaf4;
-    return tabby(x, y, z, 0.72) ? 0x7c5a38 : y > 0.24 ? 0xb08a58 : 0xcaa670;
-  },
-  mike: (x, y, z) => {
-    if (bib(x, y, z) || y < 0.13) return 0xfff8ee;
-    if (z < -0.22) return y > 0.4 ? 0x3a3032 : 0xe0914a;
-    const n = wave(x, y, z);
-    return n > 0.6 ? 0xe0914a : n < -0.55 ? 0x3a3032 : 0xfff8ee;
-  },
-};
-/** 顔の表面の z。目や鼻をここへ貼る */
-const front = (x: number, y: number) => {
-  let a = 0.2,
-    b = 0.33;
-  for (let i = 0; i < 14; i++) {
-    const m = (a + b) / 2;
-    if (field(x, y, m) < 0) a = m;
-    else b = m;
-  }
-  return a;
 };
 /** 目・鼻・ひげ・首輪 */
-function details(id: CatId, collar: number) {
+function details(collar: number) {
   const g = new GeoBag(),
-    ball = (r: number) => new THREE.SphereGeometry(r, 16, 12),
-    /** out は表面から浮かせる量 */
-    put = (
-      geo: THREE.BufferGeometry,
-      c: number,
-      x: number,
-      y: number,
-      out: number,
-      s: V3 = [1, 1, 1],
-      r: V3 = [0, 0, 0],
-      bone = B.head,
-    ) => g.add(geo, c, { p: [x, y, front(x, y) + out], s, r, line: 0 }, undefined, bone),
-    dark = id === 'sumi',
-    big = CATS[id].breed === 'ragamuffin' ? 1.1 : 1,
-    ear = BUILD[shape(id)].ear,
-    line = dark ? 0x9090a0 : 0x5a3a3a;
+    ball = (r: number) => new THREE.SphereGeometry(r, 20, 14),
+    put = (geo: THREE.BufferGeometry, c: number, p: V3, s: V3 = [1, 1, 1], r: V3 = [0, 0, 0], bone = B.head) =>
+      g.add(geo, c, { p, s, r, line: 0 }, undefined, bone),
+    [ex, ey, ez] = EYE,
+    [, ny, nz] = NOSE;
   for (const k of [-1, 1]) {
-    const x = 0.044 * k,
-      y = 0.337,
-      r: V3 = [-0.1, 0.42 * k, 0];
-    put(ball(0.024 * big), dark ? 0x08080c : 0x1c1a22, x, y, -0.001, [1, 1.1, 0.3], r, B.eyes);
-    put(ball(0.021 * big), CATS[id].eye, x, y, 0.0022 + (big - 1) * 0.006, [1, 1.08, 0.28], r, B.eyes);
-    put(ball(0.0125 * big), 0x101018, x * 0.99, y, 0.0056 + (big - 1) * 0.018, [0.8, 1.32, 0.24], r, B.eyes);
-    put(ball(0.0058), 0xffffff, x + 0.007, y + 0.0105, 0.0085 + (big - 1) * 0.02, [1, 1, 0.4], r, B.eyes);
-    for (const q of [0, 1])
-      g.add(
-        new THREE.BoxGeometry(0.066, 0.0014, 0.0014),
-        dark ? 0xe8e8f0 : 0x9a9088,
-        { p: [0.079 * k, 0.303 - q * 0.013, 0.262], r: [0, 0.4 * k, (0.12 - q * 0.26) * k], line: 0 },
-        undefined,
-        B.head,
-      );
+    // 目は、黒いふち・黄緑の虹彩・縦長の瞳・光の順に、少しずつ前へ重ねる
+    const turn = 0.42 * k,
+      out = (d: number, x = 0, y = 0): V3 => [
+        ex * k + Math.sin(turn) * d + Math.cos(turn) * x,
+        ey + y,
+        ez + 0.0034 + Math.cos(turn) * d - Math.sin(turn) * x,
+      ],
+      r: V3 = [0, turn, 0.12 * k];
+    // 閉じたときに見える、まぶたの裏打ち
+    put(ball(0.0166), k > 0 ? 0xb8afa4 : 0x4a382c, out(-0.0035), [1.05, 1, 0.5], r);
+    put(ball(0.0178), 0x14100e, out(0), [1.06, 0.98, 0.5], r, B.eyes);
+    put(ball(0.0152), 0x8f9a3a, out(0.0026), [1.02, 0.96, 0.5], r, B.eyes);
+    put(ball(0.0115), 0xb7a94c, out(0.005), [1, 1, 0.46], r, B.eyes);
+    put(ball(0.0078), 0x0c0a0c, out(0.0074), [0.86, 1.2, 0.46], [0, turn, 0], B.eyes);
+    put(ball(0.0034), 0xffffff, out(0.0112, 0.0042, 0.005), [1, 1, 0.4], r, B.eyes);
+    // 上まぶた。目がしらへ下がる角度で、少しかぶせる
     put(
-      new THREE.TorusGeometry(0.0085, 0.0014, 5, 10, Math.PI),
-      line,
-      0.0085 * k,
-      0.293,
-      0.0006,
-      [1, 1, 1],
-      [0, 0, Math.PI],
+      new THREE.SphereGeometry(0.019, 20, 8, 0, Math.PI * 2, 0, 0.92),
+      0x241a15,
+      out(0.0022, 0, 0.0004),
+      [1.08, 1, 0.66],
+      [0.1, turn, -0.13 * k],
     );
-    g.add(
-      new THREE.ConeGeometry(0.02, ear[1] + 0.006, 12),
-      dark ? 0xc07a80 : 0xf0a8a0,
-      {
-        p: [(0.052 + ear[2] * 0.45) * k, 0.392 + ear[1] * 0.5, 0.176 + ear[0] * 0.62],
-        s: [1, 1, 0.3],
-        r: [-0.1, 0, -0.33 * k],
-        line: 0,
-      },
-      undefined,
-      B.head,
+    // ひげ
+    for (let i = 0; i < 6; i++) {
+      const a = 0.16 - i * 0.115,
+        L = 0.075 + (i % 3) * 0.012,
+        c = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3((0.013 + (i % 2) * 0.004) * k, ny - 0.013 - (i % 3) * 0.004, nz - 0.0045),
+          new THREE.Vector3((0.02 + L * 0.5) * k, ny - 0.008 + a * 0.05, nz + 0.012),
+          new THREE.Vector3((0.02 + L) * k, ny - 0.016 + a * 0.1 - 0.012, nz - 0.02),
+        );
+      put(new THREE.TubeGeometry(c, 8, 0.00055, 4), 0xe8e4dc, [0, 0, 0]);
+    }
+    // 口
+    put(
+      new THREE.TorusGeometry(0.0075, 0.0009, 5, 12, Math.PI * 0.85),
+      0x7a5450,
+      [0.0072 * k, ny - 0.0135, nz + 0.0005],
+      [1, 1, 1],
+      [0.35, 0.25 * k, Math.PI + 0.07 * Math.PI],
     );
   }
-  put(ball(0.0085), 0xe07884, 0, 0.306, 0.001, [1.2, 0.8, 0.6]);
-  g.add(
-    new THREE.TorusGeometry(BUILD[shape(id)].ruff + 0.006, 0.0095, 8, 28),
+  // 鼻：逆三角の丸い形
+  put(ball(0.0085), 0xd98a88, [0, ny, nz + 0.0005], [1.12, 0.66, 0.6]);
+  put(ball(0.0055), 0xd98a88, [0, ny - 0.0042, nz + 0.0007], [0.9, 0.9, 0.7]);
+  for (const k of [-1, 1]) put(ball(0.0017), 0x7a3c40, [0.0046 * k, ny - 0.0014, nz + 0.0046], [1.2, 0.8, 0.6]);
+  put(new THREE.CylinderGeometry(0.0009, 0.0009, 0.008, 6), 0x7a5450, [0, ny - 0.0105, nz + 0.0015]);
+  // 首輪。長い毛に埋もれて、前の鈴だけがのぞく
+  put(
+    new THREE.TorusGeometry(0.066, 0.0075, 8, 28),
     collar,
-    { p: [0, 0.255, 0.142], r: [Math.PI / 2 + 0.5, 0, 0], s: [1, 1, 1], line: 0.4 },
-    undefined,
+    [0, 0.272, 0.146],
+    [1, 1, 1],
+    [Math.PI / 2 + 0.55, 0, 0],
     B.neck,
   );
-  g.add(ball(0.0155), 0xf0c840, { p: [0, 0.217, 0.142 + BUILD[shape(id)].ruff], line: 0.4 }, undefined, B.neck);
-  return g.build(true);
-}
-function coat(id: CatId, collar: number) {
-  const s = surface(shape(id)),
-    g = new THREE.BufferGeometry(),
-    col = new Float32Array(s.pos.length),
-    c = new THREE.Color();
-  for (let i = 0; i < s.pos.length; i += 3)
-    c.set(COAT[id](s.pos[i], tall(s.pos[i + 1]), s.pos[i + 2]))
-      .multiplyScalar(s.tone[i / 3])
-      .toArray(col, i);
-  g.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nor, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(s.si, 4));
-  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(s.sw, 4));
-  g.setAttribute('aOut', new THREE.Float32BufferAttribute(s.nor, 3));
-  g.setIndex(s.idx);
-  const q = surface(shape(id), true),
-    cast = new THREE.BufferGeometry();
-  cast.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3));
-  cast.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(q.si, 4));
-  cast.setAttribute('skinWeight', new THREE.Float32BufferAttribute(q.sw, 4));
-  cast.setIndex(q.idx);
-  return { cast, body: g, face: details(id, collar) };
+  put(ball(0.0125), 0xf0c840, [0, 0.247, 0.226], [1, 1, 1], [0, 0, 0], B.neck);
+  return g;
 }
 
 export type CatPose = 'stand' | 'walk' | 'run' | 'sit' | 'leap' | 'swipe' | 'cheer' | 'sleep';
-const FRONT = chain(LEG.front),
-  BACK = chain(LEG.back),
-  flip = ([x, y, z]: V3): V3 => [-x, y, z];
+const flip = ([x, y, z]: V3): V3 => [-x, y, z];
 const limb = (c: V3[], root: number, first: number, right: boolean): [number, V3][] =>
-  [0, 1, 2, 3].map((i) => [i ? first + i - 1 : root, right ? flip(c[Math.min(i, 3)]) : c[Math.min(i, 3)]]);
+  c.map((q, i) => [i ? first + i - 1 : root, right ? flip(q) : q]);
 const JOINT: [number, V3][] = [
-  [-1, [0, 0.21, -0.11]],
-  [B.hip, [0, 0.215, -0.01]],
-  [B.chest, [0, 0.235, 0.085]],
-  [B.neck, [0, 0.275, 0.14]],
-  [B.head, [0, 0.337, 0.26]],
+  [-1, SPINE[0]],
+  [B.hip, SPINE[1]],
+  [B.chest, SPINE[2]],
+  [B.neck, SPINE[3]],
+  [B.head, [0, EYE[1], EYE[2]]],
   [B.hip, TAIL[0]],
   [B.t0, TAIL[1]],
   [B.t0 + 1, TAIL[2]],
   [B.t0 + 2, TAIL[3]],
-  ...limb(FRONT, B.chest, B.fl, false),
-  ...limb(FRONT, B.chest, B.fr, true),
-  ...limb(BACK, B.hip, B.bl, false),
-  ...limb(BACK, B.hip, B.br, true),
+  ...limb(LEG.front.at, B.chest, B.fl, false),
+  ...limb(LEG.front.at, B.chest, B.fr, true),
+  ...limb(LEG.back.at, B.hip, B.bl, false),
+  ...limb(LEG.back.at, B.hip, B.br, true),
 ];
-/** 節の先（足先） */
-const TIP: [bone: number, y: number, z: number][] = [
-  ...[B.fl, B.fr].map((b): [number, number, number] => [b + 2, FRONT[3][1] - FRONT[2][1], FRONT[3][2] - FRONT[2][2]]),
-  ...[B.bl, B.br].map((b): [number, number, number] => [b + 3, BACK[4][1] - BACK[3][1], BACK[4][2] - BACK[3][2]]),
-];
-const SOLE = 0.022;
+/** 足の裏の、つま先と付け根 */
+const TIP: [bone: number, y: number, z: number][] = [B.fl, B.fr, B.bl, B.br].map((b) => [b + 3, -0.002, 0.012]);
+const SOLE = 0.016;
 
 type Angles = [front: number[][], back: number[][]];
 type GaitId = 'walk' | 'run';
@@ -546,7 +170,8 @@ class Rig {
     [hip, chest, neck, head].forEach((a, i) => (this.x[i] = -a * RAD));
   }
   legs(...[front, back]: Angles) {
-    const put = (b: number, a: number[], rest: number[]) => a.forEach((v, i) => (this.x[b + i] = -(v - rest[i]) * RAD));
+    const put = (b: number, a: number[], rest: number[]) =>
+      rest.forEach((v, i) => (this.x[b + i] = -((a[i] ?? a[a.length - 1]) - v) * RAD));
     put(B.fl, front[0], LEG.front.rest);
     put(B.fr, front[1] ?? front[0], LEG.front.rest);
     put(B.bl, back[0], LEG.back.rest);
@@ -642,7 +267,7 @@ export class CatModel {
       this.bones[i].position.set(at[0] - o[0], at[1] - o[1], at[2] - o[2]);
       if (p >= 0) this.bones[p].add(this.bones[i]);
     });
-    const { body, face, cast } = coat(id, collar),
+    const { skin, fur, cast, tuft } = coatOf(),
       root = new THREE.Group();
     root.scale.setScalar(SIZE);
     root.add(this.bones[0]);
@@ -659,9 +284,9 @@ export class CatModel {
         this.parts.push(q);
       },
       m = toonMaterial();
-    add(body, m);
-    add(face, m);
-    add(body, outlineMaterial(0.005));
+    add(skin, furMaterial(null));
+    add(details(collar).build(true), m);
+    add(fur, furMaterial(tuft));
     add(cast, m);
     caster(this.parts.pop()!);
     this.group.add(root);
@@ -803,12 +428,13 @@ export class CatModel {
     this.bones[B.head].rotation.y += this.bend * 0.8;
     this.bones[B.t0].rotation.y += this.bend * 0.7;
     this.blink = (this.blink + dt) % 3.7;
-    this.bones[B.eyes].scale.y = this.asleep ? 0.1 : this.blink < 0.13 ? 0.12 : 1;
+    this.bones[B.eyes].scale.y = this.asleep ? 0.03 : this.blink < 0.13 ? 0.12 : 1;
     this.bones[0].position.y = n[n.length - 1] + 0.004;
   }
   dispose() {
     this.group.removeFromParent();
-    for (const g of new Set(this.parts.map((p) => p.geometry))) g.dispose();
+    // 体と毛の形は使い回す
+    this.parts[1]?.geometry.dispose();
     for (const m of new Set(this.parts.map((p) => p.material as THREE.Material))) m.dispose();
     this.parts[0]?.skeleton.dispose();
   }

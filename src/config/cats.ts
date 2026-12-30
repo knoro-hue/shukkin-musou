@@ -1,12 +1,6 @@
 /** 仲間の猫。戦いでは自分の番があり、覚えた手から1つを選んで使う */
-export type CatId = 'soba' | 'gin' | 'mori' | 'sumi' | 'mochi' | 'mike' | 'kinako';
-/** 長毛の3品種。体つきと毛の量は render/cat.ts */
-export type BreedId = 'siberian' | 'norwegian' | 'ragamuffin';
-export const BREEDS: Record<BreedId, string> = {
-  siberian: 'サイベリアン',
-  norwegian: 'ノルウェージャン',
-  ragamuffin: 'ラガマフィン',
-};
+/** いまは「もちゃ」だけ。以前の猫の記録は life/cats.ts が引き継ぐ */
+export type CatId = 'kinako';
 export type PawId = 'claw' | 'punch' | 'heal' | 'steal' | 'lure' | 'cheer';
 
 export interface PawDef {
@@ -28,71 +22,16 @@ export const PAW_IDS = Object.keys(PAWS) as PawId[];
 
 export interface CatDef {
   name: string;
-  breed: BreedId;
-  /** 毛がとくに長く、尻尾が大きい */
-  plume?: boolean;
   coat: string;
   nature: string;
   /** 得意な手。はじめから使え、効き目が3割増し */ best: PawId;
-  eye: number;
 }
 export const CATS: Record<CatId, CatDef> = {
-  soba: {
-    name: 'ソバ',
-    breed: 'siberian',
-    coat: '茶のトラ柄',
-    nature: '力持ちの食いしんぼう。寒さに強い',
-    best: 'punch',
-    eye: 0xb8c83c,
-  },
-  gin: {
-    name: 'ギン',
-    breed: 'siberian',
-    coat: '銀のトラ柄',
-    nature: '足元が好き。よく踏まれかける',
-    best: 'lure',
-    eye: 0x70c8a0,
-  },
-  mori: {
-    name: 'モリ',
-    breed: 'norwegian',
-    coat: '茶トラと白',
-    nature: '高い所が得意な、森の狩人',
-    best: 'claw',
-    eye: 0xe0a828,
-  },
-  sumi: {
-    name: 'スミ',
-    breed: 'norwegian',
-    coat: '黒と白',
-    nature: '夜に強く、財布にくわしい',
-    best: 'steal',
-    eye: 0xc8d838,
-  },
-  mochi: {
-    name: 'モチ',
-    breed: 'ragamuffin',
-    coat: 'クリーム',
-    nature: 'おっとり。人の疲れが分かる',
-    best: 'heal',
-    eye: 0x58b0e8,
-  },
-  mike: {
-    name: 'ミケ',
-    breed: 'ragamuffin',
-    coat: '三毛',
-    nature: '社内報の人気者。声が大きい',
-    best: 'cheer',
-    eye: 0x9ac83c,
-  },
   kinako: {
-    name: 'キナコ',
-    breed: 'siberian',
-    coat: '金茶のトラと白',
+    name: 'もちゃ',
+    coat: '長毛・茶のトラと白',
     nature: 'ソファの主。寝返りひとつで場がなごむ',
     best: 'heal',
-    eye: 0xa8b84c,
-    plume: true,
   },
 };
 export const CAT_IDS = Object.keys(CATS) as CatId[];
@@ -105,8 +44,7 @@ export const CAT = {
   /** 番の回る速さ。主人公の標準が1 */ pace: 0.9,
   /** 見守ったときにたまる、やる気 */ watch: 10,
   /** 得意な手の効き目 */ best: 1.3,
-  /** 得意な手のほかを覚える段階。どの猫も、はじめから3つ使える */ learn: [1, 1, 3, 6, 9],
-  /** 2匹目から迎えるときの費用 */ adopt: 15_000,
+  /** 得意な手のほかを覚える段階。はじめから3つ使える */ learn: [1, 1, 3, 6, 9],
   /** 相手を倒したときの経験 */ kill: 2,
   rival: 14,
   /** なでる・遊ぶ。1日1回 */ pat: { bond: 4, xp: 3 },

@@ -4,7 +4,6 @@ import { STAGES } from '../config/stages';
 import { RETRY_MIN_HP } from '../config/tuning';
 import { dateOf, newLife, reviveLife, weekOf, yen } from '../life/life';
 import { OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
-import { CAT_IDS } from '../config/cats';
 import { elementOf } from '../config/elements';
 import { WEAPONS } from '../config/weapons';
 import { ITEMS, type StoreId } from '../config/items';
@@ -68,7 +67,6 @@ export abstract class MenuFlow extends BattleFlow {
       outfit: this.life.outfit,
       weapon: STARTERS[0],
       element: elementOf(WEAPONS[STARTERS[0]].style),
-      cat: CAT_IDS[0],
     });
   }
 
@@ -93,7 +91,7 @@ export abstract class MenuFlow extends BattleFlow {
   protected choose(choice: Choice) {
     this.token++;
     this.setMode('title');
-    this.life = newLife(1, choice.hero, choice.weapon, choice.outfit, choice.element, choice.cat);
+    this.life = newLife(1, choice.hero, choice.weapon, choice.outfit, choice.element);
     this.grown();
     const p = this.player;
     p.reset(0, 6.5, p.maxHp, 0);
@@ -105,24 +103,20 @@ export abstract class MenuFlow extends BattleFlow {
       p.draw();
       this.demo = { t: 0 };
     }
-    this.world.salon(true, 0, this.ui.onCats ? 7.6 : 6.5);
-    // 猫を選ぶ間は、足元の猫に寄る
-    const cat = this.ui.onCats;
-    this.world.cat.settle(cat ? 0 : -0.75, cat ? 7.6 : 6.95, cat ? 0.5 : 0.35);
-    this.world.cam.focus = cat
-      ? { x: 0, y: 0.3, z: 7.6, dist: 1.6, height: 0.62, side: 0, yaw: 0, shift: 0.27 }
-      : this.ui.onColor
-        ? {
-            x: 0,
-            y: p.model.height - 0.24,
-            z: 6.5,
-            dist: 1.15,
-            height: p.model.height - 0.12,
-            side: 0,
-            yaw: 0,
-            shift: 0.27,
-          }
-        : { x: 0, y: 1.05, z: 6.5, dist: 3.7, height: 1.35, side: 0, yaw: 0, shift: 0.22 };
+    this.world.salon(true, 0, 6.5);
+    this.world.cat.settle(-0.75, 6.95, 0.35);
+    this.world.cam.focus = this.ui.onColor
+      ? {
+          x: 0,
+          y: p.model.height - 0.24,
+          z: 6.5,
+          dist: 1.15,
+          height: p.model.height - 0.12,
+          side: 0,
+          yaw: 0,
+          shift: 0.27,
+        }
+      : { x: 0, y: 1.05, z: 6.5, dist: 3.7, height: 1.35, side: 0, yaw: 0, shift: 0.22 };
     this.world.cam.snap();
     this.ui.heroes(
       this.actions,
@@ -150,14 +144,13 @@ export abstract class MenuFlow extends BattleFlow {
       weapon: this.life.gear,
       outfit: this.life.outfit,
       element: this.life.element,
-      cat: this.life.cat,
       plus: this.life.plus,
     },
   ) {
     this.demo = null;
     this.world.salon(false);
     this.world.stats = newStats();
-    this.life = newLife(undefined, c.hero, c.weapon, c.outfit, c.element, c.cat);
+    this.life = newLife(undefined, c.hero, c.weapon, c.outfit, c.element);
     if (c.plus) empower(this.life);
     store.shelve(!!c.plus);
     this.grown();

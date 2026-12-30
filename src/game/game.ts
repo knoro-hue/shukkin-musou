@@ -3,8 +3,8 @@ import { CELFX } from '../config/celfx';
 import { elementOf } from '../config/elements';
 import { draw } from '../life/gacha';
 import { furnish } from '../life/room';
-import { CAT_IDS, CATS, PAWS } from '../config/cats';
-import { feed, hasPerk, myCat, pat, pawMenu, pickCat, pickPaw } from '../life/cats';
+import { CATS, PAWS } from '../config/cats';
+import { feed, hasPerk, myCat, pat, pawMenu, pickPaw } from '../life/cats';
 import { perfect } from '../life/plus';
 import { rankUp, unlock, useKind } from '../life/arms';
 import { ITEMS } from '../config/items';
@@ -194,7 +194,6 @@ export class Game extends MenuFlow {
           weapon,
           element: elementOf(WEAPONS[weapon].style),
           outfit: this.outfit(),
-          cat: CAT_IDS[0],
           plus,
         });
       },
@@ -205,13 +204,6 @@ export class Game extends MenuFlow {
         this.toTitle();
       },
       cat: {
-        pick: (id) => {
-          const own = !!this.life.cats[id],
-            no = pickCat(this.life, id);
-          if (no) return no;
-          this.cared();
-          return own ? `${CATS[id].name}を連れて行く` : `${CATS[id].name}を迎えた！`;
-        },
         paw: (p) => {
           const no = pickPaw(this.life, p);
           if (no) return no;

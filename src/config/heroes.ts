@@ -1,4 +1,3 @@
-import type { CatId } from './cats';
 import type { ElementId } from './elements';
 import type { GearId } from './weapons';
 
@@ -143,6 +142,5 @@ export interface Choice {
   weapon: GearId;
   element: ElementId;
   outfit: OutfitId;
-  cat: CatId;
   /** 強くてニューゲーム */ plus?: boolean;
 }

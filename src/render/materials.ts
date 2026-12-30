@@ -228,6 +228,37 @@ export function toonMaterial(side: THREE.Side = THREE.FrontSide): THREE.MeshToon
   m.userData.key = 'cel';
   return painted(m, 0.5, { flat: true, cel: true });
 }
+/**
+ * 猫の毛。毛先まで細く分かれた毛束の絵で切り抜く。面の裏表に関わらず、下の肌の向きで明るさを決めるので、
+ * 束の重なりが縞にならず、やわらかい一つの毛並みに見える。輪郭線は毛の中に出さない（uMark）
+ */
+export function furMaterial(tuft: THREE.Texture | null): THREE.MeshToonMaterial {
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  if (tuft) {
+    m.alphaMap = tuft;
+    m.alphaTest = 0.4;
+  }
+  m.onBeforeCompile = (sh) => {
+    celled(sh, -0.25, 0.6, 0.56);
+    sh.uniforms.uMark = HAIR_MARK;
+    sh.fragmentShader =
+      'uniform float uMark;\n' +
+      sh.fragmentShader
+        .replace(
+          '#include <alphamap_fragment>',
+          tuft
+            ? 'vec4 lock = texture2D(alphaMap, vAlphaMapUv); diffuseColor.a *= lock.g; diffuseColor.rgb *= .78 + .44 * lock.r;'
+            : '',
+        )
+        .replace(
+          '#include <normal_fragment_begin>',
+          'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;',
+        )
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = uMark > .5 ? .5 : 1.;');
+  };
+  m.customProgramCacheKey = () => (tuft ? 'fur' : 'pelt');
+  return m;
+}
 /** 武器の塗り。刃や金具は、角度で動く帯の光で金属に見せる */
 export function metalMaterial(side: THREE.Side = THREE.FrontSide): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, side });

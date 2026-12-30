@@ -14,7 +14,7 @@ import { WEAPONS, type GearId } from '../config/weapons';
 import { LIFE } from '../config/life';
 import { REST_IDS, restNeed, RESTS, type RestId } from '../config/rest';
 import { dateOf, isHoliday, nextOf, signed, titleOf, WEEKS, weekOf, yen, type Life } from '../life/life';
-import { glyph, pawMark } from './glyphs';
+import { glyph } from './glyphs';
 import { Palette } from './palette';
 import type { CatActions } from './catui';
 import { GachaUi, type GachaActions } from './gachaui';
@@ -22,7 +22,6 @@ import type { RoomActions } from './roomui';
 import { CHAPTERS, cluesOf, SAGA, sagaNow } from '../story/saga';
 import { comfort } from '../life/room';
 import type { ForgeActions } from './forge';
-import { BREEDS, CAT_IDS, CATS, PAWS } from '../config/cats';
 
 const secText = (s: number) =>
   s < 60 ? `${s.toFixed(1)}秒` : `${Math.floor(s / 60)}分${String(Math.floor(s % 60)).padStart(2, '0')}秒`;
@@ -128,18 +127,14 @@ export class Ui extends GachaUi {
         },
       );
   }
-  /** 猫を選ぶ札を開いているか */
-  /** 題名の「キャラ設定」から開いているか。武器と猫は、出勤するときに選ぶ */ editing = false;
+  /** 題名の「キャラ設定」から開いているか。武器は、出勤するときに選ぶ */ editing = false;
   /** 髪型を選んでいるか */ get onColor() {
     return this.tab === 'color';
   }
-  get onCats() {
-    return this.tab === 'cat';
-  }
-  private tab: 'arms' | 'wear' | 'color' | 'cat' = 'arms';
+  private tab: 'arms' | 'wear' | 'color' = 'arms';
   /** 主人公選び。左では選んだ人が武器の技を見せる。武器・属性・服装は札で切り替える */
   heroes(a: MenuActions, c: Choice, back: () => void, pick: (c: Choice) => void) {
-    if (this.editing && (this.tab === 'arms' || this.tab === 'cat')) this.tab = 'wear';
+    if (this.editing && this.tab === 'arms') this.tab = 'wear';
     const h = a.vrm.kit(),
       st = STYLES[WEAPONS[c.weapon].style],
       el = ELEMENT[elementOf(WEAPONS[c.weapon].style)],
@@ -147,7 +142,7 @@ export class Ui extends GachaUi {
       mine = !a.vrm.id(),
       own = a.vrm.isOwn(),
       acts: Record<string, () => void> = { back, go: () => (this.editing ? a.settle() : a.go(c)) };
-    for (const tab of ['arms', 'wear', 'color', 'cat'] as const)
+    for (const tab of ['arms', 'wear', 'color'] as const)
       acts[`tab-${tab}`] = () => {
         this.tab = tab;
         pick(c);
@@ -163,7 +158,6 @@ export class Ui extends GachaUi {
         a.vrm.own(false);
         pick({ ...c, outfit });
       };
-    for (const cat of CAT_IDS) acts[`cat-${cat}`] = () => pick({ ...c, cat });
     const cell = (id: string, on: boolean, label: string, inside: string, look = '') =>
         `<button class="btn arm${on ? ' on' : ''}" data-a="${id}" aria-label="${label}"${look}>${inside}</button>`,
       meter = (t: string, v: number) =>
@@ -194,14 +188,10 @@ export class Ui extends GachaUi {
                 .join('')}</div>`,
       ],
       color: [[], ''],
-      cat: [
-        CAT_IDS.map((k) => cell(`cat-${k}`, k === c.cat, CATS[k].name, CATS[k].name)),
-        `<h3>${CATS[c.cat].name}</h3><p class="say">${BREEDS[CATS[c.cat].breed]}・${CATS[c.cat].coat}</p><p class="say">${CATS[c.cat].nature}</p><p class="say">${pawMark()}${PAWS[CATS[c.cat].best].name}：${PAWS[CATS[c.cat].best].note}</p>`,
-      ],
     }[this.tab] as [string[], string];
     this.open(
       `<div class="plate"><em class="en">${h.en}</em><b>${mine ? '自分のVRM' : h.name}</b><span>${mine ? '' : `${h.job}　${h.note}`}</span></div><div class="to-side who">${AVATAR_IDS.map((k) => `<button class="btn face${k === a.vrm.id() ? ' on' : ''}" data-a="vrm-${k}" aria-label="${AVATARS[k].name}"><img src="${shot(k)}" alt=""></button>`).join('')}<button class="btn face own${mine ? ' on' : ''}" data-a="vrm-pick">自分の<br>VRM</button></div>
-      <div class="to-side tabs">${this.editing ? '' : tab('arms', '武器', '')}${tab('wear', '服装', '')}${tab('color', 'カラー', '')}${this.editing ? '' : tab('cat', '猫', '')}</div>
+      <div class="to-side tabs">${this.editing ? '' : tab('arms', '武器', '')}${tab('wear', '服装', '')}${tab('color', 'カラー', '')}</div>
       <div class="to-side arms n${list.length}${this.tab === 'arms' ? '' : ' words'}">${list.join('')}</div>
       <div class="to-side about">${about}</div>
       <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main" data-a="go">${this.editing ? 'この姿に決める' : c.plus ? '強くて出勤' : 'この人で出勤'}</button></div>`,

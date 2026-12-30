@@ -101,7 +101,6 @@ export const newLife = (
   weapon: GearId = HEROES[hero].weapon,
   outfit: OutfitId = 'suit',
   element: ElementId = elementOf(WEAPONS[weapon].style),
-  cat: CatId = CAT_IDS[0],
 ): Life => {
   const l: Life = {
     day: 1,
@@ -131,8 +130,8 @@ export const newLife = (
     felled: {},
     orbs: [],
     bag: { ...STARTER_BAG },
-    cats: { [cat]: freshCat(cat) },
-    cat,
+    cats: { [CAT_IDS[0]]: freshCat(CAT_IDS[0]) },
+    cat: CAT_IDS[0],
     fed: 0,
     patted: 0,
     gym: 0,

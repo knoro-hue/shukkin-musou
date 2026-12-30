@@ -232,9 +232,6 @@ const groups = {
           ),
         );
         await look('hero-mix-color');
-        await d.button('[data-a=tab-cat]');
-        await sleep(200);
-        await look('hero-mix-cat');
         await d.button('[data-a=go]');
         await mode(d, 'talk');
         ok(
@@ -1958,14 +1955,12 @@ for (const [w, h] of [[390, 664]])
     await tap('back');
     await tap('cat');
     await look('猫');
-    await tap('soba');
-    ok(`${n} 猫を迎える`, await get(() => __game.life.cat === 'soba' && __game.world.cat.id === 'soba'));
     for (const t of ['paw', 'care']) {
       await tap(`tab-${t}`);
       await look(`猫-${t}`);
     }
     await tap('food1');
-    ok(`${n} ごはんで育つ`, await get(() => __game.life.fed === 5 && __game.life.cats.soba.bond > 0));
+    ok(`${n} ごはんで育つ`, await get(() => __game.life.fed === 5 && __game.life.cats.kinako.bond > 0));
     await tap('back');
     await tap('room');
     await look('部屋');
