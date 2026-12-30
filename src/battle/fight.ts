@@ -80,6 +80,7 @@ export class Fight {
     this.director.lead = this.p;
     this.director.zoom = STANCES[this.p.styleId].cam;
     this.director.bound = this.w.stage.def.theme === 'akiba' ? 99 : 8.4;
+    this.p.lives = this.p.fx('revive') ? 1 : 0;
     this.p.gauge = Math.max(this.p.gauge, ZEAL.start + (this.p.has('zeal1') ? BOOST.start : 0));
   }
   /** 行動順に、加わった相手を足す */
@@ -423,6 +424,11 @@ export class Fight {
     this.phase = 'watch';
     this.engage([]);
     if (p.cheerN) p.cheerN--;
+    // 疾風：間を空けずに、もう一度動く
+    if (w.living.length && Math.random() < p.fx('again')) {
+      weight = 0;
+      w.events.popup(TEXT.again, p.x, 2.7, p.z, 'perfect');
+    }
     spend(turn, weight);
   }
   /** 道具を使う。取り出して、口へ運ぶか手当てする */

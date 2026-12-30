@@ -1,5 +1,5 @@
-import { KINDS } from '../config/arms';
-import { armOf, armState } from '../life/arms';
+import { titleOfPiece } from '../life/affix';
+import { armOf, armState, pieceOf } from '../life/arms';
 import { AVATAR_IDS, AVATARS, type AvatarDef, type AvatarId, type Colors, type DyeId } from '../config/avatars';
 import { CHECK, CHECKS, nextCheck } from '../config/check';
 import { LEVEL } from '../config/battle';
@@ -249,10 +249,15 @@ export class Ui extends WearUi {
         this.gear(a, back);
       };
     this.open(
-      `<h2>武器</h2><p>押すと持ち替える。武器は福引で手に入り、お金で強くなる</p><div class="grid one">${l.owned.map((id) => `<button class="btn item pic${l.gear === id ? ' now' : ''}" data-a="${id}">${this.art(id, l.arms[id]?.kind, armOf(armState(l, id), id).tier)}<b>${KINDS[id][l.arms[id]?.kind ?? 0].name}</b><em>${l.gear === id ? '装備中　' : ''}ランク${l.arms[id]?.rank ?? 1}</em><small>${STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div>${bar.html}<button class="btn main" data-a="forge">${WEAPONS[l.gear].name}を鍛える</button><button class="btn" data-a="back">もどる</button>`,
+      `<h2>武器</h2><p>押すと持ち替える。武器は福引で手に入り、お金で強くなる</p><div class="grid one">${l.owned.map((id) => `<button class="btn item pic${l.gear === id ? ' now' : ''}" data-a="${id}">${this.held(l, id)}<em>${l.gear === id ? '装備中　' : ''}ランク${l.arms[id]?.rank ?? 1}</em><small>${this.effects(pieceOf(armState(l, id))) || STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div>${bar.html}<button class="btn main" data-a="forge">${WEAPONS[l.gear].name}を鍛える<small>ランク・派生・持ち物と打ち直し</small></button><button class="btn" data-a="back">もどる</button>`,
       'dark',
       acts,
     );
+  }
+  /** いま使っている1本の絵と名前 */
+  private held(l: Life, id: GearId) {
+    const q = pieceOf(armState(l, id));
+    return `${this.art(id, q.kind, armOf(armState(l, id), id).tier)}<b>${titleOfPiece(id, q)}</b>`;
   }
   /** 戦いの途中の持ち替え。服と結晶盤は、終わってから */
   private swap(a: MenuActions, back: () => void) {
@@ -265,7 +270,7 @@ export class Ui extends WearUi {
         this.swap(a, back);
       };
     this.open(
-      `<h2>武器</h2><p>服と結晶盤は、喧嘩のあとで</p><div class="grid one">${l.owned.map((id) => `<button class="btn item pic${l.gear === id ? ' now' : ''}" data-a="${id}">${this.art(id, l.arms[id]?.kind, armOf(armState(l, id), id).tier)}<b>${KINDS[id][l.arms[id]?.kind ?? 0].name}</b><em>${l.gear === id ? '装備中' : `ランク${l.arms[id]?.rank ?? 1}`}</em><small>${STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>武器</h2><p>服と結晶盤は、喧嘩のあとで</p><div class="grid one">${l.owned.map((id) => `<button class="btn item pic${l.gear === id ? ' now' : ''}" data-a="${id}">${this.held(l, id)}<em>${l.gear === id ? '装備中' : `ランク${l.arms[id]?.rank ?? 1}`}</em><small>${this.effects(pieceOf(armState(l, id))) || STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark',
       acts,
     );

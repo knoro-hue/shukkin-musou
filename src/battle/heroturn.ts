@@ -956,11 +956,28 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
       if (final && i === n + split - 1) strike();
       else graze();
     });
+  // 二連撃：同じ相手に、間を置かずもう1発
+  const twin = p.fx('twin');
+  if (!tech && final && twin)
+    F.later(fly + (n + split - 1) * 0.07 + TWIN, () => {
+      if (!f.alive) return;
+      const [sx, sz] = [p.x, p.z];
+      p.land(f, f, {
+        dmg: m.dmg * m.hits.length * POWER.dmg * twin,
+        sx,
+        sz,
+        knock: 2.4,
+        crush: m.crush * twin,
+        close: true,
+      });
+    });
   if (!tech) {
     p.addGauge(ZEAL.attack * p.arm.gauge);
     p.addFury(FURY.attack);
   }
 }
+/** 二連撃の、1発目から2発目まで（秒） */
+const TWIN = 0.2;
 /** 弾を、当たる時刻に届くように撃つ */
 function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
   const { p, w } = F,

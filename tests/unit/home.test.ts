@@ -5,7 +5,7 @@ import { CAT, CAT_IDS, CATS, PAWS } from '../../src/config/cats';
 import { RANK_MAX } from '../../src/config/arms';
 import { GACHA } from '../../src/config/gacha';
 import { FURNITURE, SLOT_IDS } from '../../src/config/room';
-import { armState, useKind } from '../../src/life/arms';
+import { armState } from '../../src/life/arms';
 import {
   feed,
   freshCat,
@@ -121,7 +121,12 @@ describe('福引', () => {
       seen = new Set<string>();
     l.gems = 1e9;
     for (let i = 0; i < 400; i++) for (const q of draw(l, 10, r)!) seen.add(q.name);
-    for (const g of Object.values(KINDS)) for (const k of g) expect(seen, k.name).toContain(k.name);
+    for (const g of Object.values(KINDS))
+      for (const k of g)
+        expect(
+          [...seen].some((q) => q.endsWith(k.name)),
+          k.name,
+        ).toBe(true);
     expect(Object.keys(l.shards).filter((k) => k !== 'lr')).toEqual([]);
     expect(l.owned.length).toBe(Object.keys(KINDS).length);
   });
@@ -131,18 +136,14 @@ describe('福引', () => {
     expect(draw(l, 10)).toBeNull();
     expect(l.gems).toBe(GACHA.ten - 1);
   });
-  it('限定の武器は買えず、重なるとランクが上がる', () => {
+  it('重なると、もう1本手に入り、系統のランクも上がる', () => {
     const l = newLife(1);
     expect(armsOf(5).length).toBe(Object.keys(STYLES).length);
-    expect(useKind(l, 'harisen', 3)).not.toBe('');
     expect(giveArm(l, 'harisen', 3, 5).fresh).toBe(true);
     expect(l.owned).toContain('harisen');
     giveArm(l, 'harisen', 3, 5);
     expect(armState(l, 'harisen').rank).toBe(1 + GACHA.dupe5);
-    // 基本の品と、上げきった★4はお金になる
-    const { money } = l;
-    giveArm(l, 'harisen', 0, 3);
-    expect(l.money).toBe(money + GACHA.sell3);
+    expect(armState(l, 'harisen').bag.map((q) => q.kind)).toEqual([3, 3]);
     armState(l, 'harisen').rank = RANK_MAX;
     giveArm(l, 'harisen', 3, 5);
     expect(l.shards.lr).toBe(1);

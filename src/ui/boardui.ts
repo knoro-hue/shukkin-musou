@@ -17,6 +17,8 @@ import { blockOf, isLit, litCount, nextOf } from '../life/crystal';
 import { yen, type Life } from '../life/life';
 import type { Row } from '../life/total';
 import type { Cosmos } from '../render/cosmos';
+import { FX, GRADES } from '../config/affix';
+import type { Piece } from '../life/arms';
 import type { GearId } from '../config/weapons';
 import { CommandUi } from './command';
 
@@ -45,6 +47,15 @@ export abstract class BoardUi extends CommandUi {
   /** 武器の絵。戦いで持つ形を写した画像 */ icon: (g: GearId, kind: number, tier: number) => string = () => '';
   protected art(g: GearId, kind = 0, tier = 0) {
     return `<div class="art"><img src="${this.icon(g, kind, tier)}" alt=""></div>`;
+  }
+  /** 武器の特殊効果。full なら、効き目の文まで出す */
+  protected effects(q: Piece, full = false) {
+    return q.fx
+      .map(([id, k]) => {
+        const name = `<i class="fx g${k}">${GRADES[k] ? `<u>${GRADES[k]}</u>` : ''}${FX[id].name}</i>`;
+        return full ? `<span>${name}<small>${FX[id].note(FX[id].v[k])}</small></span>` : name;
+      })
+      .join('');
   }
   /** 直前に灯して増えた項目 */ private grew: string[] = [];
   /** 総合ステータスの窓。選んだ結晶を灯すと変わる所に、灯した後の値を並べる */

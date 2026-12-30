@@ -13,12 +13,16 @@ import {
   ZEALS,
   type NodeId,
   type StatId,
+  type Stats,
   type ZealId,
 } from '../config/arms';
 import { ARTES } from '../config/artes';
 import { STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
-import { armOf, armState, isLR } from '../life/arms';
+import { craftOf, scoreOf, starOf, titleOfPiece } from '../life/affix';
+import { armOf, armState, isLR, pieceOf, type Piece } from '../life/arms';
+import { FORGE, FX, GRADES } from '../config/affix';
+import { audio } from '../audio/audio';
 import { yen, type Life } from '../life/life';
 import { ITEM_IDS, ITEMS, STORES, type ItemId, type StoreId } from '../config/items';
 import { held, itemNote } from '../life/items';
@@ -29,7 +33,11 @@ import { BoardUi, MARK, type Light } from './boardui';
 export interface ForgeActions {
   rank(g: GearId): string;
   unlock(g: GearId, n: NodeId): string;
-  kind(g: GearId, i: number): string;
+  /** 1本ずつの操作 */ use(g: GearId, uid: number): string;
+  recast(g: GearId, uid: number): string;
+  undo(g: GearId, uid: number, fx: Piece['fx']): string;
+  sell(g: GearId, uid: number): string;
+  lock(g: GearId, uid: number): string;
   /** 結晶盤の結晶を灯す */ light: Light;
   /** 闇商人からカケラを買う */ buyShard(i: number): string;
   /** 強くてニューゲームで、一気に最高まで */ perfect(g: GearId): string;
@@ -45,7 +53,7 @@ const show = (id: StatId, v: number) => {
       : `${Math.round(v * 100)}`;
 };
 
-/** 武器を鍛える画面：能力・派生・種類の3枚 */
+/** 武器を鍛える画面：能力・派生・持ち物の3枚 */
 export abstract class ForgeUi extends BoardUi {
   private sheetTab: Tab = 'stat';
 
@@ -108,33 +116,83 @@ export abstract class ForgeUi extends BoardUi {
             return `<button class="btn item node${lr ? ' got' : ' off'}" data-a="lrgift"><b>${q.name}</b><em>${lr ? '解放済み' : '伝説へ進化'}</em><small>${q.note}</small></button>`;
           })()}</div>`,
         kind: () =>
-          `<div class="grid one">${KINDS[g]
-            .map((k, i) => {
-              const own = s.kinds.includes(i),
-                mods = STAT_IDS.filter((id) => k.mod[id])
-                  .map((id) => {
-                    const v = Math.round(k.mod[id]! * 100);
-                    return `<span class="${v < 0 ? 'down' : 'yes'}">${STATS[id].name}${v < 0 ? '−' : '+'}${Math.abs(v)}${STATS[id].unit}</span>`;
-                  })
-                  .join('');
-              act(`kind${i}`, () => a.kind(g, i), `${k.name}に替えた`);
-              return `<button class="btn item pic${own ? '' : ' off'}" data-a="kind${i}">${this.art(g, i, now.tier)}<b>${k.name}</b><em>${s.kind === i ? '使用中' : own ? '替える' : `福引★${k.prize ? 5 : i ? 4 : 3}`}</em><small>${k.note}${mods ? `　<span class="price">${mods}</span>` : ''}</small></button>`;
+          `<p class="craft">${this.craft(l)}</p><div class="grid one">${[...s.bag]
+            .sort((x, y) => Number(y.uid === s.use) - Number(x.uid === s.use) || scoreOf(g, y) - scoreOf(g, x))
+            .map((q) => {
+              acts[`p${q.uid}`] = () => this.piece(l, a, g, q.uid, again);
+              return `<button class="btn item pic${q.uid === s.use ? ' now' : ''}" data-a="p${q.uid}">${this.art(g, q.kind, now.tier)}<b>${titleOfPiece(g, q)}</b><em>${q.lock ? '鍵　' : ''}${q.uid === s.use ? '装備中' : `★${starOf(g, q.kind)}`}</em><small>${this.effects(q) || '特殊効果なし'}</small></button>`;
             })
             .join('')}</div>`,
       }[this.sheetTab]();
     const tab = (id: Tab, t: string) =>
       `<button class="btn tab${this.sheetTab === id ? ' on' : ''}" data-a="tab-${id}">${t}</button>`;
     const side = `<div class="to-side purse"><b>${yen(l.money)}</b><div><span></span><span><i class="shard">${MARK.lr}</i>${SHARDS.lr.name} ${l.shards.lr ?? 0}</span><span></span></div></div>`,
-      head = `<div class="arm-head${lr ? ' lr' : ''}">${this.art(g, s.kind, now.tier)}<div><b>${lr ? '<i>伝説</i>' : ''}${KINDS[g][s.kind].name}</b><u><s style="width:${(lr ? (s.rank - RANK_MAX) / (LR_MAX - RANK_MAX) : s.rank / RANK_MAX) * 100}%"></s></u></div><em>ランク<strong>${s.rank}</strong>/${lr ? LR_MAX : RANK_MAX}</em></div>`,
+      head = `<div class="arm-head${lr ? ' lr' : ''}">${this.art(g, now.kind, now.tier)}<div><b>${lr ? '<i>伝説</i>' : ''}${titleOfPiece(g, pieceOf(s))}</b><u><s style="width:${(lr ? (s.rank - RANK_MAX) / (LR_MAX - RANK_MAX) : s.rank / RANK_MAX) * 100}%"></s></u></div><em>ランク<strong>${s.rank}</strong>/${lr ? LR_MAX : RANK_MAX}</em></div>`,
       main = `<button class="btn main" data-a="rank">${top ? '最高ランク' : `${s.rank === RANK_MAX ? '伝説の武器に進化させる' : 'ランクを上げる'}<small>${this.price(l, rankPrice(s.rank))}</small>`}</button>${l.plus ? '<button class="btn" data-a="max">最高まで鍛える</button>' : '<button class="btn" data-a="where">覇晶の集め方</button>'}`;
     this.open(
-      `${head}${body}${side}<div class="to-side tabs">${tab('stat', '能力')}${tab('node', '派生')}${tab('kind', '種類')}</div>${main}<button class="btn" data-a="back">もどる</button>`,
+      `${head}${body}${side}<div class="to-side tabs">${tab('stat', '能力')}${tab('node', '派生')}${tab('kind', `持ち物 ${s.bag.length}`)}</div>${main}<button class="btn" data-a="back">もどる</button>`,
       'dark forge',
       {
         ...acts,
         where: () => this.where(l, again),
       },
     );
+  }
+  /** 鑑定の段階。引くほど、戦うほど上がる */
+  protected craft(l: Life) {
+    const { lv, left } = craftOf(l);
+    return `鑑定<b class="rk">Lv${lv}</b>${left ? `　次まで${left}` : '　最高'}　引く・倒す・打ち直すほど、良い効果が付きやすい`;
+  }
+  /** 1本の武器の中身：装備・打ち直し・鍵・手放す */
+  private piece(l: Life, a: ForgeActions, g: GearId, uid: number, back: () => void, old?: Piece['fx']) {
+    const s = armState(l, g),
+      q = s.bag.find((o) => o.uid === uid);
+    if (!q) return back();
+    const again = () => this.refresh(() => this.piece(l, a, g, uid, back, old)),
+      star = starOf(g, q.kind),
+      on = q.uid === s.use,
+      { mod, note } = KINDS[g][q.kind],
+      act = (run: () => string, done: string, leave = false) => {
+        const no = run();
+        if (leave && !no) back();
+        else again();
+        this.toast(no || done, 1.6);
+      };
+    this.open(
+      `<div class="piece s${star}">${this.art(g, q.kind, armOf(s, g).tier)}<em>${'★'.repeat(star)}</em><b>${titleOfPiece(g, q)}</b><p>${note}</p>${this.mods(mod)}</div><div class="fxs">${this.effects(q, true) || '<p>特殊効果は付いていない。打ち直すと、1つ以上付く</p>'}</div><p class="craft">${this.craft(l)}</p><div class="to-side purse"><b>${yen(l.money)}</b></div><button class="btn main" data-a="use">${on ? '装備中' : '装備する'}</button><button class="btn" data-a="recast">打ち直す<small>特殊効果を全て付け直す　${yen(FORGE.recastYen[star])}</small></button>${old ? `<button class="btn" data-a="undo">前の効果に戻す<small>${old.map(([id, k]) => `${GRADES[k]}${FX[id].name}`).join('・') || '効果なし'}</small></button>` : ''}<div class="row"><button class="btn" data-a="lock">${q.lock ? '鍵を外す' : '鍵をかける'}</button><button class="btn" data-a="sell">手放す<small>${yen(FORGE.sellYen[star])}</small></button><button class="btn" data-a="back">もどる</button></div>`,
+      'dark forge',
+      {
+        back,
+        use: () => (on ? back() : act(() => a.use(g, uid), `${titleOfPiece(g, q)}を装備した`)),
+        recast: () => {
+          if (q.lock) return this.toast('鍵がかかっている', 1.6);
+          const was = q.fx,
+            no = a.recast(g, uid),
+            top = !no && q.fx.some((f) => f[1] === 2);
+          if (!no) old = was;
+          act(() => no, '打ち直した');
+          if (top) {
+            this.toast('極の効果が付いた！', 1.8);
+            audio.sfx('clear');
+          }
+        },
+        undo: () => {
+          const was = old!;
+          old = undefined;
+          act(() => a.undo(g, uid, was), '前の効果に戻した');
+        },
+        lock: () => act(() => a.lock(g, uid), q.lock ? '鍵を外した' : '鍵をかけた'),
+        sell: () => act(() => a.sell(g, uid), `${yen(FORGE.sellYen[star])}になった`, true),
+      },
+    );
+  }
+  /** 種類ごとの、能力値の増減 */
+  protected mods(mod: Partial<Stats>) {
+    const L = STAT_IDS.filter((id) => mod[id]).map((id) => {
+      const v = Math.round(mod[id]! * 100);
+      return `<i>${STATS[id].name}${v < 0 ? '−' : '+'}${Math.abs(v)}${STATS[id].unit}</i>`;
+    });
+    return L.length ? `<div class="sum">${L.join('')}</div>` : '';
   }
   /** 店の売り場。買うたびに描き直す */
   store(l: Life, id: StoreId, buy: (i: ItemId) => string, bag: () => void, back: () => void) {

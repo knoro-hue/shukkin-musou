@@ -13,7 +13,8 @@ import { furnish } from '../life/room';
 import { CATS, PAWS } from '../config/cats';
 import { feed, hasPerk, myCat, pat, pawMenu, pickPaw } from '../life/cats';
 import { perfect } from '../life/plus';
-import { rankUp, unlock, useKind } from '../life/arms';
+import { lockPiece, recast, sellPiece, undoCast, usePiece } from '../life/affix';
+import { rankUp, unlock } from '../life/arms';
 import { ITEMS } from '../config/items';
 import { held, itemNote } from '../life/items';
 import { buyShard, canLight, light } from '../life/crystal';
@@ -292,7 +293,11 @@ export class Game extends MenuFlow {
       forge: {
         rank: (g) => this.forged(() => rankUp(this.life, g)),
         unlock: (g, n) => this.forged(() => unlock(this.life, g, n)),
-        kind: (g, i) => this.forged(() => useKind(this.life, g, i)),
+        use: (g, i) => this.forged(() => usePiece(this.life, g, i)),
+        recast: (g, i) => this.forged(() => recast(this.life, g, i)),
+        undo: (g, i, fx) => this.forged(() => undoCast(this.life, g, i, fx)),
+        sell: (g, i) => this.forged(() => sellPiece(this.life, g, i)),
+        lock: (g, i) => this.forged(() => lockPiece(this.life, g, i)),
         light: (p, q) => this.forged(() => light(this.life, p, q)),
         buyShard: (i) => this.forged(() => buyShard(this.life, i)),
         perfect: (g) => this.forged(() => perfect(this.life, g)),

@@ -10,9 +10,10 @@ import {
   type Reward,
   type SpoilId,
 } from '../config/battle';
+import { FORGE } from '../config/affix';
 import { CAT } from '../config/cats';
 import { GACHA } from '../config/gacha';
-import { extra, loot } from './arms';
+import { armOf, armState, extra, loot } from './arms';
 import { growCat, myCat } from './cats';
 import { foeScale, gainExp } from './level';
 import type { Life } from './life';
@@ -74,13 +75,15 @@ export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.ra
   const w = gainsOf(l.outfit, l.closet.on);
   s.yen = Math.round((s.yen * (1 + w.yen)) / 100) * 100;
   s.exp = Math.round(s.exp * (1 + w.exp));
-  // 結晶盤の能力
-  const t = traitsOf(l);
-  s.yen = Math.round((s.yen * (1 + t.money)) / 100) * 100;
-  s.exp = Math.round(s.exp * (1 + t.exp));
+  l.craft += FORGE.kill * list.length;
+  // 結晶盤と、武器の特殊効果
+  const t = traitsOf(l),
+    { fx } = armOf(armState(l, l.gear), l.gear);
+  s.yen = Math.round((s.yen * (1 + t.money) * (1 + (fx.wealth ?? 0))) / 100) * 100;
+  s.exp = Math.round(s.exp * (1 + t.exp) * (1 + (fx.sage ?? 0)));
   // 覇晶は武器の素材なので、カケラの割り増しは乗らない
   for (const [id, n] of Object.entries(s.shards) as [ShardId, number][])
-    if (id !== 'lr') s.shards[id] = Math.round(n * (1 + t.shard));
+    if (id !== 'lr') s.shards[id] = Math.round(n * (1 + t.shard) * (1 + (fx.hunt ?? 0)));
   l.money += s.yen;
   l.gems += s.gems;
   for (const [id, n] of Object.entries(s.shards) as [ShardId, number][]) l.shards[id] = (l.shards[id] ?? 0) + n;

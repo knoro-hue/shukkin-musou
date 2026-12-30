@@ -72,6 +72,7 @@ export interface Life {
   /** 武器の育ち具合、集めたカケラ、強敵を倒した回数 */
   arms: Partial<Record<GearId, ArmState>>;
   shards: Partial<Record<ShardId, number>>;
+  /** 鑑定の点数。引く・倒す・打ち直すたびに増え、武器に良い効果が付きやすくなる */ craft: number;
   felled: Partial<Record<string, number>>;
   /** 結晶盤の、灯した結晶 */ board: Board;
   /** 持っている道具 */ bag: Bag;
@@ -131,6 +132,7 @@ export const newLife = (
     gear: weapon,
     arms: {},
     shards: {},
+    craft: 0,
     felled: {},
     board: freshBoard(),
     bag: { ...STARTER_BAG },
@@ -164,6 +166,7 @@ export function reviveLife(old: Partial<Life>): Life {
   ];
   l.arms = { ...old.arms };
   l.shards = { ...old.shards };
+  l.craft = Math.max(0, Math.floor(Number(old.craft)) || 0);
   // 使っていた武器がなくなっていたら、主人公の最初の武器を渡す
   if (!(l.gear in WEAPONS)) l.owned.push((l.gear = HEROES[hero].weapon));
   reviveArms(l);

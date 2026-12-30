@@ -338,6 +338,13 @@ function settle(F: Fight, f: Foe, a: FoeAct, r: React): React {
   const was = p.hp;
   p.receive(a.dmg * f.power * GUARD.might, f.x, f.z, F.guarding);
   p.addFury((Math.max(0, was - p.hp) / p.maxHp) * FURY.hurt);
+  // 茨：減らされた体力の何倍かを返す
+  if (p.fx('thorns') && was > p.hp && !p.isDown) {
+    const back = (was - p.hp) * p.fx('thorns');
+    w.fx.blaze.sparks(f.x, 1.3, f.z, 14, p.hue, 8);
+    w.events.popup(String(Math.max(1, Math.round(back))), f.x, f.model.height + 0.4, f.z, 'dmg');
+    f.takeHit({ dmg: back, sx: p.x, sz: p.z, knock: 0, crush: 0, soft: true });
+  }
   if (a.root && !p.isDown) {
     F.delay(AILMENT.root);
     w.events.toast(TEXT.rootedTip, 1.4);

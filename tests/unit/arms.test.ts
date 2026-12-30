@@ -18,7 +18,7 @@ import { UNITS } from '../../src/config/units';
 import { ARTES } from '../../src/config/artes';
 import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
 import type { GearId } from '../../src/config/weapons';
-import { armOf, armState, isLR, loot, PLAIN, rankUp, unlock, useKind } from '../../src/life/arms';
+import { armOf, armState, isLR, loot, PLAIN, rankUp, unlock } from '../../src/life/arms';
 import { foeLevel } from '../../src/life/level';
 import { giveArm } from '../../src/life/gacha';
 import { newLife, reviveLife } from '../../src/life/life';
@@ -75,7 +75,7 @@ describe('武器の成長', () => {
       expect(c.crit).toBeLessThan(0.6);
       // 重なった★5は、ランクを下げずに覇晶になる
       const n = l.shards.lr!;
-      armState(l, g).kinds.push(3);
+      armState(l, g).bag.push({ uid: 9, kind: 3, fx: [] });
       giveArm(l, g, 3, 5);
       expect([armState(l, g).rank, l.shards.lr]).toEqual([LR_MAX, n + 1]);
       expect(reviveLife(JSON.parse(JSON.stringify(l))).arms[g]!.rank).toBe(LR_MAX);
@@ -114,15 +114,6 @@ describe('武器の成長', () => {
     expect(new Set(names).size).toBe(GEARS.length * 4);
     for (const g of GEARS) expect(new Set(GIFTS[g].map((q) => q.id)).size).toBe(3);
   });
-  it('持っている種類にだけ、替えられる。ほかは福引で手に入れる', () => {
-    const l = rich(),
-      { money } = l;
-    expect(useKind(l, 'fists', 1)).toContain('福引');
-    giveArm(l, 'fists', 1, 4);
-    expect(useKind(l, 'fists', 0)).toBe('');
-    expect(useKind(l, 'fists', 1)).toBe('');
-    expect([l.money, armState(l, 'fists').kind]).toEqual([money, 1]);
-  });
   it('連続技を増やしていた頃の保存は、やる気の強化に読み替える', () => {
     const l = reviveLife({ arms: { fists: { rank: 20, nodes: ['combo1', 'combo3', 'gift1'] as never } } } as never);
     expect(l.arms.fists!.nodes).toEqual(['zeal1', 'zeal3', 'gift1']);
@@ -146,9 +137,9 @@ describe('武器の成長', () => {
   it('古い保存や壊れた値を直す', () => {
     const l = reviveLife({
       hero: 'shino',
-      arms: { fists: { rank: 99, kind: 8, kinds: [7], nodes: ['x' as never] } },
+      arms: { fists: { rank: 99, kind: 8, kinds: [7], nodes: ['x'] } } as never,
     });
-    expect(l.arms.fists).toEqual({ rank: LR_MAX, kind: 0, kinds: [0], nodes: [] });
+    expect(l.arms.fists).toEqual({ rank: LR_MAX, use: 1, bag: [{ uid: 1, kind: 0, fx: [] }], nodes: [] });
     expect(l.shards).toEqual({});
   });
   it('派生に必要なランクは上限以内', () => {

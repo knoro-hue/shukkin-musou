@@ -187,7 +187,7 @@ export class Special {
       a = dirTo(p.x, p.z, T.x, T.z) - (F.side ? 1.35 : 0);
     for (const f of this.w.living) {
       if (Math.min(Math.hypot(f.x - T.x, f.z - T.z), Math.hypot(f.x - p.x, f.z - p.z)) - f.radius > REACH) continue;
-      const total = last ? this.owed * this.share * p.might * p.bite(f) : 0;
+      const total = last ? this.owed * this.share * p.might * p.bite(f) * (1 + p.fx('grand')) : 0;
       if (
         f.takeHit(
           p.infuse({

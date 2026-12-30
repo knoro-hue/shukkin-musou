@@ -19,7 +19,7 @@ describe('強くてニューゲーム', () => {
     const l = empower(newLife(1));
     for (const id of Object.keys(KINDS) as (keyof typeof KINDS)[]) {
       expect(l.owned).toContain(id);
-      expect(armState(l, id).kinds.length).toBe(KINDS[id].length);
+      expect(armState(l, id).bag.length).toBe(KINDS[id].length);
     }
     for (const p of PATH_IDS) expect(nextOf(l, p), p).toBeNull();
     expect(canLight(l)).toBe(false);

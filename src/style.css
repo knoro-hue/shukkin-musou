@@ -3809,7 +3809,7 @@ button {
   top: 4px;
 }
 .prizes .art {
-  aspect-ratio: 1.75;
+  aspect-ratio: 2.2;
 }
 .prizes .s4 {
   border-color: var(--ice);
@@ -3836,4 +3836,84 @@ button {
 }
 .prizes small {
   font: 500 14px/1.2 var(--gothic);
+}
+
+/* --- 武器の特殊効果。等級は、明るさと「上・極」の字で見分ける --- */
+.fx {
+  display: inline-block;
+  margin: 1px 5px 1px 0;
+  padding: 0 6px;
+  font: 700 14px/20px var(--gothic);
+  font-style: normal;
+  color: var(--ice);
+  background: #0a1524;
+  border: 1px solid var(--hair);
+  white-space: nowrap;
+}
+.fx u {
+  margin-right: 4px;
+  text-decoration: none;
+}
+.fx.g1 {
+  color: #fff;
+  background: #2d5f7e;
+  border-color: var(--ice);
+}
+.fx.g2 {
+  color: var(--void);
+  background: linear-gradient(120deg, #8fc3e4, #fff 45%, #bfe6ff);
+  border-color: #fff;
+}
+.fxs {
+  display: grid;
+  gap: 3px;
+  margin-top: 5px;
+  text-align: left;
+}
+.fxs span {
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  align-items: center;
+  gap: 4px;
+}
+.fxs .fx {
+  margin: 0;
+  text-align: center;
+}
+.fxs small,
+.won .fxs small {
+  margin: 0;
+  font: 500 14px/1.3 var(--gothic);
+  color: #fff;
+}
+.craft {
+  font: 500 14px/1.4 var(--gothic);
+}
+.piece {
+  text-align: center;
+}
+.piece .art {
+  width: 150px;
+  margin: 0 auto 6px;
+}
+.piece.s5 .art {
+  background: radial-gradient(circle at 50% 42%, #fff, #6ea8cc 78%);
+}
+.piece em {
+  display: block;
+  font: 700 16px/1.2 var(--gothic);
+  font-style: normal;
+}
+.piece b {
+  font: 700 24px/1.3 var(--mincho);
+}
+.prizes .fx {
+  max-width: 100%;
+  margin: 1px 0 0;
+  padding: 0 3px;
+  line-height: 18px;
+}
+.prizes p {
+  display: grid;
+  justify-items: center;
 }

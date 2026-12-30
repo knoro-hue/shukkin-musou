@@ -1,8 +1,10 @@
+import { FORGE } from '../config/affix';
 import { KINDS, LR_MAX, NODE_IDS, SHARD_IDS } from '../config/arms';
 import { CAT, CAT_IDS } from '../config/cats';
 import { BAG_MAX, ITEM_IDS } from '../config/items';
 import { PLUS } from '../config/plus';
 import type { GearId } from '../config/weapons';
+import { rollFx } from './affix';
 import { armState } from './arms';
 import { fillBoard } from './crystal';
 import { fillCloset } from './closet';
@@ -12,12 +14,14 @@ import type { Life } from './life';
 /** 強くてニューゲームの持ち物にする。武器は全系統・全種類、結晶盤は全部灯っている */
 export function empower(l: Life): Life {
   l.plus = true;
+  l.craft = FORGE.need * FORGE.max ** 2;
   l.lv = PLUS.lv;
   l.owned = [...new Set<GearId>([...l.owned, ...(Object.keys(KINDS) as GearId[])])];
   for (const g of l.owned) {
     const s = armState(l, g);
     s.rank = PLUS.rank;
-    s.kinds = KINDS[g].map((_, i) => i);
+    s.bag = KINDS[g].map((_, kind) => ({ uid: kind + 1, kind, fx: rollFx(l, 5) }));
+    s.use = 1;
   }
   for (const k of Object.keys(l.skill) as (keyof Life['skill'])[]) l.skill[k] = PLUS.skill;
   for (const id of CAT_IDS) l.cats[id] = { ...freshCat(id), lv: Math.min(CAT.max, PLUS.cat), bond: 100 };

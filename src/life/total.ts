@@ -41,7 +41,8 @@ export function bodyOf(l: Life, h: Build, plus?: Node): Body {
   return {
     hp: Math.round(
       (PLAYER.hp + l.skill.tough * SKILL_UP.hp + LEVEL.hp * (l.lv - 1) + h.hp + w.hp + easeHp(l.room) + t.life) *
-        (1 + t.vit * POINT.vit.hp),
+        (1 + t.vit * POINT.vit.hp) *
+        (1 + (arm.fx.vigor ?? 0)),
     ),
     power:
       (1 + l.skill.power * SKILL_UP.power) *
@@ -53,7 +54,7 @@ export function bodyOf(l: Life, h: Build, plus?: Node): Body {
     speed,
     // 足の速さは、番の早さにも効く
     nimble: (1 + (speed - 1) * 0.6) * (1 + t.dex * POINT.dex.nimble),
-    taken: Math.max(0.4, 1 - w.guard) * (1 - t.guard),
+    taken: Math.max(0.4, 1 - w.guard) * (1 - t.guard) * (1 - (arm.fx.ward ?? 0)),
     thrift: (l.outfit === 'vest' ? o.value : 1) * (1 - t.haste),
     arm,
     traits: t,
@@ -101,11 +102,11 @@ export function totalOf(l: Life, h: Build, plus?: Node): Row[] {
     ),
     row('int', 'zeal', 'やる気増', a.gauge, '%'),
     row('int', 'haste', 'やる気消費', b.thrift, '%'),
-    row('int', 'fury', '闘気増', 1 + t.fury, '%'),
+    row('int', 'fury', '闘気増', (1 + t.fury) * (1 + (a.fx.fury ?? 0)), '%'),
     row('int', 'calm', '必殺の闘気', FURY.solo * (1 - t.calm)),
-    row('luck', 'exp', '経験値', 1 + t.exp, '%'),
-    row('luck', 'shard', 'カケラ', 1 + t.shard, '%'),
-    row('luck', 'money', 'ゴールド', 1 + t.money, '%'),
+    row('luck', 'exp', '経験値', (1 + t.exp) * (1 + (a.fx.sage ?? 0)), '%'),
+    row('luck', 'shard', 'カケラ', (1 + t.shard) * (1 + (a.fx.hunt ?? 0)), '%'),
+    row('luck', 'money', 'ゴールド', (1 + t.money) * (1 + (a.fx.wealth ?? 0)), '%'),
     row('luck', 'rare', '珍敵の出現', 1 + t.luck * POINT.luck.rare, '%'),
   ];
 }

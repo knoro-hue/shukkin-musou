@@ -3174,7 +3174,7 @@ function burst({ F, f, a, grand }: Scene, h: StageHit) {
   w.fx.finish.land();
   for (const o of all) {
     if (Math.hypot(o.x - f.x, o.z - f.z) > REACH) continue;
-    const dmg = totalDamage(grand!) * FINISH * (all.length > 1 ? 0.62 : 1) * p.might * p.bite(o),
+    const dmg = totalDamage(grand!) * FINISH * (all.length > 1 ? 0.62 : 1) * p.might * p.bite(o) * (1 + p.fx('grand')),
       y = o.y;
     if (
       o.takeHit(

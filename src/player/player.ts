@@ -22,6 +22,7 @@ import { lastHit, SPECIALS, type SpecialDef } from '../config/specials';
 import type { KeyId } from '../config/keys';
 import { PLAIN, type Arm } from '../life/arms';
 import { PLAIN_LIGHT, type Element } from '../config/look';
+import type { FxId } from '../config/affix';
 import { NO_TRAITS, POINT, type Traits } from '../config/crystal';
 import { ELEMENT, imbued, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
@@ -43,6 +44,8 @@ export interface Blow extends Hit {
 /** 刃先までの長さ */
 /** 猫の応援による威力 */
 const CHEER = 1.2;
+/** 吸命と強奪で戻る体力の、1撃あたりの上限（最大体力に対する割合） */
+const LEECH_MAX = 0.3;
 /** 必殺技の選び方 */
 export type Finisher = 'solo' | 'unit' | 'arte';
 /** 声の鍵の始まり */
@@ -134,7 +137,9 @@ export class Player {
   }
   /** 猫の応援が続く、残りの手番 */ cheerN = 0;
   /** 威力の倍率 */ get might() {
-    return this.power * this.arm.atk * (this.cheerN > 0 ? CHEER : 1);
+    return (
+      this.power * this.arm.atk * (this.cheerN > 0 ? CHEER : 1) * (this.hp <= this.maxHp / 2 ? 1 + this.fx('rage') : 1)
+    );
   }
   /** やる気の上限。限界突破で増える */
   get gaugeTop() {
@@ -154,12 +159,20 @@ export class Player {
   }
   addFury(v: number) {
     if (!this.w.practice)
-      this.fury = Math.min(Math.max(this.fury, this.furyTop), this.fury + v * (1 + this.traits.fury));
+      this.fury = Math.min(
+        Math.max(this.fury, this.furyTop),
+        this.fury + v * (1 + this.traits.fury) * (1 + this.fx('fury')),
+      );
   }
   /** 奥義を出せるか */
   get arteReady() {
     return this.fury >= this.furyCost('arte') && this.arm.nodes.includes('arte');
   }
+  /** 武器の特殊効果の強さ。付いていなければ 0 */
+  fx(id: FxId) {
+    return this.arm.fx[id] ?? 0;
+  }
+  /** 不死鳥で立ち上がれる、残りの回数 */ lives = 0;
   has = (n: NodeId) => this.arm.nodes.includes(n);
   gift(g: GiftId) {
     return this.arm.gifts.includes(g);
@@ -356,6 +369,16 @@ export class Player {
     w.fx.hitStop(0.045);
     w.fx.spark(this.x, 1.2, this.z, 6, 0xff4030);
     if (this.hp > 0) return;
+    if (this.lives > 0) {
+      this.lives--;
+      this.hp = Math.round(this.maxHp * this.fx('revive'));
+      this.model.flash(0xffc060, 0.4);
+      w.fx.ring(this.x, this.z, 3.4, 0xffa040, 0.7);
+      w.fx.spark(this.x, 1.2, this.z, 24, 0xffc060);
+      w.events.popup(TEXT.reborn, this.x, 2.8, this.z, 'perfect');
+      audio.sfx('perfect');
+      return;
+    }
     if (w.events.rescue()) {
       this.hp = 45;
       this.model.flash(0x60ffb0, 0.3);
@@ -573,7 +596,10 @@ export class Player {
   // --- 威力 ---
   /** 属性と弱点による威力の倍率 */
   bite(f: Foe) {
-    return (f.weak === this.element.kind ? INFUSE.weak : 1) * (this.element.kind === 'earth' ? INFUSE.power : 1);
+    return (
+      (f.weak === this.element.kind ? INFUSE.weak + this.fx('weak') : 1) *
+      (this.element.kind === 'earth' ? INFUSE.power : 1)
+    );
   }
   /** 属性の性質を一撃に乗せる */
   infuse<T extends Hit>(h: T): T {
@@ -617,18 +643,34 @@ export class Player {
   land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
     const { w, arm } = this,
       crit = !!o.sure || (!o.quiet && Math.random() < arm.crit),
+      live = !o.quiet && !w.practice,
+      // 冥府：幹部のほかは一撃で沈める
+      reap = live && !f.isBoss && Math.random() < this.fx('exec'),
+      // 強奪：残り体力の割合で奪う
+      rob = live ? Math.max(0, f.hp) * this.fx('steal') * (f.isBoss || f.poise > 0 ? 0.2 : 1) : 0,
+      before = f.hp,
       total =
+        (reap ? f.maxHp * 9 : 0) +
+        rob +
         o.dmg *
-        this.might *
-        this.bite(f) *
-        (crit ? arm.burst : 1) *
-        (this.flowing ? GIFT.flow.atk : 1) *
-        (f.hp / f.maxHp < GIFT.execute.at && this.gift('execute') ? GIFT.execute.mul : 1),
+          this.might *
+          this.bite(f) *
+          (crit ? arm.burst : 1) *
+          (this.flowing ? GIFT.flow.atk : 1) *
+          (f.hp / f.maxHp < GIFT.execute.at && this.gift('execute') ? GIFT.execute.mul : 1),
       // 当たった直後は、拳と相手の形だけを見せる。文字は、止め絵が明けてから出す
       tell: World['events']['popup'] = (...q) =>
         o.hush && w.fight ? w.fight.later(o.hush, () => w.events.popup(...q)) : w.events.popup(...q),
       r = f.takeHit(this.infuse({ ...o, dmg: total, knock: o.knock * arm.knock, crush: o.crush * arm.stagger }));
     if (r === 'none') return false;
+    // 吸命は与えた分、強奪は奪った分だけ戻る
+    const well = live
+      ? Math.min((before - Math.max(0, f.hp)) * this.fx('leech') + rob, this.maxHp * LEECH_MAX, this.maxHp - this.hp)
+      : 0;
+    if (well >= 1) {
+      this.heal(well);
+      tell(`+${Math.round(well)}`, this.x, 2.4, this.z, 'item');
+    }
     const [ix, iz] = touch(o.sx, o.sz, p),
       tall = f.isBoss ? 2.8 : 2.1,
       // 残りの体力より大きくても、与えた威力をそのまま見せる
@@ -639,6 +681,7 @@ export class Player {
       w.fx.blaze.sparks(p.x, 1.3, p.z, 8, this.hue, 7);
       return true;
     }
+    if (reap) tell(TEXT.reap, p.x, tall + 0.8, p.z, 'word');
     if (crit) {
       tell(TEXT.crit, p.x + 0.5, tall + 0.4, p.z, 'perfect');
       w.fx.blaze.sparks(p.x, 1.3, p.z, 10, this.hue, 8);

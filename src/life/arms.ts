@@ -22,15 +22,23 @@ import {
   type ShardId,
   type Stats,
 } from '../config/arms';
+import { FX, type FxId, type Grade } from '../config/affix';
 import { RETIRED_GEAR } from '../config/grow';
 import type { GearId } from '../config/weapons';
 import type { Life } from './life';
 
+/** 1本の武器。同じ種類でも、付いている特殊効果が違う */
+export interface Piece {
+  uid: number;
+  kind: number;
+  /** 特殊効果と等級。良い物が先頭 */ fx: [FxId, Grade][];
+  /** 手放さない印 */ lock?: boolean;
+}
 /** 1系統の武器の育ち具合 */
 export interface ArmState {
   rank: number;
-  /** 使っている種類と、持っている種類 */ kind: number;
-  kinds: number[];
+  /** 使っている1本と、持っている全部 */ use: number;
+  bag: Piece[];
   nodes: NodeId[];
 }
 /** 戦いで使う形にまとめたもの */
@@ -40,9 +48,13 @@ export interface Arm extends Stats {
   /** 見た目の段階（10・20・30と、LRで上がる） */ tier: number;
   nodes: NodeId[];
   gifts: GiftId[];
+  /** 特殊効果の合計 */ fx: Partial<Record<FxId, number>>;
 }
-export const freshArm = (): ArmState => ({ rank: 1, kind: 0, kinds: [0], nodes: [] });
+export const freshArm = (): ArmState => ({ rank: 1, use: 1, bag: [{ uid: 1, kind: 0, fx: [] }], nodes: [] });
 export const armState = (l: Life, g: GearId): ArmState => (l.arms[g] ??= freshArm());
+
+/** いま使っている1本 */
+export const pieceOf = (s: ArmState): Piece => s.bag.find((q) => q.uid === s.use) ?? s.bag[0];
 
 /** LRに進化した武器か */
 export const isLR = (s: { rank: number }) => s.rank > RANK_MAX;
@@ -50,7 +62,10 @@ export const isLR = (s: { rank: number }) => s.rank > RANK_MAX;
 /** 能力値：基本の値 ＋ ランクの伸び × 得意 ＋ 種類の増減 */
 export function armOf(s: ArmState, g: GearId): Arm {
   const out = {} as Stats,
-    mod = KINDS[g][s.kind].mod;
+    piece = pieceOf(s),
+    mod = KINDS[g][piece.kind].mod,
+    fx: Arm['fx'] = {};
+  for (const [id, k] of piece.fx) fx[id] = Math.min(FX[id].max ?? Infinity, (fx[id] ?? 0) + FX[id].v[k]);
   for (const id of STAT_IDS)
     out[id] =
       STATS[id].base +
@@ -58,11 +73,13 @@ export function armOf(s: ArmState, g: GearId): Arm {
         (APTITUDE[g][id] ?? 1) *
         (Math.min(s.rank, RANK_MAX) - 1 + Math.max(0, s.rank - RANK_MAX) * LR.boost) +
       (mod[id] ?? 0) +
-      (isLR(s) ? (LR.add[id] ?? 0) : 0);
+      (isLR(s) ? (LR.add[id] ?? 0) : 0) +
+      (fx[id as FxId] ?? 0);
   return {
     ...out,
     rank: s.rank,
-    kind: s.kind,
+    kind: piece.kind,
+    fx,
     tier: isLR(s) ? 4 : Math.floor(s.rank / 10),
     nodes: s.nodes,
     gifts: [
@@ -79,6 +96,7 @@ export const PLAIN: Arm = {
   tier: 0,
   nodes: [],
   gifts: [],
+  fx: {},
 };
 
 /** 足りないものの名前。払えるなら null */
@@ -114,14 +132,6 @@ export function unlock(l: Life, g: GearId, n: NodeId): string {
   s.nodes.push(n);
   return '';
 }
-/** 持っている種類に替える */
-export function useKind(l: Life, g: GearId, i: number): string {
-  const s = armState(l, g);
-  if (!s.kinds.includes(i)) return '福引で手に入る';
-  s.kind = i;
-  return '';
-}
-
 /** 強敵を倒した。落とすカケラを返し、次に会うときのレベルを1つ上げる（level.ts） */
 export function loot(l: Life, who: string | undefined): { id: ShardId; n: number } | null {
   const d = who ? DROPS[who] : undefined;
@@ -163,12 +173,25 @@ export function reviveArms(l: Life) {
   l.felled ??= {};
   retire(l);
   for (const g of Object.keys(l.arms) as GearId[]) {
-    const s = { ...freshArm(), ...l.arms[g] };
+    const was = l.arms[g] as Partial<ArmState> & { kind?: number; kinds?: number[] },
+      s: ArmState = { ...freshArm(), rank: was.rank ?? 1, nodes: was.nodes ?? [] };
     if (!KINDS[g]) delete l.arms[g];
     else {
       s.rank = Math.max(1, Math.min(LR_MAX, Math.floor(s.rank) || 1));
-      s.kinds = [...new Set([0, ...s.kinds.filter((i) => KINDS[g][i])])];
-      if (!s.kinds.includes(s.kind)) s.kind = 0;
+      if (Array.isArray(was.bag)) {
+        const seen = new Set<number>();
+        s.bag = was.bag
+          .filter((q) => KINDS[g][q?.kind] && Number.isInteger(q.uid) && !seen.has(q.uid) && !!seen.add(q.uid))
+          .map((q) => ({ ...q, fx: (q.fx ?? []).filter(([id, k]) => FX[id]?.v[k] !== undefined) }));
+        s.use = was.use ?? 0;
+      } else {
+        // 種類ごとに1つだった頃の保存は、それぞれを効果なしの1本にする
+        const kinds = [...new Set([0, ...(was.kinds ?? []).filter((i) => KINDS[g][i])])];
+        s.bag = kinds.map((kind, i) => ({ uid: i + 1, kind, fx: [] }));
+        s.use = Math.max(0, kinds.indexOf(was.kind ?? 0)) + 1;
+      }
+      if (!s.bag.length) s.bag = freshArm().bag;
+      if (!s.bag.some((q) => q.uid === s.use)) s.use = s.bag[0].uid;
       s.nodes = [...new Set(s.nodes.map((n) => OLD_NODES[n] ?? n))].filter((n) => n in NODES);
       l.arms[g] = s;
     }
