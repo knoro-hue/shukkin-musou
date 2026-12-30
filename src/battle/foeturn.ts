@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { audio, vibrate } from '../audio/audio';
 import { TEXT } from '../config/dialogue';
 import type { FoeAct } from '../config/enemies';
@@ -5,10 +6,11 @@ import { ELEMENTS, SHADOW, type Element } from '../config/look';
 import { STYLES } from '../config/moves';
 import { bladeOf, timeOf, windup, type SwingRef } from '../config/swings';
 import { BARE, AILMENT, COUNTER, FURY, GUARD, HOME, REACT, STEP, ZEAL } from '../config/turns';
-import { clamp, dirTo, lerp, pick, rand } from '../core/math';
+import { clamp, dirTo, lerp, rand } from '../core/math';
+import { ARM_REACH } from '../render/foearm';
 import { SHOTS } from '../render/director';
 import type { Fight, React, Script } from './fight';
-import { Mob, type Foe } from './foe';
+import type { Foe } from './foe';
 
 const LOVE: Element = { kind: 'light', a: 0xff5fae, b: 0xffc4e2 },
   /** 敵の衝撃や光線の色 */ glow = (f: Foe): Element =>
@@ -33,7 +35,7 @@ class Defence {
   begin(r: 'parry' | 'dodge') {
     const { p, w } = this.F,
       near = this.a.kind === 'swing',
-      out = this.a.kind === 'quake' || this.a.kind === 'shout' || this.a.kind === 'slam' || this.a.kind === 'final';
+      out = ['quake', 'arte', 'slam', 'final'].includes(this.a.kind);
     this.at = this.F.clock;
     this.n++;
     if (r === 'parry') {
@@ -100,8 +102,8 @@ export function* foeTurn(F: Fight, f: Foe): Script {
   if (!f.enter('act')) return;
   F.phase = 'watch';
   F.announce(a, f);
-  if (a.kind === 'breath' || a.kind === 'call' || a.kind === 'count') {
-    yield* prelude(F, f, a);
+  if (a.kind === 'count') {
+    yield* prelude(F, f);
     f.acted(a);
     f.enter('idle');
     return;
@@ -115,15 +117,19 @@ export function* foeTurn(F: Fight, f: Foe): Script {
     f.dir = f.dirToPlayer;
     D.step();
   });
+  if (a.kind === 'arte') yield* gather(F, f, D);
   F.director.play(SHOTS.foe, p, f, side);
 
   // 近づく
-  const close = a.kind === 'swing' || a.kind === 'slam',
-    // 素手の敵は、手足が届く所まで踏み込む
-    bare = a.kind === 'swing' && !f.model.bone.armA1,
+  const close = a.kind === 'swing' || a.kind === 'arte' || a.kind === 'slam',
+    // 手足の届く所に、刃の長さを足した間合いまで踏み込む
+    bare = close && !f.model.bone.armA1,
+    blade = f.arm ? ARM_REACH[f.arm.id] : 0,
     gapOf = (ref: SwingRef) =>
       bare
-        ? Math.max(BARE.min, f.model.ahead(`swing:${ref}`) + BARE.skin) + Math.max(0, f.radius - BARE.body) * 0.5
+        ? Math.max(BARE.min, f.model.ahead(`swing:${ref}`) + BARE.skin) +
+          Math.max(0, f.radius - BARE.body) * 0.5 +
+          blade
         : f.radius + (a.kind === 'slam' ? 2.1 : 0.95),
     gap = gapOf(a.poses?.[0] ?? 'toss'),
     x0 = f.x,
@@ -173,6 +179,7 @@ export function* foeTurn(F: Fight, f: Foe): Script {
         f.go(sx + Math.sin(toward) * ahead * e, sz + Math.cos(toward) * ahead * e);
       }
       if (a.kind === 'rush') run(F, f, F.clock - c.at, x0, z0, fx, fz);
+      if (a.kind === 'chain') reel(f, F.clock - c.at, p);
       if (a.kind === 'shot' && !shot && c.at - F.clock < 0.3) {
         shot = true;
         throwPaper(F, f, c.at - F.clock);
@@ -184,13 +191,15 @@ export function* foeTurn(F: Fight, f: Foe): Script {
       D.step();
       yield;
     }
-    strikeFx(F, f, a, el, i);
+    if (a.kind === 'chain') reel(f, 0, p);
+    strikeFx(F, f, a, el);
     const r = settle(F, f, a, c.react);
     if (r === 'parry') parried++;
     if (r === 'hurt') D.hurt();
     clean &&= r !== 'hurt';
     // 倒れた。相手が反射で沈んだときも、そこで終わる
     if (p.isDown || !f.alive) {
+      f.arm?.cast(null);
       if (f.state === 'act') f.enter('idle');
       return;
     }
@@ -210,6 +219,12 @@ export function* foeTurn(F: Fight, f: Foe): Script {
       f.act('rush', f.t, 20);
       D.step();
     });
+  if (a.kind === 'chain')
+    yield* F.wait(0.3, () => {
+      reel(f, F.clock - hits[0].at, p);
+      D.step();
+    });
+  f.arm?.cast(null);
   F.phase = 'watch';
   if (clean && f.whiffed(a)) {
     w.crash(f.x, f.z, 0);
@@ -234,8 +249,7 @@ function attackPose(f: Foe, a: FoeAct, ref: SwingRef, i: number): (k: number, t:
     };
   }
   if (a.kind === 'rush') return (_, t) => m.pose(t < -0.34 ? 'windRush' : 'rush', f.t, 20);
-  if (a.kind === 'shout') return (_, t) => m.pose(t < -0.12 ? 'inhale' : 'shout', f.t, 18);
-  const use: SwingRef = a.kind === 'quake' ? 'dive' : a.kind === 'beam' ? 'push' : ref,
+  const use: SwingRef = ref,
     b = bladeOf(use);
   return (_, t, wind) => {
     if (t >= 0) {
@@ -260,32 +274,44 @@ function throwPaper(F: Fight, f: Foe, sec: number) {
   const { p } = F,
     s = rand(-1.6, 1.6);
   audio.sfx('paper');
-  for (let i = 0; i < (f.isBoss ? 3 : 1); i++)
+  for (let i = 0; i < 3; i++)
     F.bolts.fire(
       'paper',
       [f.x + Math.sin(f.dir) * 0.6, 1.4 * Math.max(1, f.model.height / 2.4), f.z + Math.cos(f.dir) * 0.6],
       () => [p.x, 1.25, p.z],
       Math.max(0.05, sec),
-      s + (i - 1) * (f.isBoss ? 1.4 : 0),
+      s + (i - 1) * 1.4,
       0.3,
       1.1,
     );
 }
 /** 当たる瞬間の光と音 */
-function strikeFx(F: Fight, f: Foe, a: FoeAct, el: Element, i: number) {
+function strikeFx(F: Fight, f: Foe, a: FoeAct, el: Element) {
   const { p, w } = F,
     B = w.fx.blaze;
   if (a.kind === 'swing') {
     audio.sfx('swingHeavy', 'fists');
-    B.slash(f.x, 1.15, f.z, f.dir, 1.9, 1.3, i % 2 ? -0.5 : 0.5, el, 0.24, 0.6);
-  } else if (a.kind === 'beam') {
+    B.slash(f.x, 1.15, f.z, f.dir, 1.9, 1.3, -bladeOf(a.poses?.[0] ?? 'slashA').s.tilt, el, 0.24, 0.6);
+  } else if (a.kind === 'chain') {
+    audio.sfx('heavy', 'fists');
+    B.sparks(p.x, 1.25, p.z, 14, el, 7);
+    w.fx.addShake(0.16);
+  } else if (a.kind === 'arte') {
+    // 奥義：大きな十字の斬り跡と、床を割る衝撃
     audio.sfx('special');
-    B.beam(f.x + Math.sin(f.dir) * 0.7, 1.2, f.z + Math.cos(f.dir) * 0.7, f.dir, 9, 0.42, el, 0.35);
-    B.flare(p.x, 1.2, p.z, 2, el, 0.3);
-    w.fx.punch(0.4);
-  } else if (a.kind === 'quake' || a.kind === 'shout' || a.kind === 'final') {
+    audio.sfx('swingHeavy', 'fists');
+    for (const t of [0.8, -0.8]) B.slash(f.x, 1.2, f.z, f.dir, 3.2, 1.6, t, el, 0.4, 0.9);
+    B.pillar(p.x, p.z, 1.1, 6, el, 0.6);
+    B.dome(p.x, 0.2, p.z, 3.4, el, 0.5);
+    B.crack(p.x, p.z, 2.4, el, 1.8);
+    w.fx.ring(p.x, p.z, 6, el.b, 0.5);
+    w.fx.shock(p.x, 1.2, p.z);
+    w.fx.addShake(0.6);
+    w.fx.punch(0.7);
+    w.fx.impact = 0.12;
+  } else if (a.kind === 'quake' || a.kind === 'final') {
     const big = a.kind === 'final' ? 7 : 4.4;
-    audio.sfx(a.kind === 'shout' ? 'shout' : 'heavy', 'fists');
+    audio.sfx('heavy', 'fists');
     B.slam(f.x, f.z, big * 0.6, el);
     B.dome(f.x, 0.2, f.z, big, el, 0.5);
     w.fx.ring(f.x, f.z, big * 1.6, el.b, 0.5);
@@ -451,34 +477,36 @@ function* retreat(F: Fight, f: Foe, D: Defence): Script {
   f.y = 0;
 }
 
-/** 攻撃ではない手番：息を吸う、仲間を呼ぶ、数え上げる */
-function* prelude(F: Fight, f: Foe, a: FoeAct): Script {
+/** 攻撃ではない手番：最終承認までを数え上げる */
+function* prelude(F: Fight, f: Foe): Script {
   const { p, w } = F;
   F.director.play(SHOTS.menace, f, p);
-  audio.sfx(a.kind === 'breath' ? 'inhale' : a.kind === 'call' ? 'shout' : 'warn');
-  const stand = () => {
-    p.model.pose(p.stance, w.time, 14);
-  };
-  if (a.kind === 'call') {
-    yield* F.wait(a.beats[0] * 0.6, () => {
-      f.act('shout', f.t, 16);
-      stand();
-    });
-    for (let i = 0; i < Math.min(2, w.slotsLeft); i++) {
-      const m = new Mob(w, pick(['ghost', 'phone']), i ? 2.9 : -2.9, -2.6, 1 + i);
-      m.lv = f.lv;
-      m.power = f.power;
-      m.maxHp = m.hp = Math.round(m.hp * (0.6 + f.lv * 0.05));
-      m.model.closeup = true;
-      m.sync(0);
-      w.foes.push(m);
-      w.fx.blaze.pillar(m.x, m.z, 0.7, 4, glow(f), 0.6);
-    }
-  }
+  audio.sfx('warn');
   yield* F.wait(0.75, () => {
-    f.act(a.kind === 'call' ? 'shout' : a.kind === 'breath' ? 'inhale' : f.idlePose, f.t, 14);
+    f.act(f.idlePose, f.t, 14);
     w.fx.blaze.aura(f.x, 0, f.z, glow(f), 0.8, 2);
-    if (a.kind === 'count') w.fx.addShake(0.12);
-    stand();
+    w.fx.addShake(0.12);
+    p.model.pose(p.stance, w.time, 14);
   });
+}
+/** 奥義の前の溜め。気をまとい、床が鳴る */
+function* gather(F: Fight, f: Foe, D: Defence): Script {
+  const { p, w } = F,
+    el = glow(f);
+  F.director.play(SHOTS.menace, f, p);
+  audio.sfx('shout');
+  w.fx.blaze.pillar(f.x, f.z, 0.9, 5, el, 0.8);
+  w.fx.ring(f.x, f.z, 5, el.b, 0.6);
+  yield* F.wait(0.85, () => {
+    f.act('charge', f.t, 14);
+    f.dir = f.dirToPlayer;
+    w.fx.blaze.aura(f.x, 0, f.z, el, 1, 3);
+    w.fx.addShake(0.06);
+    D.step();
+  });
+}
+const CHEST = new Vector3();
+/** 鎖の分銅。t=0 で主人公に届き、すぐ手元へ戻る */
+function reel(f: Foe, t: number, p: { x: number; z: number }) {
+  f.arm?.cast(CHEST.set(p.x, 1.2, p.z), t < -0.26 ? 0 : t < 0 ? 1 + t / 0.26 : Math.max(0, 1 - t / 0.34));
 }

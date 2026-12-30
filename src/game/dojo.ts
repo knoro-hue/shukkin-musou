@@ -194,7 +194,7 @@ export class Dojo {
     }
     while (w.foes.length < n) {
       const i = w.foes.length,
-        f = new Mob(w, 'mate', ...SPOTS[i], i, { model: dummyModel(), name: '木人' });
+        f = new Mob(w, 'mate', ...SPOTS[i], i, { model: dummyModel(), name: '木人', bare: true });
       f.steady(BREAK.mob);
       f.model.closeup = true;
       f.present();

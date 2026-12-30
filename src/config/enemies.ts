@@ -1,4 +1,5 @@
 import { JOKER } from './rivals';
+import type { FoeArmId } from './foearms';
 import type { SwingRef } from './swings';
 
 export type EnemyId =
@@ -17,12 +18,11 @@ export type EnemyId =
   | 'thug'
   | 'joker';
 /**
- * 敵の技の種類。swing は近づいて打つ、rush は走り抜ける、shot は投げる、beam は光線、
- * quake は足元から広がる衝撃、shout は大声、slam はハンコリオンの叩きつけ。
- * breath・call・count は攻撃ではなく、溜め・加勢・最終承認の数え上げ
+ * 敵の技の種類。swing は近づいて斬る、rush は走り抜けざまに斬る、chain は鎖の分銅を飛ばす、
+ * quake は足元から広がる衝撃、arte は役職者の奥義。shot（書類）と slam（叩きつけ）と final はハンコリオンだけ。
+ * count は攻撃ではなく、最終承認の数え上げ
  */
-export type ActKind =
-  'swing' | 'rush' | 'shot' | 'beam' | 'quake' | 'shout' | 'slam' | 'breath' | 'call' | 'count' | 'final';
+export type ActKind = 'swing' | 'rush' | 'chain' | 'quake' | 'arte' | 'shot' | 'slam' | 'count' | 'final';
 export interface FoeAct {
   name: string;
   kind: ActKind;
@@ -39,20 +39,11 @@ export interface EnemyDef {
   /** 主人公を1としたときの、番の回る速さ */ pace: number;
   radius: number;
   gauge: number;
-  acts: FoeAct[];
+  /** 持つ武器と、技の威力の元になる力（foearms.ts） */ arm: FoeArmId;
+  might: number;
   lines: string[];
   leave: string;
 }
-const swing = (name: string, dmg: number, beats: number[], ...poses: SwingRef[]): FoeAct => ({
-    name,
-    kind: 'swing',
-    dmg,
-    beats,
-    poses,
-  }),
-  rush = (name: string, dmg: number, wind = 0.95): FoeAct => ({ name, kind: 'rush', dmg, beats: [wind], heavy: true }),
-  shot = (name: string, dmg: number, beats: number[]): FoeAct => ({ name, kind: 'shot', dmg, beats });
-
 export const ENEMIES: Record<EnemyId, EnemyDef> = {
   tout: {
     name: '強引な客引き',
@@ -60,7 +51,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     pace: 0.72,
     radius: 0.42,
     gauge: 8,
-    acts: [swing('看板ビンタ', 9, [0.85], 'sweepA'), swing('腕つかみ', 5, [0.75, 0.62], 'chopL', 'lunge')],
+    arm: 'sword',
+    might: 9,
     lines: ['お兄さん、一杯どう？', '朝割だよ朝割！', '逃がさないよ〜'],
     leave: '早退しま〜す…',
   },
@@ -70,27 +62,30 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     pace: 0.62,
     radius: 0.42,
     gauge: 8,
-    acts: [rush('前方不注意', 9, 1.05), { name: '通知バイブ', kind: 'quake', dmg: 8, beats: [0.95] }],
+    arm: 'sword',
+    might: 8.5,
     lines: ['あと1連だけ…', '前？見てません', '充電が…2%…'],
     leave: '充電切れで早退…',
   },
   ghost: {
-    name: '残業の亡霊憑き社員',
+    name: '残業続きの社員',
     hp: 76,
     pace: 0.72,
     radius: 0.42,
     gauge: 9,
-    acts: [swing('カバン振り', 5.5, [0.8, 0.7], 'sweepA', 'back'), rush('終電ダッシュ', 11)],
+    arm: 'axe',
+    might: 10.5,
     lines: ['まだ…帰れない…', 'あと5分だけ…', '終電…逃した…'],
-    leave: '憑き物が…早退します',
+    leave: 'もう限界…早退します',
   },
   ghostPaper: {
-    name: '残業の亡霊憑き社員（書類）',
+    name: '残業続きの社員（書類）',
     hp: 62,
     pace: 0.7,
     radius: 0.42,
     gauge: 9,
-    acts: [shot('書類投げ', 4.5, [0.8, 0.55])],
+    arm: 'kusari',
+    might: 9,
     lines: ['至急って書いて…', 'これも…今日中…', '印刷が…終わらない'],
     leave: '定時なので…早退',
   },
@@ -101,7 +96,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     pace: 0.66,
     radius: 0.42,
     gauge: 10,
-    acts: [swing('平手', 6, [0.85], 'chopL')],
+    arm: 'sword',
+    might: 6,
     lines: ['な、なんですか！', '痛っ！ 急に何！', 'やめてください！'],
     leave: '今日はもう帰る…',
   },
@@ -111,7 +107,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     pace: 0.74,
     radius: 0.42,
     gauge: 14,
-    acts: [swing('振り回し', 5, [0.8, 0.6], 'punch', 'chopL'), rush('体当たり', 9)],
+    arm: 'axe',
+    might: 10,
     lines: ['やんのか！', 'こっちは急いでんだよ！', '前見て歩け！'],
     leave: 'すみませんでした…',
   },
@@ -122,7 +119,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     pace: 0.68,
     radius: 0.42,
     gauge: 9,
-    acts: [swing('自撮り棒', 7, [0.9], 'sweepA'), rush('大荷物アタック', 9, 1.1)],
+    arm: 'sword',
+    might: 8,
     lines: ['写真の邪魔です！', 'ここは撮影スポットだよ！', '急に何をするんだ！'],
     leave: 'ホテルに戻ります……',
   },
@@ -132,7 +130,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     pace: 0.72,
     radius: 0.42,
     gauge: 9,
-    acts: [swing('リュック回し', 7, [0.85], 'whirl'), rush('横一列タックル', 8)],
+    arm: 'kusari',
+    might: 7.5,
     lines: ['え、なに!?', 'ノリ悪いって！', '俺らの道なんだけど！'],
     leave: '今日、もう解散で……',
   },
@@ -142,7 +141,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     pace: 0.7,
     radius: 0.42,
     gauge: 9,
-    acts: [swing('書類はたき', 4.5, [0.8, 0.65], 'slashA', 'slashB'), shot('書類投げ', 7, [0.9])],
+    arm: 'sword',
+    might: 8,
     lines: ['え、私!?', '労務に言いますよ！', '疲れてるんですか!?'],
     leave: '早退します…',
   },
@@ -153,12 +153,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     pace: 1.05,
     radius: 0.42,
     gauge: 30,
-    acts: [
-      swing('おぼん回転斬り', 8, [0.75, 0.55, 0.85], 'whirl', 'crescent', 'butterfly'),
-      rush('お給仕ダッシュ', 15, 0.85),
-      shot('おぼん投げ', 6, [0.75, 0.42, 0.42]),
-      { name: '萌えビーム', kind: 'beam', dmg: 18, beats: [1.25], heavy: true },
-    ],
+    arm: 'kusari',
+    might: 20,
     lines: ['お仕置きの時間です、ご主人さま', 'お行儀が悪いですよ？', 'おいしくなる前に、痛くなりますよ'],
     leave: '……お見それしました。いってらっしゃいませ',
   },
@@ -168,11 +164,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     pace: 0.84,
     radius: 0.46,
     gauge: 25,
-    acts: [
-      shot('督促状', 6, [0.8, 0.5, 0.5]),
-      swing('利息パンチ', 7, [0.75, 0.5, 0.95], 'lead', 'straight', 'dive'),
-      rush('差し押さえ', 13),
-    ],
+    arm: 'axe',
+    might: 17,
     lines: ['利息は待ってくれねえぞ！', '期限は昨日だ！', 'きっちり払ってもらう！'],
     leave: '……今日のところは帰る',
   },
@@ -182,7 +175,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     pace: 1.15,
     radius: JOKER.radius,
     gauge: 100,
-    acts: [],
+    arm: 'kusari',
+    might: 30,
     lines: JOKER.lines,
     leave: JOKER.leave,
   },
@@ -192,7 +186,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     pace: 0.7,
     radius: 0.42,
     gauge: 9,
-    acts: [swing('平手', 8, [0.85], 'chopL'), swing('ワンツー', 5, [0.75, 0.5], 'lead', 'straight')],
+    arm: 'sword',
+    might: 8.5,
     lines: ['アニキ、任せてください！', '払え払え〜！'],
     leave: 'アニキ〜、すみません〜',
   },
@@ -202,11 +197,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     pace: 0.9,
     radius: 0.45,
     gauge: 20,
-    acts: [
-      swing('指導', 7, [0.8, 0.6, 0.9], 'sweepA', 'back', 'down'),
-      shot('差し戻し', 6, [0.8, 0.5, 0.7]),
-      rush('詰め寄り', 13),
-    ],
+    arm: 'sword',
+    might: 17,
     lines: ['上司に手を上げるのか！', '査定に響くぞ！', 'これは指導だ！'],
     leave: '……今日は直帰する……',
   },

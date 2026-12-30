@@ -1,5 +1,3 @@
-import type { FoeAct } from './enemies';
-
 /** 会社の強敵。上にいるほど強い（名前は姓だけを借りた架空の人物）。幹部戦になる3人の体力は bosses.ts */
 export interface RivalDef {
   /** 登場人物の id */ id: string;
@@ -34,14 +32,7 @@ export const JOKER = {
   power: 0.45,
   radius: 0.46,
   chance: 0.25,
-  /** 体力がこの割合を切ると切り札を使う */ phase2At: 0.5,
-  acts: {
-    ace: { name: 'エース', kind: 'swing', dmg: 11, beats: [0.7, 0.45], poses: ['stabDeep', 'back'] },
-    jack: { name: 'ジャック', kind: 'swing', dmg: 9, beats: [0.7, 0.42, 0.8], poses: ['cross', 'sweepA', 'whirl'] },
-    queen: { name: 'クイーン', kind: 'shot', dmg: 7, beats: [0.75, 0.36, 0.36, 0.7] },
-    king: { name: 'キング', kind: 'quake', dmg: 28, beats: [1.25], heavy: true },
-    royal: { name: 'ロイヤルフラッシュ', kind: 'beam', dmg: 10, beats: [0.9, 0.4, 0.4, 0.4, 0.75], heavy: true },
-  } satisfies Record<string, FoeAct>,
+  /** 体力がこの割合を切ると、手番が早まる */ phase2At: 0.5,
   lines: ['切り札は、最後まで見せないものだよ', '運がいいね。今日は、まだ立っている', '次の一枚で、終わりにしよう'],
   phase2: 'ショウダウンだ',
   leave: '……ババを引いたのは、私か',

@@ -741,7 +741,7 @@ export const NPCS: NpcDef[] = [
     ...headAt('M'),
     pose: 'sitWork',
     boss: 'M',
-    model: () => bossModel('M', false),
+    model: () => bossModel('M'),
     foe: 'chief',
     talk: chat('エグゼクティブ・オフィサー 松浦', 10, [
       '今、立ち話をしたね。これは会議だ。議事録を頼む。',
@@ -755,7 +755,7 @@ export const NPCS: NpcDef[] = [
     ...headAt('C'),
     pose: 'sitWork',
     boss: 'C',
-    model: () => bossModel('C', false),
+    model: () => bossModel('C'),
     foe: 'chief',
     talk: chat('エグゼクティブ・オフィサー 尾崎', 11, [
       'その靴、床を減らしています。静かに歩きなさい。',
@@ -769,7 +769,7 @@ export const NPCS: NpcDef[] = [
     ...headAt('G'),
     pose: 'sitWork',
     boss: 'G',
-    model: () => bossModel('G', false),
+    model: () => bossModel('G'),
     foe: 'chief',
     talk: chat('エグゼクティブ・オフィサー 佐久間', 12, [
       '声が小さァい！！ もう一度！！',

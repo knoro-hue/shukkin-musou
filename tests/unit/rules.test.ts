@@ -2,36 +2,33 @@ import { describe, expect, it } from 'vitest';
 import { TIERS } from '../../src/config/moves';
 import { FURY } from '../../src/config/turns';
 import { BOSS_ACTS } from '../../src/config/bosses';
+import { ARM_ACTS, actsOf, arteOf } from '../../src/config/foearms';
 import { ENEMIES, type FoeAct } from '../../src/config/enemies';
 import { carry, floorAt, HALL, HALL_IN, HALL_OUT } from '../../src/config/hall';
 import { MY_SEAT, ROUTE, STAGES } from '../../src/config/stages';
 import { BENCHES, MEET, crowdSeats, HEADCOUNT, STROLL } from '../../src/config/office';
 import { NPCS } from '../../src/story/script';
-import { JOKER } from '../../src/config/rivals';
 import { resolve, type Box } from '../../src/stage/collision';
 
 describe('公平さの決まり', () => {
   const acts: [string, FoeAct][] = [
-    ...Object.values(ENEMIES).flatMap((e) => e.acts.map((a): [string, FoeAct] => [`${e.name} ${a.name}`, a])),
+    ...Object.values(ENEMIES).flatMap((e) =>
+      [...actsOf(e.arm, e.might), arteOf(e.arm, e.might)].map((a): [string, FoeAct] => [`${e.name} ${a.name}`, a]),
+    ),
     ...Object.values(BOSS_ACTS)
       .flatMap((q): FoeAct[] => Object.values(q))
       .map((a): [string, FoeAct] => [a.name, a]),
-    ...Object.values(JOKER.acts).map((a): [string, FoeAct] => [a.name, a]),
   ];
   it('どの攻撃も、振りかぶりが0.6秒以上あり、続く1撃との間は押し直せる長さがある', () => {
     for (const [n, a] of acts) {
-      if (a.dmg) expect(a.beats.length, n).toBeGreaterThan(0);
+      // 敵の技は、どれも1回だけ当たる
+      expect(a.beats.length, n).toBe(1);
       if (a.beats.length) expect(a.beats[0], n).toBeGreaterThanOrEqual(0.6);
       for (const b of a.beats.slice(1)) expect(b, n).toBeGreaterThanOrEqual(0.3);
     }
   });
   it('どの敵にも、受け流せる攻撃がある', () => {
-    for (const e of Object.values(ENEMIES))
-      if (e.acts.length > 1)
-        expect(
-          e.acts.some((a) => !a.heavy),
-          e.name,
-        ).toBe(true);
+    for (const L of Object.values(ARM_ACTS)) expect(L.some((a) => !a.heavy)).toBe(true);
   });
 });
 

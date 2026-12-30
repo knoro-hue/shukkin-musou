@@ -31,81 +31,11 @@ export const heroModel = (cut: 'f' | 'm', outfit = 'suit') => {
   return m;
 };
 
+/** 街や会社の敵。武器は戦いのときに手へ持たせる（foearm.ts） */
 export function enemyModel(id: EnemyId): CharModel {
-  if (id === 'tout')
-    return figure({
-      key: id,
-      scale: 1.14,
-      cap: 0xb81f24,
-      sporty: true,
-      extra: (b) => {
-        b.box('torso', 0.24, 0.2, 0.012, 0xc01f4a, { p: [0, 0.12, 0.178] }).box('torso', 0.19, 0.05, 0.016, 0xffe9a0, {
-          p: [0, 0.14, 0.18],
-        });
-        b.add('handR', cyl(0.014, 0.014, 0.95, 7), 0xa87848, { p: [0, -0.33, 0.28], r: [PI / 2, 0, 0] });
-        b.box('handR', 0.46, 0.03, 0.34, 0xfff6d0, { p: [0, -0.33, 0.8] })
-          .box('handR', 0.36, 0.036, 0.08, 0xe02020, { p: [0, -0.33, 0.86] })
-          .box('handR', 0.3, 0.036, 0.03, 0x202020, { p: [0, -0.33, 0.74] });
-      },
-    });
-  if (id === 'phone')
-    return figure({
-      key: id,
-      scale: 1.12,
-      extra: (b) => {
-        b.box('handL', 0.078, 0.012, 0.155, 0x101418, { p: [-0.02, -0.36, 0.05] }).box(
-          'handL',
-          0.068,
-          0.016,
-          0.138,
-          0x7ff0ff,
-          { p: [-0.02, -0.361, 0.05] },
-        );
-        b.add('head', new THREE.TorusGeometry(0.118, 0.009, 6, 20, PI), 0xf2f2f2, {
-          p: [0, 0.145, 0.012],
-          s: [1, 1.12, 1],
-        });
-        for (const s of [1, -1])
-          b.add('head', cyl(0.036, 0.036, 0.034, 14), 0xff7a4a, { p: [0.112 * s, 0.125, 0.012], r: [0, 0, PI / 2] });
-      },
-    });
-  // 残業の亡霊に取り憑かれた社員。背後に亡霊が乗る
-  const paper = id === 'ghostPaper';
-  return figure({
-    key: id,
-    scale: 1.14,
-    glasses: paper,
-    extra: (b) => {
-      const g = 0xb48cff;
-      b.add('head', sph(0.12, 12, 9), g, { p: [0, 0.47, -0.09], s: [1.25, 1.25, 1.25] }).add(
-        'head',
-        new THREE.ConeGeometry(0.108, 0.24, 12),
-        g,
-        { p: [0, 0.32, -0.16], r: [PI + 0.4, 0, 0], s: [1.25, 1.1, 1.25] },
-      );
-      for (const s of [1, -1])
-        b.add('head', sph(0.022, 7, 6), 0x1a0830, { p: [0.054 * s, 0.49, 0.048], s: [1, 1.5, 0.6] }).add(
-          'head',
-          sph(0.042, 8, 6),
-          g,
-          { p: [0.17 * s, 0.43, -0.03] },
-        );
-      b.add('head', sph(0.024, 7, 6), 0x1a0830, { p: [0, 0.425, 0.052], s: [1.2, 0.8, 0.5] });
-      if (paper)
-        for (let i = 0; i < 5; i++)
-          b.box('handL', 0.2, 0.012, 0.28, i % 2 ? 0xffffff : 0xe4e0d0, {
-            p: [0, -0.35 + i * 0.015, 0.08],
-            r: [0, i * 0.16, 0],
-          });
-      else
-        b.box('handR', 0.075, 0.25, 0.36, 0x4e2f1a, { p: [0, -0.5, 0] })
-          .box('handR', 0.08, 0.02, 0.3, 0x2c180c, { p: [0, -0.44, 0] })
-          .add('handR', new THREE.TorusGeometry(0.05, 0.01, 5, 10, PI), 0x2c180c, {
-            p: [0, -0.375, 0],
-            r: [0, PI / 2, 0],
-          });
-    },
-  });
+  if (id === 'tout') return figure({ key: id, scale: 1.14, cap: 0xb81f24, sporty: true });
+  if (id === 'phone') return figure({ key: id, scale: 1.12 });
+  return figure({ key: id, scale: 1.14, glasses: id === 'ghostPaper' });
 }
 
 /** 木人。人と同じ骨を持つので、のけぞりも吹き飛びも、人と同じように動く */
@@ -226,101 +156,10 @@ function robot(): CharModel {
   return b.build(1.15, 0.045, 3.9);
 }
 
-/** 戦っていないときの幹部の背丈。椅子に収まる大きさ */
-const CALM = 1.22;
-/** armed を外すと、顔や体を隠す武器と防具を持たない、ふだんの姿になる */
-export function bossModel(id: BossId, armed = true): CharModel {
-  const calm = armed ? {} : { variant: `${id}-calm`, scale: CALM };
-  if (id === 'M')
-    return figure({
-      key: id,
-      scale: 1.46,
-      glasses: true,
-      mustache: 0x9a9aa4,
-      ...calm,
-      extra: (b) => {
-        [0xe04040, 0x3c78e0, 0x40b060, 0xe0b030, 0xa050d0].forEach((c, i) => {
-          // 首から胸へ垂れる社員証のひも（左右2本がV字に下りる）
-          for (const q of [1, -1]) {
-            const x0 = (0.075 + i * 0.012) * q,
-              x1 = -0.1 + i * 0.05,
-              y0 = 0.47,
-              y1 = 0.25 + (i % 2) * 0.06,
-              z0 = 0.085,
-              z1 = 0.25,
-              d = new THREE.Vector3(x1 - x0, y1 - y0, z1 - z0),
-              e = new THREE.Euler().setFromQuaternion(
-                new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()),
-              );
-            b.box('torso', 0.013, d.length(), 0.006, c, {
-              line: 0.3,
-              p: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2 + 0.03],
-              r: [e.x, e.y, e.z],
-            });
-          }
-          const x = -0.1 + i * 0.05,
-            y = 0.2 + (i % 2) * 0.06;
-          b.box('torso', 0.072, 0.1, 0.01, 0xf8f8f8, { line: 0.4, p: [x, y, 0.262], r: [0, 0, (i - 2) * 0.1] })
-            .box('torso', 0.072, 0.022, 0.013, c, { line: 0, p: [x, y + 0.036, 0.262], r: [0, 0, (i - 2) * 0.1] })
-            .box('torso', 0.026, 0.032, 0.013, 0x806050, {
-              line: 0,
-              p: [x - 0.016, y, 0.262],
-              r: [0, 0, (i - 2) * 0.1],
-            });
-        });
-        if (!armed) return;
-        // 背負ったホワイトボード
-        b.box('torso', 1.2, 0.86, 0.04, 0x9aa2aa, { p: [0, 0.42, -0.24] }).box('torso', 1.13, 0.79, 0.055, 0xfbfbfb, {
-          p: [0, 0.42, -0.24],
-        });
-        for (let i = 0; i < 4; i++)
-          b.box('torso', 0.62 - i * 0.11, 0.028, 0.066, [0x2050d0, 0xd02020, 0x202020, 0x20a040][i], {
-            p: [-0.14, 0.7 - i * 0.15, -0.24],
-          });
-        for (const s of [1, -1])
-          b.box('torso', 0.045, 0.4, 0.016, 0x2a2420, { p: [0.17 * s, 0.27, 0.165], r: [-0.05, 0, 0.1 * s] });
-      },
-    });
-  if (id === 'C')
-    return figure({
-      key: id,
-      scale: 1.38,
-      glasses: true,
-      ...calm,
-      extra: (b) => {
-        if (!armed) return;
-        // 赤ペンの槍
-        b.add('handR', cyl(0.028, 0.028, 1.8, 12), 0xd01428, { p: [0, -0.33, 0.45], r: [PI / 2, 0, 0] })
-          .add('handR', new THREE.ConeGeometry(0.028, 0.16, 12), 0xf0e0c0, { p: [0, -0.33, 1.43], r: [PI / 2, 0, 0] })
-          .add('handR', cyl(0.032, 0.032, 0.22, 12), 0xf4f4f4, { p: [0, -0.33, -0.5], r: [PI / 2, 0, 0] });
-      },
-    });
-  if (id === 'G')
-    return figure({
-      key: id,
-      scale: 1.52,
-      ...calm,
-      extra: (b) => {
-        if (!armed) return;
-        // たすき・はちまき・巨大メガホン・ジャージの側線
-        b.box('torso', 0.1, 0.56, 0.02, 0xf8f8f8, { p: [0, 0.25, 0.225], r: [-0.04, 0, 0.62] }).box(
-          'torso',
-          0.026,
-          0.44,
-          0.026,
-          0xd82020,
-          { line: 0, p: [0, 0.25, 0.226], r: [-0.04, 0, 0.62] },
-        );
-        b.add('head', cyl(0.099, 0.096, 0.026, 24), 0xfafafa, { p: [0, 0.196, 0.012], s: [0.95, 1, 1.1] }).add(
-          'head',
-          cyl(0.014, 0.014, 0.01, 12),
-          0xd82020,
-          { p: [0, 0.196, 0.118], r: [PI / 2, 0, 0] },
-        );
-        b.add('handR', cyl(0.32, 0.06, 0.8, 20), 0xe8b41c, { p: [0, -0.36, 0.44], r: [PI / 2, 0, 0] })
-          .add('handR', cyl(0.335, 0.335, 0.05, 20), 0xd82c1c, { p: [0, -0.36, 0.84], r: [PI / 2, 0, 0] })
-          .add('handR', cyl(0.27, 0.27, 0.054, 20), 0x2a1408, { p: [0, -0.36, 0.842], r: [PI / 2, 0, 0] });
-      },
-    });
+/** 幹部。背丈は人の範囲に収め、飾りは付けない */
+export function bossModel(id: BossId): CharModel {
+  if (id === 'M') return figure({ key: id, scale: 1.24, glasses: true, mustache: 0x9a9aa4 });
+  if (id === 'C') return figure({ key: id, scale: 1.2, glasses: true });
+  if (id === 'G') return figure({ key: id, scale: 1.28 });
   return robot();
 }

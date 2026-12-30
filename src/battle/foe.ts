@@ -7,6 +7,8 @@ import { WEAK, WEAK_RIVAL, type ElementId } from '../config/elements';
 import { ENEMIES, type EnemyDef, type EnemyId, type FoeAct } from '../config/enemies';
 import { AILMENT, BREAK, FLING } from '../config/turns';
 import { angDiff, damp, dirTo, pick, turnTo } from '../core/math';
+import { ARM_OF, ARTE_AT, actsOf, arteOf, titled, type FoeArmId } from '../config/foearms';
+import { FoeArm } from '../render/foearm';
 import { enemyModel } from '../render/models';
 import type { CharModel } from '../render/rig';
 
@@ -44,6 +46,7 @@ export interface Civil {
   model: CharModel;
   name: string;
   /** 物語の人物 id */ who?: string;
+  /** 武器を持たない（木人） */ bare?: true;
 }
 /** 倒れてから立ち上がるまで */
 export const DOWN = { lie: 0.5, stay: 1.3, rise: 0.75 },
@@ -108,7 +111,7 @@ export class Foe {
   /** 受けている間のためらい。崩れたときの姿勢 */
   protected dizzyPose = 'dizzy';
   protected starsY = 2.15;
-  readonly def: Pick<EnemyDef, 'lines' | 'leave' | 'gauge' | 'acts'>;
+  readonly def: Pick<EnemyDef, 'lines' | 'leave' | 'gauge'>;
 
   constructor(
     readonly w: World,
@@ -140,15 +143,35 @@ export class Foe {
   }
   /** 立っているときの姿勢 */
   get idlePose(): string {
-    return this.id === 'phone' ? 'phone' : this.id === 'ghost' || this.id === 'ghostPaper' ? 'zombieIdle' : 'idle';
+    return this.arm ? 'sword' : 'idle';
   }
   /** 崩れるまでの硬さを決める */
   steady(n: number) {
     this.guard = this.maxGuard = n;
   }
-  /** 手番に出す技 */
+  /** 手に持つ武器と、その技。役職のある相手は、奥義も使う */ arm: FoeArm | null = null;
+  protected acts: FoeAct[] = [];
+  private arte: FoeAct | null = null;
+  private turns = 0;
+  private woke = false;
+  private lastAct = '';
+  protected wield(id: FoeArmId, might: number) {
+    this.arm = new FoeArm(id, this.model, this.w.scene);
+    this.acts = actsOf(id, might);
+    this.arte = titled(this.name) ? arteOf(id, might) : null;
+  }
+  /** 手番に出す技。同じ技は続けない。奥義は、体力が減ったときに1度、その後は決まった間隔で使う */
   choose(): FoeAct {
-    return pick(this.def.acts);
+    this.turns++;
+    if (this.arte && (this.woke ? this.turns % ARTE_AT.every === 0 : this.hp <= this.maxHp * ARTE_AT.hp)) {
+      if (!this.woke) this.turns = 0;
+      this.woke = true;
+      return this.arte;
+    }
+    const L = this.acts,
+      a = pick(L.length > 1 ? L.filter((q) => q.name !== this.lastAct) : L);
+    this.lastAct = a.name;
+    return a;
   }
   /** 手番が終わった */
   acted(_a: FoeAct) {
@@ -582,11 +605,13 @@ export class Foe {
       g.rotation.set(0, this.dir, 0);
     }
     this.model.update(dt);
+    this.arm?.update();
   }
   say(s: string) {
     this.w.events.popup(s, this.x, 2.4, this.z, 'say');
   }
   dispose() {
+    this.arm?.dispose();
     this.model.dispose();
   }
 }
@@ -602,5 +627,6 @@ export class Mob extends Foe {
     this.pace = d.pace;
     this.radius = d.radius;
     this.steady(BREAK.mob);
+    if (!civil?.bare) this.wield(ARM_OF[civil?.who ?? ''] ?? d.arm, d.might);
   }
 }

@@ -1,6 +1,7 @@
+import { titled } from '../../src/config/foearms';
 import { describe, expect, it } from 'vitest';
 import { BOSSES } from '../../src/config/bosses';
-import { JOKER, RIVALS } from '../../src/config/rivals';
+import { JOKER, RIVALS, VILLAINS } from '../../src/config/rivals';
 import { newLife } from '../../src/life/life';
 import { jokerOf, jokerOut, NPCS } from '../../src/story/script';
 
@@ -43,6 +44,9 @@ describe('登場人物の名前と強さ', () => {
       expect(jokerOut(1, d, true)).toBe(true);
       expect(jokerOut(1, d, false)).toBe(false);
     }
-    expect(JOKER.acts.king.dmg).toBeGreaterThan(JOKER.acts.ace.dmg);
+    // 役職のある相手だけが、奥義を持つ
+    expect([...RIVALS, ...VILLAINS].every((r) => titled(`${r.post} ${r.name}`))).toBe(true);
+    expect(JOKER.names.every(titled)).toBe(true);
+    expect(['通行人', '同僚', 'メイドさん', '旅行者'].some(titled)).toBe(false);
   });
 });
