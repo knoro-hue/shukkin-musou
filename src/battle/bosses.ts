@@ -100,29 +100,21 @@ class MeetingBoss extends Boss {
   }
 }
 
-/** 幹部 C。盾が割れるまで、攻撃をほとんど通さない */
+/** 幹部 C。体力が多い。半分を切ると、守りを捨てて手数を増やす */
 class CostCutBoss extends Boss {
-  private shield = R.shield.need;
-  get idlePose() {
-    return this.shield > 0 ? 'shieldUp' : 'bossStand';
-  }
+  private hot = false;
   choose() {
     return this.other([C.thrust, C.tornado, C.reject]);
   }
-  protected modify(h: Hit) {
-    if (this.shield <= 0 || this.broken) return { mul: 1 };
-    this.shield -= h.close && h.crush >= R.shield.strong ? R.shield.heavy : h.close ? 1 : 0;
-    if (this.shield > 0) return { mul: R.shield.mul, guard: true };
-    this.shield = 0;
-    this.w.events.popup('盾が割れた！', this.x, 3.2, this.z, 'perfect');
+  takeHit(h: Hit): HitResult {
+    const r = super.takeHit(h);
+    if (this.hot || !this.alive || this.w.practice || this.hp > this.maxHp * R.spree.at) return r;
+    this.hot = true;
+    this.pace *= R.spree.pace;
+    this.w.events.toast('尾崎が、守りを捨てた！', 1.6);
     this.w.fx.debris(this.x, this.z, 1.4, 14, 0xa0b0c0);
     audio.sfx('break');
-    this.crumble();
-    return { mul: 1 };
-  }
-  recover() {
-    super.recover();
-    this.shield = R.shield.need;
+    return r;
   }
 }
 

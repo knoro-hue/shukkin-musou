@@ -1,4 +1,4 @@
-import { OUTFITS } from '../config/heroes';
+import { gainsOf } from '../config/wear';
 import { DROPS, type ShardId } from '../config/arms';
 import {
   COMMON_SHARDS,
@@ -81,9 +81,10 @@ export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.ra
     if (r() < DROP_ARM) armed();
   }
   if (crowd) take(PARTY_BONUS, foeScale(1), null);
-  // 服装の能力
-  if (l.outfit === 'blazer') s.yen = Math.round((s.yen * OUTFITS.blazer.value) / 100) * 100;
-  if (l.outfit === 'knit') s.exp = Math.round(s.exp * OUTFITS.knit.value);
+  // 服の能力
+  const w = gainsOf(l.outfit, l.closet.on);
+  s.yen = Math.round((s.yen * (1 + w.yen)) / 100) * 100;
+  s.exp = Math.round(s.exp * (1 + w.exp));
   // 魔晶石の能力
   const t = traitsOf(l, l.gear);
   s.yen = Math.round((s.yen * (1 + t.money)) / 100) * 100;

@@ -4,9 +4,10 @@ import { Hud } from './hud';
 /** 見出しに添える欧文 */
 const HEADS: Record<string, string> = {
   小休憩: 'Pause',
+  メニュー: 'Menu',
   技表: 'Arts',
-  持ち替え: 'Arms',
-  着替え: 'Attire',
+  武器: 'Arms',
+  魔晶石: 'Crystals',
   属性: 'Element',
   押していない判: 'Chronicle',
   おつかれさま: 'Day end',

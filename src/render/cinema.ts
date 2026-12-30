@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { type OutfitId } from '../config/heroes';
 import { ARTES } from '../config/artes';
 import { CUTS, type CutView } from '../config/cutkeys';
 import { UNITS } from '../config/units';
@@ -155,7 +154,7 @@ export class Cinema {
   /** 必殺ボタンを押した瞬間に呼ぶ。人は変わったときだけ作り直す */
   play(
     cut: 'f' | 'm',
-    outfit: OutfitId,
+    outfit: string,
     weapon: WeaponId | null,
     el: Element,
     { name = '', line = '', grand = false } = {},
@@ -194,7 +193,7 @@ export class Cinema {
     this.wordTex.needsUpdate = true;
   }
   /** 遊び始めるときに用意しておき、初回の引っかかりをなくす */
-  prepare(cut: 'f' | 'm', outfit: OutfitId) {
+  prepare(cut: 'f' | 'm', outfit: string) {
     const who = suitName(cut, outfit);
     if (this.who !== who) {
       this.model?.group.removeFromParent();

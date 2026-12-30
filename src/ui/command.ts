@@ -165,8 +165,9 @@ export abstract class CommandUi extends BattleUi {
       html = `<button data-k="back" class="back">もどる</button><div class="rows">${rows.join('')}</div>`;
     }
     A.aim = () => this.onTarget();
+    A.menu = () => this.onPause();
     this.el.cmd.classList.toggle('wide', this.page !== 'main' || v.phase === 'cat');
-    this.el.cmd.innerHTML = `<button data-k="aim" class="aim${v.many ? '' : ' one'}"><small>狙い</small><b></b>${v.many ? '<em>替える</em>' : ''}</button>${html}`;
+    this.el.cmd.innerHTML = `<div class="aimrow"><button data-k="aim" class="aim${v.many ? '' : ' one'}"><small>狙い</small><b></b>${v.many ? '<em>替える</em>' : ''}</button><button data-k="menu" class="menu">メニュー</button></div>${html}`;
     this.el.cmd.querySelector('.aim b')!.textContent = v.target;
   }
 

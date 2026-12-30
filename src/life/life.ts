@@ -2,6 +2,8 @@ import { WEAPONS } from '../config/weapons';
 import { elementOf, type ElementId } from '../config/elements';
 import { BILLS, DEBT, SKILL_MAX, SKILL_UP, lessonFee, type SkillId } from '../config/grow';
 import { GYM, GYM_XP, RESTS, restNeed, type GymSkill, type RestId } from '../config/rest';
+import { freshCloset, type Closet } from '../config/wear';
+import { reviveCloset } from './closet';
 import { HEROES, OUTFITS, type HeroId, type OutfitId } from '../config/heroes';
 import type { GearId } from '../config/weapons';
 import type { ShardId } from '../config/arms';
@@ -63,6 +65,7 @@ export interface Life {
   /** 選んだ主人公、持っている武器、持ち歩く武器 */
   hero: HeroId;
   outfit: OutfitId;
+  /** 持っている服と、部位ごとに重ねている服 */ closet: Closet;
   /** 持っている武器の属性 */ element: ElementId;
   owned: GearId[];
   gear: GearId;
@@ -122,6 +125,7 @@ export const newLife = (
     xp: { work: 0, talk: 0, power: 0, tough: 0 },
     hero,
     outfit,
+    closet: freshCloset(outfit),
     element,
     owned: ['fists', weapon],
     gear: weapon,
@@ -169,6 +173,8 @@ export function reviveLife(old: Partial<Life>): Life {
   // 前の服装（夏服・パーカー・黒服）は、能力の近いものに替える
   l.outfit = ({ shirt: 'vest', hoodie: 'tweed', black: 'three' } as Record<string, OutfitId>)[l.outfit] ?? l.outfit;
   if (!(l.outfit in OUTFITS)) l.outfit = 'suit';
+  l.closet = old.closet as Closet;
+  reviveCloset(l);
   // 属性は、武器で決まる
   l.element = elementOf(WEAPONS[l.gear].style);
   l.bag = old.bag as Bag;

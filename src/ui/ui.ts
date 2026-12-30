@@ -7,7 +7,7 @@ import { TEXT } from '../config/dialogue';
 import { WORLD } from '../config/world';
 import type { RunStats, Settings } from '../save/save';
 import { DEBT, lessonFee, SHOP, SKILL_MAX, SKILLS, type SkillId } from '../config/grow';
-import { OUTFIT_IDS, OUTFITS, STARTERS, type Choice, type OutfitDef, type OutfitId } from '../config/heroes';
+import { OUTFIT_IDS, OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
 import { ELEMENT, ELEMENT_IDS, elementOf } from '../config/elements';
 import { moveList, STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
@@ -17,7 +17,9 @@ import { dateOf, isHoliday, nextOf, signed, titleOf, WEEKS, weekOf, yen, type Li
 import { glyph } from './glyphs';
 import { Palette } from './palette';
 import type { CatActions } from './catui';
-import { GachaUi, type GachaActions } from './gachaui';
+import type { GachaActions } from './gachaui';
+import { WearUi, type GearTab, type WearActions } from './wearui';
+import { suitText } from '../config/wear';
 import type { RoomActions } from './roomui';
 import { CHAPTERS, cluesOf, SAGA, sagaNow } from '../story/saga';
 import { comfort } from '../life/room';
@@ -25,17 +27,6 @@ import type { ForgeActions } from './forge';
 
 const secText = (s: number) =>
   s < 60 ? `${s.toFixed(1)}秒` : `${Math.floor(s / 60)}分${String(Math.floor(s % 60)).padStart(2, '0')}秒`;
-
-/** 服装の増減を、変わる所だけ書く */
-const stats = (o: OutfitDef) =>
-  [
-    o.hp && `体力${o.hp > 0 ? '+' : ''}${o.hp}`,
-    o.speed !== 1 && `足の速さ${o.speed > 1 ? '+' : ''}${Math.round((o.speed - 1) * 100)}%`,
-    o.power !== 1 && `威力${o.power > 1 ? '+' : ''}${Math.round((o.power - 1) * 100)}%`,
-    o.taken !== 1 && `受けるダメージ${Math.round((o.taken - 1) * 100)}%`,
-  ]
-    .filter(Boolean)
-    .join('　') || '増減なし';
 
 /** 髪色のボタンに付ける色見本 */
 /** キャラの顔の絵 */
@@ -50,7 +41,8 @@ export interface MenuActions {
   go(c: Choice): void;
   /** 題名から見た目を決める / 決めて題名へ戻る */ edit(): void;
   settle(): void;
-  /** 着替える */ wear(id: OutfitId): void;
+  /** 着替えと服の買い物 */ wear: WearActions;
+  /** 題名の画面で選べる一式 */ sets(): readonly OutfitId[];
   /** キャラ：用意した中から選ぶ、端末のファイルを選ぶ、服と色を替える */ vrm: {
     take(id: AvatarId): void;
     pick(): void;
@@ -87,7 +79,7 @@ export interface NightActions {
   repay(): boolean;
 }
 /** メニューの中身：題名・主人公選び・設定・自宅・結果 */
-export class Ui extends GachaUi {
+export class Ui extends WearUi {
   title(a: MenuActions, run: Kept | null, shelf: Kept | null, s: Settings) {
     const again = () => this.title(a, run, shelf, s),
       kept = (plus: boolean) => [run, shelf].some((q) => q?.plus === plus),
@@ -153,7 +145,8 @@ export class Ui extends GachaUi {
       acts,
       this.vrmActs(a, () => pick(c)),
     );
-    for (const outfit of OUTFIT_IDS)
+    const sets = this.editing ? a.sets() : OUTFIT_IDS;
+    for (const outfit of sets)
       acts[outfit] = () => {
         a.vrm.own(false);
         pick({ ...c, outfit });
@@ -173,14 +166,14 @@ export class Ui extends GachaUi {
       ],
       wear: [
         [
-          ...OUTFIT_IDS.map((k) => cell(k, (mine || !own) && k === c.outfit, OUTFITS[k].name, OUTFITS[k].name)),
+          ...sets.map((k) => cell(k, (mine || !own) && k === c.outfit, OUTFITS[k].name, OUTFITS[k].name)),
           ...(mine ? [] : [cell('vrm-own', own, 'モデルの服', 'モデルの服')]),
         ],
         mine
           ? '<p class="say">自分のVRMは丸ごと着るので、服装は見た目に出ない。効果は付く</p>'
           : own
             ? '<p class="say">見た目だけモデルの服にする。効果は、選んである服装のまま</p>'
-            : `<h3>${wear.name}「${wear.skill}」</h3><p class="say">${wear.note}</p><div class="meters">${this.body(
+            : `<h3>${wear.name}「${wear.skill}」</h3><p class="say">${suitText(c.outfit).join('　')}</p><div class="meters">${this.body(
                 h,
                 c.outfit,
               )
@@ -232,43 +225,47 @@ export class Ui extends GachaUi {
       { back },
     );
   }
-  /** 持っている武器の持ち替え */
-  private carry(a: MenuActions, back: () => void) {
+  /** 装備：武器・服装・魔晶石を、下の札で行き来する */
+  gear(a: MenuActions, back: () => void, tab: GearTab = 'arms') {
     const l = this.today().life,
-      acts: Record<string, () => void> = { back, forge: () => this.forge(l, a.forge, () => this.carry(a, back)) };
+      bar = {
+        html: this.gearBar(tab),
+        acts: Object.fromEntries(
+          (['arms', 'wear', 'orbs'] as const).map((k) => [`gear-${k}`, () => k !== tab && this.gear(a, back, k)]),
+        ) as Record<string, () => void>,
+      };
+    if (tab === 'wear') return this.closet(l, a.wear, bar, back);
+    if (tab === 'orbs') return this.orbs(l, a.forge, bar, back);
+    const acts: Record<string, () => void> = {
+      ...bar.acts,
+      back,
+      forge: () => this.forge(l, a.forge, () => this.gear(a, back)),
+    };
     for (const id of l.owned)
       acts[id] = () => {
-        if (l.gear !== id) {
-          a.carry(id);
-          this.carry(a, back);
-        }
+        if (l.gear === id) return;
+        a.carry(id);
+        this.gear(a, back);
       };
     this.open(
-      `<h2>持ち替え</h2><p>ほかの武器は、帰宅後の買い物で手に入る</p><div class="grid">${l.owned.map((id) => `<button class="btn item" data-a="${id}"><b>${WEAPONS[id].name}</b><em>${l.gear === id ? '装備中　' : ''}ランク${l.arms[id]?.rank ?? 1}</em><small>${STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div><button class="btn main" data-a="forge">鍛える</button><button class="btn" data-a="back">もどる</button>`,
-      'dark wide',
+      `<h2>武器</h2><p>押すと持ち替える。ほかの武器は、帰宅後の買い物で手に入る</p><div class="grid one">${l.owned.map((id) => `<button class="btn item${l.gear === id ? ' now' : ''}" data-a="${id}"><b>${WEAPONS[id].name}</b><em>${l.gear === id ? '装備中　' : ''}ランク${l.arms[id]?.rank ?? 1}</em><small>${STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div>${bar.html}<button class="btn main" data-a="forge">${WEAPONS[l.gear].name}を鍛える</button><button class="btn" data-a="back">もどる</button>`,
+      'dark',
       acts,
     );
   }
-  /** 着替え */
-  private wear(a: MenuActions, back: () => void) {
-    const now = this.today().life.outfit,
-      own = !!a.vrm.id() && a.vrm.isOwn(),
-      acts: Record<string, () => void> = {
-        back,
-        'vrm-own': () => {
-          a.vrm.own(true);
-          this.wear(a, back);
-        },
-      };
-    for (const id of OUTFIT_IDS)
+  /** 戦いの途中の持ち替え。服と魔晶石は、終わってから */
+  private swap(a: MenuActions, back: () => void) {
+    const l = this.today().life,
+      acts: Record<string, () => void> = { back };
+    for (const id of l.owned)
       acts[id] = () => {
-        a.vrm.own(false);
-        a.wear(id);
-        this.wear(a, back);
+        if (l.gear === id) return;
+        a.carry(id);
+        this.swap(a, back);
       };
     this.open(
-      `<h2>着替え</h2><p>${OUTFITS[now].name}：${stats(OUTFITS[now])}</p><div class="grid">${OUTFIT_IDS.map((id) => `<button class="btn item" data-a="${id}"><b>${OUTFITS[id].name}</b><em>${now === id ? (own ? '効果だけ' : '着用中') : OUTFITS[id].skill}</em><small>${OUTFITS[id].cloth}<br>${OUTFITS[id].note}</small></button>`).join('')}${a.vrm.id() ? `<button class="btn item" data-a="vrm-own"><b>モデルの服</b><em>${own ? '着用中' : '見た目だけ'}</em><small>効果は、選んである服装のまま</small></button>` : ''}</div><button class="btn main" data-a="back">もどる</button>`,
-      'dark wide',
+      `<h2>武器</h2><p>服と魔晶石は、喧嘩のあとで替えられる</p><div class="grid one">${l.owned.map((id) => `<button class="btn item${l.gear === id ? ' now' : ''}" data-a="${id}"><b>${WEAPONS[id].name}</b><em>${l.gear === id ? '装備中' : `ランク${l.arms[id]?.rank ?? 1}`}</em><small>${STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      'dark',
       acts,
     );
   }
@@ -314,25 +311,21 @@ export class Ui extends GachaUi {
   pauseMenu(a: MenuActions, s: Settings, fight = false, flee = false) {
     const again = () => this.pauseMenu(a, s, fight, flee);
     this.open(
-      `<h2>小休憩</h2><button class="btn main" data-a="res">${fight ? '戦いに戻る' : '仕事に戻る'}</button>${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}${fight ? '' : '<button class="btn" data-a="bag">持ち物</button>'}<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="hair">姿</button><button class="btn" data-a="mark">属性</button></div><div class="row"><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="saga">物語</button><button class="btn" data-a="cat">猫</button><button class="btn" data-a="q">状況</button><button class="btn" data-a="help">操作</button></div><button class="btn" data-a="set">設定</button><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>`,
-      'dim',
+      `<h2>${fight ? '小休憩' : 'メニュー'}</h2><div class="row"><button class="btn" data-a="q">状況</button><button class="btn" data-a="set">設定</button></div>${fight ? '<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器を替える</button></div>' : '<div class="row"><button class="btn" data-a="saga">物語</button><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="cat">猫</button></div><div class="row big"><button class="btn" data-a="bag">持ち物</button><button class="btn" data-a="mv">技表</button></div><div class="row big"><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="orb">魔晶石</button></div>'}${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}<button class="btn main" data-a="res">${fight ? '戦いに戻る' : 'もどる'}</button>`,
+      'dim menu',
       {
         res: () => a.resume(),
         flee: () => a.flee(),
         bag: () => a.bag(again),
         mv: () => this.moves(again),
-        arm: () => this.carry(a, again),
-        wear: () => this.wear(a, again),
-        hair: () => this.guise(a, again),
-        mark: () => this.imbue(again),
+        arm: () => (fight ? this.swap(a, again) : this.gear(a, again, 'arms')),
+        wear: () => this.gear(a, again, 'wear'),
+        orb: () => this.gear(a, again, 'orbs'),
         cat: () => this.cats(this.today().life, a.cat, false, again),
         gacha: () => this.gacha(this.today().life, a.gacha, again),
         saga: () => this.saga(again),
         q: () => this.report1(again),
-        help: () => this.help(a, again),
-        set: () => this.settings(a, s, again),
-        retry: () => a.reload(),
-        title: () => a.title(),
+        set: () => this.settings(a, s, again, true),
       },
     );
   }
@@ -379,12 +372,12 @@ export class Ui extends GachaUi {
       dr = l.rating - l.start.rating;
     this.open(
       `<h2>${off ? '休日の夜' : 'おつかれさま'}</h2><p>${dateOf(l.day).text}　第${weekOf(l.day)}週 / ${WEEKS}週　<b class="rk">${titleOf(l.rating)}</b></p><div class="stats"><span>月給</span><b>${yen(l.pay)} <i class="${dp < 0 ? 'down' : 'up'}">${dp ? yen(dp, true) : '±0'}</i></b><span>評価</span><b>${l.rating} <i class="${dr < 0 ? 'down' : 'up'}">${dr ? signed(dr) : '±0'}</i></b><span>所持金</span><b>${yen(l.money)}</b>${off ? `<span>能力</span><b class="sk">${this.skills(l)}</b>` : ''}${this.owe(l) || off ? this.owe(l) : `<span>早退させた人（累計）</span><b>${st.kills}人</b>`}</div>
-      <h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div>${last ? '<button class="btn main" data-a="go">一年を振り返る</button>' : `<div class="row four">${off ? '' : `<button class="btn" data-a="study">自分<small>${l.trained ? '済み' : '鍛える'}</small></button>`}<button class="btn" data-a="forge">武器<small>ランク${l.arms[l.gear]?.rank ?? 1}</small></button><button class="btn" data-a="cat">猫<small>${l.fed === l.day ? '満腹' : 'ごはん'}</small></button><button class="btn" data-a="shop">買い物<small>${l.debt ? '返済' : '武器'}</small></button><button class="btn" data-a="room">部屋<small>快適さ${comfort(l.room)}</small></button><button class="btn" data-a="gacha">福引<small>${l.gems >= 1000 ? '10回できる' : `ジェム${l.gems}`}</small></button></div><button class="btn main" data-a="walk">部屋を歩く</button><button class="btn" data-a="bed">寝る</button>`}<button class="btn" data-a="t">保存してタイトルへ</button>`,
+      <h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div>${last ? '<button class="btn main" data-a="go">一年を振り返る</button>' : `<div class="row four">${off ? '' : `<button class="btn" data-a="study">自分<small>${l.trained ? '済み' : '鍛える'}</small></button>`}<button class="btn" data-a="gear">装備<small>武器・服・石</small></button><button class="btn" data-a="cat">猫<small>${l.fed === l.day ? '満腹' : 'ごはん'}</small></button><button class="btn" data-a="shop">買い物<small>${l.debt ? '返済' : '武器'}</small></button><button class="btn" data-a="room">部屋<small>快適さ${comfort(l.room)}</small></button><button class="btn" data-a="gacha">福引<small>${l.gems >= 1000 ? '10回できる' : `ジェム${l.gems}`}</small></button></div><button class="btn main" data-a="walk">部屋を歩く</button><button class="btn" data-a="bed">寝る</button>`}<button class="btn" data-a="t">保存してタイトルへ</button>`,
       'dim day',
       {
         study: () => this.study(l, n1, again),
-        shop: () => this.shop(l, n1, again),
-        forge: () => this.forge(l, a.forge, again),
+        shop: () => this.shop(l, n1, a.wear, again),
+        gear: () => this.gear(a, again),
         cat: () => this.cats(l, a.cat, true, again),
         room: () => this.decorate(l, a.room, again),
         gacha: () => this.gacha(l, a.gacha, again),
@@ -465,7 +458,7 @@ export class Ui extends GachaUi {
     );
   }
   /** 武器の買い物と、借金の返済 */
-  private shop(l: Life, n: NightActions, back: () => void) {
+  private shop(l: Life, n: NightActions, dress: WearActions, back: () => void) {
     const acts: Record<string, () => void> = { back },
       rows = SHOP.map(({ id, price }) => {
         const w = WEAPONS[id],
@@ -475,16 +468,17 @@ export class Ui extends GachaUi {
         acts[id] = () => {
           if (on) return;
           if (no) this.toast('お金が足りない', 1.6);
-          else if (n.buy(id, price)) this.shop(l, n, back);
+          else if (n.buy(id, price)) this.shop(l, n, dress, back);
         };
         return `<button class="btn item${no ? ' off' : ''}" data-a="${id}"><b>${w.name}</b><em>${on ? '装備中' : own ? '持ち替える' : yen(price)}</em><small>${STYLES[w.style].note}</small></button>`;
       }).join('');
+    acts.dress = () => this.closet(l, dress, null, () => this.shop(l, n, dress, back));
     acts.repay = () => {
-      if (n.repay()) this.shop(l, n, back);
+      if (n.repay()) this.shop(l, n, dress, back);
       else this.toast('お金が足りない', 1.6);
     };
     this.open(
-      `<h2>買い物・返済</h2><p>武器ごとに技が違う。喧嘩になると鞄から出す　所持金 <b class="rk">${yen(l.money)}</b></p><div class="grid">${l.debt ? `<button class="btn item" data-a="repay"><b>借金を返す</b><em class="owe">${yen(l.debt)}</em><small>${l.money >= l.debt ? '全額返せる' : `手持ちの${yen(l.money)}だけ返す`}</small></button>` : ''}${rows}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>買い物・返済</h2><p>武器ごとに技が違う。喧嘩になると鞄から出す　所持金 <b class="rk">${yen(l.money)}</b></p><div class="grid">${l.debt ? `<button class="btn item" data-a="repay"><b>借金を返す</b><em class="owe">${yen(l.debt)}</em><small>${l.money >= l.debt ? '全額返せる' : `手持ちの${yen(l.money)}だけ返す`}</small></button>` : ''}${rows}</div><button class="btn" data-a="dress">服の通販<small>上着・パンツ・スカート・飾り</small></button><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       acts,
     );
@@ -496,7 +490,8 @@ export class Ui extends GachaUi {
       { pr: () => a.practice(), mv: () => this.moves(() => this.help(a, back)), back },
     );
   }
-  settings(a: MenuActions, s: Settings, back: () => void) {
+  /** play は遊んでいる途中か。操作の説明・姿・やり直し・終了も、ここにまとめる */
+  settings(a: MenuActions, s: Settings, back: () => void, play = false) {
     const sw = (
       k: 'voice' | 'guide' | 'shake' | 'vibrate' | 'leftHand' | 'fxaa',
       label: string,
@@ -508,13 +503,18 @@ export class Ui extends GachaUi {
       draw = () => {
         const at = this.sheet?.el.querySelector('.main')?.scrollTop ?? 0;
         a.settings(s);
-        this.settings(a, s, back);
+        this.settings(a, s, back, play);
         // 押した行が画面から逃げないよう、送った位置を保つ
         this.sheet!.el.querySelector('.main')!.scrollTop = at;
       },
       acts: Record<string, () => void> = {
         back,
-        cred: () => this.credits(() => this.settings(a, s, back)),
+        help: () => this.help(a, () => this.settings(a, s, back, play)),
+        mark: () => this.imbue(() => this.settings(a, s, back, play)),
+        hair: () => this.guise(a, () => this.settings(a, s, back, play)),
+        retry: () => a.reload(),
+        title: () => a.title(),
+        cred: () => this.credits(() => this.settings(a, s, back, play)),
         full: () => {
           void (
             document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
@@ -574,7 +574,7 @@ export class Ui extends GachaUi {
         draw();
       };
     this.open(
-      `<h2>設定</h2><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div>${sw('voice', '声')}${sw('guide', 'もちゃの案内')}<div class="set">画質<button class="btn sw on" data-a="quality">${{ auto: '自動', smooth: 'なめらか優先', high: 'きれい優先' }[s.quality]}</button></div>${sw('fxaa', '輪郭をなめらかに（FXAA）')}${sw('shake', '画面揺れ')}${sw('vibrate', '振動（対応端末のみ）')}${sw('leftHand', 'ボタン配置', '左にボタン', '右にボタン')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${GLOSS.map((t, i) => `<div class="set">ツヤ：${t}<button class="btn sw ${s.gloss[i] ? 'on' : ''}" data-a="g${i}">${['なし', '控えめ', '標準', '強め'][s.gloss[i]]}</button></div>`).join('')}<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div>${`<div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>`}<div class="row"><button class="btn" data-a="again">画面を読み込み直す</button><button class="btn" data-a="cred">素材の出典</button><button class="btn main" data-a="back">もどる</button></div>`,
+      `<h2>設定</h2><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div>${sw('voice', '声')}${sw('guide', 'もちゃの案内')}<div class="set">画質<button class="btn sw on" data-a="quality">${{ auto: '自動', smooth: 'なめらか優先', high: 'きれい優先' }[s.quality]}</button></div>${sw('fxaa', '輪郭をなめらかに（FXAA）')}${sw('shake', '画面揺れ')}${sw('vibrate', '振動（対応端末のみ）')}${sw('leftHand', 'ボタン配置', '左にボタン', '右にボタン')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${GLOSS.map((t, i) => `<div class="set">ツヤ：${t}<button class="btn sw ${s.gloss[i] ? 'on' : ''}" data-a="g${i}">${['なし', '控えめ', '標準', '強め'][s.gloss[i]]}</button></div>`).join('')}<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div>${`<div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>`}<div class="row"><button class="btn" data-a="again">画面を再読み込み</button><button class="btn" data-a="cred">素材の出典</button></div>${play ? '<div class="row"><button class="btn" data-a="help">操作</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="hair">姿</button></div><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>' : ''}<button class="btn main" data-a="back">もどる</button>`,
       'dark',
       acts,
     );

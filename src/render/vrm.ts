@@ -12,6 +12,8 @@ import { luma, mean } from './people';
 import { makeCanvas } from './textures';
 import { TRIMS, type Colors } from '../config/avatars';
 import { isTouch } from './tier';
+import type { WearId } from '../config/wear';
+import { headgear, type Skullcap } from './headgear';
 
 /**
  * 主人公に着せる VRM モデル。ゲームの骨（rig.ts）の動きを毎コマ VRM の人型の骨へ写し、手と足の位置を合わせる。
@@ -330,6 +332,7 @@ export class VrmBody {
     this.ankle = at('leftFoot')!.getWorldPosition(A).y;
     this.group.add(vrm.scene);
     this.prune();
+    this.cap = this.gauge();
     this.sow();
     this.loosen();
     this.dress();
@@ -419,6 +422,67 @@ export class VrmBody {
       });
     });
     this.vrm.springBoneManager?.setInitState();
+  }
+
+  /** 頭の寸法 */ private cap!: Skullcap;
+  private hat: THREE.Group | null = null;
+  private hatId: WearId | null = null;
+  /** 立ち姿のうちに、目の位置と髪の大きさを測る */
+  private gauge(): Skullcap {
+    const h = this.vrm.humanoid,
+      head = h.getRawBoneNode('head')!.getWorldPosition(new THREE.Vector3()),
+      eyeAt = h.getRawBoneNode('leftEye')?.getWorldPosition(new THREE.Vector3()).sub(head),
+      // 目のある側を正面とみなす
+      f = (eyeAt?.z ?? 1) < 0 ? -1 : 1,
+      eye = eyeAt ? new THREE.Vector3(Math.abs(eyeAt.x), eyeAt.y, eyeAt.z * f) : new THREE.Vector3(0.018, 0.063, 0.037),
+      face: number[] = [],
+      up: number[] = [],
+      out: number[] = [],
+      deep: number[] = [];
+    this.vrm.scene.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh) return;
+      const hair = isHairPart(m),
+        skin = /_Face_\d+_SKIN|^Face/.test(nameOf(m));
+      if (!hair && !skin) return;
+      const n = m.geometry.getAttribute('position').count;
+      for (let i = 0; i < n; i += hair ? 3 : 1) {
+        m.localToWorld(m.getVertexPosition(i, V)).sub(head);
+        const x = Math.abs(V.x),
+          y = V.y - eye.y,
+          z = V.z * f;
+        if (skin && !hair && Math.abs(y) < 0.012 && x < eye.x * 2.4 && x > eye.x * 0.8) face.push(z);
+        if (!hair) continue;
+        if (x < 0.05) up.push(V.y);
+        if (Math.abs(y) < 0.03 && Math.abs(z) < 0.07) out.push(x);
+        if (Math.abs(y) < 0.06) deep.push(z);
+      }
+    });
+    const at = (L: number[], k: number, no: number) =>
+      L.length ? L.sort((p, q) => p - q)[Math.min(L.length - 1, Math.floor(L.length * k))] : no;
+    return {
+      eye,
+      face: at(face, 0.9, eye.z + 0.045),
+      top: at(up, 0.97, 0.22),
+      wide: at(out, 0.93, 0.1),
+      mid: (at(deep, 0.04, -0.09) + at(deep, 0.96, 0.09)) / 2,
+    };
+  }
+  /** 頭と顔の飾りを替える。null で外す */
+  deck(id: WearId | null) {
+    if (id === this.hatId) return;
+    this.hatId = id;
+    if (this.hat) {
+      this.hat.removeFromParent();
+      const [m, line] = this.hat.children as THREE.Mesh[];
+      m.geometry.dispose();
+      for (const q of [m, line]) (q.material as THREE.Material).dispose();
+      this.hat = null;
+    }
+    if (!id) return;
+    this.hat = headgear(id, this.cap);
+    if (this.old) this.hat.rotation.y = Math.PI;
+    this.vrm.humanoid.getNormalizedBoneNode('head')!.add(this.hat);
   }
 
   /** 顔の肌の色 */ readonly skin = new THREE.Color(1, 1, 1);
@@ -1086,6 +1150,10 @@ export class Avatar {
     this.host = m;
     m?.cover(this);
     this.body.attach(m);
+  }
+  /** 頭と顔の飾り */
+  deck(id: WearId | null) {
+    this.body.deck(id);
   }
   goHome() {
     this.wear(this.home);

@@ -38,7 +38,7 @@ export interface Puppet {
   /** 省くと、いまの姿勢のまま */ key?: KeyId;
   t: number;
 }
-export type HitResult = 'hit' | 'guard' | 'none';
+export type HitResult = 'hit' | 'none';
 /** 元は街や会社の人だった敵。見た目と名前を引き継ぐ */
 export interface Civil {
   model: CharModel;
@@ -266,20 +266,14 @@ export class Foe {
     this.kz = Math.cos(a) * v;
   }
 
-  /** 受けるダメージの倍率。盾などはここで変える */
-  protected modify(_h: Hit): { mul: number; guard?: boolean } {
-    return { mul: 1 };
-  }
   takeHit(h: Hit): HitResult {
     if (!this.alive) return 'none';
-    const m = this.modify(h);
     // 手付けの動作では、白く塗りつぶさずに、体の形を見せる
-    this.model.flash(m.guard ? 0x8090a0 : 0xffffff, m.guard ? 0.05 : h.show || this.puppet ? 0.03 : 0.1);
+    this.model.flash(0xffffff, h.show || this.puppet ? 0.03 : 0.1);
     this.show = h.show ?? null;
     this.hush = h.hush ?? 0;
-    this.taken = h.dmg * m.mul * (this.broken ? BREAK.mul : 1);
+    this.taken = h.dmg * (this.broken ? BREAK.mul : 1);
     if (!this.w.practice) this.hp = Math.max(h.spare ? Math.min(1, this.hp) : this.floor, this.hp - this.taken);
-    if (this.hp > 0 && m.guard) return 'guard';
     if (this.hp > 0 && !this.broken && !this.w.practice && (this.guard -= h.crush) <= 0) this.crumble();
     // 前の一撃の反応がまだなら、いまの一撃とまとめて1回だけ反応する
     if (this.late) h = { ...h, down: h.down || this.late.h.down, knock: Math.max(h.knock, this.late.h.knock) };

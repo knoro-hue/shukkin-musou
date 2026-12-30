@@ -24,7 +24,8 @@ import { elementOf, imbued } from '../config/elements';
 import { AVATAR_IDS, AVATARS, type AvatarId, type DyeId } from '../config/avatars';
 import { suitName } from '../render/models';
 import { stockAll, stocked } from '../save/stock';
-import { OUTFIT_IDS, OUTFITS } from '../config/heroes';
+import { OUTFIT_IDS, OUTFITS, type OutfitId } from '../config/heroes';
+import { gainsOf, lookCode, type Closet } from '../config/wear';
 import { hasLook, loadLook } from '../render/people';
 import { Player } from '../player/player';
 import { renderCutin } from '../render/portraits';
@@ -174,6 +175,7 @@ export abstract class Flow {
         AVATAR.body = new Avatar(
           await parseVrm(data, file || style.own ? 'all' : 'head', file ? '' : style.who, file ? 1 : this.kit.tall),
         );
+        AVATAR.body.deck(this.worn.on.face ?? null);
         this.paint();
         this.player.suitUp();
         this.player.sync(0);
@@ -212,21 +214,30 @@ export abstract class Flow {
     ]);
   }
 
+  /** 試着している服。null なら、着ている服のまま */ protected trial: { outfit: OutfitId; on: Closet['on'] } | null =
+    null;
+  protected get worn() {
+    return this.trial ?? { outfit: this.life.outfit, on: this.life.closet.on };
+  }
   /** 選んだ服装にする。素材がまだ無ければ、届くまで標準の服で待つ */
-  private dress() {
-    const { hero, outfit } = this.life,
+  protected dress() {
+    AVATAR.body?.deck(this.worn.on.face ?? null);
+    const { hero } = this.life,
+      code = () => lookCode(this.worn.outfit, this.worn.on),
+      outfit = code(),
       { cut } = this.kit,
       look = suitName(cut, outfit),
       ready = hasLook(look);
-    this.player.become(hero, cut, ready ? outfit : 'suit');
+    // 着替えの途中では、届くまで今の服のまま待つ
+    this.player.become(hero, cut, ready ? outfit : this.player.cut === cut ? this.player.outfit : 'suit');
     if (ready) return;
     loadLook(look).then(
       () => {
-        if (this.life.outfit !== outfit || this.kit.cut !== cut) return;
+        if (code() !== outfit || this.kit.cut !== cut) return;
         this.player.become(hero, cut, outfit);
         this.dressed();
       },
-      () => this.life.outfit === outfit && this.ui.toast('服を読み込めませんでした。通信を確かめてください', 2.4),
+      () => code() === outfit && this.ui.toast('服を読み込めませんでした。通信を確かめてください', 2.4),
     );
   }
   /** 着替えた姿を、出す前に準備しておく */
@@ -428,11 +439,12 @@ export abstract class Flow {
     p.power = (1 + l.skill.power * SKILL_UP.power) * h.power;
     p.maxHp += LEVEL.hp * (l.lv - 1);
     p.power *= 1 + LEVEL.power * (l.lv - 1);
-    const o = OUTFITS[l.outfit];
-    p.maxHp += h.hp + o.hp + easeHp(l.room);
-    p.power *= o.power;
-    p.speed = h.speed * o.speed;
-    p.taken = o.taken;
+    const o = OUTFITS[l.outfit],
+      w = gainsOf(l.outfit, l.closet.on);
+    p.maxHp += h.hp + w.hp + easeHp(l.room);
+    p.power *= 1 + w.power;
+    p.speed = h.speed * (1 + w.speed);
+    p.taken = Math.max(0.4, 1 - w.guard);
     p.thrift = l.outfit === 'vest' ? o.value : 1;
     // 足の速さは、番の早さにも効く
     p.nimble = 1 + (p.speed - 1) * 0.6;
@@ -454,7 +466,7 @@ export abstract class Flow {
     p.thrift *= 1 - t.haste;
     p.traits = t;
     arm.burst += t.burst;
-    arm.crit += t.keen + (l.outfit === 'coat' ? o.value : 0);
+    arm.crit += t.keen + w.keen;
     if (l.outfit === 'double') arm.stagger *= o.value;
     arm.gauge += t.zeal;
     this.world.cat.become(l.cat, myCat(l));
@@ -474,9 +486,11 @@ export abstract class Flow {
       o = OUTFITS[outfit];
     if (on) {
       p.lives = p.traits.revive;
-      p.addGauge(p.traits.start);
+      // 始動の魔晶石は、闘気も半分ためる
+      p.addFury(p.traits.start * 0.5);
+      p.addGauge(p.traits.start + gainsOf(outfit, this.life.closet.on).start);
     }
-    if (on && outfit === 'three') p.addGauge(o.value);
+    if (on && outfit === 'three') void 0;
     else if (!on && outfit === 'tweed' && !p.isDown && p.hp < p.maxHp) p.heal(o.value);
     else return;
     this.ui.toast(`${o.name}「${o.skill}」`, 1.3);
@@ -486,13 +500,14 @@ export abstract class Flow {
     refill(this.life);
     const p = this.player,
       // 戦いの途中なら、始める前の場所と体の具合を残す
-      at = this.battle?.back ?? { x: p.x, z: p.z, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge };
+      at = this.battle?.back ?? { x: p.x, z: p.z, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge, fury: p.fury };
     store.saveRun({
       life: { ...this.life, job: null },
       stage: this.stageI,
       evening: this.evening,
       hp: at.hp,
       gauge: at.gauge,
+      fury: at.fury,
       clock: this.clock,
       stats: this.world.stats,
       pos: fresh ? undefined : [at.x, at.z, at.yaw],

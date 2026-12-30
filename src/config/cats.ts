@@ -11,11 +11,11 @@ export interface PawDef {
   color: number;
 }
 export const PAWS: Record<PawId, PawDef> = {
-  claw: { name: 'ひっかく手', note: '素早く3回ひっかく', wait: 0, value: 9, color: 0xe8502c },
-  punch: { name: '猫パンチ', note: '重い一発で吹き飛ばす', wait: 1, value: 30, color: 0xf0a020 },
-  heal: { name: '癒やしの手', note: '肉球で、体力を戻してくれる', wait: 2, value: 12, color: 0x58c070 },
-  steal: { name: 'くすねる手', note: '小銭とやる気をくすねる', wait: 2, value: 14, color: 0x8060d0 },
-  lure: { name: 'じゃまする手', note: '相手の番を遅らせる', wait: 2, value: 6, color: 0x3c98e0 },
+  claw: { name: 'ひっかく手', note: '素早く3回ひっかく', wait: 0, value: 13, color: 0xe8502c },
+  punch: { name: '猫パンチ', note: '重い一発で吹き飛ばす', wait: 1, value: 44, color: 0xf0a020 },
+  heal: { name: '癒やしの手', note: '肉球で、体力を戻してくれる', wait: 2, value: 17, color: 0x58c070 },
+  steal: { name: 'くすねる手', note: '小銭とやる気をくすねる', wait: 2, value: 20, color: 0x8060d0 },
+  lure: { name: 'じゃまする手', note: '相手の番を遅らせる', wait: 2, value: 8, color: 0x3c98e0 },
   cheer: { name: '応援の手', note: '3手番の間、威力を2割上げる', wait: 3, value: 3, color: 0xe86098 },
 };
 export const PAW_IDS = Object.keys(PAWS) as PawId[];
@@ -41,8 +41,8 @@ export const CAT = {
   /** 次の段階に必要な経験 */ need: (lv: number) => 12 + lv * 7,
   /** 1段階ごとに、効き目が伸びる割合 */ grow: 0.09,
   /** なつき度がこれ以上なら、休む番が1つ減る */ bond: 60,
-  /** 番の回る速さ。主人公の標準が1 */ pace: 0.9,
-  /** 見守ったときにたまる、やる気 */ watch: 10,
+  /** 番の回る速さ。主人公の標準が1 */ pace: 1,
+  /** 見守ったときにたまる、やる気 */ watch: 14,
   /** 得意な手の効き目 */ best: 1.3,
   /** 得意な手のほかを覚える段階。はじめから3つ使える */ learn: [1, 1, 3, 6, 9],
   /** 相手を倒したときの経験 */ kill: 2,

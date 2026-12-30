@@ -173,12 +173,15 @@ button {
 .bar.gauge i {
   background: var(--mid);
 }
+.bar.gauge.fury i {
+  background: linear-gradient(90deg, #3f7fb0, #8fd0ff);
+}
 .bar.gauge.full i {
   background: #fff;
   animation: blink 0.25s infinite alternate;
 }
 #clock {
-  grid-row: 1 / span 2;
+  grid-row: 1 / span 3;
   grid-column: 3;
   justify-self: end;
   margin-right: 56px;
@@ -241,7 +244,7 @@ button {
 #boss {
   position: absolute;
   z-index: 8;
-  top: calc(var(--st) + 96px);
+  top: calc(var(--st) + 98px);
   left: 14px;
   right: 14px;
   pointer-events: none;
@@ -264,7 +267,7 @@ button {
   position: absolute;
   z-index: 8;
   left: calc(var(--sl) + 14px);
-  top: calc(var(--st) + 98px);
+  top: calc(var(--st) + 100px);
   max-width: calc(100cqw - 28px);
   padding: 5px 26px 6px 12px;
   background: linear-gradient(90deg, var(--pane) 60%, #0a152400);
@@ -285,7 +288,7 @@ button {
   position: absolute;
   z-index: 7;
   right: calc(var(--sr) + 20px);
-  top: calc(var(--st) + 150px);
+  top: calc(var(--st) + 152px);
   font: 400 50px/0.9 var(--latin);
   color: #fff;
   text-shadow:
@@ -305,7 +308,7 @@ button {
   z-index: 24;
   left: 4cqw;
   right: 4cqw;
-  top: calc(var(--st) + 150px);
+  top: calc(var(--st) + 152px);
   text-align: center;
   pointer-events: none;
 }
@@ -865,7 +868,7 @@ button {
   z-index: 9;
   left: 4cqw;
   right: 4cqw;
-  top: calc(var(--st) + 98px);
+  top: calc(var(--st) + 100px);
   text-align: center;
   pointer-events: none;
 }
@@ -2964,7 +2967,7 @@ button {
   position: absolute;
   z-index: 7;
   left: calc(var(--sl) + 14px);
-  top: calc(var(--st) + 98px);
+  top: calc(var(--st) + 100px);
   display: flex;
   gap: 3px;
   pointer-events: none;
@@ -3001,7 +3004,7 @@ button {
 
 /* 行動順が出ている間は、その下へずらす */
 #app:has(#order:not(.hide)) :is(#boss, #tut) {
-  top: calc(var(--st) + 134px);
+  top: calc(var(--st) + 136px);
 }
 
 /* 敵の技の名前 */
@@ -3096,7 +3099,7 @@ button {
 .combos .yet {
   opacity: 0.55;
 }
-.lab .zeal {
+.lab :is(.zeal, .rage) {
   margin-left: 8px;
   font: 500 17px/0.8 var(--latin);
 }
@@ -3595,4 +3598,205 @@ button {
 }
 .in-dojo #chain {
   bottom: calc(var(--sb) + 116px);
+}
+
+/* 画面の下のボタン。どちらの親指でも届くよう、真ん中に寄せる */
+#dock {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(var(--sb) + 12px);
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(3, 104px);
+  gap: 8px;
+  pointer-events: none;
+}
+#dock button {
+  pointer-events: auto;
+  touch-action: none;
+  height: 50px;
+  padding: 0;
+  font: 700 16px var(--gothic);
+  letter-spacing: 0.04em;
+  color: var(--ice);
+  background: var(--brace), #0a1524e0;
+  border: 1px solid var(--line);
+}
+#dock button:active {
+  background: var(--ice);
+  color: var(--void);
+}
+/* 歩いている間の一時停止は、下の「メニュー」に任せる */
+.field #pause,
+#app:has(#talk:not(.hide)) #dock,
+#app:has(#focus:not(.hide)) #dock,
+#app:has(#layer.cinema) #dock,
+#app:not(.field) #dock,
+.in-dojo #dock {
+  display: none;
+}
+#grab {
+  --y: 82px;
+}
+#punch {
+  --y: 206px;
+}
+
+/* 装備の札 */
+.tabs.gear .tab {
+  min-height: 50px;
+  font: 700 17px var(--mincho);
+  background: #0a1524;
+  border: 1px solid var(--line);
+}
+.tabs.gear .tab.on {
+  background: var(--ice);
+  color: var(--void);
+}
+.sheet.menu .row.big .btn {
+  min-height: 58px;
+  font-size: 18px;
+}
+.item.now {
+  border-color: var(--ice);
+  background: linear-gradient(90deg, #9cc4dc40, #9cc4dc10);
+}
+
+#app:has(.sheet.closet) :is(#hud, #quest, #way, #mocha, .act, #dock, #tag) {
+  display: none;
+}
+/* 服の画面。上に姿見、下に衣装棚 */
+.sheet.pick.closet {
+  background: linear-gradient(#060b1460, transparent 18% 40%, #081220f2 56%);
+  gap: 6px;
+}
+.sheet.closet > .main {
+  touch-action: none;
+}
+.worn b {
+  display: block;
+  font: 700 21px/1.25 var(--mincho);
+}
+.worn p {
+  font: 500 14px/1.45 var(--gothic);
+}
+.sum i,
+.detail i {
+  display: inline-block;
+  margin: 2px 5px 0 0;
+  padding: 0 7px;
+  font: 700 14px/21px var(--gothic);
+  font-style: normal;
+  color: var(--ice);
+  background: #0a1524;
+  border: 1px solid var(--hair);
+}
+.sum i.down,
+.detail i.down {
+  color: var(--mid);
+}
+.sum strong {
+  margin-right: 8px;
+  color: var(--line);
+}
+.detail {
+  min-height: 72px;
+  padding: 6px 12px 7px;
+  background: var(--brace), #0a1524d0;
+}
+.detail b {
+  margin-right: 10px;
+  font: 700 17px var(--mincho);
+  color: #fff;
+}
+.detail span {
+  font: 500 14px/1.4 var(--gothic);
+  color: var(--mid);
+}
+.wardrobe {
+  height: 27cqh;
+  overflow: hidden;
+  touch-action: none;
+}
+.wardrobe h4 {
+  margin: 6px 0 3px;
+  font: 700 14px var(--gothic);
+  letter-spacing: 0.08em;
+  color: var(--line);
+}
+.racks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.rack {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 1px 7px;
+  min-height: 74px;
+  padding: 6px 9px;
+  text-align: left;
+}
+.rack u {
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 16px;
+  height: 34px;
+  border: 1px solid var(--mid);
+}
+.rack b {
+  grid-column: 2;
+  font: 700 15px/1.2 var(--mincho);
+  letter-spacing: 0;
+}
+.rack:not(:has(u)) :is(b, em) {
+  grid-column: 1 / span 2;
+}
+.rack em {
+  grid-column: 2;
+  font: 700 14px/1.25 var(--gothic);
+  font-style: normal;
+  color: #fff;
+}
+.rack em.no {
+  color: var(--mid);
+}
+.rack small {
+  grid-column: 1 / span 2;
+  font: 500 14px/1.3 var(--gothic);
+}
+.rack.want {
+  outline: 2px solid var(--ice);
+  outline-offset: -2px;
+}
+.rack.on {
+  background: linear-gradient(#9cc4dc50, #9cc4dc20);
+  border-color: var(--ice);
+}
+.shelf .tab {
+  min-height: 44px;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+/* 戦いのメニューは、命令のすぐ上に置く */
+#cmd .aimrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  gap: 5px;
+}
+#cmd .menu {
+  font: 700 15px var(--gothic);
+  text-align: center;
+}
+#app:has(#cmd:not(.hide)) #pause {
+  display: none;
+}
+.in-dojo #cmd .aimrow {
+  grid-template-columns: minmax(0, 1fr);
+}
+.in-dojo #cmd .menu {
+  display: none;
 }

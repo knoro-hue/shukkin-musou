@@ -6,6 +6,7 @@ import { PLUS } from '../config/plus';
 import { SHOP } from '../config/grow';
 import type { GearId } from '../config/weapons';
 import { armState } from './arms';
+import { fillCloset } from './closet';
 import { freshCat } from './cats';
 import type { Life } from './life';
 
@@ -27,6 +28,7 @@ export function empower(l: Life): Life {
     while (l.orbs.filter((o) => o.id === id).length < (ORBS[id].dark ? PLUS.dark : PLUS.orbs))
       l.orbs.push({ uid: ++uid, id, xp: 0 });
   for (const o of l.orbs) o.xp = SOCKET.xp[2];
+  fillCloset(l);
   refill(l);
   l.start.money = l.money;
   return l;

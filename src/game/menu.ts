@@ -12,6 +12,10 @@ import { empower, refill } from '../life/plus';
 import { newStats, store, type RunSave } from '../save/save';
 import { opening } from '../story/script';
 import type { MoveDef } from '../config/moves';
+import { garment } from '../config/wear';
+import { buyWear, putOn, strip, type AnyWear } from '../life/closet';
+import type { WearActions } from '../ui/wearui';
+import type { Focus } from '../render/camera';
 import { clone, STATION_SHOT } from './common';
 import { BattleFlow } from './battle';
 import { master } from './dojo';
@@ -55,7 +59,9 @@ export abstract class MenuFlow extends BattleFlow {
   /** いまの姿に決める。続きの保存があれば、その服装も替える */
   protected decide() {
     store.data.look = { outfit: this.life.outfit };
-    if (store.data.run) store.data.run.life.outfit = this.life.outfit;
+    // 続きの保存では、買ってある服だけを着られる
+    const l = store.data.run?.life;
+    if (l && (!l.closet || l.closet.sets.includes(this.life.outfit))) l.outfit = this.life.outfit;
     store.flush();
     this.ui.toast('この姿に決めた', 1.6);
   }
@@ -72,12 +78,14 @@ export abstract class MenuFlow extends BattleFlow {
 
   /** 木人道場を開く。遊んでいる保存には触れない */
   protected openDojo() {
-    const { outfit } = this.life;
+    const { outfit } = this.life,
+      { on } = this.life.closet;
     this.token++;
     this.demo = null;
     this.world.salon(false);
     this.endCinematic();
     this.life = Object.assign(master(), { outfit });
+    this.life.closet.on = { ...on };
     this.evening = false;
     this.loadStage('akiba');
     this.dojo.on = true;
@@ -92,6 +100,8 @@ export abstract class MenuFlow extends BattleFlow {
     this.token++;
     this.setMode('title');
     this.life = newLife(1, choice.hero, choice.weapon, choice.outfit, choice.element);
+    // 続きの姿を決めるときは、重ねている服もそのまま見せる
+    if (this.ui.editing && store.data.run?.life.closet) this.life.closet = clone(store.data.run.life.closet);
     this.grown();
     const p = this.player;
     p.reset(0, 6.5, p.maxHp, 0);
@@ -155,6 +165,7 @@ export abstract class MenuFlow extends BattleFlow {
     store.shelve(!!c.plus);
     this.grown();
     this.player.reset(0, 6.5, this.player.maxHp, 0);
+    this.player.fury = 0;
     this.clock = LIFE.startMin;
     this.stageI = 0;
     this.evening = false;
@@ -194,7 +205,13 @@ export abstract class MenuFlow extends BattleFlow {
     }
     const old = run.stage === 1;
     this.loadStage(STAGES[run.stage]?.id ?? 'akiba');
-    this.enter((!old && run.pos) || this.spawn(this.def.id), Math.max(run.hp, 1), run.gauge);
+    this.enter(
+      (!old && run.pos) || this.spawn(this.def.id),
+      Math.max(run.hp, 1),
+      Math.min(run.gauge, this.player.gaugeTop),
+    );
+    // やる気と分ける前の保存では、たまっていたやる気を闘気に移す
+    this.player.fury = Math.min(run.fury ?? run.gauge, this.player.furyTop);
     if (l.ask) {
       this.begin();
       this.askOvertime(l.ask);
@@ -246,6 +263,10 @@ export abstract class MenuFlow extends BattleFlow {
       this.resume();
       this.ui.hud(true);
     };
+    if (id === 'wear') {
+      this.ui.closet(this.life, this.wardrobe, null, leave);
+      return;
+    }
     if (id === 'dark') {
       this.ui.orbShop(this.life, this.actions.forge.buyOrb, leave, true);
       return;
@@ -272,7 +293,8 @@ export abstract class MenuFlow extends BattleFlow {
     const p = this.player;
     this.ui.bag(
       this.life,
-      () => `体力 ${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}　やる気 ${Math.floor(p.gauge)}`,
+      () =>
+        `体力 ${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}　やる気 ${Math.floor(p.gauge)}　闘気 ${Math.floor(p.fury)}`,
       (id) => {
         const d = ITEMS[id];
         if (p.hp >= p.maxHp && (!d.zeal || p.gauge >= p.gaugeTop)) return 'いまは使わなくてよい';
@@ -283,6 +305,118 @@ export abstract class MenuFlow extends BattleFlow {
       },
       back,
     );
+  }
+
+  // --- 姿見 ---
+  /** 姿見を出している間の、向きとカメラの控え */
+  protected glass: { yaw: number; t: number; dir: number; focus: Focus | null; view: number } | null = null;
+  protected readonly wardrobe: WearActions = this.createWardrobe();
+  private createWardrobe(): WearActions {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const g = this,
+      done = () => {
+        g.trial = null;
+        g.grown();
+        g.save();
+      },
+      suit = (id: AnyWear) => {
+        // 頭の飾りのほかは、モデルの服の上には着られない
+        if (id in OUTFITS || garment(id as never).part !== 'face') g.takeBody(false);
+      };
+    return {
+      mirror: (on) => g.mirror(on),
+      turn: (k) => {
+        if (g.glass) g.glass.yaw -= k * 5;
+      },
+      fit: (id) => {
+        if (!id) g.trial = null;
+        else {
+          const { outfit } = g.life,
+            on = { ...g.life.closet.on };
+          if (id in OUTFITS) g.trial = { outfit: id as OutfitId, on };
+          else {
+            const w = id as Exclude<AnyWear, OutfitId>;
+            g.trial = { outfit, on: { ...on, [garment(w).part]: w } };
+          }
+          suit(id);
+        }
+        g.dress();
+      },
+      put: (id) => {
+        const no = putOn(g.life, id);
+        if (no) return no;
+        suit(id);
+        done();
+        audio.sfx('pickup');
+        return '';
+      },
+      buy: (id) => {
+        const no = buyWear(g.life, id);
+        if (no) return no;
+        refill(g.life);
+        putOn(g.life, id);
+        suit(id);
+        done();
+        audio.sfx('coin');
+        return '';
+      },
+      strip: () => {
+        strip(g.life);
+        done();
+      },
+      get own() {
+        return g.file ? null : { on: g.style.own, wear: () => g.takeBody(true) };
+      },
+    };
+  }
+  /** 周りを暗くして、自分だけを正面から映す */
+  private mirror(on: boolean) {
+    const w = this.world,
+      p = this.player;
+    if (on === !!this.glass) return;
+    if (on) {
+      this.glass = { yaw: 0.35, t: 0, dir: p.dir, focus: w.cam.focus, view: w.cam.yaw };
+      p.dropWeapon();
+      w.salon(true, p.x, p.z);
+      return;
+    }
+    const q = this.glass!;
+    this.glass = null;
+    p.dir = q.dir;
+    p.sync(0);
+    w.salon(false);
+    w.cam.focus = q.focus;
+    w.cam.yaw = q.view;
+    if (w.cat.model) w.cat.model.group.visible = !w.cat.away;
+    w.cam.snap();
+    w.mood();
+  }
+  /** 姿見の1コマ */
+  protected reflect(real: number) {
+    const g = this.glass!,
+      w = this.world,
+      p = this.player,
+      dt = Math.min(real, 0.05),
+      h = p.model.height;
+    g.t += dt;
+    p.model.pose('stand', g.t, 14);
+    p.dir = 0;
+    p.sync(dt);
+    for (const a of this.story.actors) a.model.group.visible = false;
+    if (w.cat.model) w.cat.model.group.visible = false;
+    w.cam.focus = {
+      x: p.x,
+      z: p.z,
+      y: p.y + h * 0.5,
+      dist: 5.3,
+      height: p.y + h * 0.6,
+      side: 0,
+      yaw: g.yaw,
+      shift: 0.2,
+      hard: true,
+    };
+    w.cam.update(dt || 1 / 60, p, [], 0);
+    w.mood(dt);
   }
 
   protected resume() {

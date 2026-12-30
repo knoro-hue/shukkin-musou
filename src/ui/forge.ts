@@ -74,7 +74,18 @@ export abstract class ForgeUi extends CommandUi {
     if (p.money) L.unshift(`<span class="${l.money < p.money ? 'no' : ''}">${yen(p.money)}</span>`);
     return `<span class="price">${L.join('')}</span>`;
   }
-  forge(l: Life, a: ForgeActions, back: () => void) {
+  /** 魔晶石をはめる画面。bar は装備の札（wearui.ts） */
+  orbs(l: Life, a: ForgeActions, bar: { html: string; acts: Record<string, () => void> }, back: () => void) {
+    this.sheetTab = 'orb';
+    this.forge(l, a, back, bar);
+  }
+  forge(
+    l: Life,
+    a: ForgeActions,
+    back: () => void,
+    bar: { html: string; acts: Record<string, () => void> } | null = null,
+  ) {
+    if (!bar && this.sheetTab === 'orb') this.sheetTab = 'stat';
     const g = l.gear,
       w = WEAPONS[g],
       s = armState(l, g),
@@ -84,7 +95,7 @@ export abstract class ForgeUi extends CommandUi {
       acts: Record<string, () => void> = { back },
       again = () => {
         const y = this.scroll;
-        this.forge(l, a, back);
+        this.forge(l, a, back, bar);
         this.scroll = y;
       },
       act = (id: string, run: () => string, done: string) => {
@@ -94,11 +105,11 @@ export abstract class ForgeUi extends CommandUi {
           this.toast(no || done, 1.8);
         };
       };
-    for (const t of ['stat', 'node', 'kind', 'orb'] as const)
+    for (const t of ['stat', 'node', 'kind'] as const)
       acts[`tab-${t}`] = () => {
         this.sheetTab = t;
         this.scroll = 0;
-        this.forge(l, a, back);
+        this.forge(l, a, back, bar);
       };
     // 次のランクで覚える技
     const learn = STYLES[w.style].techs.find((q) => q.rank === s.rank + 1);
@@ -158,10 +169,11 @@ export abstract class ForgeUi extends CommandUi {
         ? '<button class="btn main" data-a="shop">魔晶石の店</button>'
         : `<button class="btn main" data-a="rank">${top ? '最高ランク' : `${s.rank === RANK_MAX ? 'LRに進化させる' : 'ランクを上げる'}<small>${this.price(l, rankPrice(s.rank))}</small>`}</button>${l.plus ? '<button class="btn" data-a="max">最高まで鍛える</button>' : '<button class="btn" data-a="where">カケラの集め方</button>'}`;
     this.open(
-      `${orb ? '' : head}${body}${side}<div class="to-side tabs">${tab('stat', '能力')}${tab('node', '派生')}${tab('kind', '種類')}${tab('orb', '魔晶')}</div>${main}<button class="btn" data-a="back">もどる</button>`,
+      `${orb ? `<h2>魔晶石</h2><p>${KINDS[g][s.kind].name}（ランク${s.rank}）にはめる</p>` : head}${body}${side}${bar ? bar.html : `<div class="to-side tabs">${tab('stat', '能力')}${tab('node', '派生')}${tab('kind', '種類')}</div>`}${main}<button class="btn" data-a="back">もどる</button>`,
       'dark forge',
       {
         ...acts,
+        ...bar?.acts,
         where: () => this.where(l, again),
         shop: () => this.orbShop(l, (id) => a.buyOrb(id), again),
       },
@@ -363,7 +375,7 @@ export abstract class ForgeUi extends CommandUi {
   }
   /** 派生の名前と説明 */
   private node(g: GearId, id: NodeId): [string, string] {
-    if (id === 'arte') return [ARTES[g].name, 'やる気が2本分たまると、必殺が奥義になる'];
+    if (id === 'arte') return [ARTES[g].name, '闘気を200までためられ、200で奥義を出せる'];
     if (id in ZEALS) return [ZEALS[id as ZealId].name, ZEALS[id as ZealId].note];
     const q = GIFTS[g][Number(id.at(-1)) - 1];
     return [q.name, q.note];

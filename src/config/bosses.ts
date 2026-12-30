@@ -48,14 +48,14 @@ export const BOSSES: Record<BossId, BossDef> = {
     abilityEn: 'COST CUT',
     realName: '尾崎 せつ',
     realTitle: '経費削減の鬼',
-    hp: 970,
+    hp: 1480,
     pace: 0.8,
     radius: 0.6,
     light: { sky: 0xff7c98, ground: 0x641830, key: 0xffc4c8, bg: 0x3a081c },
     track: 'boss',
     openLine: 'その呼吸、経費で落ちません',
     defeat: 'この出費は……認めます……',
-    hint: '盾は、崩しの力が大きい技で割れ！',
+    hint: '体力が多い。必殺を惜しまず、押し切れ！',
     accent: '#ff3c78',
   },
   G: {
@@ -123,12 +123,7 @@ export const BOSS_ACTS = {
   },
 } satisfies Record<BossId, Record<string, FoeAct>>;
 export const BOSS_RULE = {
-  /** 尾崎の盾：防ぐ割合と、割れるまでに締めの1撃を受ける数。崩し大の技は heavy 回分 */ shield: {
-    mul: 0.3,
-    need: 7,
-    heavy: 3,
-    /** 崩し大とみなす、合計の崩しの力 */ strong: 5,
-  },
+  /** 尾崎が攻めに転じる体力と、手番の早まり */ spree: { at: 0.5, pace: 1.15 },
   /** 西村が仲間を呼ぶ体力と、その人数 */ call: { at: [0.72, 0.38], n: 2 },
   /** ハンコリオンの段階が変わる体力と、最終承認までの手番 */ phase: 0.5,
   last: 0.15,

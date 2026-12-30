@@ -11,8 +11,8 @@ export const STICK = {
   walkPx: 64,
   /** 倒し始めの速度割合 */
   minSpeed: 0.5,
-  /** 画面の幅のうち、移動に使う割合 */
-  area: 0.45,
+  /** 画面の上からこの割合より下は、どこに触れても移動になる */
+  top: 0.36,
 };
 
 export const INPUT = {

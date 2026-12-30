@@ -54,7 +54,7 @@ export interface Battle {
   /** 物語や仕事の相手 */ lead: { who?: string; foe: SpoilId };
   field: Stage;
   /** 元の立ち位置と体の具合。保存にも使う */
-  back: { x: number; z: number; dir: number; yaw: number; hp: number; gauge: number };
+  back: { x: number; z: number; dir: number; yaw: number; hp: number; gauge: number; fury: number };
   fallen: Fallen[];
   spoils: Spoils | null;
   was: { lv: number; exp: number };
@@ -201,7 +201,7 @@ export abstract class BattleFlow extends HomeFlow {
       practice: false,
       lost: 0,
       field: this.world.stage,
-      back: { x: p.x, z: p.z, dir: p.dir, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge },
+      back: { x: p.x, z: p.z, dir: p.dir, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge, fury: p.fury },
       fallen: [],
       spoils: null,
       was: { lv: l.lv, exp: l.exp },
@@ -709,6 +709,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.ui.boss(null);
     this.player.hp = this.player.maxHp;
     this.player.gauge = b.back.gauge;
+    this.player.fury = b.back.fury;
     this.setMode('encounter');
     this.hush();
     audio.duck(false);

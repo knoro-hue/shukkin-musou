@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { UNIT_FINISH, WEAPON_FINISH, type FinishVfx } from '../config/finish';
 import { Timeline, WINDOWS } from '../battle/timeline';
-import type { HeroId, OutfitId } from '../config/heroes';
+import type { HeroId } from '../config/heroes';
+import { topOf } from '../config/wear';
 import { STYLES, type MoveDef, type Style, type StyleId } from '../config/moves';
 import { TEXT } from '../config/dialogue';
 import { DASH, FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
-import { BARE, BOOST, GAP, GUARD } from '../config/turns';
+import { BARE, BOOST, FURY, GAP, GUARD } from '../config/turns';
 import { bladeOf, PHASES, timeOf, type Blade, type Phase5, type SwingRef } from '../config/swings';
 import { postureOf } from '../config/posture';
 import { BULKY, STANCES, VICTORY, type VictoryStep } from '../config/stance';
@@ -65,6 +66,7 @@ export class Player {
   radius = PLAYER.radius;
   hp = PLAYER.hp;
   gauge = 0;
+  /** 闘気。必殺と奥義に使う。戦いの後も残る */ fury = 0;
   /** 成長で変わる最大体力と威力 */
   maxHp = PLAYER.hp;
   power = 1;
@@ -86,7 +88,7 @@ export class Player {
   /** 自分の武器の育ち具合 */ mine: Arm = PLAIN;
   own: GearId = 'fists';
   hero: HeroId = 'shino';
-  outfit: OutfitId = 'suit';
+  /** 着ている物の並び（config/wear.ts の lookCode） */ outfit = 'suit';
   /** 服の型紙 */ cut: 'f' | 'm' = 'f';
   model = heroModel('f');
   readonly trails = [new Trail(), new Trail()];
@@ -135,14 +137,20 @@ export class Player {
   /** 威力の倍率 */ get might() {
     return this.power * this.arm.atk * (this.cheerN > 0 ? CHEER : 1);
   }
-  /** やる気の上限。奥義を解放すると2本分ためられ、限界突破でさらに増える */
+  /** やる気の上限。限界突破で増える */
   get gaugeTop() {
-    const n = this.mine.nodes;
-    return PLAYER.gaugeMax * (n.includes('arte') ? 2 : 1) + (n.includes('zeal3') ? BOOST.cap : 0);
+    return PLAYER.gaugeMax + (this.mine.nodes.includes('zeal3') ? BOOST.cap : 0);
+  }
+  /** 闘気の上限。奥義を解放すると、奥義の分までためられる */
+  get furyTop() {
+    return this.mine.nodes.includes('arte') ? FURY.arte : FURY.solo;
+  }
+  addFury(v: number) {
+    if (!this.w.practice) this.fury = Math.min(Math.max(this.fury, this.furyTop), this.fury + v);
   }
   /** 奥義を出せるか */
   get arteReady() {
-    return this.gauge >= PLAYER.gaugeMax * 2 && this.arm.nodes.includes('arte');
+    return this.fury >= FURY.arte && this.arm.nodes.includes('arte');
   }
   has = (n: NodeId) => this.arm.nodes.includes(n);
   gift(g: GiftId) {
@@ -152,7 +160,7 @@ export class Player {
     return this.gauge >= GIFT.flow.zeal && this.gift('flow');
   }
   /** 声と服を替える */
-  become(hero: HeroId, cut: 'f' | 'm', outfit: OutfitId) {
+  become(hero: HeroId, cut: 'f' | 'm', outfit: string) {
     this.hero = hero;
     if (this.cut === cut && this.outfit === outfit) return;
     const armed = !!this.weapon,
@@ -389,11 +397,11 @@ export class Player {
   // --- 必殺技 ---
   /** 進行中の必殺技 */ special: Special | null = null;
   startSpecial(f: Foe, want: Finisher = this.arteReady ? 'arte' : 'solo'): boolean {
-    if (this.gauge < PLAYER.gaugeMax) return false;
+    if (this.fury < FURY.solo) return false;
     const { w } = this,
       arte = want === 'arte';
     if (arte && !this.arteReady) return false;
-    this.gauge -= PLAYER.gaugeMax * (arte ? 2 : 1);
+    this.fury -= arte ? FURY.arte : FURY.solo;
     this.dir = dirTo(this.x, this.z, f.x, f.z);
     this.state = 'special';
     this.t = 0;
@@ -431,7 +439,7 @@ export class Player {
     if (this.weapon) return;
     // 突入の刀は借りものなので、育てた姿にはしない
     const { kind, tier } = id === this.own ? this.mine : PLAIN;
-    this.weapon = { id, held: new Held(this.model, id, kind, tier, BULKY.includes(this.outfit)) };
+    this.weapon = { id, held: new Held(this.model, id, kind, tier, BULKY.includes(topOf(this.outfit))) };
     this.model.stance = STANCES[this.styleId];
     this.model.posture = postureOf(this.styleId);
     this.model.grasp = graspOf(id);
@@ -605,12 +613,9 @@ export class Player {
     const r = f.takeHit({ dmg: 0, sx: from.x, sz: from.z, knock, crush: 0, behind, show });
     if (r === 'none') return;
     const [x, z] = touch(from.x, from.z, f);
-    if (r === 'guard') {
-      this.w.fx.spark(x, 1.3, z, 5, 0xffffff);
-      audio.sfx('guard');
-    } else this.w.impact(at?.x ?? x, at?.y ?? 1.25, at?.z ?? z, false, stop, FEEL.shakeLight * 0.6, at && 0.36);
+    this.w.impact(at?.x ?? x, at?.y ?? 1.25, at?.z ?? z, false, stop, FEEL.shakeLight * 0.6, at && 0.36);
   }
-  /** 1人に1回当てる。どの攻撃もここを通る。盾で止められたら false */
+  /** 1人に1回当てる。どの攻撃もここを通る。もう倒れていたら false */
   land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
     const { w, arm } = this,
       crit = !!o.sure || (!o.quiet && Math.random() < arm.crit),
@@ -640,13 +645,6 @@ export class Player {
       tall = f.isBoss ? 2.8 : 2.1,
       // 残りの体力より大きくても、与えた威力をそのまま見せる
       n = String(Math.max(1, Math.round(f.taken)));
-    if (r === 'guard') {
-      w.fx.spark(ix, 1.3, iz, 8, 0xffffff);
-      audio.sfx('guard');
-      tell(TEXT.guard, p.x, tall + 0.5, p.z, 'bad');
-      tell(n, p.x, tall, p.z, 'dmg');
-      return false;
-    }
     f.model.flash(0xffffff, o.show ? 0.03 : o.heavy ? 0.2 : 0.11);
     if (o.quiet) {
       tell(`+${n}`, p.x + 0.4, tall + 0.35, p.z, 'dmg');
@@ -677,7 +675,10 @@ export class Player {
       o.at && 0.5,
     );
     if (o.word) tell(o.word, ix, 3.1, iz, 'word');
-    if (f.hp <= 0) this.addGauge(f.gaugeOnKill * arm.gauge);
+    if (f.hp <= 0) {
+      this.addGauge(f.gaugeOnKill * arm.gauge);
+      this.addFury(f.gaugeOnKill * FURY.kill);
+    }
     this.afterglow(f, total, o.count, tell);
     return true;
   }

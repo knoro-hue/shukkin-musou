@@ -1,7 +1,6 @@
 import { BAND_MIEN } from '../config/cutkeys';
 import * as THREE from 'three';
 import { BOSSES, BOSS_ORDER, type BossId } from '../config/bosses';
-import type { OutfitId } from '../config/heroes';
 import type { Element } from '../config/look';
 import { bossModel, heroModel } from './models';
 import { makeCanvas } from './textures';
@@ -55,7 +54,7 @@ const grab = (r: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, W: number, H:
   return cv.toDataURL();
 };
 /** 通常技のカットインの顔。縦長の帯に合わせ、顔は上の真ん中、下は技名のために胸元で空ける */
-export function renderCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: OutfitId, el: Element): string {
+export function renderCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: Element): string {
   // 細い帯に合わせた横長の絵。顔だけを大きく、斜めから写す
   const W = 1180,
     H = 560,

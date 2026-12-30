@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { TIERS } from '../../src/config/moves';
+import { FURY } from '../../src/config/turns';
 import { BOSS_ACTS } from '../../src/config/bosses';
 import { ENEMIES, type FoeAct } from '../../src/config/enemies';
 import { carry, floorAt, HALL, HALL_IN, HALL_OUT } from '../../src/config/hall';
@@ -153,5 +155,16 @@ describe('壁', () => {
         ).toBe(true);
       }
     }
+  });
+});
+
+describe('やる気と闘気', () => {
+  it('強い技ほど、威力も、たまる闘気も大きい。1やる気あたりの威力は2を下回らない', () => {
+    for (const L of Object.values(TIERS))
+      L.forEach((t, i) => {
+        expect(t.dmg / t.cost).toBeGreaterThan(2);
+        if (i) expect(t.dmg).toBeGreaterThan(L[i - 1].dmg);
+      });
+    expect(FURY.arte).toBe(FURY.solo * 2);
   });
 });

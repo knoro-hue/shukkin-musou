@@ -265,7 +265,7 @@ const groups = {
             g.story.actors.find((q) => q.def.foe === 'jerk'),
             false,
           );
-          g.player.gauge = 100;
+          g.player.gauge = g.player.fury = 100;
           until('command');
           run(0.6);
           g.world.stats.maxCombo = 32;
@@ -583,7 +583,7 @@ const groups = {
         ok(`${n} 命令の後は、押さなくても手番が進む`, (await get(() => __game.world.fight.rounds)) === before);
         // 技の一覧はなぞって送れ、離した所で選ぶ
         await phase('command');
-        await get(() => (__game.player.gauge = 100));
+        await get(() => (__game.player.gauge = __game.player.fury = 100));
         await d.button('#cmd [data-k=tech]');
         await sleep(150);
         const [x, y] = await get(() => {
@@ -2278,7 +2278,7 @@ groups['猫の番とユニット必殺'] = async (n) => {
       F.choose({ kind: 'watch' });
       AUTO = { react: 'dodge' };
       until('command');
-      p.gauge = 100;
+      p.gauge = p.fury = 100;
       const was = f.hp;
       let cut = '',
         top = 0;
@@ -2286,8 +2286,8 @@ groups['猫の番とユニット必殺'] = async (n) => {
       w.events.arte = (...a) => ((cut = a[0]), arte(...a));
       out.unit = F.choose({ kind: 'special', want: 'unit' });
       run(20, () => ((top = Math.max(top, w.cat.model.group.scale.x)), F.phase === 'command' && F.rounds > 1));
-      Object.assign(out, { cut, name: p.finisher('unit').name, top, did: was - f.hp, gauge: p.gauge });
-      p.gauge = 100;
+      Object.assign(out, { cut, name: p.finisher('unit').name, top, did: was - f.hp, gauge: p.fury });
+      p.gauge = p.fury = 100;
       out.again = F.blocked({ kind: 'special', want: 'unit' });
       out.solo = F.blocked({ kind: 'special', want: 'solo' });
       return out;

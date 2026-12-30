@@ -215,7 +215,7 @@ export const ORBS: Record<OrbId, OrbDef> = {
   sun: {
     name: '烈日',
     kind: 'act',
-    note: '戦いの始めから、やる気が満ちている',
+    note: '戦いの始めから、やる気が満ち、闘気もたまる',
     price: 7_200_000,
     dark,
     fx: { start: [100, 150, 200], zeal: [2, 2.5, 3] },

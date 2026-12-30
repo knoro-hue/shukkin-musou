@@ -24,7 +24,7 @@ describe('道具', () => {
   });
   it('どの店にも品があり、どの品にも効き目と絵がある', () => {
     for (const s of Object.keys(STORES) as StoreId[])
-      expect(s === 'dark' || ITEM_IDS.some((i) => ITEMS[i].store === s), s).toBe(true);
+      expect(s === 'dark' || s === 'wear' || ITEM_IDS.some((i) => ITEMS[i].store === s), s).toBe(true);
     for (const i of ITEM_IDS) {
       expect(ITEMS[i].heal + ITEMS[i].zeal, i).toBeGreaterThan(0);
       expect(itemNote(i), i).not.toBe('');

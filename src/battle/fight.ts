@@ -8,8 +8,7 @@ import { CHECK } from '../config/check';
 import { TEXT } from '../config/dialogue';
 import { STANCES } from '../config/stance';
 import { bladeOf, timeOf } from '../config/swings';
-import { PLAYER } from '../config/tuning';
-import { AILMENT, BOOST, BREAK, CROWD, GUARD, REACT, WEIGHT, ZEAL } from '../config/turns';
+import { AILMENT, BOOST, BREAK, CROWD, FURY, GUARD, REACT, WEIGHT, ZEAL } from '../config/turns';
 import { dirTo } from '../core/math';
 import type { Finisher, Player } from '../player/player';
 import { pawRest } from '../life/cats';
@@ -154,8 +153,8 @@ export class Fight {
     const p = this.p;
     if (c.kind === 'tech' && !this.w.practice && p.gauge < this.cost(c.m)) return 'やる気が足りない';
     if (c.kind === 'special') {
-      if (p.gauge < PLAYER.gaugeMax || this.w.practice === 'calm') return 'やる気が最大になると使える';
-      if (c.want === 'arte' && !p.arteReady) return 'やる気が2本分たまると使える';
+      if (p.fury < FURY.solo || this.w.practice === 'calm') return `闘気が${FURY.solo}たまると使える`;
+      if (c.want === 'arte' && !p.arteReady) return `闘気が${FURY.arte}たまると使える`;
       if (c.want === 'unit' && !this.w.cat.joins) return '猫がそばにいない';
       if (c.want === 'unit' && this.rest('unit')) return `猫があと${this.rest('unit')}番休むと使える`;
     }
@@ -385,6 +384,7 @@ export class Fight {
       const cost = w.practice ? 0 : this.cost(c.m),
         alive = w.living.length;
       p.gauge = Math.max(0, p.gauge - cost);
+      p.addFury(FURY.tech.base + c.m.cost * FURY.tech.cost);
       w.events.tutorial('skill');
       yield* performMove(this, c.m, f, true);
       if (w.living.length < alive && p.has('zeal5')) {
@@ -408,6 +408,7 @@ export class Fight {
       this.guarding = true;
       w.events.tutorial('guard');
       p.addGauge(ZEAL.guard * p.arm.gauge);
+      p.addFury(FURY.guard);
       p.heal(p.maxHp * GUARD.heal);
       w.fx.ring(p.x, p.z, 2, 0x9ad0ff, 0.5);
       w.events.popup('守りを固めた', p.x, 2.5, p.z, 'word');

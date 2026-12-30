@@ -3,7 +3,7 @@
  * 店は街にある3軒と、路地の闇商人（売り物は config/orbs.ts）。店員の場所と売り場は、story/script.ts と stage/storefronts.ts
  */
 export type ItemId = 'bandage' | 'salve' | 'elixir' | 'drink' | 'burger' | 'meal' | 'coffee' | 'sandwich' | 'cake';
-export type StoreId = 'drug' | 'burger' | 'cafe' | 'dark';
+export type StoreId = 'drug' | 'burger' | 'cafe' | 'dark' | 'wear';
 export interface ItemDef {
   name: string;
   store: StoreId;
@@ -28,6 +28,7 @@ export const STORES: Record<StoreId, { name: string; note: string; at: [number, 
   drug: { name: 'カエル薬局', note: '薬は体力をよく戻す。戦いの前にそろえておこう', at: [-16.6, -24, Math.PI / 2] },
   burger: { name: 'テイジバーガー', note: '食事は、体力とやる気の両方が戻る', at: [-72.5, -98.6, 0] },
   cafe: { name: '喫茶 ひとやすみ', note: '飲み物と甘い物は、やる気がよく戻る', at: [-16.4, -57, Math.PI / 2] },
+  wear: { name: '洋装店 いとぐち', note: '', at: [-16.6, -33.4, Math.PI / 2] },
   dark: { name: '闇の魔晶石商', note: '', at: [-57.6, -79.4, Math.PI] },
 };
 /** 1種類につき持てる数 */

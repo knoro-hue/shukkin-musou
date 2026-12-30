@@ -3,6 +3,7 @@ import { CHECK } from '../config/check';
 import { BOSSES, type BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
 import { INPUT } from '../config/tuning';
+import { FURY } from '../config/turns';
 import { WORLD } from '../config/world';
 import type { CameraRig } from '../render/camera';
 import { brushLetter } from '../render/textures';
@@ -47,6 +48,7 @@ export abstract class Hud {
   onGrab = () => {};
   onSkip = () => {};
   onPause = () => {};
+  /** 画面の下のボタン */ onDock: (k: 'gear' | 'bag' | 'menu') => void = () => {};
 
   constructor(
     readonly root: HTMLElement,
@@ -68,7 +70,7 @@ export abstract class Hud {
     add('<div id="flash"></div>');
     this.layer = add('<div id="layer"></div>');
     add(
-      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">やる気<b class="zeal"></b></div><div class="bar gauge"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><u></u><b></b><span></span><em></em></div></div>`,
+      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">やる気<b class="zeal"></b></div><div class="bar gauge"><i class="main"></i></div><div class="lab">闘気<b class="rage"></b></div><div class="bar gauge fury"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><u></u><b></b><span></span><em></em></div></div>`,
     );
     add(
       '<div id="focus" class="hide"><div class="ti"></div><div class="track"><u></u><s></s><i></i></div><div class="msg"></div></div>',
@@ -98,6 +100,9 @@ export abstract class Hud {
       '<button id="grab" class="act hide" aria-label="話す"><i class="ic"><svg viewBox="0 0 32 32" fill="currentColor"></svg></i><b></b></button>',
     );
     this.pauseBtn = add('<button id="pause" class="hide" aria-label="一時停止"></button>') as HTMLButtonElement;
+    add(
+      '<div id="dock" class="hide"><button data-k="gear">装備</button><button data-k="bag">持ち物</button><button data-k="menu">メニュー</button></div>',
+    );
     add('<button id="skip" class="hide">練習をスキップ</button>');
     add('<div id="verse"></div>');
     add('<div id="banner" class="hide"><b></b><small></small></div>');
@@ -127,6 +132,12 @@ export abstract class Hud {
     press('grab', () => this.onGrab());
     press('pause', () => this.onPause());
     press('skip', () => this.onSkip());
+    this.el.dock.addEventListener('pointerdown', (e) => {
+      const k = (e.target as HTMLElement).closest<HTMLElement>('[data-k]')?.dataset.k;
+      e.stopPropagation();
+      e.preventDefault();
+      if (k) this.onDock(k as 'gear' | 'bag' | 'menu');
+    });
     let held: { id: number; opt: HTMLElement | null } | null = null;
     const optAt = (e: PointerEvent) =>
       document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#talk [data-c]') ?? null;
@@ -193,6 +204,7 @@ export abstract class Hud {
     this.hudOn = on;
     this.show('hud', on);
     this.show('pause', on);
+    this.show('dock', on);
     if (!on) {
       this.show('stick', false);
       this.el.chain.innerHTML = '';
@@ -205,8 +217,18 @@ export abstract class Hud {
       this.action(null);
     }
   }
-  /** mark は必殺が使える量の目印の位置（0〜1、0 なら出さない）。zeal はやる気の数 */
-  bars(hp: number, gauge: number, mark: number, zeal: number, clock: number, floor: string, start: number) {
+  /** zeal はやる気の数、fury は闘気の数、mark は必殺が使える量の目印の位置（0〜1、0 なら出さない） */
+  bars(
+    hp: number,
+    gauge: number,
+    zeal: number,
+    fury: number,
+    full: number,
+    mark: number,
+    clock: number,
+    floor: string,
+    start: number,
+  ) {
     const h = Math.round(hp * 200) / 200,
       g = Math.round(gauge * 100) / 100,
       t = clockText(clock);
@@ -218,11 +240,16 @@ export abstract class Hud {
     });
     this.set('gauge', g, () => {
       const b = this.el.hud.querySelector<HTMLElement>('.gauge')!;
-      b.classList.toggle('full', g >= 1);
       (b.firstElementChild as HTMLElement).style.transform = `scaleX(${g})`;
     });
+    this.set('fury', `${fury}/${full}`, () => {
+      const b = this.el.hud.querySelector<HTMLElement>('.fury')!;
+      b.classList.toggle('full', fury >= FURY.solo);
+      (b.firstElementChild as HTMLElement).style.transform = `scaleX(${Math.min(1, fury / full)})`;
+      this.el.hud.querySelector('.rage')!.textContent = `${fury}`;
+    });
     this.set('two', mark, () => {
-      const b = this.el.hud.querySelector<HTMLElement>('.gauge')!;
+      const b = this.el.hud.querySelector<HTMLElement>('.fury')!;
       b.classList.toggle('two', mark > 0);
       b.style.setProperty('--mark', `${mark * 100}%`);
     });

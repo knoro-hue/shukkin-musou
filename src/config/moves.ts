@@ -77,20 +77,20 @@ type Tier = { rank: number; cost: number; dmg: number };
 /** 技の段。上の段ほど、必要なランク・やる気・威力（合計）が大きい。最初から2つ以上使え、最後の1つはランク10か16で覚える */
 export const TIERS: Record<5 | 7, readonly Tier[]> = {
   5: [
-    { rank: 1, cost: 12, dmg: 54 },
-    { rank: 1, cost: 24, dmg: 72 },
-    { rank: 3, cost: 42, dmg: 98 },
-    { rank: 6, cost: 60, dmg: 120 },
-    { rank: 10, cost: 84, dmg: 152 },
+    { rank: 1, cost: 12, dmg: 66 },
+    { rank: 1, cost: 22, dmg: 88 },
+    { rank: 3, cost: 36, dmg: 118 },
+    { rank: 6, cost: 50, dmg: 148 },
+    { rank: 10, cost: 68, dmg: 188 },
   ],
   7: [
-    { rank: 1, cost: 12, dmg: 54 },
-    { rank: 1, cost: 20, dmg: 66 },
-    { rank: 1, cost: 30, dmg: 82 },
-    { rank: 3, cost: 42, dmg: 98 },
-    { rank: 6, cost: 54, dmg: 114 },
-    { rank: 10, cost: 68, dmg: 132 },
-    { rank: 16, cost: 84, dmg: 152 },
+    { rank: 1, cost: 12, dmg: 66 },
+    { rank: 1, cost: 18, dmg: 80 },
+    { rank: 1, cost: 26, dmg: 98 },
+    { rank: 3, cost: 36, dmg: 118 },
+    { rank: 6, cost: 46, dmg: 140 },
+    { rank: 10, cost: 57, dmg: 164 },
+    { rank: 16, cost: 68, dmg: 188 },
   ],
 };
 /** 全員に届く技は、1人あたりを軽くする */
@@ -390,6 +390,6 @@ export const moveList = (id: StyleId): [string, string, string, number, string?]
     m.rank,
     m.read,
   ]),
-  ['必殺', SPECIALS[id].name, '全員　やる気が最大で使える', 1, SPECIALS[id].read],
-  ['奥義', ARTES[id].name, '全員　やる気2本分。派生で覚える', NODES.arte.rank, ARTES[id].read],
+  ['必殺', SPECIALS[id].name, '全員　闘気100で使える', 1, SPECIALS[id].read],
+  ['奥義', ARTES[id].name, '全員　闘気200で使える。派生で覚える', NODES.arte.rank, ARTES[id].read],
 ];

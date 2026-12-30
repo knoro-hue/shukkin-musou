@@ -73,6 +73,7 @@ export const LOOKS = {
   packD: make('noguchi', { variant: 'packD', scale: 1.04, extra: (b) => bag(b, 0xe0b040) }),
   clerkA: make('reception', { variant: 'clerkA', scale: 1.05, glasses: true, extra: lanyard }),
   clerkB: make('student', { variant: 'clerkB', scale: 1.06, cap: 0xc8281c }),
+  clerkD: make('sakura', { variant: 'clerkD', scale: 1.08 }),
   clerkC: make('uncle', { variant: 'clerkC', scale: 1.12, mustache: 0x6a5a50 }),
   // 頭巾と口布と長外套の闇商人。首から魔晶石を下げている
   dealer: make('uncle', {

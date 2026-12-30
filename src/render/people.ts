@@ -9,6 +9,7 @@ import { decode } from './photo';
 import { root, type Raw } from './hair';
 import { isHair, skullOf, strands, type Skull } from './strands';
 import { makeCanvas } from './textures';
+import { baseOf, isLook, needs, sew } from './closet';
 
 /** 人物素材の読み込み。VRoid Studio のサンプルモデルから tools/people で作った形・表情・貼り絵を使う */
 type V3 = [number, number, number];
@@ -25,6 +26,7 @@ export interface Mark {
 }
 export interface Person {
   /** スカートの人物か */ skirt: boolean;
+  /** スカートの裾の高さ（着せ替えのスカートだけ） */ hem: number;
   /** 裾の長い上着の人物か */ long: boolean;
   geo: THREE.BufferGeometry;
   bones: Record<string, V3>;
@@ -56,6 +58,7 @@ async function paste(name: string, body: BlobPart) {
 /** 着替えの素材は別のファイルに置き、選んだときに読み込む（public/people） */
 export function loadLook(name: string): Promise<void> {
   if (hasLook(name)) return Promise.resolve();
+  if (isLook(name)) return Promise.all(needs(name).map(loadLook)).then(() => {});
   let w = waits.get(name);
   if (!w) {
     w = (async () => {
@@ -68,7 +71,35 @@ export function loadLook(name: string): Promise<void> {
   }
   return w;
 }
-export const hasLook = (name: string): boolean => files.has(name) || hasKit(`people/${name}.bin`);
+export const hasLook = (name: string): boolean =>
+  isLook(name) ? needs(name).every(hasLook) : files.has(name) || hasKit(`people/${name}.bin`);
+/** 着せ替えた姿は1つずつ大きな貼り絵を持つので、新しい順に少しだけ残す */
+const LOOKS = 3,
+  worn: string[] = [];
+/** 捨てるときに、ほかの覚え書きも一緒に消す（figure.ts） */
+export const forget: ((name: string) => void)[] = [];
+function compose(name: string): Source & { hem: number } {
+  const s = sew(name, (n) => {
+      const q = source(n);
+      return { raw: q.raw, bones: q.bones, image: maps.get(n)!.image as HTMLImageElement };
+    }),
+    t = new THREE.CanvasTexture(s.canvas),
+    base = source(baseOf(name));
+  t.flipY = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  maps.set(name, t);
+  worn.push(name);
+  while (worn.length > LOOKS) {
+    const old = worn.shift()!;
+    maps.get(old)?.dispose();
+    maps.delete(old);
+    people.get(old)?.geo.dispose();
+    people.delete(old);
+    for (const f of forget) f(old);
+  }
+  return { ...base, raw: s.raw, hem: s.hem };
+}
 
 /** 貼り絵を先に読み込む。遊び始めてから人物が白く見えるのを防ぐ */
 export async function loadPeople() {
@@ -279,7 +310,8 @@ function tone(im: CanvasImageSource, W: number): V3 {
 export function person(name: string): Person {
   const old = people.get(name);
   if (old) return old;
-  const q = source(name),
+  const q: Source & { hem?: number } = isLook(name) ? compose(name) : source(name),
+    base = baseOf(name),
     { skull: k, bones, mark } = q,
     bone = BONES.indexOf('head'),
     map = maps.get(name)!;
@@ -324,7 +356,15 @@ export function person(name: string): Person {
   map.userData.nose = mark.nose[2];
   map.userData.skull = [k.c[0], k.eye, k.c[2], k.r[1]];
   map.userData.roots = tone(map.image as CanvasImageSource, (map.image as HTMLImageElement).width);
-  const out = { skirt: SKIRTS.has(name), long: LONG.test(name) || JACKET.test(name), geo, bones, mark, map };
+  const out = {
+    skirt: SKIRTS.has(name) || !!q.hem,
+    hem: q.hem ?? 0,
+    long: LONG.test(base) || JACKET.test(base),
+    geo,
+    bones,
+    mark,
+    map,
+  };
   people.set(name, out);
   return out;
 }
@@ -405,7 +445,8 @@ function drape(g: THREE.BufferGeometry, at: (name: string) => THREE.Vector3) {
       },
       top = u < 0.4375 && v < 0.4375,
       pants = u > 0.4375 && u < 0.75 && v > 0.328 && v < 0.5625;
-    if (isHair(u, v) || isSkin(u, v)) continue;
+    // 着せ替えのスカートは、作るときに形を整えてある
+    if (isHair(u, v) || isSkin(u, v) || (g.userData.skirt && u > 0.4375 && u < 0.75 && v > 0.3125)) continue;
     P.fromBufferAttribute(pos, i);
     let dx = 0,
       dz = 0;

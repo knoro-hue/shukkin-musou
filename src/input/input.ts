@@ -11,19 +11,17 @@ export interface InputSink {
   /** 街や会社で、殴る・話す */
   act(k: 'punch' | 'talk'): void;
   pause(): void;
-  /** 画面の右側を左右になぞった量（px） */
+  /** 見回すためになぞった量（px） */
   look(px: number): void;
   /** 短く触れた所。狙う相手を替える（null は次の相手） */
   tap(at: { x: number; y: number } | null): void;
 }
 
-/** 左手の移動、右手のボタンと見回し、キーボードをまとめる。指はそれぞれ独立して動く */
+/** 親指の移動、見回し、キーボードをまとめる。指はそれぞれ独立して動く */
 export class Input {
   readonly stick = new Stick();
   private keys = new Set<string>();
   enabled = false;
-  /** 左右を入れ替える（左がボタン、右が移動） */
-  mirrored = false;
   private eye: { id: number; x: number; x0: number; y0: number; at: number } | null = null;
   /** 歩ける場面か。戦いの間は、触れた所を全て「押した」として扱う */
   walking = true;
@@ -33,10 +31,9 @@ export class Input {
       if (!this.enabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
       const [x, y] = screen.at(e.clientX, e.clientY);
       sink.press();
-      const move = this.walking && (this.mirrored ? x > screen.w * (1 - STICK.area) : x < screen.w * STICK.area);
-      if (move) {
-        if (!this.stick.active) this.stick.down(e.pointerId, x, y);
-      } else if (!this.eye) this.eye = { id: e.pointerId, x, x0: x, y0: y, at: e.timeStamp };
+      // 下側は、どこに触れても移動になる。右手でも左手でも同じ。上側と、2本目の指は見回す
+      if (this.walking && !this.stick.active && y > screen.h * STICK.top) this.stick.down(e.pointerId, x, y);
+      else if (!this.eye) this.eye = { id: e.pointerId, x, x0: x, y0: y, at: e.timeStamp };
     });
     window.addEventListener('pointermove', (e) => {
       const [x, y] = screen.at(e.clientX, e.clientY);

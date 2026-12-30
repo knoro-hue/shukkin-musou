@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PartOpt } from './geo';
-import { JACKET, farShape, lineShape, lowShape, person, personBones, type Mark } from './people';
+import { baseOf } from './closet';
+import { forget, JACKET, farShape, lineShape, lowShape, person, personBones, type Mark } from './people';
 import { characterMaterial } from './materials';
 import { still } from './spring';
 import { CharModel, RigBuilder } from './rig';
@@ -59,6 +60,12 @@ interface Shape {
 }
 const made = new Map<string, Shape>(),
   PI = Math.PI;
+forget.push((name) => {
+  const s = made.get(name);
+  s?.near.dispose();
+  s?.far.dispose();
+  made.delete(name);
+});
 
 /** 体・頭・小物を1つの形にまとめる。同じ人物は使い回す */
 function shape(o: FigureOpt): Shape {
@@ -163,6 +170,7 @@ function shape(o: FigureOpt): Shape {
   };
   const out = { near: join(p.geo), far: join(farShape(p.geo, p.geo.userData.far)) };
   out.near.userData.line = lineShape(out.near);
+  out.near.userData.skirt = out.far.userData.skirt = p.hem > 0;
   x?.dispose();
   made.set(name, out);
   return out;
@@ -178,8 +186,9 @@ export function figure(o: FigureOpt): CharModel {
   sway.span.value.set(
     p.mark.top[1],
     hip + 0.06,
-    (p.skirt ? 1 : p.long ? -1 : 0) *
-      (hip - (hip - p.bones.legR2[1]) * (JACKET.test(o.key) ? 0.45 : p.long ? 0.85 : 0.62)),
+    p.hem ||
+      (p.skirt ? 1 : p.long ? -1 : 0) *
+        (hip - (hip - p.bones.legR2[1]) * (JACKET.test(baseOf(o.key)) ? 0.45 : p.long ? 0.85 : 0.62)),
     p.bones.torso[1] + 0.12,
   );
   return new CharModel(

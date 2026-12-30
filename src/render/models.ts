@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { BossId } from '../config/bosses';
 import type { EnemyId } from '../config/enemies';
-import type { OutfitId } from '../config/heroes';
+import { adorn } from './closet';
 import { figure } from './figure';
 import { person, personBones } from './people';
 import { RigBuilder, type BoneDefs, type CharModel } from './rig';
@@ -10,14 +10,15 @@ const cyl = (r0: number, r1: number, h: number, n = 10) => new THREE.CylinderGeo
 const sph = (r: number, w = 10, h = 8) => new THREE.SphereGeometry(r, w, h);
 const PI = Math.PI;
 
-/** 着ている服の素材の名前。cut は型紙（f＝女性用、m＝男性用） */
-export const suitName = (cut: 'f' | 'm', outfit: OutfitId) => `${cut}-${outfit}`;
+/** 着ている服の素材の名前。cut は型紙（f＝女性用、m＝男性用）、outfit は一式か、着せ替えの並び（config/wear.ts の lookCode） */
+export const suitName = (cut: 'f' | 'm', outfit: string) => `${cut}-${outfit}`;
 /** 主人公の服と骨。頭はなく、モデルを着るまでは見えない（vrm.ts の Avatar） */
-export const heroModel = (cut: 'f' | 'm', outfit: OutfitId = 'suit') => {
+export const heroModel = (cut: 'f' | 'm', outfit = 'suit') => {
   const m = figure({
     key: suitName(cut, outfit),
     scale: 1.14,
     extra: (b) => {
+      adorn(suitName(cut, outfit), b);
       // 社員証。体の幅に合わせる
       const [x, y] = cut === 'f' ? [-0.066, 0.16] : [-0.07, 0.27];
       b.box('torso', 0.05, 0.034, 0.006, 0xffffff, { p: [x, y, 0.127] }).box('torso', 0.05, 0.01, 0.008, 0xc81e28, {
@@ -287,26 +288,6 @@ export function bossModel(id: BossId, armed = true): CharModel {
       ...calm,
       extra: (b) => {
         if (!armed) return;
-        // 電卓の盾。左の前腕に沿わせ、手の甲の側へ向ける
-        const Q = 0.74,
-          p = (x: number, y: number, z: number): [number, number, number] => [0.05 - z * Q, x * Q - 0.12, y * Q],
-          plate = (w: number, t: number, h: number, c: number, x: number, y: number, z: number) =>
-            b.box('armL2', t, w, h, c, { p: p(x, y, z) });
-        plate(0.703, 0.067, 0.992, 0x23282f, -0.1, 0, -0.1);
-        plate(0.659, 0.074, 0.947, 0x363d47, -0.1, 0, -0.1);
-        plate(0.57, 0.037, 0.185, 0xa9cf92, -0.1, 0.44, -0.14);
-        plate(0.192, 0.04, 0.037, 0x1c2a18, 0.1, 0.44, -0.14);
-        for (let r = 0; r < 4; r++)
-          for (let c = 0; c < 4; c++)
-            plate(
-              0.111,
-              0.044,
-              0.111,
-              c === 3 ? 0xf07828 : r === 3 && c === 0 ? 0xd82028 : 0xdfe3e8,
-              -0.4 + c * 0.2,
-              0.18 - r * 0.2,
-              -0.145,
-            );
         // 赤ペンの槍
         b.add('handR', cyl(0.028, 0.028, 1.8, 12), 0xd01428, { p: [0, -0.33, 0.45], r: [PI / 2, 0, 0] })
           .add('handR', new THREE.ConeGeometry(0.028, 0.16, 12), 0xf0e0c0, { p: [0, -0.33, 1.43], r: [PI / 2, 0, 0] })

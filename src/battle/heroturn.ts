@@ -10,7 +10,7 @@ import { canStage, settle, staged, stagedSpecial } from './stage';
 import { CRAFT, CRAFTS, type Craft, type CraftHit } from '../config/crafts';
 import { VERSES } from '../config/verses';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
-import { FLING, GRAND, STANCE, HOME, POWER, STEP, ZEAL } from '../config/turns';
+import { FLING, FURY, GRAND, STANCE, HOME, POWER, STEP, ZEAL } from '../config/turns';
 import { clamp, dirTo, lerp, rand, wrap } from '../core/math';
 import { SHOTS } from '../render/director';
 import { stride } from '../render/motion';
@@ -956,7 +956,10 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
       if (final && i === n + split - 1) strike();
       else graze();
     });
-  if (!tech) p.addGauge(ZEAL.attack * p.arm.gauge);
+  if (!tech) {
+    p.addGauge(ZEAL.attack * p.arm.gauge);
+    p.addFury(FURY.attack);
+  }
 }
 /** 弾を、当たる時刻に届くように撃つ */
 function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {

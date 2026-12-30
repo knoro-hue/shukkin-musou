@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { FURY } from '../config/turns';
+import { readCode } from '../config/wear';
+import { OUTFIT_IDS } from '../config/heroes';
 import { CELFX } from '../config/celfx';
 import { elementOf } from '../config/elements';
 import { draw } from '../life/gacha';
@@ -19,7 +22,7 @@ import { LIFE } from '../config/life';
 import { CINEMA_GRADE, MENACE, SPRAY } from '../config/look';
 import { JOKER } from '../config/rivals';
 import type { Theme } from '../config/stages';
-import { GLOSS_STEPS, PLAYER } from '../config/tuning';
+import { GLOSS_STEPS } from '../config/tuning';
 import { WEAPONS } from '../config/weapons';
 import { clamp } from '../core/math';
 import { Mob, type Foe } from '../battle/foe';
@@ -114,6 +117,7 @@ export class Game extends MenuFlow {
     const q = new URLSearchParams(location.search);
     if (q.has('debug')) {
       (window as unknown as { __game: Game }).__game = this;
+      (window as unknown as { __wear: unknown }).__wear = { readCode };
       (window as unknown as { __audio: typeof audio }).__audio = audio;
       (window as unknown as { __panel: (on: boolean) => void }).__panel = (on) => {
         CHECK.panel = on;
@@ -197,6 +201,15 @@ export class Game extends MenuFlow {
     this.ui.onTalk = (c) => this.advance(c);
     this.ui.today = () => ({ life: this.life, goal: this.goal?.text ?? '' });
     this.ui.onPause = () => this.pause();
+    this.ui.onDock = (k) => {
+      if (this.mode !== 'play' || this.fighting || this.paused) return;
+      this.pause();
+      if (!this.paused || k === 'menu') return;
+      audio.sfx('ui');
+      const back = () => this.resume();
+      if (k === 'gear') this.ui.gear(this.actions, back);
+      else this.openBag(back);
+    };
     this.ui.onSkip = () => this.tutorial.stop(true);
     this.ui.portraits = () => (this.portraits ??= renderPortraits(this.renderer));
     this.ui.rosterTimes = () => store.data.roster;
@@ -303,11 +316,8 @@ export class Game extends MenuFlow {
         this.save();
         this.ui.toast(`${WEAPONS[id].name}に持ち替えた`, 1.6);
       },
-      wear: (id) => {
-        this.life.outfit = id;
-        this.grown();
-        this.save();
-      },
+      wear: this.wardrobe,
+      sets: () => (store.data.run ? store.data.run.life.closet?.sets : null) ?? OUTFIT_IDS,
       vrm: {
         take: (id) => this.takeVrm(id),
         own: (on) => this.takeBody(on),
@@ -423,7 +433,6 @@ export class Game extends MenuFlow {
     setVibrate(s.vibrate);
     this.ui.mirror(s.leftHand);
     this.world.cam.hand = s.leftHand ? -1 : 1;
-    this.input.mirrored = s.leftHand;
     this.display.setQuality(s.quality);
     this.post.smooth = s.fxaa;
     GLOSS.value.set(...(s.gloss.map((k) => GLOSS_STEPS[k] ?? 1) as [number, number, number]));
@@ -523,7 +532,10 @@ export class Game extends MenuFlow {
     const real = steady(ms);
     this.dtMax = Math.max(real, this.dtMax * 0.98);
     this.inspect();
-    if (!this.paused) {
+    if (this.glass) {
+      this.reflect(real);
+      this.ui.update(real);
+    } else if (!this.paused) {
       if (this.world.time > 1.5) this.display.watch(ms, this.battle ? 'fight' : this.def.theme);
       this.world.fx.blaze.spray =
         this.world.fx.petals.spray =
@@ -833,7 +845,7 @@ export class Game extends MenuFlow {
     if (this.fighting) {
       if (!F || F.phase !== 'command' || p.special) return null;
       const t = F.target,
-        full = p.gauge >= PLAYER.gaugeMax;
+        full = p.fury >= FURY.solo;
       return {
         key: `fight-${F.rounds}`,
         goal: null,
@@ -887,6 +899,7 @@ export class Game extends MenuFlow {
         [theme !== 'office' && l.gems >= GACHA.single, 'gems'],
         [theme === 'home' && l.gym !== l.day, 'gym'],
         [theme === 'office', 'mates'],
+        [theme === 'akiba' && !l.closet.items.length && l.money >= 12_000, 'wear'],
         [theme !== 'home', 'zeal'],
         [theme !== 'home', 'punch'],
         [theme !== 'office' && held(l).length === 0, 'pocket'],
@@ -909,7 +922,7 @@ export class Game extends MenuFlow {
         text: WORDS[id],
         ...this.world.cam.project(c.x, c.body.y + 0.66, c.z),
         // 命令のボタンと、親指で動かす所には重ねない
-        low: this.fighting ? 0.5 : 0.72,
+        low: this.fighting ? 0.5 : 0.6,
       },
     );
   }
@@ -922,8 +935,10 @@ export class Game extends MenuFlow {
     ui.bars(
       p.hp / p.maxHp,
       Math.min(1, p.gauge / p.gaugeTop),
-      p.gaugeTop > PLAYER.gaugeMax ? PLAYER.gaugeMax / p.gaugeTop : 0,
       Math.floor(p.gauge),
+      Math.floor(p.fury),
+      p.furyTop,
+      p.furyTop > FURY.solo ? FURY.solo / p.furyTop : 0,
       this.clock,
       floor,
       beforeWork ? LIFE.workMin : 0,
@@ -988,7 +1003,7 @@ export class Game extends MenuFlow {
       })),
       items: held(this.life).map(({ id, n }) => ({ id, n, name: ITEMS[id].name, note: itemNote(id) })),
       specials: (['solo', 'unit', 'arte'] as Finisher[])
-        .filter((k) => (k !== 'arte' || p.gaugeTop >= PLAYER.gaugeMax * 2) && (k !== 'unit' || w.cat.joins))
+        .filter((k) => (k !== 'arte' || p.furyTop >= FURY.arte) && (k !== 'unit' || w.cat.joins))
         .map((want) => {
           const no = F.blocked({ kind: 'special', want });
           return {
@@ -999,7 +1014,7 @@ export class Game extends MenuFlow {
               (want === 'unit'
                 ? `${w.cat.name}と2人で。威力大`
                 : want === 'arte'
-                  ? `${p.finisher(want).read}。やる気2本分`
+                  ? `${p.finisher(want).read}。闘気${FURY.arte}`
                   : `${p.finisher(want).read}。全員`),
             tag: want === 'unit' ? 'ユニット' : want === 'arte' ? '奥義' : '必殺',
             ok: !no,
