@@ -4,7 +4,7 @@ import { CAT_HOME, GYM_AT, HOME } from '../config/stages';
 import { WORLD } from '../config/world';
 import { DRILLS, TRAIN } from '../config/training';
 import { TRAITS, type PathId } from '../config/crystal';
-import { actsLeft, cook, drill, greatOf, sleepWell, wash } from '../life/training';
+import { actsLeft, cook, drill, sleepWell, wash } from '../life/training';
 import { BATH, CHAIR, DESK, KITCHEN } from '../stage/suite';
 import { totalOf } from '../life/total';
 import { CARES, CATS, FOODS, type CareId } from '../config/cats';
@@ -306,12 +306,12 @@ export abstract class HomeFlow extends WorkFlow {
         this.night();
         return;
       }
-      audio.sfx(got.great ? 'clear' : 'perfect');
+      audio.sfx('perfect');
       const left = actsLeft(l);
       this.ui.grown(
         l,
-        `${d.name}${got.great ? '　大成功！' : ''}`,
-        `<b class="rk">${TRAITS[k].name}が${got.n}上がった</b>　${d.done[Math.floor(Math.random() * d.done.length)]}`,
+        d.name,
+        `<b class="rk">${TRAITS[k].name}が${got}上がった</b>　${d.done[Math.floor(Math.random() * d.done.length)]}`,
         was,
         [toil()],
         [
@@ -339,9 +339,7 @@ export abstract class HomeFlow extends WorkFlow {
     const l = this.life,
       toil = this.toilOf(),
       was = totalOf(l, this.kit),
-      a = this.vigor(),
-      rate = () => `${Math.round(greatOf(l) * 100)}%`,
-      before = rate();
+      a = this.vigor();
     if (l.washed === l.day) {
       this.ui.toast('今日はもう浴びた', 1.6);
       return;
@@ -355,9 +353,9 @@ export abstract class HomeFlow extends WorkFlow {
       this.ui.grown(
         l,
         'さっぱりした',
-        '<b class="rk">今日の鍛錬が、大成功しやすくなった</b>',
+        `<b class="rk">今日の鍛錬は、1回ごとに${TRAIN.shower.gain}多く上がる</b>`,
         was,
-        [{ name: 'やる気', was: a[1], now: this.vigor()[1] }, { name: '大成功率', was: before, now: rate() }, toil()],
+        [{ name: 'やる気', was: a[1], now: this.vigor()[1] }, toil()],
         [{ text: 'もどる', go: () => this.night() }],
       );
     });

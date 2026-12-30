@@ -1,19 +1,18 @@
 import { relax, tire } from './fatigue';
 import { PATH_IDS, TRAITS, type PathId } from '../config/crystal';
 import { DRILLS, TRAIN } from '../config/training';
-import { traitsOf } from './crystal';
 import { isHoliday, type Life } from './life';
 
 export const freshBody = (): Record<PathId, number> => ({ str: 0, dex: 0, vit: 0, int: 0, luck: 0 });
 /** この帰宅で、あと何回鍛えられるか */
 export const actsLeft = (l: Life) => Math.max(0, (isHoliday(l.day) ? TRAIN.holiday : TRAIN.nights) - l.acts);
-/** 大成功でないときに上がる量 */
+/** 1回の鍛錬で上がる量。運には左右されない。シャワーを浴びた晩は、少し多い */
 export const gainOf = (l: Life, k: PathId) =>
-  Math.min(TRAIN.max - l.body[k], TRAIN.gain.find(([top]) => l.body[k] < top)![1]);
-/** 大成功の確率 */
-export const greatOf = (l: Life) =>
-  TRAIN.great + traitsOf(l).luck * TRAIN.luck + (l.washed === l.day ? TRAIN.shower.great : 0);
-/** シャワーを浴びる。その晩は大成功しやすい。もう浴びていれば false */
+  Math.min(
+    TRAIN.max - l.body[k],
+    TRAIN.gain.find(([top]) => l.body[k] < top)![1] + (l.washed === l.day ? TRAIN.shower.gain : 0),
+  );
+/** シャワーを浴びる。その晩の鍛錬は、1回ごとに多く上がる。もう浴びていれば false */
 export function wash(l: Life): boolean {
   if (l.washed === l.day) return false;
   l.washed = l.day;
@@ -32,16 +31,15 @@ export function cook(l: Life): string {
   l.log.push({ label: '手料理を食べた', pay: 0, rating: 0 });
   return '';
 }
-/** 鍛える。上がった量と、大成功か。もう鍛えられなければ null */
-export function drill(l: Life, k: PathId, r: () => number = Math.random): { n: number; great: boolean } | null {
-  if (!actsLeft(l) || l.body[k] >= TRAIN.max) return null;
-  const great = r() < greatOf(l),
-    n = Math.min(TRAIN.max - l.body[k], gainOf(l, k) * (great ? 2 : 1));
+/** 鍛える。上がった量を返す。もう鍛えられなければ 0 */
+export function drill(l: Life, k: PathId): number {
+  if (!actsLeft(l) || l.body[k] >= TRAIN.max) return 0;
+  const n = gainOf(l, k);
   l.body[k] += n;
   l.acts++;
   tire(l, 'drill');
   l.log.push({ label: `${DRILLS[k].name}　${TRAITS[k].name}+${n}`, pay: 0, rating: 0 });
-  return { n, great };
+  return n;
 }
 /** 眠る。疲れが取れる。決まった回数を全部こなしていれば、体力も少し上がる。上がった量を返す */
 export function sleepWell(l: Life): number {

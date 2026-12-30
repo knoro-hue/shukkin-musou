@@ -15,7 +15,7 @@ describe('疲労度', () => {
     expect(l.tired).toBe(80);
     cook(l);
     expect(l.tired).toBe(55);
-    drill(l, 'str', () => 1);
+    drill(l, 'str');
     expect(l.tired).toBe(63);
     l.bag.burger = 1;
     spendItem(l, 'burger');

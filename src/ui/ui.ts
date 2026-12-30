@@ -434,7 +434,7 @@ export class Ui extends HomeUi {
                 name: 'シャワー',
                 note: washed
                   ? '今日はもう浴びた'
-                  : `疲労-${FATIGUE.rest.shower}　やる気+${TRAIN.shower.zeal}<br>大成功率+${TRAIN.shower.great * 100}%`,
+                  : `疲労-${FATIGUE.rest.shower}　やる気+${TRAIN.shower.zeal}<br>鍛錬1回の伸び+${TRAIN.shower.gain}`,
                 done: washed,
                 go: () => n.shower(),
               },

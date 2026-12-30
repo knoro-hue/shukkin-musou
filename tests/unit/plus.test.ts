@@ -32,7 +32,7 @@ describe('強くてニューゲーム', () => {
       refill(l);
     }
     for (let i = 0; i < 5; i++) {
-      expect(drill(l, 'str')).not.toBeNull();
+      expect(drill(l, 'str')).toBeGreaterThan(0);
       expect(draw(l, 10)).toHaveLength(10);
       refill(l);
     }
