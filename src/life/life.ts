@@ -261,6 +261,11 @@ export function apply(l: Life, kind: Outcome, r: () => number = Math.random): Lo
   if (kind === 'overtime') s.overtime++;
   return row;
 }
+/** 残業代。月給から割り出した1時間分に、割り増しを掛ける */
+export const overtimeYen = (l: Life) =>
+  Math.round(
+    ((l.pay / LIFE.payDays / LIFE.dayHours) * LIFE.overtimePay * ((LIFE.overtimeMin - LIFE.endMin) / 60)) / 10,
+  ) * 10;
 /** 1週間ぶんの給料を受け取る。その夜に急な出費が起こることもある */
 export function payday(l: Life): number {
   const n = Math.round((l.pay / LIFE.payDays) * (LIFE.workDays / 100)) * 100;

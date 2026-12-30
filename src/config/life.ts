@@ -16,10 +16,15 @@ export const LIFE = {
   /** 歩いている間、実時間1秒で進むゲーム内の分 */
   minPerSec: 0.15,
   overtimeRate: 0.35,
+  /** 残業代の割り増しと、1日の勤務時間 */ overtimePay: 1.25,
+  dayHours: 8,
   /** 殴ったのに見直される確率、断っても許される確率 */
   punchLuck: 0.12,
   refuseLuck: 0.2,
 };
+/** 仕事がうまくいくと上がる能力。机の仕事は知力、お使いは体力、会議は器用さ */
+export const JOB_GROW = { desk: 'int', errand: 'vit', meeting: 'dex' } as const;
+export const JOB_GAIN: Partial<Record<Outcome, number>> = { great: 3, ok: 2 };
 export type Outcome =
   | 'great'
   | 'ok'
@@ -47,8 +52,9 @@ export const DELTA: Record<Outcome, { pay: [number, number]; rating: [number, nu
   lucky: { pay: [2_000, 6_000], rating: [3, 6], label: '殴ったら見直された' },
   mate: { pay: [-8_000, -8_000], rating: [-5, -5], label: '同僚を殴った' },
   late: { pay: [-10_000, -10_000], rating: [-6, -6], label: '遅刻' },
-  overtime: { pay: [4_000, 12_000], rating: [2, 6], label: '残業した' },
-  overtimeNo: { pay: [-6_000, 0], rating: [-4, 0], label: '定時で帰った' },
+  // 残業は、しても断っても、評価にも月給にも響かない。した分は残業代だけを払う（overtimeYen）
+  overtime: { pay: [0, 0], rating: [0, 0], label: '残業した' },
+  overtimeNo: { pay: [0, 0], rating: [0, 0], label: '定時で帰った' },
   freed: { pay: [-4_000, 0], rating: [-8, -3], label: '残業ごと殴り倒した' },
   hanko: { pay: [30_000, 50_000], rating: [15, 20], label: '直談判に勝った' },
   zero: { pay: [-30_000, -30_000], rating: [10, 10], label: '始末書' },

@@ -17,7 +17,7 @@ const enter = async () => {
   await d.page.waitForFunction(
     () => {
       if (__game.dojo.on && __game.mode === 'play') return true;
-      document.querySelector('[data-a=dojo]')?.click();
+      (document.querySelector('[data-a=dojo]') ?? document.querySelector('[data-a=test]'))?.click();
       return false;
     },
     null,

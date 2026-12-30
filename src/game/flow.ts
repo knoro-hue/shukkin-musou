@@ -59,7 +59,6 @@ export abstract class Flow {
   protected stageI = 0;
   protected seated = false;
   protected focus: Focus | null = null;
-  protected focusFor: 'job' | 'overtime' = 'job';
 
   /** 会話が終わったときの続き */
   protected then: ((a: After) => void) | null = null;
@@ -473,8 +472,10 @@ export abstract class Flow {
     this.ui.toast(`${o.name}「${o.skill}」`, 1.3);
   }
 
+  /** テストモードで試しているもの。この間は、何も保存に残さない */ protected testing: 'home' | 'boss' | null = null;
   protected save(fresh = false) {
     refill(this.life);
+    if (this.testing) return;
     const p = this.player,
       // 戦いの途中なら、始める前の場所と体の具合を残す
       at = this.battle?.back ?? { x: p.x, z: p.z, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge, fury: p.fury };
@@ -599,11 +600,12 @@ export abstract class Flow {
   }
 
   /** 給料と評価に反映して知らせる */
-  protected outcome(k: Outcome) {
+  protected outcome(k: Outcome, show = true) {
     const r = apply(this.life, k),
       good = r.pay > 0 || r.rating > 0;
-    this.ui.report(r);
+    if (show) this.ui.report(r);
     audio.sfx(good ? 'clear' : r.pay < 0 || r.rating < 0 ? 'guard' : 'ui');
     if (!good && r.pay < 0) vibrate(40);
+    return r;
   }
 }

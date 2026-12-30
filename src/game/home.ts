@@ -138,6 +138,9 @@ export abstract class HomeFlow extends WorkFlow {
 
   /** 帰宅後。急な出費の知らせが先に来る */
   protected night() {
+    // テストモードでは、鍛錬もシャワーも世話も、何度でもできる
+    if (this.testing)
+      Object.assign(this.life, { acts: 0, washed: 0, ate: 0, fed: 0, patted: 0, brushed: 0, bill: null });
     const l = this.life,
       keep = () => {
         this.grown();
@@ -461,12 +464,14 @@ export abstract class HomeFlow extends WorkFlow {
             : '鍛錬を全部こなしてから寝ると、体力も上がる',
         was,
         [{ name: 'いまのHP', was: a[0], now: b[0] }, { name: 'やる気', was: a[1], now: b[1] }, toil()],
-        off
-          ? [
-              { text: '出勤する', note: `${next}　駅から歩く`, go: () => leave(false) },
-              { text: '会社の前から', note: '早送り', go: () => leave(true) },
-            ]
-          : [{ text: '休日へ', note: `${next}　もう一度鍛えられる`, go: () => leave(false) }],
+        this.testing
+          ? [{ text: off ? '平日の夜へ' : '休日の昼へ', go: () => leave(false) }]
+          : off
+            ? [
+                { text: '出勤する', note: `${next}　駅から歩く`, go: () => leave(false) },
+                { text: '会社の前から', note: '早送り', go: () => leave(true) },
+              ]
+            : [{ text: '休日へ', note: `${next}　もう一度鍛えられる`, go: () => leave(false) }],
       );
     });
   }
@@ -564,6 +569,13 @@ export abstract class HomeFlow extends WorkFlow {
   protected morning(near: boolean) {
     const l = this.life;
     if (l.phase !== 'home') return;
+    if (this.testing) {
+      // 休日の昼と、平日の夜を行き来する
+      l.day = isHoliday(l.day) ? 8 : 6;
+      this.ui.closeSheet();
+      this.goHome();
+      return;
+    }
     if (!nextDay(l)) {
       this.yearEnd();
       return;

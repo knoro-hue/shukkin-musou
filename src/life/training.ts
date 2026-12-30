@@ -1,5 +1,6 @@
 import { relax, tire } from './fatigue';
 import { PATH_IDS, TRAITS, type PathId } from '../config/crystal';
+import { JOB_GAIN, JOB_GROW, type Outcome } from '../config/life';
 import { DRILLS, TRAIN } from '../config/training';
 import { isHoliday, type Life } from './life';
 
@@ -40,6 +41,15 @@ export function drill(l: Life, k: PathId): number {
   tire(l, 'drill');
   l.log.push({ label: `${DRILLS[k].name}　${TRAITS[k].name}+${n}`, pay: 0, rating: 0 });
   return n;
+}
+/** 仕事がうまくいった分だけ、その仕事に合う能力が上がる。上がった能力と量。上がらなければ null */
+export function learn(l: Life, kind: keyof typeof JOB_GROW, r: Outcome): { k: PathId; n: number } | null {
+  const k = JOB_GROW[kind],
+    n = Math.min(TRAIN.max - l.body[k], JOB_GAIN[r] ?? 0);
+  if (n <= 0) return null;
+  l.body[k] += n;
+  l.log.push({ label: `仕事で成長　${TRAITS[k].name}+${n}`, pay: 0, rating: 0 });
+  return { k, n };
 }
 /** 眠る。疲れが取れる。決まった回数を全部こなしていれば、体力も少し上がる。上がった量を返す */
 export function sleepWell(l: Life): number {

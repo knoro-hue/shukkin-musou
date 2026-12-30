@@ -27,7 +27,7 @@ import { Palette } from './palette';
 import type { CatActions } from './catui';
 import type { GachaActions } from './gachaui';
 import type { GearTab, WearActions } from './wearui';
-import { HomeUi } from './homeui';
+import { TestUi } from './testui';
 import { suitText } from '../config/wear';
 import type { RoomActions } from './roomui';
 import { CHAPTERS, cluesOf, SAGA, sagaNow } from '../story/saga';
@@ -70,7 +70,8 @@ export interface MenuActions {
   continueRun(): void;
   /** もう一方の保存の続き */ other(): void;
   practice(): void;
-  /** 木人道場を開く */ dojo(): void;
+  /** テストモードを開く / 試している間か */ tests(): void;
+  testing(): boolean;
   settings(s: Settings): void;
   /** 画面を読み込み直す */ renew(): void;
   /** 翌朝へ。near は会社の近くから */ nextDay(near: boolean): void;
@@ -89,7 +90,7 @@ export interface NightActions {
   repay(): boolean;
 }
 /** メニューの中身：題名・主人公選び・設定・自宅・結果 */
-export class Ui extends HomeUi {
+export class Ui extends TestUi {
   title(a: MenuActions, run: Kept | null, shelf: Kept | null, s: Settings) {
     const again = () => this.title(a, run, shelf, s),
       kept = (plus: boolean) => [run, shelf].some((q) => q?.plus === plus),
@@ -111,7 +112,7 @@ export class Ui extends HomeUi {
       ${run ? `<button class="btn main" data-a="cont">つづきから<small>${run.note}</small></button>` : `<button class="btn main" data-a="new">${name.new}</button>`}
       ${shelf ? `<button class="btn" data-a="other">${shelf.plus ? '強くての続き' : 'ふつうの続き'}<small>${shelf.note}</small></button>` : ''}
       <div class="row">${run ? `<button class="btn" data-a="new">${name.new}</button>` : ''}<button class="btn" data-a="plus">${name.plus}</button></div>
-      <div class="row"><button class="btn" data-a="style">キャラ設定</button><button class="btn" data-a="dojo">木人道場</button></div>
+      <div class="row"><button class="btn" data-a="style">キャラ設定</button><button class="btn" data-a="test">テストモード</button></div>
       <div class="row"><button class="btn" data-a="roster">エグゼクティブ名簿</button><button class="btn" data-a="set">設定</button></div>`,
         '',
         {
@@ -123,7 +124,7 @@ export class Ui extends HomeUi {
             this.tab = 'wear';
             a.edit();
           },
-          dojo: () => a.dojo(),
+          test: () => a.tests(),
           roster: () => this.roster(again),
           set: () => this.settings(a, s, again),
         },
@@ -422,7 +423,7 @@ export class Ui extends HomeUi {
       ].filter(Boolean);
     this.hub(
       {
-        title: off ? '自宅・休日' : '自宅・夜',
+        title: `${off ? '自宅・休日' : '自宅・夜'}${a.testing() ? '（テスト）' : ''}`,
         note: `${dateOf(l.day).text}　第${weekOf(l.day)}週<br>${yen(l.money)}${l.debt ? `　借金 ${yen(l.debt)}` : ''}<br>${tiredText(l)}`,
       },
       [
@@ -482,6 +483,7 @@ export class Ui extends HomeUi {
           { id: 'shop', name: '買い物', note: l.debt ? '返済' : '', go: () => this.shop(l, n, a.wear, again) },
           { id: 'log', name: '記録', note: '', go: () => this.diary(a, l, st, again) },
           { id: 'set', name: '設定', note: '', go: () => this.settings(a, s, again, true) },
+          ...(a.testing() ? [{ id: 'end', name: 'テストを終える', note: '', go: () => a.tests() }] : []),
         ],
         acts,
       ).replace('hub-links', 'hub-links two'),
@@ -640,9 +642,9 @@ export class Ui extends HomeUi {
   /** fight は戦いに負けたとき */
   gameOver(a: MenuActions, fight: boolean) {
     this.open(
-      `<h2>本日は体調不良</h2><p>目が回った…。少し休めば大丈夫。</p><button class="btn main" data-a="r">${fight ? 'もう一度戦う' : 'すぐに復帰する'}</button>${fight ? '<button class="btn" data-a="l">保存した所から</button>' : ''}<button class="btn" data-a="t">タイトルへ</button>`,
+      `<h2>本日は体調不良</h2><p>目が回った…。少し休めば大丈夫。</p><button class="btn main" data-a="r">${fight ? 'もう一度戦う' : 'すぐに復帰する'}</button>${fight ? `<button class="btn" data-a="l">${a.testing() ? 'テストモードへ戻る' : '保存した所から'}</button>` : ''}<button class="btn" data-a="t">タイトルへ</button>`,
       'dim',
-      { r: () => a.retry(), l: () => a.reload(), t: () => a.title() },
+      { r: () => a.retry(), l: () => (a.testing() ? a.tests() : a.reload()), t: () => a.title() },
     );
   }
   private cards(times: Partial<Record<BossId, number>>) {

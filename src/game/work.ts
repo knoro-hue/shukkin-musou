@@ -1,12 +1,14 @@
 import { type Toil } from '../config/fatigue';
 import { tire } from '../life/fatigue';
-import { DELTA, LIFE } from '../config/life';
+import { DELTA, LIFE, type Outcome } from '../config/life';
 import { MEET } from '../config/office';
 import { MY_SEAT } from '../config/stages';
 import { PLAYER } from '../config/tuning';
 import { clamp, dirTo } from '../core/math';
 import { pickJob, type Job } from '../life/jobs';
-import { Focus, roll } from '../life/life';
+import { Focus, overtimeYen, roll, signed, yen } from '../life/life';
+import { learn } from '../life/training';
+import { TRAITS } from '../config/crystal';
 import { WORK_UP } from '../config/grow';
 import { meeting, offer, overtime, reaction, refused } from '../story/script';
 import { type Actor } from '../story/story';
@@ -62,10 +64,7 @@ export abstract class WorkFlow extends TalkFlow {
         else if (r.take) this.accept(j, a);
         else {
           const ok = Math.random() < LIFE.refuseLuck + (l.body.luck / 10) * WORK_UP.luck;
-          this.say(refused(j, ok), a, () => {
-            this.outcome(ok ? 'forgiven' : 'refuse');
-            this.closeJob();
-          });
+          this.judge(j, ok ? 'forgiven' : 'refuse', refused(j, ok), a);
         }
       });
     });
@@ -81,7 +80,7 @@ export abstract class WorkFlow extends TalkFlow {
   protected accept(j: Job, a: Actor) {
     if (j.kind === 'desk') {
       this.story.home(a);
-      this.startFocus('job');
+      this.startFocus();
       return;
     }
     this.stand();
@@ -110,8 +109,7 @@ export abstract class WorkFlow extends TalkFlow {
     p.seat(MY_SEAT.x + 1.15, MY_SEAT.z, Math.PI / 2);
   }
 
-  protected startFocus(kind: 'job' | 'overtime') {
-    this.focusFor = kind;
+  protected startFocus() {
     this.focus = new Focus(Math.min(1, this.player.gauge / PLAYER.gaugeMax), Math.random, this.life.body.int);
     this.seated = true;
     this.player.seat(MY_SEAT.x, MY_SEAT.z, MY_SEAT.dir);
@@ -119,7 +117,7 @@ export abstract class WorkFlow extends TalkFlow {
     this.ui.hud(false);
     this.input.setEnabled(true);
     this.world.cam.focus = { x: MY_SEAT.x, y: 0.55, z: MY_SEAT.z, dist: 2.6, height: 1.6, yaw: 0.9 };
-    this.ui.focus(this.focus, kind === 'job' ? this.job!.title : '残業');
+    this.ui.focus(this.focus, this.job!.title);
   }
 
   protected updateFocus(real: number) {
@@ -135,22 +133,36 @@ export abstract class WorkFlow extends TalkFlow {
     this.focus = null;
     this.ui.focus(null);
     this.player.gauge *= 0.5;
-    if (this.focusFor === 'overtime') {
-      this.clock = LIFE.overtimeMin;
-      this.outcome(r === 'fail' ? 'fail' : 'overtime');
-      this.toil('overtime');
-      this.stand();
-      this.begin();
-      this.save();
-      return;
-    }
     const j = this.job!,
       a = this.story.actor(j.by)!;
     this.come(a);
-    this.say(reaction(j, r), a, () => {
-      this.outcome(r);
-      this.toil('job');
+    this.judge(j, r, reaction(j, r), a);
+  }
+
+  /** 上司のひと言と同時に、成果を札で見せる。読み終えてから、仕事を片づけて次の時刻へ進む */
+  private judge(j: Job, k: Outcome, talk: ReturnType<typeof reaction>, a: Actor | null) {
+    const r = this.outcome(k, false),
+      done = k !== 'refuse' && k !== 'forgiven',
+      up = done ? learn(this.life, j.kind, k) : null;
+    if (done) this.toil('job');
+    else this.grown();
+    this.say(talk, a, () => {
+      this.ui.verdict(null);
+      if (this.seated && j.kind === 'meeting') {
+        this.seated = false;
+        this.player.seat(MEET.me.x, MEET.me.z + 1.2, 0);
+      }
       this.closeJob();
+    });
+    this.ui.verdict({
+      job: j.title,
+      label: r.label,
+      good: k === 'great' || k === 'ok',
+      rows: [
+        ['月給', yen(r.pay, true), r.pay],
+        ['評価', signed(r.rating), r.rating],
+        ...(up ? [[TRAITS[up.k].name, `+${up.n}`, up.n] as [string, string, number]] : []),
+      ],
     });
   }
 
@@ -180,15 +192,7 @@ export abstract class WorkFlow extends TalkFlow {
   protected finishJob(r: 'great' | 'ok' | 'fail', call: boolean) {
     const j = this.job!,
       a = call ? null : this.story.actor(j.by)!;
-    this.say(reaction(j, r, call), a, () => {
-      if (this.seated) {
-        this.seated = false;
-        this.player.seat(MEET.me.x, MEET.me.z + 1.2, 0);
-      }
-      this.outcome(r);
-      this.toil('job');
-      this.closeJob();
-    });
+    this.judge(j, r, reaction(j, r, call), a);
   }
 
   /** 仕事を片づけて次の時間へ */
@@ -237,6 +241,21 @@ export abstract class WorkFlow extends TalkFlow {
     });
   }
 
+  /** 残業する。評価にも月給にも響かず、残業代だけを受け取る */
+  private stayLate() {
+    this.skip(hm(LIFE.overtimeMin), () => {
+      const l = this.life,
+        n = overtimeYen(l);
+      this.clock = Math.max(this.clock, LIFE.overtimeMin);
+      l.money += n;
+      l.sum.earned += n;
+      this.outcome('overtime', false);
+      this.toil('overtime');
+      this.begin();
+      this.ui.report({ label: `残業代 +${yen(n)}`, pay: 0, rating: 0 });
+      this.save();
+    });
+  }
   /** 残業の頼みに答える。殴り倒せば残業なしで帰れる */
   protected askOvertime(id: string) {
     const l = this.life,
@@ -257,7 +276,7 @@ export abstract class WorkFlow extends TalkFlow {
       }
       l.ask = null;
       this.story.home(a);
-      if (r.take) this.startFocus('overtime');
+      if (r.take) this.stayLate();
       else {
         this.outcome('overtimeNo');
         this.save();

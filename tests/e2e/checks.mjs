@@ -2533,6 +2533,7 @@ groups['木人道場'] = async (n) => {
     d = await phone(s.url, { save });
   const kept = () => d.page.evaluate(() => localStorage.getItem('shukkin-musou-save')),
     before = await kept();
+  await d.button('[data-a=test]');
   await d.button('[data-a=dojo]');
   await d.page.waitForFunction(() => __game.dojo.on && __game.mode === 'play', null, { timeout: 90000 });
   // 途中で打ち切って次へ移る。全技を最後まで打つのは moves.mjs

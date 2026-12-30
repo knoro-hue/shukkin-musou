@@ -6,7 +6,7 @@ import { PATH_IDS } from '../../src/config/crystal';
 import { TRAIN } from '../../src/config/training';
 import { bodyOf } from '../../src/life/total';
 import { traitsOf } from '../../src/life/crystal';
-import { actsLeft, cook, drill, freshBody, gainOf, sleepWell, wash } from '../../src/life/training';
+import { actsLeft, cook, drill, freshBody, gainOf, learn, sleepWell, wash } from '../../src/life/training';
 import { JOBS, pickJob } from '../../src/life/jobs';
 import {
   apply,
@@ -19,6 +19,7 @@ import {
   nextDay,
   nextOf,
   WEEKS,
+  overtimeYen,
   payday,
   repay,
   reviveLife,
@@ -189,6 +190,23 @@ describe('成長と買い物', () => {
     const year = 52 * (TRAIN.nights + TRAIN.holiday);
     expect(n * PATH_IDS.length).toBeGreaterThan(year * 0.7);
     expect(n * PATH_IDS.length).toBeLessThan(year * 1.3);
+  });
+  it('仕事がうまくいくと、その仕事に合う能力が上がる。失敗や断りでは上がらない', () => {
+    const l = newLife(1);
+    expect(learn(l, 'desk', 'great')).toEqual({ k: 'int', n: 3 });
+    expect(learn(l, 'errand', 'ok')).toEqual({ k: 'vit', n: 2 });
+    expect(learn(l, 'meeting', 'fail')).toBeNull();
+    l.body.dex = TRAIN.max;
+    expect(learn(l, 'meeting', 'great')).toBeNull();
+  });
+  it('残業は、しても断っても評価と月給が変わらず、した分の残業代だけが出る', () => {
+    const l = newLife(1),
+      was = [l.rating, l.pay];
+    apply(l, 'overtime');
+    apply(l, 'overtimeNo');
+    expect([l.rating, l.pay]).toEqual(was);
+    // 月給25万円なら、1時間あたり約1,488円の1.25倍で3時間
+    expect(overtimeYen(l)).toBe(5580);
   });
   it('知力を鍛えると、やる気と闘気の消費が減り、闘気がたまりやすくなる', () => {
     const l = newLife(1),

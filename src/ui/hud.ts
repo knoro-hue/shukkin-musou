@@ -305,6 +305,16 @@ export abstract class Hud {
       i.classList.toggle('hide', l.tired <= FATIGUE.free);
     });
   }
+  /** 仕事の成果の札。上司のひと言を読んでいる間、出したままにする。null で片づける */
+  verdict(v: { job: string; label: string; good: boolean; rows: [string, string, number][] } | null) {
+    this.el.report.parentElement!.querySelector('#verdict')?.remove();
+    if (!v) return;
+    const e = document.createElement('div');
+    e.id = 'verdict';
+    e.className = v.good ? 'good' : 'bad';
+    e.innerHTML = `<small>${v.job}</small><b>${v.label}</b><p>${v.rows.map(([k, t, n]) => `<span class="${n < 0 ? 'down' : n ? 'up' : ''}"><i>${k}</i>${n ? t : '±0'}</span>`).join('')}</p>`;
+    this.el.report.after(e);
+  }
   /** 給料と評価の増減 */
   report(r: LogRow) {
     const e = document.createElement('div'),

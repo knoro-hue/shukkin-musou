@@ -185,7 +185,7 @@ export abstract class BattleFlow extends HomeFlow {
     );
   }
 
-  private meet(
+  protected meet(
     b: Partial<Battle> & Pick<Battle, 'arena' | 'team' | 'lead'>,
     a: Actor | null,
     at?: { x: number; z: number },
@@ -599,7 +599,7 @@ export abstract class BattleFlow extends HomeFlow {
     b.fallen.push({ id: 'boss', who: f.who, lv: f.lv });
     w.loot.drop(f.x, 0, f.z, 36, 60);
     w.stats.bossTimes[f.who] = f.fightTime;
-    if (!this.life.plus) store.recordBoss(f.who, f.fightTime);
+    if (!this.life.plus && !this.testing) store.recordBoss(f.who, f.fightTime);
     w.fx.slow(0.2, 0.7);
     w.fx.addShake(0.7);
     w.fx.impact = 0.15;
@@ -742,6 +742,8 @@ export abstract class BattleFlow extends HomeFlow {
   }
 
   // --- 元の場所へ ---
+  /** テストモードの入口へ戻る（menu.ts） */
+  protected abstract openTests(): void;
   /** 戦いの場を片づける。元の場所はまだ隠れたまま */
   private clearArena() {
     const b = this.battle;
@@ -792,7 +794,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.hush();
     this.ui.hud(false);
     // 最上階の決着は、その場で結びへ進む
-    if (b.boss === 'H' && b.fallen.length) {
+    if (b.boss === 'H' && b.fallen.length && !this.testing) {
       this.startEnding();
       return;
     }
@@ -803,6 +805,11 @@ export abstract class BattleFlow extends HomeFlow {
         const p = this.player,
           { hp, gauge } = p;
         this.dropBattle();
+        if (this.testing) {
+          this.ui.slash(false);
+          this.openTests();
+          return;
+        }
         p.reset(b.back.x, b.back.z, hp, gauge);
         p.dir = b.back.dir;
         this.world.stage.rise(p.x, p.z);
@@ -1012,7 +1019,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.world.fx.slow(0.3, 0.8);
     audio.sfx('leave');
     audio.duck(true);
-    if (store.data.run) {
+    if (store.data.run && !this.testing) {
       store.data.run.stats.deaths = this.world.stats.deaths;
       store.flush();
     }

@@ -1,8 +1,11 @@
+import { BOSS_ORDER } from '../config/bosses';
+import { JOKER } from '../config/rivals';
+import type { TestSetup } from '../ui/testui';
 import { audio } from '../audio/audio';
 import { LIFE } from '../config/life';
 import { STAGES } from '../config/stages';
 import { RETRY_MIN_HP } from '../config/tuning';
-import { dateOf, newLife, reviveLife, weekOf, yen } from '../life/life';
+import { dateOf, newLife, reviveLife, weekOf, yen, type Life } from '../life/life';
 import { OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
 import { elementOf } from '../config/elements';
 import { WEAPONS } from '../config/weapons';
@@ -10,7 +13,7 @@ import { ITEMS, type StoreId } from '../config/items';
 import { buyItem, spendItem } from '../life/items';
 import { empower, refill } from '../life/plus';
 import { newStats, store, type RunSave } from '../save/save';
-import { opening } from '../story/script';
+import { NPCS, opening } from '../story/script';
 import type { MoveDef } from '../config/moves';
 import { garment } from '../config/wear';
 import { buyWear, putOn, strip, type AnyWear } from '../life/closet';
@@ -33,6 +36,8 @@ const VIEWS: Record<View, [number, number, number]> = {
 export abstract class MenuFlow extends BattleFlow {
   // --- メニュー操作 ---
   protected toTitle() {
+    this.testing = null;
+    this.ui.verdict(null);
     this.demo = null;
     this.token++;
     this.world.salon(false);
@@ -83,6 +88,76 @@ export abstract class MenuFlow extends BattleFlow {
       weapon: STARTERS[0],
       element: elementOf(WEAPONS[STARTERS[0]].style),
     });
+  }
+
+  // --- テストモード。遊んでいる保存には触れない ---
+  private sim: TestSetup = { best: false, lv: 0, full: true };
+  /** 入口：ボス戦の相手選び、木人、自宅 */
+  protected openTests() {
+    this.toTitle();
+    this.ui.tests(this.sim, {
+      set: (q) => {
+        this.sim = q;
+        this.openTests();
+      },
+      fight: (id) => this.spar(id),
+      dojo: () => this.openDojo(),
+      home: () => this.openRoom(),
+      back: () => this.toTitle(),
+    });
+  }
+  /** 試すための体。続きの保存があれば、その写しを使う */
+  private body(best = false): Life {
+    const { outfit } = this.life,
+      { on } = this.life.closet,
+      run = store.data.run,
+      l = best ? Object.assign(master(), { outfit }) : run ? reviveLife(clone(run.life)) : newLife(1);
+    if (best) l.closet.on = { ...on };
+    return l;
+  }
+  /** 選んだ相手と戦う。勝っても負けても逃げても、入口へ戻る */
+  private spar(id: string) {
+    const { best, lv, full } = this.sim,
+      p = this.player,
+      boss = BOSS_ORDER.find((k) => k === id);
+    this.token++;
+    this.endCinematic();
+    this.life = this.body(best);
+    if (lv) this.life.lv = lv;
+    this.testing = 'boss';
+    this.evening = false;
+    this.loadStage('akiba');
+    this.grown();
+    p.reset(0, 6.5, p.maxHp, full ? p.gaugeTop : 0);
+    p.fury = full ? p.furyTop : 0;
+    this.ui.closeSheet();
+    if (boss) {
+      this.meet({ arena: 'office', boss, flee: true, team: [], lead: { who: boss, foe: 'boss' } }, null);
+      return;
+    }
+    const d = NPCS.find((n) => n.id === id)!,
+      who = d.foe === 'joker' ? JOKER.id : d.id;
+    this.meet(
+      {
+        arena: d.stage === 'office' ? 'office' : 'street',
+        flee: true,
+        team: [{ id: d.foe, name: d.name, model: d.model, who }],
+        lead: { who, foe: d.foe },
+      },
+      null,
+    );
+  }
+  /** 自宅を試す。お金とジェムは使い放題で、鍛錬も世話も何度でもできる */
+  private openRoom() {
+    this.token++;
+    this.endCinematic();
+    const l = (this.life = this.body());
+    this.testing = 'home';
+    Object.assign(l, { phase: 'home', day: 6, bill: null, debt: 0, tired: 50, money: 9_999_999, gems: 99_999 });
+    this.grown();
+    this.player.reset(0, 0, this.player.maxHp, 0);
+    this.ui.closeSheet();
+    this.goHome();
   }
 
   /** 木人道場を開く。遊んでいる保存には触れない */
@@ -184,6 +259,8 @@ export abstract class MenuFlow extends BattleFlow {
 
   /** 保存した所から始める */
   protected load() {
+    this.testing = null;
+    this.ui.verdict(null);
     const run = store.data.run;
     if (!run) {
       this.newRun();

@@ -300,7 +300,8 @@ export class Game extends MenuFlow {
         this.flee();
       },
       title: () => this.toTitle(),
-      dojo: () => this.openDojo(),
+      tests: () => this.openTests(),
+      testing: () => !!this.testing,
       practice: () => {
         this.resume();
         if (this.mode === 'play' && !this.fighting) this.practice();
