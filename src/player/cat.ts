@@ -34,11 +34,10 @@ export class Cat {
   /** 連れて行く猫と、育ち具合 */
   become(id: CatId, s: CatState) {
     this.s = s;
-    const c = PAWS[s.paw].color;
-    if (this.model?.id === id && this.model.collar === c) return;
+    if (this.model?.id === id) return;
     this.model?.dispose();
     this.id = id;
-    this.model = new CatModel(id, c);
+    this.model = new CatModel(id);
     this.w.scene.add(this.model.group);
   }
   get name() {

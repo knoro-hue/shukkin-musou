@@ -45,11 +45,11 @@ const LEG = {
     rest: [30, -42, 4, 78],
   },
 };
-/** ひげ・首輪・鈴。目と口は絵（coat.ts） */
-function details(collar: number) {
+/** ひげ。目と口は絵（coat.ts） */
+function details() {
   const g = new GeoBag(),
-    put = (geo: THREE.BufferGeometry, c: number, p: V3, r: V3 = [0, 0, 0], bone = B.head, line = 0) =>
-      g.add(geo, c, { p, r, line }, undefined, bone),
+    put = (geo: THREE.BufferGeometry, c: number, p: V3, r: V3 = [0, 0, 0]) =>
+      g.add(geo, c, { p, r, line: 0 }, undefined, B.head),
     [, ny, nz] = NOSE;
   for (const k of [-1, 1])
     for (let i = 0; i < 3; i++) {
@@ -60,9 +60,6 @@ function details(collar: number) {
       );
       put(new THREE.TubeGeometry(c, 7, 0.0009, 3), 0xf4eee6, [0, 0, 0]);
     }
-  put(new THREE.TorusGeometry(0.1035, 0.0085, 8, 32), collar, [0, 0.292, 0.15], [Math.PI / 2 + 0.6, 0, 0], B.neck, 0.4);
-  put(new THREE.SphereGeometry(0.0165, 16, 12), 0xf0c840, [0, 0.231, 0.246], [0, 0, 0], B.neck, 0.4);
-  put(new THREE.BoxGeometry(0.018, 0.003, 0.004), 0x6a4a20, [0, 0.227, 0.2615], [0, 0, 0], B.neck);
   return g.build(true);
 }
 
@@ -210,10 +207,7 @@ export class CatModel {
   private blink = 0;
   private yaw = 0;
   private bend = 0;
-  constructor(
-    readonly id: CatId,
-    readonly collar: number,
-  ) {
+  constructor(readonly id: CatId) {
     this.bones = JOINT.map(() => new THREE.Bone());
     JOINT.forEach(([p, at], i) => {
       const o = p < 0 ? [0, 0, 0] : JOINT[p][1];
@@ -237,7 +231,7 @@ export class CatModel {
         this.parts.push(q);
       },
       m = toonMaterial();
-    const extra = details(collar),
+    const extra = details(),
       line = outlineMaterial(0.0036);
     this.lids = faceSheet().clone();
     add(body, coatMaterial());
