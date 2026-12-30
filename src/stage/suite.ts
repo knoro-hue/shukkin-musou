@@ -186,8 +186,8 @@ export class Steam {
 }
 
 /**
- * くもりガラス越しの人影。頭と肩と、髪を洗う腕だけを大きくぼかして出す。
- * 人物の模型は使わず、胸から下は湯気に溶かして形を見せない
+ * くもりガラス越しの人影。髪を洗う立ち姿を、頭から足元までぼかして出す。
+ * 人物の模型は使わず、絵文字のような素の人型にする。胸や腰の細かな線は出さない
  */
 export class Shadow {
   readonly mesh: THREE.Mesh;
@@ -210,12 +210,14 @@ export class Shadow {
             // 真ん中の枠に隠れないよう、左の扉の奥に立たせる
             vec2 q = p + vec2(.35 + sin(uT * .9) * .015 + sin(p.y * 17. + uT * 1.6) * .006, 0.);
             float s = sin(uT * 5.) * .03, head = bar(q, vec2(0., 1.5), vec2(0., 1.58), .115);
-            float body = both(bar(q, vec2(-.12, 1.22), vec2(.12, 1.22), .1), bar(q, vec2(0., 1.2), vec2(0., .5), .2));
+            float body = both(bar(q, vec2(-.12, 1.22), vec2(.12, 1.22), .1), bar(q, vec2(0., 1.2), vec2(0., .95), .145));
             body = both(body, bar(q, vec2(0., 1.3), vec2(0., 1.42), .05));
+            float legs = min(bar(q, vec2(-.07, .88), vec2(-.08, .16), .078), bar(q, vec2(.07, .88), vec2(.08, .16), .078));
+            body = both(body, legs);
             float arms = min(both(bar(q, vec2(-.18, 1.26), vec2(-.29, 1.45), .055), bar(q, vec2(-.29, 1.45), vec2(-.09, 1.64 + s), .048)),
               both(bar(q, vec2(.18, 1.26), vec2(.29, 1.45), .055), bar(q, vec2(.29, 1.45), vec2(.09, 1.64 - s), .048)));
-            float d = both(min(head, arms), body), soft = mix(.17, .055, smoothstep(.95, 1.35, p.y));
-            float a = (1. - smoothstep(-soft, soft, d)) * smoothstep(.62, 1.12, p.y);
+            float d = both(min(head, arms), body), soft = mix(.075, .05, smoothstep(.6, 1.3, p.y));
+            float a = (1. - smoothstep(-soft, soft, d)) * mix(.45, 1., smoothstep(.1, .8, p.y));
             // 浴びている間はガラスがくもり、奥の水栓も見えにくくなる
             gl_FragColor = vec4(mix(vec3(.9, .92, .94), vec3(.3, .36, .45), a * .85), uK * mix(.6, .82, a));
           }`,
