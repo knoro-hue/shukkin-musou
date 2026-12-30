@@ -185,6 +185,52 @@ export class Steam {
   }
 }
 
+/**
+ * くもりガラス越しの人影。頭と肩と、髪を洗う腕だけを大きくぼかして出す。
+ * 人物の模型は使わず、胸から下は湯気に溶かして形を見せない
+ */
+export class Shadow {
+  readonly mesh: THREE.Mesh;
+  on = false;
+  private u = { uT: { value: 0 }, uK: { value: 0 } };
+  constructor(x: number, z: number) {
+    this.mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(BATH.w - 0.06, 2),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        // 奥の水栓の輪郭線が、ガラスの上に描かれないようにする
+        depthWrite: true,
+        uniforms: this.u,
+        vertexShader:
+          'varying vec2 p; void main() { p = vec2(position.x, position.y + 1.09); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+        fragmentShader: `uniform float uT, uK; varying vec2 p;
+          float bar(vec2 q, vec2 a, vec2 b, float r) { vec2 d = b - a; return length(q - a - d * clamp(dot(q - a, d) / dot(d, d), 0., 1.)) - r; }
+          float both(float a, float b) { float h = clamp(.5 + .5 * (b - a) / .07, 0., 1.); return mix(b, a, h) - .07 * h * (1. - h); }
+          void main() {
+            // 真ん中の枠に隠れないよう、左の扉の奥に立たせる
+            vec2 q = p + vec2(.35 + sin(uT * .9) * .015 + sin(p.y * 17. + uT * 1.6) * .006, 0.);
+            float s = sin(uT * 5.) * .03, head = bar(q, vec2(0., 1.5), vec2(0., 1.58), .115);
+            float body = both(bar(q, vec2(-.12, 1.22), vec2(.12, 1.22), .1), bar(q, vec2(0., 1.2), vec2(0., .5), .2));
+            body = both(body, bar(q, vec2(0., 1.3), vec2(0., 1.42), .05));
+            float arms = min(both(bar(q, vec2(-.18, 1.26), vec2(-.29, 1.45), .055), bar(q, vec2(-.29, 1.45), vec2(-.09, 1.64 + s), .048)),
+              both(bar(q, vec2(.18, 1.26), vec2(.29, 1.45), .055), bar(q, vec2(.29, 1.45), vec2(.09, 1.64 - s), .048)));
+            float d = both(min(head, arms), body), soft = mix(.17, .055, smoothstep(.95, 1.35, p.y));
+            float a = (1. - smoothstep(-soft, soft, d)) * smoothstep(.62, 1.12, p.y);
+            // 浴びている間はガラスがくもり、奥の水栓も見えにくくなる
+            gl_FragColor = vec4(mix(vec3(.9, .92, .94), vec3(.3, .36, .45), a * .85), uK * mix(.6, .82, a));
+          }`,
+      }),
+    );
+    this.mesh.position.set(x, 1.09, z);
+    this.mesh.renderOrder = 4;
+  }
+  update(dt: number) {
+    this.u.uT.value += dt;
+    this.u.uK.value = this.on ? Math.min(1, this.u.uK.value + dt * 1.6) : 0;
+    this.mesh.visible = this.on;
+  }
+}
+
 /** 作業机と、読書の椅子。どちらも人が座る所の真ん中と、向き */
 export const DESK = { x: -5.35, z: -0.22, dir: 0, top: 0.72, seat: 0.46, edge: 0.19 };
 export const CHAIR = { x: -1.95, z: 0.32, dir: 0.5, seat: 0.43, edge: 0.27 };

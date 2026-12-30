@@ -1,4 +1,6 @@
-import { caresLeft } from '../life/cats';
+import { caresLeft, myCat, type CatState } from '../life/cats';
+import { actsLeft } from '../life/training';
+import { TRAIN } from '../config/training';
 import { titleOfPiece } from '../life/affix';
 import { armOf, armState, pieceOf } from '../life/arms';
 import { AVATAR_IDS, AVATARS, type AvatarDef, type AvatarId, type Colors, type DyeId } from '../config/avatars';
@@ -384,45 +386,110 @@ export class Ui extends HomeUi {
       { back },
     );
   }
-  /** 自宅。鍛える・整える・寝るを、1枚の画面から選ぶ */
+  /** 自宅。札は5つで、押すと中身が開く。身支度や設定は、右上の「メニュー」にまとめる */
   day(a: MenuActions, l: Life, st: RunStats, n: NightActions, s: Settings) {
     const again = () => this.day(a, l, st, n, s),
       off = isHoliday(l.day),
       last = l.day >= LIFE.days,
-      next = dateOf(nextOf(l.day));
+      next = dateOf(nextOf(l.day)),
+      left = actsLeft(l),
+      washed = l.washed === l.day,
+      ate = l.ate === l.day,
+      baths = +!washed + +!ate,
+      cares = caresLeft(l),
+      acts: Record<string, () => void> = {
+        yes: () => n.sleep(),
+        no: () => {
+          this.leafAt = null;
+          again();
+        },
+      },
+      rest = [
+        left && `鍛錬あと${left}回`,
+        baths && `リフレッシュあと${baths}つ`,
+        cares && `猫の世話あと${cares}つ`,
+      ].filter(Boolean);
     this.hub(
-      l,
       {
         title: off ? '自宅・休日' : '自宅・夜',
-        note: `${dateOf(l.day).text}　第${weekOf(l.day)}週　${yen(l.money)}${l.debt ? `　借金 ${yen(l.debt)}` : ''}`,
+        note: `${dateOf(l.day).text}　第${weekOf(l.day)}週<br>${yen(l.money)}${l.debt ? `　借金 ${yen(l.debt)}` : ''}`,
       },
-      (k) => n.train(k),
       [
-        { id: 'wash', name: 'シャワー', note: '', done: l.washed === l.day, go: () => n.shower() },
-        { id: 'cook', name: '料理', note: '', done: l.ate === l.day, go: () => n.cook() },
-        { id: 'gear', name: '装備', note: '', go: () => this.gear(a, again) },
-        { id: 'bag', name: '持ち物', note: '', go: () => a.bag(again) },
         {
-          id: 'gacha',
-          name: '福引',
-          note: l.gems >= 1000 ? '10回' : '',
-          go: () => this.gacha(l, a.gacha, again),
+          id: 'train',
+          name: '鍛錬',
+          note: left ? `あと${left}回` : '終わり',
+          body: this.drills(l, acts, (k) => n.train(k)),
+        },
+        {
+          id: 'fresh',
+          name: 'リフレッシュ',
+          note: baths ? `あと${baths}つ` : '終わり',
+          body: this.links(
+            [
+              {
+                id: 'wash',
+                name: 'シャワー',
+                note: washed
+                  ? '今日はもう浴びた'
+                  : `やる気+${TRAIN.shower.zeal}　大成功率+${TRAIN.shower.great * 100}%`,
+                done: washed,
+                go: () => n.shower(),
+              },
+              {
+                id: 'cook',
+                name: `料理 ${yen(TRAIN.meal.yen)}`,
+                note: ate ? '今日はもう食べた' : `HP+${TRAIN.meal.heal * 100}%　鍛錬+${TRAIN.meal.acts}回`,
+                done: ate,
+                go: () => n.cook(),
+              },
+            ],
+            acts,
+          ).replace('hub-links', 'hub-links two'),
         },
         {
           id: 'cat',
           name: '猫の世話',
-          note: '',
-          done: !caresLeft(l),
-          go: () => this.cats(l, a.cat, true, again),
+          note: cares ? `あと${cares}つ` : '終わり',
+          body: this.careList(l, a.cat, acts, () => this.paws(l, a.cat, again)),
         },
-        { id: 'shop', name: '買い物', note: l.debt ? '返済' : '', go: () => this.shop(l, n, a.wear, again) },
         { id: 'room', name: '模様替え', note: '', go: () => this.decorate(l, a.room, again) },
-        { id: 'log', name: '記録', note: '', go: () => this.diary(a, l, st, again) },
-        { id: 'set', name: '設定', note: '', go: () => this.settings(a, s, again, true) },
+        last
+          ? { id: 'sleep', name: '一年を振り返る', note: '', go: () => a.nextDay(false) }
+          : {
+              id: 'sleep',
+              name: '寝る',
+              note: `次は${off ? '出勤日' : '休日'}`,
+              body: `<div class="hub-ask"><b>本当に寝ますか？</b><p>次は ${next.text}${rest.length ? `<br>残り：${rest.join('・')}` : ''}</p><div class="hub-links two"><button class="btn main" data-a="yes">寝る</button><button class="btn" data-a="no">まだ寝ない</button></div></div>`,
+            },
       ],
-      last
-        ? { text: '一年を振り返る', note: '365日、おつかれさま', go: () => a.nextDay(false) }
-        : { text: '寝る', note: `次は ${next.text}　${off ? '出勤日' : '休日'}`, go: () => n.sleep() },
+      this.links(
+        [
+          { id: 'gear', name: '装備', note: '', go: () => this.gear(a, again) },
+          { id: 'bag', name: '持ち物', note: '', go: () => a.bag(again) },
+          { id: 'gacha', name: '福引', note: l.gems >= 1000 ? '10回' : '', go: () => this.gacha(l, a.gacha, again) },
+          { id: 'shop', name: '買い物', note: l.debt ? '返済' : '', go: () => this.shop(l, n, a.wear, again) },
+          { id: 'log', name: '記録', note: '', go: () => this.diary(a, l, st, again) },
+          { id: 'set', name: '設定', note: '', go: () => this.settings(a, s, again, true) },
+        ],
+        acts,
+      ).replace('hub-links', 'hub-links three'),
+      acts,
+      again,
+    );
+  }
+  /** 猫の世話の結果。動きに重ねて、レベルと変わった所を出す */
+  catGrown(l: Life, title: string, said: string, was: CatState, go: () => void) {
+    const up = myCat(l).lv - was.lv,
+      got = this.learnt(l, was);
+    this.grown(
+      l,
+      title,
+      `${up ? `<b class="rk">レベルが${up}上がった！</b>` : said}${got.length ? `<br><b class="rk">${got.join('<br>')}</b>` : ''}`,
+      [],
+      this.catGains(l, was),
+      [{ text: 'もどる', go }],
+      `<div class="to-side">${this.catBar(l, was)}</div>`,
     );
   }
   /** 今日の増減と出来事 */

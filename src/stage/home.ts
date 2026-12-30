@@ -7,7 +7,7 @@ import { Atlas, fitText, repeatTexture } from '../render/textures';
 import { disposeGroup, Panels } from './panels';
 import type { Scenery } from './scenery';
 import { BED, BED_X, quilt, SHAPES } from './furniture';
-import { catThings, BATH, book, kitchen, MONO, shower, Steam, study } from './suite';
+import { catThings, BATH, book, kitchen, MONO, Shadow, shower, Steam, study } from './suite';
 import { freshRoom, type Room } from '../life/room';
 
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -303,6 +303,8 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
   // 寝室とシャワー室の境、キッチン
   const wet = shower(b, H, back, wh);
   glassed.push(wet);
+  const shadow = new Shadow(wet.position.x, wet.position.z - 0.12);
+  glassed.push(shadow.mesh);
   side(H - BATH.w - 0.02, back, back + BATH.d + 0.02, 0.06);
   kitchen(b, -H, back);
   study(b);
@@ -433,6 +435,7 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
     group,
     bar,
     steam,
+    shadow,
     book: novel,
     cares,
     tuck(on, thick = 1) {
@@ -444,6 +447,7 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
     boxes: [],
     update(_t, dt) {
       steam.update(dt);
+      shadow.update(dt);
     },
     dispose() {
       disposeGroup(group);

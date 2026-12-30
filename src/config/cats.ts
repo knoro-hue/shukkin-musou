@@ -57,9 +57,12 @@ export const PERKS = {
 export type PerkId = keyof typeof PERKS;
 /** 世話。どれも1日1回。ごはんは FOODS から選ぶ */
 export type CareId = 'feed' | 'play' | 'brush';
-export const CARES: Record<Exclude<CareId, 'feed'>, { name: string; note: string; xp: number; bond: number }> = {
-  play: { name: 'じゃらして遊ぶ', note: '経験が多め', xp: 18, bond: 4 },
-  brush: { name: 'ブラッシング', note: 'なつきが多め', xp: 10, bond: 9 },
+export const CARES: Record<
+  Exclude<CareId, 'feed'>,
+  { name: string; /** 札に出す短い名前 */ short: string; note: string; xp: number; bond: number }
+> = {
+  play: { name: 'じゃらして遊ぶ', short: '遊ぶ', note: '経験が多め', xp: 18, bond: 4 },
+  brush: { name: 'ブラッシング', short: 'ブラシ', note: 'なつきが多め', xp: 10, bond: 9 },
 };
 /** ごはん。1日1回 */
 export const FOODS = [

@@ -8,7 +8,7 @@ import { actsLeft, cook, drill, greatOf, sleepWell, wash } from '../life/trainin
 import { BATH, CHAIR, DESK, KITCHEN } from '../stage/suite';
 import { totalOf } from '../life/total';
 import { CARES, CATS, FOODS, type CareId } from '../config/cats';
-import { cared, caresLeft, feed, myCat, tend } from '../life/cats';
+import { cared, feed, myCat, tend } from '../life/cats';
 import {
   dateOf,
   dunning,
@@ -60,6 +60,7 @@ export abstract class HomeFlow extends WorkFlow {
     }
     this.room();
     this.save();
+    this.ui.fresh();
     this.night();
   }
 
@@ -87,10 +88,12 @@ export abstract class HomeFlow extends WorkFlow {
     m.shut = false;
     m.group.visible = true;
     this.world.stage.tuck(false);
+    this.rackUp();
     this.sitOn(SOFA, 'sit');
     p.stick = { x: 0, y: 0, mag: 0 };
     this.nest(this.life.room);
     if (this.world.stage.steam) this.world.stage.steam.at = null;
+    if (this.world.stage.shadow) this.world.stage.shadow.on = false;
     if (this.world.stage.book) this.world.stage.book.visible = false;
     for (const m of Object.values(this.world.stage.cares ?? {})) m.visible = false;
     this.world.cam.focus = { x: x - 0.55, y: 0.95, z: z - 0.3, dist: 4.4, height: 1.55, yaw: -0.36, shift: 0.13 };
@@ -157,9 +160,16 @@ export abstract class HomeFlow extends WorkFlow {
     };
   }
 
-  // --- 鍛える・寝る：動きを見せてから、能力の一覧で結果を見せる ---
-  /** 見せている動き。t は経った秒、end は終えたときにすること */
-  private move: { k: Deed; t: number; sec: number; show: (k: number) => void; end: () => void } | null = null;
+  // --- 鍛える・寝る：動きを見せ、そのまま続けながら、変わった所を重ねて見せる ---
+  /** 見せている動き。t は経った秒、end は終えたときにすること。over は、結果を出した後も動きだけ続けている間 */
+  private move: {
+    k: Deed;
+    t: number;
+    sec: number;
+    over: boolean;
+    show: (k: number) => void;
+    end: () => void;
+  } | null = null;
   /**
    * 椅子に座らせる。人によって脚の長さが違うので、姿勢を取らせてから測り、
    * 膝の裏が座面の前の縁に、ももが座面に乗る所へ体をずらす
@@ -204,12 +214,13 @@ export abstract class HomeFlow extends WorkFlow {
         yaw: k === 'str' ? -0.75 : -1.75,
       };
     } else if (k === 'shower') {
-      // くもりガラスの奥は、湯気だけを見せる
+      // くもりガラスの奥は、湯気と、頭と肩のぼけた人影だけを見せる
       const x = this.def.half - BATH.w / 2,
         z = this.def.zMin + BATH.d;
       at(x, z - 0.8, 0, 'stand');
       cat.stay(x - 0.62, z + 0.75, 2.6);
       if (this.world.stage.steam) this.world.stage.steam.at = { p: [x, 0.5, z - 0.5], w: 1, h: 2.1 };
+      if (this.world.stage.shadow) this.world.stage.shadow.on = true;
       cam.focus = { x: x - 0.15, y: 1.12, z: z - 0.1, dist: 3.1, height: 1.5, yaw: -0.32 };
     } else if (k === 'cook') {
       at(KITCHEN.x, KITCHEN.stand, 0, 'cook');
@@ -274,12 +285,11 @@ export abstract class HomeFlow extends WorkFlow {
     }
     cam.snap();
     const done = () => {
-      if (!this.move) return;
-      this.move = null;
-      this.demo = null;
+      if (!this.move || this.move.over) return;
+      this.move.over = true;
       end();
     };
-    this.move = { k, t: 0, sec, end: done, show: this.ui.acting(title, note, done) };
+    this.move = { k, t: 0, sec, over: false, end: done, show: this.ui.acting(title, note, done) };
   }
   private train(k: PathId) {
     const l = this.life,
@@ -289,10 +299,8 @@ export abstract class HomeFlow extends WorkFlow {
     audio.sfx('swing');
     this.act(k, d.name, `${TRAITS[k].name}を鍛えている……`, TRAIN.sec, () => {
       const got = drill(l, k);
-      this.rackUp();
       this.grown();
       this.save();
-      this.lounge();
       if (!got) {
         this.night();
         return;
@@ -307,7 +315,7 @@ export abstract class HomeFlow extends WorkFlow {
         [],
         [
           {
-            text: '自宅へもどる',
+            text: 'もどる',
             note: left ? `あと${left}回鍛えられる` : '今日の鍛錬は終わり',
             go: () => this.night(),
           },
@@ -335,7 +343,6 @@ export abstract class HomeFlow extends WorkFlow {
       wash(l);
       this.player.addGauge(TRAIN.shower.zeal);
       this.save();
-      this.lounge();
       audio.sfx('clear');
       this.ui.grown(
         l,
@@ -346,7 +353,7 @@ export abstract class HomeFlow extends WorkFlow {
           { name: 'やる気', was: a[1], now: this.vigor()[1] },
           { name: '大成功率', was: before, now: rate() },
         ],
-        [{ text: '自宅へもどる', go: () => this.night() }],
+        [{ text: 'もどる', go: () => this.night() }],
       );
     });
   }
@@ -364,7 +371,6 @@ export abstract class HomeFlow extends WorkFlow {
       cook(l);
       p.heal(p.maxHp * TRAIN.meal.heal);
       this.save();
-      this.lounge();
       audio.sfx('clear');
       this.ui.grown(
         l,
@@ -375,7 +381,7 @@ export abstract class HomeFlow extends WorkFlow {
           { name: 'いまのHP', was: a[0], now: this.vigor()[0] },
           { name: '鍛錬の残り', was: `${left}回`, now: `${actsLeft(l)}回` },
         ],
-        [{ text: '自宅へもどる', go: () => this.night() }],
+        [{ text: 'もどる', go: () => this.night() }],
       );
     });
   }
@@ -384,15 +390,10 @@ export abstract class HomeFlow extends WorkFlow {
     const l = this.life,
       s = myCat(l),
       name = CATS[l.cat].name,
-      [title, note, said, xp] = {
-        feed: [FOODS[i].name, `${name}が食べている……`, `${name}は、皿までなめた`, FOODS[i].xp] as const,
-        play: [CARES.play.name, `${name}がじゃれている……`, `${name}は、満足そうだ`, CARES.play.xp] as const,
-        brush: [
-          CARES.brush.name,
-          `${name}がのどを鳴らしている……`,
-          `${name}の毛が、つやつやになった`,
-          CARES.brush.xp,
-        ] as const,
+      [title, note, said] = {
+        feed: [FOODS[i].name, `${name}が食べている……`, `${name}は、皿までなめた`] as const,
+        play: [CARES.play.name, `${name}がじゃれている……`, `${name}は、満足そうだ`] as const,
+        brush: [CARES.brush.name, `${name}がのどを鳴らしている……`, `${name}の毛が、つやつやになった`] as const,
       }[k];
     if (cared(l, k)) return k === 'feed' ? 'もうおなかいっぱい。また今度' : 'もう、そっとしておこう';
     if (k === 'feed' && l.money < FOODS[i].cost) return 'お金が足りない';
@@ -403,21 +404,8 @@ export abstract class HomeFlow extends WorkFlow {
       else tend(l, k);
       this.grown();
       this.save();
-      this.lounge();
       audio.sfx(s.lv > was.lv ? 'clear' : 'perfect');
-      const left = caresLeft(l);
-      this.ui.catGrown(l, title, said, { was, now: { ...s }, xp }, [
-        ...(left
-          ? [
-              {
-                text: '世話をつづける',
-                note: `今日はあと${left}つ`,
-                go: () => this.ui.cats(l, this.actions.cat, true, () => this.night()),
-              },
-            ]
-          : []),
-        { text: '自宅へもどる', go: () => this.night() },
-      ]);
+      this.ui.catGrown(l, title, said, was, () => this.night());
     });
     return '';
   }
@@ -435,6 +423,11 @@ export abstract class HomeFlow extends WorkFlow {
       this.save();
       this.ui.fade(false);
       const b = this.vigor(),
+        // 起き上がってから、次の日へ
+        leave = (near: boolean) => {
+          this.lounge();
+          this.morning(near);
+        },
         off = isHoliday(l.day),
         next = dateOf(nextOf(l.day)).text;
       audio.sfx('clear');
@@ -453,10 +446,10 @@ export abstract class HomeFlow extends WorkFlow {
         ],
         off
           ? [
-              { text: `${next}　出勤する`, note: `${WORLD.station}から歩く`, go: () => this.morning(false) },
-              { text: '会社の近くまで早送り', go: () => this.morning(true) },
+              { text: '出勤する', note: `${next}　駅から歩く`, go: () => leave(false) },
+              { text: '会社の前から', note: '早送り', go: () => leave(true) },
             ]
-          : [{ text: `${next}　休日へ`, note: '会社は休み。もう一度鍛えられる', go: () => this.morning(false) }],
+          : [{ text: '休日へ', note: `${next}　もう一度鍛えられる`, go: () => leave(false) }],
       );
     });
   }
@@ -466,13 +459,15 @@ export abstract class HomeFlow extends WorkFlow {
     if (!d) return;
     const was = d.t;
     d.t += real;
-    d.show(d.t / d.sec);
+    // 結果を出した後は、音を止めて動きだけを続ける
+    const loud = !d.over;
+    if (loud) d.show(d.t / d.sec);
     this.player.model.group.visible = d.k !== 'shower';
-    if ((d.k === 'shower' || d.k === 'cook') && Math.floor(d.t * 5) !== Math.floor(was * 5))
+    if (loud && (d.k === 'shower' || d.k === 'cook') && Math.floor(d.t * 5) !== Math.floor(was * 5))
       audio.sfx(d.k === 'shower' ? 'rain' : 'sizzle');
-    if (d.k === 'vit' && Math.floor(d.t * 2.9) !== Math.floor(was * 2.9)) audio.sfx('push');
-    if (d.k === 'int' && Math.floor(d.t / 1.1) !== Math.floor(was / 1.1)) audio.sfx('paper');
-    if (d.k === 'sleep' && d.t > d.sec - 1 && was <= d.sec - 1) this.ui.fade(true, '……');
+    if (loud && d.k === 'vit' && Math.floor(d.t * 2.9) !== Math.floor(was * 2.9)) audio.sfx('push');
+    if (loud && d.k === 'int' && Math.floor(d.t / 1.1) !== Math.floor(was / 1.1)) audio.sfx('paper');
+    if (loud && d.k === 'sleep' && d.t > d.sec - 1 && was <= d.sec - 1) this.ui.fade(true, '……');
     const { bar, book } = this.world.stage,
       m = this.player.model;
     // 立ち姿を、あおむけに倒す
@@ -488,15 +483,15 @@ export abstract class HomeFlow extends WorkFlow {
         book.rotation.set(0.85, this.player.dir, 0, 'YXZ');
       }
     }
-    this.careTick(d.k, d.t, was);
-    if (d.t >= d.sec) d.end();
+    this.careTick(d.k, d.t, was, loud);
+    if (loud && d.t >= d.sec) d.end();
   }
   /** 世話の1コマ：じゃらしの先を追って跳ぶ、背中をとかす */
-  private careTick(k: Deed, t: number, was: number) {
+  private careTick(k: Deed, t: number, was: number, loud: boolean) {
     const T = this.world.stage.cares,
       m = this.player.model,
       { cat, events } = this.world,
-      beat = (n: number) => Math.floor(t * n) !== Math.floor(was * n);
+      beat = (n: number) => loud && Math.floor(t * n) !== Math.floor(was * n);
     if (!T || (k !== 'feed' && k !== 'play' && k !== 'brush')) return;
     if (k === 'feed') {
       if (beat(2.6)) audio.sfx('paper');
@@ -519,7 +514,7 @@ export abstract class HomeFlow extends WorkFlow {
       T.rod.scale.set(1, d.length(), 1);
       T.tip.position.copy(tip);
       cat.pin(up > 0.25 ? 'leap' : 'swipe', cx, up * 0.32, cz, Math.atan2(tip.x - cx, tip.z - cz));
-      if (up > 0.25 && Math.max(0, Math.sin(was * 2.6)) ** 2 <= 0.25) audio.sfx('push');
+      if (loud && up > 0.25 && Math.max(0, Math.sin(was * 2.6)) ** 2 <= 0.25) audio.sfx('push');
       return;
     }
     // 背中に沿って、頭のほうから尻尾のほうへ

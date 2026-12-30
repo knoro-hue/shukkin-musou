@@ -263,6 +263,10 @@ export class Stage {
   get steam() {
     return this.scenery.steam;
   }
+  /** シャワーのガラスに映る人影 */
+  get shadow() {
+    return this.scenery.shadow;
+  }
   /** 猫の世話の道具 */
   get cares() {
     return this.scenery.cares;

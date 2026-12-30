@@ -10,12 +10,6 @@ export interface CatActions {
   /** 世話を始める。始まれば空文字、できなければ理由。i はごはんの番号 */ care(k: CareId, i?: number): string;
 }
 type Tab = 'paw' | 'care';
-/** 世話の前後で変わったこと */
-export interface CatGain {
-  was: CatState;
-  now: CatState;
-  xp: number;
-}
 
 /** 猫の画面：手・世話の2枚 */
 export abstract class CatUi extends ForgeUi {
@@ -82,42 +76,59 @@ export abstract class CatUi extends ForgeUi {
       acts,
     );
   }
-
-  /** 世話の結果：レベル、経験、覚えたこと */
-  catGrown(
-    l: Life,
-    title: string,
-    said: string,
-    g: CatGain,
-    buttons: { text: string; note?: string; go: () => void }[],
-  ) {
-    const { was, now } = g,
-      up = now.lv - was.lv,
-      full = now.lv >= CAT.max,
-      n = (v: number) => Math.round(v),
-      learnt = [
-        ...pawsOf(l.cat, now.lv)
-          .filter((p) => !pawsOf(l.cat, was.lv).includes(p))
-          .map((p) => `「${PAWS[p].name}」を覚えた`),
-        ...(Object.keys(PERKS) as PerkId[])
-          .filter((k) => hasPerk(now, k) && !hasPerk(was, k))
-          .map((k) => `特技「${PERKS[k].name}」が身についた`),
-      ],
-      row = (name: string, a: number, b: number, unit = '') =>
-        `<b>${name}</b><span>${a}${unit}${a === b ? '' : `→<strong class="rk">${b}${unit}</strong>`}</span>`;
-    this.open(
-      `<h2>${title}</h2><p>${up ? `<b class="rk">${CATS[l.cat].name}のレベルが${up}上がった！</b>` : said}</p><div class="arm-head">${pawMark()}<div><b>${CATS[l.cat].name}</b><u><s style="width:${full ? 100 : (now.xp / CAT.need(now.lv)) * 100}%"></s></u></div><em>Lv<strong>${up ? `${was.lv}→${now.lv}` : now.lv}</strong></em></div><div class="help cat-gain">${row(
-        'なつき度',
-        n(was.bond),
-        n(now.bond),
-      )}${row('猫パンチの威力', n(pawPower(l.cat, was, 'punch')), n(pawPower(l.cat, now, 'punch')))}${row('癒やしの手の回復', n(pawPower(l.cat, was, 'heal')), n(pawPower(l.cat, now, 'heal')))}<b>経験</b><span>+${g.xp}${full ? '（最大）' : `　次のレベルまで あと${CAT.need(now.lv) - now.xp}`}</span></div>${learnt.map((t) => `<p><b class="rk">${t}</b></p>`).join('')}${buttons
-        .map(
-          (b, i) =>
-            `<button class="btn${i ? '' : ' main'}" data-a="b${i}">${b.text}${b.note ? `<small>${b.note}</small>` : ''}</button>`,
-        )
-        .join('')}`,
-      'dark grown',
-      Object.fromEntries(buttons.map((b, i) => [`b${i}`, b.go])),
-    );
+  /** 戦いの手を選ぶ画面を開く */
+  protected paws(l: Life, a: CatActions, back: () => void) {
+    this.leaf = 'paw';
+    this.cats(l, a, true, back);
+  }
+  /** 猫のレベルと、次のレベルまでの経験 */
+  protected catBar(l: Life, was = myCat(l)) {
+    const s = myCat(l),
+      full = s.lv >= CAT.max;
+    return `<div class="arm-head cat-bar">${pawMark()}<div><b>${CATS[l.cat].name}</b><u><s style="width:${full ? 100 : (s.xp / CAT.need(s.lv)) * 100}%"></s></u></div><em>Lv<strong>${s.lv > was.lv ? `${was.lv}→${s.lv}` : s.lv}</strong>${full ? '最大' : `あと${CAT.need(s.lv) - s.xp}`}</em></div>`;
+  }
+  /** 猫の世話の中身：ごはん3種と、遊ぶ・ブラッシング */
+  protected careList(l: Life, a: CatActions, acts: Record<string, () => void>, more: () => void) {
+    const ate = cared(l, 'feed'),
+      go = (id: string, run: () => string) => {
+        acts[id] = () => {
+          const no = run();
+          if (no) this.toast(no, 1.8);
+        };
+      };
+    acts.paws = more;
+    FOODS.forEach((_, i) => go(`food${i}`, () => a.care('feed', i)));
+    return `${this.catBar(l)}<div class="hub-links three">${FOODS.map(
+      (f, i) =>
+        `<button class="btn${ate || l.money < f.cost ? ' off' : ''}" data-a="food${i}">${f.name}<small>${ate ? '満腹' : yen(f.cost)}</small><small>経験+${f.xp}</small></button>`,
+    ).join('')}${(['play', 'brush'] as const)
+      .map((k) => {
+        go(k, () => a.care(k));
+        return `<button class="btn${cared(l, k) ? ' off' : ''}" data-a="${k}">${CARES[k].short}<small>${cared(l, k) ? 'また今度' : '無料'}</small><small>経験+${CARES[k].xp}</small></button>`;
+      })
+      .join('')}<button class="btn" data-a="paws">戦いの手<small>選ぶ</small></button></div>`;
+  }
+  /** 世話の前後で変わった所 */
+  protected catGains(l: Life, was: CatState) {
+    const now = myCat(l),
+      n = (v: number) => `${Math.round(v)}`,
+      power = (s: CatState, p: PawId) => n(pawPower(l.cat, s, p));
+    return [
+      { name: 'なつき度', was: n(was.bond), now: n(now.bond) },
+      { name: '猫パンチ', was: power(was, 'punch'), now: power(now, 'punch') },
+      { name: '癒やしの手', was: power(was, 'heal'), now: power(now, 'heal') },
+    ];
+  }
+  /** 上がったレベルで覚えたこと */
+  protected learnt(l: Life, was: CatState) {
+    const now = myCat(l);
+    return [
+      ...pawsOf(l.cat, now.lv)
+        .filter((p) => !pawsOf(l.cat, was.lv).includes(p))
+        .map((p) => `「${PAWS[p].name}」を覚えた`),
+      ...(Object.keys(PERKS) as PerkId[])
+        .filter((k) => hasPerk(now, k) && !hasPerk(was, k))
+        .map((k) => `「${PERKS[k].name}」が身についた`),
+    ];
   }
 }
