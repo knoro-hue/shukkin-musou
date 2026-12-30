@@ -196,6 +196,7 @@ export type CueId =
 export type StageShot =
   | 'titan'
   | 'titanB'
+  | 'titanC'
   | 'aloft'
   | 'plate'
   | 'ambush'
@@ -904,21 +905,16 @@ export const STAGES = {
   /** 終焉掌・無明崩壊 */
   mumyo: timed(PACE.mumyo, {
     keys: 'mumyo',
-    gap: 2.2,
+    gap: 3.1,
     ref: 'straight',
     any: true,
     stay: true,
-    glide: [0.98, 1.1],
     path: [
-      { t: 0, z: -2.2, x: 0, y: 0, face: 0 },
-      { t: 0.98, z: -2.2 },
-      { t: 1.1, z: -1.02, e: 1.6 },
-      { t: 5.7, z: -1.0 },
-      { t: 5.94, z: -0.96 },
-      { t: 6.26, z: -1.3 },
-      { t: 6.72, z: -3.4, y: 6.4, e: -2 },
-      { t: 8.06, z: -3.5, y: 6.7 },
-      { t: 8.2, z: -3.4, y: 6.6 },
+      { t: 0, z: -3.1, x: 0, y: 0, face: 0 },
+      { t: 6.26, z: -3.1 },
+      { t: 6.72, z: -4.0, y: 6.4, e: -2 },
+      { t: 8.06, z: -4.1, y: 6.7 },
+      { t: 8.2, z: -4.0, y: 6.6 },
       { t: 8.9, z: -4.4, y: 5.4, e: 1.4 },
       { t: 9.3, z: -5.0, y: 0, e: 1.8 },
       { t: 10.8, z: -5.0 },
@@ -928,11 +924,11 @@ export const STAGES = {
         at: +(1.12 + i * 0.075).toFixed(3),
         whip: 0.05,
         stop: i % 8 === 7 ? 0.04 : 0.006,
-        by: i % 2 ? ('handR' as const) : ('handL' as const),
+        shot: true,
         show: i % 2 ? ('cut' as const) : ('cut~' as const),
         art: i % 4 === 3 ? ('dent' as const) : ('jab' as const),
       })),
-      { at: 5.94, whip: 0.1, stop: 0.2, by: 'handR', show: 'chin', art: 'pierce' },
+      { at: 5.94, whip: 0.1, stop: 0.2, shot: true, show: 'chin', art: 'pierce' },
       { at: 8.56, whip: 0.1, stop: 0.24, shot: true, show: 'chin', fling: [6, 9] },
     ],
     cuts: [
@@ -940,17 +936,17 @@ export const STAGES = {
       { t: 0.96, shot: 'titan', blend: 0.14 },
       { t: 2.3, shot: 'titanB' },
       { t: 3.4, shot: 'titan' },
-      { t: 4.2, shot: 'titan', side: -1 },
-      { t: 5.72, shot: 'titan', blend: 0.1 },
+      { t: 4.2, shot: 'titanC' },
+      { t: 5.4, shot: 'titan' },
       { t: 6.22, shot: 'crown', blend: 0.2 },
       { t: 8.2, shot: 'heavenly', blend: 0.2 },
     ],
     cues: [
       [0.1, 'gather'],
       [0.3, 'kiai', 1.7],
-      [0.44, 'guard', 7.1],
+      [0.44, 'guard', 7.4],
       [0.6, 'line'],
-      [1.04, 'maul', 4.8],
+      [1.04, 'maul', 5],
       [5.95, 'speed'],
       [5.95, 'boom', 1.2],
       [6.24, 'leap'],

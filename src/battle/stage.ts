@@ -1379,9 +1379,9 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         o = mid(f),
         s = Math.sin(a),
         c = Math.cos(a);
-      // 主人公の踏み込みに、ついて行く
-      G.group.position.x += (p.x - s * 0.42 - G.group.position.x) * 0.3;
-      G.group.position.z += (p.z - c * 0.42 - G.group.position.z) * 0.3;
+      // 主人公の体をすり抜けて前へ出て、相手に張り付く
+      G.group.position.x += (o.x - s * 1.95 - G.group.position.x) * 0.32;
+      G.group.position.z += (o.z - c * 1.95 - G.group.position.z) * 0.32;
       G.target(o);
       const x = o.x + rand(-0.4, 0.4),
         y = o.y + rand(-0.5, 0.6),
@@ -3280,7 +3280,11 @@ export function* staged(
       S.bare,
     );
   const show = (id: ArtId, i: number) => {
-      const q = { x: p.x + Math.sin(p.dir) * 0.7, y: 1.2 + p.y, z: p.z + Math.cos(p.dir) * 0.7 };
+      // 幻影が殴る間は、光も幻影の拳先から出す
+      const o = mid(f),
+        q = w.fx.guard.busy
+          ? { x: o.x - Math.sin(a) * 0.45, y: o.y + rand(-0.4, 0.4), z: o.z - Math.cos(a) * 0.45 }
+          : { x: p.x + Math.sin(p.dir) * 0.7, y: 1.2 + p.y, z: p.z + Math.cos(p.dir) * 0.7 };
       ARTS[id]({
         fx: w.fx,
         el: p.hue,
@@ -3437,6 +3441,8 @@ export function* staged(
       });
       D.mark = { x: w.cat.x, y: w.cat.body.y + w.cat.size * 0.25, z: w.cat.z, r: 0.42 * w.cat.size };
     }
+    // 幻影の頭から腰までを、カメラが追う
+    if (w.fx.guard.busy) D.mark = { x: w.fx.guard.group.position.x, y: 2.2, z: w.fx.guard.group.position.z, r: 1.25 };
     if (S.pin && t < last.at) f.keepDown();
     // --- カメラと光 ---
     while (cut < S.cuts.length && S.cuts[cut].t <= t) {

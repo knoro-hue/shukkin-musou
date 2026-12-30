@@ -83,7 +83,7 @@ for (const [n, b] of [
     ['Upper', 'Lower', 'Pastern', 'Paw'].forEach((q, i) => (TO[`${n}_${q}_${s}`] = [[b + o + i, 1]]));
 
 /** 部位：0=胴 1=頭 2=足先 3=耳 */
-const want = { 0: 5200, 1: 4600, 2: 420, 3: 240 };
+const want = { 0: 1700, 1: 2600, 2: 170, 3: 110 };
 const out = { p: [], n: [], j: [], w: [], k: [], s: [], f: [] };
 await S.ready;
 for (const tri of parts.values()) {

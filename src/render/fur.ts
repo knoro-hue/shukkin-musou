@@ -234,7 +234,7 @@ function skin(): Skin {
 }
 
 /** 植える束の数の目安 */
-const COUNT = 8400;
+const COUNT = 7800;
 let made: { skin: THREE.BufferGeometry; fur: THREE.BufferGeometry; cast: THREE.BufferGeometry } | null = null;
 /** 肌・毛・影の形。1匹ぶんを使い回す */
 export function coatOf() {

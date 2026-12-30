@@ -48,7 +48,7 @@ const LEG = {
 /** 目・鼻・ひげ・首輪 */
 function details(collar: number) {
   const g = new GeoBag(),
-    ball = (r: number) => new THREE.SphereGeometry(r, 20, 14),
+    ball = (r: number) => new THREE.SphereGeometry(r, 14, 10),
     put = (geo: THREE.BufferGeometry, c: number, p: V3, s: V3 = [1, 1, 1], r: V3 = [0, 0, 0], bone = B.head) =>
       g.add(geo, c, { p, s, r, line: 0 }, undefined, bone),
     [ex, ey, ez] = EYE,
@@ -71,7 +71,7 @@ function details(collar: number) {
     put(ball(0.0034), 0xffffff, out(0.0112, 0.0042, 0.005), [1, 1, 0.4], r, B.eyes);
     // 上まぶた。目がしらへ下がる角度で、少しかぶせる
     put(
-      new THREE.SphereGeometry(0.019, 20, 8, 0, Math.PI * 2, 0, 0.92),
+      new THREE.SphereGeometry(0.019, 14, 5, 0, Math.PI * 2, 0, 0.92),
       0x241a15,
       out(0.0022, 0, 0.0004),
       [1.08, 1, 0.66],
@@ -86,7 +86,7 @@ function details(collar: number) {
           new THREE.Vector3((0.02 + L * 0.5) * k, ny - 0.008 + a * 0.05, nz + 0.012),
           new THREE.Vector3((0.02 + L) * k, ny - 0.016 + a * 0.1 - 0.012, nz - 0.02),
         );
-      put(new THREE.TubeGeometry(c, 8, 0.00055, 4), 0xe8e4dc, [0, 0, 0]);
+      put(new THREE.TubeGeometry(c, 6, 0.0006, 3), 0xe8e4dc, [0, 0, 0]);
     }
     // 口
     put(
@@ -104,7 +104,7 @@ function details(collar: number) {
   put(new THREE.CylinderGeometry(0.0009, 0.0009, 0.008, 6), 0x7a5450, [0, ny - 0.0105, nz + 0.0015]);
   // 首輪。長い毛に埋もれて、前の鈴だけがのぞく
   put(
-    new THREE.TorusGeometry(0.066, 0.0075, 8, 28),
+    new THREE.TorusGeometry(0.066, 0.0075, 6, 22),
     collar,
     [0, 0.272, 0.146],
     [1, 1, 1],
