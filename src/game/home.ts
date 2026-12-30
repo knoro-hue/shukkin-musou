@@ -4,7 +4,8 @@ import { GYM_AT, HOME } from '../config/stages';
 import { WORLD } from '../config/world';
 import { DRILLS, TRAIN } from '../config/training';
 import { TRAITS, type PathId } from '../config/crystal';
-import { actsLeft, drill, sleepWell } from '../life/training';
+import { actsLeft, cook, drill, greatOf, sleepWell, wash } from '../life/training';
+import { BATH, CHAIR, DESK, KITCHEN } from '../stage/suite';
 import { totalOf } from '../life/total';
 import {
   dateOf,
@@ -29,13 +30,17 @@ import { hm } from './common';
 import { WorkFlow } from './work';
 import { easeGauge, type Room } from '../life/room';
 import { BONES } from '../render/motion';
-import { perch } from '../stage/furniture';
+import { BED, BED_X, perch } from '../stage/furniture';
 import { RACK } from '../stage/home';
 import type { NightActions } from '../ui/ui';
 import { Stage } from '../stage/stage';
 
-/** ベッドに寝る場所の微調整：頭の側へのずれ、高さ、向き */
-const SLEEP = { z: -0.06, y: 0.42, dir: 0 };
+/** 自宅で見せる動き */
+type Deed = PathId | 'sleep' | 'shower' | 'cook';
+/** 座るとき：座面の縁から膝の真ん中まで、ももの骨から座面まで */
+const SIT = { knee: 0.07, thigh: 0.085 };
+/** ソファの、座る所と、座面の高さ・縁 */
+const SOFA = { x: HOME.sofa[0], z: HOME.sofa[1], dir: HOME.sofa[2], seat: 0.455, edge: HOME.sofa[0] - 0.14 };
 /** 帰宅してから翌朝まで */
 export abstract class HomeFlow extends WorkFlow {
   /** 自宅での姿勢 */
@@ -69,15 +74,21 @@ export abstract class HomeFlow extends WorkFlow {
   /** ソファに落ち着く。下半分は画面の札なので、部屋は上へ寄せて見せる */
   private lounge() {
     const p = this.player,
-      [x, z, dir] = HOME.sofa;
+      m = p.model,
+      [x, z] = HOME.sofa;
     this.move = null;
     this.demo = null;
     p.dropWeapon();
-    p.seat(x, z, dir);
+    m.group.rotation.x = 0;
+    m.shut = false;
+    m.group.visible = true;
+    this.world.stage.tuck(false);
+    this.sitOn(SOFA, 'sit');
     p.stick = { x: 0, y: 0, mag: 0 };
     this.nest(this.life.room);
-    this.homePose = 'sit';
-    this.world.cam.focus = { x: x - 0.5, y: 0.72, z, dist: 3.3, height: 1.45, yaw: -0.42, shift: 0.13 };
+    if (this.world.stage.steam) this.world.stage.steam.at = null;
+    if (this.world.stage.book) this.world.stage.book.visible = false;
+    this.world.cam.focus = { x: x - 0.55, y: 0.95, z: z - 0.3, dist: 4.4, height: 1.55, yaw: -0.36, shift: 0.13 };
     this.world.cam.snap();
   }
 
@@ -90,7 +101,7 @@ export abstract class HomeFlow extends WorkFlow {
     w.stage = new Stage(this.def, this.evening, r);
     w.scene.add(w.stage.group);
     this.nest(r);
-    w.cam.focus = { x: 0, y: 0.85, z: -1.5, dist: 4.3, height: 1.9, yaw: -0.12, shift: 0.27 };
+    w.cam.focus = { x: 0.3, y: 0.95, z: -1.6, dist: 5.4, height: 1.9, yaw: -0.1, shift: 0.27 };
   }
   /** 猫の寝床。キャットタワーがあれば、その上 */
   private nest(r: Room) {
@@ -126,6 +137,8 @@ export abstract class HomeFlow extends WorkFlow {
     return {
       train: (k) => this.train(k),
       sleep: () => this.sleep(),
+      shower: () => this.shower(),
+      cook: () => this.cook(),
       repay: () => {
         const n = repay(l);
         if (!n) return false;
@@ -140,9 +153,30 @@ export abstract class HomeFlow extends WorkFlow {
 
   // --- 鍛える・寝る：動きを見せてから、能力の一覧で結果を見せる ---
   /** 見せている動き。t は経った秒、end は終えたときにすること */
-  private move: { k: PathId | 'sleep'; t: number; sec: number; show: (k: number) => void; end: () => void } | null =
-    null;
-  private act(k: PathId | 'sleep', title: string, note: string, sec: number, end: () => void) {
+  private move: { k: Deed; t: number; sec: number; show: (k: number) => void; end: () => void } | null = null;
+  /**
+   * 椅子に座らせる。人によって脚の長さが違うので、姿勢を取らせてから測り、
+   * 膝の裏が座面の前の縁に、ももが座面に乗る所へ体をずらす
+   */
+  private sitOn(c: { x: number; z: number; dir: number; seat: number; edge: number }, pose: string) {
+    const p = this.player,
+      m = p.model,
+      at = (n: string) => m.bones[BONES.indexOf(n)].getWorldPosition(new THREE.Vector3());
+    p.seat(c.x, c.z, c.dir);
+    this.homePose = pose;
+    m.pose(pose, 0, 999);
+    p.sync(1 / 60);
+    m.group.updateMatrixWorld(true);
+    const [a, b, h] = [at('legL2'), at('legR2'), at('hips')],
+      knee = a.add(b).multiplyScalar(0.5),
+      ahead = (knee.x - c.x) * Math.sin(c.dir) + (knee.z - c.z) * Math.cos(c.dir),
+      push = c.edge + SIT.knee - ahead;
+    p.x += Math.sin(c.dir) * push;
+    p.z += Math.cos(c.dir) * push;
+    p.y = c.seat + SIT.thigh - Math.min(h.y, knee.y);
+    p.sync(1 / 60);
+  }
+  private act(k: Deed, title: string, note: string, sec: number, end: () => void) {
     const p = this.player,
       { cam, cat } = this.world,
       at = (x: number, z: number, dir: number, pose: string, y = 0) => {
@@ -155,25 +189,61 @@ export abstract class HomeFlow extends WorkFlow {
     if (k === 'str' || k === 'vit') {
       const g = GYM_AT[k === 'str' ? 'power' : 'tough'];
       at(g.x, g.z, g.dir, k === 'str' ? 'squat' : 'jog', k === 'vit' ? 0.11 : 0);
-      cam.focus = { x: g.x * 0.86, y: 0.85, z: g.z, dist: 3.1, height: 1.5, yaw: k === 'str' ? 0.75 : -1.75 };
+      cam.focus = {
+        x: g.x - (k === 'str' ? 0.1 : 0),
+        y: 0.85,
+        z: g.z,
+        dist: 3.2,
+        height: 1.5,
+        yaw: k === 'str' ? -0.75 : -1.75,
+      };
+    } else if (k === 'shower') {
+      // くもりガラスの奥は、湯気だけを見せる
+      const x = this.def.half - BATH.w / 2,
+        z = this.def.zMin + BATH.d;
+      at(x, z - 0.8, 0, 'stand');
+      cat.settle(x - 0.62, z + 0.75, 2.6);
+      if (this.world.stage.steam) this.world.stage.steam.at = { p: [x, 0.5, z - 0.5], w: 1, h: 2.1 };
+      cam.focus = { x: x - 0.15, y: 1.12, z: z - 0.1, dist: 3.1, height: 1.5, yaw: -0.32 };
+    } else if (k === 'cook') {
+      at(KITCHEN.x, KITCHEN.stand, 0, 'cook');
+      cat.settle(KITCHEN.x + 1.35, KITCHEN.z + 0.95, -2.4);
+      if (this.world.stage.steam)
+        this.world.stage.steam.at = { p: [KITCHEN.x, KITCHEN.top + 0.05, KITCHEN.z - 0.02], w: 0.26, h: 0.85 };
+      cam.focus = { x: KITCHEN.x, y: 1.12, z: KITCHEN.z - 0.3, dist: 3.5, height: 1.65, yaw: 0.34 };
     } else if (k === 'sleep') {
-      const x = this.def.half - 0.62,
-        z = this.def.zMin + 1.1;
-      at(x, z + SLEEP.z, SLEEP.dir, 'lie', SLEEP.y);
-      cam.focus = { x: x - 0.25, y: 0.62, z: z + 0.1, dist: 2.7, height: 1.75, yaw: -0.75 };
+      // 立ち姿のまま、あおむけに倒す。首の付け根が枕の手前に来るよう、背の高さを測って合わせる
+      at(BED_X, 0, 0, 'lie');
+      const m = p.model;
+      m.pose('lie', 0, 999);
+      p.sync(1 / 60);
+      m.group.updateMatrixWorld(true);
+      const neck = m.bones[BONES.indexOf('head')].getWorldPosition(new THREE.Vector3()).y;
+      at(BED_X, this.def.zMin + BED.pillow + 0.07 + neck, 0, 'lie', BED.top + 0.165);
+      p.model.shut = true;
+      // 膝とつま先が出ないところまで、布団をふくらませる
+      m.group.rotation.x = -Math.PI / 2;
+      m.group.updateMatrixWorld(true);
+      const high = (...names: string[]) =>
+        Math.max(...names.map((n) => m.bones[BONES.indexOf(n)].getWorldPosition(new THREE.Vector3()).y)) - BED.top;
+      this.world.stage.tuck(
+        true,
+        Math.min(1.8, Math.max(1, (high('legL2', 'legR2') + 0.12) / 0.27, (high('toeL', 'toeR') + 0.1) / 0.42)),
+      );
+      cam.focus = { x: BED_X, y: 0.6, z: this.def.zMin + 0.92, dist: 2.75, height: 2.35, yaw: -0.42 };
+    } else if (k === 'dex') {
+      this.sitOn(DESK, 'sitWork');
+      cat.settle(DESK.x + 0.95, DESK.z + 0.75, -0.6);
+      cam.focus = { x: DESK.x, y: 0.92, z: DESK.z + 0.2, dist: 2.9, height: 1.5, yaw: 0.42 };
+    } else if (k === 'int') {
+      this.sitOn(CHAIR, 'sitRead');
+      cat.settle(CHAIR.x + 0.95, CHAIR.z + 0.5, -0.9);
+      cam.focus = { x: CHAIR.x + 0.1, y: 0.82, z: CHAIR.z, dist: 2.8, height: 1.35, yaw: 0.25 };
     } else {
       const [x, z] = HOME.floor;
-      at(x, z, 0.35, k === 'luck' ? 'cheer' : 'stand');
-      if (k === 'dex') {
-        p.draw(true);
-        this.demo = { t: 0 };
-      }
-      if (k === 'int') {
-        p.draw(true, 'psy');
-        this.homePose = p.stance;
-      }
-      if (k === 'luck') cat.settle(x + 0.75, z + 0.25, 0.2);
-      cam.focus = { x, y: 0.92, z, dist: k === 'dex' ? 3.5 : 3, height: 1.4, yaw: 0.1 };
+      at(x, z, 0.35, 'cheer');
+      cat.settle(x + 0.75, z + 0.25, 0.2);
+      cam.focus = { x, y: 0.92, z, dist: 3.2, height: 1.4, yaw: 0.1 };
     }
     cam.snap();
     const done = () => {
@@ -219,12 +289,74 @@ export abstract class HomeFlow extends WorkFlow {
       );
     });
   }
+  /** 体力とやる気の、いまの数 */
+  private vigor() {
+    const p = this.player;
+    return [`${Math.ceil(p.hp)}`, `${Math.floor(p.gauge)}`];
+  }
+  private shower() {
+    const l = this.life,
+      was = totalOf(l, this.kit),
+      a = this.vigor(),
+      rate = () => `${Math.round(greatOf(l) * 100)}%`,
+      before = rate();
+    if (l.washed === l.day) {
+      this.ui.toast('今日はもう浴びた', 1.6);
+      return;
+    }
+    this.act('shower', 'シャワー', 'さっぱりしている……', TRAIN.sec, () => {
+      wash(l);
+      this.player.addGauge(TRAIN.shower.zeal);
+      this.save();
+      this.lounge();
+      audio.sfx('clear');
+      this.ui.grown(
+        l,
+        'さっぱりした',
+        '<b class="rk">今日の鍛錬が、大成功しやすくなった</b>',
+        was,
+        [
+          { name: 'やる気', was: a[1], now: this.vigor()[1] },
+          { name: '大成功率', was: before, now: rate() },
+        ],
+        [{ text: '自宅へもどる', go: () => this.night() }],
+      );
+    });
+  }
+  private cook() {
+    const l = this.life,
+      p = this.player,
+      was = totalOf(l, this.kit),
+      a = this.vigor(),
+      left = actsLeft(l);
+    if (l.ate === l.day || l.money < TRAIN.meal.yen) {
+      this.ui.toast(l.ate === l.day ? '今日はもう食べた' : 'お金が足りない', 1.6);
+      return;
+    }
+    this.act('cook', '料理', 'いい匂いがしてきた……', TRAIN.sec, () => {
+      cook(l);
+      p.heal(p.maxHp * TRAIN.meal.heal);
+      this.save();
+      this.lounge();
+      audio.sfx('clear');
+      this.ui.grown(
+        l,
+        'ごちそうさま',
+        `<b class="rk">元気が出て、今日はあと${actsLeft(l)}回鍛えられる</b>`,
+        was,
+        [
+          { name: 'いまのHP', was: a[0], now: this.vigor()[0] },
+          { name: '鍛錬の残り', was: `${left}回`, now: `${actsLeft(l)}回` },
+        ],
+        [{ text: '自宅へもどる', go: () => this.night() }],
+      );
+    });
+  }
   private sleep() {
     const l = this.life,
       p = this.player,
       was = totalOf(l, this.kit),
-      body = () => [`${Math.ceil(p.hp)}`, `${Math.floor(p.gauge)}`],
-      a = body();
+      a = this.vigor();
     audio.sfx('heal');
     this.act('sleep', 'おやすみ', '体を休めている……', TRAIN.sec, () => {
       const up = sleepWell(l);
@@ -233,7 +365,7 @@ export abstract class HomeFlow extends WorkFlow {
       p.addGauge(TRAIN.sleepZeal + easeGauge(l.room));
       this.save();
       this.ui.fade(false);
-      const b = body(),
+      const b = this.vigor(),
         off = isHoliday(l.day),
         next = dateOf(nextOf(l.day)).text;
       audio.sfx('clear');
@@ -266,15 +398,26 @@ export abstract class HomeFlow extends WorkFlow {
     const was = d.t;
     d.t += real;
     d.show(d.t / d.sec);
+    this.player.model.group.visible = d.k !== 'shower';
+    if ((d.k === 'shower' || d.k === 'cook') && Math.floor(d.t * 5) !== Math.floor(was * 5))
+      audio.sfx(d.k === 'shower' ? 'rain' : 'sizzle');
     if (d.k === 'vit' && Math.floor(d.t * 2.9) !== Math.floor(was * 2.9)) audio.sfx('push');
     if (d.k === 'int' && Math.floor(d.t / 1.1) !== Math.floor(was / 1.1)) audio.sfx('paper');
     if (d.k === 'sleep' && d.t > d.sec - 1 && was <= d.sec - 1) this.ui.fade(true, '……');
-    const { bar } = this.world.stage;
-    if (d.k === 'str' && bar) {
-      const m = this.player.model;
+    const { bar, book } = this.world.stage,
+      m = this.player.model;
+    // 立ち姿を、あおむけに倒す
+    if (d.k === 'sleep') m.group.rotation.x = -Math.PI / 2;
+    if (d.k === 'str' || d.k === 'int') {
       m.group.updateMatrixWorld(true);
-      const [a, b] = ['handL', 'handR'].map((n) => m.bones[BONES.indexOf(n)].getWorldPosition(new THREE.Vector3()));
-      bar.position.copy(a).add(b).multiplyScalar(0.5);
+      const [a, b] = ['handL', 'handR'].map((n) => m.bones[BONES.indexOf(n)].getWorldPosition(new THREE.Vector3())),
+        mid = a.add(b).multiplyScalar(0.5);
+      if (d.k === 'str') bar?.position.copy(mid);
+      else if (book) {
+        book.visible = true;
+        book.position.copy(mid);
+        book.rotation.set(0.85, this.player.dir, 0, 'YXZ');
+      }
     }
     if (d.t >= d.sec) d.end();
   }

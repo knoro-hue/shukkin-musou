@@ -3967,27 +3967,36 @@ button {
   letter-spacing: 0;
 }
 .hub-row strong {
-  font: 400 26px/1.1 var(--latin);
+  font: 400 20px/1.35 var(--latin);
+  color: var(--mid);
+}
+.hub-row strong i {
+  font-style: normal;
+  font-weight: 700;
   color: #fff;
 }
 .hub-row span {
-  font: 500 14px/1.2 var(--gothic);
+  justify-self: stretch;
+  margin: 2px 4px 0;
+  font: 700 14px/22px var(--gothic);
   letter-spacing: 0;
+  color: var(--void);
+  background: linear-gradient(120deg, #bfe0f2, #fff);
 }
-.hub-row em {
-  font: 700 16px/1.2 var(--latin);
-  font-style: normal;
-  color: #fff;
+.hub-row.off span {
+  color: var(--mid);
+  background: #22384a;
 }
 .hub-links {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 5px;
 }
 .hub-links .btn {
   min-height: 36px;
   padding: 2px;
-  font-size: 15px;
+  font-size: 14px;
+  letter-spacing: 0;
   background: #0a1524d8;
 }
 .hub-links small {

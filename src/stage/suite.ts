@@ -1,0 +1,269 @@
+import * as THREE from 'three';
+import { GeoBag } from '../render/geo';
+
+/** 自宅の水まわり：キッチンとシャワー室。白・グレー・黒でそろえる */
+export const MONO = {
+  white: 0xf7f6f3,
+  off: 0xe9e5dc,
+  beige: 0xcfc4b2,
+  greige: 0xb5aea3,
+  gray: 0x8b8c8e,
+  dark: 0x4a4c50,
+  black: 0x1d1e20,
+  steel: 0xc3c6c9,
+};
+const M = MONO;
+type V3 = [number, number, number];
+const cyl = (b: GeoBag, r: number, h: number, c: number, p: V3, r2 = r, n = 18, turn: V3 = [0, 0, 0]) =>
+  b.add(new THREE.CylinderGeometry(r2, r, h, n), c, { p, r: turn });
+
+/** 島の作業台の真ん中。料理をする人は奥に立つ */
+export const KITCHEN = { x: -5.1, z: -1.9, stand: -2.62, top: 0.9 };
+/** 奥の壁ぎわの流しと棚、冷蔵庫、手前に島の作業台とスツール */
+export function kitchen(b: GeoBag, left: number, back: number) {
+  const x0 = left + 1.02,
+    x1 = left + 4.1,
+    w = x1 - x0,
+    cx = (x0 + x1) / 2,
+    z = back + 0.32;
+  // 冷蔵庫
+  b.box(0.78, 1.86, 0.68, M.dark, { p: [left + 0.48, 0.95, back + 0.36] })
+    .box(0.76, 0.012, 0.02, M.black, { p: [left + 0.48, 0.72, back + 0.71] })
+    .box(0.025, 0.5, 0.03, M.steel, { p: [left + 0.78, 1.12, back + 0.725] })
+    .box(0.025, 0.3, 0.03, M.steel, { p: [left + 0.78, 0.5, back + 0.725] });
+  // 下の棚と天板、流し
+  b.box(w, 0.8, 0.58, M.white, { p: [cx, 0.46, z] })
+    .box(w, 0.08, 0.5, M.black, { p: [cx, 0.04, z - 0.03] })
+    .box(w + 0.02, 0.035, 0.64, M.dark, { p: [cx, 0.878, z + 0.01] });
+  for (let i = 1; i < 5; i++) b.box(0.006, 0.76, 0.01, M.greige, { p: [x0 + (w * i) / 5, 0.47, z + 0.292] });
+  for (let i = 0; i < 5; i++) b.box(0.22, 0.014, 0.02, M.black, { p: [x0 + (w * (i + 0.5)) / 5, 0.8, z + 0.3] });
+  b.box(0.62, 0.02, 0.4, M.steel, { p: [cx - 0.7, 0.897, z + 0.02] }).box(0.54, 0.012, 0.32, M.gray, {
+    p: [cx - 0.7, 0.902, z + 0.02],
+  });
+  cyl(b, 0.013, 0.3, M.black, [cx - 0.7, 1.04, z - 0.2]);
+  b.add(new THREE.TorusGeometry(0.085, 0.012, 8, 18, Math.PI), M.black, {
+    p: [cx - 0.7, 1.19, z - 0.115],
+    r: [0, Math.PI / 2, 0],
+  });
+  // 壁のタイルと、上の棚
+  for (let i = 0; i < 16; i++)
+    for (let k = 0; k < 4; k++)
+      b.box(w / 16 - 0.008, 0.132, 0.012, k % 2 === i % 2 ? M.white : 0xf0eeea, {
+        p: [x0 + (w * (i + 0.5)) / 16, 0.968 + k * 0.14, back + 0.012],
+      });
+  b.box(w, 0.62, 0.34, M.white, { p: [cx, 1.86, back + 0.18] }).box(w, 0.02, 0.35, M.greige, {
+    p: [cx, 1.55, back + 0.18],
+  });
+  for (let i = 1; i < 4; i++) b.box(0.006, 0.6, 0.01, M.greige, { p: [x0 + (w * i) / 4, 1.86, back + 0.352] });
+  // 家電と小物
+  b.box(0.42, 0.26, 0.32, M.black, { p: [x1 - 0.36, 1.03, z - 0.05] }).box(0.28, 0.18, 0.01, M.dark, {
+    p: [x1 - 0.4, 1.03, z + 0.115],
+  });
+  cyl(b, 0.07, 0.17, M.steel, [cx + 0.25, 0.98, z - 0.02], 0.06);
+  cyl(b, 0.045, 0.14, M.off, [cx + 0.55, 0.965, z - 0.05]);
+  cyl(b, 0.045, 0.1, M.beige, [cx + 0.67, 0.945, z - 0.05]);
+
+  // 島の作業台
+  const K = KITCHEN;
+  b.box(2.3, 0.84, 0.72, M.off, { p: [K.x, 0.44, K.z] })
+    .box(2.34, 0.05, 0.9, M.black, { p: [K.x, K.top - 0.022, K.z + 0.04] })
+    .box(2.2, 0.07, 0.6, M.black, { p: [K.x, 0.035, K.z] });
+  for (const s of [-1, 0, 1]) b.box(0.008, 0.8, 0.01, M.greige, { p: [K.x + s * 0.57, 0.46, K.z + 0.362] });
+  // 火口と、フライパン
+  b.box(0.62, 0.008, 0.46, M.dark, { p: [K.x, K.top + 0.006, K.z - 0.02] });
+  cyl(b, 0.15, 0.035, M.black, [K.x, K.top + 0.03, K.z - 0.02], 0.17, 26);
+  cyl(b, 0.14, 0.01, M.dark, [K.x, K.top + 0.045, K.z - 0.02], 0.15, 26);
+  b.box(0.03, 0.02, 0.24, M.black, { p: [K.x + 0.08, K.top + 0.05, K.z - 0.27], r: [0, -0.3, 0] });
+  b.box(0.36, 0.022, 0.24, M.beige, { p: [K.x - 0.72, K.top + 0.012, K.z] });
+  cyl(b, 0.09, 0.02, M.white, [K.x + 0.7, K.top + 0.012, K.z + 0.02], 0.12, 24);
+  cyl(b, 0.09, 0.02, M.white, [K.x + 0.7, K.top + 0.026, K.z + 0.02], 0.12, 24);
+  // スツール
+  for (const s of [-1, 1]) {
+    const x = K.x + s * 0.55,
+      zz = K.z + 0.86;
+    cyl(b, 0.17, 0.05, M.greige, [x, 0.64, zz], 0.17, 24);
+    for (const [dx, dz] of [
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ])
+      cyl(b, 0.012, 0.64, M.black, [x + dx * 0.115, 0.32, zz + dz * 0.115], 0.012, 6, [dz * 0.09, 0, -dx * 0.09]);
+  }
+  // 吊り下げの明かり
+  for (const s of [-1, 0, 1]) {
+    cyl(b, 0.005, 0.86, M.black, [K.x + s * 0.62, 2.27, K.z], 0.005, 5);
+    cyl(b, 0.13, 0.13, M.black, [K.x + s * 0.62, 1.8, K.z], 0.03, 22);
+    b.add(new THREE.SphereGeometry(0.05, 14, 10), 0xfff4e0, { p: [K.x + s * 0.62, 1.745, K.z] });
+  }
+}
+
+/** シャワー室。right は右の壁、w は幅。返り値は、くもりガラス */
+export const BATH = { w: 1.5, d: 1.7 };
+export function shower(b: GeoBag, right: number, back: number, high: number): THREE.Mesh {
+  const { w, d } = BATH,
+    x0 = right - w,
+    cx = right - w / 2,
+    z1 = back + d;
+  // 床と、壁のタイル
+  b.box(w, 0.05, d, M.gray, { p: [cx, 0.025, back + d / 2] }).box(w, 0.09, 0.07, M.dark, { p: [cx, 0.045, z1] });
+  for (let i = 0; i < 6; i++)
+    for (let k = 0; k < 9; k++)
+      b.box(w / 6 - 0.01, high / 9 - 0.01, 0.014, (i * 3 + k) % 4 ? 0xd9d8d4 : 0xcac8c3, {
+        p: [x0 + (w * (i + 0.5)) / 6, (high * (k + 0.5)) / 9, back + 0.012],
+      });
+  b.box(0.08, high, d, M.white, { p: [x0 - 0.04, high / 2, back + d / 2] });
+  // 天井のシャワーと、手元の水栓
+  cyl(b, 0.012, 1.2, M.black, [cx, 1.5, back + 0.08]);
+  b.box(0.025, 0.025, 0.42, M.black, { p: [cx, 2.1, back + 0.28] });
+  cyl(b, 0.15, 0.02, M.black, [cx, 2.08, back + 0.5], 0.15, 28);
+  b.box(0.3, 0.05, 0.06, M.steel, { p: [cx, 1.02, back + 0.06] });
+  cyl(b, 0.032, 0.16, M.white, [cx + 0.42, 1.12, back + 0.08]);
+  cyl(b, 0.032, 0.16, M.dark, [cx + 0.52, 1.12, back + 0.08]);
+  b.box(0.36, 0.02, 0.12, M.black, { p: [cx + 0.47, 1.03, back + 0.08] });
+  // 黒い枠と引き手
+  for (const x of [x0 + 0.02, cx, right - 0.02]) b.box(0.035, 2.1, 0.035, M.black, { p: [x, 1.05, z1] });
+  for (const y of [0.09, 2.1]) b.box(w, 0.035, 0.035, M.black, { p: [cx, y, z1] });
+  b.box(0.022, 0.34, 0.05, M.black, { p: [cx + 0.08, 1.05, z1 + 0.04] });
+  // 外：マット・かご・タオル掛け・洗面台
+  b.box(0.9, 0.02, 0.5, M.off, { p: [cx, 0.012, z1 + 0.42] });
+  b.box(0.44, 0.012, 0.012, M.black, { p: [x0 - 0.02, 1.3, z1 - 0.45], r: [0, Math.PI / 2, 0] }).box(
+    0.02,
+    0.55,
+    0.36,
+    M.beige,
+    { p: [x0 - 0.1, 1.04, z1 - 0.45] },
+  );
+  const pane = new THREE.Mesh(
+    new THREE.PlaneGeometry(w - 0.06, 2),
+    new THREE.MeshLambertMaterial({ color: 0xf2f5f6, transparent: true, opacity: 0.62, depthWrite: false }),
+  );
+  pane.position.set(cx, 1.09, z1);
+  pane.renderOrder = 3;
+  return pane;
+}
+
+/** 湯気。シャワーと料理の間だけ、決めた所から立ちのぼる */
+export class Steam {
+  readonly mesh: THREE.Points;
+  private u = {
+    uT: { value: 0 },
+    uK: { value: 0 },
+    uAt: { value: new THREE.Vector3() },
+    uW: { value: new THREE.Vector2(1, 1) },
+  };
+  /** 出す場所と広がり。null で止める */ at: { p: V3; w: number; h: number } | null = null;
+  constructor() {
+    const N = 46,
+      q = new Float32Array(N * 3);
+    for (let i = 0; i < N * 3; i++) q[i] = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(q, 3));
+    this.mesh = new THREE.Points(
+      g,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: this.u,
+        vertexShader: `uniform float uT, uK; uniform vec3 uAt; uniform vec2 uW; varying float a; void main() { vec3 q = abs(position); float k = fract(q.x + uT * (.22 + q.y * .2));
+          vec3 p = uAt + vec3((position.y) * uW.x * (.5 + k * .7) + sin(uT * 1.3 + q.z * 20.) * .05, k * uW.y, position.z * uW.x * (.4 + k * .5));
+          a = smoothstep(0., .25, k) * smoothstep(1., .5, k) * uK; vec4 v = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * v; gl_PointSize = (260. + k * 420.) * (.5 + q.z * .7) * uW.x / max(.5, -v.z) * step(.01, uK); }`,
+        fragmentShader:
+          'varying float a; void main() { float r = length(gl_PointCoord * 2. - 1.); gl_FragColor = vec4(vec3(.96, .97, .98), exp(-r * r * 3.2) * smoothstep(1., .6, r) * a * .3); }',
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 6;
+  }
+  update(dt: number) {
+    this.u.uT.value += dt;
+    this.u.uK.value += ((this.at ? 1 : 0) - this.u.uK.value) * Math.min(1, dt * 2.5);
+    if (!this.at) return;
+    this.u.uAt.value.set(...this.at.p);
+    this.u.uW.value.set(this.at.w, this.at.h);
+  }
+}
+
+/** 作業机と、読書の椅子。どちらも人が座る所の真ん中と、向き */
+export const DESK = { x: -5.35, z: -0.22, dir: 0, top: 0.72, seat: 0.46, edge: 0.19 };
+export const CHAIR = { x: -1.95, z: 0.32, dir: 0.5, seat: 0.43, edge: 0.27 };
+/** 座る人の原点から見た場所を、部屋の場所にする */
+const from = (o: { x: number; z: number; dir: number }, x: number, y: number, z: number): V3 => [
+  o.x + x * Math.cos(o.dir) + z * Math.sin(o.dir),
+  y,
+  o.z - x * Math.sin(o.dir) + z * Math.cos(o.dir),
+];
+export function study(b: GeoBag) {
+  const D = DESK,
+    box = (o: typeof D, w: number, h: number, d: number, c: number, x: number, y: number, z: number, tilt = 0) =>
+      b.box(w, h, d, c, { p: from(o, x, y, z), r: [tilt, o.dir, 0] });
+  // --- 作業机：白い天板に黒い脚
+  box(D, 1.5, 0.035, 0.68, M.white, 0, D.top - 0.018, 0.62);
+  for (const x of [-0.7, 0.7])
+    for (const z of [0.33, 0.91]) box(D, 0.035, D.top - 0.03, 0.035, M.black, x, D.top / 2, z);
+  box(D, 0.6, 0.006, 0.42, M.gray, 0, D.top + 0.004, 0.55);
+  // 作りかけの模型の城と、部品の皿、道具立て
+  const put = (g: THREE.BufferGeometry, c: number, x: number, y: number, z: number) =>
+    b.add(g, c, { p: from(D, x, D.top + y, z), r: [0, D.dir, 0] });
+  box(D, 0.2, 0.03, 0.16, M.dark, 0, D.top + 0.022, 0.6);
+  box(D, 0.12, 0.09, 0.09, M.white, 0, D.top + 0.082, 0.6);
+  for (const x of [-0.06, 0.06]) {
+    put(new THREE.CylinderGeometry(0.022, 0.024, 0.14, 12), M.off, x, 0.107, 0.6);
+    put(new THREE.ConeGeometry(0.032, 0.06, 12), M.black, x, 0.207, 0.6);
+  }
+  put(new THREE.CylinderGeometry(0.075, 0.06, 0.025, 20), M.beige, 0.3, 0.013, 0.42);
+  for (let i = 0; i < 7; i++)
+    box(D, 0.018, 0.014, 0.022, i % 2 ? M.white : M.dark, 0.27 + (i % 3) * 0.028, D.top + 0.03, 0.4 + (i % 2) * 0.03);
+  put(new THREE.CylinderGeometry(0.045, 0.045, 0.11, 18), M.black, -0.52, 0.055, 0.78);
+  for (let i = 0; i < 4; i++)
+    b.add(new THREE.CylinderGeometry(0.005, 0.005, 0.16, 6), i % 2 ? M.steel : M.beige, {
+      p: from(D, -0.54 + i * 0.014, D.top + 0.14, 0.77 + (i % 2) * 0.02),
+      r: [0.1 * (i - 1.5), 0, 0.12 * (1.5 - i)],
+    });
+  // 手元の明かり
+  put(new THREE.CylinderGeometry(0.08, 0.085, 0.02, 24), M.black, 0.6, 0.01, 0.8);
+  put(new THREE.CylinderGeometry(0.008, 0.008, 0.42, 8), M.black, 0.6, 0.22, 0.8);
+  b.add(new THREE.CylinderGeometry(0.008, 0.008, 0.34, 8), M.black, {
+    p: from(D, 0.45, D.top + 0.45, 0.76),
+    r: [0, D.dir, 1.25],
+  });
+  put(new THREE.CylinderGeometry(0.03, 0.085, 0.09, 22), M.black, 0.29, 0.38, 0.72);
+  put(new THREE.CylinderGeometry(0.07, 0.07, 0.008, 22), 0xfff4e0, 0.29, 0.335, 0.72);
+  // --- 椅子2脚：白い机の椅子と、ベージュの読書椅子
+  const seat = (o: typeof D, w: number, d: number, c: number, back: number) => {
+    // 座面は、座る人の少し前（edge）で終わる
+    const z = o.edge - d / 2;
+    box(o, w, 0.07, d, c, 0, o.seat - 0.035, z);
+    box(o, w - 0.02, back, 0.06, c, 0, o.seat + 0.06 + back / 2, o.edge - d - 0.03, -0.14);
+    for (const s of [1, -1]) {
+      for (const q of [0.05, d - 0.05])
+        box(o, 0.025, o.seat - 0.06, 0.025, M.black, s * (w / 2 - 0.05), (o.seat - 0.06) / 2, o.edge - q);
+      box(o, 0.02, 0.02, d - 0.1, M.black, s * (w / 2 - 0.05), 0.14, z);
+    }
+  };
+  seat(D, 0.46, 0.46, M.white, 0.4);
+  const C = CHAIR as typeof D;
+  seat(C, 0.62, 0.62, M.beige, 0.52);
+  for (const s of [1, -1]) box(C, 0.07, 0.2, 0.58, M.beige, s * 0.33, C.seat + 0.1, C.edge - 0.33);
+  // 読書椅子の横の小さな台と、本の山
+  b.add(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 28), M.white, { p: from(C, 0.62, 0.5, 0.02) })
+    .add(new THREE.CylinderGeometry(0.012, 0.012, 0.49, 8), M.black, { p: from(C, 0.62, 0.25, 0.02) })
+    .add(new THREE.CylinderGeometry(0.13, 0.13, 0.012, 24), M.black, { p: from(C, 0.62, 0.008, 0.02) });
+  [M.black, M.gray, M.off].forEach((c, i) => box(C, 0.2 - i * 0.015, 0.03, 0.14, c, 0.6, 0.526 + i * 0.031, 0.02));
+}
+/** 読む本。開いた形で、両手の間に置く */
+export function book(): THREE.BufferGeometry {
+  const b = new GeoBag(false, false);
+  for (const s of [1, -1])
+    b.box(0.15, 0.012, 0.215, M.black, { p: [s * 0.077, -0.004, 0], r: [0, 0, s * 0.16] }).box(
+      0.14,
+      0.018,
+      0.2,
+      M.white,
+      {
+        p: [s * 0.075, 0.01, 0],
+        r: [0, 0, s * 0.16],
+      },
+    );
+  return b.build();
+}

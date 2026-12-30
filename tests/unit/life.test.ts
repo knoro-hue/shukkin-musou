@@ -5,7 +5,7 @@ import { BILLS, DEBT } from '../../src/config/grow';
 import { PATH_IDS } from '../../src/config/crystal';
 import { TRAIN } from '../../src/config/training';
 import { traitsOf } from '../../src/life/crystal';
-import { actsLeft, drill, freshBody, sleepWell } from '../../src/life/training';
+import { actsLeft, cook, drill, freshBody, greatOf, sleepWell, wash } from '../../src/life/training';
 import { JOBS, pickJob } from '../../src/life/jobs';
 import {
   apply,
@@ -170,6 +170,21 @@ describe('成長と買い物', () => {
     l.body.vit = TRAIN.max;
     l.acts = 9;
     expect(sleepWell(l)).toBe(0);
+  });
+  it('シャワーで大成功しやすく、料理で1回多く鍛えられる。どちらも帰宅ごとに1回', () => {
+    const l = newLife(1),
+      rate = greatOf(l),
+      left = actsLeft(l);
+    expect([wash(l), wash(l)]).toEqual([true, false]);
+    expect(greatOf(l)).toBeCloseTo(rate + TRAIN.shower.great);
+    l.money = TRAIN.meal.yen - 1;
+    expect(cook(l)).toContain('お金');
+    l.money = TRAIN.meal.yen;
+    expect([cook(l), l.money, actsLeft(l)]).toEqual(['', 0, left + TRAIN.meal.acts]);
+    expect(cook(l)).not.toBe('');
+    expect(actsLeft(reviveLife(JSON.parse(JSON.stringify(l))))).toBe(left + TRAIN.meal.acts);
+    nextDay(l);
+    expect([wash(l), greatOf(l) > rate]).toEqual([true, true]);
   });
   it('段階が0〜10だった頃の能力は、いまの能力値へ移す', () => {
     const l = reviveLife({ skill: { work: 2, talk: 3, power: 10, tough: 1 }, gym: 4 } as never);

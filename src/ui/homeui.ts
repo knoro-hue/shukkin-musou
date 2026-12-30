@@ -10,6 +10,7 @@ export interface HubLink {
   id: string;
   name: string;
   note: string;
+  /** 今日はもう済んだ */ done?: boolean;
   go: () => void;
 }
 /** 上がる前の値も並べる行 */
@@ -41,14 +42,15 @@ export abstract class HomeUi extends WearUi {
       };
     for (const q of links) acts[q.id] = q.go;
     this.open(
-      `<div class="plate hub-head"><b>${head.title}</b><p>${head.note}</p></div><div class="to-side hub-left"><b>鍛える</b><span>${left ? `あと<b class="rk">${left}</b>回` : '今日はここまで'}</span></div><div class="to-side hub-list">${PATH_IDS.map(
+      `<div class="plate hub-head"><b>${head.title}</b><p>${head.note}</p></div><div class="to-side hub-left"><b>能力を1つ選んで鍛える</b><span>${left ? `今日あと<b class="rk">${left}</b>回` : '今日はここまで'}</span></div><div class="to-side hub-list">${PATH_IDS.map(
         (k) => {
-          const max = l.body[k] >= TRAIN.max;
-          return `<button class="btn hub-row${!left || max ? ' off' : ''}" data-a="t-${k}"><b>${TRAITS[k].name}</b><strong>${now.find((r) => r.id === k)!.v}</strong><span>${DRILLS[k].name}</span><em>${max ? '最大' : `+${gainOf(l, k)}`}</em></button>`;
+          const max = l.body[k] >= TRAIN.max,
+            v = now.find((r) => r.id === k)!.v;
+          return `<button class="btn hub-row${!left || max ? ' off' : ''}" data-a="t-${k}"><b>${TRAITS[k].name}</b><strong>${v}<i>${max ? '最大' : `→${v + gainOf(l, k)}`}</i></strong><span>${DRILLS[k].name}</span></button>`;
         },
       ).join(
         '',
-      )}</div><div class="to-side hub-links">${links.map((q) => `<button class="btn" data-a="${q.id}">${q.name}${q.note ? `<small>${q.note}</small>` : ''}</button>`).join('')}</div><button class="btn main" data-a="main">${main.text}<small>${main.note}</small></button>`,
+      )}</div><div class="to-side hub-links">${links.map((q) => `<button class="btn${q.done ? ' off' : ''}" data-a="${q.id}">${q.name}${q.note ? `<small>${q.note}</small>` : ''}</button>`).join('')}</div><button class="btn main" data-a="main">${main.text}<small>${main.note}</small></button>`,
       'hub',
       acts,
     );
@@ -76,7 +78,7 @@ export abstract class HomeUi extends WearUi {
         return `<div class="big${up ? ' hit' : ''}"><i>${r.name}</i><b>${up ? `${old[i].v}<u>→</u><strong>${r.v}</strong>` : `<strong>${r.v}</strong>`}</b><em>${up ? `+${up}` : ''}</em><small>鍛錬 ${base}　結晶盤 ${r.v - base}</small></div>`;
       },
       cell = (name: string, a: string, b: string) =>
-        `<span class="${a === b ? '' : 'hit grew'}"><i>${name}</i><b>${a === b ? b : `${a.replace('%', '')}<u>→${b}</u>`}</b></span>`;
+        `<span class="${a === b ? '' : 'hit grew'}"><i>${name}</i><b>${a === b ? b : `${a.replace(/[%回]$/, '')}<u>→${b}</u>`}</b></span>`;
     return `<div class="sheet5">${now.slice(0, 5).map(wide).join('')}</div>${more.length ? `<div class="total solo"><div class="rest">${more.map((q) => cell(q.name, q.was, q.now)).join('')}</div></div>` : ''}<div class="total solo"><div class="rest">${now
       .slice(5)
       .map((r, i) => cell(r.name, fmt(old[i + 5]), fmt(r)))

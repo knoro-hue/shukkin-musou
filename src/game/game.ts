@@ -113,6 +113,7 @@ export class Game extends MenuFlow {
       (x, z) => this.world.stage.lift(x, z),
       () => this.world.stage.boxes,
       () => this.ctx(),
+      (x, z, dir) => this.world.stage.swivel(x, z, dir),
     );
     this.input = this.createInput();
     this.actions = this.createActions();

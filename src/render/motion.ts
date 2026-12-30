@@ -182,8 +182,25 @@ const MAP: Record<string, (t: number) => Play> = {
   hurt2: once('hitHead'),
   knock: once('knock', 1.5, 0.06, 'air'),
   getUp: once('getUp', 2.1, 0.14, 'air'),
-  /** あおむけで寝る */
-  lie: (t) => ({ clip: 'getUp', t: 0.02 + S(t * 1.6) * 0.004, stay: true, ground: 'free' }),
+  /** あおむけに寝るときの形。まっすぐ立ち、片脚を引く癖を戻す（倒すのは game/home.ts） */
+  lie: () => ({
+    clip: 'stand',
+    t: 0.4,
+    ground: 'free',
+    add: { legL1: [0.13, 0, 0], legR1: [-0.15, 0, 0], head: [-0.06, 0, 0] },
+  }),
+  /** 椅子に掛けて、両手で本を開く */
+  sitRead: (t) => ({
+    ...seated('sit')(t),
+    over: { clip: 'drive', t: 0.2, bones: ARMS },
+    add: { head: [0.3 + S(t * 0.6) * 0.03, S(t * 0.8) * 0.1, 0] },
+  }),
+  /** 台に向かって料理する */
+  cook: (t) => ({
+    ...loop('stand')(t),
+    over: { clip: 'drive', t: t * 1.6, bones: ARMS, loop: true },
+    add: { head: [0.28 + S(t * 0.9) * 0.05, S(t * 0.7) * 0.06, 0] },
+  }),
   dizzy: loop('zombieIdle'),
   // 回避：宙返り、側転、身を沈める
   dodgeBack: once('kickFlip', 1, 0.02, 'air'),

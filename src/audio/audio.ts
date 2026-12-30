@@ -36,7 +36,9 @@ type Sfx =
   | 'clear'
   | 'charge'
   | 'copier'
-  | 'push';
+  | 'push'
+  | 'rain'
+  | 'sizzle';
 
 /** 録音の音に置き換えるもの [音, 大きさ, 高さ]。~ は、いま持っている武器の音になる */
 const RECORDED: Partial<Record<Sfx, [CueId | '~swing' | '~big' | '~hit' | '~smash', number, number?]>> = {
@@ -373,6 +375,12 @@ class AudioEngine {
       case 'copier':
         this.tone(t, 90, 30, 0.6, 'square', 0.6);
         this.burst(t, 0.4, 900, 1, 'lowpass', this.bus.SFX, 100);
+        break;
+      case 'rain':
+        this.burst(t, 0.42, 5200, 0.16, 'highpass');
+        break;
+      case 'sizzle':
+        this.burst(t, 0.3, 6800, 0.1, 'highpass');
         break;
       case 'push':
         this.tone(t, 240, 330, 0.07, 'square', 0.22);

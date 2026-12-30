@@ -67,6 +67,8 @@ export class Story {
     /** 床の高さ */ private lift: (x: number, z: number) => number,
     private boxes: () => Box[],
     private ctx: () => Omit<Ctx, 'after'>,
+    /** 椅子を、座っている人と一緒に回す。回らない椅子なら false */
+    private swivel: (x: number, z: number, dir: number) => boolean,
   ) {
     scene.add(this.group);
   }
@@ -257,9 +259,17 @@ export class Story {
       }
       if (!g.visible) continue;
       // 近づくとこちらを向き、話している間は身振りと口を付ける
-      const sit = a.pose === 'sitWork' || a.pose === 'sit',
-        want = me || (d < 2.6 && !sit) ? dirTo(a.x, a.z, p.x, p.z) : a.home;
-      if (angDiff(a.dir, want) > 0.02) a.dir = turnTo(a.dir, want, 5 * dt);
+      const sit = a.pose === 'sitWork' || a.pose === 'sit';
+      let want = me || (d < 2.6 && !sit) ? dirTo(a.x, a.z, p.x, p.z) : a.home;
+      // 座ったままこちらを向くときは、椅子ごと回る。回らない椅子では、体をひねれる分だけ
+      if (sit && me && !this.swivel(a.x, a.z, a.dir)) {
+        const twist = Math.atan2(Math.sin(want - a.home), Math.cos(want - a.home));
+        want = a.home + Math.max(-0.5, Math.min(0.5, twist));
+      }
+      if (Math.abs(angDiff(a.dir, want)) > 0.02) {
+        a.dir = turnTo(a.dir, want, (sit ? 3 : 5) * dt);
+        if (sit) this.swivel(a.x, a.z, a.dir);
+      }
       g.rotation.y = a.dir;
       const speak = me && this.step?.k === 'say' && this.step.who.startsWith(a.def.name);
       a.model.talking = speak || (a.pose === 'call' && d < 9);

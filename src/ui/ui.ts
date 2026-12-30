@@ -78,6 +78,8 @@ export interface Kept {
 export interface NightActions {
   train(k: PathId): void;
   sleep(): void;
+  shower(): void;
+  cook(): void;
   repay(): boolean;
 }
 /** メニューの中身：題名・主人公選び・設定・自宅・結果 */
@@ -395,6 +397,8 @@ export class Ui extends HomeUi {
       },
       (k) => n.train(k),
       [
+        { id: 'wash', name: 'シャワー', note: '', done: l.washed === l.day, go: () => n.shower() },
+        { id: 'cook', name: '料理', note: '', done: l.ate === l.day, go: () => n.cook() },
         { id: 'gear', name: '装備', note: '', go: () => this.gear(a, again) },
         { id: 'bag', name: '持ち物', note: '', go: () => a.bag(again) },
         {

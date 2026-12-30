@@ -35,6 +35,7 @@ export function overlay(g: G, w: number, h: number, name: Paint, k: number, size
 const SUN_DIR = `normalize(vec3(${LIGHT.street.from.map((v) => v.toFixed(1)).join(', ')}))`;
 export interface Finish {
   /** 模様なし */ flat?: boolean;
+  /** 日なたと日陰に色を付けない。白い部屋に使う */ pure?: boolean;
   /** セル塗りの材質。動く影は塗りの側で受ける */ cel?: boolean;
   /** 凹凸を付ける路面 */ relief?: 'pavers' | 'slabs' | 'asphalt';
   /** 窓ガラスに空を映す */ glass?: boolean;
@@ -73,9 +74,9 @@ export function painted<M extends THREE.MeshLambertMaterial | THREE.MeshToonMate
         `
       { vec3 an = abs(vWn), pv = normalize(cameraPosition - vWp); vec2 bu = an.y > .6 ? vWp.xz : an.x > an.z ? vWp.zy : vWp.xy; float b = ${o.flat || (low && o.relief) ? '.8' : low ? 'texture2D(uBrush, bu * .11).r' : 'texture2D(uBrush, bu * .31).r * .5 + texture2D(uBrush, bu * .057 + .37).r * .5'};
         outgoingLight *= 1. + (b - .8) * ${(1.3 * amount).toFixed(2)};
-        ${o.cel ? '' : 'float cs = castAt(vWp, normalize(vWn)); outgoingLight -= reflectedLight.directDiffuse * (1. - cs); reflectedLight.directDiffuse *= cs; outgoingLight *= mix(vec3(.74, .76, .92), vec3(1.), cs);'}
+        ${o.cel ? '' : 'float cs = castAt(vWp, normalize(vWn)); outgoingLight -= reflectedLight.directDiffuse * (1. - cs); reflectedLight.directDiffuse *= cs; outgoingLight *= mix(vec3(' + (o.pure ? '.87, .87, .88' : '.74, .76, .92') + '), vec3(1.), cs);'}
         float lit = clamp(dot(reflectedLight.directDiffuse, vec3(.33)) / max(dot(diffuseColor.rgb, vec3(.33)), .03) * 1.7, 0., 1.);
-        outgoingLight *= mix(vec3(.84, .93, 1.12), vec3(1.05, 1.01, .94), smoothstep(.08, .55, lit));
+        ${o.pure ? 'outgoingLight *= mix(1.12, 1., smoothstep(.08, .55, lit));' : 'outgoingLight *= mix(vec3(.84, .93, 1.12), vec3(1.05, 1.01, .94), smoothstep(.08, .55, lit));'}
         ${
           relief
             ? `vec3 rt = texture2D(uRelief, vMapUv).xyz * 2. - 1., rn = normalize(vec3(rt.x * 1.5, rt.z, rt.y * 1.5)); float far = smoothstep(45., 8., length(cameraPosition - vWp)); rn = normalize(mix(vec3(0., 1., 0.), rn, far));
@@ -88,6 +89,6 @@ export function painted<M extends THREE.MeshLambertMaterial | THREE.MeshToonMate
       );
   };
   m.customProgramCacheKey = () =>
-    `${TIER.low ? 'low' : ''}paint${amount}${o.flat ? 'f' : ''}${o.relief ?? ''}${o.glass ? 'g' : ''}${m.type}${m.userData.key ?? ''}`;
+    `${TIER.low ? 'low' : ''}paint${amount}${o.flat ? 'f' : ''}${o.pure ? 'p' : ''}${o.relief ?? ''}${o.glass ? 'g' : ''}${m.type}${m.userData.key ?? ''}`;
   return m;
 }

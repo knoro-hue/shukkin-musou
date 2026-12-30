@@ -60,6 +60,8 @@ export interface Life {
   /** 自宅で鍛えた能力（0〜100）と、この帰宅で鍛えた回数 */
   body: Record<PathId, number>;
   acts: number;
+  /** シャワーを浴びた日、手料理を食べた日 */ washed: number;
+  ate: number;
   /** 選んだ主人公、持っている武器、持ち歩く武器 */
   hero: HeroId;
   outfit: OutfitId;
@@ -119,6 +121,8 @@ export const newLife = (
     sum: { jobs: 0, great: 0, fail: 0, refuse: 0, punch: 0, mate: 0, street: 0, late: 0, overtime: 0, earned: 0 },
     body: freshBody(),
     acts: 0,
+    washed: 0,
+    ate: 0,
     hero,
     outfit,
     closet: freshCloset(outfit),

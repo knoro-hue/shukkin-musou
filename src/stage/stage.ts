@@ -247,6 +247,22 @@ export class Stage {
   get bar() {
     return this.scenery.bar;
   }
+  /** 座っている人の向きに、椅子を回す。回せる椅子が無ければ false */
+  swivel(x: number, z: number, dir: number): boolean {
+    const c = this.props.find((p) => p.kind === 'chair' && p.alive && Math.hypot(p.x - x, p.z - z) < 0.45);
+    if (c) c.rot = dir;
+    return !!c;
+  }
+  /** 自宅の湯気 */
+  get steam() {
+    return this.scenery.steam;
+  }
+  get book() {
+    return this.scenery.book;
+  }
+  tuck(on: boolean, thick = 1) {
+    this.scenery.tuck?.(on, thick);
+  }
   /** 街の建物の中か */
   get ground() {
     return this.scenery.ground;

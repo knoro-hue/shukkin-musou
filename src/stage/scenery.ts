@@ -1,3 +1,4 @@
+import type { Steam } from './suite';
 import type { Room } from '../life/room';
 import * as THREE from 'three';
 import { caster } from '../render/shade';
@@ -28,7 +29,10 @@ export interface View {
 export interface Scenery {
   group: THREE.Group;
   boxes: Box[];
-  /** 自宅のバーベル */ bar?: THREE.Object3D;
+  /** 自宅のバーベルと湯気 */ bar?: THREE.Object3D;
+  steam?: Steam;
+  /** 読む本 */ book?: THREE.Object3D;
+  /** 掛け布団を、人が入った形にする。thick はふくらみの倍率 */ tuck?(on: boolean, thick?: number): void;
   update(t: number, dt: number, v?: View): void;
   dispose(): void;
   /** 実測データの歩ける範囲 */ ground?: Ground;

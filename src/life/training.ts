@@ -9,10 +9,30 @@ export const actsLeft = (l: Life) => Math.max(0, (isHoliday(l.day) ? TRAIN.holid
 /** 大成功でないときに上がる量 */
 export const gainOf = (l: Life, k: PathId) =>
   Math.min(TRAIN.max - l.body[k], TRAIN.gain.find(([top]) => l.body[k] < top)![1]);
+/** 大成功の確率 */
+export const greatOf = (l: Life) =>
+  TRAIN.great + traitsOf(l).luck * TRAIN.luck + (l.washed === l.day ? TRAIN.shower.great : 0);
+/** シャワーを浴びる。その晩は大成功しやすい。もう浴びていれば false */
+export function wash(l: Life): boolean {
+  if (l.washed === l.day) return false;
+  l.washed = l.day;
+  l.log.push({ label: 'シャワーを浴びた', pay: 0, rating: 0 });
+  return true;
+}
+/** 料理して食べる。その晩は多く鍛えられる。できたら空文字 */
+export function cook(l: Life): string {
+  if (l.ate === l.day) return '今日はもう食べた';
+  if (l.money < TRAIN.meal.yen) return 'お金が足りない';
+  l.money -= TRAIN.meal.yen;
+  l.ate = l.day;
+  l.acts -= TRAIN.meal.acts;
+  l.log.push({ label: '手料理を食べた', pay: 0, rating: 0 });
+  return '';
+}
 /** 鍛える。上がった量と、大成功か。もう鍛えられなければ null */
 export function drill(l: Life, k: PathId, r: () => number = Math.random): { n: number; great: boolean } | null {
   if (!actsLeft(l) || l.body[k] >= TRAIN.max) return null;
-  const great = r() < TRAIN.great + traitsOf(l).luck * TRAIN.luck,
+  const great = r() < greatOf(l),
     n = Math.min(TRAIN.max - l.body[k], gainOf(l, k) * (great ? 2 : 1));
   l.body[k] += n;
   l.acts++;
@@ -33,6 +53,8 @@ export function reviveBody(l: Life, old: { body?: Partial<Record<PathId, number>
       (skill ? { str: skill.power * 10, vit: skill.tough * 10, int: skill.work * 10, luck: skill.talk * 10 } : {});
   l.body = freshBody();
   for (const k of PATH_IDS) l.body[k] = Math.max(0, Math.min(TRAIN.max, Math.floor(Number(was[k])) || 0));
-  l.acts = Math.max(0, Math.floor(Number(l.acts)) || 0);
+  l.acts = Math.max(-TRAIN.meal.acts, Math.floor(Number(l.acts)) || 0);
+  l.washed = Math.floor(Number(l.washed)) || 0;
+  l.ate = Math.floor(Number(l.ate)) || 0;
   for (const k of ['skill', 'trained', 'rest', 'xp', 'gym']) delete (l as unknown as Record<string, unknown>)[k];
 }

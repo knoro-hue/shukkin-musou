@@ -156,7 +156,7 @@ export const STAGES: StageDef[] = [
     theme: 'home',
     name: '自宅',
     floor: '自宅',
-    half: 3.7,
+    half: 7.2,
     zMin: -4,
     zMax: 1.6,
     doors: [],
@@ -173,7 +173,7 @@ export const HOME = { sofa: [0.6, -1.2, -P / 2], floor: [-0.2, 0.35, -0.35] } as
 >;
 /** 自宅の器具：鍛える人の立ち位置と向き */
 export const GYM_AT = {
-  power: { x: -2.65, z: 0.55, dir: 0.5 },
-  tough: { x: 3.08, z: 0.3, dir: -0.12 },
+  power: { x: 5.7, z: 0.35, dir: -0.45 },
+  tough: { x: 3.4, z: 0.45, dir: -0.15 },
 };
 export const stageIndex = (id: Theme) => STAGES.findIndex((s) => s.id === id);
