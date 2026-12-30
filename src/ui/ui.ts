@@ -1,8 +1,10 @@
+import { verdictHtml, type Verdict } from './hud';
 import { RAIL, railHtml, type RailKey } from './rail';
 import { FATIGUE } from '../config/fatigue';
 import { tiredText } from '../life/fatigue';
 import { caresLeft, myCat, type CatState } from '../life/cats';
-import { actsLeft } from '../life/training';
+import { actsLeft, restsLeft } from '../life/training';
+import { screenOf } from '../life/room';
 import { TRAIN } from '../config/training';
 import { titleOfPiece } from '../life/affix';
 import { armOf, armState, pieceOf } from '../life/arms';
@@ -87,6 +89,8 @@ export interface NightActions {
   sleep(): void;
   shower(): void;
   cook(): void;
+  /** テレビを見る・猫とゴロゴロする */ watch(): void;
+  cuddle(): void;
   repay(): boolean;
 }
 /** メニューの中身：題名・主人公選び・設定・自宅・結果 */
@@ -404,7 +408,10 @@ export class Ui extends TestUi {
       left = actsLeft(l),
       washed = l.washed === l.day,
       ate = l.ate === l.day,
-      baths = +!washed + +!ate,
+      seen = l.watched === l.day,
+      lazed = l.lazed === l.day,
+      music = !screenOf(l.room),
+      baths = restsLeft(l),
       cares = caresLeft(l),
       acts: Record<string, () => void> = {
         ...Object.fromEntries(
@@ -457,6 +464,24 @@ export class Ui extends TestUi {
                 done: ate,
                 go: () => n.cook(),
               },
+              {
+                id: 'tv',
+                name: music ? 'レコードを聴く' : 'テレビを見る',
+                note: seen
+                  ? music
+                    ? '今日はもう聴いた'
+                    : '今日はもう見た'
+                  : `疲労-${FATIGUE.rest.tv}　やる気+${TRAIN.tv.zeal}`,
+                done: seen,
+                go: () => n.watch(),
+              },
+              {
+                id: 'cuddle',
+                name: '猫とゴロゴロする',
+                note: lazed ? '今日はもう満足' : `疲労-${FATIGUE.rest.cuddle}　なつき度+${TRAIN.cuddle.bond}`,
+                done: lazed,
+                go: () => n.cuddle(),
+              },
             ],
             acts,
           ).replace('hub-links', 'hub-links two'),
@@ -504,6 +529,14 @@ export class Ui extends TestUi {
       this.catGains(l, was),
       [{ text: 'もどる', go }],
       `<div class="to-side">${this.catBar(l, was)}</div>`,
+    );
+  }
+  /** 仕事の成果。押すまで次へ進まない */
+  judged(v: Verdict, next: string, go: () => void) {
+    this.open(
+      `<h2>仕事の成果</h2><div class="verdict ${v.good ? 'good' : 'bad'}">${verdictHtml(v)}</div><button class="btn main" data-a="ok">${next}</button>`,
+      'dim judged',
+      { ok: go },
     );
   }
   /** 今日の増減と出来事 */

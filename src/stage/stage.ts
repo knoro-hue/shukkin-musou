@@ -263,6 +263,10 @@ export class Stage {
   get shadow() {
     return this.scenery.shadow;
   }
+  /** テレビの番組 */
+  get tv() {
+    return this.scenery.tv;
+  }
   /** 猫の世話の道具 */
   get cares() {
     return this.scenery.cares;

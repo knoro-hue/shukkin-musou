@@ -64,6 +64,8 @@ export interface Life {
   /** 疲労度（0〜100） */ tired: number;
   /** シャワーを浴びた日、手料理を食べた日 */ washed: number;
   ate: number;
+  /** テレビを見た日、猫とゴロゴロした日 */ watched: number;
+  lazed: number;
   /** 選んだ主人公、持っている武器、持ち歩く武器 */
   hero: HeroId;
   outfit: OutfitId;
@@ -127,6 +129,8 @@ export const newLife = (
     tired: 0,
     washed: 0,
     ate: 0,
+    watched: 0,
+    lazed: 0,
     hero,
     outfit,
     closet: freshCloset(outfit),

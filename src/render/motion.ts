@@ -140,6 +140,13 @@ const MAP: Record<string, (t: number) => Play> = {
     over: { clip: 'drive', t, bones: ARMS, loop: true },
     add: { head: [0.1 + S(t * 0.7) * 0.05, S(t * 0.5) * 0.08, 0] },
   }),
+  /** 寝転んで、横の猫に手を伸ばす（倒すのは game/home.ts、腕は config/rites.ts） */
+  cuddle: () => ({
+    clip: 'stand',
+    t: 0.4,
+    ground: 'free',
+    add: { legL1: [0.13, 0, -0.06], legR1: [-0.3, 0, 0.04], legR2: [0.3, 0, 0] },
+  }),
   /** 腕立て伏せ。まっすぐ立った形のまま、うつぶせに倒す（倒すのは game/home.ts、腕は config/rites.ts） */
   pushup: () => ({
     clip: 'stand',

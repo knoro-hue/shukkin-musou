@@ -1,3 +1,4 @@
+import { myCat } from './cats';
 import { relax, tire } from './fatigue';
 import { PATH_IDS, TRAITS, type PathId } from '../config/crystal';
 import { JOB_GAIN, JOB_GROW, type Outcome } from '../config/life';
@@ -32,6 +33,26 @@ export function cook(l: Life): string {
   l.log.push({ label: '手料理を食べた', pay: 0, rating: 0 });
   return '';
 }
+/** テレビを見る。1日1回。もう見ていれば false */
+export function watch(l: Life): boolean {
+  if (l.watched === l.day) return false;
+  l.watched = l.day;
+  relax(l, 'tv');
+  l.log.push({ label: 'テレビを見た', pay: 0, rating: 0 });
+  return true;
+}
+/** 猫とゴロゴロする。1日1回。疲れが取れて、なつき度も上がる */
+export function cuddle(l: Life): boolean {
+  if (l.lazed === l.day) return false;
+  l.lazed = l.day;
+  relax(l, 'cuddle');
+  const s = myCat(l);
+  s.bond = Math.min(100, s.bond + TRAIN.cuddle.bond);
+  l.log.push({ label: '猫とゴロゴロした', pay: 0, rating: 0 });
+  return true;
+}
+/** 今日まだできるリフレッシュの数 */
+export const restsLeft = (l: Life) => [l.washed, l.ate, l.watched, l.lazed].filter((d) => d !== l.day).length;
 /** 鍛える。上がった量を返す。もう鍛えられなければ 0 */
 export function drill(l: Life, k: PathId): number {
   if (!actsLeft(l) || l.body[k] >= TRAIN.max) return 0;
@@ -69,5 +90,7 @@ export function reviveBody(l: Life, old: { body?: Partial<Record<PathId, number>
   l.acts = Math.max(-TRAIN.meal.acts, Math.floor(Number(l.acts)) || 0);
   l.washed = Math.floor(Number(l.washed)) || 0;
   l.ate = Math.floor(Number(l.ate)) || 0;
+  l.watched = Math.floor(Number(l.watched)) || 0;
+  l.lazed = Math.floor(Number(l.lazed)) || 0;
   for (const k of ['skill', 'trained', 'rest', 'xp', 'gym']) delete (l as unknown as Record<string, unknown>)[k];
 }

@@ -4,7 +4,7 @@ export const FATIGUE = {
   /** たまる量 */
   add: { job: 14, overtime: 18, fight: 3, boss: 8, drill: 8 },
   /** 減る量 */
-  rest: { sleep: 40, shower: 20, meal: 25 },
+  rest: { sleep: 40, shower: 20, meal: 25, tv: 10, cuddle: 15 },
   /** この値までは、能力に響かない */ free: 40,
   /** 疲労100のときに落ちる割合 */ worst: 0.5,
   /** [この値から, 呼び名] */

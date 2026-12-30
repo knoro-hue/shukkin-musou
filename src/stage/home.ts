@@ -1,3 +1,4 @@
+import { screenOf } from '../life/room';
 import * as THREE from 'three';
 import { caster } from '../render/shade';
 import { GYM_AT, type StageDef } from '../config/stages';
@@ -7,7 +8,7 @@ import { Atlas, fitText, repeatTexture } from '../render/textures';
 import { disposeGroup, Panels } from './panels';
 import type { Scenery } from './scenery';
 import { BED, BED_X, quilt, SHAPES } from './furniture';
-import { catThings, BATH, book, kitchen, MONO, Shadow, shower, Steam, study } from './suite';
+import { catThings, BATH, book, kitchen, MONO, Shadow, shower, Steam, study, Tv } from './suite';
 import { freshRoom, type Room } from '../life/room';
 
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -370,13 +371,15 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
     g.font = '900 24px sans-serif';
     g.fillText('STAGE 3', 12, 28);
   });
-  const [px, py, pz, pw, ph] = [
-    [0.29, 0.88, -1.5, 1.25, 0.7],
-    [0.29, 1.12, -1.5, 0.84, 0.46],
-    [0.165, 1.22, -1.4, 2.06, 1.16],
-    [0, 0, 0, 0, 0],
-  ][room.media];
-  if (pw) panels.add(LIVING + px, py, pz, pw, ph, tv, Math.PI / 2);
+  const on = screenOf(room);
+  let show: Tv | null = null;
+  if (on) {
+    const [px, py, pz, pw, ph] = on;
+    panels.add(LIVING + px, py, pz, pw, ph, tv, Math.PI / 2);
+    show = new Tv(pw, ph);
+    show.mesh.position.set(LIVING + px + 0.004, py, pz);
+    group.add(show.mesh);
+  }
   if (room.corner === 3) panels.add(-1.42, 1.32, back + 0.56, 0.56, 0.42, tv);
   const [aw, ah, dw, dh] = [
     [150, 200, 0.42, 0.56],
@@ -403,6 +406,7 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
     group,
     steam,
     shadow,
+    tv: show,
     book: novel,
     cares,
     tuck(on, thick = 1) {
@@ -415,6 +419,7 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
     update(_t, dt) {
       steam.update(dt);
       shadow.update(dt);
+      show?.update(dt);
     },
     dispose() {
       shadow.dispose();

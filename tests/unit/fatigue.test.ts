@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { FATIGUE } from '../../src/config/fatigue';
 import { relax, tire, tiredText, wearyOf } from '../../src/life/fatigue';
 import { spendItem } from '../../src/life/items';
-import { newLife, reviveLife } from '../../src/life/life';
+import { newLife, nextDay, reviveLife } from '../../src/life/life';
 import { bodyOf } from '../../src/life/total';
-import { cook, drill, sleepWell, wash } from '../../src/life/training';
+import { myCat } from '../../src/life/cats';
+import { cook, cuddle, drill, restsLeft, sleepWell, wash, watch } from '../../src/life/training';
 
 describe('疲労度', () => {
   it('仕事や鍛錬でたまり、シャワー・食事・眠りで減る。0〜100に収まる', () => {
@@ -24,6 +25,15 @@ describe('疲労度', () => {
     expect(l.tired).toBe(15);
     relax(l, 'sleep');
     expect(l.tired).toBe(0);
+  });
+  it('テレビと猫とゴロゴロは1日1回ずつ。疲れが減り、猫はなつく', () => {
+    const l = newLife(1),
+      bond = myCat(l).bond;
+    l.tired = 50;
+    expect([restsLeft(l), watch(l), watch(l), l.tired]).toEqual([4, true, false, 40]);
+    expect([cuddle(l), cuddle(l), l.tired, myCat(l).bond, restsLeft(l)]).toEqual([true, false, 25, bond + 5, 2]);
+    nextDay(l);
+    expect(restsLeft(l)).toBe(4);
   });
   it('多いほど、攻撃・番の早さ・守りが落ちる。少ないうちは響かない', () => {
     const l = newLife(1),

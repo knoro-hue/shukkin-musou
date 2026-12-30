@@ -28,6 +28,16 @@ export const clockText = (m: number) => `${Math.floor(m / 60)}:${String(Math.flo
 /** 画面の下と、右の縦の札 */
 export type DockKey = RailKey | 'bag' | 'menu';
 
+/** 仕事の成果。rows は [名前, 増減の文字, 増減] */
+export interface Verdict {
+  job: string;
+  label: string;
+  good: boolean;
+  rows: [string, string, number][];
+}
+export const verdictHtml = (v: Verdict) =>
+  `<small>${v.job}</small><b>${v.label}</b><p>${v.rows.map(([k, t, n]) => `<span class="${n < 0 ? 'down' : n ? 'up' : ''}"><i>${k}</i>${n ? t : '±0'}</span>`).join('')}</p>`;
+
 export abstract class Hud {
   readonly layer: HTMLElement;
   readonly pauseBtn: HTMLButtonElement;
@@ -306,13 +316,13 @@ export abstract class Hud {
     });
   }
   /** 仕事の成果の札。上司のひと言を読んでいる間、出したままにする。null で片づける */
-  verdict(v: { job: string; label: string; good: boolean; rows: [string, string, number][] } | null) {
+  verdict(v: Verdict | null) {
     this.el.report.parentElement!.querySelector('#verdict')?.remove();
     if (!v) return;
     const e = document.createElement('div');
     e.id = 'verdict';
     e.className = v.good ? 'good' : 'bad';
-    e.innerHTML = `<small>${v.job}</small><b>${v.label}</b><p>${v.rows.map(([k, t, n]) => `<span class="${n < 0 ? 'down' : n ? 'up' : ''}"><i>${k}</i>${n ? t : '±0'}</span>`).join('')}</p>`;
+    e.innerHTML = verdictHtml(v);
     this.el.report.after(e);
   }
   /** 給料と評価の増減 */

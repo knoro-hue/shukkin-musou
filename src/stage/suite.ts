@@ -389,6 +389,42 @@ export class Shadow {
   }
 }
 
+/** テレビの番組。架空の旅番組で、空の色が移り、山と海の景色が流れる。見ている間だけ映す */
+export class Tv {
+  readonly mesh: THREE.Mesh;
+  on = false;
+  private u = { uT: { value: 0 } };
+  constructor(w: number, h: number) {
+    this.mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h).rotateY(Math.PI / 2),
+      new THREE.ShaderMaterial({
+        uniforms: this.u,
+        vertexShader:
+          'varying vec2 q; void main() { q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+        fragmentShader: `uniform float uT; varying vec2 q;
+          float hill(float x, float s) { return sin(x * 3. + s) * .5 + sin(x * 7.3 + s * 2.) * .25 + sin(x * 15. + s) * .1; }
+          void main() {
+            float t = uT, d = .5 + .5 * sin(t * .35);
+            vec3 c = mix(mix(vec3(.95, .5, .28), vec3(.98, .82, .6), q.y), mix(vec3(.45, .72, .95), vec3(.12, .36, .8), q.y), d);
+            c = mix(c, vec3(1., .96, .8), smoothstep(.09, .075, length((q - vec2(.72, .74)) * vec2(1.78, 1.))));
+            for (int i = 0; i < 3; i++) { float f = float(i);
+              c = mix(c, mix(vec3(.3, .42, .52), vec3(.08, .24, .16), f / 2.) * (.65 + .35 * d), step(q.y, .52 - f * .1 + .1 * hill(q.x * (1.2 - f * .2) + t * (.05 + f * .07), f * 2.7))); }
+            float sea = step(q.y, .2);
+            c = mix(c, vec3(.1, .34, .5) * (.7 + .4 * d) + .22 * step(.86, sin(q.x * 40. + sin(q.y * 90. + t * 2.) * 3. + t)), sea);
+            // 字幕の帯
+            c = mix(c, vec3(.96), step(abs(q.y - .1), .035) * step(.08, q.x) * step(q.x, .08 + .5 * min(1., mod(t, 5.) * .8)) * .85);
+            gl_FragColor = vec4(c * 1.05, 1.);
+          }`,
+      }),
+    );
+    this.mesh.visible = false;
+  }
+  update(dt: number) {
+    this.mesh.visible = this.on;
+    if (this.on) this.u.uT.value = (this.u.uT.value + dt) % 600;
+  }
+}
+
 /** 作業机と、読書の椅子。どちらも人が座る所の真ん中と、向き */
 export const DESK = { x: -5.35, z: -0.22, dir: 0, top: 0.72, seat: 0.46, edge: 0.19 };
 export const CHAIR = { x: -1.95, z: 0.32, dir: 0.5, seat: 0.43, edge: 0.27 };

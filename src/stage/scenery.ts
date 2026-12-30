@@ -1,4 +1,4 @@
-import type { Shadow, Steam } from './suite';
+import type { Shadow, Steam, Tv } from './suite';
 import type { Room } from '../life/room';
 import * as THREE from 'three';
 import { caster } from '../render/shade';
@@ -31,6 +31,7 @@ export interface Scenery {
   boxes: Box[];
   /** 自宅の湯気 */ steam?: Steam;
   /** シャワーの磨りガラス越しに見える主人公 */ shadow?: Shadow;
+  /** 見ている間だけ、番組が映る画面 */ tv?: Tv | null;
   /** 読む本 */ book?: THREE.Object3D;
   /** 猫の世話の道具 */ cares?: Record<'bowl' | 'rod' | 'tip' | 'brush', THREE.Mesh>;
   /** 掛け布団を、人が入った形にする。thick はふくらみの倍率 */ tuck?(on: boolean, thick?: number): void;

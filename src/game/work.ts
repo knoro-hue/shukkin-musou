@@ -12,6 +12,7 @@ import { TRAITS } from '../config/crystal';
 import { WORK_UP } from '../config/grow';
 import { meeting, offer, overtime, reaction, refused } from '../story/script';
 import { type Actor } from '../story/story';
+import type { Verdict } from '../ui/hud';
 import { hm } from './common';
 import { TalkFlow } from './talk';
 
@@ -146,15 +147,7 @@ export abstract class WorkFlow extends TalkFlow {
       up = done ? learn(this.life, j.kind, k) : null;
     if (done) this.toil('job');
     else this.grown();
-    this.say(talk, a, () => {
-      this.ui.verdict(null);
-      if (this.seated && j.kind === 'meeting') {
-        this.seated = false;
-        this.player.seat(MEET.me.x, MEET.me.z + 1.2, 0);
-      }
-      this.closeJob();
-    });
-    this.ui.verdict({
+    const v: Verdict = {
       job: j.title,
       label: r.label,
       good: k === 'great' || k === 'ok',
@@ -163,6 +156,25 @@ export abstract class WorkFlow extends TalkFlow {
         ['評価', signed(r.rating), r.rating],
         ...(up ? [[TRAITS[up.k].name, `+${up.n}`, up.n] as [string, string, number]] : []),
       ],
+    };
+    this.say(talk, a, () => {
+      if (this.seated && j.kind === 'meeting') {
+        this.seated = false;
+        this.player.seat(MEET.me.x, MEET.me.z + 1.2, 0);
+      }
+      this.settleJob(v);
+    });
+    this.ui.verdict(v);
+  }
+  /** 成果の画面。ボタンを押すまで、時刻を進めない */
+  protected settleJob(v: Verdict) {
+    this.setMode('lift');
+    this.input.setEnabled(false);
+    this.ui.hud(false);
+    this.ui.verdict(null);
+    this.ui.judged(v, `${hm(LIFE.endMin)}へ進む`, () => {
+      this.ui.closeSheet();
+      this.closeJob();
     });
   }
 

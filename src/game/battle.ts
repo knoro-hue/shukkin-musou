@@ -1,3 +1,4 @@
+import { signed, yen } from '../life/life';
 import { tire } from '../life/fatigue';
 import * as THREE from 'three';
 import { audio, vibrate } from '../audio/audio';
@@ -876,12 +877,33 @@ export abstract class BattleFlow extends HomeFlow {
       this.outcome('freed');
       this.player.addGauge(40);
       this.ui.toast('残業は消滅した。胸を張って帰ろう', 2.6);
-    } else if ((foe === 'chief' || foe === 'boss') && who !== 'guard')
-      this.outcome(Math.random() < LIFE.punchLuck ? 'lucky' : 'punch');
-    else this.outcome('mate');
-    if (l.phase === 'job' && (by || to)) {
-      if (to) this.outcome('fail');
-      this.closeJob();
+    } else {
+      const over = l.phase === 'job' && (by || to),
+        rows = [
+          this.outcome(
+            (foe === 'chief' || foe === 'boss') && who !== 'guard'
+              ? Math.random() < LIFE.punchLuck
+                ? 'lucky'
+                : 'punch'
+              : 'mate',
+            !over,
+          ),
+        ];
+      if (over && to) rows.push(this.outcome('fail', false));
+      // 仕事の相手を殴って仕事が終わったときも、成果を見せてから先へ進む
+      if (over) {
+        const pay = rows.reduce((n, r) => n + r.pay, 0),
+          rating = rows.reduce((n, r) => n + r.rating, 0);
+        this.settleJob({
+          job: j?.title ?? '',
+          label: rows[0].label,
+          good: pay > 0,
+          rows: [
+            ['月給', yen(pay, true), pay],
+            ['評価', signed(rating), rating],
+          ],
+        });
+      }
     }
     if (l.phase !== 'job') this.save();
   }

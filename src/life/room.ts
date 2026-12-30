@@ -35,3 +35,12 @@ export function reviveRoom(l: Life) {
     if (!l.furniture[s].includes(l.room[s])) l.room[s] = 0;
   }
 }
+
+/** テレビの画面の [居間の壁からの距離, 高さ, 奥行きの位置, 幅, 高さ]。レコード棚を置いていれば null */
+const SCREENS: ([number, number, number, number, number] | null)[] = [
+  [0.29, 0.88, -1.5, 1.25, 0.7],
+  [0.29, 1.12, -1.5, 0.84, 0.46],
+  [0.165, 1.22, -1.4, 2.06, 1.16],
+  null,
+];
+export const screenOf = (r: Room) => SCREENS[r.media];

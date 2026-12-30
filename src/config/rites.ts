@@ -47,7 +47,8 @@ export type RiteId =
   | 'lather'
   | 'rinse'
   | 'pressUp'
-  | 'pressDown';
+  | 'pressDown'
+  | 'pet';
 export const RITES: Record<RiteId, Rite> = {
   // 構え：開いた本を右手で胸の前に持ち、左手は下げておく
   book: {
@@ -155,6 +156,20 @@ export const RITES: Record<RiteId, Rite> = {
     square: true,
     tip: -0.07,
   },
+  // 寝転んで、右側の猫を抱き寄せる
+  pet: {
+    L: {
+      at: [-0.42, -0.62, 0.42],
+      palm: [-0.5, -0.4, -0.7],
+      tip: [-0.8, -0.5, 0.2],
+      elbow: [0.6, -0.5, 0.6],
+      curl: 0.25,
+    },
+    R: { at: [0.72, -0.62, 0.3], palm: [0.2, -0.3, -0.9], tip: [0.6, -0.75, 0.1], elbow: [0.8, 0.2, -0.4], curl: 0.25 },
+    bow: 0.16,
+    rate: 8,
+    square: true,
+  },
   // 腕立て伏せ：手のひらを床（体の正面）へ向けて突く。伸ばした形と、ひじを張って沈んだ形
   pressUp: {
     ...pair({ at: [0.4, -0.17, 0.93], palm: [0, 0, 1], tip: [-0.12, 1, 0], elbow: [1, -0.7, -0.2], curl: 0 }),
@@ -204,20 +219,22 @@ const HANDS = new Set<string>([
 export const riteOf = (pose: string, t: number): RiteId | null =>
   pose === 'mind'
     ? 'book'
-    : pose === 'pushup'
-      ? Math.sin(t * 3.6) > 0
-        ? 'pressDown'
-        : 'pressUp'
-      : pose === 'lather'
-        ? Math.sin(t * 7) > 0
-          ? 'lather'
-          : 'rinse'
-        : HANDS.has(pose)
-          ? (pose as RiteId)
-          : pose === 'swing:invoke'
-            ? t < -0.2
-              ? 'chant'
-              : t < -0.09
-                ? 'aim'
-                : 'release'
-            : null;
+    : pose === 'cuddle'
+      ? 'pet'
+      : pose === 'pushup'
+        ? Math.sin(t * 3.6) > 0
+          ? 'pressDown'
+          : 'pressUp'
+        : pose === 'lather'
+          ? Math.sin(t * 7) > 0
+            ? 'lather'
+            : 'rinse'
+          : HANDS.has(pose)
+            ? (pose as RiteId)
+            : pose === 'swing:invoke'
+              ? t < -0.2
+                ? 'chant'
+                : t < -0.09
+                  ? 'aim'
+                  : 'release'
+              : null;
