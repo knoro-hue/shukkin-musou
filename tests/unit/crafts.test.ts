@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BLADE_KEYS } from '../../src/config/bladekeys';
-import { CUT_KEYS } from '../../src/config/cutkeys';
 import { FIST_KEYS } from '../../src/config/fistkeys';
 import { GREAT_KEYS } from '../../src/config/greatkeys';
 import { GUN_KEYS } from '../../src/config/gunkeys';
@@ -83,18 +82,6 @@ describe('手付けの姿勢', () => {
           // 横倒しで回る間は、体ごと宙にいる
           if (!poseAt(id, t).tilt[0]) expect(at[`toe${s}`].y, `${id} ${t}`).toBeGreaterThan(SOLE[1] - 0.02);
       }
-  });
-  it('カットインの立ち姿で、左右の腕がめり込まない', () => {
-    const on = (a: THREE.Vector3, b: THREE.Vector3, end = 1) =>
-      Array.from({ length: 11 }, (_, i) => a.clone().lerp(b, (i / 10) * end));
-    for (const id of Object.keys(CUT_KEYS) as KeyId[]) {
-      const { at } = place(id, 0.5),
-        // 太刀は1本の柄を両手で持つので、手首の近くは除く
-        arm = (s: string) => [...on(at[`arm${s}1`], at[`arm${s}2`]), ...on(at[`arm${s}2`], at[`hand${s}`], 0.75)],
-        R = arm('R');
-      const gap = Math.min(...arm('L').flatMap((p) => R.map((q) => p.distanceTo(q))));
-      expect(gap, id).toBeGreaterThan(0.11);
-    }
   });
   it('1コマで関節が飛ばない', () => {
     for (const id of IDS) {

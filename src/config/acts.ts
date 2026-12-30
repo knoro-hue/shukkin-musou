@@ -43,8 +43,14 @@ export interface StageHit {
   /** 銃の1発。離れていても当たる */ shot?: boolean;
   /** 光を相手の体からずらす高さ（m） */ high?: number;
   /** 背後からの一撃。相手は振り向かず、前へ崩れる */ back?: boolean;
+  /** 前へ回らずにそのまま倒れ、起き上がるまで伸びている秒数 */ flat?: number;
 }
 export type CueId =
+  /** 姿が透けて消える・また現れる。v は秒数 */
+  | 'melt'
+  | 'emerge'
+  /** 雷をまとわない弾。当たった所で、雷が弾ける */
+  | 'slug'
   | 'dust'
   /** 目で追える速さの駆け込みと、飛び立ち。残像を引く */
   | 'dash'
@@ -264,6 +270,7 @@ export interface Stage {
   /** 走り込まず、いまいる所から始める */ stay?: boolean;
   /** 走り込みの速さの倍率 */ fast?: number;
   /** 動き出す前に、顔のカットインだけを見せる秒数 */ lead?: number;
+  /** そのカットインの前に見せる構え。[秒数, 姿勢の中の時刻] */ ready?: readonly [number, number];
   /** 名乗りの構えも省き、技を選んだらすぐに始める */ swift?: boolean;
   /** 術。立ったまま、詠唱の後に放つ。rite は両手の形（rites.ts）の出番 */ cast?: boolean;
   rite?: readonly (readonly [number, string])[];
@@ -578,6 +585,8 @@ export const STAGES = {
     own: true,
     // 先に顔のカットインを見せる
     lead: 0.72,
+    // カットインの前に、低く沈んで二刀を引いた構えを見せる
+    ready: [0.5, 0.065],
     lift: true,
     path: [
       { t: 0, z: -1.5, x: 0, y: 0, face: 0 },
@@ -1035,8 +1044,9 @@ export const STAGES = {
     herd: [0.7, 2.2],
     foe: [
       { t: 0.74, z: 0, x: 0, y: 0, face: 0, key: 'limp' },
-      { t: 1.6, z: 0.1, y: 15.2, face: PI * 2, e: -1.7 },
-      { t: 2.1, y: 15.4 },
+      // 相手は途中までしか浮かない。跳び越した空の上から、弧の刃を落とす
+      { t: 1.6, z: 0.1, y: 5.2, face: PI * 2, e: -1.7 },
+      { t: 2.1, y: 5.4 },
       { t: 2.74, z: 0.7, y: 0, face: PI * 4, e: 1.6 },
     ],
     hits: [
@@ -1096,7 +1106,10 @@ export const STAGES = {
     cues: [
       [0.02, 'freeze', 4.4],
       [0.5, 'cutin', 0.75],
+      // 氷が広がるにつれて、姿が透けて消えていく
+      [0.54, 'melt', 2.4],
       [1.33, 'blink'],
+      [1.36, 'emerge', 0.3],
       [1.38, 'ghost'],
       [1.7, 'shing'],
       [1.92, 'shout'],
@@ -1487,9 +1500,9 @@ export const STAGES = {
       { t: 0.78, shot: 'wide', blend: 0.4 },
     ],
     cues: [
-      [0.3, 'fire', 1],
-      [0.48, 'fire', 1],
-      [0.66, 'fire', 2],
+      [0.3, 'slug', 1],
+      [0.48, 'slug', 1],
+      [0.66, 'slug', 2],
     ],
     end: 1.7,
   },
@@ -1533,9 +1546,9 @@ export const STAGES = {
       [0.76, 'dash', 0.22],
       [1.03, 'gust'],
       [1.26, 'dust'],
-      [1.5, 'fire', 1],
-      [1.7, 'fire', 1],
-      [1.92, 'fire', 2],
+      [1.5, 'slug', 1],
+      [1.7, 'slug', 1],
+      [1.92, 'slug', 2],
       [1.96, 'airburst'],
     ],
     end: 2.8,
@@ -1568,11 +1581,13 @@ export const STAGES = {
         whip: 0.06,
         stop: 0.22,
         shot: true,
-        show: 'nape',
-        fling: [3.4, 2.6],
+        show: 'prone',
+        fling: [1.5, 2.2],
         way: PI,
         high: 0.55,
         back: true,
+        // 宙返りせず、顔から床へ倒れて、しばらく動けない
+        flat: 1.7,
       },
     ],
     cuts: [
@@ -1586,7 +1601,7 @@ export const STAGES = {
       [0.86, 'lock'],
       [1.24, 'fire', 3],
     ],
-    end: 2.2,
+    end: 3.2,
   }),
   senmen: timed(PACE.senmen, {
     keys: 'senmen',

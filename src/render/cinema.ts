@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { type OutfitId } from '../config/heroes';
-import { CUT_VIEW } from '../config/cutkeys';
+import { ARTES } from '../config/artes';
+import { CUTS, type CutView } from '../config/cutkeys';
+import { UNITS } from '../config/units';
 import { vowelsOf } from '../config/lips';
 import type { Element } from '../config/look';
 import type { WeaponId } from '../config/weapons';
 import { clamp, damp, rand } from '../core/math';
-import { CatModel } from './cat';
-import { graspOf, Held } from './held';
 import { heroModel, suitName } from './models';
 import type { CharModel } from './rig';
 import { Springs } from './spring';
@@ -14,17 +14,10 @@ import { AVATAR } from './vrm';
 
 /**
  * 必殺技の前に入る、アニメのカットイン。塗りで描いた背景の前に、白く縁取った主人公の立ち絵を置く。
- * 奥義は 目元の帯 → 腰から上の立ち絵 → 寄り。セリフの声に合わせて口が動く
+ * 奥義は 目元の帯 → 斜めの顔のアップ → さらに寄る。セリフの声に合わせて口が動く
  */
 const NP = 26,
   /** 目元だけを見せる長さ、立ち絵の最短と最長、最後の寄り（秒） */ T = { eyes: 0.5, min: 1.45, max: 2.5, out: 0.24 },
-  POSE: Record<string, string> = {
-    fists: 'cutFists',
-    rulers: 'cutRulers',
-    harisen: 'cutHarisen',
-    stapler: 'cutStapler',
-    psy: 'cutPsy',
-  },
   /** 背景の絵柄。属性ごとに変わる */ MOTIF: Record<string, number> = {
     fire: 0,
     water: 1,
@@ -35,7 +28,6 @@ const NP = 26,
   };
 const ease = (k: number) => 1 - (1 - clamp(k, 0, 1)) ** 3,
   W = new THREE.Vector3();
-const PLAIN = { kind: 0, tier: 0 };
 
 const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 1., 1.); }';
 const FS = `varying vec2 v; uniform sampler2D uMask, uWord; uniform vec3 uA, uB; uniform float uT, uAsp, uKind, uIn; uniform vec2 uPx, uFace;
@@ -98,8 +90,6 @@ export class Cinema {
   private hemi = new THREE.HemisphereLight(0xffffff, 0x9090b0, 1.5);
   private model: CharModel | null = null;
   private who = '';
-  private held: Held | null = null;
-  private armed: string | null | undefined;
   private board: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private mask = new THREE.WebGLRenderTarget(8, 8, { samples: 4 });
   private word = document.createElement('canvas');
@@ -108,6 +98,7 @@ export class Cinema {
   private seeds: number[][];
   private o = new THREE.Object3D();
   private grand = false;
+  private view: CutView = CUTS.fists.solo;
   private end = 2;
   private said = -1;
   private talk = 0;
@@ -161,25 +152,15 @@ export class Cinema {
     return this.t >= 0;
   }
 
-  /** 奥義のときだけ、猫も映る */
-  private cat: CatModel | null = null;
-  /** 必殺ボタンを押した瞬間に呼ぶ。人と武器は変わったときだけ作り直す */
+  /** 必殺ボタンを押した瞬間に呼ぶ。人は変わったときだけ作り直す */
   play(
     cut: 'f' | 'm',
     outfit: OutfitId,
     weapon: WeaponId | null,
     el: Element,
-    arm = PLAIN,
-    cat: CatModel | null = null,
     { name = '', line = '', grand = false } = {},
   ) {
-    this.prepare(cut, outfit, weapon, arm);
-    if (cat && (this.cat?.id !== cat.id || this.cat.collar !== cat.collar)) {
-      this.cat?.dispose();
-      this.cat = new CatModel(cat.id, cat.collar);
-      this.scene.add(this.cat.group);
-    }
-    if (this.cat) this.cat.group.visible = !!cat;
+    this.prepare(cut, outfit);
     this.el = el;
     this.t = 0;
     this.said = -1;
@@ -196,6 +177,9 @@ export class Cinema {
     this.back.color.set(el.b);
     (this.bits.material as THREE.MeshBasicMaterial).color.set(el.b).lerp(new THREE.Color(1, 1, 1), 0.4);
     this.write(name);
+    const id = weapon ?? 'fists',
+      kind = name === ARTES[id]?.name ? 'arte' : name === UNITS[id]?.name ? 'unit' : 'solo';
+    this.view = (CUTS[id] ?? CUTS.fists)[kind];
   }
   /** 背景に背負う文字。技名の頭の2文字を、縦に大きく書く */
   private write(name: string) {
@@ -210,36 +194,17 @@ export class Cinema {
     this.wordTex.needsUpdate = true;
   }
   /** 遊び始めるときに用意しておき、初回の引っかかりをなくす */
-  prepare(
-    cut: 'f' | 'm',
-    outfit: OutfitId,
-    weapon: WeaponId | null,
-    { kind, tier }: { kind: number; tier: number } = PLAIN,
-  ) {
+  prepare(cut: 'f' | 'm', outfit: OutfitId) {
     const who = suitName(cut, outfit);
     if (this.who !== who) {
-      this.dropHeld();
       this.model?.group.removeFromParent();
       this.model?.dispose();
       this.model = heroModel(cut, outfit);
       this.model.paint(AVATAR.colors);
       this.who = who;
-      this.armed = undefined;
       this.model.group.children[2].visible = false;
       this.scene.add(this.model.group);
     }
-    const key = weapon && `${weapon}-${kind}-${tier}`;
-    if (this.armed === key) return;
-    this.dropHeld();
-    this.armed = key;
-    if (!weapon) return;
-    this.held = new Held(this.model!, weapon, kind, tier);
-    this.held.pose(0, 0);
-    this.model!.grasp = graspOf(weapon);
-  }
-  private dropHeld() {
-    this.held?.dispose();
-    this.held = null;
   }
   paint() {
     this.model?.paint(AVATAR.colors);
@@ -298,13 +263,12 @@ export class Cinema {
     this.eyes = close;
     if (first && !close) this.flash = 1;
     this.flash = Math.max(0, this.flash - dt * 5, out ** 3);
-    m.pose(`key:${POSE[this.held?.id ?? 'fists'] ?? 'cutFists'}`, t, first ? 999 : 20);
-    if (this.held) this.held.pose(0, dt);
+    const view = this.view;
+    m.pose('key:cutFace', t, first ? 999 : 20);
     // 目元の帯では、閉じた目を開く
     m.shut = close && k < 0.42;
     this.speech(m, dt);
     m.group.position.set(0, 0, 0);
-    const view = CUT_VIEW[this.held?.id ?? 'fists'] ?? CUT_VIEW.fists;
     m.group.rotation.y = view.yaw;
     // 髪は、正面からの風で後ろへ流す。横の房が顔に掛からない
     AIR.copy(Springs.air);
@@ -312,9 +276,8 @@ export class Cinema {
     m.update(first ? 1 : dt);
     Springs.air.copy(AIR);
     m.rim(this.el.b, 0.45);
-    // 顔も武器も、同じ斜め前を向く。顔だけを、わずかにカメラへ戻す
+    // 斜めに向けた顔を、わずかに傾ける
     const b = m.bone;
-    b.head.rotateY(view.face);
     b.head.rotateZ(0.05);
     m.group.updateMatrixWorld(true);
     const head = b.head.getWorldPosition(W),
@@ -323,27 +286,19 @@ export class Cinema {
       slide = ease(k * 5),
       drift = k,
       // 画面の縦に入れる高さ（m）と、頭の骨を置く高さ（0〜1、上が1）
-      high = (close ? 0.62 - k * 0.05 : lerp3(1.2, 0.98, 0.88, slide, drift) * view.high * (1 - out * 0.45)) * s,
-      line = close ? 0.55 : 0.7,
+      high = (close ? 0.36 - k * 0.03 : lerp3(0.52, 0.41, 0.37, slide, drift) * (1 - out * 0.3)) * s,
+      line = close ? 0.52 : 0.56,
       eye = head.y + 0.06 * s,
       y = eye - (line - 0.5) * high,
       d = high / 2 / th;
     // 横は、立ち絵が左から滑り込んで、わずかに流れる
-    const x = head.x - (close ? (0.5 - k) * 0.05 : (1 - slide) * -0.2 - view.x - drift * 0.03) * s;
+    const x = head.x - (close ? (0.5 - k) * 0.05 : (1 - slide) * -0.14 - 0.022 - drift * 0.012) * s;
     cam.aspect = aspect;
     cam.position.set(x, y - view.low * d, d);
     cam.lookAt(x, y, 0);
     cam.rotateZ(close ? 0.1 : view.roll * (1 - drift * 0.5));
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
-    if (this.cat?.group.visible) {
-      const q = this.cat;
-      q.group.visible = true;
-      q.group.position.set(head.x + 0.26 * s, head.y - 0.58 * s, head.z - 0.05);
-      q.group.rotation.y = -0.1;
-      q.pose('sit', t * 0.8);
-      q.update(first ? 1 : dt);
-    }
     // 絵の光：左上の正面から顔を明るく、後ろの右上から属性の色で縁を照らす
     this.key.position.set(-1.6, head.y + 1.6, 3);
     this.back.position.set(2, head.y + 1.4, -2.4);
@@ -373,8 +328,8 @@ export class Cinema {
       at = Math.floor(k * n),
       open = !n || k < 0 || k >= 1 ? 0 : v ? Math.min(1, v.open * 1.15) : 0.45 + 0.4 * Math.sin((k * n - at) * Math.PI),
       now = this.lips[at] ?? -1;
-    for (let i = 0; i < 5; i++) this.mouth[i] = damp(this.mouth[i], i === now ? open : 0, 26, dt);
-    m.speech = { vowels: this.mouth, stern: this.eyes ? 0.55 : 0.4 };
+    for (let i = 0; i < 5; i++) this.mouth[i] = damp(this.mouth[i], i === now ? open * 0.6 : 0, 26, dt);
+    m.speech = { vowels: this.mouth, mien: this.view.mien };
   }
 }
 const SIZE = new THREE.Vector2(),

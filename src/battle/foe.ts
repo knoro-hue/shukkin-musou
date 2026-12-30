@@ -21,6 +21,7 @@ export interface Hit {
   heavy?: boolean;
   /** 技を締める1撃 */ close?: boolean;
   /** 背後からの一撃。振り向かずに、前へ崩れる */ behind?: boolean;
+  /** 前へ回らずに倒れ、起き上がるまで伸びている秒数 */ flat?: number;
   /** 当たってから、体が動き出すまで（秒）。省くと、当たったその歩から動く */ delay?: number;
   /** 手付けのやられ動作 */ show?: KeyId;
   /** 倒れている相手への一撃。起こさず、その場で受けさせる */ lie?: boolean;
@@ -338,6 +339,7 @@ export class Foe {
   private late: { t: number; h: Hit } | null = null;
   /** 打たれて向く先。急に向きを変えず、短い間に回る */ private aim: number | null = null;
   /** 前へ一回転している角度 */ private spin = 0;
+  /** 床に落ちてから、起き上がるまでの秒数 */ private nap = DOWN.lie;
   /** 前へ一回転して倒れる */ private rolled = false;
   /** 打たれた動き */
   protected react(h: Hit) {
@@ -353,7 +355,8 @@ export class Foe {
     this.hits++;
     const a = dirTo(this.x, this.z, h.sx, h.sz) + (h.behind ? Math.PI : 0);
     if (angDiff(a, this.dir) > 0.2) this.aim = a;
-    this.rolled = !!h.behind && !!h.down;
+    this.rolled = !!h.behind && !!h.down && !h.flat;
+    this.nap = h.flat ?? DOWN.lie;
     this.push(h.sx, h.sz, h.knock);
     if (h.down) this.toss(h.lift ?? (h.heavy ? 5.4 : 3.6));
     this.enter(h.down && !this.juggled ? 'down' : 'hit');
@@ -366,7 +369,7 @@ export class Foe {
       return 'hit';
     }
     this.push(h.sx, h.sz, h.show ? h.knock : Math.max(5, h.knock));
-    this.rolled = !!h.behind;
+    this.rolled = !!h.behind && !h.flat;
     this.leave(h.lift);
     return 'hit';
   }
@@ -503,7 +506,7 @@ export class Foe {
     }
     if (this.state === 'down') {
       this.reel();
-      if (this.since > this.flight + (this.lain ? DOWN.stay : DOWN.lie) && this.y === 0) this.enter('recover');
+      if (this.since > this.flight + (this.lain ? DOWN.stay : this.nap) && this.y === 0) this.enter('recover');
       return;
     }
     if (this.state === 'recover') {

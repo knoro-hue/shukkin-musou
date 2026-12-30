@@ -891,8 +891,8 @@ button {
   position: absolute;
   left: 0;
   right: 0;
-  top: 17%;
-  height: 56%;
+  top: 27%;
+  height: 23%;
   background: linear-gradient(100deg, var(--void) 4%, var(--a) 50%, var(--b));
 }
 #cut u {
@@ -914,22 +914,30 @@ button {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 20%;
+  object-position: 34% 50%;
 }
 #cut .tx {
   position: absolute;
-  left: calc(var(--sl) + 5cqw);
+  left: 50%;
   right: calc(var(--sr) + 4cqw);
-  bottom: 15%;
+  top: 38%;
+  translate: 0 -50%;
   text-shadow: 0 0 14px var(--a);
 }
 #cut b {
   display: block;
-  font: 700 min(15cqw, calc(86cqw / var(--n))) / 1.05 var(--mincho);
+  font: 700 min(10.5cqw, calc(45cqw / var(--n))) / 1.12 var(--mincho);
   white-space: nowrap;
   color: #fff;
   -webkit-text-stroke: 2px var(--void);
   paint-order: stroke fill;
+}
+#cut b s {
+  display: block;
+  text-decoration: none;
+}
+#cut b s + s {
+  margin-left: 0.4em;
 }
 #cut b i {
   display: inline-block;
@@ -941,7 +949,7 @@ button {
   padding: 3px 12px;
   background: var(--pane);
   border-left: 2px solid var(--ice);
-  font: 700 17px var(--gothic);
+  font: 700 15px var(--gothic);
   color: #fff;
 }
 #intro {

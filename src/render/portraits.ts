@@ -1,3 +1,4 @@
+import { BAND_MIEN } from '../config/cutkeys';
 import * as THREE from 'three';
 import { BOSSES, BOSS_ORDER, type BossId } from '../config/bosses';
 import type { OutfitId } from '../config/heroes';
@@ -55,8 +56,9 @@ const grab = (r: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, W: number, H:
 };
 /** 通常技のカットインの顔。縦長の帯に合わせ、顔は上の真ん中、下は技名のために胸元で空ける */
 export function renderCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: OutfitId, el: Element): string {
-  const W = 860,
-    H = 1040,
+  // 細い帯に合わせた横長の絵。顔だけを大きく、斜めから写す
+  const W = 1180,
+    H = 560,
     rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(),
@@ -72,23 +74,25 @@ export function renderCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: Outf
     m = heroModel(cut, outfit);
   m.paint(AVATAR.colors);
   AVATAR.body?.wear(m);
-  m.speech = { vowels: [0, 0, 0, 0, 0], stern: 0.4 };
-  m.group.rotation.y = 0.42;
+  m.speech = { vowels: [0, 0, 0, 0, 0], mien: BAND_MIEN };
+  m.group.rotation.y = 0.62;
   scene.add(m.group);
   m.pose('stand', 0.2, 999);
   m.update(1);
-  m.bone.head.rotateY(-0.1);
-  m.bone.head.rotateZ(0.05);
+  m.bone.head.rotateY(-0.12);
+  m.bone.head.rotateX(0.05);
+  m.bone.head.rotateZ(0.1);
   m.group.updateMatrixWorld(true);
   const head = m.bone.head.getWorldPosition(new THREE.Vector3()),
     k = m.height / 1.75,
-    high = 0.52 * k,
+    high = 0.255 * k,
     d = high / 2 / Math.tan((cam.fov * Math.PI) / 360),
-    y = head.y - 0.005 * k;
-  // 顔の中心を、上から3分の1あたりに置く。わずかに見上げる
-  cam.position.set(head.x + 0.012 * k, y - 0.1 * d, head.z + d);
-  cam.lookAt(head.x + 0.012 * k, y, head.z);
-  cam.rotateZ(-0.05);
+    y = head.y + 0.068 * k,
+    // 顔は左寄り。視線の先の右側を空ける
+    x = head.x + 0.115 * k;
+  cam.position.set(x, y - 0.12 * d, head.z + d);
+  cam.lookAt(x, y, head.z);
+  cam.rotateZ(-0.07);
   cam.updateMatrixWorld(true);
   const beauty = AVATAR.body?.beauty;
   beauty?.begin(r, scene, cam, el.b);

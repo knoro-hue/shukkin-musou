@@ -5,7 +5,7 @@ import { postureOf } from '../config/posture';
 import { GRIP, STANCES, VICTORY, type Holster, type Socket } from '../config/stance';
 import { WEAPONS, type WeaponId } from '../config/weapons';
 import { clamp } from '../core/math';
-import { BOOK, bookHalf, BORE, sheathGeometry, weaponGeometry } from './arsenal';
+import { BOOK, bookHalf, BORE, leatherOf, sheathGeometry, weaponGeometry } from './arsenal';
 import { shun } from './posture';
 import { metalMaterial, outlineMaterial } from './materials';
 import { caster } from './shade';
@@ -94,6 +94,7 @@ export class Held {
       };
     const worn = WORN[id];
     if (worn) {
+      model.gloves(leatherOf(kind, tier));
       worn.forEach((name, i) => {
         const g = weaponGeometry(id, kind, tier, i === 1);
         for (const s of ['R', 'L']) {
@@ -362,7 +363,17 @@ export class Held {
     const a = this.away.length();
     if (a > 1e-3) equip.quaternion.premultiply(QB.setFromAxisAngle(P.copy(this.away).divideScalar(a), a));
   }
+  /** 持ち主と一緒に、武器も薄くする */
+  fade(k: number) {
+    for (const p of this.saya ? [...this.parts, this.saya] : this.parts)
+      p.traverse((c) => {
+        const g = ((c as THREE.Mesh).material as THREE.Material | undefined)?.userData.gone as
+          { value: number } | undefined;
+        if (g) g.value = k;
+      });
+  }
   dispose() {
+    this.model.gloves(null);
     this.model.cock.fill(0);
     for (const p of this.saya ? [...this.parts, this.saya] : this.parts) {
       p.removeFromParent();

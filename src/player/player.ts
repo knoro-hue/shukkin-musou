@@ -261,10 +261,16 @@ export class Player {
     if (this.weapon) this.weapon.held.strict = true;
     this.model.pose(pose, t, 40);
   }
+  /** 姿の消え具合（0〜1）。武器も一緒に薄くなる */
+  fade(k: number) {
+    this.model.fade(k);
+    this.weapon?.held.fade(k);
+  }
   /** 振り終わった */
   sheer() {
     // 姿を消す技の途中で場面が変わっても、消えたままにしない
     this.model.group.visible = true;
+    this.fade(0);
     if (this.weapon) this.weapon.held.strict = false;
     this.snap = this.twirl = 0;
     this.blade = null;

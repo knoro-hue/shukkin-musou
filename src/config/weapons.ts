@@ -2,7 +2,7 @@ import { STYLES, type StyleId } from './moves';
 
 /**
  * 自分の武器。id は保存データに残るので、名前を変えても変えない。
- * fists=拳甲 rulers=忍者刀2本 harisen=刀 stapler=銃 psy=魔導書
+ * fists=革の手袋 rulers=忍者刀2本 harisen=刀 stapler=銃 psy=魔導書
  */
 export type GearId = 'fists' | 'rulers' | 'harisen' | 'stapler' | 'psy';
 export type WeaponId = GearId;

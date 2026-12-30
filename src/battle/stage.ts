@@ -1876,6 +1876,24 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     // 二丁の締めは、左右の銃で続けざまに
     F.later(0.045, () => bullet(F, f, Math.max(0, v - 1), gun++));
   },
+  /** 通常の弾を1発。着弾した所で雷が弾ける。v が大きいほど重い */
+  slug: ({ F, f }, v = 1) => {
+    const { p, w } = F;
+    bullet(F, f, v, gun++, undefined, undefined, SLUG);
+    F.later(0.05, () => {
+      const o = mid(f),
+        B = w.fx.blaze,
+        M = w.fx.magic;
+      M.crackle(o, 7 + v * 4, 1.1 + v * 0.45, p.hue, 0.3);
+      F.later(0.07, () => M.crackle(mid(f), 4 + v * 2, 0.8 + v * 0.3, p.hue, 0.26));
+      // 相手の体から床へ、電気が抜ける
+      M.bolt(o, { x: o.x + rand(-0.5, 0.5), y: 0.02, z: o.z + rand(-0.5, 0.5) }, p.hue, 0.5 + v * 0.15, 0.24);
+      B.flare(o.x, o.y, o.z, 1 + v * 0.45, p.hue, 0.2);
+      B.sparks(o.x, o.y, o.z, 12 + v * 8, p.hue, 9);
+      B.ring(o.x, o.y, o.z, p.dir, 0.7 + v * 0.3, p.hue, 0.3);
+      audio.cue('el.bolt', 0.6 + v * 0.2, 1.1);
+    });
+  },
   /** 離れた相手の、足元の床を撃つ */
   feet: ({ F, f, a }) => {
     const i = gun++,
@@ -2048,6 +2066,14 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.shock(o.x, o.y, o.z);
     audio.sfx('swingHeavy');
     audio.cue('draw', 1, 0.8);
+  },
+  melt: ({ F }, v = 2) => {
+    const n = Math.round(v / 0.03);
+    often(F, n, v / n, (i) => F.p.fade((i + 1) / n));
+  },
+  emerge: ({ F }, v = 0.3) => {
+    const n = Math.round(v / 0.02);
+    often(F, n, v / n, (i) => F.p.fade(1 - (i + 1) / n));
   },
   /** 床から氷が走り、ドームが頭上で閉じ、相手も氷に閉じこめる。v は砕けるまでの秒数 */
   freeze: ({ F, f }, v = 2.1) => {
@@ -3001,10 +3027,17 @@ export function* staged(
     if (!grand) {
       if (S.own) recite(F);
       if (!S.swift) yield* vow(F, m.name, f, S.own);
+      if (S.ready) {
+        const [sec, at] = S.ready;
+        D.play(SHOTS.craft.vow, p, f, 1);
+        audio.cue('draw', 0.8);
+        w.fx.dust(p.x, p.z, p.dir);
+        yield* F.wait(sec, () => p.keyed(`key:${S.keys}`, at));
+      }
       if (S.lead) {
         CUES.cutin({ F, f, a: p.dir, name: m.name, grand, at: () => f }, S.lead);
         D.play(SHOTS.craft.vow, p, f, 1);
-        yield* F.wait(S.lead, () => p.model.pose(`key:${S.keys}`, 0, 20));
+        yield* F.wait(S.lead, () => p.model.pose(`key:${S.keys}`, S.ready?.[1] ?? 0, 20));
       }
     }
     if (S.stay) p.dir = dirTo(p.x, p.z, f.x, f.z);

@@ -82,7 +82,7 @@ const RELIEF = `
 
 /** 人物の仕上げ。影は肌なら赤み、布と髪なら青紫へ寄せ、縁に光を回す */
 const FINISH = `
-{ vec2 cu = vMapUv; float skin = max(step(.4375, cu.x) * step(cu.x, .75) * step(cu.y, .3125), step(cu.x, .25) * step(.4375, cu.y) * step(cu.y, .6875));
+{ vec2 cu = vMapUv; float skin = max(step(.4375, cu.x) * step(cu.x, .75) * step(cu.y, .3125), step(cu.x, .25) * step(.4375, cu.y) * step(cu.y, .6875)) * (1. - gGlove);
   outgoingLight *= mix(mix(vec3(.80, .78, 1.02), vec3(1.42, 1.22, 1.24), skin), vec3(1.04, 1.01, .97), gLit); float hair = step(.75, cu.x) * step(cu.y, .5);
   if (skin > .5 && cu.x > .4375) ${RELIEF}
   // 肌：日なたの中にもゆるい陰りを付け、影との境目に赤みをにじませる。面が平らに見えず、肌の厚みが出る
@@ -102,6 +102,7 @@ const FINISH = `
   float hv = max(dot(rn, normalize(re + vec3(.35, .8, .45))), 0.);
   float gs = smoothstep(.45, .9, pow(hv, 22.)) * .22 * uGloss.x * skin, gc = (smoothstep(.5, .6, pow(hv, 34.)) * .3 + smoothstep(.55, .95, pow(hv, 9.)) * .1) * uGloss.z * (1. - skin) * (1. - hair);
   outgoingLight += ((diffuseColor.rgb + .05) * gc + (diffuseColor.rgb * .6 + .4) * gs) * (.25 + .75 * gLit);
+  outgoingLight += gGlove * (smoothstep(.35, .8, pow(hv, 12.)) * .16 + smoothstep(.55, .9, rf) * .06) * vec3(1., .94, .86);
   outgoingLight += uRim * (pow(rf, 2.2) * 1.5 + smoothstep(.6, .8, rf) * .5) * (.35 + .65 * clamp(rn.y * .6 + .55, 0., 1.)); 
   // 肌と白い布は白飛びさせない。色味を保ったまま、上限へなめらかに近づける
   { float mx = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)), cap = mix(mix(${SKIN.white.toFixed(2)}, ${SKIN.top.toFixed(2)}, skin), .98, hair), kn = cap * .62;
@@ -190,6 +191,28 @@ else {
       );
 };
 
+/** 少しずつ消える人物と武器。0 で見え、1 で消える。画素を間引いて薄くするので、重なりの順番が崩れない */
+export const GONE_PARS = 'uniform float uGone;\n';
+export const GONE_CUT =
+  'if (uGone > 0. && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < uGone * 1.06) discard;';
+/** 薄くなるほど、周りの白さに溶ける */
+export const GONE_MIX =
+  'if (uGone > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.42, .52, .6), min(1., uGone * 1.3) * .8);';
+const fadeable = <T extends THREE.Material>(m: T): T => {
+  const was = m.onBeforeCompile,
+    gone = (m.userData.gone = { value: 0 });
+  m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r);
+    sh.uniforms.uGone = gone;
+    sh.fragmentShader =
+      GONE_PARS +
+      sh.fragmentShader
+        .replace('void main() {', `void main() {\n${GONE_CUT}`)
+        .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${GONE_MIX}`);
+  };
+  return m;
+};
+
 /** 金属の照り。見る角度で動く明暗の帯と、刃を走る細い光 */
 const METAL = `
 { vec3 mn = normalize(normal), mv = normalize(vViewPosition), mr = reflect(-mv, mn); float hi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), w = smoothstep(.1, .34, hi);
@@ -213,7 +236,7 @@ export function metalMaterial(side: THREE.Side = THREE.FrontSide): THREE.MeshToo
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', METAL);
   };
   m.customProgramCacheKey = () => 'metal';
-  return m;
+  return fadeable(m);
 }
 /** 人物のセル塗り。userData.face は (まばたき, 口開き) の量 */
 export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshToonMaterial {
@@ -250,6 +273,9 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
   m.userData.coat = coat.value;
   m.userData.pants = pants.value;
   m.userData.flesh = flesh.value;
+  // 革の手袋の色。w が 0 なら素手
+  const glove = { value: new THREE.Vector4(0, 0, 0, 0) };
+  m.userData.glove = glove.value;
   m.userData.face = face.value;
   m.userData.rim = rim.value;
   m.userData.hot = hot.value;
@@ -262,10 +288,11 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
     sh.uniforms.uCoat = coat;
     sh.uniforms.uPants = pants;
     sh.uniforms.uFlesh = flesh;
+    sh.uniforms.uGlove = glove;
     Object.assign(sh.uniforms, place);
     sh.uniforms.uTop = { value: (map.userData.top as number) ?? 1.63 };
     sh.fragmentShader =
-      `${SPARE_GLSL}uniform vec3 uRim, uFlesh; uniform vec4 uHot, uCoat, uPants; uniform vec2 uShorts; uniform vec4 uFaceAt, uSkull; uniform vec3 uRoots; uniform float uNose; varying vec2 vRest; varying vec3 vCrown, vPlace;\n${SCALP}` +
+      `${SPARE_GLSL}uniform vec3 uRim, uFlesh; uniform vec4 uGlove; varying float vGlove; float gGlove; uniform vec4 uHot, uCoat, uPants; uniform vec2 uShorts; uniform vec4 uFaceAt, uSkull; uniform vec3 uRoots; uniform float uNose; varying vec2 vRest; varying vec3 vCrown, vPlace;\n${SCALP}` +
       sh.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -273,13 +300,19 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
         { float sk = max(step(.4375, vMapUv.x) * step(vMapUv.x, .75) * step(vMapUv.y, .3125), step(vMapUv.x, .25) * step(.4375, vMapUv.y) * step(vMapUv.y, .6875));
           { vec4 cloth = vMapUv.y < .4375 && vMapUv.x < .4375 ? uCoat : vMapUv.x > .4375 && vMapUv.x < .75 && vMapUv.y > .328 && vMapUv.y < .5625 ? uPants : vec4(0.); if (cloth.w > 0.) { float cl = dot(diffuseColor.rgb, vec3(.3, .59, .11)) / cloth.w; diffuseColor.rgb = min(cloth.rgb * pow(cl, .8), vec3(1.)); } }
           if (sk > .5) diffuseColor.rgb *= uFlesh;
+          // 手袋：革のしぼと、甲から指へ走る縫い目
+          gGlove = uGlove.w * step(.5, sk) * step(.5, vGlove);
+          if (gGlove > .5) { vec3 gp = vPlace * 900.; float gr = fract(sin(dot(floor(gp), vec3(12.99, 78.23, 37.72))) * 43758.5), fold = sin(vPlace.y * 420. + sin(vPlace.z * 300.) * 1.4);
+            diffuseColor.rgb = uGlove.rgb * (.86 + .2 * gr) * (1. - .2 * smoothstep(.75, 1., fold)) * mix(.75, 1.15, smoothstep(.02, .2, dot(diffuseColor.rgb, vec3(.33)))); }
           if (sk > .5 && vPlace.y > uSkull.y - uSkull.w) diffuseColor.rgb = mix(diffuseColor.rgb, uRoots * strandAt(vPlace), max(scalpAt(vPlace), smoothstep(.45, .34, dot(diffuseColor.rgb, vec3(.3, .59, .11))) * max(step(uSkull.y + .045, vPlace.y), step(uSkull.y - .02, vPlace.y) * step(vPlace.z, uSkull.z + .06)))); }`,
       );
     sh.vertexShader =
-      'uniform vec2 uFace; attribute vec3 aBlink; attribute vec3 aTalk; uniform float uTop; varying vec2 vRest; varying vec3 vCrown, vPlace;\n' +
+      'uniform vec2 uFace; attribute vec3 aBlink; attribute vec3 aTalk; uniform float uTop; uniform vec4 uGlove; varying float vGlove; varying vec2 vRest; varying vec3 vCrown, vPlace;\n' +
       sh.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvPlace = position; vRest = vec2(0., position.y); vCrown = position - vec3(0., uTop - .125, -.005);\n#if defined(USE_SKINNING) || defined(WALKER)\nvRest.x = 1. - step(4.5, skinIndex.x) * step(skinIndex.x, 16.5);\n#endif\ntransformed += aBlink * uFace.x + aTalk * uFace.y;',
+        '#include <begin_vertex>\nvPlace = position; vRest = vec2(0., position.y); vCrown = position - vec3(0., uTop - .125, -.005);\n#if defined(USE_SKINNING) || defined(WALKER)\nvRest.x = 1. - step(4.5, skinIndex.x) * step(skinIndex.x, 16.5);\n#endif\nvGlove = 0.;\n#ifdef USE_SKINNING\nif (uGlove.w > 0.) { for (int i = 0; i < 4; i++) if (' +
+          OWN +
+          ') vGlove += skinWeight[i]; }\n#endif\ntransformed += aBlink * uFace.x + aTalk * uFace.y;',
       );
     // 髪の塗り。つやを抑え、やわらかい天使の輪だけを乗せる
     sh.uniforms.uGloss = GLOSS;
@@ -310,7 +343,7 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
     celled(sh, 0.005, 0.022, CEL.dark);
   };
   m.customProgramCacheKey = () => (sway ? 'character-sway' : 'character');
-  return m;
+  return fadeable(m);
 }
 
 /** 骨の行列の画像を頂点側で読み、1人ずつ違う歩みの位相で動かす。aWalk は (位相 0〜1, 立ち止まり 0〜1) */
@@ -401,7 +434,7 @@ export function outlineMaterial(width = 0.03, map?: THREE.Texture, sway?: Sway):
         `#include <begin_vertex>\nvec3 lineTo = aOut;${sway ? ' { vec3 q = position; foldHand(q, lineTo); }' : ''}\ntransformed += lineTo * uOutline * clamp(length((modelViewMatrix * vec4(position, 1.)).xyz) * .28, .5, 3.);`,
       );
   };
-  return m;
+  return fadeable(m);
 }
 
 /** 影の判定を、補間つきの参照1回にする。標準の5回は電話の描画に重く、ざらつきも出る */

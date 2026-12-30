@@ -255,27 +255,33 @@ const BAND: Partial<Record<WeaponId, [number, number, number]>> = {
   rulers: [-END - 0.012, GIRTH * 0.86, -0.008],
   harisen: [-END - H * GRIP.pair - 0.012, SLIM * 0.86, -0.008],
 };
-/** 拳甲：黒い布の上に、鉄の板を重ねた手甲 */
-const worn = (g: GeoBag, tier: number, tip: boolean) => {
+/** 手袋の革の色。[基本, 2, 3, 福引の名品] と、LR */
+const LEATHER = [0x4a2a1a, 0x1f2740, 0x5e4a34, 0x5c1a20];
+export const leatherOf = (kind: number, tier: number) => (tier > 3 ? 0x2c2440 : (LEATHER[kind] ?? LEATHER[0]));
+/**
+ * 革の手袋の、手に足す部品。手そのものは、手の形のまま革の色で塗る（materials.ts の uGlove）。
+ * tip は手の甲の当て革、もう一方は手首の折り返しとベルト
+ */
+const sph = (r: number, w: number, h: number) => new THREE.SphereGeometry(r, w, h);
+const worn = (g: GeoBag, kind: number, tier: number, tip: boolean) => {
+  const hide = leatherOf(kind, tier),
+    c = new THREE.Color(hide),
+    dark = c.clone().multiplyScalar(0.55).getHex();
   if (tip) {
-    // 手の甲（-x の側）に沿わせた、薄い板
-    g.box(0.008, 0.078, 0.07, WRAP, { p: [-0.021, -0.045, 0.004], line: 0.5 })
-      .box(0.007, 0.05, 0.056, IRON, { p: [-0.026, -0.04, 0.004], line: 0.5 })
-      .box(0.007, 0.012, 0.062, STEEL, { p: [-0.026, -0.074, 0.004], line: 0.4 });
+    // 指の付け根（-y）に沿う、厚い当て革。甲は -x の側
+    for (let i = 0; i < 4; i++)
+      g.add(sph(0.0105, 10, 7), dark, { p: [-0.018, -0.079, 0.031 - i * 0.0185], s: [0.62, 1.15, 0.86], line: 0.4 });
+    for (let i = 0; i < Math.min(4, tier); i++)
+      g.add(sph(0.0034, 8, 6), BRASS, { p: [-0.0248, -0.079, 0.031 - i * 0.0185], line: 0 });
     return;
   }
-  g.add(cyl(0.049, 0.043, 0.18), WRAP, { p: [0, -0.17, 0], line: 0.7 });
-  // 前腕に沿わせた、細い鉄の板
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * PI * 2;
-    g.box(0.02, 0.145, 0.006, i % 2 ? STEEL : IRON, {
-      p: [Math.sin(a) * 0.048, -0.168, Math.cos(a) * 0.048],
-      r: [0, a, 0],
-      line: 0.4,
-    });
-  }
-  for (const y of [-0.095, -0.242]) g.add(cyl(0.052, 0.051, 0.012), IRON, { p: [0, y, 0], line: 0.4 });
-  for (let i = 0; i < tier; i++) g.add(cyl(0.0525, 0.052, 0.004), BRASS, { p: [0, -0.108 - i * 0.012, 0], line: 0 });
+  // 手首の折り返し
+  g.add(cyl(0.0375, 0.0345, 0.05), hide, { p: [0, -0.222, 0], s: [0.92, 1, 1.1], line: 0.6 })
+    .add(cyl(0.039, 0.0385, 0.006), dark, { p: [0, -0.199, 0], s: [0.92, 1, 1.1], line: 0.4 })
+    // 留めるベルトと、金具
+    .add(cyl(0.0375, 0.037, 0.014), dark, { p: [0, -0.23, 0], s: [0.93, 1, 1.11], line: 0.4 })
+    .box(0.005, 0.02, 0.019, STEEL, { p: [-0.0362, -0.23, 0.006], line: 0.4 })
+    .box(0.006, 0.012, 0.011, dark, { p: [-0.0364, -0.23, 0.006], line: 0 });
 };
 /** 本の片側。s は開いた向き。背が +y の軸、紙の面が -x（読む人の側）、上の端が -y */
 export const BOOK = { w: 0.158, h: 0.225, thick: 0.026 };
@@ -347,7 +353,7 @@ export function weaponGeometry(id: WeaponId, kind = 0, tier = 0, tip = false): T
         p: [0, band[0] + band[2] * i, 0],
         r: [PI / 2, 0, 0],
       });
-  if (id === 'fists') worn(g, tier, tip);
+  if (id === 'fists') worn(g, kind, tier, tip);
   else shapes[id]?.(g, tier);
   return g.build();
 }

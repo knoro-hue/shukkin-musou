@@ -356,15 +356,7 @@ export class Game extends MenuFlow {
           who = this.player.hero;
         C.speak = () => audio.say(who, a);
         C.voice = () => audio.mouth(who);
-        C.play(
-          this.player.cut,
-          this.player.outfit,
-          this.player.armed,
-          el,
-          this.player.arm,
-          this.player.special?.d.cat ? this.world.cat.model : null,
-          { name: a, line: b, grand },
-        );
+        C.play(this.player.cut, this.player.outfit, this.player.armed, el, { name: a, line: b, grand });
         audio.cutin();
         this.ui.arte(a, b, el, grand);
       },
@@ -490,7 +482,7 @@ export class Game extends MenuFlow {
       [
         '必殺技',
         () => {
-          cinema.prepare(this.kit.cut, 'suit', null);
+          cinema.prepare(this.kit.cut, 'suit');
           return display.prepare(cinema.scene, cinema.cam);
         },
       ],

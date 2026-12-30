@@ -666,9 +666,14 @@ export abstract class Hud {
   cutin(title: string, line: string, face: string, long = 1150) {
     const c = this.el.cut,
       q = <T extends HTMLElement>(k: string) => c.querySelector<T>(k)!;
-    c.style.setProperty('--n', String(Math.max(1, title.length)));
+    // 技名は「・」で2行に分け、顔のない右側に置く
+    const parts = title.split('・');
+    let n = 0;
+    c.style.setProperty('--n', String(Math.max(4, ...parts.map((t) => [...t].length))));
     q<HTMLImageElement>('img').src = face;
-    q('b').innerHTML = [...title].map((t, i) => `<i style="--i:${i}">${t}</i>`).join('');
+    q('b').innerHTML = parts
+      .map((q) => `<s>${[...q].map((t) => `<i style="--i:${n++}">${t}</i>`).join('')}</s>`)
+      .join('');
     q('span').textContent = line;
     c.classList.remove('hide');
     const o = { duration: long, easing: 'cubic-bezier(.15,.9,.25,1)', fill: 'both' as const };
@@ -679,8 +684,8 @@ export abstract class Hud {
     q('.band').animate(
       [
         { clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)' },
-        { clipPath: 'polygon(0 13%, 100% 0, 100% 87%, 0 100%)', offset: 0.14 },
-        { clipPath: 'polygon(0 13%, 100% 0, 100% 87%, 0 100%)', offset: 0.84 },
+        { clipPath: 'polygon(0 16%, 100% 0, 100% 84%, 0 100%)', offset: 0.14 },
+        { clipPath: 'polygon(0 16%, 100% 0, 100% 84%, 0 100%)', offset: 0.84 },
         { clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)' },
       ],
       { ...o, easing: 'linear' },

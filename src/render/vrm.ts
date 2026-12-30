@@ -1,8 +1,9 @@
 import { Beauty, embellish } from './beauty';
 import * as THREE from 'three';
+import { Face, type Mien } from './mien';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { VRM, VRMHumanBoneName, VRMSpringBoneJoint } from '@pixiv/three-vrm';
-import { HAIR_FLOW, HAIR_MARK } from './materials';
+import { GONE_CUT, GONE_MIX, GONE_PARS, HAIR_FLOW, HAIR_MARK } from './materials';
 import type { CharModel } from './rig';
 import { caster } from './shade';
 import { Springs, still, type Sway } from './spring';
@@ -794,16 +795,28 @@ export class VrmBody {
     for (const q of seen) {
       const s = q as THREE.ShaderMaterial;
       if (!s.isShaderMaterial) continue;
-      Object.assign(s.uniforms, { uHit: this.flash, uGlowUp: this.glow, uDark: this.dark, uMark: HAIR_MARK });
+      Object.assign(s.uniforms, {
+        uHit: this.flash,
+        uGlowUp: this.glow,
+        uDark: this.dark,
+        uMark: HAIR_MARK,
+        uGone: this.gone,
+      });
       const end = s.fragmentShader.lastIndexOf('}');
       s.fragmentShader =
         'uniform vec4 uHit; uniform vec3 uGlowUp; uniform float uDark, uMark;\n' +
-        s.fragmentShader.slice(0, end).replace(
-          '#include <tonemapping_fragment>',
-          `{ vec3 c = gl_FragColor.rgb * ${TONE.gain}; float m = max(c.r, max(c.g, c.b)), k = ${TONE.knee}, top = ${TONE.top}; if (m > k) c *= (k + (top - k) * (1. - exp(-(m - k) / (top - k)))) / m; gl_FragColor.rgb = c; }
+        GONE_PARS +
+        s.fragmentShader
+          .slice(0, end)
+          .replace(/void main\(\) ?\{/, (q) => `${q}\n${GONE_CUT}`)
+          .replace(
+            '#include <tonemapping_fragment>',
+            `{ vec3 c = gl_FragColor.rgb * ${TONE.gain}; float m = max(c.r, max(c.g, c.b)), k = ${TONE.knee}, top = ${TONE.top}; if (m > k) c *= (k + (top - k) * (1. - exp(-(m - k) / (top - k)))) / m; gl_FragColor.rgb = c; }
 ` +
-            'gl_FragColor.rgb = mix(gl_FragColor.rgb * (1. - uDark) + uGlowUp, uHit.rgb, uHit.a);\n#include <tonemapping_fragment>',
-        ) +
+              'gl_FragColor.rgb = mix(gl_FragColor.rgb * (1. - uDark) + uGlowUp, uHit.rgb, uHit.a);\n' +
+              GONE_MIX +
+              '\n#include <tonemapping_fragment>',
+          ) +
         // 房や服の重なりに、仕上げの線を引かせない
         `${s.transparent ? '' : 'if (uMark > .5) gl_FragColor.a = .5;'}\n}`;
       if (PAINTED.test(q.name)) {
@@ -949,13 +962,17 @@ export class VrmBody {
       m.place3(from, U2.compose(T, Q.multiply(back), size));
     }
   }
+  private mien: Face | null = null;
+  private gone = { value: 0 };
+  private gaze: Mien['gaze'] | null = null;
   /** 1コマ進める。表情と光を写し、揺れに使う時間をためる */
   tick(
     dt: number,
     look: {
       blink: number;
       talk: number;
-      speech?: { vowels: readonly number[]; stern: number } | null;
+      speech?: { vowels: readonly number[]; mien: Mien } | null;
+      gone?: number;
       hit: THREE.Color;
       hitK: number;
       glow: THREE.Color;
@@ -966,10 +983,17 @@ export class VrmBody {
     const e = this.vrm.expressionManager;
     e?.setValue('blink', look.blink);
     VOWELS.forEach((n, i) => e?.setValue(n, look.speech ? look.speech.vowels[i] : i ? 0 : look.talk));
-    e?.setValue('angry', look.speech?.stern ?? 0);
+    const mien = look.speech?.mien ?? null;
+    this.mien ??= new Face(this.vrm.scene, this.old ? -1 : 1);
+    this.mien.set(mien);
+    e?.setValue('angry', mien && !this.mien.able ? 0.4 : 0);
+    e?.setValue('blinkLeft', mien?.squintL ?? 0);
+    e?.setValue('blinkRight', mien?.squintR ?? 0);
+    this.gaze = mien?.gaze ?? null;
     this.flash.value.set(look.hit.r, look.hit.g, look.hit.b, look.hitK);
     this.glow.value.copy(look.glow);
     this.dark.value = look.dark ? 1 : 0;
+    this.gone.value = look.gone ?? 0;
   }
 
   /** ゲームの骨の姿勢を写す */
@@ -1018,6 +1042,12 @@ export class VrmBody {
     this.sway.uBreath.value = this.wind?.bust.value.w ?? 0;
     if (dt) this.blow(this.sway.uBreath.value);
     this.vrm.update(far ? 0 : dt);
+    if (this.gaze) {
+      const [yaw, up] = this.gaze,
+        k = Math.PI / 180;
+      for (const n of ['leftEye', 'rightEye'] as const)
+        this.vrm.humanoid.getRawBoneNode(n)?.rotation.set(up * k * (this.old ? 1 : -1), yaw * k, 0);
+    }
     redo();
   }
 
@@ -1118,6 +1148,14 @@ export async function parseVrm(data: ArrayBuffer, part: Part = 'all', id = '', t
   const gltf = await loader.parseAsync(data, ''),
     vrm = gltf.userData.vrm as VRM | undefined;
   if (!vrm?.humanoid) throw new Error('人型のVRMではありません');
+  // 表情の部品の名前は、読み込みでは拾われないことがある。元のデータから付け直す
+  gltf.scene.traverse((o) => {
+    const m = o as THREE.SkinnedMesh,
+      from = gltf.parser.associations.get(m) as { meshes?: number; primitives?: number } | undefined,
+      prim = gltf.parser.json.meshes?.[from?.meshes ?? -1]?.primitives?.[from?.primitives ?? 0],
+      names = prim?.extras?.targetNames as string[] | undefined;
+    if (names && m.morphTargetInfluences) m.morphTargetDictionary = Object.fromEntries(names.map((n, i) => [n, i]));
+  });
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(vrm);

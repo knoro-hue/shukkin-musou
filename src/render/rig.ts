@@ -1,3 +1,4 @@
+import type { Mien } from './mien';
 import * as THREE from 'three';
 import { clampPosture } from './posture';
 import { CHECK, unblended, uncorrected } from '../config/check';
@@ -225,11 +226,26 @@ export class CharModel {
   get opacity() {
     return this.toon.opacity;
   }
+  /** 手袋の革の色。null で素手 */
+  gloves(hex: number | null) {
+    const v = this.toon.userData.glove as THREE.Vector4 | undefined,
+      c = new THREE.Color(hex ?? 0);
+    v?.set(c.r, c.g, c.b, hex === null ? 0 : 1);
+  }
+  /** 姿の消え具合（0〜1）。着ている顔と髪も、一緒に薄くなる */ private gone = 0;
+  fade(k: number) {
+    if (k === this.gone) return;
+    this.gone = k;
+    for (const m of [this.toon, this.line]) if (m.userData.gone) (m.userData.gone as { value: number }).value = k;
+    // 影も消す
+    this.group.children[2].visible = k < 0.6;
+  }
   /** 打たれた光・薄さ・大きさ・傾きを、元へ戻す */
   neutral() {
     this.group.scale.setScalar(this.scale);
     this.group.rotation.x = this.group.rotation.z = 0;
     this.toon.opacity = 1;
+    this.fade(0);
     this.flashT = 0;
     this.brace.low = this.brace.tuck = this.braced.low = this.braced.tuck = this.load = 0;
   }
@@ -325,8 +341,8 @@ export class CharModel {
       y += this.rest[this.bones.indexOf(b)].y;
     return y;
   }
-  /** 口の形（あ・い・う・え・お の強さ）と、にらむ強さ。カットインで使う。null ならふだんの口 */
-  speech: { vowels: readonly number[]; stern: number } | null = null;
+  /** 口の形（あ・い・う・え・お の強さ）と、決め顔。カットインで使う。null ならふだんの口 */
+  speech: { vowels: readonly number[]; mien: Mien } | null = null;
   /** 話している間は口を動かす */
   talking = false;
   private blink = Math.random() * 4;
@@ -461,6 +477,7 @@ export class CharModel {
       blink: f?.x ?? 0,
       talk: f?.y ?? 0,
       speech: this.speech,
+      gone: this.gone,
       hit: this.flashColor,
       hitK: Math.min(1, this.flashT / 0.07),
       glow: this.glow,

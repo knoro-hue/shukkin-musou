@@ -178,10 +178,10 @@ const prize = (name: string, note: string, mod: Kind['mod']): Kind => ({
 });
 export const KINDS: Record<GearId, Kind[]> = {
   fists: [
-    base('闘神拳甲'),
-    k('玄武の重拳甲', '重い一撃。少し遅い', { money: 18_000 }, { atk: 0.16, stagger: 0.25, speed: -0.06 }),
+    base('闘神の革拳'),
+    k('玄武の重革拳', '重い一撃。少し遅い', { money: 18_000 }, { atk: 0.16, stagger: 0.25, speed: -0.06 }),
     k('白虎の爪甲', '速くて会心が出やすい', { money: 42_000, post: 4 }, { speed: 0.12, crit: 0.1, knock: -0.2 }),
-    prize('天帝の拳甲', '威力・速さ・やる気がそろって高い', { atk: 0.14, speed: 0.08, gauge: 0.3 }),
+    prize('天帝の革拳', '威力・速さ・やる気がそろって高い', { atk: 0.14, speed: 0.08, gauge: 0.3 }),
   ],
   rulers: [
     base('月影双刀'),

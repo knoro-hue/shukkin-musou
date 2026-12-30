@@ -36,6 +36,7 @@ interface Beat {
   /** 跳び上がる高さ */ jump: number;
   /** 手付けの1撃 */ craft?: Partial<CraftHit> & {
     back?: boolean;
+    /** 前へ回らずに倒れ、起き上がるまで伸びている秒数 */ flat?: number;
     stop: number;
     /** 押す向き（rad） */ way?: number;
     /** 倒れた相手を、起こさずに打つ */ lie?: boolean;
@@ -912,6 +913,7 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
         word: o === f ? m.word : undefined,
         sure: behind || (F.opened && p.gift('opener')),
         behind: q.craft ? !!q.craft.back : behind,
+        flat: o === f ? q.craft?.flat : undefined,
         // 相手の反応が始まる時刻。省いた技は、当たったその歩から動き始める
         delay: m.way === 'cross' || q.craft ? undefined : m.late,
         stop: q.craft?.stop ?? (tech && final ? m.finishVfxPreset!.hitStopMs / 1000 : undefined),

@@ -231,8 +231,7 @@ export abstract class Flow {
   }
   /** 着替えた姿を、出す前に準備しておく */
   protected dressed() {
-    const gear = this.life.gear;
-    this.cinema.prepare(this.player.cut, this.player.outfit, gear, this.player.mine);
+    this.cinema.prepare(this.player.cut, this.player.outfit);
     void this.display.prepare(this.world.scene, this.world.cam.cam);
   }
 
@@ -295,7 +294,7 @@ export abstract class Flow {
 
   protected begin() {
     this.voices();
-    this.cinema.prepare(this.player.cut, this.player.outfit, this.life.gear, this.player.mine);
+    this.cinema.prepare(this.player.cut, this.player.outfit);
     this.setMode('play');
     this.ui.closeSheet();
     this.ui.hud(true);

@@ -1,98 +1,57 @@
-import { chain, K, OUT, type Part } from './key';
+import type { Mien } from '../render/mien';
+import { chain, K, OUT } from './key';
 
-/**
- * 奥義のカットインの立ち姿。武器ごとに1つ。斜め前を向いて立ち、腰から上が絵になる形にする。
- * 息をする程度にしか動かさない
- */
-const STAND: Part = {
-    hip: [0.02, -0.03, 0],
-    turn: [0.1, 0, 0.03],
-    chest: [0.06, -0.06, -0.02],
-    head: [0, 0.03, -0.05],
-    L: [0.34, 0.86, 0.06],
-    R: [-0.34, 0.86, 0.06],
-    fL: [0.12, 0.1, 0],
-    fR: [-0.15, -0.12, 0.05],
-    lift: [0, 0],
-    toe: [0.2, 0.4],
-    up: 0,
-    tilt: [0, 0],
-    eL: OUT,
-    eR: OUT,
-  },
-  /** ゆっくり息を吸って、また吐く */
-  hold = (k: Part) => {
-    const all = { ...STAND, ...k },
-      c = all.chest!;
-    return chain(
-      { ...(all as Required<Part>), t: 0 } as Parameters<typeof chain>[0],
-      K(1.5, all, 1, { chest: [c[0], c[1] - 0.045, c[2]], hip: [all.hip![0], all.hip![1] + 0.006, all.hip![2]] }),
-      K(3.2, all, 1),
-    );
-  };
+/** カットインの立ち姿。映すのは顔だけなので、息をする程度に動く1つを、全部の技で使う */
 export const CUT_KEYS = {
-  /** 拳：右の拳を顔の横で固め、左の手は腰に引く */
-  cutFists: hold({
-    turn: [-0.22, 0.02, 0.03],
-    chest: [-0.2, 0, 0],
-    R: [-0.09, 1.17, 0.4],
-    L: [0.25, 1.0, 0.06],
-    eR: [0.7, -0.8, 0],
-    eL: [0.9, -0.2, -0.9],
-  }),
-  /** 双刀：両手は体の左右に離して持つ。腕は重ねず、二本の刀身だけを胸の前で交わらせる */
-  cutRulers: hold({
-    turn: [-0.05, 0, 0.03],
-    chest: [-0.04, -0.04, 0],
-    L: [0.2, 1.1, 0.28],
-    R: [-0.19, 1.07, 0.38],
-    bL: [-0.78, 0.62, 0.08],
-    bR: [0.78, 0.62, 0.08],
-    eL: [1, -0.6, -0.3],
-    eR: [1, -0.6, -0.3],
-  }),
-  /** 太刀：刃を斜めに立てて、顔の横に構える */
-  cutHarisen: hold({
-    turn: [-0.3, 0, 0.02],
-    chest: [-0.2, -0.02, 0],
-    R: [-0.24, 1.3, 0.22],
-    bR: [0.24, 0.96, 0.1],
-    L: [-0.21, 1.17, 0.21],
-    bL: [0.24, 0.96, 0.1],
-    eR: [1, -0.5, -0.2],
-    eL: [0.6, -0.9, 0],
-  }),
-  /** 銃：右腕を伸ばして狙う。体も顔も銃口も、同じ斜め前へ向ける */
-  cutStapler: hold({
-    turn: [0.3, 0, 0.03],
-    chest: [0.2, -0.02, 0],
-    head: [0, 0.04, -0.06],
-    R: [-0.16, 1.32, 0.42],
-    bR: [0.02, 0, 1],
-    L: [0.28, 0.98, 0.02],
-    eR: [0.15, -1, -0.1],
-    eL: [1, -0.1, -0.7],
-  }),
-  /** 魔導書：左の手のひらを前へかざす */
-  cutPsy: hold({
-    turn: [-0.12, 0, 0.02],
-    L: [0.0, 1.22, 0.44],
-    R: [-0.2, 1.08, 0.24],
-    eL: [0.8, -0.8, 0],
-    eR: [0.9, -0.5, -0.3],
-  }),
+  cutFace: chain(
+    {
+      t: 0,
+      hip: [0.02, -0.03, 0],
+      turn: [0.1, 0, 0.03],
+      chest: [0.06, -0.06, -0.02],
+      head: [0, 0.03, -0.05],
+      L: [0.34, 0.86, 0.06],
+      R: [-0.34, 0.86, 0.06],
+      fL: [0.12, 0.1, 0],
+      fR: [-0.15, -0.12, 0.05],
+      lift: [0, 0],
+      toe: [0.2, 0.4],
+      up: 0,
+      tilt: [0, 0],
+      eL: OUT,
+      eR: OUT,
+    },
+    K(1.5, { chest: [0.06, -0.1, -0.02], hip: [0.02, -0.024, 0] }, 1),
+    K(3.2, { chest: [0.06, -0.06, -0.02], hip: [0.02, -0.03, 0] }, 1),
+  ),
 };
-/**
- * 武器ごとの撮り方。yaw は体を斜めへ向ける角度、face は顔だけをカメラへ戻す角度（0 なら武器と同じ向き）、
- * low は見上げる強さ、roll は画面の傾き、x は頭を左へ寄せる量、high は写す高さの倍率
- */
-export const CUT_VIEW: Record<
-  string,
-  { yaw: number; face: number; low: number; roll: number; x: number; high: number }
-> = {
-  fists: { yaw: 0.5, face: -0.08, low: 0.16, roll: -0.05, x: 0.075, high: 1 },
-  rulers: { yaw: 0.36, face: -0.04, low: 0.12, roll: 0.05, x: 0.075, high: 1.05 },
-  harisen: { yaw: 0.45, face: -0.08, low: 0.14, roll: -0.04, x: 0.07, high: 1.05 },
-  stapler: { yaw: 0.36, face: 0, low: 0.02, roll: -0.06, x: 0.11, high: 1.1 },
-  psy: { yaw: 0.5, face: -0.1, low: 0.18, roll: 0.04, x: 0.075, high: 1.05 },
+
+/** 決め顔の種類。片方の口の端は、カメラの側（本人の右）を上げる */
+const MIEN = {
+  /** 不敵に笑う */
+  smirk: { brow: 0.85, glare: 0.45, grin: 0.35, left: 0, right: 0.9, squintL: 0, squintR: 0.12, gaze: [-14, 0] },
+  /** 静かににらむ */
+  cold: { brow: 1, glare: 0.8, grin: 0, left: 0, right: 0.35, squintL: 0.18, squintR: 0.18, gaze: [-12, 2] },
+  /** 狙いを付けて、片目を細める */
+  aim: { brow: 0.9, glare: 0.5, grin: 0.3, left: 0, right: 0.7, squintL: 0.45, squintR: 0, gaze: [-4, 0] },
+  /** 楽しげに笑う */
+  play: { brow: 0.5, glare: 0.25, grin: 0.9, left: 0, right: 0.4, squintL: 0, squintR: 0, gaze: [-14, 0] },
+} as const satisfies Record<string, Mien>;
+export const BAND_MIEN: Mien = MIEN.smirk;
+
+/** 奥義・必殺の顔の撮り方。yaw は顔を斜めへ向ける角度、low は見上げる強さ、roll は画面の傾き */
+export interface CutView {
+  mien: Mien;
+  yaw: number;
+  low: number;
+  roll: number;
+}
+const view = (mien: Mien, yaw = 0.5, low = 0.12, roll = -0.06): CutView => ({ mien, yaw, low, roll });
+type Trio = Record<'solo' | 'arte' | 'unit', CutView>;
+export const CUTS: Record<string, Trio> = {
+  fists: { solo: view(MIEN.cold), arte: view(MIEN.smirk, 0.56, 0.2), unit: view(MIEN.play, 0.42, 0.06, 0.06) },
+  rulers: { solo: view(MIEN.cold, 0.6), arte: view(MIEN.smirk), unit: view(MIEN.play, 0.42, 0.06, 0.06) },
+  harisen: { solo: view(MIEN.cold, 0.62, 0.06), arte: view(MIEN.smirk, 0.5, 0.2), unit: view(MIEN.play, 0.42, 0.06) },
+  stapler: { solo: view(MIEN.smirk), arte: view(MIEN.aim, 0.42, 0.06), unit: view(MIEN.play, 0.45, 0.06, 0.06) },
+  psy: { solo: view(MIEN.smirk, 0.5, 0.18), arte: view(MIEN.cold, 0.5, 0.2), unit: view(MIEN.play, 0.42, 0.06, 0.06) },
 };
