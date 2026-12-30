@@ -10,7 +10,9 @@ def lines(root):
     for arm, body in re.findall(r"^  (\w+): \[\n(.*?)^  \],", read('verses'), re.S | re.M):
         for i, m in enumerate(re.finditer(r"v\(('[^']*'), '([^']*)'\)", body), 1):
             out.append((f'chant-{arm}-{i}', re.findall(r"'([^']*)'", m[1]), 'chant'))
-            out.append((f'release-{arm}-{i}', [m[2]], 'release'))
+            # 空の決め台詞は、何も言わない技
+            if m[2]:
+                out.append((f'release-{arm}-{i}', [m[2]], 'release'))
     # 必殺技・奥義・ユニット必殺。始めの一言（溜め）と、放つ瞬間の技名（解放）を、必ず別の音源に分ける
     for file, key in (('specials', 'special'), ('artes', 'arte'), ('units', 'unit')):
         arm = ''

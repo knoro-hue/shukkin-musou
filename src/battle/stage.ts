@@ -19,7 +19,7 @@ import { Vector3 } from 'three';
 import type { Fight, Script } from './fight';
 import type { Finisher } from '../player/player';
 import type { Foe } from './foe';
-import { accent, arm, blow, dashTo, incant, recite, vow } from './heroturn';
+import { avow, call, decree, accent, arm, blow, dashTo, incant, recite, vow } from './heroturn';
 import { onStage } from '../player/special';
 
 interface Scene {
@@ -374,10 +374,24 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     });
   },
   /** 決め台詞 */
-  shout: ({ F, F: { p, w } }) => {
-    audio.say(p.hero, `release-${p.styleId}-${F.verse + 1}`);
-    w.events.verse(VERSES[p.styleId][F.verse].release, true);
+  shout: ({ F }) => decree(F),
+  /** 必殺の名前を、声と字幕で叫ぶ */
+  name: ({ F: { p, w }, grand }) => {
+    if (!grand) return;
+    w.events.verse(grand.name, true);
+    audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
   },
+  await: ({ F, at }, v = 1.5) => {
+    const D = F.director,
+      o = at(5.3, 0.62),
+      q = at(1.6, -0.12);
+    D.ride = (eye, see) => {
+      eye.set(o.x, 0.62, o.z);
+      see.set(q.x, 0.86, q.z);
+    };
+    F.later(v, () => (D.ride = null));
+  },
+  reverse: ({ F: { p } }) => p.weapon?.held.reverse(true),
   /** 必殺の名前を、声だけで言う */
   cry: ({ F: { p }, grand }) => {
     if (grand) audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
@@ -3093,7 +3107,7 @@ export function* staged(
       last.at,
       Math.max(0.14, last.whip),
       {
-        STRIKE: () => !told && audio.say(p.hero, `release-${p.styleId}-${F.verse + 1}`),
+        STRIKE: () => !told && call(F),
         BURST: accent(F, m, () => f, 0),
       },
       undefined,
@@ -3133,7 +3147,7 @@ export function* staged(
           craft: { ...h, way: a + (h.way ?? 0), show: f.isBoss ? undefined : h.show },
         };
         blow(F, q, m.hits.length - 1, f, true, 0);
-        if (!told) F.later(0.16, () => w.events.verse(VERSES[p.styleId][F.verse].release, true));
+        if (!told) F.later(0.16, () => avow(F));
         return;
       }
       // 途中の一撃。手応えだけで、体力は締めでまとめて減る

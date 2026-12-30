@@ -645,6 +645,8 @@ export function poseAt(name: KeyId, t: number): KeyPose {
     tilt: [out.tilt[0], -out.tilt[1]],
   };
 }
+/** 二刀を逆手に持つ技 */
+export const reversed = (id: KeyId) => id === 'fusatsu';
 /** 銃の姿勢か。刃と銃では、握りから見た向きが違う */
 export const gunned = (id: KeyId) => id in GUN_KEYS;
 /** 「key:」で始まる姿勢の名前から、手付けの姿勢の id を取り出す。それ以外は null */

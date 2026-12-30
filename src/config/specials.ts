@@ -158,7 +158,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   rulers: {
     name: '双影十字斬',
     read: 'そうえいじゅうじざん',
-    line: '墓標は、一つ',
+    line: 'これが奥義だ',
     time: 3,
     word: 'ザシュゥッ',
     stage: 'soei',

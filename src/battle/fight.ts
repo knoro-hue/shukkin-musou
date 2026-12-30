@@ -252,6 +252,7 @@ export class Fight {
   }
   /** いま出している技の番号。詠唱と決め台詞（config/verses.ts）を引く */ verse = -1;
   /** この戦いで、もう全部の名乗りを見せた */ vowed = false;
+  /** いまの技の決め台詞を、もう言った */ said = false;
   later(sec: number, run: () => void) {
     if (sec <= 0) run();
     else this.jobs.push({ at: this.clock + sec, run });

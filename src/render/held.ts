@@ -149,6 +149,13 @@ export class Held {
     return this.parts.filter((q) => q.visible).map((q) => q.localToWorld(new THREE.Vector3(0, this.tip, this.bore)));
   }
   /** 手付けの技の間、刃を台本どおりに向ける */ strict = false;
+  /** 逆手に持ち替える。手の中で、くるりと回す */
+  reverse(on: boolean) {
+    this.turned = on;
+    if (!on) this.over = 0;
+  }
+  private turned = false;
+  /** 逆手への回り具合（0〜1） */ private over = 0;
   /** 手に持ったまま本を閉じる */ sealing = false;
   /** 閉じ終えた本を持った所から始める。閉じる手元は、直前の映像で見せている */
   seal() {
@@ -290,6 +297,7 @@ export class Held {
     const a = this.stance.gripOffset,
       b = this.stance.thrustGrip ?? a;
     if (!a || !b) return;
+    if (this.turned) this.over = Math.min(1, this.over + dt / 0.14);
     const palm = this.model.palm,
       k = this.size,
       // 刃を前へ倒す角度の一部は、手首で受け持つ
@@ -316,6 +324,7 @@ export class Held {
       equip.scale.setScalar(a.s ?? 1);
       part.position.set(0, 0, 0);
       part.quaternion.identity();
+      if (this.over) part.quaternion.setFromAxisAngle(P.set(1, 0, 0), Math.PI * this.over);
       if (this.takeT >= 0) {
         const e = clamp(this.takeT / VICTORY.settle, 0, 1),
           w = 1 - e * e * (3 - 2 * e);

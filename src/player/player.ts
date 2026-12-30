@@ -273,6 +273,7 @@ export class Player {
     this.fade(0);
     this.model.cup = 0;
     if (this.weapon) this.weapon.held.strict = false;
+    this.weapon?.held.reverse(false);
     this.snap = this.twirl = 0;
     this.blade = null;
     this.limb = null;

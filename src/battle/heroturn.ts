@@ -46,6 +46,7 @@ const ease = (k: number) => k * k * (3 - 2 * k);
 
 /** いまの技（F.verse）の詠唱を、声と字幕に出す */
 export function recite(F: Fight) {
+  F.said = false;
   const { p, w } = F,
     v = VERSES[p.styleId][F.verse];
   audio.say(p.hero, `chant-${p.styleId}-${F.verse + 1}`);
@@ -53,10 +54,19 @@ export function recite(F: Fight) {
   return v;
 }
 /** 詠唱と対になる決め台詞。最初の一言が、放つ瞬間に重なる */
-function decree(F: Fight) {
-  const { p, w } = F;
-  audio.say(p.hero, `release-${p.styleId}-${F.verse + 1}`);
-  w.events.verse(VERSES[p.styleId][F.verse].release, true);
+export function decree(F: Fight) {
+  call(F);
+  avow(F);
+}
+/** 決め台詞の声だけ。1つの技で1度しか言わない。言葉の無い技では黙る */
+export function call(F: Fight) {
+  if (!F.said && VERSES[F.p.styleId][F.verse].release) audio.say(F.p.hero, `release-${F.p.styleId}-${F.verse + 1}`);
+}
+/** 決め台詞の字幕 */
+export function avow(F: Fight) {
+  const t = VERSES[F.p.styleId][F.verse].release;
+  if (!F.said && t) F.w.events.verse(t, true);
+  F.said = true;
 }
 const dashTime = (m: number) => (m < 0.5 ? 0 : Math.min(STEP.dash.max, STEP.dash.base + m * STEP.dash.perM));
 /** 走り込む。相手の手前 gap で止まる。blink は、低い姿勢の残像で一瞬に詰める */
@@ -114,7 +124,7 @@ const behindOf = (f: Foe, gap: number, side: number) => {
   return { a, x: f.x + Math.sin(a) * gap, z: f.z + Math.cos(a) * gap };
 };
 /** 相手の背後へ回る。残像を引きながら低く弧を描き、正面は横切らない */
-function* slipBehind(F: Fight, f: Foe, gap: number, ref: SwingRef): Script {
+function* slipBehind(F: Fight, f: Foe, gap: number, ref: SwingRef, tech = false): Script {
   const { p, w } = F,
     S = GRAND.slip,
     pre = bladeOf(ref).s.pre,
@@ -148,6 +158,7 @@ function* slipBehind(F: Fight, f: Foe, gap: number, ref: SwingRef): Script {
     p.z = z;
     w.stage.move(p, p.radius);
     p.model.brace.low = Math.sin(k * Math.PI) * 0.7;
+    if (tech && k > 0.62) decree(F);
     if (k < 0.8) p.model.pose('rush', w.time, 24);
     else {
       p.dir = dirTo(p.x, p.z, f.x, f.z);
@@ -214,7 +225,7 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
   else {
     if (tech) yield* declare(F, m.name, m.hits[0], f);
     // --- 間合いを取る ---
-    if (behind) yield* slipBehind(F, f, gap, m.hits[0]);
+    if (behind) yield* slipBehind(F, f, gap, m.hits[0], tech);
     else {
       F.director.play(stay ? SHOTS.aim[0] : SHOTS.dash, p, f, side);
       yield* dashTo(F, f, gap, way === 'blink');
@@ -270,7 +281,7 @@ function* crafted(F: Fight, m: MoveDef, f: Foe, c: Craft): Script {
     last = c.hits[c.hits.length - 1];
   let coiled = false;
   arm(F, m, () => f, last.at, last.whip, {
-    STRIKE: () => audio.say(p.hero, `release-${p.styleId}-${F.verse + 1}`),
+    STRIKE: () => call(F),
     BURST: accent(F, m, () => f, 0),
   });
   for (const [i, h] of c.hits.entries()) {
@@ -307,7 +318,7 @@ function* crafted(F: Fight, m: MoveDef, f: Foe, c: Craft): Script {
         blow(F, q, i, f, true, 0);
         if (!close) return;
         F.later(0.05, () => D.play(S.send, p, f, 1, 0.3));
-        F.later(CRAFT.verse, () => w.events.verse(VERSES[p.styleId][F.verse].release, true));
+        F.later(CRAFT.verse, () => avow(F));
       },
     });
     while (F.clock < start + to) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { gunned, poseAt, type KeyId } from '../config/keys';
+import { gunned, poseAt, reversed, type KeyId } from '../config/keys';
 import { BONES, type Sample } from './motion';
 
 /**
@@ -57,6 +57,7 @@ function bend(
 }
 /** 手の骨から見た、握った刃の向き。stance.ts の握りと同じ */
 const BLADE = new THREE.Vector3(0, Math.cos(Math.PI / 2 + 0.12), Math.sin(Math.PI / 2 + 0.12)),
+  /** 逆手に握った刃の向き */ BACKHAND = BLADE.clone().negate(),
   /** 手の骨から見た、銃口の向き */ MUZZLE = new THREE.Vector3(0, Math.cos(Math.PI + 0.23), Math.sin(Math.PI + 0.23)),
   /** 手首を曲げてよい角度。これより先は、折れて見える */ WRIST = 0.62,
   /** 手の中で、柄を傾けてよい角度 */ TILT = 0.42,
@@ -141,7 +142,7 @@ export function solve(id: KeyId, t: number, rest: readonly THREE.Vector3[], leg:
       pole = vec().set(e[0] * m, e[1], e[2]),
       b = vec().set(...(n === 'L' ? k.bL : k.bR)),
       held = b.lengthSq() > 0.04,
-      grip = gunned(id) ? MUZZLE : BLADE;
+      grip = gunned(id) ? MUZZLE : reversed(id) ? BACKHAND : BLADE;
     // 刃の向きに手首を合わせるのではなく、手首が楽になる所へ、ひじを逃がす
     if (held) {
       b.normalize();

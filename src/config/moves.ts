@@ -234,7 +234,7 @@ export const STYLES: Record<StyleId, Style> = {
         word: 'ズドォン',
         stage: 'kabuto',
       }),
-      tech('幽鬼・すり抜け閃', 'ゆうき・すりぬけせん', ['flat'], 7, 'passing', {
+      tech('鏡花水月・霞', 'きょうかすいげつ・かすみ', ['flat'], 7, 'passing', {
         way: 'cross',
         late: 0.12,
         word: 'キィィン',
