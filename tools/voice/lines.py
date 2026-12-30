@@ -34,3 +34,9 @@ def wins(root):
         who: re.findall(r"'([^']*)'", w)
         for who, w in re.findall(r"^  (\w+): \{\n.*?^    win: \[([^\]]*)\]", s, re.S | re.M)
     }
+
+
+def words(root):
+    """進行役のもちゃの言葉 → [(鍵, 文)]"""
+    s = open(f'{root}/src/config/guide.ts', encoding='utf8').read()
+    return [(f'tip-{k}', t) for k, t in re.findall(r"^  '?([a-z-]+)'?: '([^']+)',$", s, re.M)]

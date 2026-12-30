@@ -28,6 +28,7 @@ export class Cat {
   private fast = false;
   private stage: { role: CatRole; f: Foe; last: number; end: number } | null = null;
   private spin = 0;
+  /** 吹き出しで話している（game/guide.ts） */ talking = false;
   /** 盗んだ小銭を財布へ入れる */ earn: (yen: number) => void = () => {};
   constructor(private w: World) {}
 
@@ -180,6 +181,8 @@ export class Cat {
     }
     this.pose = 0;
     this.spin += dt;
+    // 話す間は、主人公の方を向く
+    if (this.talking && !fighting) this.dir = turnTo(this.dir, dirTo(this.x, this.z, p.x, p.z), 7 * dt);
     if (fighting) this.dir = turnTo(this.dir, p.dir, 8 * dt);
     m.pose(!fighting && this.spin > 1.4 ? 'sit' : 'stand', this.t);
   }

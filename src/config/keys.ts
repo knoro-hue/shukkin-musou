@@ -1,5 +1,5 @@
 import { CUT_KEYS } from './cutkeys';
-import { BLADE_BEATS, BLADE_KEYS } from './bladekeys';
+import { BLADE_BEATS, BLADE_KEYS, RIGHTEN } from './bladekeys';
 import { FIST_BEATS, FIST_KEYS } from './fistkeys';
 import { GREAT_BEATS, GREAT_KEYS } from './greatkeys';
 import { GUN_BEATS, GUN_KEYS } from './gunkeys';
@@ -645,8 +645,8 @@ export function poseAt(name: KeyId, t: number): KeyPose {
     tilt: [out.tilt[0], -out.tilt[1]],
   };
 }
-/** 二刀を逆手に持つ技 */
-export const reversed = (id: KeyId) => id === 'fusatsu' || id === 'backhand';
+/** 二刀を逆手に持っている間か。十殺陣は、最後のX斬りの前に順手へ持ち替える */
+export const reversed = (id: KeyId, t: number) => id === 'backhand' || (id === 'fusatsu' && t < PACE.fusatsu(RIGHTEN));
 /** 銃の姿勢か。刃と銃では、握りから見た向きが違う */
 export const gunned = (id: KeyId) => id in GUN_KEYS;
 /** 「key:」で始まる姿勢の名前から、手付けの姿勢の id を取り出す。それ以外は null */

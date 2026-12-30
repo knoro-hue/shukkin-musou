@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rand } from '../core/math';
-import { kitOf } from '../save/kit';
+import { shapes } from './idol';
 import { BLEND, END, NOISE, type P3 } from './blaze';
 
 /**
@@ -8,31 +8,6 @@ import { BLEND, END, NOISE, type P3 } from './blaze';
  * 形は tools/idol/sculpt.mjs が彫る（src/idol/idol.bin）。腿から下は炎に溶ける。
  * 殴る間は、2本の腕に加えて、飛び交う拳の残像（SWARM）が同じ所へ降りそそぐ
  */
-/** 体・二の腕・前腕・飛び交う拳の順に読む */
-function shapes(): THREE.BufferGeometry[] {
-  const raw = kitOf('idol/idol.bin').slice().buffer,
-    out: THREE.BufferGeometry[] = [];
-  let o = 0;
-  while (o < raw.byteLength) {
-    const [n, m] = new Uint32Array(raw, o, 2),
-      g = new THREE.BufferGeometry();
-    o += 8;
-    const p = Float32Array.from(new Int16Array(raw, o, n * 3), (v) => v / 1.2e4);
-    o += n * 6;
-    g.setIndex(new THREE.BufferAttribute(new Uint16Array(raw.slice(o, o + m * 2)), 1));
-    o += m * 2;
-    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(raw.slice(o, o + n * 3)), 3, true));
-    o += n * 3;
-    for (const k of ['aC', 'aG']) {
-      g.setAttribute(k, new THREE.BufferAttribute(new Uint8Array(raw.slice(o, o + n)), 1, true));
-      o += n;
-    }
-    o = (o + 3) & ~3;
-    out.push(g);
-  }
-  return out;
-}
 
 /** uLow：足元の溶け際を避ける高さ。飛ぶ拳は、aRun（現れ具合・後ろへ引く長さ・ゆらぎの種）で後ろへ流れる */
 const VS = `attribute float aC, aG; uniform float uLow; varying vec3 vN, vE, vP; varying vec4 vG;
@@ -135,7 +110,7 @@ export class Guardian {
         this.group.add(o);
         return o;
       };
-    const [torso, u, f, many] = shapes();
+    const [torso, u, f, many] = shapes('idol');
     make(torso, 0);
     for (let i = 0; i < ARMS; i++)
       this.arms.push({

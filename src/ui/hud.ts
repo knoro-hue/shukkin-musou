@@ -8,6 +8,7 @@ import type { CameraRig } from '../render/camera';
 import { brushLetter } from '../render/textures';
 import { ELEMENT, type ElementId } from '../config/elements';
 import type { Stick } from '../input/stick';
+import { pawMark } from './glyphs';
 import type { Screen } from './screen';
 import { FOCUS } from '../config/life';
 import { dateOf, signed, yen, type Focus, type Life, type LogRow } from '../life/life';
@@ -41,6 +42,8 @@ export abstract class Hud {
   protected typing = 0;
   protected talkStep: Step | null = null;
   protected talkBorn = 0;
+  /** もちゃの吹き出しを押した / 案内の札を押した */ onTip = () => {};
+  onAsk = () => {};
   onGrab = () => {};
   onSkip = () => {};
   onPause = () => {};
@@ -81,6 +84,9 @@ export abstract class Hud {
     add('<div id="quest" class="hide"><b></b><span></span></div>');
     add('<div id="way" class="hide"><i></i><span></span></div>');
     add('<div id="tag" class="hide"></div>');
+    add(
+      `<button id="mocha" class="hide" aria-label="もちゃの話。押すと次の助言"><b>${pawMark()}もちゃ</b><span></span><i></i></button>`,
+    );
     add('<div id="got"></div>');
     add(
       '<div id="talk" class="hide"><div class="panel"><div class="nm"></div><div class="tx"></div><div class="op"></div><div class="nx">▼</div></div></div>',
@@ -116,6 +122,8 @@ export abstract class Hud {
         e.preventDefault();
         f();
       });
+    press('mocha', () => this.onTip());
+    press('quest', () => this.onAsk());
     press('grab', () => this.onGrab());
     press('pause', () => this.onPause());
     press('skip', () => this.onSkip());
@@ -193,6 +201,7 @@ export abstract class Hud {
       this.quest(null);
       this.way(null);
       this.tag(null);
+      this.bubble(null);
       this.action(null);
     }
   }
@@ -491,6 +500,31 @@ export abstract class Hud {
     this.set('wayD', Math.round(p.dist), () => {
       e.querySelector('span')!.textContent = `${Math.round(p.dist)}m`;
     });
+  }
+  /** もちゃの吹き出し。頭の上に出し、画面の外にいるときは左の端に置く */
+  bubble(p: { text: string; x: number; y: number; behind: boolean; low: number } | null) {
+    this.show('mocha', !!p);
+    if (!p) return;
+    const e = this.el.mocha,
+      W = this.root.clientWidth,
+      H = this.root.clientHeight;
+    this.set('mochaText', p.text, () => {
+      e.querySelector('span')!.textContent = p.text;
+      e.animate([{ scale: 0.7, opacity: 0 }, { scale: 1.04, opacity: 1, offset: 0.7 }, { scale: 1 }], {
+        duration: 260,
+        easing: 'ease-out',
+      });
+    });
+    const w = e.offsetWidth,
+      h = e.offsetHeight,
+      away = p.behind || p.x < 0.02 || p.x > 0.98 || p.y > 1.05,
+      top = H * 0.2,
+      x = away ? 12 : Math.max(10, Math.min(W - w - 10, p.x * W - w * 0.4)),
+      y = away ? H * 0.42 - h : Math.max(top, Math.min(H * p.low - h, p.y * H - h - 14));
+    // しっぽは、体が見えていて、吹き出しがその真上にあるときだけ
+    e.classList.toggle('far', away || p.y * H < y + h);
+    e.style.setProperty('--tail', `${Math.max(18, Math.min(w - 30, p.x * W - x - 8))}px`);
+    e.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
   }
   tag(p: { name: string; x: number; y: number } | null) {
     this.show('tag', !!p);

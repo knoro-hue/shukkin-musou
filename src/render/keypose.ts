@@ -142,7 +142,7 @@ export function solve(id: KeyId, t: number, rest: readonly THREE.Vector3[], leg:
       pole = vec().set(e[0] * m, e[1], e[2]),
       b = vec().set(...(n === 'L' ? k.bL : k.bR)),
       held = b.lengthSq() > 0.04,
-      grip = gunned(id) ? MUZZLE : reversed(id) ? BACKHAND : BLADE;
+      grip = gunned(id) ? MUZZLE : reversed(id, t) ? BACKHAND : BLADE;
     // 刃の向きに手首を合わせるのではなく、手首が楽になる所へ、ひじを逃がす
     if (held) {
       b.normalize();

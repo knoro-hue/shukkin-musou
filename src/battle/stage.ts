@@ -1040,7 +1040,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   },
   line: ({ F: { p, w }, grand }) => {
     if (!grand) return;
-    w.events.verse(grand.line, true);
+    // 声は技名か、台本に書いた決め台詞。字幕も同じ言葉にする
+    w.events.verse(grand.cry ?? grand.name, true);
     audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
   },
   hush: () => audio.hush(0.12),
@@ -2119,21 +2120,10 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.sfx('break');
     vibrate([70, 20, 140]);
   },
-  ladder: ({ F }, v = 0.85) => {
-    const { p, w } = F,
-      n = 11;
-    audio.sfx('dodge');
-    audio.cue('boom', 0.6, 1.5);
-    w.fx.ring(p.x, p.z, 1.8, p.hue.b, 0.35);
-    for (let i = 0; i < 6; i++) w.fx.dust(p.x, p.z, i * 1.047);
-    // 下の残像ほど先に出て、長く残る。並び終えたら、本人は消える
-    often(F, n, 0.032, (i) => {
-      w.fx.blaze.ghost(p.model, 0.95 - i * 0.035, undefined, 2.6);
-      if (i % 3 === 0) w.fx.air.ring(p.x, p.y + 0.4, p.z, 0, 1.2, 0.4, 1.4, true);
-    });
-    F.later(n * 0.032, () => (p.model.group.visible = false));
-    audio.hush(v * 0.5);
-    F.later(v, () => (p.model.group.visible = true));
+  righten: ({ F: { p, w } }) => {
+    p.weapon?.held.reverse(false);
+    audio.cue('draw', 0.8, 1.3);
+    w.fx.ring(p.x, p.z, 1.2, p.hue.b, 0.2);
   },
   zephyr: ({ F }, v = 0.16) => {
     const { p, w } = F,
@@ -2471,8 +2461,6 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       vibrate([80, 20, 220]);
     });
   },
-  /** 時を止めて見せる。v は実時間の秒数 */
-  still: ({ F: { w } }, v = 1) => w.fx.hitStop(v),
   /** 龍の頭の後ろに乗り、龍の見ている景色を写す。v 秒後に降りる */
   ride: ({ F, f }, v = 1.2) => {
     const D = F.director;
@@ -3116,11 +3104,35 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     });
   },
   /** 右手から黒い龍を放ち、v 秒かけて空を巡らせ、相手に突っ込ませる */
+  rear: ({ F }, v = 1.7) => {
+    const { p, w } = F,
+      h = part(F, 'handR'),
+      E: Element = { kind: 'light', a: 0x8a3cff, b: 0xe8d0ff };
+    w.fx.rear(h, p, p.dir, 1.5, v);
+    w.fx.release(h.x, h.y, h.z, 1, 1);
+    w.fx.shock(h.x, h.y, h.z);
+    w.fx.blaze.crack(p.x, p.z, 2.6, E, 2.4);
+    w.fx.debris(p.x, p.z, 0.3, 20, 0x6a6478);
+    w.fx.addShake(0.6);
+    audio.sfx('heavy', 'psy');
+    audio.cue('boom', 1, 0.7);
+    vibrate([60, 20, 120]);
+    often(F, Math.round(v / 0.05), 0.05, () => {
+      w.fx.crown(HEAD);
+      F.director.mark = { x: HEAD.x, y: HEAD.y, z: HEAD.z, r: 1.25 };
+      w.fx.addShake(0.1);
+    });
+    F.later(0.35, () => {
+      audio.cue('el.fire', 1, 0.45);
+      audio.cue('boom', 0.8, 1.2);
+    });
+  },
   prowl: ({ F, f }, v = 3.5) => {
     const { p, w } = F,
       h = part(F, 'handR'),
       E: Element = { kind: 'light', a: 0x8a3cff, b: 0xe8d0ff };
-    w.fx.prowl(h, mid(f), 1.7, v);
+    // 頭上へ立ち上がっていたら、その頭の所から飛び出す
+    w.fx.prowl(w.fx.crown(HEAD) ? { ...HEAD } : h, mid(f), 1.7, v);
     w.fx.release(h.x, h.y, h.z, 1, 1);
     w.fx.blackfire(h.x + Math.sin(p.dir) * 0.8, h.y, h.z + Math.cos(p.dir) * 0.8, 0.7);
     w.fx.shock(h.x, h.y, h.z);

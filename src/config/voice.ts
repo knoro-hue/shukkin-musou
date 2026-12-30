@@ -116,6 +116,7 @@ export const LINES: Record<string, LineDef> = {
   hurt: shout(3, 2, 0.65),
   /** 強敵の大技 / 強敵が倒れたとき */ big: { ...shout(2, 2, 0.9), reverb: 0.12 },
   down: shout(3, 0, 1),
+  /** 進行役のもちゃの言葉。tip-<鍵> */ tip: line(1, 0, 'line'),
   /** 勝利ポーズ */ win: line(3, 0.18, 'line'),
   /** 必殺技の始めの一言と、放つ瞬間の技名（末尾が -cry）。special-<武器>、奥義は arte-<武器> */ special: line(
     3,

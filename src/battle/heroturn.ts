@@ -978,6 +978,10 @@ function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
 export function* performSpecial(F: Fight, f: Foe, want?: Finisher): Script {
   const { p, w } = F;
   F.engage(w.living);
+  const plan = STAGES[p.finisher(want ?? (p.arteReady ? 'arte' : 'solo')).stage ?? ('' as keyof typeof STAGES)] as
+    Stage | undefined;
+  // 遠くから放つ術は、カットインの前に跳び下がって間を取る
+  if (plan?.cast) yield* backstep(F, f, plan.gap);
   F.director.stop();
   if (!p.startSpecial(f, want)) return;
   if (canStage(p.special!.d, f)) {
@@ -993,4 +997,31 @@ export function* performSpecial(F: Fight, f: Foe, want?: Finisher): Script {
   if (!w.living.length) return;
   // 横へ歩いて戻る所は見せず、構えの位置へ切り替える
   yield* settle(F);
+}
+
+/** 相手を見たまま、残像を引いて後ろへ跳び、gap まで離れる */
+function* backstep(F: Fight, f: Foe, gap: number): Script {
+  const { p, w } = F,
+    d = Math.hypot(f.x - p.x, f.z - p.z);
+  if (gap - d < 0.5) return;
+  const x0 = p.x,
+    z0 = p.z,
+    a = (p.dir = dirTo(p.x, p.z, f.x, f.z));
+  audio.sfx('dodge');
+  w.fx.dust(p.x, p.z, a);
+  let shown = 0;
+  yield* F.wait(0.42, (k) => {
+    const e = (1 - (1 - k) ** 2) * (gap - d);
+    p.x = x0 - Math.sin(a) * e;
+    p.z = z0 - Math.cos(a) * e;
+    p.y = 4 * 0.42 * k * (1 - k);
+    p.model.pose('dodgeBack', k * 0.42, 26);
+    if (k > shown) {
+      shown += 0.2;
+      w.fx.blaze.ghost(p.model, 0.4, undefined, 2);
+    }
+  });
+  p.y = 0;
+  w.fx.dust(p.x, p.z, a + Math.PI);
+  audio.cue('land', 0.5);
 }

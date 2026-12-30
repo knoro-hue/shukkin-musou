@@ -74,6 +74,11 @@
         "うっ！",
         "いてっ！"
       ]
+    },
+    "mocha": {
+      "caption": "明るくて人なつこい、少し生意気な少年のような高い声。アニメの喋る猫のキャラクター。元気でかわいい。",
+      "sample": "やあ、オレはもちゃ！今日から相棒だにゃ。いっしょに行くにゃ！こまったときは、オレにまかせるにゃあ。",
+      "tip": "[cheerful, playful]{}"
     }
   },
   "characters": {
@@ -88,6 +93,11 @@
       "gainDb": 0
     },
     "fumiriya": {
+      "gender": "male",
+      "pitchSemitones": 0,
+      "gainDb": 0
+    },
+    "mocha": {
       "gender": "male",
       "pitchSemitones": 0,
       "gainDb": 0

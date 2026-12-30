@@ -1,5 +1,5 @@
 import type { SwingRef } from './swings';
-import { FLURRY, TEN } from './bladekeys';
+import { FLURRY, TEN, RIGHTEN } from './bladekeys';
 import { BARRAGE } from './fistkeys';
 import { PACE } from './key';
 import type { KeyId } from './keys';
@@ -48,8 +48,10 @@ export interface StageHit {
 export type CueId =
   /** 蹴りの、床まで割る衝撃 */
   | 'crush'
-  /** 真上へ跳び、下から上へ残像を並べて消える。v は消えている秒数 */
-  | 'ladder'
+  /** 逆手から順手へ持ち替える */
+  | 'righten'
+  /** 龍が主人公の背後から頭上へ立ち上がり、顔を見せる。v は秒数 */
+  | 'rear'
   /** 走り抜けた跡に巻く風。v は秒数 */
   | 'zephyr'
   /** 相手に重なる照準 */
@@ -169,7 +171,6 @@ export type CueId =
   | 'tempest'
   | 'redball'
   | 'blackhole'
-  | 'still'
   | 'ride'
   | 'sheathe'
   | 'unsheathe'
@@ -254,6 +255,8 @@ export type StageShot =
   | 'gulf'
   | 'sunup'
   | 'beast'
+  | 'visage'
+  | 'visageB'
   | 'beastB'
   | 'arm'
   | 'fogged'
@@ -545,6 +548,7 @@ export const STAGES = {
       ]),
       [2.3, 'await', 1.3],
       [2.4, 'flash'],
+      [RIGHTEN, 'righten'],
       [2.44, 'ghost'],
       [2.52, 'dust'],
       [2.66, 'ghost'],
@@ -672,18 +676,16 @@ export const STAGES = {
   /** 絶界・九十九乱舞 */
   tsukumo: timed(PACE.tsukumo, {
     keys: 'tsukumo',
-    gap: 2.7,
+    gap: 4.4,
     ref: 'xcut',
     any: true,
-    // 一歩も歩かず、その場に残像を残して消える
+    // 構えた所から、残像を引いて真っ直ぐ踏み込む
     stay: true,
     glide: [0.5, 0.56],
     path: [
-      { t: 0, z: -2.7, x: 0, y: 0, face: 0 },
-      { t: 0.5, z: -2.7 },
-      // 真上へ跳び上がる。通った跡に、下から上へ残像が並ぶ
-      { t: 0.545, z: -2.7, y: 6.4, e: -1.6 },
-      { t: 0.56, z: -2.7, y: 6.6 },
+      { t: 0, z: -4.4, x: 0, y: 0, face: 0 },
+      { t: 0.5, z: -4.4 },
+      { t: 0.565, z: -1.3, e: 1.3 },
       ...FLURRY.flatMap((t, i) => [
         { t: +(t - 0.052).toFixed(3), ...around(i), e: 1 },
         { t: +(t + 0.03).toFixed(3), ...around(i) },
@@ -707,7 +709,7 @@ export const STAGES = {
     ],
     cuts: [
       { t: 0, shot: 'crossed' },
-      { t: 0.49, shot: 'takeoff', blend: 0.1 },
+      { t: 0.49, shot: 'duel', blend: 0.1 },
       { t: 0.576, shot: 'swarm' },
       { t: 1.9, shot: 'swarm', side: -1 },
       { t: 3.02, shot: 'takeoff', blend: 0.1 },
@@ -718,7 +720,7 @@ export const STAGES = {
     cues: [
       [0.05, 'gather'],
       [0.5, 'abyss', 3.4],
-      [0.5, 'ladder', 0.85],
+      [0.5, 'dash', 0.3],
       [0.6, 'legion', 2.36],
       [3.05, 'launch', 0.34],
       [3.4, 'encircle', 0.4],
@@ -986,20 +988,18 @@ export const STAGES = {
       { t: 1.86, z: -1.0, y: 0.9, face: 0.1, e: 1 },
       // 蹴った勢いのまま回って、空へ昇る
       { t: 2.06, z: -1.5, y: 2.4, face: PI * 1.2, e: 1 },
-      { t: 2.46, z: -3.1, y: 5.4, face: PI * 2, e: -1.8 },
-      { t: 3.5, z: -3.2, y: 5.7 },
-      { t: 4.7, z: -3.6, y: 5.8 },
-      { t: 5.3, z: -3.8, y: 0, e: 1.7 },
-      { t: 6.3, z: -3.8 },
+      { t: 2.46, z: -5.0, y: 5.4, face: PI * 2, e: -1.8 },
+      { t: 3.5, z: -5.5, y: 5.7 },
+      { t: 4.7, z: -5.8, y: 5.8 },
+      { t: 5.3, z: -6.0, y: 0, e: 1.7 },
+      { t: 6.3, z: -6.0 },
     ],
-    // 光を浴びた後も、削れた床の先に倒れたまま
+    // 蹴られた場所に倒れたまま、光を浴びる
     foe: [
       { t: 1.88, z: 0, x: 0, y: 0, face: 0, key: 'fell' },
-      // 蹴り飛ばされて、遠くまで床を削って滑る
-      { t: 2.14, z: 2.2, y: 1.3, e: -2 },
-      { t: 2.42, z: 3.5, y: 0, e: 1.6 },
-      { t: 2.9, z: 4.3, e: -2.4 },
-      { t: 4.5, z: 4.3 },
+      // 吹き飛ばず、その場で床へ叩きつけられる
+      { t: 2.0, z: 0.25, y: 0, e: 1.4 },
+      { t: 4.5, z: 0.25 },
     ],
     hits: [
       { at: 1.86, whip: 0.12, stop: 0.3, by: 'footR', show: 'cut', art: 'hook' },
@@ -1526,15 +1526,17 @@ export const STAGES = {
       [2.2, 'grip'],
       [5.35, 'thrust'],
     ],
-    hits: [zap(8.5, 0.32, { show: 'chin', fling: [8, 9] })],
+    hits: [zap(10.2, 0.32, { show: 'chin', fling: [8, 9] })],
     cuts: [
       { t: 0, shot: 'arm' },
       { t: 2.2, shot: 'power', blend: 0.3 },
       { t: 4.3, shot: 'gunB', blend: 0.3 },
-      { t: 5.3, shot: 'beamB' },
-      { t: 5.6, shot: 'beast', blend: 0.4 },
-      { t: 6.6, shot: 'beastB', blend: 0.5 },
-      { t: 8.48, shot: 'gulf' },
+      // 技名を言う間は、正面から。主人公の頭上に、龍の顔が迫る
+      { t: 5.3, shot: 'visage' },
+      { t: 5.95, shot: 'visageB', blend: 0.3 },
+      { t: 7.1, shot: 'beast', blend: 0.4 },
+      { t: 8.3, shot: 'beastB', blend: 0.5 },
+      { t: 10.18, shot: 'gulf' },
     ],
     cues: [
       [0.2, 'stow'],
@@ -1542,18 +1544,16 @@ export const STAGES = {
       [2.0, 'blackarm', 3.4],
       [2.4, 'soul', 2.7],
       [5.2, 'hush'],
-      [5.36, 'line'],
-      [5.42, 'prowl', 3.08],
-      // 龍が手を離れた所で、技名を立てて時を止める
-      [5.47, 'title', 1.25],
-      [5.48, 'still', 1.15],
+      [5.36, 'rear', 1.78],
+      [5.75, 'line'],
+      [7.12, 'prowl', 3.08],
       // 空を巡った後は、龍の目で見下ろし、そのまま突っ込む
-      [7.15, 'ride', 1.33],
-      [8.5, 'devour', 2.6],
-      [8.7, 'blackburst', 2.2],
-      [8.95, 'blackburst', 1.6],
+      [8.85, 'ride', 1.33],
+      [10.2, 'devour', 2.6],
+      [10.4, 'blackburst', 2.2],
+      [10.65, 'blackburst', 1.6],
     ],
-    end: 10.8,
+    end: 12.5,
   }),
   // --- 銃 ---
   /** 審判・終末照準：雷雲を呼び、狙いを付けて、雷そのものを撃つ。床をえぐりながら走り、相手をその場に打ち倒す */
@@ -1855,9 +1855,10 @@ export const STAGES = {
       [1.22, 'crash'],
       [1.84, 'lock'],
       [1.96, 'cutin', 0.8],
-      [2.0, 'line'],
       [2.72, 'gather'],
       [2.9, 'hush'],
+      // 引き金と同時に言う
+      [2.94, 'line'],
       [3.0, 'fire', 2],
       [3.02, 'boom', 0.55],
     ],

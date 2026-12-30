@@ -150,7 +150,7 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
   /** 床から龍を昇らせる */
   ascend(x: number, z: number, size: number, high: number, sec: number) {
     this.wyrm.ascend({ x, y: 0, z }, size, high);
-    this.wyrmFar = false;
+    this.wyrmFar = this.wyrmUp = false;
     this.wyrmT = 0;
     this.wyrmSec = sec;
   }
@@ -158,10 +158,25 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
   prowl(hand: THREE.Vector3Like, foe: THREE.Vector3Like, size: number, sec: number) {
     this.wyrm.prowl(hand, foe, size);
     this.wyrmFar = true;
+    this.wyrmUp = false;
     this.wyrmT = 0;
     this.wyrmSec = sec;
   }
   private wyrmFar = false;
+  /** 主人公の体を巻いて昇り、頭上で相手をにらむ。dir は相手の向き */
+  rear(hand: THREE.Vector3Like, at: { x: number; z: number }, dir: number, size: number, sec: number) {
+    this.wyrm.rear(hand, at, dir, size);
+    this.wyrmFar = false;
+    this.wyrmUp = true;
+    this.wyrmT = 0;
+    this.wyrmSec = sec;
+  }
+  private wyrmUp = false;
+  /** 立ち上がった龍の頭の場所。立ち上がっていなければ false */
+  crown(o: THREE.Vector3): boolean {
+    if (this.wyrmUp) o.copy(this.wyrm.body(0));
+    return this.wyrmUp;
+  }
   private neck = new THREE.Vector3();
   /** 龍の目の場所 */
   mount(eye: THREE.Vector3) {
@@ -579,15 +594,16 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
   }
   /** 空を巡る龍の体から、黒い炎がはがれ続ける */
   private trail() {
-    for (let i = 0; i < 7; i++) {
-      const p = this.wyrm.body(i < 2 ? 0 : Math.random());
+    // 龍の姿を隠さないよう、尾の方だけに薄く引く
+    for (let i = 0; i < 3; i++) {
+      const p = this.wyrm.body(rand(0.72, 1));
       this.fire.lick({
         x: p.x + rand(-0.4, 0.4),
         y: p.y + rand(-0.3, 0.5),
         z: p.z + rand(-0.4, 0.4),
         v: [rand(-1, 1), rand(0.2, 1.6), rand(-1, 1)],
-        life: rand(0.35, 0.8),
-        size: rand(0.45, 0.85),
+        life: rand(0.35, 0.7),
+        size: rand(0.3, 0.6),
         rise: 2,
         tint: BLACK,
       });
@@ -816,6 +832,7 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
       const k = this.wyrmT / this.wyrmSec;
       // 空を巡る間は一定の速さで、最後は落ちるほど速く
       if (this.wyrmFar) this.wyrm.draw(k < 0.8 ? k * 0.98 : 0.784 + 0.216 * ((k - 0.8) / 0.2) ** 1.5, 0, this.wyrmT);
+      else if (this.wyrmUp) this.wyrm.draw(1 - (1 - Math.min(1, this.wyrmT / 0.55)) ** 2, 0, this.wyrmT);
       else this.wyrm.draw(Math.min(1.7, k * 1.7), 0, this.wyrmT);
       if (this.wyrmFar && game > 0) this.trail();
       if (k > 1) {
@@ -868,6 +885,7 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
     this.ice.hide();
     this.board.hide();
     this.wyrm.hide();
+    this.wyrmUp = false;
     this.wyrmT = -1;
     this.darkT = this.hazeT = this.haze = 0;
     this.veil.visible = false;

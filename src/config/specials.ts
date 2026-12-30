@@ -194,7 +194,8 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   stapler: {
     name: '零距離処刑弾',
     read: 'ぜろきょりしょけいだん',
-    line: '外しはしない',
+    line: '遊びは終わりだ',
+    cry: '死ね',
     time: 3.1,
     word: 'ズドォォン',
     stage: 'shokei',

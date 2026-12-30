@@ -27,6 +27,7 @@ export interface RunSave {
 export interface Settings {
   volume: number;
   /** 声 */ voice: boolean;
+  /** もちゃの案内と助言の吹き出し */ guide: boolean;
   shake: boolean;
   vibrate: boolean;
   leftHand: boolean;
@@ -42,6 +43,7 @@ interface SaveData {
   /** スタート画面で決めた姿 */ look: Look | null;
   /** 選んだキャラと色 */ style: Style;
   tutorialDone: boolean;
+  /** もちゃが自己紹介を済ませた */ met: boolean;
   /** 過去に倒した幹部の最短時間 */
   roster: Partial<Record<BossId, number>>;
 }
@@ -56,6 +58,7 @@ const defaults = (): SaveData => ({
   settings: {
     volume: 0.7,
     voice: true,
+    guide: true,
     shake: true,
     vibrate: true,
     leftHand: false,
@@ -66,6 +69,7 @@ const defaults = (): SaveData => ({
   look: null,
   style: structuredClone(PLAIN_STYLE),
   tutorialDone: false,
+  met: false,
   roster: {},
 });
 

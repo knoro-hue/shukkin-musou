@@ -12,7 +12,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = f'{HERE}/../..'
 sys.path.insert(0, HERE)
-from lines import lines, wins  # noqa: E402
+from lines import lines, wins, words  # noqa: E402
 
 R = 44100
 VOICES = json.load(open(f'{ROOT}/voice/manifest.json', encoding='utf8'))['voices']
@@ -72,12 +72,21 @@ KANA = [
     ('しん、れんごくさつ', '真、れんごくさつ'),
     ('お前には避けられない', 'おまえには、避けられない'),
 ]
+# もちゃの言葉の読み
+TIPS = [('18階', 'じゅうはっかい'), ('3階', 'さんがい'), ('空いた', 'あいた'), ('魔晶石', 'ましょうせき'), ('福引', 'ふくびき'), ('大技', 'おおわざ'), ('先に', 'さきに'), ('合体技', 'がったいわざ')]
 # 長さの上限（秒）。掛け声は src/config/voice.ts の max と合わせる
 TOP = {'atk': 0.85, 'end': 1.1, 'hurt': 0.65}
 
 
 def jobs():
     for who, v in VOICES.items():
+        if 'tip' in v:
+            for key, text in words(ROOT):
+                read = text
+                for a, b in TIPS:
+                    read = read.replace(a, b)
+                yield who, key, 'tip', text, v['tip'].format(read)
+            continue
         said = [(k, p[0], kind) for k, p, kind in lines(ROOT)]
         said += [(f'win-{i}', t, 'win') for i, t in enumerate(wins(ROOT)[who], 1)]
         for key, name in (('atk', 'atk'), ('end', 'end'), ('hurt', 'hurtLines')):
@@ -104,10 +113,10 @@ def shape(x, kind):
     return np.tanh(x * (0.38 if kind in ('chant', 'incant', 'win') else 0.46)) * 0.66
 
 
-def write(x, kind, to):
+def write(x, kind, to, rate=R):
     os.makedirs(os.path.dirname(to), exist_ok=True)
     sp.run(
-        ['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(R), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '64k', '-map_metadata', '-1', to],
+        ['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(rate), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '64k', '-map_metadata', '-1', to],
         input=shape(x, kind).astype('<f4').tobytes(), check=True,
     )
 
@@ -125,7 +134,12 @@ def main():
     for who, key, kind, text, said in jobs():
         if not key.startswith(only):
             continue
-        r = rt.synthesize(SamplingRequest(text=said, ref_wav=f'{HERE}/ref/{who}.mp3', num_steps=24, seed=7, cfg_scale_speaker=3.5))
+        ref = f'{HERE}/ref/{who}.mp3'
+        if not os.path.exists(ref):
+            # 声の手本が無い人物は、説明文（caption）から声を作って手本にする
+            a = rt.synthesize(SamplingRequest(text=VOICES[who]['sample'], voice_caption=VOICES[who]['caption'], num_steps=32, seed=7))
+            write(a.audio.float().cpu().numpy().reshape(-1).astype('f8'), 'win', ref, a.sample_rate)
+        r = rt.synthesize(SamplingRequest(text=said, ref_wav=ref, num_steps=24, seed=7, cfg_scale_speaker=3.5))
         x = r.audio.float().cpu().numpy().reshape(-1)
         x = np.interp(np.arange(int(len(x) * R / r.sample_rate)) * r.sample_rate / R, np.arange(len(x)), x) if r.sample_rate != R else x
         write(x.astype('f8'), kind, f'{out}/{who}/{key}.mp3')

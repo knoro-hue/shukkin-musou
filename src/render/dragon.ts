@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { geometry, material } from './finishshapes';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { material } from './finishshapes';
+import { shapes } from './idol';
 
 /** 背骨の点の数 */
 const N = 44,
@@ -11,172 +13,44 @@ const SPINE = `uniform vec3 uP[${N}], uQ[${N}]; uniform float uFrom, uTo, uFat, 
 vec3 at(float u){ float f = clamp(u, 0., 1.) * ${N - 1}., k = fract(f); int i = int(min(floor(f), ${N - 2}.)); vec3 a = uP[max(i - 1, 0)], b = uP[i], c = uP[i + 1], d = uP[min(i + 2, ${N - 1})]; return .5 * (2. * b + (c - a) * k + (2. * a - 5. * b + 4. * c - d) * k * k + (3. * b - a - 3. * c + d) * k * k * k); }
 vec3 side(float u){ float f = clamp(u, 0., 1.) * ${N - 1}.; int i = int(min(floor(f), ${N - 2}.)); return normalize(mix(uQ[i], uQ[i + 1], fract(f))); }\n`;
 
-type V3 = [number, number, number];
-/** 断面を前後につないで、角張った立体を作る。断面は [z, 半幅, 上, 下, 横ずれ]。kind は 0 体 / 0.5 角と牙 / 1 目。jaw は顎の開きで動く部品 */
-function head() {
-  const P: number[] = [],
-    N3: number[] = [],
-    U: number[] = [],
-    B: number[] = [],
-    n = new THREE.Vector3(),
-    quad = (q: V3[], kind: number, jaw: number) => {
-      const [a, b, c, d] = q.map((s) => new THREE.Vector3(...s));
-      for (const t of [
-        [a, b, c],
-        [a, c, d],
-      ]) {
-        n.crossVectors(t[1].clone().sub(t[0]), t[2].clone().sub(t[0])).normalize();
-        for (const p of t) {
-          P.push(p.x, p.y, p.z);
-          N3.push(n.x, n.y, n.z);
-          U.push(kind, jaw);
-          B.push(0, 0, 0);
-        }
+/** 頭。彫った頭と下顎に、長い髭を足す。uv は (0 皮 / 0.5 角と牙 / 1 目, 顎の開きで動くか) */
+function head(): THREE.BufferGeometry {
+  const part = (g: THREE.BufferGeometry, jaw: number) => {
+      const n = g.attributes.position.count,
+        q = new THREE.BufferGeometry(),
+        uv = new Float32Array(n * 2),
+        nor = new Float32Array(n * 3),
+        cav = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        uv[i * 2] = g.attributes.aG?.getX(i) ?? 0;
+        uv[i * 2 + 1] = jaw;
+        cav[i] = g.attributes.aC?.getX(i) ?? 0;
+        for (let k = 0; k < 3; k++) nor[i * 3 + k] = g.attributes.normal.getComponent(i, k);
       }
+      q.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(g.attributes.position.array), 3));
+      q.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      q.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      q.setAttribute('aC', new THREE.BufferAttribute(cav, 1));
+      q.setIndex(Array.from(g.index!.array));
+      return q;
     },
-    loft = (S: number[][], kind: number, jaw = 0) => {
-      // 上の幅を狭めて、台形にする
-      const R = S.map(([z, w, t, b, x = 0]): V3[] => [
-        [x - w, b, z],
-        [x - w * 1.08, (t + b) / 2, z],
-        [x - w * 0.5, t, z],
-        [x + w * 0.5, t, z],
-        [x + w * 1.08, (t + b) / 2, z],
-        [x + w, b, z],
-      ]);
-      for (let i = 0; i < R.length - 1; i++)
-        for (let k = 0; k < 6; k++) {
-          const l = (k + 1) % 6;
-          quad([R[i][k], R[i + 1][k], R[i + 1][l], R[i][l]], kind, jaw);
-        }
-    },
-    /** 点をつなぐ、先細りの角 */
-    horn = (L: V3[], r: number, kind = 0.5, jaw = 0) => {
-      for (let i = 0; i < L.length - 1; i++) {
-        const [a, b] = [L[i], L[i + 1]],
-          ra = r * (1 - i / (L.length - 1)),
-          rb = r * (1 - (i + 1) / (L.length - 1)),
-          d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(),
-          s = new THREE.Vector3().crossVectors(d, Math.abs(d.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : UP).normalize(),
-          t = new THREE.Vector3().crossVectors(d, s),
-          on = (p: V3, rr: number, k: number): V3 => {
-            const g = (k / 4) * 6.28318;
-            return [0, 1, 2].map(
-              (j) => p[j] + (s.getComponent(j) * Math.cos(g) + t.getComponent(j) * Math.sin(g)) * rr,
-            ) as V3;
-          };
-        for (let k = 0; k < 4; k++) quad([on(a, ra, k), on(a, ra, k + 1), on(b, rb, k + 1), on(b, rb, k)], kind, jaw);
-      }
-    };
-  // 頭骨から鼻先
-  loft(
-    [
-      [-0.75, 0.2, 0.2, -0.16],
-      [-0.45, 0.36, 0.42, -0.1],
-      [-0.05, 0.38, 0.4, -0.06],
-      [0.3, 0.24, 0.2, -0.05],
-      [0.8, 0.2, 0.15, -0.07],
-      [1.1, 0.17, 0.2, -0.1],
-      [1.24, 0.06, 0.06, -0.12],
-    ],
-    0,
-  );
-  // 下顎
-  loft(
-    [
-      [-0.35, 0.26, -0.1, -0.3],
-      [0.2, 0.2, -0.08, -0.24],
-      [0.75, 0.15, -0.08, -0.2],
-      [1.02, 0.05, -0.05, -0.14],
-    ],
-    0,
-    1,
-  );
-  for (const s of [-1, 1]) {
-    // 後ろへ反る大角と、小さな角、頬のとげ
-    horn(
-      [
-        [s * 0.22, 0.36, -0.3],
-        [s * 0.4, 0.72, -0.75],
-        [s * 0.5, 0.86, -1.35],
-        [s * 0.42, 1.12, -2.0],
-      ],
-      0.13,
-    );
-    horn(
-      [
-        [s * 0.34, 0.2, -0.3],
-        [s * 0.66, 0.24, -0.8],
-        [s * 0.8, 0.36, -1.35],
-      ],
-      0.09,
-    );
-    horn(
-      [
-        [s * 0.34, -0.1, -0.3],
-        [s * 0.62, -0.22, -0.7],
-        [s * 0.7, -0.2, -1.1],
-      ],
-      0.08,
-    );
-    // たてがみ
-    for (let i = 0; i < 4; i++)
-      horn(
-        [
-          [s * 0.16, 0.34 - i * 0.1, -0.5],
-          [s * (0.3 + i * 0.12), 0.62 - i * 0.24, -1.1],
-          [s * (0.22 + i * 0.2), 0.74 - i * 0.34, -1.9],
-        ],
-        0.11,
-        0,
-      );
-    // 牙
-    horn(
-      [
-        [s * 0.15, -0.07, 1.02],
-        [s * 0.15, -0.36, 1.1],
-      ],
-      0.05,
-    );
-    horn(
-      [
-        [s * 0.17, -0.07, 0.62],
-        [s * 0.17, -0.24, 0.66],
-      ],
-      0.04,
-    );
-    horn(
-      [
-        [s * 0.12, -0.08, 0.86],
-        [s * 0.13, 0.12, 0.92],
-      ],
-      0.04,
-      0.5,
-      1,
-    );
-    // 長い髭
-    horn(
-      [
-        [s * 0.17, 0.02, 1.05],
-        [s * 0.6, 0.06, 0.8],
-        [s * 1.0, -0.12, 0.1],
-        [s * 1.1, 0.05, -0.8],
-      ],
-      0.03,
-    );
-    // 目
-    quad(
-      [
-        [s * 0.4, 0.2, 0.0],
-        [s * 0.36, 0.3, -0.1],
-        [s * 0.3, 0.25, 0.2],
-        [s * 0.36, 0.17, 0.16],
-      ],
-      1,
-      0,
-    );
-  }
-  return geometry(P, N3, U, B);
+    beard = (s: number) =>
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3(
+          [
+            [0.17, 0.04, 0.98],
+            [0.5, 0.12, 0.9],
+            [0.92, -0.06, 0.4],
+            [1.06, 0.06, -0.4],
+            [1.3, -0.1, -1.1],
+          ].map(([x, y, z]) => new THREE.Vector3(x * s, y, z)),
+        ),
+        22,
+        0.02,
+        4,
+      ),
+    [skull, jaw] = shapes('wyrm');
+  return mergeGeometries([part(skull, 0), part(jaw, 1), part(beard(1), 0), part(beard(-1), 0)])!;
 }
 
 /**
@@ -202,7 +76,7 @@ export class Dragon {
   private size = 1;
   constructor() {
     // x=尾0〜頭1 y=1周
-    const tube = new THREE.PlaneGeometry(1, 1, 110, 10).translate(0.5, 0.5, 0),
+    const tube = new THREE.PlaneGeometry(1, 1, 200, 12).translate(0.5, 0.5, 0),
       skin = (shell: number) =>
         material(
           `${SPINE}${'float hh(float n){ return fract(sin(n) * 43758.5453); } float n1(float x){ float i = floor(x), f = fract(x); return mix(hh(i), hh(i + 1.), f * f * (3. - 2. * f)); }'}
@@ -210,14 +84,14 @@ export class Dragon {
             vec3 c = at(u), d = normalize(at(u + .006) - at(u - .006) + vec3(1e-5)), s = side(u); s = normalize(s - d * dot(s, d)); vec3 t = cross(d, s), o = s * cos(a) + t * sin(a);
             // 首は細く、胴は太く、尾は長く細る。背はたてがみの炎で逆立つ
             float fat = uFat * smoothstep(0., .45, x) * (1. - .32 * smoothstep(.82, 1., x)) * (1. + .12 * sin(u * 70. - uT * 9.)), top = smoothstep(.55, 1., dot(o, t));
-            float flame = n1(u * 60. * uLen - uT * 13. + position.y * 7.); fat *= 1. + top * (.35 + flame * .9) + uShell * (.55 + flame * 1.3); fat *= 1. - uGrip * .5;
+            float flame = n1(u * 60. * uLen - uT * 13. + position.y * 7.), fin = fract(u * 22. * uLen); fin = pow(1. - fin, .8); fat *= 1. + mix(smoothstep(.86, 1., dot(o, t)) * (.25 + fin * 1.5), top * (.3 + flame * .6), uShell) + uShell * (.16 + flame * .5); fat *= 1. - uGrip * .5;
             vec3 w = c + o * fat; w = mix(w, uEat + (w - uEat) * .16, uGrip); vN = normalize((viewMatrix * vec4(o, 0.)).xyz); vec4 m = viewMatrix * vec4(w, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`,
           shell
             ? // 外側の煙。塊ごとに大きく欠けた黒に、燃える縁だけを細く付ける
-              `float f = abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 1.5 + uT * 5., v.y * 7. + uT)), x = n + f * .34 - smoothstep(.25, 0., vS) * .4 - uX * .9; float a = ed(.66, x); vec3 c = mix(uRim, uDeep, ed(.72, x)); gl_FragColor = vec4(c, 1.) * a * .9;`
+              `float f = abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 1.5 + uT * 5., v.y * 7. + uT)), x = n + f * .34 - smoothstep(.25, 0., vS) * .4 - uX * .9; float a = ed(.66, x); vec3 c = mix(uRim, uDeep, ed(.72, x)); gl_FragColor = vec4(c, 1.) * a * .6;`
             : // 胴。黒く潰した芯、鱗の筋、輪郭だけの深紅と暗紫
-              `float f = 1. - abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 1.3 + uT * 4., v.y * 6.)), x = f + (n - .5) * .42; vec2 q = vec2(v.x * 2.2 + (abs(v.y - .5) * 4.), v.y * 10.); float scale = step(.86, fract(q.x)) * step(.45, n);
-               vec3 c = mix(mix(uCore, uMain, .45 + n * .3), uMain, ed(.42, x)); c = mix(c, vec3(.2, .03, .3), ed(.6, x)); c = mix(c, uRim, ed(.76, x)); c = mix(c, uRim * .45, scale * (1. - ed(.6, x))); float keep = gone(ns(vec2(v.x * 3., v.y * 14.)), uX); gl_FragColor = vec4(c, 1.) * keep * step(.015, vS);`,
+              `float f = 1. - abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 1.3 + uT * 4., v.y * 6.)), x = f + (n - .5) * .14; vec2 q = vec2(v.x * 2.2 + (abs(v.y - .5) * 4.), v.y * 10.); float scale = step(.86, fract(q.x)) * step(.45, n);
+               vec3 c = mix(uCore, uMain, .1 + n * .16); c = mix(c, vec3(.13, .02, .2), ed(.62, x)); c = mix(c, uRim * 1.15, ed(.8, x)); c = mix(c, uRim * .6, scale * (1. - ed(.62, x))); float keep = gone(ns(vec2(v.x * 3., v.y * 14.)), uX); gl_FragColor = vec4(c, 1.) * keep * step(.015, vS);`,
           {
             uniforms: { ...this.u, uShell: { value: shell } },
             side: shell ? THREE.DoubleSide : THREE.FrontSide,
@@ -229,10 +103,10 @@ export class Dragon {
     this.head = new THREE.Mesh(
       head(),
       material(
-        `uniform float uJaw; void main(){ v = uv; vec3 p = position; float a = v.y * uJaw, c = cos(a), s = sin(a); vec2 q = p.yz - vec2(-.1, -.3); if (v.y > .5) p.yz = vec2(q.x * c - q.y * s, q.x * s + q.y * c) + vec2(-.1, -.3); vS = position.z; vB = position; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(p, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`,
-        // 頭は影絵で見せる。黒い面、縁の深紅、角と牙は灰、目だけが光る
-        `vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float f = 1. - abs(dot(n, normalize(vE))), l = dot(n, normalize(vec3(-.3, .85, .35))); vec3 c = mix(uCore, uMain * 1.6, ed(.25, l)); c = mix(c, vec3(.2, .03, .3), ed(.62, l)); c = mix(c, uRim, max(ed(.7, f), ed(.88, l)));
-         if (v.x > .2 && v.x < .8) c = mix(vec3(.07, .05, .09), uRim, ed(.5, l)); if (v.x > .8) c = mix(uRim, vec3(1., .92, .8), .75); float keep = gone(ns(vB.xz * 7. + vB.y * 5.), uX); gl_FragColor = vec4(c, 1.) * keep;`,
+        `attribute float aC; uniform float uJaw; void main(){ v = uv; vec3 p = position; float a = v.y * uJaw, c = cos(a), s = sin(a); vec2 q = p.yz - vec2(-.1, -.3); if (v.y > .5) p.yz = vec2(q.x * c - q.y * s, q.x * s + q.y * c) + vec2(-.1, -.3); vS = aC; vB = position; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(p, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`,
+        // 頭は影絵で見せる。黒い面に、溝の深紅と縁の光だけを入れる。角と牙は灰、目だけが白く燃える
+        `vec3 n = normalize(vN); float f = 1. - abs(dot(n, normalize(vE))), l = dot(n, normalize(vec3(-.35, .8, .5))); vec3 c = mix(uCore, vec3(.05, .012, .085), ed(.34, l)); c = mix(c, vec3(.075, .016, .115), ed(.8, l)); c = mix(c, uRim * .75, ed(.5, vS)); c = mix(c, uRim * 1.15, ed(.74, f));
+         if (v.x > .3 && v.x < .7) { c = mix(vec3(.05, .035, .06), vec3(.34, .27, .33), ed(.3, l)); c = mix(c, uRim, ed(.72, f)); } if (v.x >= .7) c = mix(uRim, vec3(1., .94, .8), .8) * 1.5; float keep = gone(ns(vB.xz * 7. + vB.y * 5.), uX); gl_FragColor = vec4(c, 1.) * keep;`,
         { uniforms: this.jaw, side: THREE.DoubleSide, depthWrite: true },
       ),
     );
@@ -318,6 +192,31 @@ export class Dragon {
     this.spine();
     this.u.uEat.value.set(b.x, 0, b.z);
     this.u.uFat.value = 0.34 * size;
+    this.group.visible = true;
+  }
+  /** 手元から主人公を1周巻いて昇り、背後から頭上へ乗り出して、前をにらむ道筋 */
+  rear(a: THREE.Vector3Like, o: { x: number; z: number }, g: number, size: number) {
+    this.size = size * 1.75;
+    const at = (i: number, q: number, r: number, y: number) =>
+      this.way[i].set(o.x + Math.sin(g + q) * r, y, o.z + Math.cos(g + q) * r);
+    this.way[0].copy(a);
+    at(1, 0.7, 1.3, 0.9);
+    at(2, 1.7, 1.75, 0.75);
+    at(3, 2.7, 1.9, 1.0);
+    at(4, 3.7, 1.95, 1.35);
+    at(5, 4.7, 2.0, 1.8);
+    at(6, 5.5, 2.0, 2.3);
+    at(7, 6.6, 1.9, 2.9);
+    at(8, 7.7, 1.9, 3.5);
+    at(9, 8.6, 2.0, 4.2);
+    at(10, 9.3, 1.9, 4.75);
+    at(11, 9.42, 0.9, 5.0);
+    at(12, 0, 0.7, 4.6);
+    at(13, 0, 2.1, 3.35);
+    this.spine();
+    this.u.uFat.value = 0.34 * size;
+    this.u.uLen.value = 2.6;
+    this.span = 0.96;
     this.group.visible = true;
   }
   /** 体の長さ（道のりに対する割合） */ private span = 0.7;
