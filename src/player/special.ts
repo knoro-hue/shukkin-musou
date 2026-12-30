@@ -556,7 +556,6 @@ export class Special {
     this.ended = true;
     this.jobs = [];
     this.p.line.end();
-    if (this.staged) this.w.events.banner('', '', 0);
     if (this.p.weapon) this.p.weapon.held.strict = false;
     this.p.model.brace.low = 0;
     this.closeRealm();

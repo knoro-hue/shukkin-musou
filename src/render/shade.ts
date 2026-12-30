@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { depthOnly } from './thrift';
 
 /**
  * 人物・武器・猫・備品の、動く影。日の向きから見た奥行きを毎コマ1枚描き、
@@ -89,6 +90,7 @@ export class Shade {
     r.clear(false, true, false);
     r.render(scene, c);
     r.setRenderTarget(old);
+    depthOnly(r, this.target);
     scene.background = back;
     scene.fog = fog;
     on.value = 1;

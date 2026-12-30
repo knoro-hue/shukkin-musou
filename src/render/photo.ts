@@ -29,6 +29,9 @@ export function photoTexture(name: string): THREE.Texture {
   TEX.set(name, t);
   return t;
 }
+/** いまの場所で使わない、街の写真。街では、もう一方の空だけ */
+export const streetPhotos = (out: boolean) =>
+  [...TEX].filter(([n, t]) => (out ? /^(sky|dusk)$/.test(n) && t !== SKY.map.value : n !== 'wall')).map(([, t]) => t);
 /** 空。画像は地平線の少し下までの上半分だけ */
 export const SKY = { map: { value: null as THREE.Texture | null }, tint: { value: new THREE.Color(0xbcd4ea) } };
 const CUT = 0.48;

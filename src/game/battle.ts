@@ -1,3 +1,4 @@
+import { restShapes } from '../render/smooth';
 import { signed, yen } from '../life/life';
 import { tire } from '../life/fatigue';
 import * as THREE from 'three';
@@ -762,6 +763,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.aimed = null;
     w.arena(null);
     if (w.stage !== b.field) w.stage.dispose();
+    restShapes();
     w.stage = b.field;
     w.clearCombat();
     w.fx.clear();

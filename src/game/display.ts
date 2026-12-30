@@ -44,6 +44,8 @@ export class Display {
       stencil: true,
       powerPreference: 'high-performance',
     });
+    // 描画の命令の間違いを調べるのは、手元の確認のときだけ。調べるたびに、描画が終わるまで待たされる
+    this.renderer.debug.checkShaderErrors = /^(localhost|127\.)/.test(location.hostname);
     cheapShadows();
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -203,7 +205,7 @@ export class Display {
     this.post.level = level;
     FINE.on = fine;
     NEAR.on = level === 'full';
-    this.shade.size = fine ? 4096 : level === 'lite' ? 1024 : 2048;
+    this.shade.size = fine ? 3072 : level === 'lite' ? 1024 : 2048;
     this.resize();
   }
 

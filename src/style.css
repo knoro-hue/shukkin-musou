@@ -3339,37 +3339,6 @@ button {
   font-style: normal;
 }
 
-/* 必殺技の締め。暗転に技名だけを残す */
-#banner {
-  position: absolute;
-  inset: 0;
-  z-index: 30;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 1cqh;
-  background: #02040a;
-  color: #fff;
-  pointer-events: none;
-}
-#banner.hide {
-  display: none;
-}
-#banner b {
-  font: 700 calc(92cqw / var(--n)) / 1.1 var(--mincho);
-  letter-spacing: 0;
-  white-space: nowrap;
-}
-#banner b i {
-  display: inline-block;
-  font-style: normal;
-}
-#banner small {
-  font: 700 20px/1.2 var(--mincho);
-  letter-spacing: 0.3em;
-  color: var(--line);
-}
-
 .item em {
   text-align: right;
 }

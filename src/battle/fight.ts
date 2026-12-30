@@ -43,6 +43,7 @@ export type React = 'parry' | 'dodge' | 'hurt';
 const SIGHT = 0.9;
 /** 大人数のとき、細かい形で描く人数 */
 const CROWD_FINE = 2;
+/** これより遠い人物（m）は、面を細かくしない */ const FAR = 6.5;
 /** 行動順の中の、猫の番号 */
 const PAL = -1;
 /** ターン制の戦い：行動順、命令、カメラをまとめて進める */
@@ -502,6 +503,10 @@ export class Fight {
     this.w.stage.clear = 2.8;
     for (const f of this.w.foes)
       f.model.group.visible = f === star || f.state === 'leave' || this.engaged.has(f) || far(f) > SIGHT + f.radius;
+    for (const m of [this.p, ...this.w.foes]) {
+      const d = Math.hypot(m.x - x, m.z - z);
+      m.model.distant = d > (m.model.distant ? FAR - 0.6 : FAR);
+    }
     this.thin(x, z);
   }
   /** 大人数のときは、手前の数人と動いている相手だけを細かい形で描く */
@@ -528,5 +533,6 @@ export class Fight {
       f.model.group.visible = true;
       f.model.detail(true);
     }
+    this.p.model.distant = false;
   }
 }

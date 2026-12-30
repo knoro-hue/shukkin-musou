@@ -1,3 +1,4 @@
+import { depthOnly } from '../render/thrift';
 import { Cat } from '../player/cat';
 import { Loot } from '../render/loot';
 import { Salon } from '../render/salon';
@@ -35,7 +36,6 @@ export interface WorldEvents {
   cutin(title: string, line: string, el: Element, sec?: number): void;
   /** 詠唱と決め台詞の字幕。hit は決め台詞 */
   verse(text: string, hit: boolean): void;
-  /** 画面を暗転させ、技名を画面いっぱいに出す */ banner(name: string, read: string, sec: number): void;
   /** 技名を、画面の上に大きく出す */ headline(name: string, sec: number): void;
   /** 必殺技の前の映像 */
   arte(title: string, line: string, el: Element, grand: boolean): void;
@@ -266,6 +266,7 @@ export class World {
     r.render(this.scene, c);
     r.setRenderTarget(old);
     t.dispose();
+    depthOnly(r, this.sun.shadow.map as THREE.WebGLRenderTarget | null);
     this.shade();
   }
   /** 街の影は最初に1回だけ描く。階を上がって景色を下げた分、影の参照もずらす。描画のあとに呼ぶ */
@@ -281,6 +282,13 @@ export class World {
       .multiply(
         this.drop.makeTranslation(this.stage.site?.x ?? 0, this.stage.base - this.shadowAt, this.stage.site?.z ?? 0),
       );
+  }
+  /** 街の影を手放す。次に街へ出たときに描き直す */
+  dropShadow() {
+    const s = this.sun.shadow;
+    s.map?.depthTexture?.dispose();
+    s.map?.dispose();
+    s.map = null;
   }
   private ray = new THREE.Vector3();
   private spot = new THREE.Vector3();

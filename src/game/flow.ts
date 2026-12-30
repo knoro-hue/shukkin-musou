@@ -1,3 +1,6 @@
+import { rest } from '../render/thrift';
+import { peopleMaps } from '../render/people';
+import { streetPhotos } from '../render/photo';
 import { JERK } from '../config/street';
 import { WEAPONS } from '../config/weapons';
 import { audio, vibrate } from '../audio/audio';
@@ -377,6 +380,8 @@ export abstract class Flow {
     this.story.load(d.id);
     this.stageLight();
     if (out) w.bake(this.display.renderer);
+    else w.dropShadow();
+    rest(w.scene, [...peopleMaps(), ...streetPhotos(out)]);
     void this.display.prepare(w.scene, w.cam.cam);
     this.display.upload(w.scene, w.cam.cam);
     audio.play(d.track);

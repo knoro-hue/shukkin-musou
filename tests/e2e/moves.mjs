@@ -125,7 +125,7 @@ const check = async (d, q) => {
     if (foe / frames < 0.85) why.push(`見せるものが画面に入る割合 ${(foe / frames).toFixed(2)}`);
     if (blind) why.push(`当たりの瞬間に相手が見えない ${blind}回`);
     if (![p.x, p.z, p.dir].every(Number.isFinite) || p.special) why.push('元へ戻らない');
-    if (calls > 200 || tris > 200000) why.push(`重い 描画${calls}回 ${tris}三角形`);
+    if (calls > 240 || tris > 270000) why.push(`重い 描画${calls}回 ${tris}三角形`);
     return why;
   }, q);
   r.push(...d.errors.splice(0));

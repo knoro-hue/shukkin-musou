@@ -4,7 +4,7 @@ import { LEAD, TRACK_IDS, TRACKS, type TrackId } from './tracks';
 const FADE_IN = 0.75;
 const FADE_OUT = 0.7;
 /** 展開した曲を持つ数。1曲で約25MB使うので絞る */
-const KEEP = 3;
+const KEEP = 2;
 /** 展開するときの音の細かさ。元の音源の高音の上限に合わせ、メモリを減らす */
 const RATE = 32000;
 

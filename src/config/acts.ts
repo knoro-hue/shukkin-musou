@@ -103,8 +103,6 @@ export type CueId =
   | 'flash'
   | 'line'
   | 'hush'
-  | 'burst'
-  | 'banner'
   /** 拳 */
   | 'cutin'
   | 'blink'
@@ -117,7 +115,6 @@ export type CueId =
   | 'wall'
   | 'wolf'
   | 'ball'
-  | 'beam'
   | 'speed'
   /** 太刀 */
   | 'ice'
@@ -155,7 +152,6 @@ export type CueId =
   | 'catstomp'
   | 'claws'
   | 'chillblade'
-  | 'fade'
   | 'siege'
   | 'volley'
   | 'nova'
@@ -209,14 +205,10 @@ type StageShot =
   | 'titan'
   | 'titanB'
   | 'titanC'
-  | 'aloft'
   | 'plate'
-  | 'ambush'
   | 'crossed'
   | 'crater'
   | 'swarm'
-  | 'eruption'
-  | 'hurl'
   | 'barrel'
   | 'meteor'
   | 'iai'
@@ -224,14 +216,10 @@ type StageShot =
   | 'side'
   | 'pass'
   | 'charge'
-  | 'top'
   | 'front'
   | 'over'
   | 'calm'
   | 'stab'
-  | 'tower'
-  | 'climb'
-  | 'drop'
   | 'power'
   | 'air'
   | 'land'
@@ -243,8 +231,6 @@ type StageShot =
   | 'rise'
   | 'wind'
   | 'blown'
-  | 'rush'
-  | 'beamA'
   | 'beamB'
   | 'skid'
   | 'ground'
@@ -252,11 +238,9 @@ type StageShot =
   | 'ring'
   | 'gunA'
   | 'gunB'
-  | 'whirl'
   | 'head'
   | 'floor'
   | 'near'
-  | 'heaven'
   | 'struck'
   | 'stormhead'
   | 'impale'
@@ -271,7 +255,6 @@ type StageShot =
   | 'beastB'
   | 'arm'
   | 'fogged'
-  | 'summit'
   /** 斜めに降る蹴り / 馬乗りの2人 / 雷の束と、えぐれる床 */
   | 'dive'
   | 'astride'
@@ -287,7 +270,6 @@ type StageShot =
   | 'orbit'
   | 'heavenly'
   | 'crown'
-  | 'blastoff'
   | 'rays'
   /** 主人公の右後ろ / 全体攻撃に共通の引き */
   | 'rear'
@@ -346,30 +328,30 @@ const PI = Math.PI,
     path: [{ t: 0, z: -AFAR }],
     ...q,
   });
-/** 時刻を付け替えて、速くした台本 */
-const brisk = (at: (t: number) => number, S: Stage): Stage => ({
-    ...S,
-    glide: S.glide && [at(S.glide[0]), at(S.glide[1])],
-    path: S.path.map((q) => ({ ...q, t: at(q.t) })),
-    foe: S.foe?.map((q) => ({ ...q, t: at(q.t) })),
-    cat: S.cat?.map((q) => ({ ...q, t: at(q.t) })),
-    hits: S.hits.map((q) => ({ ...q, at: at(q.at), whip: q.whip * 0.6, stop: q.stop * 0.8 })),
-    cuts: S.cuts.map((q) => ({ ...q, t: at(q.t), blend: q.blend && q.blend * 0.6 })),
-    cues: S.cues.map(([t, ...q]) => [at(t), ...q] as const),
-    end: at(S.end),
-  }),
-  /** 時刻だけを付け替える。当たりの重さは変えない */
-  timed = (at: (t: number) => number, S: Stage): Stage => ({
-    ...S,
-    glide: S.glide && [at(S.glide[0]), at(S.glide[1])],
-    path: S.path.map((q) => ({ ...q, t: at(q.t) })),
-    foe: S.foe?.map((q) => ({ ...q, t: at(q.t) })),
-    cat: S.cat?.map((q) => ({ ...q, t: at(q.t) })),
-    hits: S.hits.map((q) => ({ ...q, at: at(q.at) })),
-    cuts: S.cuts.map((q) => ({ ...q, t: at(q.t) })),
-    cues: S.cues.map(([t, ...q]) => [at(t), ...q] as const),
-    end: at(S.end),
-  }),
+/** 時刻だけを付け替えた台本。当たりの重さは変えない */
+const timed = (at: (t: number) => number, S: Stage): Stage => {
+    const move = <T extends { t: number }>(L: readonly T[]) => L.map((q) => ({ ...q, t: at(q.t) }));
+    return {
+      ...S,
+      glide: S.glide && [at(S.glide[0]), at(S.glide[1])],
+      path: move(S.path),
+      foe: S.foe && move(S.foe),
+      cat: S.cat && move(S.cat),
+      hits: S.hits.map((q) => ({ ...q, at: at(q.at) })),
+      cuts: move(S.cuts),
+      cues: S.cues.map(([t, ...q]) => [at(t), ...q] as const),
+      end: at(S.end),
+    };
+  },
+  /** 時刻を付け替えて、当たりも軽く速くした台本 */
+  brisk = (at: (t: number) => number, S: Stage): Stage => {
+    const q = timed(at, S);
+    return {
+      ...q,
+      hits: q.hits.map((h) => ({ ...h, whip: h.whip * 0.6, stop: h.stop * 0.8 })),
+      cuts: q.cuts.map((c) => ({ ...c, blend: c.blend && c.blend * 0.6 })),
+    };
+  },
   /** 九十九乱舞で、i 回目に現れる所。相手の周りへ、大きく散らす */
   around = (i: number) => {
     const q = i * 2.4 + 0.5,
@@ -2075,8 +2057,6 @@ export const STAGES = {
   }),
 } as const satisfies Record<string, Stage>;
 export type StageId = keyof typeof STAGES;
-/** 技名だけを残して暗転する長さ（秒） */
-export const BANNER = 2;
 
 /** 印の間の進み方 */
 const pace = (k: number, e = 0) => (e === 0 ? k * k * (3 - 2 * k) : e < 0 ? 1 - (1 - k) ** -e : k ** e);

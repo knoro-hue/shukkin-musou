@@ -45,6 +45,8 @@ const maps = new Map<string, THREE.Texture>(),
   files = new Map<string, Uint8Array>(),
   waits = new Map<string, Promise<void>>();
 
+/** 読み込んである人物の貼り絵の全部 */
+export const peopleMaps = () => maps.values();
 async function paste(name: string, body: BlobPart) {
   const im = await decode(body);
   const t = new THREE.Texture(im);

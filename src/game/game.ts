@@ -1,3 +1,4 @@
+import { Atlas } from '../render/textures';
 import * as THREE from 'three';
 import { Cosmos } from '../render/cosmos';
 import { Oracle } from '../render/oracle';
@@ -364,7 +365,6 @@ export class Game extends MenuFlow {
         this.ui.cutin(a, b, this.face(), sec && sec * 1000);
       },
       verse: (t, hit) => this.ui.verse(t, hit),
-      banner: (n, r, sec) => this.ui.banner(n, r, sec),
       headline: (n, sec) => this.ui.headline(n, sec),
       arte: (a, b, el, grand) => {
         const C = this.cinema,
@@ -417,6 +417,13 @@ export class Game extends MenuFlow {
     this.display.canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       if (this.inRun) this.pause();
+    });
+    // 描画装置が戻ったら、手放していた下絵と街の影を作り直す
+    this.display.canvas.addEventListener('webglcontextrestored', () => {
+      Atlas.revive();
+      this.world.dropShadow();
+      if (this.world.stage && this.def.theme === 'akiba') this.world.bake(this.display.renderer);
+      this.display.renew();
     });
   }
 

@@ -4,6 +4,16 @@ import { isFace, lineShape } from './people';
 /** 辺のふくらみの上限（辺の長さに対する割合）と、効かせる強さ */
 const BULGE = 0.16,
   FORCE = 0.6;
+let made: WeakRef<THREE.BufferGeometry>[] = [];
+/** 細かくした形を GPU から降ろす。戦いが終わったときに呼ぶ。また使うときは自動で送り直す */
+export function restShapes() {
+  made = made.filter((r) => {
+    const g = r.deref();
+    g?.dispose();
+    (g?.userData.line as THREE.BufferGeometry | undefined)?.dispose();
+    return !!g;
+  });
+}
 const done = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 
 /**
@@ -125,5 +135,6 @@ export function smoothShape(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   out.userData.shared = true;
   out.userData.line = lineShape(out);
   done.set(geo, out);
+  made.push(new WeakRef(out));
   return out;
 }

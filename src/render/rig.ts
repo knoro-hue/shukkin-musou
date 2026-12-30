@@ -210,8 +210,9 @@ export class CharModel {
   /** 戦いで大きく写る。最高段では細かい形にする */ closeup = false;
   /** 戦いの最高段では、面を細かくした形に差し替える */
   /** 主人公や話し相手。いつも近くで見る */ portrait = false;
+  /** カメラから遠い。面を細かくしても見分けがつかないので、元の形で描く */ distant = false;
   private refine() {
-    const on = ((FINE.on && this.closeup) || (NEAR.on && this.portrait)) && !!this.far;
+    const on = ((FINE.on && this.closeup) || (NEAR.on && this.portrait)) && !this.distant && !!this.far;
     if (on === this.fine) return;
     this.fine = on;
     const g = on ? smoothShape(this.near) : this.near;
@@ -262,8 +263,7 @@ export class CharModel {
   }
   /** 遠くの人物は粗い形で描く */
   detail(near: boolean) {
-    if (!this.far) return;
-    if (this.fine) return;
+    if (!this.far || this.fine) return;
     const g = near ? this.near : this.far;
     (this.group.children[0] as THREE.SkinnedMesh).geometry = g;
     this.edge.visible = near;
