@@ -41,7 +41,7 @@ export function refill(l: Life) {
   for (const id of ITEM_IDS) l.bag[id] = BAG_MAX;
   l.debt = 0;
   // 一晩に1つ・1日1回の決まりも無い
-  l.acts = 0;
+  l.acts = l.tired = 0;
   l.fed = l.patted = l.brushed = l.washed = l.ate = 0;
 }
 /** その武器を一気に最高（LRの上限）まで鍛える。top で止めるランクを選べる。できたら空文字 */

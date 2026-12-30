@@ -1,3 +1,5 @@
+import { FATIGUE } from '../config/fatigue';
+import { tiredText } from '../life/fatigue';
 import { caresLeft, myCat, type CatState } from '../life/cats';
 import { actsLeft } from '../life/training';
 import { TRAIN } from '../config/training';
@@ -412,7 +414,7 @@ export class Ui extends HomeUi {
     this.hub(
       {
         title: off ? '自宅・休日' : '自宅・夜',
-        note: `${dateOf(l.day).text}　第${weekOf(l.day)}週<br>${yen(l.money)}${l.debt ? `　借金 ${yen(l.debt)}` : ''}`,
+        note: `${dateOf(l.day).text}　第${weekOf(l.day)}週<br>${yen(l.money)}${l.debt ? `　借金 ${yen(l.debt)}` : ''}<br>${tiredText(l)}`,
       },
       [
         {
@@ -432,14 +434,16 @@ export class Ui extends HomeUi {
                 name: 'シャワー',
                 note: washed
                   ? '今日はもう浴びた'
-                  : `やる気+${TRAIN.shower.zeal}　大成功率+${TRAIN.shower.great * 100}%`,
+                  : `疲労-${FATIGUE.rest.shower}　やる気+${TRAIN.shower.zeal}<br>大成功率+${TRAIN.shower.great * 100}%`,
                 done: washed,
                 go: () => n.shower(),
               },
               {
                 id: 'cook',
                 name: `料理 ${yen(TRAIN.meal.yen)}`,
-                note: ate ? '今日はもう食べた' : `HP+${TRAIN.meal.heal * 100}%　鍛錬+${TRAIN.meal.acts}回`,
+                note: ate
+                  ? '今日はもう食べた'
+                  : `疲労-${FATIGUE.rest.meal}　HP+${TRAIN.meal.heal * 100}%<br>鍛錬+${TRAIN.meal.acts}回`,
                 done: ate,
                 go: () => n.cook(),
               },

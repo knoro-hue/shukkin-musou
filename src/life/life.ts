@@ -1,3 +1,4 @@
+import { reviveTired } from './fatigue';
 import { WEAPONS } from '../config/weapons';
 import { elementOf, type ElementId } from '../config/elements';
 import { BILLS, DEBT, WORK_UP } from '../config/grow';
@@ -60,6 +61,7 @@ export interface Life {
   /** 自宅で鍛えた能力（0〜100）と、この帰宅で鍛えた回数 */
   body: Record<PathId, number>;
   acts: number;
+  /** 疲労度（0〜100） */ tired: number;
   /** シャワーを浴びた日、手料理を食べた日 */ washed: number;
   ate: number;
   /** 選んだ主人公、持っている武器、持ち歩く武器 */
@@ -122,6 +124,7 @@ export const newLife = (
     sum: { jobs: 0, great: 0, fail: 0, refuse: 0, punch: 0, mate: 0, street: 0, late: 0, overtime: 0, earned: 0 },
     body: freshBody(),
     acts: 0,
+    tired: 0,
     washed: 0,
     ate: 0,
     hero,
@@ -181,6 +184,7 @@ export function reviveLife(old: Partial<Life>): Life {
   l.element = elementOf(WEAPONS[l.gear].style);
   l.bag = old.bag as Bag;
   reviveBody(l, old as never);
+  reviveTired(l);
   reviveBoard(l, old);
   reviveBag(l);
   reviveCats(l);

@@ -1,3 +1,4 @@
+import { wearyOf } from './fatigue';
 import { LEVEL } from '../config/battle';
 import { POINT, type Node, type PathId, type Traits } from '../config/crystal';
 import { OUTFITS } from '../config/heroes';
@@ -31,7 +32,9 @@ export function bodyOf(l: Life, h: Build, plus?: Node): Body {
     w = gainsOf(l.outfit, l.closet.on),
     t = traitsOf(l, plus),
     arm = armOf(armState(l, l.gear), l.gear),
-    speed = h.speed * (1 + w.speed);
+    speed = h.speed * (1 + w.speed),
+    // 疲れているほど、攻撃・番の早さ・守りが落ちる
+    weary = wearyOf(l);
   arm.burst += t.burst;
   arm.crit += t.keen + w.keen;
   arm.gauge += t.zeal;
@@ -44,11 +47,16 @@ export function bodyOf(l: Life, h: Build, plus?: Node): Body {
         (1 + (arm.fx.vigor ?? 0)),
     ),
     power:
-      h.power * (1 + LEVEL.power * (l.lv - 1)) * (1 + w.power) * (1 + t.power + t.str * POINT.str.power) * (1 + t.ruin),
+      h.power *
+      (1 + LEVEL.power * (l.lv - 1)) *
+      (1 + w.power) *
+      (1 + t.power + t.str * POINT.str.power) *
+      (1 + t.ruin) *
+      (1 - weary),
     speed,
     // 足の速さは、番の早さにも効く
-    nimble: (1 + (speed - 1) * 0.6) * (1 + t.dex * POINT.dex.nimble),
-    taken: Math.max(0.4, 1 - w.guard) * (1 - t.guard) * (1 - (arm.fx.ward ?? 0)),
+    nimble: (1 + (speed - 1) * 0.6) * (1 + t.dex * POINT.dex.nimble) * (1 - weary),
+    taken: Math.max(0.4, 1 - w.guard) * (1 - t.guard) * (1 - (arm.fx.ward ?? 0)) * (1 + weary),
     thrift: (l.outfit === 'vest' ? o.value : 1) * (1 - t.haste),
     arm,
     traits: t,

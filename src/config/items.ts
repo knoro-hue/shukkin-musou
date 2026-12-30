@@ -10,17 +10,18 @@ export interface ItemDef {
   price: number;
   /** 戻る体力。最大体力に対する割合 */ heal: number;
   /** 増えるやる気 */ zeal: number;
+  /** 減る疲労度 */ ease?: number;
 }
 export const ITEMS: Record<ItemId, ItemDef> = {
   bandage: { name: '絆創膏', store: 'drug', price: 400, heal: 0.25, zeal: 0 },
   salve: { name: '傷薬', store: 'drug', price: 900, heal: 0.5, zeal: 0 },
   elixir: { name: '特効薬', store: 'drug', price: 2_400, heal: 1, zeal: 0 },
-  drink: { name: '栄養剤', store: 'drug', price: 1_200, heal: 0.1, zeal: 50 },
-  burger: { name: 'バーガー', store: 'burger', price: 550, heal: 0.3, zeal: 5 },
-  meal: { name: 'バーガーセット', store: 'burger', price: 1_050, heal: 0.5, zeal: 15 },
-  coffee: { name: 'コーヒー', store: 'cafe', price: 480, heal: 0.05, zeal: 25 },
-  sandwich: { name: 'サンドイッチ', store: 'cafe', price: 680, heal: 0.35, zeal: 5 },
-  cake: { name: 'ケーキセット', store: 'cafe', price: 1_100, heal: 0.3, zeal: 35 },
+  drink: { name: '栄養剤', store: 'drug', price: 1_200, heal: 0.1, zeal: 50, ease: 15 },
+  burger: { name: 'バーガー', store: 'burger', price: 550, heal: 0.3, zeal: 5, ease: 8 },
+  meal: { name: 'バーガーセット', store: 'burger', price: 1_050, heal: 0.5, zeal: 15, ease: 15 },
+  coffee: { name: 'コーヒー', store: 'cafe', price: 480, heal: 0.05, zeal: 25, ease: 5 },
+  sandwich: { name: 'サンドイッチ', store: 'cafe', price: 680, heal: 0.35, zeal: 5, ease: 10 },
+  cake: { name: 'ケーキセット', store: 'cafe', price: 1_100, heal: 0.3, zeal: 35, ease: 12 },
 };
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 /** at は売り場の場所と、正面の向き */

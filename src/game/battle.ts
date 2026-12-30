@@ -1,3 +1,4 @@
+import { tire } from '../life/fatigue';
 import * as THREE from 'three';
 import { audio, vibrate } from '../audio/audio';
 import { Boss, Joker, summonBoss } from '../battle/bosses';
@@ -807,6 +808,8 @@ export abstract class BattleFlow extends HomeFlow {
       street = this.def.theme === 'akiba' && who !== 'reception' && who !== 'guard';
     for (const f of b.team) if (f.who) l.absent.push(f.who);
     if (b.boss) l.absent.push(b.boss);
+    tire(l, b.boss ? 'boss' : 'fight');
+    this.grown();
     for (const a of this.story.actors) if (l.absent.includes(a.def.id)) a.out = true;
     this.story.refresh();
     // 朝に戦いすぎると遅刻する

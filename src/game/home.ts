@@ -293,6 +293,7 @@ export abstract class HomeFlow extends WorkFlow {
   }
   private train(k: PathId) {
     const l = this.life,
+      toil = this.toilOf(),
       kit = this.kit,
       was = totalOf(l, kit),
       d = DRILLS[k];
@@ -312,7 +313,7 @@ export abstract class HomeFlow extends WorkFlow {
         `${d.name}${got.great ? '　大成功！' : ''}`,
         `<b class="rk">${TRAITS[k].name}が${got.n}上がった</b>　${d.done[Math.floor(Math.random() * d.done.length)]}`,
         was,
-        [],
+        [toil()],
         [
           {
             text: 'もどる',
@@ -324,6 +325,11 @@ export abstract class HomeFlow extends WorkFlow {
       );
     });
   }
+  /** 疲労度の、いまと後 */
+  private toilOf() {
+    const was = `${this.life.tired}%`;
+    return () => ({ name: '疲労度', was, now: `${this.life.tired}%` });
+  }
   /** 体力とやる気の、いまの数 */
   private vigor() {
     const p = this.player;
@@ -331,6 +337,7 @@ export abstract class HomeFlow extends WorkFlow {
   }
   private shower() {
     const l = this.life,
+      toil = this.toilOf(),
       was = totalOf(l, this.kit),
       a = this.vigor(),
       rate = () => `${Math.round(greatOf(l) * 100)}%`,
@@ -341,6 +348,7 @@ export abstract class HomeFlow extends WorkFlow {
     }
     this.act('shower', 'シャワー', 'さっぱりしている……', TRAIN.sec, () => {
       wash(l);
+      this.grown();
       this.player.addGauge(TRAIN.shower.zeal);
       this.save();
       audio.sfx('clear');
@@ -349,16 +357,14 @@ export abstract class HomeFlow extends WorkFlow {
         'さっぱりした',
         '<b class="rk">今日の鍛錬が、大成功しやすくなった</b>',
         was,
-        [
-          { name: 'やる気', was: a[1], now: this.vigor()[1] },
-          { name: '大成功率', was: before, now: rate() },
-        ],
+        [{ name: 'やる気', was: a[1], now: this.vigor()[1] }, { name: '大成功率', was: before, now: rate() }, toil()],
         [{ text: 'もどる', go: () => this.night() }],
       );
     });
   }
   private cook() {
     const l = this.life,
+      toil = this.toilOf(),
       p = this.player,
       was = totalOf(l, this.kit),
       a = this.vigor(),
@@ -369,6 +375,7 @@ export abstract class HomeFlow extends WorkFlow {
     }
     this.act('cook', '料理', 'いい匂いがしてきた……', TRAIN.sec, () => {
       cook(l);
+      this.grown();
       p.heal(p.maxHp * TRAIN.meal.heal);
       this.save();
       audio.sfx('clear');
@@ -380,6 +387,7 @@ export abstract class HomeFlow extends WorkFlow {
         [
           { name: 'いまのHP', was: a[0], now: this.vigor()[0] },
           { name: '鍛錬の残り', was: `${left}回`, now: `${actsLeft(l)}回` },
+          toil(),
         ],
         [{ text: 'もどる', go: () => this.night() }],
       );
@@ -411,6 +419,7 @@ export abstract class HomeFlow extends WorkFlow {
   }
   private sleep() {
     const l = this.life,
+      toil = this.toilOf(),
       p = this.player,
       was = totalOf(l, this.kit),
       a = this.vigor();
@@ -440,10 +449,7 @@ export abstract class HomeFlow extends WorkFlow {
             ? '体が軽い'
             : '鍛錬を全部こなしてから寝ると、体力も上がる',
         was,
-        [
-          { name: 'いまのHP', was: a[0], now: b[0] },
-          { name: 'やる気', was: a[1], now: b[1] },
-        ],
+        [{ name: 'いまのHP', was: a[0], now: b[0] }, { name: 'やる気', was: a[1], now: b[1] }, toil()],
         off
           ? [
               { text: '出勤する', note: `${next}　駅から歩く`, go: () => leave(false) },

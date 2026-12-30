@@ -213,6 +213,8 @@ button {
   grid-column: 1 / -1;
   justify-self: start;
   display: flex;
+  flex-wrap: wrap;
+  row-gap: 5px;
   font: 500 14px/1 var(--gothic);
   margin-top: 4px;
 }
@@ -4219,30 +4221,32 @@ button {
 .gains {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+  gap: 4px;
 }
 .gains span {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding: 4px 9px;
+  padding: 4px 6px;
   background: #0a1524c0;
   border-left: 2px solid var(--ice);
 }
 .gains i {
   font: 700 14px/1.4 var(--gothic);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
 }
 .gains b {
-  font: 400 17px/1.4 var(--latin);
+  font: 400 14px/1.4 var(--latin);
   color: var(--mid);
   white-space: nowrap;
 }
 .gains u {
-  margin: 0 3px;
+  margin: 0 1px;
   text-decoration: none;
 }
 .gains strong {
-  font-size: 23px;
+  font-size: 18px;
   font-weight: 400;
   color: #fff;
 }

@@ -1,3 +1,4 @@
+import { relax, tire } from './fatigue';
 import { PATH_IDS, TRAITS, type PathId } from '../config/crystal';
 import { DRILLS, TRAIN } from '../config/training';
 import { traitsOf } from './crystal';
@@ -16,6 +17,7 @@ export const greatOf = (l: Life) =>
 export function wash(l: Life): boolean {
   if (l.washed === l.day) return false;
   l.washed = l.day;
+  relax(l, 'shower');
   l.log.push({ label: 'シャワーを浴びた', pay: 0, rating: 0 });
   return true;
 }
@@ -25,6 +27,7 @@ export function cook(l: Life): string {
   if (l.money < TRAIN.meal.yen) return 'お金が足りない';
   l.money -= TRAIN.meal.yen;
   l.ate = l.day;
+  relax(l, 'meal');
   l.acts -= TRAIN.meal.acts;
   l.log.push({ label: '手料理を食べた', pay: 0, rating: 0 });
   return '';
@@ -36,11 +39,13 @@ export function drill(l: Life, k: PathId, r: () => number = Math.random): { n: n
     n = Math.min(TRAIN.max - l.body[k], gainOf(l, k) * (great ? 2 : 1));
   l.body[k] += n;
   l.acts++;
+  tire(l, 'drill');
   l.log.push({ label: `${DRILLS[k].name}　${TRAITS[k].name}+${n}`, pay: 0, rating: 0 });
   return { n, great };
 }
-/** 眠る。決まった回数を全部こなしていれば、体力も少し上がる。上がった量を返す */
+/** 眠る。疲れが取れる。決まった回数を全部こなしていれば、体力も少し上がる。上がった量を返す */
 export function sleepWell(l: Life): number {
+  relax(l, 'sleep');
   if (actsLeft(l) || l.body.vit >= TRAIN.max) return 0;
   l.body.vit += TRAIN.sleepVit;
   return TRAIN.sleepVit;

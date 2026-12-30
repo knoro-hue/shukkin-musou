@@ -1,3 +1,4 @@
+import { relax } from './fatigue';
 import { BAG_MAX, ITEM_IDS, ITEMS, STARTER_BAG, type ItemId } from '../config/items';
 import type { Life } from './life';
 
@@ -14,10 +15,11 @@ export function buyItem(l: Life, id: ItemId): string {
 export const addItem = (l: Life, id: ItemId, n: number) => {
   l.bag[id] = Math.min(BAG_MAX, (l.bag[id] ?? 0) + n);
 };
-/** 1つ減らす。持っていなければ false */
+/** 1つ使う。食べ物は疲れも取れる。持っていなければ false */
 export function spendItem(l: Life, id: ItemId): boolean {
   if (!l.bag[id]) return false;
   if (!l.plus) l.bag[id]!--;
+  relax(l, ITEMS[id].ease ?? 0);
   return true;
 }
 /** 持っている道具。並びはいつも同じ */
@@ -26,6 +28,7 @@ export const itemNote = (id: ItemId) =>
   [
     ITEMS[id].heal && (ITEMS[id].heal >= 1 ? '体力が全て戻る' : `体力${Math.round(ITEMS[id].heal * 100)}%`),
     ITEMS[id].zeal && `やる気+${ITEMS[id].zeal}`,
+    ITEMS[id].ease && `疲労-${ITEMS[id].ease}`,
   ]
     .filter(Boolean)
     .join('　');

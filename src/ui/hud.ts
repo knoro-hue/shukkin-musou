@@ -1,3 +1,4 @@
+import { FATIGUE } from '../config/fatigue';
 import { putName } from './named';
 import { audio } from '../audio/audio';
 import { CHECK } from '../config/check';
@@ -71,7 +72,7 @@ export abstract class Hud {
     add('<div id="flash"></div>');
     this.layer = add('<div id="layer"></div>');
     add(
-      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">やる気<b class="zeal"></b></div><div class="bar gauge"><i class="main"></i></div><div class="lab">闘気<b class="rage"></b></div><div class="bar gauge fury"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><u></u><b></b><span></span><em></em></div></div>`,
+      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">やる気<b class="zeal"></b></div><div class="bar gauge"><i class="main"></i></div><div class="lab">闘気<b class="rage"></b></div><div class="bar gauge fury"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><u></u><b></b><span></span><em></em><i></i></div></div>`,
     );
     add(
       '<div id="focus" class="hide"><div class="ti"></div><div class="track"><u></u><s></s><i></i></div><div class="msg"></div></div>',
@@ -278,7 +279,7 @@ export abstract class Hud {
   }
   status(l: Life) {
     const d = dateOf(l.day);
-    this.set('life', `${l.day}/${l.pay}/${l.rating}/${l.debt}/${l.lv}`, () => {
+    this.set('life', `${l.day}/${l.pay}/${l.rating}/${l.debt}/${l.lv}/${l.tired}`, () => {
       const e = this.el.hud.querySelector('#life')!;
       e.querySelector('b')!.textContent = d.text;
       const m = e.querySelector('span')!;
@@ -286,6 +287,10 @@ export abstract class Hud {
       m.classList.toggle('owe', l.debt > 0);
       e.querySelector('em')!.textContent = `評価 ${l.rating}`;
       e.querySelector('u')!.textContent = `Lv ${l.lv}`;
+      // 能力に響くほど疲れているときだけ出す
+      const i = e.querySelector('i')!;
+      i.textContent = `疲労 ${l.tired}%`;
+      i.classList.toggle('hide', l.tired <= FATIGUE.free);
     });
   }
   /** 給料と評価の増減 */

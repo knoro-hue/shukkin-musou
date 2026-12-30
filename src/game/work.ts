@@ -1,3 +1,5 @@
+import { type Toil } from '../config/fatigue';
+import { tire } from '../life/fatigue';
 import { DELTA, LIFE } from '../config/life';
 import { MEET } from '../config/office';
 import { MY_SEAT } from '../config/stages';
@@ -136,6 +138,7 @@ export abstract class WorkFlow extends TalkFlow {
     if (this.focusFor === 'overtime') {
       this.clock = LIFE.overtimeMin;
       this.outcome(r === 'fail' ? 'fail' : 'overtime');
+      this.toil('overtime');
       this.stand();
       this.begin();
       this.save();
@@ -146,8 +149,15 @@ export abstract class WorkFlow extends TalkFlow {
     this.come(a);
     this.say(reaction(j, r), a, () => {
       this.outcome(r);
+      this.toil('job');
       this.closeJob();
     });
+  }
+
+  /** 働いた分だけ疲れる */
+  private toil(k: Toil) {
+    tire(this.life, k);
+    this.grown();
   }
 
   protected finT = 0;
@@ -176,6 +186,7 @@ export abstract class WorkFlow extends TalkFlow {
         this.player.seat(MEET.me.x, MEET.me.z + 1.2, 0);
       }
       this.outcome(r);
+      this.toil('job');
       this.closeJob();
     });
   }

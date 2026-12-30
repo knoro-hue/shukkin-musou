@@ -1,3 +1,4 @@
+import { BONES } from '../render/motion';
 import { painted } from '../render/paint';
 import * as THREE from 'three';
 import { GeoBag } from '../render/geo';
@@ -190,8 +191,10 @@ export class Steam {
   }
 }
 
+/** 腕の骨の番号：左の上腕の番号と、左右の差（render/motion.ts の BONES の並び） */
+const ARM_AT = [BONES.indexOf('armL1'), BONES.indexOf('armR1') - BONES.indexOf('armL1')];
 /**
- * 磨りガラス越しに見える主人公。髪と肌はいまの色のまま、服は湯上がりの淡いガウンの色に替えて別の絵へ写し、
+ * 磨りガラス越しに見える主人公。髪と肌はいまの色のまま、服は白いバスタオルに替えて別の絵へ写し、
  * ガラスの面でにじませる
  */
 export class Shadow {
@@ -217,7 +220,7 @@ export class Shadow {
             vec2 q = c.xy / c.w * .5 + .5; vec4 s = texture2D(uS, q); float n = 1.;
             q += (vec2(fract(sin(dot(floor(p * 260.), vec2(12.99, 78.23))) * 43758.5), fract(sin(dot(floor(p * 260.), vec2(39.35, 11.13))) * 24634.6)) - .5) * .006;
             for (int i = 1; i < 33; i++) {
-              float f = float(i), r = sqrt(f / 32.) * .021, w = 1. - f / 44.;
+              float f = float(i), r = sqrt(f / 32.) * .03, w = 1. - f / 44.;
               s += texture2D(uS, q + vec2(cos(f * 2.4), sin(f * 2.4) * uR) * r) * w; n += w;
             }
             float a = smoothstep(.02, .8, s.a / n);
@@ -279,8 +282,8 @@ export class Shadow {
     let k = this.ink.get(q);
     if (!k) {
       const { map = null, color } = q as THREE.MeshToonMaterial,
-        // 着ている服は、柄を消して淡い1色にする
-        robe = (q as THREE.MeshToonMaterial).isMeshToonMaterial === true;
+        // 着ている服は、バスタオル姿に替える
+        towel = (q as THREE.MeshToonMaterial).isMeshToonMaterial === true;
       k = new THREE.MeshBasicMaterial({
         side: q.side,
         map,
@@ -288,7 +291,30 @@ export class Shadow {
         transparent: q.transparent,
         alphaTest: q.alphaTest ? 0.2 : 0,
       });
-      if (robe) Object.assign(k, { map: null, alphaTest: 0, color: new THREE.Color(0x9db0c0) });
+      if (towel) {
+        // 胸元からひざまでは白いタオル。肩・腕・すねだけを肌の色にする
+        Object.assign(k, { map: null, alphaTest: 0, color: new THREE.Color(0xffffff) });
+        k.onBeforeCompile = (s) => {
+          s.vertexShader = s.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying float vArm, vHigh;')
+            .replace(
+              '#include <begin_vertex>',
+              `#include <begin_vertex>
+            vHigh = position.y; vArm = 0.;
+            for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++) {
+              float b = skinIndex[i] - ${ARM_AT[0]}. - float(k) * ${ARM_AT[1]}.;
+              vArm += step(-.5, b) * step(b, 4.5) * skinWeight[i];
+            }`,
+            );
+          s.fragmentShader = s.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying float vArm, vHigh;')
+            .replace(
+              '#include <color_fragment>',
+              `float bare = max(smoothstep(.4, .6, vArm), max(step(1.25, vHigh), step(vHigh, .52)));
+            diffuseColor.rgb = mix(vec3(.46, .55, .64), vec3(.76, .52, .41), bare);`,
+            );
+        };
+      }
       // 輪郭線と、影を落とすだけの物は写さない
       k.visible = q.visible && q.colorWrite && q.side !== THREE.BackSide;
       this.ink.set(q, k);
