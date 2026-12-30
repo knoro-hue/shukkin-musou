@@ -24,12 +24,17 @@ const within = (r: number[], u: number, v: number) => u >= r[0] && u < r[0] + r[
 const BARE = ['vest'];
 
 /** ネクタイを締めない上着 */
-const PLAIN = ['カジュアル', '革', 'アウトドア', 'ミリタリー', 'スポーツ', 'ニット'];
+const PLAIN = ['高級', 'カジュアル', '革', 'アウトドア', 'ミリタリー', 'スポーツ', 'ニット'];
 
 export const isLook = (name: string) => name.includes('+');
 const parts = (name: string) => ({ cut: name[0], code: name.slice(2), ...readCode(name.slice(2)) });
 /** 形と揺れ方の元になる名前（上着の一式） */
 export const baseOf = (name: string) => (isLook(name) ? `${name[0]}-${topOf(name.slice(2))}` : name);
+/** 裾を詰めた上着か。揺れる裾が無い */
+export const isShort = (name: string) => {
+  const t = isLook(name) && parts(name).on.top;
+  return !!t && garment(t).short !== undefined;
+};
 /** 要る素材の名前 */
 export function needs(name: string): string[] {
   if (!isLook(name)) return [name];
@@ -65,13 +70,21 @@ const smooth = (a: number, b: number, v: number) => {
   return k * k * (3 - 2 * k);
 };
 
+/** 写している頂点。sk と wt は、付いて動く骨と重み */
+interface Point {
+  p: V3;
+  n: V3;
+  uv: [number, number];
+  sk: number[];
+  wt: number[];
+}
 /** 布を集めて1つの形にする */
 class Sewing {
   private at = Object.fromEntries(KEYS.map((k) => [k, []])) as unknown as Record<keyof typeof WIDE, number[]>;
   private index: number[] = [];
   private far: number[] = [];
   /** take が真になる面だけを写す。shape で、写した頂点を動かす */
-  take(r: Raw, take: (u: number, v: number) => boolean, shape?: (o: { p: V3; n: V3; uv: [number, number] }) => void) {
+  take(r: Raw, take: (u: number, v: number) => boolean, shape?: (o: Point) => void) {
     const map = new Map<number, number>(),
       { at } = this,
       put = (i: number) => {
@@ -83,12 +96,16 @@ class Sewing {
           p: [r.pos[i * 3], r.pos[i * 3 + 1], r.pos[i * 3 + 2]] as V3,
           n: [r.nor[i * 3], r.nor[i * 3 + 1], r.nor[i * 3 + 2]] as V3,
           uv: [r.uv[i * 2], r.uv[i * 2 + 1]] as [number, number],
+          sk: [...r.sk.subarray(i * 4, i * 4 + 4)],
+          wt: [...r.wt.subarray(i * 4, i * 4 + 4)],
         };
         shape?.(o);
         at.pos.push(...o.p);
         at.nor.push(...o.n);
         at.uv.push(...o.uv);
-        for (const k of ['sk', 'wt', 'out', 'blink', 'talk'] as const)
+        at.sk.push(...o.sk);
+        at.wt.push(...o.wt);
+        for (const k of ['out', 'blink', 'talk'] as const)
           for (let q = 0; q < WIDE[k]; q++) at[k].push(r[k][i * WIDE[k] + q]);
         return j;
       };
@@ -218,6 +235,116 @@ class Sewing {
   }
 }
 
+/** 向きごとの、腰まわりの外側の半径を測る */
+function girth(r: Raw, zc: number, y0: number, y1: number, n = 48) {
+  const m = new Array<number>(n).fill(0.05);
+  for (let i = 0; i < r.pos.length / 3; i++) {
+    const y = r.pos[i * 3 + 1];
+    if (y < y0 || y > y1 || !within(BOTTOM, r.uv[i * 2], r.uv[i * 2 + 1])) continue;
+    const x = r.pos[i * 3],
+      z = r.pos[i * 3 + 2] - zc;
+    for (let a = 0; a < n; a++) {
+      const t = (a / n) * Math.PI * 2;
+      m[a] = Math.max(m[a], x * Math.sin(t) + z * Math.cos(t));
+    }
+  }
+  return (t: number) => {
+    const f = ((t / (Math.PI * 2) + 1) % 1) * n,
+      a = Math.floor(f) % n;
+    return m[a] + (m[(a + 1) % n] - m[a]) * (f % 1);
+  };
+}
+/** 閉じた前の、真ん中の線 [高さ, 前後]。ファスナーを、この上に付ける（adorn） */
+const zips = new Map<string, [number, number][]>();
+/**
+ * 上着の型紙を、ブルゾンの形に直す。胸の開きを閉じ、裾を腰まで詰めて、しぼった上に布をためる。
+ * hem は元の裾の高さ
+ */
+function mold(A: Cloth, B: Cloth, top: Garment, hem: number) {
+  const r = A.raw,
+    b = A.bones,
+    ny = b.neck[1],
+    zc = b.hips[2],
+    front = (u: number, v: number) => u < TOPS[2] / 2 && v < SLEEVE[1],
+    body = (u: number, v: number) => u < TOPS[2] && v < SLEEVE[1],
+    STEP = 0.01,
+    gap: number[] = [];
+  // 高さごとの、前の開きの半分の幅
+  if (top.closed) {
+    for (let i = 0; i < r.pos.length / 3; i++) {
+      const y = r.pos[i * 3 + 1];
+      if (!front(r.uv[i * 2], r.uv[i * 2 + 1]) || r.pos[i * 3 + 2] < b.neck[2] + 0.02 || y > ny + 0.03) continue;
+      const k = Math.round((ny + 0.03 - y) / STEP);
+      gap[k] = Math.min(gap[k] ?? 9, Math.abs(r.pos[i * 3]));
+    }
+    // 頂点はまばらなので、前後の段で小さいほうを取り、下へ行くほど狭まる形にならす
+    const rough = Array.from(gap, (_, k) => Math.min(...[-2, -1, 0, 1, 2].map((q) => gap[k + q] ?? 9), 0.08));
+    for (let k = 0; k < gap.length; k++) {
+      const near = [-2, -1, 0, 1, 2].map((q) => rough[Math.max(0, Math.min(gap.length - 1, k + q))]);
+      gap[k] = Math.min(k ? gap[k - 1] : 9, near.reduce((a, q) => a + q, 0) / 5);
+    }
+  }
+  const open = (y: number) => {
+      const f = Math.max(0, (ny + 0.03 - y) / STEP),
+        k = Math.min(gap.length - 1, Math.floor(f)),
+        q = Math.min(gap.length - 1, k + 1);
+      return gap.length ? gap[k] + (gap[q] - gap[k]) * (f - k) : 0;
+    },
+    to = top.short === undefined ? hem : b.legL1[1] + top.short,
+    from = b.torso[1] + 0.02,
+    waist = girth(B.raw, zc, to - 0.03, to + 0.03),
+    legs = ['legL1', 'legR1', 'legL2', 'legR2'].map((n) => BONES.indexOf(n)),
+    hips = BONES.indexOf('hips');
+  return {
+    hem: to,
+    shape: ({ p, n, uv, sk, wt }: Point) => {
+      // 中のシャツは、襟だけを残して奥へ下げる
+      if (top.closed && within(INNER, uv[0], uv[1])) {
+        const k = 0.036 * smooth(ny - 0.03, ny - 0.06, p[1]);
+        for (const i of [0, 2]) p[i] -= n[i] * k;
+      }
+      if (!within(TOPS, uv[0], uv[1])) return;
+      // 型紙の継ぎ目で裂けないよう、動かす量は場所だけで決める
+      if (top.closed && p[2] > b.neck[2] && Math.abs(p[0]) < 0.2) {
+        const e = open(p[1]),
+          x = Math.abs(p[0]),
+          k =
+            smooth(b.neck[2], b.neck[2] + 0.045, p[2]) *
+            smooth(ny - 0.012, ny - 0.05, p[1]) *
+            (1 - smooth(0.006, 0.1, x - e));
+        p[0] = Math.sign(p[0]) * Math.max(0, x - (e + 0.008) * k);
+        p[2] += (0.003 + e * 0.12) * k * smooth(0.001, 0.01, e);
+        n[0] *= 1 - 0.6 * k;
+      }
+      if (top.short === undefined || p[1] > from || !body(uv[0], uv[1])) return;
+      const y = to + ((p[1] - hem) / (from - hem)) * (from - to),
+        t = (from - y) / (from - to),
+        a = Math.atan2(p[0], p[2] - zc),
+        was = Math.hypot(p[0], p[2] - zc),
+        w = waist(a) + 0.009,
+        // 腰のすぐ上に布がたまり、裾でしぼる
+        puff = was + 0.014 * smooth(0.2, 0.7, t),
+        rad = THREE.MathUtils.lerp(puff, Math.max(w, Math.min(puff, w + 0.004)), smooth(0.8, 0.97, t));
+      p[0] = Math.sin(a) * rad;
+      p[2] = zc + Math.cos(a) * rad;
+      p[1] = y;
+      // 裾は、脚ではなく腰に付いて動く
+      let free = 0;
+      for (let i = 0; i < 4; i++)
+        if (legs.includes(sk[i])) {
+          free += wt[i];
+          wt[i] = 0;
+          sk[i] = 0;
+        }
+      if (!free) return;
+      const at = sk.findIndex((q, i) => q === hips && wt[i] > 0),
+        j = at >= 0 ? at : wt.indexOf(0);
+      sk[j] = hips;
+      wt[j] += free;
+    },
+  };
+}
+
 /** 部位の服を合わせて、形と貼り絵を作る */
 export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
   const { cut, outfit, on } = parts(name),
@@ -240,7 +367,29 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
   }
   // くだけた上着では、ネクタイを外す。首もとに自分で選んだときだけ締める
   const hide = bow || neck?.genre === 'マフラー' || (!tie && !!top && PLAIN.includes(top.genre));
-  W.take(A.raw, (u, v) => !pants(u, v) && !(hide && knot(u, v)));
+  const form = top && (top.closed || top.short !== undefined) ? mold(A, B, top, hem) : null;
+  if (form) ({ hem } = form);
+  const mid = new Map<number, number>();
+  W.take(
+    A.raw,
+    (u, v) => !pants(u, v) && !(hide && knot(u, v)),
+    form
+      ? (o) => {
+          form.shape(o);
+          if (!top!.zip || !top!.closed || o.uv[0] > TOPS[2] / 2 || o.uv[1] > SLEEVE[1] || Math.abs(o.p[0]) > 0.035)
+            return;
+          const k = Math.round(o.p[1] / 0.02);
+          if (o.p[2] > b.torso[2]) mid.set(k, Math.max(mid.get(k) ?? -9, o.p[2]));
+        }
+      : undefined,
+  );
+  zips.set(
+    name,
+    [...mid]
+      .map(([k, z]): [number, number] => [k * 0.02, z])
+      .filter(([y]) => y < b.neck[1] - 0.045)
+      .sort((p, q) => q[0] - p[0]),
+  );
   // ネクタイの無い一式には、スーツの物を借りて締める
   if (tie && bare)
     W.take(cloth(`${cut}-suit`).raw, knot, ({ p, n }) => {
@@ -343,7 +492,7 @@ const noise = (seed: number) => {
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 };
 /** 柄を重ねる */
-function print(g: G, r: number[], kind: Print, hex: string, across = false) {
+function print(g: G, r: number[], kind: Print, thread: string, across = false) {
   const S = g.canvas.width,
     [x, y, w, h] = r.map((v) => v * S),
     rand = noise(77),
@@ -445,13 +594,44 @@ function print(g: G, r: number[], kind: Print, hex: string, across = false) {
       q.addColorStop(1, 'rgba(226,236,250,0)');
       fill(q as unknown as string, x, y, w, h);
     }
+  } else if (kind === 'brocade') {
+    // 金糸の唐草。渦と葉を、1段ずつずらして並べる
+    g.strokeStyle = g.fillStyle = thread;
+    g.lineCap = 'round';
+    const P = 46;
+    for (let j = -1; j < h / P + 1; j++)
+      for (let i = -1; i < w / P + 1; i++) {
+        g.save();
+        g.translate(x + (i + (j % 2 ? 0.5 : 0)) * P, y + j * P * 0.86);
+        if (across) g.rotate(Math.PI / 2);
+        if ((i + j) % 2) g.scale(-1, 1);
+        g.lineWidth = 2;
+        g.beginPath();
+        for (let q = 0; q <= 20; q++) {
+          const t = (q / 20) * 8.2,
+            d = 2 + t * 1.75;
+          g.lineTo(Math.cos(t) * d, Math.sin(t) * d);
+        }
+        g.quadraticCurveTo(-4, 24, -20, 22);
+        g.stroke();
+        for (const [a, b, c] of [
+          [17, -6, 0.6],
+          [-13, 14, 2.4],
+          [4, 21, 1.4],
+        ]) {
+          g.beginPath();
+          g.ellipse(a, b, 6.2, 2.7, c, 0, 7);
+          g.fill();
+        }
+        g.restore();
+      }
   } else if (kind === 'leather')
     for (let i = 0; i < 42; i++) {
       const a = x + rand() * w,
         b = y + rand() * h,
         q = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-      q.addColorStop(0, 'rgba(232,240,255,.26)');
-      q.addColorStop(0.5, 'rgba(232,240,255,.09)');
+      q.addColorStop(0, 'rgba(232,240,255,.1)');
+      q.addColorStop(0.5, 'rgba(232,240,255,.04)');
       q.addColorStop(1, 'rgba(232,240,255,0)');
       g.save();
       g.translate(a, b);
@@ -461,7 +641,6 @@ function print(g: G, r: number[], kind: Print, hex: string, across = false) {
       g.fillRect(-1, -1, 2, 2);
       g.restore();
     }
-  void hex;
   g.restore();
 }
 
@@ -536,7 +715,7 @@ function trims(g: G, t: Garment, sleeved: boolean) {
     } else {
       // ボタンの上に、前立ての布を重ねる
       rect(shade(t.dye, 0.94), 0.0975, 0.118, 0.023, (t.rib ? 0.279 : low) - 0.118);
-      run(0.109, 0.116, 0.109, low, 0.0088);
+      if (!t.closed) run(0.109, 0.116, 0.109, low, 0.0088);
     }
   }
 }
@@ -566,8 +745,8 @@ function paint(A: Cloth, B: Cloth, top: Garment | null, low: Garment | null, tie
       if (!sleeved) dye(g, INNER2, top.shirt, false);
     }
     if (top.print) {
-      print(g, body, top.print, top.dye);
-      if (sleeved && !top.sleeve) print(g, SLEEVE, top.print, top.dye, true);
+      print(g, body, top.print, top.dye2 ?? top.dye);
+      if (sleeved && !top.sleeve) print(g, SLEEVE, top.print, top.dye2 ?? top.dye, true);
     }
     trims(g, top, sleeved);
   }
@@ -577,7 +756,7 @@ function paint(A: Cloth, B: Cloth, top: Garment | null, low: Garment | null, tie
       { pleat, tier } = low.skirt;
     g.fillStyle = low.dye;
     g.fillRect(x, y, w, h);
-    if (low.print) print(g, BOTTOM, low.print, low.dye);
+    if (low.print) print(g, BOTTOM, low.print, low.dye2 ?? low.dye);
     // ひだの影
     if (pleat)
       for (let i = 0; i < pleat[0]; i++) {
@@ -606,7 +785,7 @@ function paint(A: Cloth, B: Cloth, top: Garment | null, low: Garment | null, tie
     // ベルトの帯は残して塗る
     const cloth = [BOTTOM[0], 0.3275, BOTTOM[2], BOTTOM[1] + BOTTOM[3] - 0.3275];
     dye(g, cloth, low.dye, true, low.from === 'tweed' ? 0.26 : 0.62);
-    if (low.print) print(g, cloth, low.print, low.dye);
+    if (low.print) print(g, cloth, low.print, low.dye2 ?? low.dye);
     if (low.cargo)
       for (const c of [0.055, 0.103, 0.208, 0.256]) {
         const [x, y, w, h] = [BOTTOM[0] + c - 0.017, 0.412, 0.034, 0.036].map((v) => v * S);
@@ -707,6 +886,56 @@ export function adorn(name: string, t: Props) {
         0.3,
       );
   }
+  const L = zips.get(name) ?? [];
+  if (top?.zip)
+    for (let i = 1; i < L.length; i++) {
+      const [y0, z0] = L[i - 1],
+        [y1, z1] = L[i],
+        long = Math.hypot(y0 - y1, z0 - z1) * 1.06,
+        y = (y0 + y1) / 2,
+        z = (z0 + z1) / 2 + 0.002,
+        r: V3 = [-Math.atan2(z1 - z0, y0 - y1), 0, 0],
+        bone = y > rig.origin('spine')[1] + 0.05 ? 'torso' : 'hips',
+        dark = `#${rgb(top.dye)
+          .map((v) =>
+            Math.round(v * 0.6)
+              .toString(16)
+              .padStart(2, '0'),
+          )
+          .join('')}`;
+      put(bone, new THREE.BoxGeometry(0.02, long, 0.005), dark, [0, y, z], r, [1, 1, 1], 0.15);
+      put(bone, new THREE.BoxGeometry(0.0055, long, 0.0075), top.zip, [0, y, z], r, [1, 1, 1], 0);
+      if (i === 1)
+        put(
+          'torso',
+          new THREE.BoxGeometry(0.009, 0.026, 0.006),
+          top.zip,
+          [0, y0 - 0.016, z0 + 0.008],
+          r,
+          [1, 1, 1],
+          0.2,
+        );
+    }
+  if (top?.collar && !on.neck?.includes('scarf')) {
+    // 立てた襟。前は少し開ける
+    const g = 0.42;
+    put(
+      'torso',
+      new THREE.CylinderGeometry(0.069, 0.08, 0.058, 30, 2, true, g, PI * 2 - g * 2),
+      top.collar,
+      [0, ny + 0.012, nz + 0.012],
+      [0.24, 0, 0],
+      [1.02, 1, 1.14],
+    );
+    put(
+      'torso',
+      new THREE.TorusGeometry(0.069, 0.0042, 6, 34, PI * 2 - g * 2),
+      top.collar,
+      [0, ny + 0.04, nz + 0.019],
+      [PI / 2 + 0.24, 0, PI / 2 + g],
+      [1.02, 1.14, 1],
+    );
+  }
   const neck = on.neck && garment(on.neck);
   if (neck && /bow$/.test(on.neck!)) {
     const y = ny - 0.012,
@@ -770,7 +999,7 @@ export function adorn(name: string, t: Props) {
         0.3,
       );
   }
-  if (on.neck === 'chain' && neck) {
+  if (neck?.genre && (on.neck === 'chain' || on.neck === 'diamond')) {
     // 首の付け根から胸の石まで、左右2本の鎖
     const stone = ny - 0.1,
       low = new THREE.Vector3(0, stone + 0.014, chest(stone) + 0.012);
@@ -783,7 +1012,15 @@ export function adorn(name: string, t: Props) {
       ]);
       put('torso', new THREE.TubeGeometry(c, 18, 0.0024, 6), neck.dye, [0, 0, 0], [0, 0, 0], [1, 1, 1], 0.2);
     }
-    put('torso', new THREE.OctahedronGeometry(0.0115), neck.dye2!, [0, stone, low.z], [0, 0, 0], [0.8, 1.35, 0.6], 0.3);
+    put(
+      'torso',
+      new THREE.OctahedronGeometry(on.neck === 'diamond' ? 0.017 : 0.0115),
+      neck.dye2!,
+      [0, stone, low.z],
+      [0, 0, 0],
+      [0.8, 1.35, 0.6],
+      0.3,
+    );
   }
   const hand = on.hand,
     h = hand && garment(hand);
@@ -800,7 +1037,7 @@ export function adorn(name: string, t: Props) {
       [e.x, e.y, e.z],
     ];
   };
-  if (hand === 'watch' || hand === 'goldwatch') {
+  if (hand === 'watch' || hand === 'goldwatch' || hand === 'tourbillon') {
     const [p, r] = wrist('L', 0.012);
     put(
       'handL',
@@ -824,7 +1061,7 @@ export function adorn(name: string, t: Props) {
     put(
       'handL',
       new THREE.CylinderGeometry(0.012, 0.012, 0.0095, 16).rotateZ(PI / 2),
-      hand === 'watch' ? '#f4f6fa' : '#f6ecca',
+      hand === 'watch' ? '#f4f6fa' : hand === 'tourbillon' ? '#24439a' : '#f6ecca',
       [p[0] + 0.0332 * out, p[1], p[2]],
       r,
       [1, 1, 1],

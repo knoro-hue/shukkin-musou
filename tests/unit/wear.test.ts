@@ -72,7 +72,7 @@ describe('服', () => {
   it('着せ替えの鍵から、要る素材が決まる', () => {
     expect(readCode('suit+denim+pleats')).toEqual({ outfit: 'suit', on: { top: 'denim', bottom: 'pleats' } });
     expect(topOf('suit+trench')).toBe('coat');
-    expect(needs('f-knit+denim+wideslacks+redtie').sort()).toEqual(['f-blazer', 'f-suit', 'f-tweed']);
+    expect(needs('f-knit+denim+wideslacks+redtie').sort()).toEqual(['f-knit', 'f-suit', 'f-tweed']);
     expect(needs('m-vest')).toEqual(['m-vest']);
   });
   it('一式の値段は、すべて決まっている', () => {

@@ -68,6 +68,7 @@ export class World {
   /** 練習中：双方ダメージなし。calm の間は、敵が攻めない */
   /** calm は操作の練習。free は木人道場で、必殺も奥義も使い放題 */ practice: null | 'calm' | 'free' = null;
   /** ターン制の戦い。戦っていない間は null */ fight: Fight | null = null;
+  /** 姿見。周りは隠しても、明かりは落とさない */ lamp = false;
   /** 結界の中。街や部屋を隠す */ realm = false;
   /** 主人公選びの部屋 */ private room = new Salon();
   private base = { sky: 1, sun: 1, fog: new THREE.Color(), near: 24, far: 80 };
@@ -234,7 +235,11 @@ export class World {
   /** 必殺技の間、周りを暗くして光を引き立てる */
   mood(real = 0) {
     this.room.update(real);
-    const k = this.realm ? 0.35 : Math.max(this.fx.blaze.dim, this.fx.duck, Math.min(0.5, this.fx.kick * 1.2)),
+    const k = this.lamp
+        ? 0
+        : this.realm
+          ? 0.35
+          : Math.max(this.fx.blaze.dim, this.fx.duck, Math.min(0.5, this.fx.kick * 1.2)),
       b = this.base,
       f = this.scene.fog as THREE.Fog;
     this.hemi.intensity = b.sky * (1 - 0.8 * k);

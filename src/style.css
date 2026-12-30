@@ -3800,3 +3800,25 @@ button {
 .in-dojo #cmd .menu {
   display: none;
 }
+
+.peek {
+  position: absolute;
+  z-index: 2;
+  right: calc(var(--sr) + 16px);
+  top: calc(var(--st) + 14px);
+  width: 72px;
+  height: 44px;
+  font: 700 15px var(--gothic);
+  color: var(--ice);
+  background: var(--brace), #0a1524e0;
+  border: 1px solid var(--line);
+}
+.sheet.closet > .main > .plate {
+  margin: 0 0 auto;
+}
+.closet .worn > :first-child {
+  padding-right: 84px;
+}
+.sheet.closet.whole {
+  background: linear-gradient(#060b1460, transparent 16% 86%, #081220e0);
+}

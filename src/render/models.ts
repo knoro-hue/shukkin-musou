@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { BossId } from '../config/bosses';
 import type { EnemyId } from '../config/enemies';
-import { adorn } from './closet';
+import { adorn, isShort } from './closet';
 import { figure } from './figure';
 import { person, personBones } from './people';
 import { RigBuilder, type BoneDefs, type CharModel } from './rig';
@@ -19,7 +19,8 @@ export const heroModel = (cut: 'f' | 'm', outfit = 'suit') => {
     scale: 1.14,
     extra: (b) => {
       adorn(suitName(cut, outfit), b);
-      // 社員証。体の幅に合わせる
+      // 社員証。体の幅に合わせる。ブルゾンには付けない
+      if (isShort(suitName(cut, outfit))) return;
       const [x, y] = cut === 'f' ? [-0.066, 0.16] : [-0.07, 0.27];
       b.box('torso', 0.05, 0.034, 0.006, 0xffffff, { p: [x, y, 0.127] }).box('torso', 0.05, 0.01, 0.008, 0xc81e28, {
         p: [x, y + 0.013, 0.127],

@@ -9,7 +9,7 @@ import { decode } from './photo';
 import { root, type Raw } from './hair';
 import { isHair, skullOf, strands, type Skull } from './strands';
 import { makeCanvas } from './textures';
-import { baseOf, isLook, needs, sew } from './closet';
+import { baseOf, isLook, isShort, needs, sew } from './closet';
 
 /** 人物素材の読み込み。VRoid Studio のサンプルモデルから tools/people で作った形・表情・貼り絵を使う */
 type V3 = [number, number, number];
@@ -359,7 +359,7 @@ export function person(name: string): Person {
   const out = {
     skirt: SKIRTS.has(name) || !!q.hem,
     hem: q.hem ?? 0,
-    long: LONG.test(base) || JACKET.test(base),
+    long: !isShort(name) && (LONG.test(base) || JACKET.test(base)),
     geo,
     bones,
     mark,

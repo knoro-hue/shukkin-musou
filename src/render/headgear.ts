@@ -33,11 +33,11 @@ function shapeOf(id: WearId, k: Skullcap): THREE.BufferGeometry {
         mid + Math.sin(tip) * (w + lift),
       ];
     };
-  if (d.genre === 'めがね') {
+  if (d.genre === 'めがね' || id === 'platinum') {
     const x = e.x * 1.76,
       y = e.y - 0.004,
       z = k.face + 0.011,
-      round = id === 'silver',
+      round = id === 'silver' || id === 'platinum',
       dark = id === 'shades',
       rim = id === 'glasses' ? 0.0026 : round ? 0.0013 : 0.002,
       R = 0.0265;

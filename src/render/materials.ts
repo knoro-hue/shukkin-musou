@@ -95,13 +95,13 @@ const FINISH = `
   outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, 1.1);
   vec3 rn = normalize(normal), re = normalize(vViewPosition); float rf = 1. - abs(dot(rn, re)), side = clamp(rn.x * .55 + rn.y * .75 + .35, 0., 1.);
   float rl = smoothstep(.66, .72, rf) * side * (.35 + .65 * gLit);
-  outgoingLight += (diffuseColor.rgb * .8 + .08) * vec3(1.05, 1., .92) * rl * mix(.3, .1, hair);
+  outgoingLight += (diffuseColor.rgb * .8 + .08) * vec3(1.05, 1., .92) * rl * mix(mix(.1, .3, skin), .1, hair);
   // 斜め後ろからの光。影の側でも縁をくっきり光らせ、背景から浮かせる
   float bk = smoothstep(.1, .16, dot(rn, normalize(vec3(-.8, .45, -.4)))) * smoothstep(.5, .56, rf);
-  outgoingLight += (diffuseColor.rgb * .7 + .22) * vec3(.9, .97, 1.12) * bk * mix(${CEL.rim.toFixed(2)}, ${HAIR.rim.toFixed(2)}, hair);
+  outgoingLight += (diffuseColor.rgb * .7 + .22) * vec3(.9, .97, 1.12) * bk * mix(${CEL.rim.toFixed(2)} * mix(.35, 1., skin), ${HAIR.rim.toFixed(2)}, hair);
   // 肌は頬や腕にやわらかく、服は折り目に沿って広めに、光を乗せる
   float hv = max(dot(rn, normalize(re + vec3(.35, .8, .45))), 0.);
-  float gs = smoothstep(.45, .9, pow(hv, 22.)) * .22 * uGloss.x * skin, gc = (smoothstep(.5, .6, pow(hv, 34.)) * .3 + smoothstep(.55, .95, pow(hv, 9.)) * .1) * uGloss.z * (1. - skin) * (1. - hair);
+  float gs = smoothstep(.45, .9, pow(hv, 22.)) * .22 * uGloss.x * skin, gc = (smoothstep(.5, .6, pow(hv, 34.)) * .1 + smoothstep(.55, .95, pow(hv, 9.)) * .06) * uGloss.z * (1. - skin) * (1. - hair);
   outgoingLight += ((diffuseColor.rgb + .05) * gc + (diffuseColor.rgb * .6 + .4) * gs) * (.25 + .75 * gLit);
   outgoingLight += gGlove * (smoothstep(.35, .8, pow(hv, 12.)) * .16 + smoothstep(.55, .9, rf) * .06) * vec3(1., .94, .86);
   outgoingLight += uRim * (pow(rf, 2.2) * 1.5 + smoothstep(.6, .8, rf) * .5) * (.35 + .65 * clamp(rn.y * .6 + .55, 0., 1.)); 

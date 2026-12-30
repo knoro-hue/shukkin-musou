@@ -14,12 +14,21 @@ import { opening } from '../story/script';
 import type { MoveDef } from '../config/moves';
 import { garment } from '../config/wear';
 import { buyWear, putOn, strip, type AnyWear } from '../life/closet';
-import type { WearActions } from '../ui/wearui';
+import type { View, WearActions } from '../ui/wearui';
 import type { Focus } from '../render/camera';
 import { clone, STATION_SHOT } from './common';
 import { BattleFlow } from './battle';
 import { master } from './dojo';
 
+/** 姿見の寄り方：[見る高さ（身長に対する割合）, 離れ方（m）, 上へ寄せる割合] */
+const VIEWS: Record<View, [number, number, number]> = {
+  set: [0.6, 3, 0.2],
+  top: [0.69, 2.05, 0.2],
+  low: [0.27, 2.9, 0.2],
+  neck: [0.76, 1.5, 0.2],
+  head: [0.84, 1.15, 0.2],
+  full: [0.47, 2.25, 0.02],
+};
 /** 題名・主人公選び・再開・一時停止 */
 export abstract class MenuFlow extends BattleFlow {
   // --- メニュー操作 ---
@@ -309,7 +318,16 @@ export abstract class MenuFlow extends BattleFlow {
 
   // --- 姿見 ---
   /** 姿見を出している間の、向きとカメラの控え */
-  protected glass: { yaw: number; t: number; dir: number; focus: Focus | null; view: number } | null = null;
+  protected glass: {
+    yaw: number;
+    t: number;
+    dir: number;
+    focus: Focus | null;
+    view: number;
+    at: View;
+    near: number;
+    mid: number;
+  } | null = null;
   protected readonly wardrobe: WearActions = this.createWardrobe();
   private createWardrobe(): WearActions {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
@@ -325,6 +343,9 @@ export abstract class MenuFlow extends BattleFlow {
       };
     return {
       mirror: (on) => g.mirror(on),
+      look: (at) => {
+        if (g.glass) g.glass.at = at;
+      },
       turn: (k) => {
         if (g.glass) g.glass.yaw -= k * 5;
       },
@@ -375,7 +396,17 @@ export abstract class MenuFlow extends BattleFlow {
       p = this.player;
     if (on === !!this.glass) return;
     if (on) {
-      this.glass = { yaw: 0.35, t: 0, dir: p.dir, focus: w.cam.focus, view: w.cam.yaw };
+      this.glass = {
+        yaw: 0.35,
+        t: 0,
+        dir: p.dir,
+        focus: w.cam.focus,
+        view: w.cam.yaw,
+        at: 'set',
+        near: VIEWS.set[1],
+        mid: VIEWS.set[0],
+      };
+      w.lamp = true;
       p.dropWeapon();
       w.salon(true, p.x, p.z);
       return;
@@ -384,11 +415,11 @@ export abstract class MenuFlow extends BattleFlow {
     this.glass = null;
     p.dir = q.dir;
     p.sync(0);
+    w.lamp = false;
     w.salon(false);
     w.cam.focus = q.focus;
-    w.cam.yaw = q.view;
     if (w.cat.model) w.cat.model.group.visible = !w.cat.away;
-    w.cam.snap();
+    w.cam.snap(q.view);
     w.mood();
   }
   /** 姿見の1コマ */
@@ -399,6 +430,11 @@ export abstract class MenuFlow extends BattleFlow {
       dt = Math.min(real, 0.05),
       h = p.model.height;
     g.t += dt;
+    // 選んでいる部位へ、なめらかに寄る
+    const [mid, near, shift] = VIEWS[g.at],
+      ease = 1 - Math.exp(-9 * dt);
+    g.mid += (mid - g.mid) * ease;
+    g.near += (near - g.near) * ease;
     p.model.pose('stand', g.t, 14);
     p.dir = 0;
     p.sync(dt);
@@ -407,12 +443,12 @@ export abstract class MenuFlow extends BattleFlow {
     w.cam.focus = {
       x: p.x,
       z: p.z,
-      y: p.y + h * 0.5,
-      dist: 5.3,
-      height: p.y + h * 0.6,
+      y: p.y + h * g.mid,
+      dist: g.near,
+      height: p.y + h * g.mid + g.near * 0.06,
       side: 0,
       yaw: g.yaw,
-      shift: 0.2,
+      shift,
       hard: true,
     };
     w.cam.update(dt || 1 / 60, p, [], 0);
