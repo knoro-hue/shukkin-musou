@@ -263,12 +263,13 @@ button {
 #boss .bar i.main {
   background: linear-gradient(90deg, var(--ice), #7fb0cc);
 }
-/* 行き先の案内。親指の届く高さで、ボタンと同じ側の端に付ける。端の矢印で畳める */
+/* 行き先の案内。主人公に重ならない高さで、ボタンと同じ側の端に付ける。端の矢印で畳める */
 #quest {
   position: absolute;
   z-index: 9;
   right: var(--sr);
-  bottom: calc(var(--sb) + 292px);
+  /* 主人公の頭より上。低い画面でも、上の表示には重ねない */
+  bottom: min(calc(var(--sb) + 436px), calc(100cqh - var(--st) - 270px));
   display: flex;
   max-width: 78cqw;
   pointer-events: auto;
@@ -278,7 +279,10 @@ button {
   padding: 0;
   color: var(--ice);
   text-align: left;
-  background: var(--pane);
+  text-shadow:
+    0 0 3px var(--void),
+    0 0 6px var(--void);
+  background: #0a152466;
   touch-action: none;
 }
 #quest .run {
@@ -321,7 +325,7 @@ button {
   clip-path: polygon(18% 6%, 94% 50%, 18% 94%);
 }
 #quest.auto .run {
-  background: #1b4a78;
+  background: #1b4a7880;
 }
 #quest.auto .run i {
   clip-path: inset(16%);
