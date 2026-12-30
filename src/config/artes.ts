@@ -158,7 +158,8 @@ export const ARTES: Record<GearId, SpecialDef> = {
     line: '判決を下す',
     time: 4.6,
     word: 'ドォォォン',
-    fling: { knock: 20, lift: 5, slow: 0.8 },
+    stage: 'shinpan',
+    fling: { knock: 0, lift: 2.4, slow: 0.8 },
     beats: [
       { t: 0.45, do: 'realm', kind: 'void', sec: 3.2 },
       { t: 0.6, do: 'gather', sec: 1.2 },
@@ -171,7 +172,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
     pose: [
       [0, 'key:hold', 0, 1],
       // 筒先が下がらないよう、手付けの姿勢で支える。放つのは 2.4 秒
-      [0.5, 'key:shinpan', 0, 1],
+      [0.5, 'key:hold', 0, 1],
     ],
     cam: [
       [0, 1.4, 3, 0.9, 1.15, 0],

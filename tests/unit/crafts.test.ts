@@ -209,8 +209,8 @@ describe('舞台の技', () => {
         expect(d, `${id} ${h.at}`).toBeLessThan(1.6);
       }
   });
-  it('絶脈・鎖骨砕は15連打。拳と蹴りの一撃は、どれも打つ部位が決まっている', () => {
-    expect(STAGES.zetsu.hits.length).toBe(15);
+  it('絶脈・鎖骨砕は、飛び蹴りから馬乗りで15連打。拳と蹴りの一撃は、どれも打つ部位が決まっている', () => {
+    expect(STAGES.zetsu.hits.length).toBe(16);
     for (const id of ['tettsui', 'shoten', 'zero', 'zetsu'] as const)
       for (const h of STAGES[id].hits as Stage['hits']) expect(h.by, `${id} ${h.at}`).toBeTruthy();
   });

@@ -391,7 +391,6 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     };
     F.later(v, () => (D.ride = null));
   },
-  reverse: ({ F: { p } }) => p.weapon?.held.reverse(true),
   /** 必殺の名前を、声だけで言う */
   cry: ({ F: { p }, grand }) => {
     if (grand) audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
@@ -2086,6 +2085,171 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     often(F, n, 0.02, (i) => (F.p.model.cup = (i + 1) / n));
     F.later(v, () => (F.p.model.cup = 0));
   },
+  crush: ({ F, F: { p, w }, f, a }, v = 1) => {
+    const B = w.fx.blaze,
+      o = mid(f),
+      s = Math.sin(a),
+      c = Math.cos(a);
+    w.fx.flash = Math.max(w.fx.flash, 0.6);
+    if (v >= 1) w.fx.invert(0.07);
+    w.fx.punch(1);
+    w.fx.addShake(0.75);
+    w.fx.shock(o.x, o.y, o.z);
+    w.fx.blast(o.x, o.y, o.z, 1.8 * v, p.element);
+    B.flare(o.x, o.y, o.z, 3 * v, p.hue, 0.26);
+    B.sparks(o.x, o.y, o.z, 60, p.hue, 17);
+    B.crack(f.x, f.z, 4, p.hue, 3);
+    B.pit(f.x, f.z, 1.9, 3.4);
+    B.grit(f.x, 0.3, f.z, 30, 12);
+    B.smoke(f.x, 0.25, f.z, 18, DUST, 2.2, 1.7, 0.9);
+    w.fx.debris(f.x, f.z, 0.5, 34, RUBBLE.a);
+    // 蹴りの向きへ、空気の輪が何枚も抜ける
+    for (let i = 0; i < 6; i++)
+      F.later(i * 0.03, () => {
+        const x = o.x + s * i * 0.75,
+          z = o.z + c * i * 0.75;
+        B.ring(x, o.y, z, a, 0.8 + i * 0.42, p.hue, 0.34);
+        w.fx.air.ring(x, o.y, z, a, 1.4 + i * 0.5, 0.4, 1.6);
+        w.fx.dust(x, z, a);
+        if (i) B.crack(f.x + s * i * 0.75, f.z + c * i * 0.75, 1.3, p.hue, 2.4);
+      });
+    audio.cue('boom', 1, 0.75);
+    audio.sfx('break');
+    vibrate([70, 20, 140]);
+  },
+  ladder: ({ F }, v = 0.85) => {
+    const { p, w } = F,
+      n = 11;
+    audio.sfx('dodge');
+    audio.cue('boom', 0.6, 1.5);
+    w.fx.ring(p.x, p.z, 1.8, p.hue.b, 0.35);
+    for (let i = 0; i < 6; i++) w.fx.dust(p.x, p.z, i * 1.047);
+    // 下の残像ほど先に出て、長く残る。並び終えたら、本人は消える
+    often(F, n, 0.032, (i) => {
+      w.fx.blaze.ghost(p.model, 0.95 - i * 0.035, undefined, 2.6);
+      if (i % 3 === 0) w.fx.air.ring(p.x, p.y + 0.4, p.z, 0, 1.2, 0.4, 1.4, true);
+    });
+    F.later(n * 0.032, () => (p.model.group.visible = false));
+    audio.hush(v * 0.5);
+    F.later(v, () => (p.model.group.visible = true));
+  },
+  zephyr: ({ F }, v = 0.16) => {
+    const { p, w } = F,
+      B = w.fx.blaze;
+    let was = { x: p.x, y: 0, z: p.z };
+    audio.cue('el.wind', 0.9, 1.6);
+    often(F, Math.max(5, Math.round(v / 0.017)), 0.017, (i) => {
+      const q = { x: p.x, y: 0, z: p.z };
+      for (const y of [0.25, 0.7, 1.1, 1.5]) {
+        const k = rand(-0.12, 0.12);
+        B.trace(
+          { x: was.x + k, y, z: was.z + k },
+          { x: q.x + k, y: y + rand(-0.05, 0.05), z: q.z + k },
+          STREAM,
+          0.36,
+          0.022,
+        );
+      }
+      w.fx.gale(q.x, 0.6, q.z, 7, 0.9);
+      w.fx.dust(q.x, q.z, p.dir + Math.PI);
+      if (i % 2 === 0) w.fx.air.ring(q.x, 0.9, q.z, p.dir, 1.3, 0.34, 1.6);
+      was = q;
+    });
+  },
+  scope: ({ F, f, a }) => {
+    ARTS.scope({
+      fx: F.w.fx,
+      el: F.p.hue,
+      hand: tipOf(F),
+      dir: a,
+      to: mid(f),
+      all: [mid(f)],
+      n: 0,
+      fly: 0,
+      later: (sec, run) => F.later(sec, run),
+    });
+    audio.cue('draw', 0.9, 1.5);
+  },
+  ruin: ({ F, f, a }, v = 1.4) => {
+    const { p, w } = F,
+      B = w.fx.blaze,
+      M = w.fx.magic,
+      g = tipOf(F),
+      from = { ...g },
+      s = Math.sin(a),
+      c = Math.cos(a),
+      far = Math.hypot(f.x - g.x, f.z - g.z),
+      // 光線の上の、銃口から d 進んだ所。x は横、y は縦のずれ
+      on = (d: number, x = 0, y = 0): P3 => ({
+        x: from.x + s * d + c * x,
+        y: Math.max(0.05, from.y + (1.1 - from.y) * Math.min(1, d / far) + y),
+        z: from.z + c * d - s * x,
+      });
+    // 芯の光は細く。主役は、その周りを暴れる雷
+    B.beam(from.x, from.y, from.z, a, far + 9, 0.34, p.hue, v, 2.4);
+    B.beam(from.x, from.y, from.z, a, far + 9, 0.14, WHITE, v, 2.4);
+    B.flare(from.x, from.y, from.z, 1.6, p.hue, 0.3);
+    B.mood(true, 0x2a3a9a);
+    F.later(v + 0.3, () => B.mood(false));
+    w.fx.release(from.x, from.y, from.z, 1, 1);
+    w.fx.shock(from.x, from.y, from.z);
+    w.fx.flash = Math.max(w.fx.flash, 0.8);
+    w.fx.invert(0.06);
+    B.crack(p.x, p.z, 2.6, BOLT, 3);
+    audio.sfx('special');
+    audio.cue('boom', 1, 0.5);
+    audio.cue('el.bolt', 1, 0.6);
+    audio.cue('stapler.cannon', 1, 0.7);
+    // 床が、手前から奥へ順にえぐれていく
+    const N = 10;
+    for (let i = 0; i < N; i++)
+      F.later(0.02 + i * 0.06, () => {
+        const q = on(0.9 + i * 0.98),
+          k = 0.95 + i * 0.07;
+        B.pit(q.x, q.z, k, 5);
+        B.crack(q.x + c * rand(-0.4, 0.4), q.z - s * rand(-0.4, 0.4), 1.7 * k, BOLT, 3.6);
+        B.grit(q.x, 0.2, q.z, 12, 9);
+        B.smoke(q.x, 0.2, q.z, 5, DUST, 1.1, 1, 1.1);
+        w.fx.debris(q.x, q.z, 0.2, 9, RUBBLE.a);
+        // えぐれた縁の両側へ、土が跳ね上がる
+        for (const u of [-1, 1]) w.fx.dust(q.x + c * u * 0.5, q.z - s * u * 0.5, a + u * 1.3);
+        w.fx.addShake(0.35);
+      });
+    const n = Math.round(v / 0.04);
+    often(F, n, 0.04, (i) => {
+      // 束になって走る、太い雷。毎回、違う曲がり方をする
+      for (let j = 0; j < 3; j++) {
+        const q = i * 0.9 + j * 2.094,
+          r = 0.55 + (j % 2) * 0.3;
+        let was = on(0.1);
+        for (let d = 1; d <= 3; d++) {
+          const z = (far + 4) * (d / 3),
+            e = on(z, Math.cos(q + d * 1.4) * r * d * 0.55, Math.sin(q + d * 1.4) * r * d * 0.5);
+          M.bolt(was, e, d % 2 ? BOLT : p.hue, 1.5, 0.16);
+          was = e;
+        }
+      }
+      // 束から床へ落ち、えぐれた溝を走る
+      const e = on(rand(0.8, far + 3), rand(-0.3, 0.3));
+      M.bolt(e, { x: e.x + c * rand(-1.6, 1.6), y: 0.03, z: e.z - s * rand(-1.6, 1.6) }, BOLT, 0.95, 0.2);
+      M.crackle(on(rand(1, far)), 3, 1.7, BOLT, 0.18);
+      // 空からも、続けざまに落ちる
+      if (i % 3 === 0) {
+        const u = i % 2 ? 1 : -1,
+          q = on(rand(1.5, far + 3), u * rand(0.8, 2.6));
+        B.bolt(q.x, q.z, 26, BOLT, 5.5, 0.26);
+        B.light(q.x, q.z, 5, 0x9ad0ff, 0.3);
+        w.fx.debris(q.x, q.z, 0.2, 5, RUBBLE.a);
+        audio.cue('el.bolt', 0.6, rand(0.8, 1.2));
+      }
+      // 相手の体を、雷が抜ける
+      const o = mid(f);
+      M.crackle(o, 4, 1.5, BOLT, 0.16);
+      if (i % 2 === 0) B.sparks(o.x, o.y, o.z, 14, BOLT, 13);
+      w.fx.addShake(0.42);
+    });
+    vibrate([60, 20, 60, 20, 260]);
+  },
   melt: ({ F }, v = 2) => {
     const n = Math.round(v / 0.03);
     often(F, n, v / n, (i) => F.p.fade((i + 1) / n));
@@ -3045,18 +3209,19 @@ export function* staged(
   } else if (!S.pin) {
     if (!grand) {
       if (S.own) recite(F);
-      if (!S.swift) yield* vow(F, m.name, f, S.own);
+      if (S.back) p.weapon?.held.reverse(true);
+      if (!S.swift) yield* vow(F, m.name, f, S.own, 1, S.back ? 'key:backhand' : 'key:vow');
       if (S.ready) {
-        const [sec, at] = S.ready;
         D.play(SHOTS.craft.vow, p, f, 1);
         audio.cue('draw', 0.8);
-        w.fx.dust(p.x, p.z, p.dir);
-        yield* F.wait(sec, () => p.keyed(`key:${S.keys}`, at));
+        audio.sfx('charge');
+        w.fx.ring(p.x, p.z, 1.6);
+        yield* F.wait(S.ready, (k) => p.model.pose('key:vow', k * S.ready!, 24));
       }
       if (S.lead) {
         CUES.cutin({ F, f, a: p.dir, name: m.name, grand, at: () => f }, S.lead);
         D.play(SHOTS.craft.vow, p, f, 1);
-        yield* F.wait(S.lead, () => p.model.pose(`key:${S.keys}`, S.ready?.[1] ?? 0, 20));
+        yield* F.wait(S.lead, () => p.model.pose(S.ready ? 'key:vow' : `key:${S.keys}`, S.ready ?? 0, 20));
       }
     }
     if (S.stay) p.dir = dirTo(p.x, p.z, f.x, f.z);
@@ -3086,7 +3251,8 @@ export function* staged(
     pack = w.living.map((o) => ({ o, x: o.x - o0.x, z: o.z - o0.z })),
     b = bladeOf(S.ref);
   if (S.sky) w.stage.open(true);
-  p.model.level = !!S.level;
+  p.model.level = !!S.level && !S.lean;
+  p.model.slant = S.lean ?? 1;
   // 光の出番を1つも飛ばさないよう、振り抜きが短くても、放つ段階は数コマ残す
   if (grand)
     arm(
@@ -3289,6 +3455,7 @@ export function* staged(
   if (S.sky) w.stage.open(false);
   p.model.group.visible = true;
   p.model.level = false;
+  p.model.slant = 1;
   D.ride = D.mark = null;
   if (S.cat) w.cat.puppet(null);
   if (p.weapon?.held.single) p.weapon.held.equip();

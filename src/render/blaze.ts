@@ -199,7 +199,7 @@ const SH: Record<
   },
   // 丸くえぐれた床。見る角度に合わせて底をずらし、平らな板のまま、深くくぼんで見せる
   pit: {
-    n: 2,
+    n: 12,
     order: 1,
     geo: () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
     vs: 'vec4 w = modelMatrix * vec4(position, 1.); vE = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w;',

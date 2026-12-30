@@ -433,6 +433,7 @@ export class CharModel {
   }
   private dive = 0;
   /** 宙でも、体を相手へ倒さない */ level = false;
+  /** 宙で体を倒す割合 */ slant = 1;
   /** 場所と向きを決める。air は床からの高さ、to は狙う相手。宙にいる間は、体ごと相手のほうへ傾ける */
   place(x: number, y: number, z: number, dir: number, air = 0, to: Aim | null = null, dt = 0) {
     const g = this.group,
@@ -440,7 +441,9 @@ export class CharModel {
       k = Math.min(1, Math.max(0, (air - DIVE.from) / (DIVE.full - DIVE.from))),
       want =
         to && k && !this.level
-          ? k * Math.min(DIVE.max, Math.max(0, Math.atan2(air - to.y, Math.max(0.35, Math.hypot(to.x - x, to.z - z)))))
+          ? this.slant *
+            k *
+            Math.min(DIVE.max, Math.max(0, Math.atan2(air - to.y, Math.max(0.35, Math.hypot(to.x - x, to.z - z)))))
           : 0;
     this.dive = dt ? this.dive + (want - this.dive) * (1 - Math.exp(-DIVE.rate * dt)) : want;
     if (this.dive < 0.002) this.dive = 0;

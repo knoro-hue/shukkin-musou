@@ -94,7 +94,9 @@ describe('声', () => {
     const all = Object.values(VERSES).flat();
     expect(all).toHaveLength(27);
     expect(new Set(all.map((q) => q.chant)).size).toBe(27);
-    expect(new Set(all.map((q) => q.release)).size).toBe(27);
+    // 斬る瞬間は黙る技もある
+    const said = all.map((q) => q.release).filter(Boolean);
+    expect(new Set(said).size).toBe(said.length);
     for (const q of all) expect(Math.max(q.chant.length, q.release.length), q.chant).toBeLessThanOrEqual(11);
   });
   it('強敵は全員、大技・崩れ・倒れの声がある', () => {

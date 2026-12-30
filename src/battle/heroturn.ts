@@ -354,7 +354,7 @@ function* crafted(F: Fight, m: MoveDef, f: Foe, c: Craft): Script {
   F.opened = false;
 }
 /** 名乗り。その技の詠唱を入れる。顔のカットインは初めての1回だけ */
-export function* vow(F: Fight, name: string, f: Foe, brief = false, fast = 1): Script {
+export function* vow(F: Fight, name: string, f: Foe, brief = false, fast = 1, form = 'key:vow'): Script {
   const { p, w } = F,
     V = CRAFT.vow,
     // 技の途中に自分のカットインがあるなら、ここでは構えるだけにする
@@ -376,7 +376,7 @@ export function* vow(F: Fight, name: string, f: Foe, brief = false, fast = 1): S
     p.line.step(t - all - 1, 0.5, 1);
     p.face(dirTo(p.x, p.z, f.x, f.z), 14 * F.dt);
     // 銃は、振らずに、相手へまっすぐ向けたまま名乗る
-    p.model.pose(p.styleId === 'stapler' ? 'key:hold' : 'key:vow', t, 24);
+    p.model.pose(p.styleId === 'stapler' ? 'key:hold' : form, t, 24);
     if (!v || !first || cut || t < V.first / fast) return;
     cut = true;
     audio.sfx('inhale');

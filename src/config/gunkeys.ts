@@ -194,7 +194,16 @@ export const GUN_KEYS = settle({
     K(1.0, AIM, 1),
   ),
   /** 審判・終末照準：銃口を水平に構えたまま、微動だにせず狙い続ける */
-  shinpan: chain(start(), K(0.22, AIM, -2), K(1.86, AIM, 1), ...recoil(1.9, AIM, 0.14), K(4.4, {}, 1)),
+  shinpan: chain(
+    start(),
+    K(0.3, REST, 1),
+    K(0.7, AIM, -2),
+    K(2.36, AIM, 1),
+    ...recoil(2.4, AIM, 0.16),
+    K(3.9, AIM, 1),
+    K(4.6, REST, 1.4),
+    K(5.2, REST),
+  ),
   /** 3連装・咆哮：立ったまま、片手で続けざまに3発撃つ */
   sanren: chain(
     start(),
@@ -293,16 +302,19 @@ export const GUN_KEYS = settle({
     K(3.2, REST, 1.4),
     K(5.4, REST),
   ),
-  setsuna: chain(
-    start(),
-    ...reload(),
-    K(1.5, REST, 1),
-    K(1.7, AIM, -2),
-    K(1.9, AIM, 1),
-    ...recoil(1.93, AIM, 0.05),
-    K(2.6, AIM, 1),
-    K(3.0, REST, 1.4),
-    K(3.3, REST),
+  setsuna: haste(
+    PACE.setsuna,
+    chain(
+      start(),
+      ...reload(),
+      K(1.5, REST, 1),
+      K(1.7, AIM, -2),
+      K(1.9, AIM, 1),
+      ...recoil(1.93, AIM, 0.05),
+      K(2.6, AIM, 1),
+      K(3.0, REST, 1.4),
+      K(3.3, REST),
+    ),
   ),
   /** 零距離処刑弾：足元を撃って止め、頭上へ現れて拳で叩き伏せ、倒れた頭へ片手で最後の1発 */
   shokei: chain(
@@ -345,12 +357,12 @@ export const GUN_KEYS = settle({
   ),
 } satisfies Record<string, Key[]>);
 export const GUN_BEATS: Partial<Record<keyof typeof GUN_KEYS, readonly number[]>> = {
-  shinpan: [0, 1.9],
+  shinpan: [0, 2.4],
   sanren: [0, 0.3, 0.48, 0.66],
   soukyu: [0, 1.02, 1.5, 1.7, 1.92],
   kage: [0, 1.24].map(PACE.kage),
   senmen: [0, ...[0.14, 0.26, 0.42].map(PACE.senmen)],
   nyandan: [0, 1.45],
-  setsuna: [0, 1.9],
+  setsuna: [0, 1.9].map(PACE.setsuna),
   shokei: [0, 0.16, 0.36, 1.2, 3],
 };
