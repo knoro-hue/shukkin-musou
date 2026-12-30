@@ -263,6 +263,10 @@ export class Stage {
   get steam() {
     return this.scenery.steam;
   }
+  /** 猫の世話の道具 */
+  get cares() {
+    return this.scenery.cares;
+  }
   get book() {
     return this.scenery.book;
   }

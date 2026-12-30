@@ -21,9 +21,9 @@ export interface Dept {
 /** 1列の席の数 */
 const ROWS = 5;
 export const DEPTS: Dept[] = [
-  { name: '企画部', s: -1, z0: 8.3, zone: [9.6, -4.4], head: 'M' },
+  { name: '経理部', s: -1, z0: 8.3, zone: [9.6, -4.4], head: 'C' },
   { name: '営業部', s: 1, z0: 8.3, zone: [9.6, -4.4], head: 'G' },
-  { name: '経理部', s: -1, z0: -7.9, zone: [-6.7, -20.8], head: 'C' },
+  { name: '企画部', s: -1, z0: -7.9, zone: [-6.7, -20.8], head: 'M' },
   { name: '総務部', s: 1, z0: -7.9, zone: [-6.7, -20.8], head: 'noguchi' },
 ];
 /** 向かい合わせの机の列。c は中心の x、z0 から n 席 */

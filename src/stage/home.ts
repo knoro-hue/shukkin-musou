@@ -7,7 +7,7 @@ import { Atlas, fitText, repeatTexture } from '../render/textures';
 import { disposeGroup, Panels } from './panels';
 import type { Scenery } from './scenery';
 import { BED, BED_X, quilt, SHAPES } from './furniture';
-import { BATH, book, kitchen, MONO, shower, Steam, study } from './suite';
+import { catThings, BATH, book, kitchen, MONO, shower, Steam, study } from './suite';
 import { freshRoom, type Room } from '../life/room';
 
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -327,6 +327,8 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
   );
   novel.visible = false;
   group.add(novel);
+  const cares = catThings();
+  group.add(cares.bowl, cares.rod, cares.tip, cares.brush);
   const steam = new Steam();
   group.add(steam.mesh);
   // 床までの窓。黒い細枠に、白い薄手のカーテン
@@ -432,6 +434,7 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
     bar,
     steam,
     book: novel,
+    cares,
     tuck(on, thick = 1) {
       cover[1].scale.y = thick;
       cover[1].position.y = BED.top * (1 - thick);

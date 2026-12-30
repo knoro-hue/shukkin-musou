@@ -11,8 +11,8 @@ export interface PawDef {
   color: number;
 }
 export const PAWS: Record<PawId, PawDef> = {
-  claw: { name: 'ひっかく手', note: '素早く3回ひっかく', wait: 0, value: 13, color: 0xe8502c },
-  punch: { name: '猫パンチ', note: '重い一発で吹き飛ばす', wait: 1, value: 44, color: 0xf0a020 },
+  claw: { name: 'ひっかく手', note: '素早く3回ひっかく', wait: 1, value: 17, color: 0xe8502c },
+  punch: { name: '猫パンチ', note: '通常攻撃。いつでも使える', wait: 0, value: 36, color: 0xf0a020 },
   heal: { name: '癒やしの手', note: '肉球で、体力を戻してくれる', wait: 2, value: 17, color: 0x58c070 },
   steal: { name: 'くすねる手', note: '小銭とやる気をくすねる', wait: 2, value: 20, color: 0x8060d0 },
   lure: { name: 'じゃまする手', note: '相手の番を遅らせる', wait: 2, value: 8, color: 0x3c98e0 },
@@ -47,7 +47,6 @@ export const CAT = {
   /** 得意な手のほかを覚える段階。はじめから3つ使える */ learn: [1, 1, 3, 6, 9],
   /** 相手を倒したときの経験 */ kill: 2,
   rival: 14,
-  /** なでる・遊ぶ。1日1回 */ pat: { bond: 4, xp: 3 },
 };
 /** 育つと身につく特技 */
 export const PERKS = {
@@ -56,9 +55,15 @@ export const PERKS = {
   join: { lv: 15, name: '合わせ技', note: '必殺技の最後に、全員へ飛びかかる' },
 };
 export type PerkId = keyof typeof PERKS;
+/** 世話。どれも1日1回。ごはんは FOODS から選ぶ */
+export type CareId = 'feed' | 'play' | 'brush';
+export const CARES: Record<Exclude<CareId, 'feed'>, { name: string; note: string; xp: number; bond: number }> = {
+  play: { name: 'じゃらして遊ぶ', note: '経験が多め', xp: 18, bond: 4 },
+  brush: { name: 'ブラッシング', note: 'なつきが多め', xp: 10, bond: 9 },
+};
 /** ごはん。1日1回 */
 export const FOODS = [
-  { name: 'カリカリ', cost: 500, xp: 8, bond: 3 },
+  { name: 'カリカリ', cost: 500, xp: 14, bond: 3 },
   { name: '猫缶', cost: 2_000, xp: 24, bond: 7 },
   { name: '特上まぐろ', cost: 8_000, xp: 70, bond: 15 },
 ];

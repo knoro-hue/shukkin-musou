@@ -1,4 +1,17 @@
-import { CAT, CAT_IDS, CATS, FOODS, PAW_IDS, PAWS, PERKS, type CatId, type PawId, type PerkId } from '../config/cats';
+import {
+  CARES,
+  CAT,
+  CAT_IDS,
+  CATS,
+  FOODS,
+  PAW_IDS,
+  PAWS,
+  PERKS,
+  type CareId,
+  type CatId,
+  type PawId,
+  type PerkId,
+} from '../config/cats';
 import type { Life } from './life';
 
 export interface CatState {
@@ -23,8 +36,9 @@ export const pawPower = (id: CatId, s: CatState, p: PawId = s.paw) =>
   PAWS[p].value * (1 + (s.lv - 1) * CAT.grow) * (p === CATS[id].best ? CAT.best : 1);
 /** 使った後に休む、猫の番の数 */
 export const pawRest = (s: CatState, p: PawId) => Math.max(0, PAWS[p].wait - (s.bond >= CAT.bond ? 1 : 0));
-/** 戦いで選べる手。お気に入りを先頭に出す */
-export const pawMenu = (id: CatId, s: CatState) => [s.paw, ...pawsOf(id, s.lv).filter((p) => p !== s.paw)];
+/** 戦いで選べる手。お気に入りを先頭に出す。猫パンチは通常攻撃として、いつも別に出す */
+export const pawMenu = (id: CatId, s: CatState) =>
+  [s.paw, ...pawsOf(id, s.lv).filter((p) => p !== s.paw)].filter((p) => p !== 'punch');
 
 /** 経験を足す。上がった段階の数を返す */
 export function growCat(s: CatState, xp: number): number {
@@ -51,13 +65,19 @@ export function feed(l: Life, i: number): number | null {
   s.bond = Math.min(100, s.bond + f.bond);
   return growCat(s, f.xp);
 }
-export function pat(l: Life): number | null {
-  if (l.patted === l.day) return null;
+/** 遊ぶ・ブラッシング。どちらも1日1回。上がった段階の数を返す。だめなら null */
+export function tend(l: Life, k: Exclude<CareId, 'feed'>): number | null {
+  if (cared(l, k)) return null;
   const s = myCat(l);
-  l.patted = l.day;
-  s.bond = Math.min(100, s.bond + CAT.pat.bond);
-  return growCat(s, CAT.pat.xp);
+  if (k === 'play') l.patted = l.day;
+  else l.brushed = l.day;
+  s.bond = Math.min(100, s.bond + CARES[k].bond);
+  return growCat(s, CARES[k].xp);
 }
+/** その世話を、今日はもう済ませた */
+export const cared = (l: Life, k: CareId) => ({ feed: l.fed, play: l.patted, brush: l.brushed })[k] === l.day;
+/** 今日まだできる世話の数 */
+export const caresLeft = (l: Life) => (['feed', 'play', 'brush'] as const).filter((k) => !cared(l, k)).length;
 /** 保存の読み込み。猫が何匹もいた頃の記録は、連れていた猫の育ち具合を今の猫へ引き継ぐ */
 export function reviveCats(l: Life) {
   l.cats ??= {};

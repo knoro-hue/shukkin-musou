@@ -32,6 +32,7 @@ export interface Scenery {
   /** 自宅のバーベルと湯気 */ bar?: THREE.Object3D;
   steam?: Steam;
   /** 読む本 */ book?: THREE.Object3D;
+  /** 猫の世話の道具 */ cares?: Record<'bowl' | 'rod' | 'tip' | 'brush', THREE.Mesh>;
   /** 掛け布団を、人が入った形にする。thick はふくらみの倍率 */ tuck?(on: boolean, thick?: number): void;
   update(t: number, dt: number, v?: View): void;
   dispose(): void;

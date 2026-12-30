@@ -10,8 +10,8 @@ import { CELFX } from '../config/celfx';
 import { elementOf } from '../config/elements';
 import { draw } from '../life/gacha';
 import { furnish } from '../life/room';
-import { CATS, PAWS } from '../config/cats';
-import { feed, hasPerk, myCat, pat, pawMenu, pickPaw } from '../life/cats';
+import { PAWS } from '../config/cats';
+import { hasPerk, myCat, pawMenu, pickPaw } from '../life/cats';
 import { perfect } from '../life/plus';
 import { lockPiece, recast, sellPiece, undoCast, usePiece } from '../life/affix';
 import { rankUp, unlock } from '../life/arms';
@@ -242,20 +242,9 @@ export class Game extends MenuFlow {
           this.cared();
           return `${PAWS[p].name}に替えた`;
         },
-        feed: (i) => {
+        care: (k, i) => {
           if (!this.atHome) return '家に帰ってから';
-          if (this.life.fed === this.life.day) return 'もうおなかいっぱい。また今度';
-          const up = feed(this.life, i);
-          if (up === null) return 'お金が足りない';
-          this.cared();
-          return this.grew(up, 'おいしそうに食べている');
-        },
-        pat: () => {
-          if (!this.atHome) return '家に帰ってから';
-          const up = pat(this.life);
-          if (up === null) return 'もう、そっとしておこう';
-          this.cared();
-          return this.grew(up, 'のどを鳴らしている');
+          return this.tend(k, i);
         },
       },
       room: {
@@ -347,10 +336,6 @@ export class Game extends MenuFlow {
     };
   }
 
-  private grew(up: number, said: string) {
-    const l = this.life;
-    return up ? `${CATS[l.cat].name}がLv${myCat(l).lv}に育った！` : `${CATS[l.cat].name}は${said}`;
-  }
   private cared() {
     this.grown();
     this.save();
@@ -1017,6 +1002,7 @@ export class Game extends MenuFlow {
         const no = F.blocked({ kind: 'paw', id });
         return { id, name: PAWS[id].name, note: no || PAWS[id].note, ok: !no };
       }),
+      punch: PAWS.punch.note,
       cat: w.cat.name,
       flee: F.canFlee,
       order: F.order(6).map((f) => ({ name: f === 'cat' ? w.cat.name : f ? f.name : '自分', me: !f || f === 'cat' })),

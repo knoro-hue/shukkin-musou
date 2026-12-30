@@ -29,6 +29,7 @@ export type Command =
   /** 必殺技。want を省くと、出せるものから自動で選ぶ */
   | { kind: 'special'; want?: Finisher }
   | { kind: 'tech'; m: MoveDef }
+  /** 道具。猫の番にも使えて、効き目は主人公に出る */
   | { kind: 'item'; id: ItemId }
   /** 猫の番だけの命令 */
   | { kind: 'paw'; id: PawId }
@@ -141,7 +142,9 @@ export class Fight {
   choose(c: Command): string {
     const cat = this.phase === 'cat';
     if ((!cat && this.phase !== 'command') || this.cmd) return 'いまは選べない';
-    if (cat !== (c.kind === 'paw' || c.kind === 'watch')) return cat ? 'いまは猫の番' : 'いまは自分の番';
+    // 道具だけは、猫の番にも使える
+    if (c.kind !== 'item' && cat !== (c.kind === 'paw' || c.kind === 'watch'))
+      return cat ? 'いまは猫の番' : 'いまは自分の番';
     const no = this.blocked(c);
     if (no) {
       audio.sfx('guard');
@@ -345,6 +348,18 @@ export class Fight {
       }
       yield* this.wait(0.3, stand);
       this.engage([]);
+    } else if (c.kind === 'item') {
+      const d = ITEMS[c.id];
+      if (this.onItem(c.id)) {
+        w.events.move(`${cat.name}の${d.name}`, true);
+        this.director.play(SHOTS.after, p, f);
+        cat.give(f, () => p.restore(d.heal, d.zeal));
+        while (cat.busy) {
+          stand();
+          yield;
+        }
+        yield* this.wait(0.3, stand);
+      }
     } else {
       p.addGauge(CAT.watch);
       w.events.popup(`見守っている　やる気+${CAT.watch}`, cat.x, 1.3, cat.z, 'say');

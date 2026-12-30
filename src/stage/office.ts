@@ -289,8 +289,8 @@ export function office(def: StageDef, night: boolean): Scenery {
     1.96,
     wallArt((g, w) => {
       [
-        ['営業部', '企画部'],
-        ['総務部', '経理部'],
+        ['営業部', '経理部'],
+        ['総務部', '企画部'],
         ['プレジデント室', '会議室1〜3'],
       ].forEach((r, i) => r.forEach((t, k) => fitText(g, t, w * (0.27 + k * 0.46), 42 + i * 58, w * 0.42, 38)));
     }),

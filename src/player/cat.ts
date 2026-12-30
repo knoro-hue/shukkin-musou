@@ -23,7 +23,16 @@ export class Cat {
   private t = Math.random() * 9;
   /** 戦いに加わらない（練習や確認用） */ away = false;
   private stray = 0;
-  private job: { f: Foe; paw: PawId; t: number; x: number; z: number; done: boolean; again: boolean } | null = null;
+  private job: {
+    f: Foe;
+    paw: PawId;
+    t: number;
+    x: number;
+    z: number;
+    done: boolean;
+    again: boolean;
+    run?: () => void;
+  } | null = null;
   private pose = 0;
   private phase = 0;
   private fast = false;
@@ -179,6 +188,15 @@ export class Cat {
     this.settle(x, z, dir);
     this.free = false;
     this.mood = null;
+  }
+  /** 世話の間、決めた所で決めた姿勢を取らせる */
+  pin(pose: CatPose, x: number, y: number, z: number, dir: number) {
+    this.free = false;
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    this.dir = dir;
+    this.mood = { kind: 'rest', pose, t: 0, until: 1e9, path: [], from: [x, y, z], to: null };
   }
   private rested(): NonNullable<Cat['mood']> {
     const [pose, a, b] = (
@@ -340,6 +358,10 @@ export class Cat {
     this.job = { f, paw, t: 0, x: this.x, z: this.z, done: false, again: hasPerk(this.s, 'twice') };
     if (!own) this.meow();
   }
+  /** 道具を主人公に渡す。渡した瞬間に run を呼ぶ */
+  give(f: Foe, run: () => void) {
+    this.job = { f, paw: 'cheer', t: 0, x: this.x, z: this.z, done: false, again: false, run };
+  }
   private help(dt: number) {
     const j = this.job!,
       m = this.model!,
@@ -352,7 +374,8 @@ export class Cat {
       if (j.t > 0.35 && !j.done) {
         j.done = true;
         this.meow();
-        this.act(j.f, j.paw);
+        if (j.run) j.run();
+        else this.act(j.f, j.paw);
       }
       if (j.t > (j.again ? 0.8 : 1.1)) {
         if (j.again) this.job = { ...j, t: 0.1, done: false, again: false };
@@ -386,7 +409,7 @@ export class Cat {
       else this.job = null;
     }
   }
-  private scratch(f: Foe, k: number, big = false, paw: PawId = 'claw') {
+  private scratch(f: Foe, k: number, big = false, paw: PawId = 'claw', fell = big) {
     const w = this.w,
       el = w.player.element,
       dmg = Math.max(4, pawPower(this.id, this.s, paw) * k);
@@ -395,9 +418,9 @@ export class Cat {
         dmg,
         sx: this.x,
         sz: this.z,
-        knock: big ? 9 : 1.5,
-        crush: big ? 3 : 0.6,
-        down: big,
+        knock: fell ? 9 : big ? 3 : 1.5,
+        crush: fell ? 3 : big ? 1.4 : 0.6,
+        down: fell,
         heavy: big,
       }) !== 'hit'
     )
@@ -419,7 +442,8 @@ export class Cat {
         for (let i = 0; i < 3 && f.alive; i++) this.scratch(f, 1);
         break;
       case 'punch':
-        this.scratch(f, 1, true, 'punch');
+        // 毎番打てるので、倒れさせない
+        this.scratch(f, 1, true, 'punch', false);
         w.events.popup('猫パンチ！', f.x, 3, f.z, 'word');
         break;
       case 'heal':

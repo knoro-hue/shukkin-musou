@@ -20,11 +20,12 @@ export interface FightView {
   items: { id: ItemId; name: string; note: string; n: number }[];
   specials: { want: Finisher; name: string; note: string; tag: string; ok: boolean }[];
   /** 猫の番に選べる手 */ paws: { id: PawId; name: string; note: string; ok: boolean }[];
+  /** 猫の通常攻撃の説明 */ punch: string;
   cat: string;
   flee: boolean;
   /** この先の順番 */ order: { name: string; me: boolean }[];
 }
-type Page = 'main' | 'tech' | 'item' | 'special';
+type Page = 'main' | 'tech' | 'item' | 'special' | 'paw';
 
 /** ターン制の操作：命令の一覧、行動順 */
 export abstract class CommandUi extends BattleUi {
@@ -32,6 +33,7 @@ export abstract class CommandUi extends BattleUi {
   onCommand: (c: Command) => string = () => '';
   /** 狙う相手を替える */ onTarget = () => {};
   private page: Page = 'main';
+  private turn: Phase | '' = '';
   private view: FightView | null = null;
   private acts: Record<string, () => void> = {};
 
@@ -81,7 +83,9 @@ export abstract class CommandUi extends BattleUi {
       this.set('cmdKey', '', () => {});
       return;
     }
-    if (v.phase !== 'command') this.page = 'main';
+    // 番が替わったら、最初の一覧へ戻す
+    if (v.phase !== this.turn) this.page = 'main';
+    this.turn = v.phase;
     this.set('orderKey', v.order.map((o) => o.name + o.me).join(), () => {
       this.el.order.innerHTML = v.order
         .map((o, i) => `<span class="${o.me ? 'me' : ''}${i ? '' : ' now'}">${o.name.split(' ').pop()}</span>`)
@@ -123,25 +127,30 @@ export abstract class CommandUi extends BattleUi {
       return `<button data-k="${k}" class="row${ok ? '' : ' off'}"><b>${name}</b><em>${tag}</em><small>${note}</small></button>`;
     };
     let html = '';
-    if (v.phase === 'cat') {
-      // 猫の番：覚えている手の一覧
-      html = `<div class="pal">${pawMark()}<b>${v.cat}の番</b></div><div class="rows">${[
-        ...v.paws.map((q) => row(`paw-${q.id}`, q.name, '', q.note, q.ok, go({ kind: 'paw', id: q.id }))),
-        row('watch', '見守る', '', `やる気が${CAT.watch}たまる`, true, go({ kind: 'watch' })),
+    const bag = () =>
+      b(
+        'item',
+        itemGlyph('bag'),
+        '道具',
+        v.items.length ? `${v.items.reduce((n, q) => n + q.n, 0)}個` : 'なし',
+        v.items.length ? page('item') : () => this.toast('街の薬局や喫茶店で買える', 1.6),
+        v.items.length ? '' : 'off',
+      );
+    if (v.phase === 'cat' && this.page === 'main') {
+      // 猫の番：通常攻撃、覚えている手、道具で助ける、見守る
+      const ready = v.paws.some((q) => q.ok);
+      html = `<div class="pal">${pawMark()}<b>${v.cat}の番</b></div><div class="grid2 two">${[
+        b('punch', pawMark(), '猫パンチ', v.punch, go({ kind: 'paw', id: 'punch' }), 'main'),
+        b('paw', glyph('fists', 'skill'), '特技', `${v.paws.length}種`, page('paw'), ready ? '' : 'off'),
+        bag(),
+        b('watch', glyph(v.style, 'guard'), '見守る', `やる気+${CAT.watch}`, go({ kind: 'watch' })),
       ].join('')}</div>`;
     } else if (this.page === 'main') {
       const ready = v.specials.filter((q) => q.ok);
       html = `<div class="grid2">${[
         b('attack', glyph(v.style, 'light'), '攻撃', v.attack, go({ kind: 'attack' }), 'main'),
         b('tech', glyph(v.style, 'skill'), '技', `${v.techs.length}種`, page('tech')),
-        b(
-          'item',
-          itemGlyph('bag'),
-          '道具',
-          v.items.length ? `${v.items.reduce((n, q) => n + q.n, 0)}個` : 'なし',
-          v.items.length ? page('item') : () => this.toast('街の薬局や喫茶店で買える', 1.6),
-          v.items.length ? '' : 'off',
-        ),
+        bag(),
         b(
           'special',
           glyph(v.style, 'special'),
@@ -161,13 +170,15 @@ export abstract class CommandUi extends BattleUi {
             ? v.specials.map((q) =>
                 row(`x${q.want}`, q.name, q.tag, q.note, q.ok, go({ kind: 'special', want: q.want })),
               )
-            : v.items.map((t) => row(t.id, t.name, t.n, t.note, true, go({ kind: 'item', id: t.id })));
+            : this.page === 'paw'
+              ? v.paws.map((q) => row(`paw-${q.id}`, q.name, '', q.note, q.ok, go({ kind: 'paw', id: q.id })))
+              : v.items.map((t) => row(t.id, t.name, t.n, t.note, true, go({ kind: 'item', id: t.id })));
       A.back = page('main');
       html = `<button data-k="back" class="back">もどる</button><div class="rows">${rows.join('')}</div>`;
     }
     A.aim = () => this.onTarget();
     A.menu = () => this.onPause();
-    this.el.cmd.classList.toggle('wide', this.page !== 'main' || v.phase === 'cat');
+    this.el.cmd.classList.toggle('wide', this.page !== 'main');
     this.el.cmd.innerHTML = `<div class="aimrow"><button data-k="aim" class="aim${v.many ? '' : ' one'}"><small>狙い</small><b></b>${v.many ? '<em>替える</em>' : ''}</button><button data-k="menu" class="menu">メニュー</button></div>${html}`;
     putName(this.el.cmd.querySelector('.aim b')!, v.target);
   }

@@ -81,6 +81,7 @@ export interface Life {
   cat: CatId;
   fed: number;
   patted: number;
+  /** 猫にブラッシングをした日 */ brushed: number;
   saved: number;
   /** 置いた家具と、持っている家具 */
   room: Room;
@@ -139,6 +140,7 @@ export const newLife = (
     cat: CAT_IDS[0],
     fed: 0,
     patted: 0,
+    brushed: 0,
     saved: 0,
     room: freshRoom(),
     furniture: freshOwned(),

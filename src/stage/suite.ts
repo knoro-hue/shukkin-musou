@@ -1,3 +1,4 @@
+import { painted } from '../render/paint';
 import * as THREE from 'three';
 import { GeoBag } from '../render/geo';
 
@@ -266,4 +267,44 @@ export function book(): THREE.BufferGeometry {
       },
     );
   return b.build();
+}
+
+/** 猫の世話の道具：ごはん皿、猫じゃらし（柄と先）、ブラシ。使う間だけ見せる */
+export function catThings() {
+  const make = (draw: (b: GeoBag) => void) => {
+    const b = new GeoBag(true);
+    draw(b);
+    const m = new THREE.Mesh(
+      b.build(),
+      painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.2, { pure: true }),
+    );
+    m.visible = false;
+    return m;
+  };
+  return {
+    bowl: make((b) => {
+      b.add(new THREE.CylinderGeometry(0.1, 0.075, 0.05, 28), M.white, { p: [0, 0.025, 0] });
+      b.add(new THREE.CylinderGeometry(0.085, 0.085, 0.012, 24), 0x8a5a3a, { p: [0, 0.05, 0] });
+      for (let i = 0; i < 14; i++) {
+        const a = i * 2.4,
+          r = 0.018 * Math.sqrt(i);
+        b.add(new THREE.SphereGeometry(0.014, 8, 6), [0xa8703f, 0x8f5830, 0xbd8650][i % 3], {
+          p: [Math.cos(a) * r, 0.06 + (14 - i) * 0.001, Math.sin(a) * r],
+        });
+      }
+    }),
+    rod: make((b) => b.add(new THREE.CylinderGeometry(0.006, 0.009, 1, 8), M.black, { p: [0, 0.5, 0] })),
+    tip: make((b) => {
+      for (let i = 0; i < 9; i++)
+        b.add(new THREE.SphereGeometry(0.022, 8, 6), i % 2 ? 0x2f6fd0 : M.white, {
+          p: [Math.sin(i * 1.7) * 0.022, -i * 0.018, Math.cos(i * 1.7) * 0.022],
+          s: [1, 1.5, 1],
+        });
+    }),
+    brush: make((b) => {
+      b.box(0.045, 0.03, 0.12, 0x2f569c, { p: [0, 0.03, 0] })
+        .box(0.026, 0.022, 0.12, M.black, { p: [0, 0.035, 0.11] })
+        .box(0.04, 0.022, 0.11, M.beige, { p: [0, 0.006, 0] });
+    }),
+  };
 }

@@ -36,7 +36,7 @@ const seat = (s: 1 | -1, z: number): StageDef['props'] => [
   { kind: 'chair', x: 5.25 * s, z, rot: (P / 2) * s },
 ];
 /** 自分の席 */
-export const MY_SEAT = { x: -5.25, z: 4.9, dir: -P / 2 };
+export const MY_SEAT = { x: -5.25, z: -11.3, dir: -P / 2 };
 const STREET: [number, number][] = [
   [0, 11],
   [-7, -11],
@@ -115,7 +115,8 @@ export const STAGES: StageDef[] = [
     zMax: 13.5,
     doors: [{ x: 0, z: 12.4, r: 1.3 }],
     props: [
-      ...([8.3, 4.9, 1.5, -11.3, -14.7] as const).flatMap((z) => [...seat(-1, z), ...seat(1, z)]),
+      ...([4.9, 1.5, -7.9, -11.3, -14.7] as const).flatMap((z) => seat(-1, z)),
+      ...([8.3, 4.9, 1.5, -11.3, -14.7] as const).flatMap((z) => seat(1, z)),
       { kind: 'copier', x: 6.3, z: -3.3, rot: -P / 2 },
       { kind: 'shelf', x: -6.3, z: -3.3, rot: P / 2 },
       { kind: 'plant', x: -6.4, z: -19.6 },

@@ -12,12 +12,14 @@ import {
   growCat,
   hasPerk,
   myCat,
-  pat,
   pawMenu,
   pawPower,
   pawsOf,
   pawRest,
   pickPaw,
+  cared,
+  caresLeft,
+  tend,
 } from '../../src/life/cats';
 import { armsOf, draw, giveArm } from '../../src/life/gacha';
 import { newLife, nextDay, reviveLife } from '../../src/life/life';
@@ -35,8 +37,16 @@ describe('猫', () => {
     const l = newLife(1);
     expect(feed(l, 0)).not.toBeNull();
     expect(feed(l, 0)).toBeNull();
-    expect(pat(l)).not.toBeNull();
-    expect(pat(l)).toBeNull();
+    for (const k of ['play', 'brush'] as const) {
+      expect(cared(l, k)).toBe(false);
+      expect(tend(l, k)).not.toBeNull();
+      expect(tend(l, k)).toBeNull();
+    }
+    expect(caresLeft(l)).toBe(0);
+    // 初日に全部の世話をすれば、必ずレベルが上がる
+    expect(myCat(l).lv).toBeGreaterThan(1);
+    nextDay(l);
+    expect(caresLeft(l)).toBe(3);
     const a = freshCat('kinako'),
       b = freshCat('kinako');
     growCat(b, 1e6);
@@ -44,9 +54,10 @@ describe('猫', () => {
     expect(b.lv).toBe(CAT.max);
     expect(pawPower('kinako', b)).toBeGreaterThan(pawPower('kinako', a));
     expect(pawRest(b, 'heal')).toBeLessThan(pawRest(a, 'heal'));
-    expect(pawRest(a, 'claw')).toBe(0);
+    expect(pawRest(a, 'punch')).toBe(0);
+    expect(pawMenu('kinako', b)).not.toContain('punch');
     expect(pawMenu('kinako', { ...b, paw: 'cheer' })[0]).toBe('cheer');
-    expect(new Set(pawMenu('kinako', b)).size).toBe(Object.keys(PAWS).length);
+    expect(new Set(pawMenu('kinako', b)).size).toBe(Object.keys(PAWS).length - 1);
     expect(hasPerk(b, 'save')).toBe(true);
   });
   it('覚えていない手は選べない', () => {

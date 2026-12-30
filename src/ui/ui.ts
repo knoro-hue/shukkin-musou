@@ -1,3 +1,4 @@
+import { caresLeft } from '../life/cats';
 import { titleOfPiece } from '../life/affix';
 import { armOf, armState, pieceOf } from '../life/arms';
 import { AVATAR_IDS, AVATARS, type AvatarDef, type AvatarId, type Colors, type DyeId } from '../config/avatars';
@@ -409,8 +410,9 @@ export class Ui extends HomeUi {
         },
         {
           id: 'cat',
-          name: '猫',
-          note: l.fed === l.day ? '満腹' : 'ごはん',
+          name: '猫の世話',
+          note: '',
+          done: !caresLeft(l),
           go: () => this.cats(l, a.cat, true, again),
         },
         { id: 'shop', name: '買い物', note: l.debt ? '返済' : '', go: () => this.shop(l, n, a.wear, again) },

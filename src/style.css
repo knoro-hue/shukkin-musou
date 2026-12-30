@@ -4259,3 +4259,10 @@ button {
 .tabs.gear .tab {
   padding-inline: 2px;
 }
+/* 猫の番の命令は2つずつ */
+#cmd .grid2.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cat-gain strong {
+  font-weight: 700;
+}

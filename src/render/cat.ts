@@ -63,7 +63,8 @@ function details() {
   return g.build(true);
 }
 
-export type CatPose = 'stand' | 'walk' | 'run' | 'sit' | 'leap' | 'swipe' | 'cheer' | 'sleep' | 'groom' | 'stretch';
+export type CatPose =
+  'stand' | 'walk' | 'run' | 'sit' | 'leap' | 'swipe' | 'cheer' | 'sleep' | 'groom' | 'stretch' | 'eat';
 const flip = ([x, y, z]: V3): V3 => [-x, y, z];
 const limb = (c: V3[], root: number, first: number, right: boolean): [number, V3][] =>
   c.map((q, i) => [i ? first + i - 1 : root, right ? flip(q) : q]);
@@ -312,6 +313,11 @@ export class CatModel {
       r.z[B.bl] = 0.2;
       r.z[B.br] = -0.2;
       tail(-0.5, 0.2, 1.4);
+    } else if (p === 'eat') {
+      // 頭を皿まで下げて、小刻みに食べる
+      r.body(-6, -20, -58, -34 + s(t * 11) * 7);
+      r.legs([[4, 34, 62, 70]], [[26, -44, 6, 80]]);
+      tail(0.1, 0.16, 2.2);
     } else if (p === 'stretch') {
       // 前足を伸ばして胸を床へ、腰は高く
       const a = s(t * 2.4) * 2;

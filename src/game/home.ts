@@ -7,6 +7,8 @@ import { TRAITS, type PathId } from '../config/crystal';
 import { actsLeft, cook, drill, greatOf, sleepWell, wash } from '../life/training';
 import { BATH, CHAIR, DESK, KITCHEN } from '../stage/suite';
 import { totalOf } from '../life/total';
+import { CARES, CATS, FOODS, type CareId } from '../config/cats';
+import { cared, caresLeft, feed, myCat, tend } from '../life/cats';
 import {
   dateOf,
   dunning,
@@ -36,10 +38,12 @@ import type { NightActions } from '../ui/ui';
 import { Stage } from '../stage/stage';
 
 /** 自宅で見せる動き */
-type Deed = PathId | 'sleep' | 'shower' | 'cook';
+type Deed = PathId | 'sleep' | 'shower' | 'cook' | CareId;
 /** 座るとき：座面の縁から膝の真ん中まで、ももの骨から座面まで */
 const SIT = { knee: 0.07, thigh: 0.085 };
 /** ソファの、座る所と、座面の高さ・縁 */
+/** 猫の世話をする、床の広い所 */
+const CARE_AT: [number, number] = [-0.35, 0.3];
 const SOFA = { x: HOME.sofa[0], z: HOME.sofa[1], dir: HOME.sofa[2], seat: 0.455, edge: HOME.sofa[0] - 0.14 };
 /** 帰宅してから翌朝まで */
 export abstract class HomeFlow extends WorkFlow {
@@ -88,6 +92,7 @@ export abstract class HomeFlow extends WorkFlow {
     this.nest(this.life.room);
     if (this.world.stage.steam) this.world.stage.steam.at = null;
     if (this.world.stage.book) this.world.stage.book.visible = false;
+    for (const m of Object.values(this.world.stage.cares ?? {})) m.visible = false;
     this.world.cam.focus = { x: x - 0.55, y: 0.95, z: z - 0.3, dist: 4.4, height: 1.55, yaw: -0.36, shift: 0.13 };
     this.world.cam.snap();
   }
@@ -232,6 +237,27 @@ export abstract class HomeFlow extends WorkFlow {
         Math.min(1.8, Math.max(1, (high('legL2', 'legR2') + 0.12) / 0.27, (high('toeL', 'toeR') + 0.1) / 0.42)),
       );
       cam.focus = { x: BED_X, y: 0.6, z: this.def.zMin + 0.92, dist: 2.75, height: 2.35, yaw: -0.42 };
+    } else if (k === 'feed') {
+      // ソファから見守る前で、皿に顔を寄せる
+      this.sitOn(SOFA, 'sit');
+      const [x, z] = CARE_AT;
+      cat.pin('eat', x, 0, z, 0.5);
+      const bowl = this.world.stage.cares?.bowl;
+      if (bowl) {
+        bowl.visible = true;
+        bowl.position.set(x + Math.sin(0.5) * 0.36, 0, z + Math.cos(0.5) * 0.36);
+      }
+      cam.focus = { x: x + 0.12, y: 0.24, z: z + 0.1, dist: 1.9, height: 0.8, yaw: 0.75 };
+    } else if (k === 'play') {
+      const [x, z] = CARE_AT;
+      at(x + 0.55, z - 0.35, -0.95, 'cook');
+      cat.pin('stand', x - 0.35, 0, z + 0.25, 2);
+      cam.focus = { x: x - 0.12, y: 0.66, z, dist: 3, height: 1.1, yaw: 0.35 };
+    } else if (k === 'brush') {
+      // ひざの上に乗せて、背中をとかす
+      this.sitOn(SOFA, 'sitRead');
+      cat.pin('sleep', p.x - 0.32, SOFA.seat + 0.15, p.z + 0.05, 0.1);
+      cam.focus = { x: p.x - 0.25, y: 0.72, z: p.z, dist: 1.9, height: 1.15, yaw: -0.85 };
     } else if (k === 'dex') {
       this.sitOn(DESK, 'sitWork');
       cat.stay(DESK.x + 0.95, DESK.z + 0.75, -0.6);
@@ -353,6 +379,48 @@ export abstract class HomeFlow extends WorkFlow {
       );
     });
   }
+  /** 猫の世話。動きを見せてから、育ち具合を見せる。できなければ理由を返す */
+  protected tend(k: CareId, i = 0): string {
+    const l = this.life,
+      s = myCat(l),
+      name = CATS[l.cat].name,
+      [title, note, said, xp] = {
+        feed: [FOODS[i].name, `${name}が食べている……`, `${name}は、皿までなめた`, FOODS[i].xp] as const,
+        play: [CARES.play.name, `${name}がじゃれている……`, `${name}は、満足そうだ`, CARES.play.xp] as const,
+        brush: [
+          CARES.brush.name,
+          `${name}がのどを鳴らしている……`,
+          `${name}の毛が、つやつやになった`,
+          CARES.brush.xp,
+        ] as const,
+      }[k];
+    if (cared(l, k)) return k === 'feed' ? 'もうおなかいっぱい。また今度' : 'もう、そっとしておこう';
+    if (k === 'feed' && l.money < FOODS[i].cost) return 'お金が足りない';
+    audio.sfx('meow');
+    this.act(k, title, note, TRAIN.sec, () => {
+      const was = { ...s };
+      if (k === 'feed') feed(l, i);
+      else tend(l, k);
+      this.grown();
+      this.save();
+      this.lounge();
+      audio.sfx(s.lv > was.lv ? 'clear' : 'perfect');
+      const left = caresLeft(l);
+      this.ui.catGrown(l, title, said, { was, now: { ...s }, xp }, [
+        ...(left
+          ? [
+              {
+                text: '世話をつづける',
+                note: `今日はあと${left}つ`,
+                go: () => this.ui.cats(l, this.actions.cat, true, () => this.night()),
+              },
+            ]
+          : []),
+        { text: '自宅へもどる', go: () => this.night() },
+      ]);
+    });
+    return '';
+  }
   private sleep() {
     const l = this.life,
       p = this.player,
@@ -420,7 +488,48 @@ export abstract class HomeFlow extends WorkFlow {
         book.rotation.set(0.85, this.player.dir, 0, 'YXZ');
       }
     }
+    this.careTick(d.k, d.t, was);
     if (d.t >= d.sec) d.end();
+  }
+  /** 世話の1コマ：じゃらしの先を追って跳ぶ、背中をとかす */
+  private careTick(k: Deed, t: number, was: number) {
+    const T = this.world.stage.cares,
+      m = this.player.model,
+      { cat, events } = this.world,
+      beat = (n: number) => Math.floor(t * n) !== Math.floor(was * n);
+    if (!T || (k !== 'feed' && k !== 'play' && k !== 'brush')) return;
+    if (k === 'feed') {
+      if (beat(2.6)) audio.sfx('paper');
+      return;
+    }
+    m.group.updateMatrixWorld(true);
+    const hand = m.bones[BONES.indexOf('handR')].getWorldPosition(new THREE.Vector3());
+    if (k === 'play') {
+      const [x, z] = CARE_AT,
+        // 先は左右に振れ、ときどき高く上がる。猫はそのたびに跳びつく
+        a = t * 3.4,
+        up = Math.max(0, Math.sin(t * 2.6)) ** 2,
+        tip = new THREE.Vector3(x - 0.18 + Math.sin(a) * 0.2, 0.26 + up * 0.5, z + 0.14 + Math.cos(a * 0.7) * 0.12),
+        d = tip.clone().sub(hand),
+        cx = x - 0.4 + Math.sin(a) * 0.12,
+        cz = z + 0.3;
+      T.rod.visible = T.tip.visible = true;
+      T.rod.position.copy(hand);
+      T.rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+      T.rod.scale.set(1, d.length(), 1);
+      T.tip.position.copy(tip);
+      cat.pin(up > 0.25 ? 'leap' : 'swipe', cx, up * 0.32, cz, Math.atan2(tip.x - cx, tip.z - cz));
+      if (up > 0.25 && Math.max(0, Math.sin(was * 2.6)) ** 2 <= 0.25) audio.sfx('push');
+      return;
+    }
+    // 背中に沿って、頭のほうから尻尾のほうへ
+    const s = (t * 0.9) % 1;
+    T.brush.visible = true;
+    T.brush.position.set(cat.x, cat.body.y + 0.27, cat.z + 0.16 - s * 0.34);
+    if (beat(0.9)) {
+      audio.sfx('swing');
+      events.popup('ゴロゴロ', cat.x, 1.05, cat.z, 'say');
+    }
   }
   /** 棒を台へ戻す */
   private rackUp() {
