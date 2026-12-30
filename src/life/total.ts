@@ -1,6 +1,6 @@
 import { wearyOf } from './fatigue';
 import { LEVEL } from '../config/battle';
-import { POINT, type Node, type PathId, type Traits } from '../config/crystal';
+import { POINT, TRAIT_MAX, type Node, type PathId, type Traits } from '../config/crystal';
 import { OUTFITS } from '../config/heroes';
 import { PLAYER } from '../config/tuning';
 import { BOOST } from '../config/turns';
@@ -35,6 +35,10 @@ export function bodyOf(l: Life, h: Build, plus?: Node): Body {
     speed = h.speed * (1 + w.speed),
     // 疲れているほど、攻撃・番の早さ・守りが落ちる
     weary = wearyOf(l);
+  // 知力は、やる気と闘気の使い方にも効く
+  t.haste = Math.min(TRAIT_MAX.haste!, t.haste + t.int * POINT.int.haste);
+  t.calm = Math.min(TRAIT_MAX.calm!, t.calm + t.int * POINT.int.calm);
+  t.fury += t.int * POINT.int.fury;
   arm.burst += t.burst;
   arm.crit += t.keen + w.keen;
   arm.gauge += t.zeal;

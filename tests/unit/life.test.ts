@@ -4,6 +4,7 @@ import { rankPrice } from '../../src/config/arms';
 import { BILLS, DEBT } from '../../src/config/grow';
 import { PATH_IDS } from '../../src/config/crystal';
 import { TRAIN } from '../../src/config/training';
+import { bodyOf } from '../../src/life/total';
 import { traitsOf } from '../../src/life/crystal';
 import { actsLeft, cook, drill, freshBody, greatOf, sleepWell, wash } from '../../src/life/training';
 import { JOBS, pickJob } from '../../src/life/jobs';
@@ -187,6 +188,16 @@ describe('成長と買い物', () => {
     const year = 52 * (TRAIN.nights + TRAIN.holiday);
     expect(n * PATH_IDS.length).toBeGreaterThan(year * 0.7);
     expect(n * PATH_IDS.length).toBeLessThan(year * 1.3);
+  });
+  it('知力を鍛えると、やる気と闘気の消費が減り、闘気がたまりやすくなる', () => {
+    const l = newLife(1),
+      kit = { hp: 0, power: 1, speed: 1 },
+      a = bodyOf(l, kit);
+    l.body.int = 8;
+    const b = bodyOf(l, kit);
+    expect(b.thrift).toBeCloseTo(a.thrift * (1 - 0.016));
+    expect(b.traits.calm).toBeCloseTo(0.012);
+    expect(b.traits.fury).toBeCloseTo(0.024);
   });
   it('知力で緑が広がり、運でマイナスだけが軽くなる', () => {
     expect(new Focus(0, rnd, 100).good).toBeGreaterThan(FOCUS.good + 0.1);

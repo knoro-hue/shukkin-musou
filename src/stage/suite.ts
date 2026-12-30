@@ -195,12 +195,21 @@ export class Steam {
 const ARM_AT = [BONES.indexOf('armL1'), BONES.indexOf('armR1') - BONES.indexOf('armL1')];
 /**
  * 磨りガラス越しに見える主人公。髪と肌はいまの色のまま、服は白いバスタオルに替えて別の絵へ写し、
- * ガラスの面でにじませる
+ * 奥のシャワー室の景色と重ねて、ガラスの面で少しにじませる
  */
 export class Shadow {
   readonly mesh: THREE.Mesh;
   on = false;
-  private u = { uK: { value: 0 }, uS: { value: null as THREE.Texture | null }, uR: { value: 1 }, uT: { value: 0 } };
+  private u = {
+    uK: { value: 0 },
+    uS: { value: null as THREE.Texture | null },
+    uB: { value: null as THREE.Texture | null },
+    uR: { value: 1 },
+    uT: { value: 0 },
+  };
+  /** 奥の景色。カメラが動いたときだけ写し直す */ private back: THREE.WebGLRenderTarget | null = null;
+  private from = new THREE.Vector3(1e9);
+  private lamp = new THREE.Group();
   private to: THREE.WebGLRenderTarget | null = null;
   private ink = new Map<THREE.Material, THREE.Material>();
   constructor(x: number, z: number) {
@@ -213,43 +222,50 @@ export class Shadow {
         uniforms: this.u,
         vertexShader:
           'varying vec4 c; varying vec2 p; void main() { p = vec2(position.x, position.y + 1.09); c = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = c; }',
-        fragmentShader: `uniform sampler2D uS; uniform float uK, uR, uT; varying vec4 c; varying vec2 p;
-          float bar(vec2 a, vec2 b, float r) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)) - r; }
+        fragmentShader: `uniform sampler2D uS, uB; uniform float uK, uR, uT; varying vec4 c; varying vec2 p;
           void main() {
-            // 磨りガラスの細かな凹凸で、向こうの色が散ってにじむ
-            vec2 q = c.xy / c.w * .5 + .5; vec4 s = texture2D(uS, q); float n = 1.;
-            q += (vec2(fract(sin(dot(floor(p * 260.), vec2(12.99, 78.23))) * 43758.5), fract(sin(dot(floor(p * 260.), vec2(39.35, 11.13))) * 24634.6)) - .5) * .006;
-            for (int i = 1; i < 33; i++) {
-              float f = float(i), r = sqrt(f / 32.) * .03, w = 1. - f / 44.;
-              s += texture2D(uS, q + vec2(cos(f * 2.4), sin(f * 2.4) * uR) * r) * w; n += w;
+            // 磨りガラスの細かな凹凸で、向こうの色が少し散る
+            vec2 q = c.xy / c.w * .5 + .5; float n = 1.;
+            q += (vec2(fract(sin(dot(floor(p * 300.), vec2(12.99, 78.23))) * 43758.5), fract(sin(dot(floor(p * 300.), vec2(39.35, 11.13))) * 24634.6)) - .5) * .0035;
+            vec4 s = texture2D(uS, q); vec3 b = texture2D(uB, q).rgb;
+            for (int i = 1; i < 25; i++) {
+              float f = float(i), r = sqrt(f / 24.), w = 1. - f / 34.; vec2 o = vec2(cos(f * 2.4), sin(f * 2.4) * uR) * r;
+              s += texture2D(uS, q + o * .0105) * w; b += texture2D(uB, q + o * .008).rgb * w; n += w;
             }
-            float a = smoothstep(.02, .8, s.a / n);
-            vec3 col = mix(vec3(.86, .885, .91), s.rgb / max(s.a, .01), a * .93);
-            // 奥のシャワーの柱と、斜めに降る水
-            float d = min(bar(vec2(-.07, .1), vec2(-.07, 1.88), .013), bar(vec2(-.07, 1.88), vec2(-.2, 1.94), .013));
-            d = min(min(d, bar(vec2(-.2, 1.94), vec2(-.23, 1.89), .02)), bar(vec2(-.31, 1.9), vec2(-.17, 1.84), .017));
-            col = mix(col, vec3(.1, .11, .13), (1. - smoothstep(-.025, .03, d)) * .75);
-            vec2 w = p - vec2(-.24, 1.86); float y = -w.y, lane = (w.x + y * .32) / (.07 + y * .13) * 3.5, id = floor(lane);
-            float drop = smoothstep(.42, .1, abs(fract(lane) - .5)) * smoothstep(.45, .8, fract(y * 7. - uT * 5. + fract(sin(id * 91.7) * 437.5)));
-            col = mix(col, vec3(.5, .58, .66), drop * step(abs(id + .5), 3.6) * smoothstep(.03, .07, y) * smoothstep(.75, .3, y) * .5);
-            gl_FragColor = vec4(col, uK * mix(.72, .97, a));
+            s /= n; b /= n;
+            vec3 col = b * (1. - s.a) + s.rgb;
+            // 天井のシャワーから降る水
+            vec2 w = p - vec2(-.31, 1.86); float y = -w.y, lane = w.x / (.1 + y * .02) * 4., id = floor(lane);
+            float drop = smoothstep(.4, .1, abs(fract(lane) - .5)) * smoothstep(.4, .8, fract(y * 4. - uT * 5. + fract(sin(id * 91.7) * 437.5)));
+            col = mix(col, vec3(.86, .92, .97), drop * step(abs(id + .5), 4.) * smoothstep(0., .05, y) * smoothstep(1.7, .5, y) * .45);
+            // くもり。上ほど湯気がこもる
+            col = mix(col, vec3(.86, .885, .91), .2 + .1 * smoothstep(.9, 1.9, p.y));
+            gl_FragColor = vec4(col, uK);
           }`,
       }),
     );
     this.mesh.position.set(x, 1.09, z);
     this.mesh.renderOrder = 4;
     this.mesh.visible = false;
+    // 体の丸みが分かるよう、斜め上から照らす
+    const sun = new THREE.DirectionalLight(0xffffff, 2.9);
+    sun.position.set(2, 3, 1.2);
+    this.lamp.add(sun, sun.target, new THREE.HemisphereLight(0xffffff, 0x9a96a0, 2.2));
   }
   update(dt: number) {
     this.u.uT.value = (this.u.uT.value + dt) % 100;
     this.u.uK.value = this.on ? Math.min(1, this.u.uK.value + dt * 1.6) : 0;
     this.mesh.visible = this.on;
   }
-  /** 人物だけを、いまのカメラで別の絵に写す。明かりの計算をしない材質に替え、写したら戻す */
-  shoot(r: THREE.WebGLRenderer, who: THREE.Object3D, cam: THREE.PerspectiveCamera) {
-    if (!this.on) return;
-    const h = 640,
+  /** 奥の景色と人物を、いまのカメラで別々の絵に写す */
+  shoot(r: THREE.WebGLRenderer, scene: THREE.Scene, who: THREE.Object3D, cam: THREE.PerspectiveCamera) {
+    if (!this.on) {
+      this.from.x = 1e9;
+      return;
+    }
+    const h = 800,
       w = Math.max(1, Math.round(h * cam.aspect));
+    this.behind(r, scene, who, cam, w, h);
     this.to ??= new THREE.WebGLRenderTarget(w, h);
     this.to.setSize(w, h);
     this.u.uS.value = this.to.texture;
@@ -261,12 +277,17 @@ export class Shadow {
       alpha = r.getClearAlpha(),
       shadows = r.shadowMap.enabled;
     who.visible = true;
+    who.add(this.lamp);
     who.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
+      if (!m.isMesh || m.parent?.name === 'hat') return;
       kept.push([m, m.material]);
       m.material = Array.isArray(m.material) ? m.material.map((q) => this.flat(q)) : this.flat(m.material);
     });
+    // 帽子や眼鏡は外して入る
+    const hats: THREE.Object3D[] = [];
+    who.traverse((o) => o.name === 'hat' && o.visible && hats.push(o));
+    for (const o of hats) o.visible = false;
     r.shadowMap.enabled = false;
     r.setRenderTarget(this.to);
     r.setClearColor(0x000000, 0);
@@ -276,7 +297,46 @@ export class Shadow {
     r.setClearColor(clear, alpha);
     r.shadowMap.enabled = shadows;
     for (const [m, q] of kept) m.material = q;
+    for (const o of hats) o.visible = true;
+    this.lamp.removeFromParent();
     who.visible = seen;
+  }
+  /** ガラスより奥だけを写す。手前の猫や枠が入らないよう、写す範囲をガラスの面で切る */
+  private behind(
+    r: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    who: THREE.Object3D,
+    cam: THREE.PerspectiveCamera,
+    w: number,
+    h: number,
+  ) {
+    const at = cam.getWorldPosition(new THREE.Vector3());
+    if (this.back?.width === w && this.from.distanceTo(at) < 0.02) return;
+    this.from.copy(at);
+    this.back ??= new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType });
+    this.back.setSize(w, h);
+    this.u.uB.value = this.back.texture;
+    const eye = cam.clone();
+    eye.matrixAutoUpdate = eye.matrixWorldAutoUpdate = false;
+    eye.matrixWorld.copy(cam.matrixWorld);
+    eye.matrixWorldInverse.copy(cam.matrixWorldInverse);
+    const z = this.mesh.getWorldPosition(new THREE.Vector3()).z,
+      cut = new THREE.Plane(new THREE.Vector3(0, 0, -1), z).applyMatrix4(eye.matrixWorldInverse),
+      m = eye.projectionMatrix.elements,
+      c = new THREE.Vector4(cut.normal.x, cut.normal.y, cut.normal.z, cut.constant),
+      q = new THREE.Vector4((Math.sign(c.x) + m[8]) / m[0], (Math.sign(c.y) + m[9]) / m[5], -1, (1 + m[10]) / m[14]);
+    c.multiplyScalar(2 / c.dot(q));
+    [m[2], m[6], m[10], m[14]] = [c.x, c.y, c.z + 1, c.w];
+    eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+    const seen = who.visible,
+      old = r.getRenderTarget();
+    who.visible = this.mesh.visible = false;
+    r.setRenderTarget(this.back);
+    r.clear();
+    r.render(scene, eye);
+    r.setRenderTarget(old);
+    who.visible = seen;
+    this.mesh.visible = true;
   }
   private flat(q: THREE.Material): THREE.Material {
     let k = this.ink.get(q);
@@ -284,7 +344,7 @@ export class Shadow {
       const { map = null, color } = q as THREE.MeshToonMaterial,
         // 着ている服は、バスタオル姿に替える
         towel = (q as THREE.MeshToonMaterial).isMeshToonMaterial === true;
-      k = new THREE.MeshBasicMaterial({
+      k = new THREE.MeshLambertMaterial({
         side: q.side,
         map,
         color: color ?? 0xffffff,
@@ -311,7 +371,7 @@ export class Shadow {
             .replace(
               '#include <color_fragment>',
               `float bare = max(smoothstep(.4, .6, vArm), max(step(1.25, vHigh), step(vHigh, .52)));
-            diffuseColor.rgb = mix(vec3(.46, .55, .64), vec3(.76, .52, .41), bare);`,
+            diffuseColor.rgb = mix(vec3(.74, .78, .82), vec3(.86, .6, .48), bare);`,
             );
         };
       }
@@ -323,6 +383,7 @@ export class Shadow {
   }
   dispose() {
     this.to?.dispose();
+    this.back?.dispose();
     for (const k of this.ink.values()) k.dispose();
     this.ink.clear();
   }

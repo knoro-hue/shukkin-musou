@@ -140,6 +140,7 @@ function shapeOf(id: WearId, k: Skullcap): THREE.BufferGeometry {
 export function headgear(id: WearId, k: Skullcap): THREE.Group {
   const g = shapeOf(id, k),
     o = new THREE.Group();
+  o.name = 'hat';
   o.add(
     new THREE.Mesh(g, metalMaterial(id === 'shades' ? THREE.DoubleSide : THREE.FrontSide)),
     new THREE.Mesh(g, outlineMaterial(0.0045)),

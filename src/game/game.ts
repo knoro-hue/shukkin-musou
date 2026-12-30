@@ -620,7 +620,7 @@ export class Game extends MenuFlow {
     } else P.heat.w = 0;
     w.cast(this.display.shade);
     P.air = f.air;
-    w.stage.shadow?.shoot(this.display.renderer, this.player.model.group, w.cam.cam);
+    w.stage.shadow?.shoot(this.display.renderer, w.scene, this.player.model.group, w.cam.cam);
     P.render(w.scene, w.cam.cam);
     this.display.shade.off();
     w.shade();
