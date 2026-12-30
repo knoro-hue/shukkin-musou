@@ -33,9 +33,9 @@ export const STAT_IDS = Object.keys(STATS) as StatId[];
 export type ShardId = 'post' | 'meet' | 'cost' | 'guts' | 'top' | 'trump' | 'lr';
 export const SHARDS: Record<ShardId, { name: string; from: string }> = {
   post: { name: '霊銀のカケラ', from: '木村・飯干・松浦' },
-  meet: { name: '風晶のカケラ', from: '幹部 長田' },
-  cost: { name: '雷晶のカケラ', from: '幹部 尾崎' },
-  guts: { name: '炎晶のカケラ', from: '幹部 西村' },
+  meet: { name: '風晶のカケラ', from: '部長 長田' },
+  cost: { name: '雷晶のカケラ', from: '部長 尾崎' },
+  guts: { name: '炎晶のカケラ', from: '部長 西村' },
   top: { name: '天晶のカケラ', from: '社長 永井' },
   trump: { name: '星晶のカケラ', from: 'ジョーカー 西尾' },
   lr: { name: '覇晶', from: '社長・専務・ジョーカー・伝説の敵（まれに役職者）' },

@@ -36,7 +36,7 @@ const seat = (s: 1 | -1, z: number): StageDef['props'] => [
   { kind: 'chair', x: 5.25 * s, z, rot: (P / 2) * s },
 ];
 /** 自分の席 */
-export const MY_SEAT = { x: -5.25, z: -6.5, dir: -P / 2 };
+export const MY_SEAT = { x: -5.25, z: 4.9, dir: -P / 2 };
 const STREET: [number, number][] = [
   [0, 11],
   [-7, -11],
@@ -85,15 +85,15 @@ const AKIBA: StageDef = {
         [-147.4, -116],
         [-189, -140],
         [-189, -131],
-        [-177, -140],
-        [-191, -109.8],
-        [-191, -117.8],
-        [-166.2, -109.8],
+        [-190, -122.6],
+        [-166.3, -109.6],
+        [-166.3, -128.6],
+        [-174, -118.2],
       ] as const
     ).map(([x, z]) => ({ kind: 'plant' as const, x, z })),
   ],
   vending: [
-    { x: -191.4, z: -113.8 },
+    { x: -190.4, z: -127 },
     { x: -20.4, z: -14 },
     { x: -20.4, z: -44 },
   ],
@@ -115,13 +115,13 @@ export const STAGES: StageDef[] = [
     zMax: 13.5,
     doors: [{ x: 0, z: 12.4, r: 1.3 }],
     props: [
-      ...([-6.5, -10, -13.5, -17] as const).flatMap((z) => [...seat(-1, z), ...seat(1, z)]),
-      { kind: 'copier', x: 6.3, z: -2.6, rot: -P / 2 },
-      { kind: 'shelf', x: -6.3, z: -2.6, rot: P / 2 },
-      { kind: 'plant', x: -6.4, z: -20.6 },
-      { kind: 'plant', x: 6.4, z: -20.6 },
-      { kind: 'plant', x: 6.2, z: -37.6 },
-      { kind: 'plant', x: -6.2, z: -37.6 },
+      ...([4.9, 1.5, -11.3, -14.7] as const).flatMap((z) => [...seat(-1, z), ...seat(1, z)]),
+      { kind: 'copier', x: 6.3, z: -3.3, rot: -P / 2 },
+      { kind: 'shelf', x: -6.3, z: -3.3, rot: P / 2 },
+      { kind: 'plant', x: -6.4, z: -19.6 },
+      { kind: 'plant', x: 6.4, z: -19.6 },
+      { kind: 'plant', x: -4, z: -32.8 },
+      { kind: 'plant', x: 4, z: -32.8 },
     ],
     vending: [
       { x: -19.3, z: -36.4 },

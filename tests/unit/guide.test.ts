@@ -8,15 +8,15 @@ describe('もちゃの吹き出し', () => {
     const g = new Guide();
     for (let i = 0; i < 600; i++) g.update(0.1, true);
     expect(g.now).toBeNull();
-    g.speak('street');
+    g.speak('hello');
     g.update(0.1, true);
-    expect(g.now).toBe('street');
+    expect(g.now).toBe('hello');
     for (let i = 0; i < 200; i++) g.update(0.1, true);
     expect(g.now).toBeNull();
   });
   it('話せない場面に変わったら、すぐ消える', () => {
     const g = new Guide();
-    g.speak('seat');
+    g.speak('hello');
     g.update(0.1, false);
     expect(g.now).toBeNull();
   });

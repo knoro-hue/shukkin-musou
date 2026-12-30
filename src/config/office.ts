@@ -9,52 +9,69 @@ export interface Seat {
 const P = Math.PI,
   PITCH = 1.7;
 /** 18階にいる人数（主人公と、名前のある人を含む） */
-export const HEADCOUNT = 150;
+export const HEADCOUNT = 140;
+/** 部署。s は左(-1)と右(1)、z0 は1列目の席。手前の2つと、中央の広場をはさんだ奥の2つに分かれる */
+export interface Dept {
+  name: string;
+  s: 1 | -1;
+  z0: number;
+  /** 部署の床の範囲 [手前, 奥] */ zone: [number, number];
+  /** 席にいる長 */ head: string;
+}
+/** 1列の席の数 */
+const ROWS = 5;
+export const DEPTS: Dept[] = [
+  { name: '企画部', s: -1, z0: 8.3, zone: [9.6, -4.4], head: 'M' },
+  { name: '営業部', s: 1, z0: 8.3, zone: [9.6, -4.4], head: 'G' },
+  { name: '経理部', s: -1, z0: -7.9, zone: [-6.7, -20.8], head: 'C' },
+  { name: '総務部', s: 1, z0: -7.9, zone: [-6.7, -20.8], head: 'noguchi' },
+];
 /** 向かい合わせの机の列。c は中心の x、z0 から n 席 */
 export const BENCHES: {
   c: number;
   z0: number;
   n: number;
   /** 片側だけ（内側は名前のある人の席） */ outer?: boolean;
-}[] = [1, -1]
-  .flatMap((s) => [
-    { c: 6.95 * s, z0: -5.65, n: 8, outer: true },
-    { c: 11.6 * s, z0: -5.65, n: 8 },
-    { c: 16.6 * s, z0: -5.65, n: 8 },
-    { c: 11.6 * s, z0: 9.9, n: 7 },
-    { c: 16.6 * s, z0: 9.9, n: 7 },
-  ])
-  .filter((b) => b.c > -16);
-/** 左の壁沿いに並ぶ会議室。gate は入口の中心、table は机の中心 */
-export const ROOMS = { x0: -20, x1: -14.9, z0: 11, d: 5.7, n: 5, door: 1.5 };
+}[] = DEPTS.flatMap(({ s, z0 }) => [
+  { c: 6.95 * s, z0, n: ROWS, outer: true },
+  { c: 11.6 * s, z0, n: ROWS },
+  { c: 16.6 * s, z0, n: ROWS },
+]);
+/** 部署の長の机。それぞれの部署の奥で、部下の席を見渡す。机の中心と、椅子までの距離 */
+export const HEAD = { x: 12.2, behind: 9.9, back: 1.15 };
+export const headAt = (id: string): { x: number; z: number; dir: number } => {
+  const d = DEPTS.find((q) => q.head === id)!;
+  return { x: HEAD.x * d.s, z: d.z0 - HEAD.behind - HEAD.back, dir: 0 };
+};
+/** 奥の壁沿いに並ぶ3つの会議室。入口は手前(+z)。table は机の中心 */
+export const ROOMS = { x0: -12, w: 8, z0: -39, z1: -33.4, n: 3, door: 1.5 };
 export const roomAt = (i: number) => {
-  const z1 = ROOMS.z0 - i * ROOMS.d;
-  return { z0: z1 - ROOMS.d, z1, gate: z1 - 1.15, table: { x: -17.5, z: z1 - 3.2 } };
+  const x0 = ROOMS.x0 + i * ROOMS.w,
+    x1 = x0 + ROOMS.w;
+  return { x0, x1, gate: x0 + 1.5, table: { x: x0 + 4.4, z: -36.5 } };
 };
 /** 主人公が呼ばれる会議室 */
-export const MEET_ROOM = 2;
+export const MEET_ROOM = 1;
 const table = roomAt(MEET_ROOM).table;
 /** 会議の席。入口に近い側に主人公、奥に呼んだ上司、机の両側に同僚 */
 export const MEET = {
-  me: { x: table.x + 1.6, z: table.z, dir: -Math.PI / 2 },
-  chair: { x: table.x - 1.65, z: table.z, dir: Math.PI / 2 },
+  me: { x: table.x, z: table.z + 1.3, dir: Math.PI },
+  chair: { x: table.x, z: table.z - 1.35, dir: 0 },
   mates: [
-    [table.x, table.z + 1.25, Math.PI],
-    [table.x, table.z - 1.25, 0],
+    [table.x + 1.75, table.z, -Math.PI / 2],
+    [table.x - 1.75, table.z, Math.PI / 2],
   ] as [number, number, number][],
 };
-/** 幹部の席。奥の窓を背にして並ぶ。机の中心 */
-export const EXEC = { z: -35.6, back: 1.15, x: { M: -4.4, C: 0, G: 4.4 } };
 /** 植え込みのある大きな木の机 */
 export const TABLE = { x: 0, z: 4.2, w: 2.9, d: 7.2 };
 /** 社長室。壁はガラスで、手前の中央が入口 */
-export const PRESIDENT = { x0: 9, x1: 20, z0: -39, z1: -26.5, door: 14.5, desk: [14.5, -35.6] as [number, number] };
+export const PRESIDENT = { x0: 12, x1: 20, z0: -39, z1: -27, door: 16, desk: [16, -35.6] as [number, number] };
 /** 談話スペースの机 */
 export const LOUNGE: [number, number][] = [
-  [-12.4, -29.5],
-  [-16.8, -29.5],
-  [-12.4, -34.6],
-  [-16.8, -34.6],
+  [-14.6, -28.4],
+  [-17.9, -28.4],
+  [-14.6, -33.2],
+  [-17.9, -33.2],
 ];
 export const SEAT_GAP = 1.27;
 
@@ -92,14 +109,14 @@ export function crowdSeats(named: number, walking: number): Seat[] {
 }
 /** 通路を歩く人の往復 [x0, z0, x1, z1] */
 export const STROLL: [number, number, number, number][] = [
-  [9.1, 9, 9.1, -20],
-  [-9.1, -21, -9.1, 9],
-  [14.1, 9, 14.1, -19],
-  [-14.1, -19, -14.1, 9],
-  [-13.9, -4.1, 18, -4.1],
-  [18, -20.6, 8.6, -20.6],
-  [-8.6, -24.4, -18.6, -24.4],
-  [4.4, 10, 4.4, -2.4],
-  [-4.4, -2.4, -4.4, 10],
-  [18.9, -22, 18.9, 9],
+  [9.15, 9, 9.15, -15],
+  [-9.15, -15, -9.15, 9],
+  [14.1, 9, 14.1, 0.6],
+  [-14.1, 0.6, -14.1, 9],
+  [14.1, -7.4, 14.1, -15.6],
+  [-18.4, -5.6, 18.4, -5.6],
+  [11, -24.6, -11, -24.6],
+  [3.6, 9.6, 3.6, -14],
+  [-3.6, -14, -3.6, 9.6],
+  [-18.85, -22, -18.85, -6],
 ];

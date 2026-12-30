@@ -29,7 +29,7 @@ import { JOKER } from '../config/rivals';
 import type { Theme } from '../config/stages';
 import { GLOSS_STEPS } from '../config/tuning';
 import { WEAPONS } from '../config/weapons';
-import { clamp } from '../core/math';
+import { angDiff, clamp, turnTo } from '../core/math';
 import { Mob, type Foe } from '../battle/foe';
 import { describe } from '../config/moves';
 import type { FightView } from '../ui/command';
@@ -50,7 +50,8 @@ import { CATEGORY } from '../config/posture';
 import { clipName } from '../render/motion';
 import { Dojo } from './dojo';
 import { Tutorial } from '../tutorial';
-import { WORDS, type WordId } from '../config/guide';
+import { WORDS } from '../config/guide';
+import { AutoWalk } from './auto';
 import { Guide } from './guide';
 import { Screen } from '../ui/screen';
 import { Ui, type MenuActions } from '../ui/ui';
@@ -193,10 +194,7 @@ export class Game extends MenuFlow {
       else if (t.s.def.id === 'meet') this.startMeeting();
     };
     this.ui.onTip = () => this.guide.hush();
-    this.ui.onAsk = () => {
-      const id = this.duty;
-      if (id) this.guide.speak(id);
-    };
+    this.ui.onAsk = () => this.toggleAuto();
     this.ui.onTalk = (c) => this.advance(c);
     this.ui.today = () => ({ life: this.life, goal: this.goal?.text ?? '' });
     this.ui.onPause = () => this.pause();
@@ -652,7 +650,9 @@ export class Game extends MenuFlow {
     const p = this.player;
     const playing = this.mode === 'play';
     const mv = this.input.move;
-    p.stick = playing ? { ...w.cam.toWorld(mv.x, mv.y), mag: mv.mag, dash: mv.dash } : { x: 0, y: 0, mag: 0 };
+    if (mv.mag > 0) this.auto.stop();
+    const walk = playing && !this.fighting ? this.autoStick(real) : null;
+    p.stick = walk ?? (playing ? { ...w.cam.toWorld(mv.x, mv.y), mag: mv.mag, dash: mv.dash } : { x: 0, y: 0, mag: 0 });
     this.talkCd = Math.max(0, this.talkCd - real);
     this.blockT = Math.max(0, this.blockT - real);
     const dt = w.fx.tickTime(real);
@@ -833,31 +833,70 @@ export class Game extends MenuFlow {
   }
   // --- 進行役のもちゃ ---
   private guide: Guide;
-  /** 今やることの説明。話せない場面では null */
-  private get duty(): WordId | null {
-    const l = this.life,
-      p = this.player,
-      g = this.goal,
-      t = this.job;
-    if (
-      !g ||
-      !this.world.cat.model ||
-      this.mode !== 'play' ||
-      this.fighting ||
-      this.tutorial.active ||
-      p.state !== 'free'
-    )
+
+  // --- 自動移動 ---
+  private auto = new AutoWalk();
+  /** いま案内している行き先。本筋が進められるなら、そちら */
+  private get errand(): GoalInfo | null {
+    const g = this.mode === 'play' && !this.fighting && !this.tutorial.active ? this.goal : null;
+    return g && (this.saga || g);
+  }
+  private autoKey(g: GoalInfo) {
+    return `${this.life.day}-${this.def.theme}-${this.evening}-${g.id}`;
+  }
+  /** 案内の札を押した：行き先まで歩く。もう一度押すか、指で動かすと止まる */
+  private toggleAuto() {
+    const g = this.errand;
+    if (this.auto.on) this.auto.stop();
+    else if (g) this.auto.start(this.autoKey(g));
+    else return;
+    audio.sfx('ui');
+  }
+  /** 自動移動の間の、進む向き。会話や戦いで途切れても、終われば続きを歩く */
+  private autoStick(real: number): { x: number; y: number; mag: number; dash: boolean } | null {
+    if (!this.auto.on) return null;
+    const p = this.player,
+      g = this.errand;
+    if (!g || p.state !== 'free' || this.talkCd > 0) {
+      this.auto.again();
       return null;
-    if (this.saga) return 'saga';
-    if (this.def.theme === 'akiba') return this.evening ? 'station' : inHall(p.x, p.z) ? 'hall' : 'street';
-    if (l.phase === 'leave') return 'leave';
-    if (t?.kind === 'errand' || t?.kind === 'meeting') return t.kind;
-    return l.slot === 0 ? 'seat' : 'wait';
+    }
+    const door = g.id === 'door',
+      to = this.wayPoint(g),
+      st = this.world.stage,
+      reach = door ? 0.3 : g.id === 'seat' || g.id === 'meet' ? 1.2 : 1.7,
+      go = this.auto.update(
+        real,
+        this.autoKey(g),
+        { boxes: st.boxes, area: st.area(), ground: st.ground },
+        [p.x, p.z],
+        [to.x, to.z],
+        reach,
+      );
+    if (go === 'lost') {
+      this.auto.stop();
+      this.ui.toast('道がふさがっている。ここからは手で動かす', 2);
+      return null;
+    }
+    if (go === 'there') {
+      if (door) return null;
+      this.auto.stop();
+      const t = this.talkTarget,
+        id = t && (t.kind === 'npc' ? t.a.def.id : t.s.def.id);
+      if (id === g.id) this.ui.onGrab();
+      return null;
+    }
+    if (!go) return null;
+    // カメラは、進む向きの後ろへゆっくり回す
+    const cam = this.world.cam,
+      want = Math.atan2(go[0], go[1]) + Math.PI;
+    cam.yaw = turnTo(cam.yaw, want, 2.4 * real * Math.min(1, angDiff(cam.yaw, want) * 1.6));
+    return { x: go[0], y: go[1], mag: 1, dash: to.dist > 9 };
   }
   /** 吹き出しを頭の上に置く。はじめて会ったときだけ、自分から名乗る */
   private updateGuide(real: number) {
     const c = this.world.cat,
-      free = this.duty !== null;
+      free = this.errand !== null;
     if (free && !store.data.met && this.modeT > 1.1) {
       store.data.met = true;
       store.flush();
@@ -925,7 +964,7 @@ export class Game extends MenuFlow {
     // 本筋が進められるときは、そちらを先に案内する
     const saga = goal && this.saga,
       show = saga || goal;
-    ui.quest(show ? { title: show.title, goal: show.text, main: !saga } : null);
+    ui.quest(show ? { title: show.title, goal: show.text, main: !saga, auto: this.auto.on } : null);
     const way = show && !(target && show.id !== 'door') ? this.wayPoint(show) : null;
     ui.way(way ? { ...w.cam.project(way.x, way.y, way.z), dist: way.dist } : null);
 
@@ -1135,7 +1174,7 @@ export class Game extends MenuFlow {
         2,
       );
     }
-    if (inn && !this.inside) this.ui.toast(`1階 イベントフロア`, 2);
+    if (inn && !this.inside) this.ui.toast(`1階 ショールーム`, 2);
     this.inside = inn;
     if (d.theme === 'office' && !dr && p.z > this.def.zMax - 2 && Math.abs(p.x) < 1.4 && this.blockT <= 0) {
       this.blockT = 5;

@@ -97,7 +97,7 @@ export class Traffic {
       [...l.cars].forEach((c, i) => {
         const kind = 'cvbt'.indexOf(c),
           stop = c === 'b' ? l.bus : c === 't' ? l.taxi : undefined,
-          box: Box = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
+          box: Box = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, moving: true };
         boxes.push(box);
         this.cars.push({
           lane: k,

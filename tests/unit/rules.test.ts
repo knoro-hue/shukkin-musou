@@ -106,9 +106,9 @@ describe('18階', () => {
     named = NPCS.filter((n) => n.stage === 'office'),
     seats = crowdSeats(named.length, STROLL.length),
     used = seats.filter((s) => !s.empty);
-  it('主人公を入れて150人いる', () => {
-    expect(HEADCOUNT).toBe(150);
-    expect(used.length + STROLL.length + named.length + 1).toBe(150);
+  it('主人公を入れて140人いる', () => {
+    expect(HEADCOUNT).toBe(140);
+    expect(used.length + STROLL.length + named.length + 1).toBe(140);
   });
   it('席が部屋に収まり、重ならない', () => {
     for (const s of seats) {

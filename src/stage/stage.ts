@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { floorAt } from '../config/hall';
 import type { PropKind, StageDef } from '../config/stages';
 import { outlineMaterial, toonMaterial } from '../render/materials';
+import { monoGeometry } from '../render/mono';
 import { caster } from '../render/shade';
 import { resolve, type Box, type Point } from './collision';
 import { vendingModel } from './models';
@@ -90,7 +91,7 @@ export class Stage {
     }
     for (const kind of new Set(this.props.map((p) => p.kind))) {
       const n = this.props.filter((p) => p.kind === kind).length,
-        g = PROPS[kind].geo();
+        g = this.tone(PROPS[kind].geo());
       const a = new THREE.InstancedMesh(g, this.toon, n),
         b = new THREE.InstancedMesh(g, this.line, n);
       a.frustumCulled = b.frustumCulled = false;
@@ -103,7 +104,7 @@ export class Stage {
     this.fill();
     this.group.add(this.lit.mesh);
 
-    const vending = def.vending.length ? vendingModel() : null!;
+    const vending = def.vending.length ? this.tone(vendingModel()) : null!;
     for (const v of def.vending) {
       const s = v.x > 0 ? -Math.PI / 2 : Math.PI / 2;
       const mesh = new THREE.Group(),
@@ -127,6 +128,11 @@ export class Stage {
     this.exitPad.visible = false;
     this.group.add(this.exitPad);
     if (def.crestDoorZ !== undefined) this.doorState = 'closed';
+  }
+
+  /** 18階は、備品も白・灰・黒・青だけにそろえる */
+  private tone(g: THREE.BufferGeometry) {
+    return this.def.theme === 'office' ? monoGeometry(g.clone()) : g;
   }
 
   /** 床の高さ。街のビルの中だけ 0 以外になる */

@@ -53,9 +53,9 @@ export const GRADES: Record<string, Grade> = {
     bloom: 0.42,
     expo: 0.94,
     contrast: 1.16,
-    sat: 1.08,
-    low: [-0.008, 0.0, 0.03],
-    high: [1.02, 1.0, 0.97],
+    sat: 1.02,
+    low: [-0.006, 0.0, 0.02],
+    high: [0.99, 1.0, 1.03],
     vignette: 0.36,
   },
   home: {

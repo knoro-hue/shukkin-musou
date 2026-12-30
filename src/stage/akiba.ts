@@ -892,7 +892,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
   const cars = Array.from({ length: 15 }, (_, i) => {
     const x = lanesX[i % 6],
       d = i % 6 < 3 ? -1 : 1;
-    const box: Box = { minX: x - 0.9, maxX: x + 0.9, minZ: 0, maxZ: 0 };
+    const box: Box = { minX: x - 0.9, maxX: x + 0.9, minZ: 0, maxZ: 0, moving: true };
     boxes.push(box);
     return { x, d, z: -170 + Math.floor(i / 6) * 62 + (i % 6) * 7, v: 0, kind: i % 5 === 4 ? 1 : 0, box };
   });

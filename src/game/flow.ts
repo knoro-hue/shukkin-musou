@@ -378,7 +378,7 @@ export abstract class Flow {
 
   /** その場所に入ったときの立ち位置 [x, z, カメラの向き]。向き 0 は奥(-z)を見る */
   protected spawn(id: Theme): [number, number, number] {
-    if (id === 'akiba') return this.evening ? [HALL.lift.x, HALL.lift.z + 2.4, Math.PI / 2] : [0, 6.5, 0];
+    if (id === 'akiba') return this.evening ? [HALL.lift.x + 2.4, HALL.lift.z, -Math.PI / 2] : [0, 6.5, 0];
     return id === 'office' ? [0, 10.4, 0] : [0, 2.5, 0];
   }
 

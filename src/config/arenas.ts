@@ -13,7 +13,7 @@ export interface Site {
 export const ARENA_R = 9;
 export const ARENAS: Record<ArenaId, Site> = {
   /** 電気街口を出た広場 */ street: { theme: 'akiba', x: 2, z: -9 },
-  /** 幹部の席の前の、広く空いた床 */ office: { theme: 'office', x: 0, z: -26.4 },
+  /** 部署に囲まれた、中央の広場 */ office: { theme: 'office', x: 0, z: -23 },
 };
 /** 通行人・社員・机を置かない、中心からの距離 */
 export const CLEAR_R = ARENA_R + 1.4;

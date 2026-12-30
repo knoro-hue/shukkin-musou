@@ -3,10 +3,11 @@ import { caster } from '../render/shade';
 import {
   BENCHES,
   crowdSeats,
-  EXEC,
+  DEPTS,
+  HEAD,
+  headAt,
   LOUNGE,
   MEET,
-  MEET_ROOM,
   PRESIDENT,
   roomAt,
   ROOMS,
@@ -19,6 +20,7 @@ import { crowdGeometry, walkerGeometry } from '../render/figure';
 import { chairModel, stationModel } from './models';
 import { GeoBag } from '../render/geo';
 import { walkerCaster, walkerMaterial } from '../render/materials';
+import { monoCanvas, monoGeometry } from '../render/mono';
 import { painted } from '../render/paint';
 import { Atlas, fitText, repeatTexture } from '../render/textures';
 import type { Box } from './collision';
@@ -29,8 +31,8 @@ const P = Math.PI,
   WALL = 3.2,
   NAMED = 11;
 const BLACK = 0x2a2d34,
-  WOOD = 0xd8c2a0,
-  PALE = 0xf2eee4,
+  WOOD = 0xe4e6ea,
+  PALE = 0xf4f5f7,
   BLUE = 0x2f569c;
 /** 遠くの席。少ない面で、同じ配色に見せる */
 function plainStation(desk: boolean) {
@@ -70,7 +72,7 @@ export function bush(b: GeoBag, x: number, y: number, z: number, h: number, r: n
   }
 }
 
-/** 18階。窓に囲まれた広い一室に、約150人が働いている */
+/** 18階。窓に囲まれた広い一室に、約140人が働いている */
 export function office(def: StageDef, night: boolean): Scenery {
   const group = new THREE.Group(),
     boxes: Box[] = [],
@@ -87,7 +89,7 @@ export function office(def: StageDef, night: boolean): Scenery {
   // --- 床：織り目のある灰色のカーペット、天井：格子と2本組の照明 ---
   const carpet = repeatTexture(
     (g, s) => {
-      g.fillStyle = '#9ea4b4';
+      g.fillStyle = '#a6abb4';
       g.fillRect(0, 0, s, s);
       for (let i = 0; i < 1600; i++) {
         g.fillStyle = ['rgba(236,238,248,.16)', 'rgba(76,80,98,.14)', 'rgba(130,134,150,.25)'][i % 3];
@@ -106,13 +108,13 @@ export function office(def: StageDef, night: boolean): Scenery {
   );
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(H * 2, len + 6).rotateX(-P / 2),
-    painted(new THREE.MeshLambertMaterial({ map: carpet }), 0.4),
+    painted(new THREE.MeshLambertMaterial({ map: carpet }), 0.4, { pure: true }),
   );
   floor.position.set(0, 0, mid + 3);
   group.add(floor);
   const tile = repeatTexture(
     (g, s) => {
-      g.fillStyle = night ? '#c4c0bc' : '#dcdcdc';
+      g.fillStyle = night ? '#c0c2c6' : '#e2e4e7';
       g.fillRect(0, 0, s, s);
       g.strokeStyle = '#8c9098';
       g.lineWidth = 3;
@@ -158,7 +160,7 @@ export function office(def: StageDef, night: boolean): Scenery {
   const view = (seed: number) =>
     atlas.add(1000, 230, (g, w, h) => {
       const gr = g.createLinearGradient(0, 0, 0, h);
-      (night ? ['#2c3470', '#e0906c'] : ['#8cccf2', '#eaf6fa']).forEach((c, i) => gr.addColorStop(i, c));
+      (night ? ['#1c2450', '#7c8cc0'] : ['#8cc4f2', '#eef6fc']).forEach((c, i) => gr.addColorStop(i, c));
       g.fillStyle = gr;
       g.fillRect(0, 0, w, h);
       for (let layer = 0; layer < 2; layer++)
@@ -170,7 +172,7 @@ export function office(def: StageDef, night: boolean): Scenery {
             ? layer
               ? '#202848'
               : '#3a4270'
-            : (layer ? ['#93a9bc', '#b4bcc4', '#a08c84', '#7d98b0'] : ['#b4d2e2', '#c0d8e4', '#a8c8dc', '#b8d0dc'])[
+            : (layer ? ['#93a9bc', '#b4bcc4', '#a0a8b0', '#7d98b0'] : ['#b4d2e2', '#c0d8e4', '#a8c8dc', '#b8d0dc'])[
                 k % 4
               ];
           g.fillRect(x, h - bh, bw, bh);
@@ -178,7 +180,7 @@ export function office(def: StageDef, night: boolean): Scenery {
             if (night) {
               for (let xx = x + 5; xx < x + bw - 6; xx += 9)
                 if ((xx * 7 + yy * 3 + k) % 5 < 2) {
-                  g.fillStyle = '#ffd98a';
+                  g.fillStyle = '#e8f0ff';
                   g.fillRect(xx, yy, 5, 5);
                 }
             } else {
@@ -210,16 +212,12 @@ export function office(def: StageDef, night: boolean): Scenery {
       bush(b, side ? x : x + q, 0.7, side ? z + q : z, 0.28 + ((i * 3) % 4) * 0.09, 0.36, 5, i);
     }
   };
-  // 会議室の並ぶ側は、窓の無い壁
-  const wallEnd = ROOMS.z0 - ROOMS.d * ROOMS.n;
-  b.box(0.16, WALL, zB - wallEnd, PALE, { p: [-H + 0.1, WALL / 2, (zB + wallEnd) / 2] });
   for (const s of [1, -1]) {
     b.box(0.1, 0.3, len, PALE, { p: [s * (H - 0.03), WALL - 0.15, mid] }).box(0.1, 0.7, len, PALE, {
       p: [s * (H - 0.03), 0.35, mid],
     });
     for (let z = zB - 1.5; z > zA; z -= 3) b.box(0.12, WH, 0.09, 0x2c3440, { p: [s * (H - 0.05), WY, z] });
     for (let z = 7.5; z > zA + 3; z -= 11) {
-      if (s < 0 && z > wallEnd) continue;
       b.box(0.8, WALL, 1.1, BLUE, { p: [s * (H - 0.4), WALL / 2, z] });
       solid(s * (H - 0.4), z, 0.8, 1.1);
     }
@@ -227,8 +225,7 @@ export function office(def: StageDef, night: boolean): Scenery {
       [1.9, 9],
       [-9, 8.6],
       [-19.6, 8],
-    ].map(([z, l]) => (s < 0 ? (z < -15 ? [-21.2, 6.4] : [0, 0]) : [z, l]))) {
-      if (!l) continue;
+    ]) {
       sill(s * (H - 0.35), z, l, true);
       solid(s * (H - 0.35), z, 0.5, l);
     }
@@ -256,7 +253,7 @@ export function office(def: StageDef, night: boolean): Scenery {
     .box(0.2, 0.34, 0.1, 0xffb020, { p: [-2.2, 1.3, zE] })
     .box(5, 2, 0.06, BLUE, { p: [6.4, 1.6, zE + 0.02] })
     .box(5, 2, 0.06, BLUE, { p: [-6.4, 1.6, zE + 0.02] });
-  const near = new THREE.Mesh(face.build(), new THREE.MeshLambertMaterial({ vertexColors: true })),
+  const near = new THREE.Mesh(monoGeometry(face.build()), new THREE.MeshLambertMaterial({ vertexColors: true })),
     signs = new Panels();
   group.add(near);
   signs.add(0, 2.95, zE - 0.02, 2.4, 0.5, sign, P);
@@ -333,28 +330,29 @@ export function office(def: StageDef, night: boolean): Scenery {
       g.font = '900 34px sans-serif';
       g.fillText('結論：次回へ', 40, 60);
     });
-    const { x0, x1, n, door } = ROOMS;
+    const { z0, z1, n, door } = ROOMS;
     for (let i = 0; i < n; i++) {
       const r = roomAt(i),
         { x, z } = r.table,
-        far = r.gate - door / 2,
-        near = r.z1 - (r.gate + door / 2);
-      pane(x1, (r.z0 + far) / 2, 0, far - r.z0);
-      pane(x1, r.z1 - near / 2, 0, near);
-      pane((x0 + x1) / 2, r.z1, x1 - x0, 0);
-      for (const q of [r.z1, far, r.gate + door / 2]) post(x1, q);
-      name(`第${((i - MEET_ROOM + n) % n) + 1}会議室`, x1, (r.z0 + far) / 2, 1.5, true);
+        near = r.gate - door / 2 - r.x0,
+        far = r.x1 - r.gate - door / 2;
+      // 手前はガラスの壁。左寄りが入口
+      pane(r.x0 + near / 2, z1, near, 0);
+      pane(r.x1 - far / 2, z1, far, 0);
+      pane(r.x0, (z0 + z1) / 2, 0, z1 - z0);
+      for (const q of [r.x0, r.gate - door / 2, r.gate + door / 2]) post(q, z1);
+      b.box(door, 0.1, 0.12, 0x3c4450, { p: [r.gate, 2.5, z1] });
+      name(`第${i + 1}会議室`, r.x1 - far / 2, z1, 1.8);
+      b.box(r.x1 - r.x0 - 0.2, 0.02, z1 - z0 - 0.2, 0x4a6496, { p: [(r.x0 + r.x1) / 2, 0.012, (z0 + z1) / 2] });
       b.box(2.4, 0.07, 1.2, WOOD, { p: [x, 0.72, z] })
         .box(1.7, 0.66, 0.12, 0x4a4e56, { p: [x, 0.35, z] })
         .box(0.34, 0.05, 0.24, 0x2a2d34, { p: [x + 0.2, 0.78, z] })
-        .box(0.05, 1.42, 2.3, 0x9aa0a8, { p: [x0 + 0.21, 1.65, z] });
+        .box(2.5, 1.42, 0.05, 0x9aa0a8, { p: [x, 1.65, z0 + 0.21] });
       for (const q of [-0.8, -0.2, 0.7])
         b.box(0.21, 0.012, 0.29, 0xffffff, { p: [x + q, 0.762, z + (q > 0 ? 0.3 : -0.3)] });
       solid(x, z, 2.4, 1.2);
-      panels.add(x0 + 0.25, 1.65, z, 2.18, 1.3, u, P / 2);
+      panels.add(x, 1.65, z0 + 0.25, 2.38, 1.3, u);
     }
-    pane((x0 + x1) / 2, wallEnd, x1 - x0, 0);
-    post(x1, wallEnd);
     const seat = new THREE.Object3D();
     for (const [x, z, dir] of [[MEET.me.x, MEET.me.z, MEET.me.dir] as const, ...MEET.mates]) {
       seat.position.set(x, 0, z);
@@ -378,19 +376,34 @@ export function office(def: StageDef, night: boolean): Scenery {
       .box(0.1, 0.4, 0.1, 0xc89a40, { p: [dx, 0.22, dz - 1.15] })
       .box(0.7, 0.06, 0.7, 0xc89a40, { p: [dx, 0.05, dz - 1.15] });
   };
-  for (const x of Object.values(EXEC.x)) {
-    exec(x, EXEC.z);
-    b.box(3.7, 0.02, 4.6, 0x39508a, { p: [x, 0.012, EXEC.z + 1.1] });
-  }
-  for (const x of [-2.2, 2.2]) {
-    b.box(0.5, 0.72, 2.4, WOOD, { p: [x, 0.36, EXEC.z - 0.6] }).box(0.54, 0.05, 2.44, 0x54483c, {
-      p: [x, 0.73, EXEC.z - 0.6],
-    });
-    for (let i = 0; i < 3; i++) bush(b, x, 0.72, EXEC.z - 1.35 + i * 0.75, 0.42, 0.4, 7, i);
-    solid(x, EXEC.z - 0.6, 0.5, 2.4);
-  }
-  for (const x of [-1.05, 1.05]) b.box(0.03, 0.5, 0.03, 0x3c4450, { p: [x, WALL - 0.25, EXEC.z + 2.6] });
-  name('幹 部 席', 0, EXEC.z + 2.6, 2.6);
+  // --- 部署：床の色と看板で区切り、奥に長の机を置く ---
+  DEPTS.forEach((d, i) => {
+    const { x, z } = headAt(d.head),
+      [z1, z0] = d.zone,
+      mx = 12 * d.s;
+    exec(x, z + HEAD.back);
+    b.box(15.2, 0.014, z1 - z0, [0x8fa6cc, 0x6f8cbc, 0x7c86a0, 0xaebcd4][i], { p: [mx, 0.008, (z0 + z1) / 2] })
+      .box(15.2, 0.016, 0.12, BLUE, { p: [mx, 0.01, z1] })
+      .box(0.12, 0.016, z1 - z0, BLUE, { p: [4.4 * d.s, 0.01, (z0 + z1) / 2] })
+      .box(4.6, 0.018, 3.4, 0x2c4474, { p: [x, 0.012, z + 1] });
+    // 長の机の両脇に、低い書類棚
+    for (const s of [1, -1]) {
+      b.box(1.5, 1.05, 0.45, WOOD, { p: [x + s * 2.9, 0.53, z - 0.2] }).box(1.54, 0.05, 0.49, 0x3c4450, {
+        p: [x + s * 2.9, 1.07, z - 0.2],
+      });
+      for (let k = 0; k < 7; k++)
+        b.box(0.12, 0.3, 0.26, [0x3f6fb8, 0xf4f5f7, 0x8b94a4][(k + i) % 3], {
+          p: [x + s * 2.9 - 0.5 + k * 0.16, 1.24, z - 0.2],
+        });
+      solid(x + s * 2.9, z - 0.2, 1.5, 0.45);
+    }
+    // 手前から読める吊り看板
+    const sx = 6.6 * d.s,
+      sz = z1 - 0.5;
+    for (const q of [-1.05, 1.05]) b.box(0.03, 0.6, 0.03, 0x3c4450, { p: [sx + q, WALL - 0.3, sz] });
+    name(d.name, sx, sz, 2.6);
+    b.box(2.64, 0.72, 0.06, BLUE, { p: [sx, 2.28, sz + 0.04] });
+  });
 
   // --- 社長室 ---
   {
@@ -460,15 +473,15 @@ export function office(def: StageDef, night: boolean): Scenery {
       .add(new THREE.CylinderGeometry(0.28, 0.28, 0.02, 12), 0xfff0c0, { p: [x, 2.09, z] });
     solid(x, z, 2.5, 0.9);
   }
-  b.box(0.5, 1.1, 5, WOOD, { p: [-9.4, 0.55, -32] }).box(0.56, 0.05, 5.06, 0x8a6a48, { p: [-9.4, 1.1, -32] });
-  solid(-9.4, -32, 0.5, 5);
-  for (let i = 0; i < 4; i++) bush(b, -9.4, 1.1, -30.2 - i * 1.2, 0.5, 0.42, 9, i);
-  b.box(6, 0.92, 0.6, PALE, { p: [-15, 0.46, -38.4] })
-    .box(6.1, 0.06, 0.66, 0x3c4048, { p: [-15, 0.94, -38.4] })
-    .box(0.45, 0.5, 0.4, 0xc83a30, { p: [-16.8, 1.22, -38.4] })
-    .box(0.4, 0.34, 0.4, 0x3c4048, { p: [-15.6, 1.14, -38.4] });
-  for (let i = 0; i < 5; i++) b.box(0.1, 0.13, 0.1, 0xffffff, { p: [-14.4 + i * 0.22, 1.04, -38.3] });
-  solid(-15, -38.4, 6, 0.7);
+  b.box(0.5, 1.1, 5, WOOD, { p: [-12.4, 0.55, -29.6] }).box(0.56, 0.05, 5.06, 0x8a6a48, { p: [-12.4, 1.1, -29.6] });
+  solid(-12.4, -29.6, 0.5, 5);
+  for (let i = 0; i < 4; i++) bush(b, -12.4, 1.1, -27.8 - i * 1.2, 0.5, 0.42, 9, i);
+  b.box(6, 0.92, 0.6, PALE, { p: [-16, 0.46, -38.4] })
+    .box(6.1, 0.06, 0.66, 0x3c4048, { p: [-16, 0.94, -38.4] })
+    .box(0.45, 0.5, 0.4, 0xc83a30, { p: [-17.8, 1.22, -38.4] })
+    .box(0.4, 0.34, 0.4, 0x3c4048, { p: [-16.6, 1.14, -38.4] });
+  for (let i = 0; i < 5; i++) b.box(0.1, 0.13, 0.1, 0xffffff, { p: [-15.4 + i * 0.22, 1.04, -38.3] });
+  solid(-16, -38.4, 6, 0.7);
   b.box(1.9, 1.2, 0.05, 0xffffff, { p: [-18.2, 1.4, -26.2], r: [0, 0.5, 0] })
     .box(1.96, 0.06, 0.08, 0x9aa0a8, { p: [-18.2, 0.8, -26.2], r: [0, 0.5, 0] })
     .box(0.06, 0.8, 0.5, 0x9aa0a8, { p: [-18.2, 0.4, -26.2] });
@@ -487,12 +500,12 @@ export function office(def: StageDef, night: boolean): Scenery {
       g.fillStyle = '#181010';
       p.text.split('\n').forEach((l, i, a) => fitText(g, l, w / 2, 145 + (i - (a.length - 1) / 2) * 58, w - 18, 44));
     });
-    panels.add(p.x < 0 ? -H + 0.2 : p.x * (H - 0.82), 1.75, p.z, 0.95, 1.24, u, (-p.x * P) / 2);
+    panels.add(p.x * (H - 0.82), 1.75, p.z, 0.95, 1.24, u, (-p.x * P) / 2);
   }
-  const tex = atlas.texture(),
-    room = b.build();
+  const tex = atlas.finish(monoCanvas).texture(),
+    room = monoGeometry(b.build());
   group.add(
-    new THREE.Mesh(room, painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.4)),
+    new THREE.Mesh(room, painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.4, { pure: true })),
     caster(new THREE.Mesh(room)),
     panels.mesh(tex),
   );
@@ -508,7 +521,7 @@ export function office(def: StageDef, night: boolean): Scenery {
   // --- 席と人。席は区画ごとにまとめ、画面の外は描かない ---
   const seats = crowdSeats(NAMED, STROLL.length),
     o = new THREE.Object3D(),
-    wood = painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.4),
+    wood = painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.4, { pure: true }),
     // 影に写す席。大きな板だけの軽い形
     rough = new GeoBag(false, false)
       .box(1.7, 0.05, 0.82, 0, { p: [0, 0.73, 0.86] })
@@ -539,7 +552,7 @@ export function office(def: StageDef, night: boolean): Scenery {
   }
   // 近くの席だけ、引き出しや画面の中身まで作った形にする [席だけか][遠いか]
   const desks = [true, false].map((k) =>
-    [stationModel(k), plainStation(k)].map((g) => {
+    [stationModel(k), plainStation(k)].map(monoGeometry).map((g) => {
       const m = new THREE.InstancedMesh(g, wood, seats.length);
       m.frustumCulled = false;
       group.add(m);

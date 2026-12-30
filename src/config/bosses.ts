@@ -26,7 +26,7 @@ export interface BossDef {
 export const BOSSES: Record<BossId, BossDef> = {
   M: {
     letter: 'M',
-    callName: '幹部 長田',
+    callName: '部長 長田',
     ability: '無限会議',
     abilityEn: 'MEETING',
     realName: '長田 めぐる',
@@ -43,7 +43,7 @@ export const BOSSES: Record<BossId, BossDef> = {
   },
   C: {
     letter: 'C',
-    callName: '幹部 尾崎',
+    callName: '部長 尾崎',
     ability: '経費削減',
     abilityEn: 'COST CUT',
     realName: '尾崎 せつ',
@@ -60,7 +60,7 @@ export const BOSSES: Record<BossId, BossDef> = {
   },
   G: {
     letter: 'G',
-    callName: '幹部 西村',
+    callName: '部長 西村',
     ability: '根性論',
     abilityEn: 'GUTS',
     realName: '西村 熱斗',

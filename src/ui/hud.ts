@@ -82,7 +82,9 @@ export abstract class Hud {
     add('<div id="toast"></div>');
     add(`<div id="saved">● ${TEXT.checkpoint}</div>`);
     for (let i = 0; i < 26; i++) this.pops.push(add('<div class="pop"></div>'));
-    add('<div id="quest" class="hide"><b></b><span></span></div>');
+    add(
+      '<div id="quest" class="hide" role="button" aria-label="行き先まで自動で歩く"><b></b><span></span><i></i></div>',
+    );
     add('<div id="way" class="hide"><i></i><span></span></div>');
     add('<div id="tag" class="hide"></div>');
     add(
@@ -486,9 +488,14 @@ export abstract class Hud {
     }
     this.onTalk(0);
   }
-  quest(q: { title: string; goal: string; main: boolean } | null) {
+  quest(q: { title: string; goal: string; main: boolean; auto?: boolean } | null) {
     this.show('quest', !!q);
     if (!q) return;
+    this.set('questAuto', String(!!q.auto), () => {
+      const e = this.el.quest;
+      e.classList.toggle('auto', !!q.auto);
+      e.querySelector('i')!.textContent = q.auto ? '自動移動中　押すと停止' : '押すと自動移動';
+    });
     this.set('questText', q.title + q.goal, () => {
       const e = this.el.quest;
       e.querySelector('b')!.textContent = q.title;

@@ -100,7 +100,7 @@ export class Story {
         const [x, z, dir] = npc.at?.(c.life, c.evening) ?? [npc.x, npc.z, npc.dir],
           def = { ...npc, x, z, dir },
           model = def.model(),
-          box: Box = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
+          box: Box = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, person: true },
           mark = new THREE.Sprite(this.mark);
         mark.visible = false;
         mark.renderOrder = 6;

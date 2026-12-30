@@ -5,6 +5,8 @@ export interface Box {
   maxZ: number;
   off?: boolean;
   /** カメラも通さない高い壁 */ tall?: boolean;
+  /** 走っている車。自動移動の道探しでは数えない */ moving?: boolean;
+  /** 立っている人。ふさがれていたら、すぐ前まで行って話す */ person?: boolean;
 }
 export interface Point {
   x: number;

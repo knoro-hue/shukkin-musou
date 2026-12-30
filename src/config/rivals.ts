@@ -18,9 +18,9 @@ export const VILLAINS: RivalDef[] = [
 ];
 export const RIVALS: RivalDef[] = [
   { id: 'president', name: '永井', post: '社長', hp: 1370, power: 1.1, speed: 1.2, poise: 5 },
-  { id: 'M', name: '長田', post: '幹部', power: 1, speed: 1, poise: 0 },
-  { id: 'C', name: '尾崎', post: '幹部', power: 1, speed: 1, poise: 0 },
-  { id: 'G', name: '西村', post: '幹部', power: 1, speed: 1, poise: 0 },
+  { id: 'M', name: '長田', post: '部長', power: 1, speed: 1, poise: 0 },
+  { id: 'C', name: '尾崎', post: '部長', power: 1, speed: 1, poise: 0 },
+  { id: 'G', name: '西村', post: '部長', power: 1, speed: 1, poise: 0 },
   { id: 'kawabe', name: '木村', post: '課長', hp: 640, power: 1.3, speed: 1.12, poise: 3 },
   { id: 'noguchi', name: '飯干', post: '係長', hp: 520, power: 1.2, speed: 1.08, poise: 2 },
   { id: 'morishita', name: '松浦', post: '主任', hp: 420, power: 1.1, speed: 1.05, poise: 1 },
