@@ -1,13 +1,10 @@
 /**
- * iPhone のホーム画面から開くと、画面の高さが上の時計の帯の分だけ短く返り、下に黒い余白が残る。
- * そのときだけ、端末の画面の高さを使う
+ * iPhone のホーム画面から開いたか。印は index.html が、描き始める前に付ける。
+ * iOS 26 以降は、ページの丈が画面に満たないと、描ける範囲が上の時計の帯の分だけ短くなり、そこから下は何も描かれない
+ * （WebKit 301108）。style.css の html.own でページを画面の丈まで伸ばし、描ける範囲を広げてもらう。
+ * 広がらなかったときもボタンが欠けないよう、中身は必ず、いま描ける高さ（innerHeight）に収める
  */
-const tall = (h: number, w: number) => {
-  const own = (navigator as { standalone?: boolean }).standalone === true,
-    full = window.screen.height,
-    gap = full - h;
-  return own && h > w && gap > 0 && gap < 70 ? full : h;
-};
+const OWN = document.documentElement.classList.contains('own');
 /**
  * 縦画面専用。スマホを横へ倒して画面が回っても、中身を反対へ回して、端末に対して縦のまま見せる。
  * PC やタブレットでは、縦長の枠を中央に置く。
@@ -21,15 +18,20 @@ export class Screen {
   private vw = 1;
   private vh = 1;
   constructor(private root: HTMLElement) {}
+  /** 描ける大きさが、前に合わせたときから変わったか。知らせの来ない変わり方もあるので、折々に確かめる */
+  get stale() {
+    return Math.max(1, window.innerWidth) !== this.vw || Math.max(1, window.innerHeight) !== this.vh;
+  }
   get turned() {
     return this.spin !== 0;
   }
   fit() {
     const vw = (this.vw = Math.max(1, window.innerWidth)),
-      vh = (this.vh = Math.max(1, tall(window.innerHeight, vw))),
+      vh = (this.vh = Math.max(1, window.innerHeight)),
       phone = window.matchMedia('(pointer: coarse)').matches && Math.min(vw, vh) < 600,
       s = this.root.style;
-    document.documentElement.style.height = document.body.style.height = `${vh}px`;
+    // ホーム画面から開いたときに丈を詰めると、描ける範囲が広がらない
+    document.documentElement.style.height = document.body.style.height = OWN ? '' : `${vh}px`;
     this.spin = !phone || vh >= vw ? 0 : this.angle() === 270 ? 1 : -1;
     this.w = this.spin ? vh : Math.min(vw, Math.round(vh * (phone ? 1 : 0.6)));
     this.h = this.spin ? vw : vh;

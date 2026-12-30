@@ -50,6 +50,20 @@ body {
   touch-action: none;
   font-family: var(--gothic);
 }
+/* ホーム画面から開いたときは、ページを画面の丈いっぱいまで伸ばす（ui/screen.ts の OWN） */
+html.own,
+html.own body {
+  position: static;
+  height: auto;
+  min-height: 100vh;
+  min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px)));
+  overflow: visible;
+}
+html.own body {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100lvh;
+}
 #app {
   position: absolute;
   transform-origin: 0 0;
@@ -3371,6 +3385,10 @@ button {
   flex: 1 1 auto;
   padding: 0 6px;
   min-height: 42px;
+}
+/* 「一時停止」と「再開」で、となりのボタンが動かないように */
+#dojo .tools [data-d='freeze'] {
+  min-width: 72px;
 }
 #dojo .clock {
   position: absolute;

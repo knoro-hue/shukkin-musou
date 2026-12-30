@@ -388,6 +388,7 @@ export class Game extends MenuFlow {
   private listen() {
     window.addEventListener('resize', () => this.resize());
     window.visualViewport?.addEventListener('resize', () => this.resize());
+    window.setInterval(() => this.screen.stale && this.resize(), 500);
     const away = () => {
       this.input.release();
       audio.suspend();

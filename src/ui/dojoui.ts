@@ -233,15 +233,15 @@ export class DojoUi {
     list.scrollTop = at;
     const b = (k: string, t: string, cls = '') => `<button data-d="${k}" class="${cls}">${t}</button>`,
       off = v.last ? '' : 'off';
-    // いつも出すのは、よく使う3つだけ。ほかはオプションの中に置き、技の一覧を広く取る
+    // いつも出すのは、よく使う4つだけ。ほかはオプションの中に置き、技の一覧を広く取る
     this.el.querySelector('.tools')!.innerHTML = [
       b('again', 'もう一度', off),
+      b('freeze', v.frozen ? '再開' : '一時停止', v.frozen ? 'on' : ''),
       b('write', '感想を書く', `main ${off}`),
       b('opt', this.opt ? '閉じる' : 'オプション', this.opt ? 'on' : ''),
     ].join('');
     this.el.querySelector('.opts')!.innerHTML = this.opt
       ? [
-          b('freeze', v.frozen ? '動かす' : '止める', v.frozen ? 'on' : ''),
           b('step', '1コマ', off),
           b('rate', `速さ ${v.rate === 1 ? '1' : v.rate === 0.5 ? '1/2' : '1/4'}`, v.rate < 1 ? 'on' : ''),
           b('loop', 'くり返す', v.loop ? 'on' : ''),
