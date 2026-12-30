@@ -13,21 +13,21 @@ const all = Object.entries(STYLES) as [StyleId, (typeof STYLES)[StyleId]][],
   total = (m: MoveDef) => m.dmg * m.hits.length;
 const NAMES: Record<StyleId, string[]> = {
   fists: ['灰燼・双連撃', '断罪の鉄槌', '蒼天昇撃', '瞬歩・剛拳', '絶脈・鎖骨砕', '天狼・覇光掌', '終焉掌・無明崩壊'],
-  harisen: ['宵闇・抜閃', '天翔兜割', '鏡花水月・霞', '嵐舞・三日月払', '氷の世界', '一閃', '真・煉獄殺'],
+  harisen: ['宵闇・抜閃', '鏡花水月・霞', '天翔兜割', '嵐舞・三日月払', '氷の世界', '一閃', '真・煉獄殺'],
   rulers: [
     '螺旋・双刃舞',
+    '千刃・旋風輪',
     '夜叉・空中乱斬',
     '双影・背後襲',
-    '千刃・旋風輪',
     '十殺陣',
     '双影十字斬',
     '絶界・九十九乱舞',
   ],
   stapler: [
     '3連装・咆哮',
+    '扇面・掃射',
     '蒼穹・撃墜弾',
     '影滑り・制圧射',
-    '扇面・掃射',
     '刹那・対撃弾',
     '零距離処刑弾',
     '審判・終末照準',
@@ -77,7 +77,7 @@ describe('武器ごとの技', () => {
     expect(new Set(arts).size).toBe(27);
   });
   it('天翔兜割は、頂点で0.15秒とどまって真下へ斬り、着地した後に次の振りがない', () => {
-    const m = STYLES.harisen.techs[1];
+    const m = STYLES.harisen.techs[2];
     expect([m.name, m.hits, m.hold, m.still]).toEqual(['天翔兜割', ['down'], 0.15, true]);
     expect(m.high).toBeGreaterThan(2);
   });

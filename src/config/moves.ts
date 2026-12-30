@@ -187,6 +187,13 @@ export const STYLES: Record<StyleId, Style> = {
         word: 'ザザザンッ',
         stage: 'rasen',
       }),
+      tech('千刃・旋風輪', 'せんじん・せんぷうりん', ['flat'], 6, 'ribbons', {
+        area: 'all',
+        spin: 3,
+        multi: 6,
+        word: 'ギュルルッ',
+        stage: 'senjin',
+      }),
       tech('夜叉・空中乱斬', 'やしゃ・くうちゅうらんざん', ['slashA', 'slashB', 'xcut'], 3, 'talon', {
         via: 'whirl',
         float: 1.5,
@@ -204,13 +211,6 @@ export const STYLES: Record<StyleId, Style> = {
         late: 0.15,
         word: 'ザシュッ',
         tail: 'todome',
-      }),
-      tech('千刃・旋風輪', 'せんじん・せんぷうりん', ['flat'], 6, 'ribbons', {
-        area: 'all',
-        spin: 3,
-        multi: 6,
-        word: 'ギュルルッ',
-        stage: 'senjin',
       }),
       tech('十殺陣', 'じゅっさつじん', ['open'], 9, 'open', {
         way: 'cross',
@@ -232,19 +232,19 @@ export const STYLES: Record<StyleId, Style> = {
         word: 'シャッ',
         stage: 'bassen',
       }),
-      tech('天翔兜割', 'てんしょうかぶとわり', ['down'], 9, 'kabuto', {
-        high: 5.2,
-        hold: 0.15,
-        still: true,
-        word: 'ズドォン',
-        stage: 'kabuto',
-      }),
       tech('鏡花水月・霞', 'きょうかすいげつ・かすみ', ['flat'], 7, 'passing', {
         area: 'all',
         way: 'cross',
         late: 0.12,
         word: 'キィィン',
         stage: 'yuki',
+      }),
+      tech('天翔兜割', 'てんしょうかぶとわり', ['down'], 9, 'kabuto', {
+        high: 5.2,
+        hold: 0.15,
+        still: true,
+        word: 'ズドォン',
+        stage: 'kabuto',
       }),
       tech('嵐舞・三日月払', 'らんぶ・みかづきばらい', ['sweepA'], 6, 'reap', {
         area: 'all',
@@ -273,6 +273,15 @@ export const STYLES: Record<StyleId, Style> = {
         word: 'ドドドンッ',
         stage: 'sanren',
       }),
+      tech('扇面・掃射', 'せんめん・そうしゃ', ['fire', 'fire', 'fire', 'fire', 'fire'], 2, 'sweep', {
+        via: 'sweep',
+        area: 'all',
+        shot: BULLET,
+        fan: 1.1,
+        tempo: 1.9,
+        word: 'ババババッ',
+        stage: 'senmen',
+      }),
       tech('蒼穹・撃墜弾', 'そうきゅう・げきついだん', ['fire', 'fire'], 4, 'shootdown', {
         via: 'shot',
         shot: BULLET,
@@ -289,15 +298,6 @@ export const STYLES: Record<StyleId, Style> = {
         tempo: 1.9,
         word: 'タタタンッ',
         stage: 'kage',
-      }),
-      tech('扇面・掃射', 'せんめん・そうしゃ', ['fire', 'fire', 'fire', 'fire', 'fire'], 2, 'sweep', {
-        via: 'sweep',
-        area: 'all',
-        shot: BULLET,
-        fan: 1.1,
-        tempo: 1.9,
-        word: 'ババババッ',
-        stage: 'senmen',
       }),
       tech('刹那・対撃弾', 'せつな・たいげきだん', ['fire'], 10, 'instant', {
         shot: SLUG,

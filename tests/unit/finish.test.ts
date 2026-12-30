@@ -22,7 +22,7 @@ describe('技の締めの光', () => {
     expect(new Set(all.map((f) => f.preset)).size).toBe(6);
     expect(WEAPON_FINISH.psy.at(-1)!.preset).toBe('black_dragon');
     // 天翔兜割は、縦の1本だけ
-    expect(WEAPON_FINISH.harisen[1]).toMatchObject({ preset: 'slash_cross', n: 1, tilt: 1.57 });
+    expect(WEAPON_FINISH.harisen[2]).toMatchObject({ preset: 'slash_cross', n: 1, tilt: 1.57 });
   });
   it('止め・画角・溜め・反転は、決めた範囲に収まる', () => {
     for (const f of all) {

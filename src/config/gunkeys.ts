@@ -75,6 +75,11 @@ const PAIR: V3 = [0, 0, 0],
     bR: [0.02, -0.34, 0.94],
     head: [0, 0.2, 0],
   },
+  /** 真横へ開いた二丁を、斜め上へ向ける */ RAISED: Part = {
+    R: [-0.64, 1.6, 0.06],
+    bR: [-0.88, 0.46, 0.1],
+    head: [0, -0.16, 0],
+  },
   /** 両足を閉じて、つま先で立つ */ FLOOR: Part = {
     hip: [0, 0.02, 0],
     fL: [0.05, 0.03, 0.5],
@@ -169,7 +174,7 @@ const /** 印を付けた左手の場所を決める。PAIR は右手と左右�
   /** 腰から見た、左のポケットの中 */ PLACE: V3 = [0.205, 0.945, 0.03];
 /** 連射の間だけ、左手がポケットからもう1丁を抜く。[抜く時刻, しまう時刻] */
 const TWIN: Record<string, readonly [number, number]> = {
-  senmen: [0.04, 4],
+  senmen: [0.04, 4.6],
 };
 /** その姿勢で、二丁を構えているか */
 export const twinGuns = (pose: string, t: number) => {
@@ -274,10 +279,20 @@ export const GUN_KEYS = settle({
       PACE.senmen,
       chain(
         { ...AIM, ...BOTH, t: 0 } as Key,
-        K(0.26, WINGS, -2, { ...FLOOR, R: [-0.2, 1.3, 0.4], bR: [-0.4, 0.5, 0.8] }),
-        K(0.42, WINGS, -2, FLOOR),
-        K(1.66, WINGS, 1, FLOOR),
-        K(1.86, WINGS, 1.4, {
+        K(0.44, AIM, 1, BOTH),
+        // 落雷とともに、低く降り立つ
+        K(0.72, WINGS, 1, {
+          hip: [0, -0.42, 0],
+          fL: [0.22, 0.3, 0],
+          fR: [-0.22, -0.3, 0.6],
+          R: [-0.5, 1.2, 0.2],
+          bR: [-0.7, -0.5, 0.4],
+        }),
+        K(0.86, {}, 1),
+        // 宙の相手へ、斜め上に二丁を開く
+        K(1.0, WINGS, -2, { ...FLOOR, ...RAISED }),
+        K(2.26, WINGS, 1, { ...FLOOR, ...RAISED }),
+        K(2.46, WINGS, 1.4, {
           hip: [0, -0.04, 0],
           R: [-0.62, 1.14, 0.2],
           bR: [-0.9, -0.2, 0.4],
@@ -285,9 +300,9 @@ export const GUN_KEYS = settle({
           fR: [-0.16, -0.12, 0],
           lift: [0, 0],
         }),
-        K(2.3, {}, 1),
-        K(2.6, CALM, 1.4),
-        K(2.7, CALM, 1),
+        K(2.9, {}, 1),
+        K(3.2, CALM, 1.4),
+        K(3.3, CALM, 1),
       ),
     ).slice(1),
   ),
@@ -362,7 +377,7 @@ export const GUN_BEATS: Partial<Record<keyof typeof GUN_KEYS, readonly number[]>
   sanren: [0, 0.3, 0.48, 0.66],
   soukyu: [0, 1.02, 1.5, 1.7, 1.92],
   kage: [0, 1.24].map(PACE.kage),
-  senmen: [0, ...[0.14, 0.26, 0.42].map(PACE.senmen)],
+  senmen: [0, ...[0.72, 1.0].map(PACE.senmen)],
   nyandan: [0, 1.45],
   setsuna: [0, 1.9].map(PACE.setsuna),
   shokei: [0, 0.16, 0.36, 1.2, 3],

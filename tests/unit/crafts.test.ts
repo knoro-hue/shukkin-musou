@@ -156,11 +156,11 @@ describe('舞台の技', () => {
   const every = Object.entries(STAGES) as [string, Stage][],
     rulers = STYLES.rulers.techs;
   it('感想をもらった技と必殺が、全て舞台で動く', () => {
-    expect(rulers.map((m) => m.stage ?? m.tail ?? null)).toEqual(['rasen', 'yasha', 'todome', 'senjin', 'fusatsu']);
+    expect(rulers.map((m) => m.stage ?? m.tail ?? null)).toEqual(['rasen', 'senjin', 'yasha', 'todome', 'fusatsu']);
     expect(SPECIALS.rulers.stage).toBe('soei');
     const of = (id: 'fists' | 'harisen' | 'stapler') => STYLES[id].techs.map((m) => m.stage ?? m.craft ?? null);
     expect(of('fists')).toEqual(['kaijin', 'tettsui', 'shoten', 'zero', 'zetsu']);
-    expect(of('harisen')).toEqual(['bassen', 'kabuto', 'yuki', 'mikazuki', 'koori']);
+    expect(of('harisen')).toEqual(['bassen', 'yuki', 'kabuto', 'mikazuki', 'koori']);
     expect(STYLES.psy.techs.map((m) => m.stage ?? null)).toEqual([
       'mijin',
       'sabaku',
@@ -172,7 +172,7 @@ describe('舞台の技', () => {
     ]);
     expect([ARTES.fists.stage, ARTES.rulers.stage]).toEqual(['mumyo', 'tsukumo']);
     expect([SPECIALS.psy.stage, ARTES.psy.stage]).toEqual(['crimson', 'kokuryu']);
-    expect(of('stapler')).toEqual(['sanren', 'soukyu', 'kage', 'senmen', 'setsuna']);
+    expect(of('stapler')).toEqual(['sanren', 'senmen', 'soukyu', 'kage', 'setsuna']);
     expect([SPECIALS.fists.stage, SPECIALS.harisen.stage, SPECIALS.stapler.stage, ARTES.harisen.stage]).toEqual([
       'tenro',
       'issen',

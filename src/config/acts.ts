@@ -198,6 +198,10 @@ export type CueId =
   | 'vortex'
   /** 技名を画面の上に大きく出し、声でも言う。v は秒数 */
   | 'headline'
+  /** 雷をまとう / 雷になって空へ消える / 落雷とともに現れる。v は秒数 */
+  | 'charged'
+  | 'boltout'
+  | 'descend'
   /** 足元を撃つ・雷の光線 */
   | 'feet'
   | 'verdict';
@@ -306,6 +310,7 @@ export interface Stage {
   /** 天井を外す */ sky?: boolean;
   /** 台本の中に、自分のカットインがある。始めの名乗りは短くする */ own?: boolean;
   /** 全員に当てる */ all?: boolean;
+  /** 場所の原点を、相手ではなく敵全員の真ん中にする。foe の高さは、それぞれの立つ所で全員に効く */ amid?: boolean;
   /** 宙でも、体を相手へ倒さない */ level?: boolean;
   /** 走り込まず、いまいる所から始める */ stay?: boolean;
   /** 走り込みの速さの倍率 */ fast?: number;
@@ -1720,6 +1725,7 @@ export const STAGES = {
     ],
     end: 3.2,
   }),
+  /** 扇面・掃射：雷をまとって消え、敵の真ん中へ落雷とともに現れ、打ち上がった全員を掃射する */
   senmen: timed(PACE.senmen, {
     keys: 'senmen',
     gap: 3.4,
@@ -1727,26 +1733,33 @@ export const STAGES = {
     stay: true,
     own: true,
     swift: true,
-    glide: [0.15, 0.17],
+    amid: true,
+    glide: [0.5, 0.52],
     all: true,
     path: [
       { t: 0, z: -3.4, x: 0, y: 0, face: 0 },
-      { t: 0.15, z: -3.3 },
-      { t: 0.17, z: 1.1, e: 1 },
-      { t: 0.42, face: 0.6, e: 2 },
-      { t: 1.66, face: PI * 11, e: 1 },
-      { t: 1.9, face: PI * 12, e: -1.6 },
+      { t: 0.5, z: -3.4 },
+      // 姿を消している間に、敵の真ん中へ移る
+      { t: 0.52, z: 0, e: 1 },
+      { t: 0.96, face: 0.6, e: 2 },
+      { t: 2.26, face: PI * 11, e: 1 },
+      { t: 2.5, face: PI * 12, e: -1.6 },
+    ],
+    foe: [
+      { t: 0.76, y: 0, key: 'limp' },
+      { t: 1.02, y: 1.9, e: -2 },
+      { t: 1.7, y: 2.3, e: 1 },
+      { t: 2.32, y: 2.0 },
     ],
     hits: [
-      ...Array.from({ length: 11 }, (_, i) => ({
-        at: 0.46 + i * 0.11,
+      { at: 0.76, whip: 0.05, stop: 0.08, shot: true },
+      ...Array.from({ length: 12 }, (_, i) => ({
+        at: +(1.02 + i * 0.1).toFixed(2),
         whip: 0.04,
-        stop: 0.01,
+        stop: 0.008,
         shot: true,
-        show: i % 2 ? ('cut' as const) : ('cut~' as const),
-        push: 0,
       })),
-      { at: 1.72, whip: 0.06, stop: 0.16, shot: true, show: 'chin', fling: [6.5, 5.4], way: PI },
+      { at: 2.32, whip: 0.06, stop: 0.16, shot: true, show: 'chin', fling: [6.5, 5.4], radial: true },
     ],
     cuts: [
       { t: 0, shot: 'gunB' },
@@ -1755,11 +1768,13 @@ export const STAGES = {
     cues: [
       [0, 'reload2', 0.86],
       [0.06, 'cutin', 0.6],
-      [0.14, 'blink'],
-      [0.4, 'storm', 1.3],
-      [1.9, 'dust'],
+      [0.12, 'charged', 0.32],
+      [0.44, 'boltout', 0.32],
+      [0.76, 'descend'],
+      [0.98, 'storm', 1.28],
+      [2.5, 'dust'],
     ],
-    end: 2.6,
+    end: 3.2,
   }),
   setsuna: timed(PACE.setsuna, {
     keys: 'setsuna',

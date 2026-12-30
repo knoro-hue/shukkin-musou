@@ -1077,6 +1077,51 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.events.headline(grand.name, v);
     audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
   },
+  charged: ({ F }, v = 0.3) => {
+    const { p, w } = F;
+    audio.cue('el.bolt', 0.8, 1.2);
+    audio.sfx('charge');
+    w.fx.blaze.mood(true, 0x0c1424);
+    F.later(v + 2.2, () => w.fx.blaze.mood(false));
+    often(F, Math.round(v / 0.03), 0.03, (i) => {
+      const o = { x: p.x, y: p.y + rand(0.3, 1.7), z: p.z },
+        a = i * 2.4,
+        r = 0.75;
+      // 体に巻きつき、床へも逃げる稲妻
+      w.fx.magic.crackle(o, 4, 0.9, BOLT, 0.14);
+      w.fx.magic.bolt(
+        { x: p.x + Math.sin(a) * r, y: 0.05, z: p.z + Math.cos(a) * r },
+        { x: p.x - Math.sin(a) * 0.3, y: 1.8, z: p.z - Math.cos(a) * 0.3 },
+        BOLT,
+        0.35,
+        0.14,
+      );
+      w.fx.blaze.light(p.x, p.z, 3.4, BOLT.a, 0.9 + i * 0.1);
+      w.fx.blaze.sparks(o.x, o.y, o.z, 3, BOLT, 5);
+      w.fx.addShake(0.12);
+    });
+  },
+  boltout: ({ F }, v = 0.3) => {
+    const { p, w } = F,
+      B = w.fx.blaze,
+      { x, z } = p;
+    B.ghost(p.model, 0.3, undefined, 2.4);
+    p.model.group.visible = false;
+    F.later(v, () => (p.model.group.visible = true));
+    for (let i = 0; i < 4; i++)
+      w.fx.magic.bolt({ x, y: 0.1, z }, { x: x + rand(-1, 1), y: 16, z: z + rand(-1, 1) }, BOLT, 1.1, 0.26);
+    B.pillar(x, z, 0.4, 16, BOLT, 0.26);
+    B.flare(x, 1.1, z, 1.8, BOLT, 0.16);
+    B.crack(x, z, 1.8, BOLT, 1.4);
+    w.fx.ring(x, z, 1.8, BOLT.b, 0.3);
+    w.fx.punch(0.4);
+    audio.cue('el.bolt', 1, 1.1);
+    audio.sfx('dodge');
+  },
+  descend: ({ F }) => {
+    F.p.model.group.visible = true;
+    thunder(F, F.p, 0.5);
+  },
   quake: ({ F }, v = 0.6) => {
     const { p, w } = F,
       B = w.fx.blaze,
@@ -2074,16 +2119,22 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   storm: ({ F }, v = 1.2) => {
     const { p, w } = F;
     often(F, Math.round(v / 0.028), 0.028, (i) => {
+      const aloft = w.living.some((o) => o.y > 0.6);
       for (const [k, q] of (p.weapon?.held.muzzles ?? []).entries()) {
         const t = { ...q },
           a = Math.atan2(t.x - p.x, t.z - p.z),
           y = t.y - 0.4 - ((i + k) % 4) * 0.3,
-          e = { x: t.x + Math.sin(a) * 9, y: Math.max(0.1, y - 0.6), z: t.z + Math.cos(a) * 9 };
+          // 打ち上げた相手がいれば、斜め上へ撃つ
+          e = {
+            x: t.x + Math.sin(a) * 9,
+            y: aloft ? t.y + rand(2, 5) : Math.max(0.1, y - 0.6),
+            z: t.z + Math.cos(a) * 9,
+          };
         w.fx.blaze.trace(t, e, i % 2 ? SLUG : p.hue, 0.12, 0.03);
         if (i % 3 === k) w.fx.shell(t.x, t.y, t.z);
         w.fx.blaze.flare(t.x, t.y, t.z, 0.42, p.hue, 0.06);
         if (i % 2 === k) w.fx.magic.bolt(t, e, p.hue, 0.4, 0.16);
-        if (i % 2) w.fx.blaze.sparks(e.x, 0.1, e.z, 2, p.hue, 4, 1);
+        if (i % 2 && !aloft) w.fx.blaze.sparks(e.x, 0.1, e.z, 2, p.hue, 4, 1);
       }
       if (i % 3 === 0) audio.sfx('shoot');
       w.fx.addShake(0.13);
@@ -2779,46 +2830,7 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     });
   },
   /** 雲から床まで貫く、特大の雷 */
-  judge: ({ F, f }) => {
-    const { w } = F,
-      B = w.fx.blaze;
-    audio.cue('el.bolt', 1, 0.6);
-    audio.cue('boom', 1, 0.7);
-    audio.sfx('break');
-    w.fx.flash = Math.max(w.fx.flash, 0.9);
-    w.fx.invert(0.06);
-    w.fx.punch(1);
-    w.fx.addShake(0.7);
-    w.fx.shock(f.x, 1, f.z);
-    vibrate([80, 30, 200]);
-    B.pillar(f.x, f.z, 0.9, 30, BOLT, 0.5);
-    B.crack(f.x, f.z, 4.4, BOLT, 2.6);
-    B.dome(f.x, 0.2, f.z, 3.6, BOLT, 0.45);
-    B.light(f.x, f.z, 9, 0x9ad0ff, 2);
-    w.fx.fireball(f.x, 0.5, f.z, 1.2);
-    B.smoke(f.x, 0.3, f.z, 18, DUST, 2.4, 1.8, 1);
-    w.fx.debris(f.x, f.z, 0.5, 38, 0x8a93a8);
-    w.fx.magic.scorch(f.x, f.z, 2.8, 1.4);
-    often(F, 12, 0.045, (i) => {
-      const a = i * 2.4,
-        r = i < 4 ? i * 0.12 : (i - 2) * 0.3;
-      B.bolt(f.x + Math.sin(a) * r, f.z + Math.cos(a) * r, 30, BOLT, i < 4 ? 11 : 4.5, 0.3);
-      // 床を這う電気
-      for (let q = 0; q < 3; q++) {
-        const g = a + q * 2.1,
-          s = rand(1.4, 4);
-        B.trace(
-          { x: f.x, y: 0.1, z: f.z },
-          { x: f.x + Math.sin(g) * s, y: rand(0.05, 0.5), z: f.z + Math.cos(g) * s },
-          BOLT,
-          0.14,
-          0.03,
-        );
-      }
-      w.fx.addShake(0.4);
-      if (i % 4 === 1) audio.cue('el.bolt', 0.7, 0.9);
-    });
-  },
+  judge: ({ F, f }) => thunder(F, f, 1),
   /** 床から氷の刃が順に突き出し、相手を貫く */
   spears: ({ F, f, a }) => {
     const { w } = F,
@@ -3307,6 +3319,48 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   },
 };
 
+/** 空から床まで、特大の雷を落とす。k は太さと、火の玉や煙の濃さ。1 より小さいと、中の人が見える */
+function thunder(F: Fight, f: { x: number; z: number }, k: number) {
+  const { w } = F,
+    B = w.fx.blaze;
+  audio.cue('el.bolt', 1, 0.6);
+  audio.cue('boom', 1, 0.7);
+  audio.sfx('break');
+  w.fx.flash = Math.max(w.fx.flash, 0.9);
+  w.fx.invert(0.06);
+  w.fx.punch(1);
+  w.fx.addShake(0.7);
+  w.fx.shock(f.x, 1, f.z);
+  vibrate([80, 30, 200]);
+  B.pillar(f.x, f.z, 0.9 * k, 30, BOLT, 0.5);
+  B.crack(f.x, f.z, 4.4, BOLT, 2.6);
+  B.dome(f.x, 0.2, f.z, 3.6, BOLT, 0.45);
+  B.light(f.x, f.z, 9, 0x9ad0ff, 2);
+  if (k >= 1) w.fx.fireball(f.x, 0.5, f.z, 1.2);
+  B.smoke(f.x, 0.3, f.z, Math.round(18 * k), DUST, 2.4, 1.8, 1);
+  w.fx.debris(f.x, f.z, 0.5, 38, 0x8a93a8);
+  w.fx.magic.scorch(f.x, f.z, 2.8, 1.4);
+  often(F, k >= 1 ? 12 : 6, 0.045, (i) => {
+    const a = i * 2.4,
+      r = i < 4 ? i * 0.12 : (i - 2) * 0.3;
+    B.bolt(f.x + Math.sin(a) * r, f.z + Math.cos(a) * r, 30, BOLT, (i < 4 ? 11 : 4.5) * k * k, 0.3);
+    // 床を這う電気
+    for (let q = 0; q < 3; q++) {
+      const g = a + q * 2.1,
+        s = rand(1.4, 4);
+      B.trace(
+        { x: f.x, y: 0.1, z: f.z },
+        { x: f.x + Math.sin(g) * s, y: rand(0.05, 0.5), z: f.z + Math.cos(g) * s },
+        BOLT,
+        0.14,
+        0.03,
+      );
+    }
+    w.fx.addShake(0.4);
+    if (i % 4 === 1) audio.cue('el.bolt', 0.7, 0.9);
+  });
+}
+
 /** 必殺技の締め。体力は、ここで一度に減る */
 function burst({ F, f, a, grand }: Scene, h: StageHit) {
   const { p, w } = F,
@@ -3349,6 +3403,14 @@ function burst({ F, f, a, grand }: Scene, h: StageHit) {
   w.cat.finish();
 }
 
+/** 敵全員の真ん中。動かせない大きな相手がいるときは、その手前にする */
+const center = (L: readonly Foe[], f: Foe, a: number) => {
+  const big = L.find((o) => o.fixed);
+  if (big) return { x: big.x - Math.sin(a) * (big.radius + 1.4), z: big.z - Math.cos(a) * (big.radius + 1.4) };
+  const n = L.length || 1,
+    sum = (k: 'x' | 'z') => (L.length ? L.reduce((q, o) => q + o[k], 0) : f[k]) / n;
+  return { x: sum('x'), z: sum('z') };
+};
 /** 舞台の技。1本の時計で、立ち位置・姿勢・相手・当たり・カメラ・光を進める */
 export function* staged(
   F: Fight,
@@ -3391,7 +3453,7 @@ export function* staged(
     else yield* dashTo(F, f, S.gap * size, false, true, S.fast);
   }
   const a = dirTo(p.x, p.z, f.x, f.z),
-    o0 = { x: f.x, z: f.z },
+    o0 = S.amid ? center(w.living, f, dirTo(p.x, p.z, f.x, f.z)) : { x: f.x, z: f.z },
     // 決め台詞の時刻を台本が決めているか
     told = S.cues.some(([, id]) => id === 'shout'),
     from = { x: p.x, z: p.z },
@@ -3559,6 +3621,23 @@ export function* staged(
             (herd[1] < last.at ? clamp((t - herd[1]) / (last.at - herd[1]), 0, 1) : 0)
           : 1;
       pack.forEach(({ o, x, z }, n) => {
+        if (S.amid) {
+          // その場から、真ん中の落雷に押し出されながら浮く
+          const r = Math.hypot(x, z),
+            y = track(L, t, 'y'),
+            to = Math.max(r, 1.9),
+            [ux, uz] = r > 0.3 ? [x / r, z / r] : [Math.sin(a), Math.cos(a)],
+            far = lerp(r, to, Math.min(1, y / 1.5));
+          o.hang({
+            x: o0.x + ux * far,
+            y: Math.max(0, y + Math.sin(t * 5 + n * 1.7) * 0.16 * Math.min(1, y)),
+            z: o0.z + uz * far,
+            dir: Math.atan2(-ux, -uz) + Math.sin(t * 3 + n) * 0.4,
+            key: key?.key,
+            t: t - (key?.t ?? 0) + n * 0.3,
+          });
+          return;
+        }
         if (!herd && o !== f && !grand) return;
         if (grand && o !== f) return;
         o.model.group.visible = !gone;
