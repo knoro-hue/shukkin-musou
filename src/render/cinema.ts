@@ -278,7 +278,8 @@ export class Cinema {
     m.rim(this.el.b, 0.45);
     // 斜めに向けた顔を、わずかに傾ける
     const b = m.bone;
-    b.head.rotateZ(0.05);
+    b.head.rotateX(view.mien.chin);
+    b.head.rotateZ(view.mien.tilt);
     m.group.updateMatrixWorld(true);
     const head = b.head.getWorldPosition(W),
       cam = this.cam,
@@ -286,8 +287,8 @@ export class Cinema {
       slide = ease(k * 5),
       drift = k,
       // 画面の縦に入れる高さ（m）と、頭の骨を置く高さ（0〜1、上が1）
-      high = (close ? 0.36 - k * 0.03 : lerp3(0.52, 0.41, 0.37, slide, drift) * (1 - out * 0.3)) * s,
-      line = close ? 0.52 : 0.56,
+      high = (close ? 0.36 - k * 0.03 : lerp3(0.48, 0.36, 0.33, slide, drift) * (1 - out * 0.3)) * s,
+      line = close ? 0.52 : 0.6,
       eye = head.y + 0.06 * s,
       y = eye - (line - 0.5) * high,
       d = high / 2 / th;
@@ -328,7 +329,7 @@ export class Cinema {
       at = Math.floor(k * n),
       open = !n || k < 0 || k >= 1 ? 0 : v ? Math.min(1, v.open * 1.15) : 0.45 + 0.4 * Math.sin((k * n - at) * Math.PI),
       now = this.lips[at] ?? -1;
-    for (let i = 0; i < 5; i++) this.mouth[i] = damp(this.mouth[i], i === now ? open * 0.6 : 0, 26, dt);
+    for (let i = 0; i < 5; i++) this.mouth[i] = damp(this.mouth[i], i === now ? open * 0.32 : 0, 26, dt);
     m.speech = { vowels: this.mouth, mien: this.view.mien };
   }
 }

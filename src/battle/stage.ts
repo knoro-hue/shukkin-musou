@@ -2067,6 +2067,11 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.sfx('swingHeavy');
     audio.cue('draw', 1, 0.8);
   },
+  cup: ({ F }, v = 1) => {
+    const n = 12;
+    often(F, n, 0.02, (i) => (F.p.model.cup = (i + 1) / n));
+    F.later(v, () => (F.p.model.cup = 0));
+  },
   melt: ({ F }, v = 2) => {
     const n = Math.round(v / 0.03);
     often(F, n, v / n, (i) => F.p.fade((i + 1) / n));

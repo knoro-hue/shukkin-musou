@@ -80,14 +80,14 @@ export function renderCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: Outf
   m.pose('stand', 0.2, 999);
   m.update(1);
   m.bone.head.rotateY(-0.12);
-  m.bone.head.rotateX(0.05);
-  m.bone.head.rotateZ(0.1);
+  m.bone.head.rotateX(BAND_MIEN.chin * 0.6);
+  m.bone.head.rotateZ(BAND_MIEN.tilt);
   m.group.updateMatrixWorld(true);
   const head = m.bone.head.getWorldPosition(new THREE.Vector3()),
     k = m.height / 1.75,
     high = 0.255 * k,
     d = high / 2 / Math.tan((cam.fov * Math.PI) / 360),
-    y = head.y + 0.068 * k,
+    y = head.y + 0.056 * k,
     // 顔は左寄り。視線の先の右側を空ける
     x = head.x + 0.115 * k;
   cam.position.set(x, y - 0.12 * d, head.z + d);

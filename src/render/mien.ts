@@ -7,6 +7,9 @@ export interface Mien {
   /** 口の両端を上げる */ grin: number;
   /** 片方の口の端だけを、さらに上げる */ left: number;
   right: number;
+  /** 下まぶたを持ち上げて、目を細める */ narrow: number;
+  /** あごを引く角度（rad）。上目づかいでにらむ */ chin: number;
+  /** 首をかしげる角度（rad） */ tilt: number;
   /** 片目を細める */ squintL: number;
   squintR: number;
   /** 瞳の向き [左へ, 上へ]（度） */ gaze: readonly [number, number];
@@ -15,6 +18,7 @@ export interface Mien {
 const PARTS: [RegExp, (m: Mien) => number][] = [
   [/_BRW_Angry$/, (m) => m.brow],
   [/_EYE_Angry$/, (m) => m.glare],
+  [/_EYE_Joy$/, (m) => m.narrow],
   [/_MTH_Fun$/, (m) => m.grin],
 ];
 /**

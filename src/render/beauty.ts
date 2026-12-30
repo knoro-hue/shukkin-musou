@@ -44,14 +44,14 @@ vec3 paint(vec3 c, vec3 n0, vec3 v){
   vec3 p = artP(), n = normalize(vArtN), ball = normalize(vec3(p.x * .8, (p.y + .7) * .5, p.z + 2.1)); ball.z *= uFront;
   float face = smoothstep(-3.8, -3.2, p.y) * smoothstep(-3., -1.6, p.z) * (1. - smoothstep(-2.1, -2.7, p.y) * smoothstep(-.8, -1.3, p.z)), s = -sign(uKey.x + .0001), side = p.x * s;
   n = normalize(mix(n, ball, .62 * face));
-  float d = dot(n, uKey), lit = smoothstep(-.03, .1, d - .02);
+  float d = dot(n, uKey), lit = smoothstep(-.012, .03, d - .02);
   // 前髪の影
   vec3 at = -vViewPosition; float e = uEyeM.w, hair = 0.;
   for (int i = 0; i < 4; i++) { vec3 q = at + vec3(-.2 - .05 * float(i / 2), .4 + .09 * float(i), 0.) * e; float z = texture2D(uHairZ, q.xy * uProj / -q.z * .5 + .5).r; hair += step(.001, z) * step(z, -at.z - .002); }
   lit *= 1. - smoothstep(.2, .7, hair * .25) * face;
   // あごの下は、首へ影を落とす
   lit *= 1. - (1. - face) * smoothstep(-5.6, -4.9, p.y - p.x * uKey.x * .3);
-  vec3 warm = c * vec3(1., .985, .96), dim = vivid(c * vec3(.82, .56, .62), 1.04);
+  vec3 warm = c * vec3(1., .985, .96), dim = vivid(c * vec3(.64, .4, .43), 1.06);
   vec3 o = mix(dim, warm, lit);
   // 光と影の境目に、赤みのさした細い色
   o = mix(o, c * vec3(1., .58, .50), (1. - abs(lit * 2. - 1.)) * .4);
@@ -198,7 +198,7 @@ export class Beauty {
     ART.uAcc.value.set(accent);
     ART.uProj.value.set(cam.projectionMatrix.elements[0], cam.projectionMatrix.elements[5]);
     R.setFromMatrix4(M.copy(this.head.bone.matrixWorld).multiply(this.head.inv)).transpose();
-    ART.uKey.value.set(-0.62, 0.42, 0.66).transformDirection(cam.matrixWorld).applyMatrix3(R).normalize();
+    ART.uKey.value.set(-0.74, 0.3, 0.5).transformDirection(cam.matrixWorld).applyMatrix3(R).normalize();
     ART.uArt.value = 1;
     // 髪の奥行きだけを描く
     r.getDrawingBufferSize(SIZE);

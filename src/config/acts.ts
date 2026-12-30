@@ -46,6 +46,8 @@ export interface StageHit {
   /** 前へ回らずにそのまま倒れ、起き上がるまで伸びている秒数 */ flat?: number;
 }
 export type CueId =
+  /** こぶしをほどき、球を包む手にする。v は秒数 */
+  | 'cup'
   /** 姿が透けて消える・また現れる。v は秒数 */
   | 'melt'
   | 'emerge'
@@ -241,6 +243,7 @@ export type StageShot =
   | 'arm'
   | 'fogged'
   | 'summit'
+  | 'cradle'
   | 'takeoff'
   | 'zenith'
   | 'dunk'
@@ -909,6 +912,8 @@ export const STAGES = {
     gap: 3.6,
     ref: 'straight',
     lift: true,
+    // 宙でも地を踏むように、腰を据えて構える
+    level: true,
     // 一歩も歩かず、その場で気を溜める
     stay: true,
     glide: [1.58, 1.68],
@@ -942,7 +947,7 @@ export const STAGES = {
       { t: 0, shot: 'idol' },
       { t: 1.54, shot: 'duel', blend: 0.1 },
       { t: 2.0, shot: 'takeoff', blend: 0.14 },
-      { t: 2.36, shot: 'zenith', blend: 0.3 },
+      { t: 2.44, shot: 'cradle' },
       { t: 3.5, shot: 'heavenly', blend: 0.2 },
     ],
     cues: [
@@ -950,6 +955,7 @@ export const STAGES = {
       [0.36, 'wolf', 1.24],
       [1.58, 'dash', 0.1],
       [1.9, 'launch', 0.5],
+      [2.2, 'cup', 3],
       [2.5, 'ball', 0.98],
       [3.2, 'line'],
       [3.54, 'skybeam', 1.1],

@@ -271,6 +271,7 @@ export class Player {
     // 姿を消す技の途中で場面が変わっても、消えたままにしない
     this.model.group.visible = true;
     this.fade(0);
+    this.model.cup = 0;
     if (this.weapon) this.weapon.held.strict = false;
     this.snap = this.twirl = 0;
     this.blade = null;

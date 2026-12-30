@@ -367,6 +367,7 @@ export class CharModel {
   /** 手を運ぶ先（世界の座標）と、その強さ。[左, 右] */
   readonly carry = [0, 1].map(() => ({ to: new THREE.Vector3(), k: 0 }));
   /** 手の形。fist は握りこぶし、hilt は柄に巻き付ける */ grasp: 'open' | 'fist' | 'hilt' = 'open';
+  /** 握りこぶしをほどく度合い（0〜1）。1 で、球を包むように指を丸めた手 */ cup = 0;
   /** 刃を前へ倒すために、手首を曲げる角度。[左, 右] */ readonly cock = [0, 0];
   private gauge: Palm | null = null;
   /** モデルから測った手の寸法 */
@@ -386,7 +387,7 @@ export class CharModel {
   private fold(dt: number, snap: boolean) {
     const s = this.sway;
     if (!s) return;
-    const want = this.grasp === 'open' ? 0 : 1;
+    const want = this.grasp === 'open' ? 0 : 1 - this.cup;
     if (!want && this.thumb < 0.002) return;
     this.thumb = snap ? want : this.thumb + (want - this.thumb) * (1 - Math.exp(-14 * dt));
     const p = this.palm,
@@ -923,7 +924,8 @@ export class CharModel {
     });
     if (this.grasp !== 'open') {
       const c = this.grasp === 'hilt' ? this.palm.curl : CURL;
-      for (const [b, s, n] of FINGERS) this.bones[b].quaternion.setFromAxisAngle(AHEAD, s * c[n]);
+      for (const [b, s, n] of FINGERS)
+        this.bones[b].quaternion.setFromAxisAngle(AHEAD, s * c[n] * (1 - this.cup * (n ? 0.62 : 0.8)));
     }
     this.fold(dt, snap);
   }
