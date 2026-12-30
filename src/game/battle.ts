@@ -17,7 +17,7 @@ import { LIFE } from '../config/life';
 import { SHADOW } from '../config/look';
 import { JOKER, RIVALS, VILLAINS } from '../config/rivals';
 import { MAX_FOES } from '../config/tuning';
-import { BREAK } from '../config/turns';
+import { BREAK, RANKS } from '../config/turns';
 import { dirTo, pick } from '../core/math';
 import { victoryAt } from '../config/stance';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
@@ -432,13 +432,7 @@ export abstract class BattleFlow extends HomeFlow {
   }
   private place(f: Fighter, i: number, b: Battle) {
     const w = this.world,
-      [x, z] = [
-        [0, -2.6],
-        [-2.1, -3.3],
-        [2.1, -3.3],
-        [-3.9, -2.3],
-        [3.9, -2.3],
-      ][i],
+      [x, z] = RANKS[i],
       c = { model: f.model(), name: (f.rare ? RARES[f.rare].name : '') + f.name, who: f.who },
       m = f.id === 'joker' ? new Joker(w, x, z, c) : new Mob(w, f.id, x, z, i, c),
       rv = [...RIVALS, ...VILLAINS].find((q) => q.id === f.who),

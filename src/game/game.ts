@@ -719,6 +719,7 @@ export class Game extends MenuFlow {
       w.time += real;
     }
     if (this.mode === 'home') this.homeTick(real);
+    else audio.flow(null);
     for (const f of w.foes)
       if (f instanceof Mob) {
         f.dir = f.dirToPlayer;

@@ -22,9 +22,9 @@ export const FURY = {
 };
 /** 能力解放によるやる気の後押し：始めの値と上限に足す量、たまる量と消費の倍率、技で倒したときに戻る割合 */
 export const BOOST = { start: 25, cap: 50, gain: 1.35, thrift: 0.82, refund: 0.5 };
-/** 必殺技・ユニット必殺の威力の倍率と、奥義の倍率。奥義は闘気を倍使うので、最も重い技の3倍半ほどを一撃で出す */
-export const FINISH = 2;
-export const FINISH_ARTE = 5;
+/** 必殺技・ユニット必殺の威力の倍率と、奥義の倍率。奥義は闘気を倍使うので、さらに重い */
+export const FINISH = 5;
+export const FINISH_ARTE = 15;
 export const GUARD = {
   /** 防御を選んでから次の番まで：受けるダメージの倍率 */ taken: 0.5,
   /** 回復する割合 */ heal: 0.06,
@@ -67,6 +67,14 @@ export const STEP = { dash: { base: 0.24, perM: 0.08, max: 0.85 }, back: 0.5, fo
  */
 export const DIVE = { from: 0.25, full: 0.9, max: 1.05, rate: 20, turn: 16 };
 export const HOME = { x: 0, z: 3.4 };
+/** 敵の並ぶ所。前に3人、後ろに2人。全体攻撃の引きに、5人とも収まる幅にする */
+export const RANKS: readonly (readonly [number, number])[] = [
+  [0, -2.6],
+  [-2.1, -3.3],
+  [2.1, -3.3],
+  [-1.2, -4.6],
+  [1.2, -4.6],
+];
 
 /** 締めの1撃で飛ばす勢い（m/秒）。fling は後ろへ大きく、launch は蹴り上げ・斬り上げで真上へ。宙では勢いが落ちにくく、床で1度弾む */
 export const FLING = {

@@ -191,10 +191,10 @@ export const ARTES: Record<GearId, SpecialDef> = {
   },
   // 本をしまって手を合わせ、長く唱えてから、両手を解き放つ。黒い炎の龍が、うねりながら相手を呑む
   psy: {
-    name: '邪王炎殺黒龍殺',
-    read: 'じゃおうえんさつこくりゅうさつ',
+    name: '黒龍殺',
+    read: 'こくりゅうさつ',
     line: '封は、解いた',
-    cry: '邪王炎殺黒龍殺！',
+    cry: '黒龍殺！',
     time: 6.8,
     word: 'ゴォォォッ',
     element: 'fire',

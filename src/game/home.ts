@@ -97,6 +97,7 @@ export abstract class HomeFlow extends WorkFlow {
       m = p.model,
       [x, z] = HOME.sofa;
     this.demo = null;
+    audio.readyFlow();
     p.dropWeapon();
     m.group.rotation.x = 0;
     m.shut = false;
@@ -579,6 +580,7 @@ export abstract class HomeFlow extends WorkFlow {
   /** 動きの1コマ：体を寝かせ、足音を鳴らし、時間が来たら結果へ */
   protected homeTick(real: number) {
     const d = this.move;
+    audio.flow(d && !d.over ? (d.k === 'shower' ? 'shower' : d.k === 'cook' ? 'sizzle' : null) : null);
     if (!d) return;
     const was = d.t;
     d.t += real;
@@ -586,8 +588,6 @@ export abstract class HomeFlow extends WorkFlow {
     const loud = !d.over;
     if (loud) d.show(d.t / d.sec);
     this.player.model.group.visible = d.k !== 'shower';
-    if (loud && (d.k === 'shower' || d.k === 'cook') && Math.floor(d.t * 5) !== Math.floor(was * 5))
-      audio.sfx(d.k === 'shower' ? 'rain' : 'sizzle');
     if (loud && d.k === 'vit' && Math.floor(d.t * 2.9) !== Math.floor(was * 2.9)) audio.sfx('push');
     if (loud && d.k === 'int' && Math.floor(d.t / 1.1) !== Math.floor(was / 1.1)) audio.sfx('paper');
     if (loud && d.k === 'sleep' && d.t > d.sec - 1 && was <= d.sec - 1) this.ui.fade(true, '……');

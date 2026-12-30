@@ -4,7 +4,7 @@ import type { Command } from '../battle/fight';
 import { Mob } from '../battle/foe';
 import { RANK_MAX } from '../config/arms';
 import { describe, STYLES } from '../config/moves';
-import { BREAK, HOME } from '../config/turns';
+import { BREAK, HOME, RANKS } from '../config/turns';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { armState } from '../life/arms';
 import { newLife, type Life } from '../life/life';
@@ -17,12 +17,6 @@ import { Look } from './look';
 
 export const GEARS = Object.keys(WEAPONS) as GearId[];
 /** 再生の速さ */ const RATES = [1, 0.5, 0.25];
-/** 木人の立ち位置 */
-const SPOTS: [number, number][] = [
-  [0, -2.6],
-  [-2.1, -3.3],
-  [2.1, -3.3],
-];
 /** くり返すとき、次に打つまで（秒） */ const REST = 0.7;
 
 /** 何も失わない、全部を極めた体。保存には残さない */
@@ -89,7 +83,7 @@ export class Dojo {
       play: (k) => this.play(k),
       again: () => this.last && this.play(this.last),
       gear: (g) => this.gear(g),
-      foes: () => this.crowd(w.foes.length > 1 ? 1 : SPOTS.length),
+      foes: () => this.crowd(w.foes.length > 1 ? 1 : RANKS.length),
       rate: () => (this.rateI = (this.rateI + 1) % RATES.length),
       loop: () => (this.loop = !this.loop),
       freeze: () => this.freeze(!this.frozen),
@@ -124,6 +118,8 @@ export class Dojo {
       colors: () => this.h.vrm().colors(),
       paint: (part, hex) => this.h.vrm().paint(part, hex),
     });
+    // 全体攻撃の届き方が分かるよう、始めから大勢を並べる
+    this.crowd(RANKS.length);
     this.show();
   }
   stop() {
@@ -194,7 +190,7 @@ export class Dojo {
     }
     while (w.foes.length < n) {
       const i = w.foes.length,
-        f = new Mob(w, 'mate', ...SPOTS[i], i, { model: dummyModel(), name: '木人', bare: true });
+        f = new Mob(w, 'mate', ...RANKS[i], i, { model: dummyModel(), name: '木人', bare: true });
       f.steady(BREAK.mob);
       f.model.closeup = true;
       f.present();
@@ -284,7 +280,7 @@ export class Dojo {
       frozen: this.frozen,
       rate: this.rate,
       loop: this.loop,
-      many: this.h.world.foes.length > 1,
+      crowd: this.h.world.foes.length,
       t: this.t,
       phase: this.scene()?.phase ?? '',
       total: notes.list.length,

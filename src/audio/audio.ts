@@ -1,6 +1,7 @@
 import type { StyleId } from '../config/moves';
 import { Bgm } from './bgm';
 import type { CueId } from './cues';
+import { Flow, type FlowId } from './flow';
 import { Kit } from './kit';
 import type { TrackId } from './tracks';
 import { BUSES, DUCK, lineOf, NAMED, SLOTS, type Bus } from '../config/voice';
@@ -36,9 +37,7 @@ type Sfx =
   | 'clear'
   | 'charge'
   | 'copier'
-  | 'push'
-  | 'rain'
-  | 'sizzle';
+  | 'push';
 
 /** 録音の音に置き換えるもの [音, 大きさ, 高さ]。~ は、いま持っている武器の音になる */
 const RECORDED: Partial<Record<Sfx, [CueId | '~swing' | '~big' | '~hit' | '~smash', number, number?]>> = {
@@ -71,6 +70,7 @@ class AudioEngine {
   private volume = 0.7;
   private bgm = new Bgm();
   private kit = new Kit();
+  private flows = new Flow();
   readonly voice = new VoiceController();
   /** 曲・効果音・声・カットインの声。別々の大きさで、master にまとまる */ private bus!: Record<Bus, GainNode>;
   /** 強い一撃の間だけ曲を下げる */ private dip!: GainNode;
@@ -198,6 +198,14 @@ class AudioEngine {
     s.stop(at + len + 0.02);
   }
 
+  /** 流れ続ける音。null で止める。毎コマ呼んでよい */
+  flow(id: FlowId | null) {
+    if (this.ctx) this.flows.set(this.ctx, this.bus.SFX, id);
+  }
+  /** 自宅に入ったら、使う前に取り寄せておく */
+  readyFlow() {
+    for (const id of ['shower', 'sizzle'] as const) void this.flows.fetch(id).catch(() => undefined);
+  }
   /** 録音の音を鳴らす。まだ読めていなければ false */
   cue(id: CueId, gain = 1, rate = 1, delay = 0): boolean {
     const c = this.ctx;
@@ -375,12 +383,6 @@ class AudioEngine {
       case 'copier':
         this.tone(t, 90, 30, 0.6, 'square', 0.6);
         this.burst(t, 0.4, 900, 1, 'lowpass', this.bus.SFX, 100);
-        break;
-      case 'rain':
-        this.burst(t, 0.42, 5200, 0.16, 'highpass');
-        break;
-      case 'sizzle':
-        this.burst(t, 0.3, 6800, 0.1, 'highpass');
         break;
       case 'push':
         this.tone(t, 240, 330, 0.07, 'square', 0.22);

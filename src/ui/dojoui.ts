@@ -19,7 +19,7 @@ export interface DojoView {
   frozen: boolean;
   rate: number;
   loop: boolean;
-  many: boolean;
+  /** 木人の数 */ crowd: number;
   t: number;
   phase: string;
   total: number;
@@ -208,7 +208,7 @@ export class DojoUi {
       v.frozen,
       v.rate,
       v.loop,
-      v.many,
+      v.crowd,
       v.total,
       this.pinned,
       this.opt,
@@ -245,7 +245,7 @@ export class DojoUi {
           b('step', '1コマ', off),
           b('rate', `速さ ${v.rate === 1 ? '1' : v.rate === 0.5 ? '1/2' : '1/4'}`, v.rate < 1 ? 'on' : ''),
           b('loop', 'くり返す', v.loop ? 'on' : ''),
-          b('foes', `木人 ${v.many ? 3 : 1}`),
+          b('foes', `木人 ${v.crowd}`),
           b('menu', '一覧を固定', this.pinned ? 'on' : ''),
           b('look', '見た目'),
           b('book', `感想を渡す${v.total ? ` ${v.total}` : ''}`),
