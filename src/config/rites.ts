@@ -32,7 +32,20 @@ const RAD = Math.PI / 180,
 const DOWN: V3 = [0.55, -1, -0.15];
 const pair = (h: Hand) => ({ L: h, R: h });
 export type RiteId =
-  'book' | 'chant' | 'aim' | 'release' | 'seal' | 'pray' | 'well' | 'unleash' | 'raise' | 'untie' | 'grip' | 'thrust';
+  | 'book'
+  | 'chant'
+  | 'aim'
+  | 'release'
+  | 'seal'
+  | 'pray'
+  | 'well'
+  | 'unleash'
+  | 'raise'
+  | 'untie'
+  | 'grip'
+  | 'thrust'
+  | 'lather'
+  | 'rinse';
 export const RITES: Record<RiteId, Rite> = {
   // 構え：開いた本を右手で胸の前に持ち、左手は下げておく
   book: {
@@ -123,6 +136,23 @@ export const RITES: Record<RiteId, Rite> = {
     rate: 8,
     square: true,
   },
+  // シャワーで髪を洗う：両手を頭に添え、左右の手を互い違いに動かす
+  lather: {
+    L: { at: [0.17, 0.72, -0.14], palm: [-1, -0.2, 0], tip: [-0.5, 1, -0.3], elbow: [0.7, 1, 0.35], curl: 0.4 },
+    R: { at: [0.2, 0.58, -0.3], palm: [-1, -0.2, 0], tip: [-0.5, 1, -0.3], elbow: [0.6, 1, -0.35], curl: 0.6 },
+    bow: -0.28,
+    rate: 9,
+    square: true,
+    tip: -0.07,
+  },
+  rinse: {
+    L: { at: [0.2, 0.58, -0.2], palm: [-1, -0.2, 0], tip: [-0.5, 1, -0.3], elbow: [0.7, 1, 0.35], curl: 0.6 },
+    R: { at: [0.17, 0.72, -0.24], palm: [-1, -0.2, 0], tip: [-0.5, 1, -0.3], elbow: [0.6, 1, -0.35], curl: 0.4 },
+    bow: -0.28,
+    rate: 9,
+    square: true,
+    tip: -0.07,
+  },
   // 暴れる右腕を、左手で押さえこむ
   grip: {
     L: { at: [-0.12, -0.42, 0.44], palm: [-0.5, -0.6, 0.5], tip: [-0.8, 0.1, 0.5], elbow: [1, -0.8, 0], curl: 0.8 },
@@ -159,12 +189,16 @@ const HANDS = new Set<string>([
 export const riteOf = (pose: string, t: number): RiteId | null =>
   pose === 'mind'
     ? 'book'
-    : HANDS.has(pose)
-      ? (pose as RiteId)
-      : pose === 'swing:invoke'
-        ? t < -0.2
-          ? 'chant'
-          : t < -0.09
-            ? 'aim'
-            : 'release'
-        : null;
+    : pose === 'lather'
+      ? Math.sin(t * 7) > 0
+        ? 'lather'
+        : 'rinse'
+      : HANDS.has(pose)
+        ? (pose as RiteId)
+        : pose === 'swing:invoke'
+          ? t < -0.2
+            ? 'chant'
+            : t < -0.09
+              ? 'aim'
+              : 'release'
+          : null;

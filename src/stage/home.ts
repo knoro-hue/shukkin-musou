@@ -450,6 +450,7 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
       shadow.update(dt);
     },
     dispose() {
+      shadow.dispose();
       disposeGroup(group);
     },
   };

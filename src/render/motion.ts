@@ -195,6 +195,8 @@ const MAP: Record<string, (t: number) => Play> = {
     over: { clip: 'drive', t: 0.2, bones: ARMS },
     add: { head: [0.3 + S(t * 0.6) * 0.03, S(t * 0.8) * 0.1, 0] },
   }),
+  /** 立って髪を洗う。腕は config/rites.ts の形に合わせる */
+  lather: loop('stand'),
   /** 台に向かって料理する */
   cook: (t) => ({
     ...loop('stand')(t),

@@ -214,10 +214,10 @@ export abstract class HomeFlow extends WorkFlow {
         yaw: k === 'str' ? -0.75 : -1.75,
       };
     } else if (k === 'shower') {
-      // くもりガラスの奥は、湯気と、ぼけた人影だけを見せる
+      // くもりガラスの奥は、にじんだ本人と湯気を見せる
       const x = this.def.half - BATH.w / 2,
         z = this.def.zMin + BATH.d;
-      at(x, z - 0.8, 0, 'stand');
+      at(x - 0.27, z - 0.4, 1.35, 'lather');
       cat.stay(x + 0.2, z + 0.8, -2.7);
       if (this.world.stage.steam) this.world.stage.steam.at = { p: [x, 0.5, z - 0.5], w: 1, h: 2.1 };
       if (this.world.stage.shadow) this.world.stage.shadow.on = true;

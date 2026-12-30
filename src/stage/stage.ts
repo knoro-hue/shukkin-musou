@@ -263,7 +263,7 @@ export class Stage {
   get steam() {
     return this.scenery.steam;
   }
-  /** シャワーのガラスに映る人影 */
+  /** シャワーの磨りガラス越しに見える主人公 */
   get shadow() {
     return this.scenery.shadow;
   }
