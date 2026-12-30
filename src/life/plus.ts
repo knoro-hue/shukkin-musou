@@ -30,7 +30,7 @@ export function empower(l: Life): Life {
 /** 使った分を元に戻す。ふつうの始め方では何もしない */
 export function refill(l: Life) {
   if (!l.plus) return;
-  l.money = Math.max(l.money, PLUS.money);
+  l.money = PLUS.money;
   l.gems = Math.max(l.gems, PLUS.gems);
   for (const id of SHARD_IDS) l.shards[id] = Math.max(l.shards[id] ?? 0, PLUS.shards);
   for (const id of ITEM_IDS) l.bag[id] = BAG_MAX;

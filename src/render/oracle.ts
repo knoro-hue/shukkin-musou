@@ -215,7 +215,7 @@ export class Oracle {
     for (let i = 0; i < SHARDS; i++) this.shards.setMatrixAt(i, new THREE.Matrix4());
     this.wave = add(
       new THREE.Mesh(
-        new THREE.PlaneGeometry(9, 9),
+        new THREE.PlaneGeometry(12, 12),
         new THREE.ShaderMaterial({
           ...GLOW,
           uniforms: { ...u, uK: this.shardK },
@@ -228,6 +228,8 @@ export class Oracle {
       ),
       6,
     );
+    // 武器より奥に置き、形を白く飛ばさない
+    this.wave.position.z = -2.2;
     // --- 飛んでいるときの、流れる光の線
     const line = new THREE.BoxGeometry(0.02, 0.02, 1);
     this.streaks = add(
