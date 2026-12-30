@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { kitOf } from '../save/kit';
 import type { V3 } from './geo';
+import { plant } from './tufts';
 
 /**
  * 猫「もちゃ」の体と塗り。形は src/cat/mocha.bin（tools/cat/sculpt.mjs が彫る）。
- * 主人公たちと同じセル画の絵柄：大きな毛の房、くっきりした塗り分け、描いた瞳。色は元の形での場所から決める
+ * 主人公たちと同じセル画の絵柄：小さな毛束（tufts.ts）、くっきりした塗り分け、描いた瞳。色は元の形での場所から決める
  */
 /** 右目の中心（左右対称）と、鼻 */
 export const EYE: V3 = [0.044, 0.374, 0.265];
@@ -25,8 +26,6 @@ const rgb = (hex: number) => `vec3(${new THREE.Color(hex).toArray().map((v) => v
 /** p は元の形での場所、z は (頭, 尻尾, 耳の内側, くぼみ) */
 export const DYE = `
 float cutAt(float e, float x){ float w = fwidth(x) * .7 + 1e-5; return smoothstep(e - w, e + w, x); }
-// 毛の流れ。細く短い線を、まばらに描く
-float strand(vec3 p){ float u = (p.x * .8 + p.z) * 62. + p.y * 9., i = floor(u), r = fract(sin(i * 91.7) * 437.5), v = fract(p.y * (7. + r * 3.) + r * 7.), t = sin(min(1., v / .55) * 3.1416); return (1. - cutAt(.11 * t, abs(fract(u) - .5))) * step(v, .55) * step(.35, r); }
 float jag(float x){ return abs(fract(x) - .5) * 2.; }
 vec3 dyeAt(vec3 p, vec4 z){
   const vec3 INK = ${rgb(0x4a3128)}, BARK = ${rgb(0x7d5a42)}, DUST = ${rgb(0xa98563)}, GOLD = ${rgb(0xc99a63)}, SNOW = ${rgb(0xe0d8ce)}, ROSE = ${rgb(0xd99c90)};
@@ -157,12 +156,8 @@ export function faceSheet(): THREE.CanvasTexture {
   return sheet;
 }
 
-let made: {
-  body: THREE.BufferGeometry;
-  cast: THREE.BufferGeometry;
-  eyes: THREE.BufferGeometry;
-  mouth: THREE.BufferGeometry;
-} | null = null;
+type Coat = Record<'body' | 'fur' | 'edge' | 'cast' | 'eyes' | 'mouth', THREE.BufferGeometry>;
+let made: Coat | null = null;
 /** 体・目・口の形。1匹ぶんを使い回す */
 export function coatOf() {
   if (made) return made;
@@ -245,5 +240,9 @@ export function coatOf() {
       3,
     ),
   );
-  return (made = { body, cast, eyes: part(0, 2, 0.5), mouth: part(2, 3, 0) });
+  const fur = plant(body),
+    edge = fur.clone();
+  // 輪郭線は半分の束で足りる
+  edge.setIndex(new THREE.BufferAttribute(fur.index!.array.slice(0, Math.floor(fur.index!.count / 18) * 9), 1));
+  return (made = { body, fur, edge, cast, eyes: part(0, 2, 0.5), mouth: part(2, 3, 0) });
 }

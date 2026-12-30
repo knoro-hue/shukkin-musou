@@ -214,7 +214,7 @@ export class CatModel {
       this.bones[i].position.set(at[0] - o[0], at[1] - o[1], at[2] - o[2]);
       if (p >= 0) this.bones[p].add(this.bones[i]);
     });
-    const { body, cast, eyes, mouth } = coatOf(),
+    const { body, fur, edge, cast, eyes, mouth } = coatOf(),
       root = new THREE.Group();
     root.scale.setScalar(SIZE);
     root.add(this.bones[0]);
@@ -238,6 +238,14 @@ export class CatModel {
     add(extra, m);
     add(eyes, decalMaterial(this.lids));
     add(mouth, decalMaterial(faceSheet()));
+    add(fur, coatMaterial(true));
+    // 毛束の輪郭線は奥へずらし、体の外側の縁だけに出す
+    const rim = outlineMaterial(0.0022);
+    rim.side = THREE.DoubleSide;
+    rim.polygonOffset = true;
+    rim.polygonOffsetFactor = 14;
+    rim.polygonOffsetUnits = 6000;
+    add(edge, rim);
     add(body, line);
     add(cast, m);
     caster(this.parts.pop()!);

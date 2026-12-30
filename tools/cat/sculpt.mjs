@@ -1,6 +1,6 @@
 /**
  * 猫「もちゃ」を彫る：node tools/cat/sculpt.mjs → src/cat/mocha.bin
- * 主人公たちと同じ絵柄にするため、毛は1本ずつではなく、大きな房のかたまりで作る。配布素材は使わない。
+ * 主人公たちと同じ絵柄にするため、毛は1本ずつではなく、ふくらみと小さな束で作る。配布素材は使わない。
  * 骨の番号は src/render/cat.ts の B、色は src/render/coat.ts が場所から塗り分ける
  */
 import fs from 'node:fs';
@@ -15,8 +15,13 @@ const two = (make, bone, zone = 0, gap = 0) => {
   put(make(1), bone, zone);
   put(make(-1), bone + gap, zone);
 };
-/** 毛の房。付け根から先へ細くなり、途中で垂れる */
+/**
+ * 毛のふくらみ。大きなものは先を丸めて、なだらかな土台にする（細かい毛束は src/render/coat.ts が植える）。
+ * 耳まわりの短いものだけ、先をとがらせる
+ */
 const lock = (p, d, len, r, bone, zone = 0, sag = 0.25, k = 0.012) => {
+  const soft = len > 0.04;
+  if (soft) [len, k] = [len * 0.74, 0.034];
   const n = hypot(...d),
     at = [0, 0.38, 0.72, 1].map((t) => [
       p[0] + ((d[0] * t) / n) * len,
@@ -25,8 +30,8 @@ const lock = (p, d, len, r, bone, zone = 0, sag = 0.25, k = 0.012) => {
     ]);
   [
     [r, r * 0.86],
-    [r * 0.86, r * 0.5],
-    [r * 0.5, r * 0.06],
+    [r * 0.86, r * (soft ? 0.74 : 0.5)],
+    [r * (soft ? 0.74 : 0.5), r * (soft ? 0.42 : 0.06)],
   ].forEach(([a, b], i) => put(rod(at[i], at[i + 1], a, b, k), bone, zone));
 };
 const pair = (p, d, ...rest) => {
@@ -137,7 +142,7 @@ for (let i = 0; i < 4; i++) {
 lock([0, 0.58, -0.308], [0, 0.8, 0.55], 0.085, 0.032, 8, 2, 0);
 
 const f = field(L),
-  body = carve(L, [-0.2, -0.005, -0.5], [0.2, 0.7, 0.34], 0.0052, 7600),
+  body = carve(L, [-0.2, -0.005, -0.5], [0.2, 0.7, 0.34], 0.0052, 6400),
   n = body.c.length,
   J = [],
   W = [],

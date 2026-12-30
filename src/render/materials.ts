@@ -229,22 +229,49 @@ export function toonMaterial(side: THREE.Side = THREE.FrontSide): THREE.MeshToon
   m.userData.key = 'cel';
   return painted(m, 0.5, { flat: true, cel: true });
 }
-/** 猫の体。人物と同じ2色の塗りに、毛の房の谷の影を1段足す。模様は、元の形での場所から塗り分ける */
-export function coatMaterial(): THREE.MeshToonMaterial {
-  const m = new THREE.MeshToonMaterial();
+/**
+ * 猫の体と毛束。人物と同じ2色の塗り。模様は、元の形での場所から塗り分ける。
+ * fur：毛束。色も影も生え際のもので塗り、裏返っていても同じ明るさにする
+ */
+export function coatMaterial(fur = false): THREE.MeshToonMaterial {
+  const m = new THREE.MeshToonMaterial({ side: fur ? THREE.DoubleSide : THREE.FrontSide });
   m.onBeforeCompile = (sh) => {
     celled(sh, 0.0, 0.035, 0.5);
     sh.vertexShader =
-      'attribute vec4 aZone; varying vec4 vZone; varying vec3 vRest;\n' +
-      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = aZone; vRest = position;');
+      `attribute vec4 aZone; ${fur ? 'attribute vec3 aRest; ' : ''}varying vec4 vZone; varying vec3 vRest;\n` +
+      sh.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>\nvZone = aZone; vRest = ${fur ? 'aRest' : 'position'};`,
+      );
     sh.fragmentShader =
       `varying vec4 vZone; varying vec3 vRest;\n${DYE}` +
-      sh.fragmentShader.replace(
-        '#include <color_fragment>',
-        'diffuseColor.rgb = dyeAt(vRest, vZone) * mix(1., .74, strand(vRest) * step(vZone.x + vZone.z, .5)); diffuseColor.rgb *= mix(vec3(1.), vec3(.74, .66, .68), cutAt(.62, vZone.w));',
-      );
+      sh.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          'diffuseColor.rgb = dyeAt(vRest, vZone); diffuseColor.rgb *= mix(vec3(1.), vec3(.8, .73, .74), cutAt(.62, vZone.w));',
+        )
+        .replace(
+          '#include <normal_fragment_begin>',
+          fur
+            ? 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'
+            : '#include <normal_fragment_begin>',
+        );
   };
-  m.customProgramCacheKey = () => 'coat';
+  if (fur) {
+    const before = m.onBeforeCompile;
+    // 毛束どうしの段差に、線を引かせない
+    m.onBeforeCompile = (sh, r) => {
+      before.call(m, sh, r);
+      sh.uniforms.uMark = HAIR_MARK;
+      sh.fragmentShader =
+        'uniform float uMark;\n' +
+        sh.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          '#include <opaque_fragment>\nif (uMark > .5) gl_FragColor.a = .5;',
+        );
+    };
+  }
+  m.customProgramCacheKey = () => (fur ? 'coat-fur' : 'coat');
   return m;
 }
 /** 猫の目と口。顔の表面に貼る絵。影の側でも暗く沈ませない */
