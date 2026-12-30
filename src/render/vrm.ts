@@ -76,6 +76,14 @@ const SIDES = [
     knee: '.46',
     top: '.93',
   },
+  /** 体つき。脚を長く、胴を短くし、腰から下の布を細く見せる */ FIGURE = {
+    leg: 1.2,
+    trunk: 0.82,
+    hips: 0.87,
+    waist: 0.92,
+    thigh: 0.78,
+    shin: 0.76,
+  },
   /** 髪の骨に足す風の強さ、束ごとのやわらかさの幅 */ BREEZE = { wind: 5, soft: [0.85, 1.25], drag: [1.05, 1.5] },
   /** 体の移動のうち、揺れに伝えない割合。[髪, 服] */ CARRY = [0.68, 0.92],
   /** これより大きく離れたら、飛んだとみなして揺れを止める（m） */ JUMP = 0.8,
@@ -294,7 +302,8 @@ export class VrmBody {
     /** 用意したモデルの id */ readonly id = '',
     tall = 1,
   ) {
-    if (tall !== 1) this.stretch(tall);
+    // 端末から選んだモデルは、元の体つきのまま
+    if (id) this.stretch(tall);
     const h = vrm.humanoid,
       at = (n: VRMHumanBoneName) => h.getNormalizedBoneNode(n),
       meta = vrm.meta as { metaVersion?: string; title?: string; name?: string };
@@ -364,9 +373,9 @@ export class VrmBody {
           : /UpperArm|LowerArm/.test(n)
             ? new THREE.Vector3(k, w, w)
             : /Leg/.test(n)
-              ? new THREE.Vector3(w, k * 1.05, w)
+              ? new THREE.Vector3(w, k * FIGURE.leg, w)
               : /hips|spine|hest|neck/.test(n)
-                ? new THREE.Vector3(w, k * 0.92, w)
+                ? new THREE.Vector3(w, k * FIGURE.trunk, w)
                 : new THREE.Vector3(w, w, w);
     root.updateMatrixWorld(true);
     root.traverse((o) => was.set(o, o.matrixWorld.clone()));
@@ -379,7 +388,7 @@ export class VrmBody {
     // 足首より下は足の伸びに合わせる。床の高さは変えない
     const foot = h.getRawBoneNode('leftFoot')!,
       ankle = at(foot).y,
-      rise = (hip.y - ankle) * k * 1.05 + ankle * w;
+      rise = (hip.y - ankle) * k * FIGURE.leg + ankle * w;
     const walk = (o: THREE.Object3D, up: THREE.Matrix4 | null) => {
       const n = human.get(o);
       let m = up;
@@ -1001,8 +1010,10 @@ export class VrmBody {
       ['hand', 0.9],
       ['fing1', 0.9],
       ['fing2', 0.9],
-      ['leg1', 0.96],
-      ['leg2', 0.96],
+      ['hips', FIGURE.hips],
+      ['spine', FIGURE.waist],
+      ['leg1', FIGURE.thigh],
+      ['leg2', FIGURE.shin],
     ] as const) {
       size[n][0] *= k;
       size[n][2] *= k;

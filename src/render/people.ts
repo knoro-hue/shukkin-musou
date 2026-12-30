@@ -463,7 +463,7 @@ function drape(g: THREE.BufferGeometry, at: (name: string) => THREE.Vector3) {
         r = Math.hypot(x, z) || 1e-4,
         turn = Math.atan2(x, z),
         // 足はひざから下がまっすぐ落ちて裾が広がり、そではひじから下にゆとりが出る
-        wide = leg ? 0.03 + 0.2 * smooth(t * 1.05 - 0.15) : 0.02 + 0.12 * smooth(t * 1.3 - 0.2),
+        wide = leg ? 0.01 + 0.12 * smooth(t * 1.05 - 0.15) : 0.01 + 0.06 * smooth(t * 1.3 - 0.2),
         fold =
           (leg ? 0.0042 : 0.003) * smooth(t * 1.2) * (Math.sin(turn * 4 + a.x * 40) + 0.5 * Math.sin(turn * 7 + t * 5)),
         // 裾と袖口には、余った布が横にたまる
@@ -480,7 +480,7 @@ function drape(g: THREE.BufferGeometry, at: (name: string) => THREE.Vector3) {
       if (w > 0.05 && t > 0) {
         const r = Math.hypot(P.x, P.z) || 1e-4,
           turn = Math.atan2(P.x, P.z),
-          add = (r * 0.1 * t + 0.0042 * t * (Math.sin(turn * 7 + 1) + 0.6 * Math.sin(turn * 11 + 2))) * w;
+          add = (r * 0.03 * t + 0.0042 * t * (Math.sin(turn * 7 + 1) + 0.6 * Math.sin(turn * 11 + 2))) * w;
         dx += (P.x / r) * add;
         dz += (P.z / r) * add;
       }
