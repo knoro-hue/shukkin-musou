@@ -21,7 +21,6 @@ export const DROP_ARM = 0.08;
 export type Goods = {
   shard?: ShardId;
   money?: number;
-  /** 魔晶石。種類は回すたびに決まる */ orb?: boolean;
   n: number;
   w: number;
 };
@@ -37,7 +36,7 @@ export const GOODS4: Goods[] = [
   { shard: 'cost', n: 30, w: 3 },
   { shard: 'guts', n: 30, w: 3 },
   { shard: 'top', n: 8, w: 3 },
-  { orb: true, n: 1, w: 4 },
+  { shard: 'post', n: 60, w: 4 },
   { shard: 'trump', n: 3, w: 1 },
 ];
 /** 仮の販売所。実際の請求はなく、支払い情報も扱わない */

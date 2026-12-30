@@ -141,14 +141,10 @@ describe('武器の成長', () => {
   it('古い保存や壊れた値を直す', () => {
     const l = reviveLife({
       hero: 'shino',
-      arms: { fists: { rank: 99, kind: 8, kinds: [7], nodes: ['x' as never], slots: [7] } },
+      arms: { fists: { rank: 99, kind: 8, kinds: [7], nodes: ['x' as never] } },
     });
-    expect(l.arms.fists).toEqual({ rank: LR_MAX, kind: 0, kinds: [0], nodes: [], slots: [] });
+    expect(l.arms.fists).toEqual({ rank: LR_MAX, kind: 0, kinds: [0], nodes: [] });
     expect(l.shards).toEqual({});
-    // 魔晶石のなかった頃の保存には、はじめの2つを配る
-    const o = reviveLife({ day: 3 });
-    expect(o.arms[o.gear]!.slots).toEqual([1, 2]);
-    expect(o.orbs.map((q) => q.id)).toEqual(['power', 'life']);
   });
   it('派生に必要なランクは上限以内', () => {
     for (const n of NODE_IDS) expect(NODES[n].rank).toBeLessThanOrEqual(RANK_MAX);

@@ -1,6 +1,6 @@
 /**
  * 道具。体力とやる気を戻す。戦いでは「道具」、ふだんは一時停止の「持ち物」から使う。
- * 店は街にある3軒と、路地の闇商人（売り物は config/orbs.ts）。店員の場所と売り場は、story/script.ts と stage/storefronts.ts
+ * 店は街にある3軒と、路地の闇商人（売り物は config/crystal.ts）。店員の場所と売り場は、story/script.ts と stage/storefronts.ts
  */
 export type ItemId = 'bandage' | 'salve' | 'elixir' | 'drink' | 'burger' | 'meal' | 'coffee' | 'sandwich' | 'cake';
 export type StoreId = 'drug' | 'burger' | 'cafe' | 'dark' | 'wear';
@@ -29,7 +29,7 @@ export const STORES: Record<StoreId, { name: string; note: string; at: [number, 
   burger: { name: 'テイジバーガー', note: '食事は、体力とやる気の両方が戻る', at: [-72.5, -98.6, 0] },
   cafe: { name: '喫茶 ひとやすみ', note: '飲み物と甘い物は、やる気がよく戻る', at: [-16.4, -57, Math.PI / 2] },
   wear: { name: '洋装店 いとぐち', note: '', at: [-16.6, -33.4, Math.PI / 2] },
-  dark: { name: '闇の魔晶石商', note: '', at: [-57.6, -79.4, Math.PI] },
+  dark: { name: '闇のカケラ商', note: '', at: [-57.6, -79.4, Math.PI] },
 };
 /** 1種類につき持てる数 */
 export const BAG_MAX = 9;

@@ -12,7 +12,7 @@ import { perfect } from '../life/plus';
 import { rankUp, unlock, useKind } from '../life/arms';
 import { ITEMS } from '../config/items';
 import { held, itemNote } from '../life/items';
-import { buyOrb, setOrb } from '../life/orbs';
+import { buyShard, canLight, light } from '../life/crystal';
 import { audio, setVibrate, vibrate } from '../audio/audio';
 import type { BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
@@ -49,7 +49,6 @@ import { RANK_MAX, rankPrice } from '../config/arms';
 import { GACHA } from '../config/gacha';
 import { bossWord, weakWord, WORDS, type WordId } from '../config/guide';
 import { armState, lacking } from '../life/arms';
-import { socketsOf, wornOn } from '../life/orbs';
 import { Guide, type Scene } from './guide';
 import { Screen } from '../ui/screen';
 import { Ui, type MenuActions } from '../ui/ui';
@@ -285,8 +284,8 @@ export class Game extends MenuFlow {
         rank: (g) => this.forged(() => rankUp(this.life, g)),
         unlock: (g, n) => this.forged(() => unlock(this.life, g, n)),
         kind: (g, i) => this.forged(() => useKind(this.life, g, i)),
-        orb: (g, slot, u) => this.forged(() => setOrb(this.life, g, slot, u)),
-        buyOrb: (id) => this.forged(() => buyOrb(this.life, id)),
+        light: (p, q) => this.forged(() => light(this.life, p, q)),
+        buyShard: (i) => this.forged(() => buyShard(this.life, i)),
         perfect: (g) => this.forged(() => perfect(this.life, g)),
       },
       bag: (back) => this.openBag(back),
@@ -895,7 +894,7 @@ export class Game extends MenuFlow {
         [l.debt > 0, 'debt'],
         [theme === 'home' && l.fed !== l.day, 'hungry'],
         [theme !== 'office' && arm.rank < RANK_MAX && !lacking(l, rankPrice(arm.rank)), 'forge'],
-        [socketsOf(arm.rank) > arm.slots.filter(Boolean).length && l.orbs.some((o) => !wornOn(l, o.uid)), 'orbs'],
+        [canLight(l), 'crystal'],
         [theme !== 'office' && l.gems >= GACHA.single, 'gems'],
         [theme === 'home' && l.gym !== l.day, 'gym'],
         [theme === 'office', 'mates'],

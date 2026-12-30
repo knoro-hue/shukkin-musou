@@ -2313,45 +2313,6 @@ button {
 .arms.n8 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-/* 魔晶石の穴 */
-.holes {
-  display: flex;
-  justify-content: space-evenly;
-  gap: 8px;
-}
-.hole {
-  position: relative;
-  width: 54px;
-  height: 54px;
-  padding: 10px;
-  border-radius: 50%;
-  color: var(--ice);
-  background: radial-gradient(circle, var(--void) 45%, var(--deep));
-  border: 1px solid var(--line);
-  --cut: #0b1626;
-}
-.hole svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.hole.set {
-  background: radial-gradient(circle at 35% 30%, #2c5674, #0b1a2b 75%);
-}
-.hole.on {
-  outline: 2px solid var(--ice);
-  outline-offset: 3px;
-}
-.hole.shut {
-  padding: 0;
-  border-style: dashed;
-  color: var(--mid);
-  opacity: 0.75;
-}
-.hole small {
-  font: 500 14px/1.15 var(--gothic);
-  letter-spacing: -1px;
-}
 .sheet .hint {
   margin: 8px 0;
   min-height: 43px;
@@ -2378,29 +2339,6 @@ button {
 .sheet .btn.item.orb {
   position: relative;
   padding-left: 50px;
-}
-.orb u {
-  display: block;
-  grid-column: 1 / -1;
-  height: 3px;
-  background: var(--faint);
-}
-.orb u s {
-  display: block;
-  height: 100%;
-  background: var(--line);
-}
-/* 狭い画面では、石を1列に並べる */
-.sheet .grid.orbs {
-  grid-template-columns: minmax(0, 1fr);
-}
-.holes {
-  gap: 4px;
-}
-.hole {
-  width: 46px;
-  height: 46px;
-  padding: 8px;
 }
 .arms:is(.n9, .n10) {
   gap: 4px;
@@ -3104,181 +3042,9 @@ button {
   font: 500 17px/0.8 var(--latin);
 }
 
-/* 魔晶石の明細：見出しと分類は動かず、中の行だけを送る */
-.sheet .kinds {
-  flex: none;
-  gap: 3px;
-}
-.sheet .kinds .tab {
-  color: var(--ice);
-  border: 0 solid var(--line);
-  border-bottom-width: 1px;
-  font: 700 15px var(--gothic);
-  letter-spacing: 0;
-}
-.sheet .kinds .tab.on {
-  border-bottom-width: 3px;
-}
-.ledger {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  font: 500 14px/1.25 var(--gothic);
-  --cols: minmax(88px, 0.8fr) 2fr 104px 34px;
-}
-.ledger.bag {
-  --cols: minmax(88px, 0.8fr) 2fr 30px 66px 24px;
-}
-.ledger > p,
-.ledger .line {
-  display: grid;
-  grid-template-columns: var(--cols);
-  gap: 0 8px;
-  align-items: center;
-  width: 100%;
-  padding: 3px 8px;
-  text-align: left;
-}
-.sheet .ledger > p {
-  flex: none;
-  margin: 0;
-  font-size: 14px;
-  color: var(--mid);
-  border-bottom: 1px solid var(--line);
-}
-.ledger .scroller {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-.ledger .scroller.more {
-  -webkit-mask: linear-gradient(#000 86%, transparent);
-  mask: linear-gradient(#000 86%, transparent);
-}
-.ledger .line {
-  min-height: 44px;
-  color: var(--ice);
-  background: none;
-  border: 0;
-  border-bottom: 1px solid var(--faint);
-  font: inherit;
-  letter-spacing: 0;
-}
-.ledger .line:nth-child(even) {
-  background: #9cc4dc14;
-}
-.ledger .line.got {
-  box-shadow: inset 3px 0 var(--ice);
-}
-.ledger .line.on {
-  background: #9cc4dc52;
-}
-.ledger .line b {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font: 700 15px/1.15 var(--gothic);
-  color: #fff;
-}
-.ledger svg {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  --cut: #0b1626;
-}
-.ledger i,
-.fitted i {
-  display: inline-block;
-  margin-right: 8px;
-  font-style: normal;
-}
-.ledger em {
-  font-style: normal;
-  text-align: right;
-}
-.ledger .no {
-  opacity: 0.65;
-}
-.ledger u {
-  display: block;
-  height: 3px;
-  margin-top: 2px;
-  background: var(--faint);
-}
-.ledger u s {
-  display: block;
-  height: 100%;
-  background: var(--line);
-}
-.sheet .ledger .none {
-  padding: 18px 8px;
-}
-.fitted {
-  font: 500 14px/1.35 var(--gothic);
-}
-.sheet .fitted p {
-  margin: 0;
-  font-size: 14px;
-  text-align: left;
-}
-.fitted p:first-child {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  min-height: 43px;
-}
-.fitted .sum b {
-  margin-right: 8px;
-  color: var(--mid);
-}
-.sheet .main > .holes {
-  flex: none;
-  justify-content: flex-start;
-  gap: 12px;
-  padding: 5px 5px 2px;
-}
-.sheet .main > .holes .hole {
-  width: 48px;
-  height: 48px;
-  padding: 8px;
-}
-.sheet .main > .holes .hole.shut {
-  padding: 0;
-}
-.sheet .main > .holes .hole small {
-  display: block;
-  margin: 0;
-  line-height: 1.1;
-}
 /* 闇商人の店 */
 .sheet.black {
   background: radial-gradient(circle at 20% 20%, #142a4cf5, #03060cfa 70%);
-}
-.sheet .main > .holes {
-  gap: 6px;
-}
-.ledger {
-  --cols: 80px 1fr 92px 30px;
-}
-.ledger.bag {
-  --cols: 80px 1fr 26px 56px 20px;
-}
-.ledger > p,
-.ledger .line {
-  gap: 0 5px;
-  padding: 3px 4px;
-}
-.ledger .line b {
-  gap: 4px;
-}
-.ledger svg {
-  width: 20px;
-  height: 20px;
-}
-.sheet .fitted small {
-  display: block;
-  font-size: 14px;
 }
 
 /* 木人道場 */
@@ -3821,4 +3587,89 @@ button {
 }
 .sheet.closet.whole {
   background: linear-gradient(#060b1460, transparent 16% 86%, #081220e0);
+}
+
+/* 結晶盤。上いっぱいに螺旋を描き、下に値段と札を置く */
+.board > .main {
+  overflow: visible;
+  pointer-events: auto;
+}
+.board > .main.more {
+  -webkit-mask: none;
+  mask: none;
+}
+.sheet.board::before {
+  display: none;
+}
+.sheet .lattice {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 62cqh;
+  margin: 0;
+  touch-action: none;
+}
+.board > .side {
+  z-index: 1;
+  gap: 6px;
+}
+.board > .main > .path {
+  margin: 0 0 auto;
+  pointer-events: none;
+  background: linear-gradient(90deg, #060b14b0, transparent);
+}
+.path b {
+  font: 700 22px/1.25 var(--mincho);
+  letter-spacing: 0.08em;
+}
+.path p {
+  font: 500 14px/1.45 var(--gothic);
+}
+.sheet.board {
+  isolation: isolate;
+  background: linear-gradient(#050b16, #050b16 50%, #081220);
+}
+.node-info {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 10px;
+  padding: 7px 12px 8px;
+  background: var(--brace), #0a1524e6;
+}
+.node-info b {
+  font: 700 19px var(--mincho);
+  color: #fff;
+}
+.node-info em {
+  font: 700 14px/26px var(--gothic);
+  font-style: normal;
+  color: var(--ice);
+}
+.node-info p {
+  grid-column: 1 / span 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.node-info p > i {
+  padding: 0 8px;
+  font: 700 15px/24px var(--gothic);
+  font-style: normal;
+  color: var(--void);
+  background: var(--ice);
+}
+.paths .tab {
+  flex-direction: column;
+  gap: 0;
+  min-height: 48px;
+  font: 700 20px/1.1 var(--mincho);
+  background: #0a1524;
+}
+.paths .tab small {
+  font: 500 14px/1 var(--latin);
+}
+.board .btn.main {
+  touch-action: none;
 }

@@ -1,16 +1,16 @@
 import { KINDS, LR_MAX, NODE_IDS, SHARD_IDS } from '../config/arms';
 import { CAT, CAT_IDS } from '../config/cats';
 import { BAG_MAX, ITEM_IDS } from '../config/items';
-import { ORB_IDS, ORBS, SOCKET } from '../config/orbs';
 import { PLUS } from '../config/plus';
 import { SHOP } from '../config/grow';
 import type { GearId } from '../config/weapons';
 import { armState } from './arms';
+import { fillBoard } from './crystal';
 import { fillCloset } from './closet';
 import { freshCat } from './cats';
 import type { Life } from './life';
 
-/** 強くてニューゲームの持ち物にする。武器は全系統・全種類、魔晶石は全種が最高のレベル */
+/** 強くてニューゲームの持ち物にする。武器は全系統・全種類、結晶盤は全部灯っている */
 export function empower(l: Life): Life {
   l.plus = true;
   l.lv = PLUS.lv;
@@ -22,12 +22,7 @@ export function empower(l: Life): Life {
   }
   for (const k of Object.keys(l.skill) as (keyof Life['skill'])[]) l.skill[k] = PLUS.skill;
   for (const id of CAT_IDS) l.cats[id] = { ...freshCat(id), lv: Math.min(CAT.max, PLUS.cat), bond: 100 };
-  // 始めからはめてある2つは残し、足りない分を足す
-  let uid = Math.max(0, ...l.orbs.map((o) => o.uid));
-  for (const id of ORB_IDS)
-    while (l.orbs.filter((o) => o.id === id).length < (ORBS[id].dark ? PLUS.dark : PLUS.orbs))
-      l.orbs.push({ uid: ++uid, id, xp: 0 });
-  for (const o of l.orbs) o.xp = SOCKET.xp[2];
+  fillBoard(l);
   fillCloset(l);
   refill(l);
   l.start.money = l.money;

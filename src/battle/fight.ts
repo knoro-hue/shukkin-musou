@@ -355,7 +355,7 @@ export class Fight {
     this.guarding = false;
     this.rounds++;
     p.addGauge(ZEAL.turn);
-    // 霊泉の魔晶石
+    // 霊泉の結晶
     const well = Math.min(p.maxHp - p.hp, p.maxHp * p.traits.regen);
     if (well >= 1) {
       p.heal(well);
@@ -422,7 +422,7 @@ export class Fight {
     this.phase = 'watch';
     this.engage([]);
     if (p.cheerN) p.cheerN--;
-    // 双星の魔晶石：間を空けずに、もう一度動く
+    // 双星の結晶：間を空けずに、もう一度動く
     if (w.living.length && Math.random() < p.traits.again) {
       weight = 0;
       w.events.popup(TEXT.again, p.x, 2.7, p.z, 'perfect');

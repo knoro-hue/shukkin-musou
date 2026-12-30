@@ -1,6 +1,5 @@
 import type { StyleId } from '../config/moves';
 import type { ItemId } from '../config/items';
-import type { OrbId } from '../config/orbs';
 
 /**
  * 操作ボタンの絵。武器の影絵を1つ描いておき、弱・強・必殺で傾きと軌跡を変えて使う。
@@ -60,57 +59,6 @@ const SKILL: Record<StyleId, string> = {
     line('M0 -20 17.300 10h-34.600zM0 20 17.300 -10h-34.600z', 2.2) +
     '<circle r="5"/>',
 };
-/** 魔晶石の絵。種類ごとの印 */
-export const ORB: Record<OrbId, string> = {
-  power: at(SWORD, 0, 1.05),
-  keen: '<path d="M-28 0C-16 -18 16 -18 28 0 16 18 -16 18 -28 0z"/><circle r="9.500" fill="var(--cut)"/><circle r="4.500"/>',
-  life: '<path d="M0 25C-16 12 -25 3 -25 -9c0 -14 18 -18 25 -5 7 -13 25 -9 25 5C25 3 16 12 0 25z"/>',
-  zeal: line('M0 -26a26 26 0 1 1 -22 12', 4.4) + '<path d="M0 -14 9 4H2l0 12 -11 -18h7z"/>',
-  haste: '<circle r="24"/><circle r="18.500" fill="var(--cut)"/>' + line('M0 -12V0l9 6', 4),
-  guard:
-    '<path d="M0 -28c8 5 15 7 23 7 1 22 -6 38 -23 49 -17 -11 -24 -27 -23 -49 8 0 15 -2 23 -7z"/>' +
-    cut('M0 -18v34M-14 -4h28', 2.6),
-  // 黒い太陽
-  ruin:
-    Array.from({ length: 8 }, (_, i) => at('<path d="M-4 -17 0 -30l4 13z"/>', i * 45)).join('') +
-    '<circle r="16"/><circle cx="5" cy="-3" r="10" fill="var(--cut)"/>',
-  tyrant: '<path d="M-27 18 -28 -14l14 12L0 -24l14 22 14 -12 -1 32z"/>' + cut('M-26 11h52', 3),
-  ogre:
-    '<path d="M-20 -4C-28 -12 -28 -20 -24 -28c2 9 7 12 13 14h22c6 -2 11 -5 13 -14 4 8 4 16 -4 24 2 18 -8 30 -20 30S-22 14 -20 -4z"/>' +
-    cut('M-13 0l9 5M13 0l-9 5M-9 14h18', 3.4),
-  reaper: line('M-12 28 10 -22', 4.4) + '<path d="M11 -26C-4 -30 -22 -24 -28 -8c12 -8 24 -9 34 -4z"/>',
-  truth:
-    '<path d="M-28 4C-16 -13 16 -13 28 4 16 20 -16 20 -28 4z"/><circle cy="4" r="9" fill="var(--cut)"/><path d="M0 -5v18" stroke="currentColor" stroke-width="4"/>' +
-    line('M0 -18v-10M-15 -14l-5 -9M15 -14l5 -9', 3.4),
-  heaven:
-    line('M0 -28 26 17h-52z', 3.6) +
-    '<path d="M-14 4C-8 -4 8 -4 14 4 8 12 -8 12 -14 4z"/><circle cy="4" r="3.600" fill="var(--cut)"/>',
-  aurora:
-    '<path d="M0 -30 6 -6 30 0 6 6 0 30 -6 6 -30 0 -6 -6z"/>' +
-    line('M-19 -19l7 7M19 -19l-7 7M-19 19l7 -7M19 19l-7 -7', 3),
-  phoenix:
-    '<path d="M0 -26c5 5 5 9 3 13 9 -1 18 -7 26 -15 0 18 -8 28 -20 31L0 28 -9 3C-21 0 -29 -10 -29 -28c8 8 17 14 26 15 -2 -4 -2 -8 3 -13z"/>',
-  ocean: line(
-    'M-28 -14c7 -9 14 -9 19 0s12 9 19 0 11 -9 18 0M-28 3c7 -9 14 -9 19 0s12 9 19 0 11 -9 18 0M-28 20c7 -9 14 -9 19 0s12 9 19 0 11 -9 18 0',
-    5,
-  ),
-  fount: '<path d="M0 -29C10 -13 18 -4 18 8A18 18 0 0 1 -18 8C-18 -4 -10 -13 0 -29z"/>' + cut('M0 -2v18M-9 7H9', 4),
-  fang: '<path d="M-26 -18c16 7 36 7 52 0L20 -4 14 24 7 -1h-14L-14 24 -20 -4z"/>',
-  adamant: '<path d="M-15 -22h30L29 -6 0 27 -29 -6z"/>' + cut('M-28 -6h56M-11 -6 0 26 11 -6M-11 -6 0 -21 11 -6', 2.4),
-  mirror: '<ellipse cy="-7" rx="19" ry="21"/><path d="M-4 13h8v17h-8z"/>' + cut('M-9 -2 3 -17M-2 3 10 -12', 3),
-  sun: '<circle r="13"/>' + Array.from({ length: 8 }, (_, i) => at(line('M0 -19v-9', 4.4), i * 45)).join(''),
-  nought: line('M14 -20A24 24 0 1 0 23 -6', 6),
-  epoch:
-    '<path d="M-20 -28h40v7C20 -8 8 -4 6 0c2 4 14 8 14 21v7h-40v-7C-20 8 -8 4 -6 0 -8 -4 -20 -8 -20 -21z"/>' +
-    cut('M-12 -17h24M-11 20 0 11l11 9', 3),
-  gemini: at(`<path d="${STAR}"/>`, 0, 2.6, -11, 6) + at(`<path d="${STAR}"/>`, 0, 1.9, 15, -11),
-  midas: '<path d="M-14 -10h28l12 28h-52z"/><path d="M-7 -26H7l5 12h-24z"/>' + cut('M-17 -2h34M-21 8h42', 2.4),
-  sage:
-    '<path d="M-28 -18c10 -4 20 -3 28 3 8 -6 18 -7 28 -3v38c-10 -4 -20 -3 -28 3 -8 -6 -18 -7 -28 -3z"/>' +
-    cut('M0 -14v36M-20 -6h11M-20 4h11M9 -6h11M9 4h11', 2.6),
-};
-export const orbGlyph = (id: OrbId) =>
-  `<svg viewBox="-32 -32 64 64" fill="currentColor" aria-hidden="true">${ORB[id]}</svg>`;
 /** 道具の絵 */
 export const ITEM: Record<ItemId | 'bag', string> = {
   bag:
@@ -159,6 +107,9 @@ const DODGE =
   line('M7 -8 17 0 24 -5M4 -9 -9 -8 -13 1', 4.6) +
   line('M-1 6 11 12 7 25M-3 7 -11 16 -23 15', 5.4) +
   line('M-28 -14h12M-30 -4h9', 3, 0.7);
+const SHIELD =
+  '<path d="M0 -28c8 5 15 7 23 7 1 22 -6 38 -23 49 -17 -11 -24 -27 -23 -49 8 0 15 -2 23 -7z"/>' +
+  cut('M0 -18v34M-14 -4h28', 2.6);
 const RANGED = new Set<StyleId>(['stapler', 'psy']);
 
 export type PadIcon = 'light' | 'heavy' | 'skill' | 'dodge' | 'guard' | 'special';
@@ -166,7 +117,7 @@ export function glyph(id: StyleId, k: PadIcon): string {
   const w = WEAPON[id];
   let s = '';
   if (k === 'dodge') s = DODGE;
-  else if (k === 'guard') s = ORB.guard;
+  else if (k === 'guard') s = SHIELD;
   else if (k === 'skill') s = SKILL[id];
   else if (k === 'special')
     s =

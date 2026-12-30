@@ -4,8 +4,8 @@ import { GACHA, GOODS3, GOODS4, PACKS, type Goods } from '../config/gacha';
 import { WEAPONS } from '../config/weapons';
 import { armsOf, type Prize } from '../life/gacha';
 import type { Life } from '../life/life';
-import { MARK } from './forge';
-import { glyph, orbGlyph } from './glyphs';
+import { MARK } from './boardui';
+import { glyph } from './glyphs';
 import { RoomUi } from './roomui';
 
 export interface GachaActions {
@@ -49,11 +49,9 @@ export abstract class GachaUi extends RoomUi {
       art = (q: Prize) =>
         q.gear
           ? glyph(WEAPONS[q.gear].style, 'light')
-          : q.orb
-            ? orbGlyph(q.orb)
-            : q.goods!.shard
-              ? `<i class="shard">${MARK[q.goods!.shard]}</i>`
-              : '<i class="shard">円</i>',
+          : q.goods!.shard
+            ? `<i class="shard">${MARK[q.goods!.shard]}</i>`
+            : '<i class="shard">円</i>',
       el = this.open(
         `<div class="stand roll s${top}"><div class="drum"><u></u></div><i class="ball"></i></div><div class="prizes n${n}">${got
           .map(
@@ -89,7 +87,7 @@ export abstract class GachaUi extends RoomUi {
         return g
           .map(
             (q) =>
-              `${q.orb ? '魔晶石×1' : q.shard ? `${SHARDS[q.shard].name}×${q.n}` : `${num(q.money!)}円`} ${pct((rest(star) * q.w) / all)}`,
+              `${q.shard ? `${SHARDS[q.shard].name}×${q.n}` : `${num(q.money!)}円`} ${pct((rest(star) * q.w) / all)}`,
           )
           .join('、');
       },

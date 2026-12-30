@@ -277,7 +277,7 @@ export abstract class MenuFlow extends BattleFlow {
       return;
     }
     if (id === 'dark') {
-      this.ui.orbShop(this.life, this.actions.forge.buyOrb, leave, true);
+      this.ui.darkShop(this.life, this.actions.forge.buyShard, leave);
       return;
     }
     const open = () =>

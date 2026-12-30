@@ -10,7 +10,7 @@ import type { ShardId } from '../config/arms';
 import { reviveArms, type ArmState } from './arms';
 import { reviveBag, type Bag } from './items';
 import { STARTER_BAG } from '../config/items';
-import { reviveOrbs, starterOrbs, type Orb } from './orbs';
+import { freshBoard, reviveBoard, type Board } from './crystal';
 import { CAT_IDS, type CatId } from '../config/cats';
 import { reviveLevel } from './level';
 import { freshCat, growCat, myCat, reviveCats, type CatState } from './cats';
@@ -73,7 +73,7 @@ export interface Life {
   arms: Partial<Record<GearId, ArmState>>;
   shards: Partial<Record<ShardId, number>>;
   felled: Partial<Record<string, number>>;
-  /** 持っている魔晶石 */ orbs: Orb[];
+  /** 結晶盤の、灯した結晶 */ board: Board;
   /** 持っている道具 */ bag: Bag;
   /** 迎えた猫、連れて行く猫、最後に食べた日・なでた日・身代わりになった日 */
   cats: Partial<Record<CatId, CatState>>;
@@ -132,7 +132,7 @@ export const newLife = (
     arms: {},
     shards: {},
     felled: {},
-    orbs: [],
+    board: freshBoard(),
     bag: { ...STARTER_BAG },
     cats: { [CAT_IDS[0]]: freshCat(CAT_IDS[0]) },
     cat: CAT_IDS[0],
@@ -152,7 +152,6 @@ export const newLife = (
     lv: 1,
     exp: 0,
   };
-  starterOrbs(l);
   return l;
 };
 
@@ -178,8 +177,7 @@ export function reviveLife(old: Partial<Life>): Life {
   // 属性は、武器で決まる
   l.element = elementOf(WEAPONS[l.gear].style);
   l.bag = old.bag as Bag;
-  if (!old.orbs) l.orbs = undefined as unknown as Orb[];
-  reviveOrbs(l);
+  reviveBoard(l, old);
   reviveBag(l);
   reviveCats(l);
   reviveRoom(l);

@@ -1,7 +1,6 @@
 import { audio } from '../audio/audio';
 import { SHARD_IDS, SHARDS } from '../config/arms';
 import { ENCOUNTER, LEVEL } from '../config/battle';
-import { orbName } from '../config/orbs';
 import { MAX_FOES } from '../config/tuning';
 import type { CameraRig } from '../render/camera';
 import { need } from '../life/level';
@@ -214,9 +213,7 @@ export abstract class BattleUi extends SheetUi {
         ...(s.yen ? [row('お金', yen(s.yen, true))] : []),
         ...(s.gems ? [row('ジェム', `+${s.gems}`)] : []),
         ...SHARD_IDS.filter((id) => s.shards[id]).map((id) => row(SHARDS[id].name, `+${s.shards[id]}`)),
-        ...s.orbs.map((o) => row('魔晶石', orbName(o.id))),
         ...s.arms.map((a) => row('武器', `★${a.star} ${a.name}`)),
-        ...s.grown.map((o) => row('育った石', orbName(o.id))),
         ...(s.cat ? [row('猫', `Lv${s.cat} に育った`)] : []),
       ],
       e = this.open(

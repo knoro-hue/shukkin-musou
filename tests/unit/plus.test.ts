@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { KINDS, NODE_IDS, RANK_MAX, SHARD_IDS } from '../../src/config/arms';
 import { REWARD } from '../../src/config/battle';
 import { DELTA, LIFE } from '../../src/config/life';
-import { ORB_IDS, ORBS, SOCKET } from '../../src/config/orbs';
+import { PATH_IDS } from '../../src/config/crystal';
 import { PLUS } from '../../src/config/plus';
 import { SHOP } from '../../src/config/grow';
 import type { Step, Talk } from '../../src/story/types';
@@ -12,21 +12,18 @@ import { armState, rankUp } from '../../src/life/arms';
 import { draw } from '../../src/life/gacha';
 import { foeLevel } from '../../src/life/level';
 import { newLife, reviveLife, train } from '../../src/life/life';
-import { orbLv } from '../../src/life/orbs';
+import { canLight, nextOf } from '../../src/life/crystal';
 import { empower, perfect, refill } from '../../src/life/plus';
 
 describe('強くてニューゲーム', () => {
-  it('武器は全系統・全種類、魔晶石は全種が最高のレベル', () => {
+  it('武器は全系統・全種類、結晶盤は全部灯っている', () => {
     const l = empower(newLife(1));
     for (const { id } of SHOP) {
       expect(l.owned).toContain(id);
       expect(armState(l, id).kinds.length).toBe(KINDS[id].length);
     }
-    for (const id of ORB_IDS)
-      expect(l.orbs.filter((o) => o.id === id).length).toBe(ORBS[id].dark ? PLUS.dark : PLUS.orbs);
-    expect(l.orbs.every((o) => orbLv(o) === 3)).toBe(true);
-    expect(l.orbs.length).toBeLessThanOrEqual(SOCKET.max);
-    expect(new Set(l.orbs.map((o) => o.uid)).size).toBe(l.orbs.length);
+    for (const p of PATH_IDS) expect(nextOf(l, p), p).toBeNull();
+    expect(canLight(l)).toBe(false);
   });
   it('使っても元に戻り、最高まで鍛え続けられる', () => {
     const l = empower(newLife(1));

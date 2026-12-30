@@ -15,7 +15,7 @@ import { type Job } from '../life/jobs';
 import { refill } from '../life/plus';
 import { myCat } from '../life/cats';
 import { armOf, armState } from '../life/arms';
-import { traitsOf } from '../life/orbs';
+import { traitsOf } from '../life/crystal';
 import { apply, Focus, newLife, type Life } from '../life/life';
 import { SKILL_UP } from '../config/grow';
 import { Avatar, AVATAR, isVrm, parseVrm } from '../render/vrm';
@@ -457,8 +457,8 @@ export abstract class Flow {
     p.mine = arm;
     l.element = elementOf(WEAPONS[l.gear].style);
     p.element = imbued(WEAPONS[l.gear].style);
-    // 魔晶石
-    const t = traitsOf(l, l.gear);
+    // 結晶盤
+    const t = traitsOf(l);
     p.maxHp += t.life;
     p.hp = Math.min(p.hp, p.maxHp);
     p.power *= 1 + t.power;
@@ -486,7 +486,7 @@ export abstract class Flow {
       o = OUTFITS[outfit];
     if (on) {
       p.lives = p.traits.revive;
-      // 始動の魔晶石は、闘気も半分ためる
+      // 開戦時のやる気は、闘気にも半分ためる
       p.addFury(p.traits.start * 0.5);
       p.addGauge(p.traits.start + gainsOf(outfit, this.life.closet.on).start);
     }

@@ -32,7 +32,6 @@ export interface ArmState {
   /** 使っている種類と、持っている種類 */ kind: number;
   kinds: number[];
   nodes: NodeId[];
-  /** 穴にはめた魔晶石の番号。空きは 0 */ slots: number[];
 }
 /** 戦いで使う形にまとめたもの */
 export interface Arm extends Stats {
@@ -42,7 +41,7 @@ export interface Arm extends Stats {
   nodes: NodeId[];
   gifts: GiftId[];
 }
-export const freshArm = (): ArmState => ({ rank: 1, kind: 0, kinds: [0], nodes: [], slots: [] });
+export const freshArm = (): ArmState => ({ rank: 1, kind: 0, kinds: [0], nodes: [] });
 export const armState = (l: Life, g: GearId): ArmState => (l.arms[g] ??= freshArm());
 
 /** LRに進化した武器か */
@@ -88,7 +87,7 @@ export function lacking(l: Life, p: Price): string | null {
   const id = SHARD_IDS.find((q) => (l.shards[q] ?? 0) < (p[q] ?? 0));
   return id ? SHARDS[id].name : null;
 }
-function pay(l: Life, p: Price) {
+export function pay(l: Life, p: Price) {
   l.money -= p.money ?? 0;
   for (const id of SHARD_IDS) if (p[id]) l.shards[id] = (l.shards[id] ?? 0) - p[id]!;
 }
@@ -178,7 +177,6 @@ export function reviveArms(l: Life) {
       s.kinds = [...new Set([0, ...s.kinds.filter((i) => KINDS[g][i])])];
       if (!s.kinds.includes(s.kind)) s.kind = 0;
       s.nodes = [...new Set(s.nodes.map((n) => OLD_NODES[n] ?? n))].filter((n) => n in NODES);
-      s.slots = Array.isArray(s.slots) ? s.slots.map((u) => Number(u) || 0) : [];
       l.arms[g] = s;
     }
   }

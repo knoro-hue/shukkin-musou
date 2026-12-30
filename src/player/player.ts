@@ -22,7 +22,7 @@ import { lastHit, SPECIALS, type SpecialDef } from '../config/specials';
 import type { KeyId } from '../config/keys';
 import { PLAIN, type Arm } from '../life/arms';
 import { PLAIN_LIGHT, type Element } from '../config/look';
-import { NO_TRAITS, SOCKET, type Traits } from '../config/orbs';
+import { LEECH_MAX, NO_TRAITS, type Traits } from '../config/crystal';
 import { ELEMENT, imbued, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
 import type { P3 } from '../render/blaze';
@@ -73,7 +73,7 @@ export class Player {
   /** 受けるダメージの倍率、技に使うやる気の倍率、番の回る速さの倍率 */ taken = 1;
   thrift = 1;
   nimble = 1;
-  /** 武器にはめた魔晶石の効き目と、この戦いで起き上がれる残りの回数 */ traits: Traits = NO_TRAITS;
+  /** 結晶盤の効き目と、この戦いで起き上がれる残りの回数 */ traits: Traits = NO_TRAITS;
   lives = 0;
   /** 技に乗せる属性（色と効果） */ element: ElementDef = ELEMENT.fire;
   /** 武器の属性へ戻す。術や必殺が属性を持つなら、それに変える */
@@ -619,7 +619,7 @@ export class Player {
   land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
     const { w, arm } = this,
       crit = !!o.sure || (!o.quiet && Math.random() < arm.crit),
-      // 滅殺の魔晶石：強敵のほかは一撃で沈める
+      // 滅殺の結晶：強敵のほかは一撃で沈める
       reap = !o.quiet && !f.isBoss && !w.practice && Math.random() < this.traits.exec,
       total =
         (reap ? f.maxHp * 9 : 0) +
@@ -635,8 +635,8 @@ export class Player {
         o.hush && w.fight ? w.fight.later(o.hush, () => w.events.popup(...q)) : w.events.popup(...q),
       r = f.takeHit(this.infuse({ ...o, dmg: total, knock: o.knock * arm.knock, crush: o.crush * arm.stagger }));
     if (r === 'none') return false;
-    // 吸命の魔晶石
-    const suck = Math.min((before - Math.max(0, f.hp)) * this.traits.leech, this.maxHp * SOCKET.leech);
+    // 吸命の結晶
+    const suck = Math.min((before - Math.max(0, f.hp)) * this.traits.leech, this.maxHp * LEECH_MAX);
     if (suck >= 1 && this.hp < this.maxHp) {
       this.heal(suck);
       tell(`+${Math.round(suck)}`, this.x, 2.4, this.z, 'item');

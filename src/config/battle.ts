@@ -29,22 +29,22 @@ export const MERCY = { step: 0.12, min: 0.5 };
 /** 敵は主人公のレベルに合わせて強くなる。1レベルごとの伸び。武器や能力の育ちにも負けないようにする */
 export const FOE_GROW = { hp: 0.13, power: 0.038, exp: 0.12, yen: 0.05 };
 
-/** 倒したときの戦利品。lv は主人公のレベルとの差、yen は [下限, 上限]、shard はカケラを落とす確率、n はその個数（1個ずつ種類が決まる）、orb は魔晶石の確率 */
+/** 倒したときの戦利品。lv は主人公のレベルとの差、yen は [下限, 上限]、shard はカケラを落とす確率、n はその個数（1個ずつ種類が決まる）、lump はカケラのかたまりを落とす確率 */
 export interface Reward {
   lv: number;
   exp: number;
   yen: [number, number];
   shard: number;
   n: number;
-  orb: number;
+  lump: number;
 }
-const r = (lv: number, exp: number, yen: [number, number], shard = 0, n = 1, orb = 0): Reward => ({
+const r = (lv: number, exp: number, yen: [number, number], shard = 0, n = 1, lump = 0): Reward => ({
   lv,
   exp,
   yen,
   shard,
   n,
-  orb,
+  lump,
 });
 export type SpoilId = EnemyId | 'boss';
 export const REWARD: Record<SpoilId, Reward> = {
@@ -87,8 +87,8 @@ export interface Rare {
   power: number;
   exp: number;
   yen: number;
-  /** 必ず落とすカケラの追加と、魔晶石・★4の武器を落とす確率 */ shard: number;
-  orb: number;
+  /** 必ず落とすカケラの追加と、カケラのかたまり・★4の武器を落とす確率 */ shard: number;
+  lump: number;
   arm: number;
   /** 主人公の番がこの回数を過ぎると逃げる。0 は逃げない */ limit: number;
   /** まとう光 */ color: number;
@@ -103,7 +103,7 @@ export const RARES: Record<RareId, Rare> = {
     exp: 2,
     yen: 8,
     shard: 15,
-    orb: 0.1,
+    lump: 0.1,
     arm: 0,
     limit: 6,
     color: 0xffc22e,
@@ -117,11 +117,11 @@ export const RARES: Record<RareId, Rare> = {
     exp: 2.5,
     yen: 2,
     shard: 50,
-    orb: 0.6,
+    lump: 0.6,
     arm: 0,
     limit: 0,
     color: 0x5fd0ff,
-    line: 'カケラと魔晶石を抱えている！',
+    line: 'カケラを山ほど抱えている！',
   },
   legend: {
     name: '伝説の',
@@ -131,7 +131,7 @@ export const RARES: Record<RareId, Rare> = {
     exp: 6,
     yen: 6,
     shard: 60,
-    orb: 1,
+    lump: 1,
     arm: 1,
     limit: 0,
     color: 0xb866ff,
