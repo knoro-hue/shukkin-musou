@@ -63,7 +63,7 @@ function details() {
   return g.build(true);
 }
 
-export type CatPose = 'stand' | 'walk' | 'run' | 'sit' | 'leap' | 'swipe' | 'cheer' | 'sleep';
+export type CatPose = 'stand' | 'walk' | 'run' | 'sit' | 'leap' | 'swipe' | 'cheer' | 'sleep' | 'groom' | 'stretch';
 const flip = ([x, y, z]: V3): V3 => [-x, y, z];
 const limb = (c: V3[], root: number, first: number, right: boolean): [number, V3][] =>
   c.map((q, i) => [i ? first + i - 1 : root, right ? flip(q) : q]);
@@ -302,6 +302,22 @@ export class CatModel {
       r.z[B.br] = -0.2;
       r.y[B.head] = s(t * 0.5) * 0.45;
       tail(-0.5, 0.24, 1.6);
+    } else if (p === 'groom') {
+      // 座って前足をなめ、顔をぬぐう
+      const a = s(t * 7),
+        k = s(t * 0.9) > -0.2 ? 1 : 0;
+      r.body(46, 42, 20, k ? -26 + a * 6 : -4);
+      r.legs([[-14, 2, 74], k ? [58 + a * 8, 122 + a * 10, 160] : [-14, 2, 74]], [[84, -76, 84, 88]]);
+      r.y[B.head] = k ? -0.25 : s(t * 0.5) * 0.4;
+      r.z[B.bl] = 0.2;
+      r.z[B.br] = -0.2;
+      tail(-0.5, 0.2, 1.4);
+    } else if (p === 'stretch') {
+      // 前足を伸ばして胸を床へ、腰は高く
+      const a = s(t * 2.4) * 2;
+      r.body(-24 + a, -20 + a, 16, 6);
+      r.legs([[52, 70, 84]], [[14, -30, 6, 78]]);
+      tail(-0.75, 0.12, 3);
     } else if (p === 'cheer') {
       const a = s(t * 11) * 26;
       r.body(66, 62, 30, 2);

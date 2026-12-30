@@ -3,11 +3,12 @@ import { EXEC, MEET } from '../config/office';
 import { MY_SEAT } from '../config/stages';
 import { JOKER } from '../config/rivals';
 import { REWARD } from '../config/battle';
-import { PARTY, type PartyId } from '../config/street';
+import { JERK, PARTY, SPOTS as STANDS, type PartyId } from '../config/street';
+import { CATS } from '../config/cats';
 import { WORLD } from '../config/world';
 import { sagaNow } from './saga';
 import type { Job } from '../life/jobs';
-import { dateOf, dunning, roll, weekOf, yen } from '../life/life';
+import { dateOf, dunning, roll, weekOf, yen, type Life } from '../life/life';
 import { bossModel, enemyModel } from '../render/models';
 import { LOOKS } from './cast';
 import type { Ctx, NpcDef, SpotDef, Step, Talk } from './types';
@@ -40,20 +41,195 @@ export function* opening(c: Ctx): Talk {
     c.after.practice = true;
 }
 
-/** 日によって入れ替わる、通り道の困った人 */
-const JERKS = ['tout', 'phone', 'bump', 'loud', 'cutin'],
-  JERK_N = 3;
-export const jerksOf = (seed: number, day: number, evening: boolean) =>
-  JERKS.map((id, i) => ({ id, r: roll(seed, day, 100 + i + (evening ? 50 : 0)) }))
-    .sort((a, b) => a.r - b.r)
-    .slice(0, JERK_N)
-    .map((q) => q.id);
-function* jerk(c: Ctx, name: string, hello: string, opts: [string, string][], punch: string): Talk {
-  yield say(name, hello);
-  const a = yield fist('どうする？', [...opts.map(([t]) => t), punch]);
-  if (a === opts.length) c.after.hit = true;
-  else yield say(name, opts[a][1]);
+/** 相棒の猫。大事な場面でだけ、小声で口をはさむ */
+export const CAT = CATS.kinako.name;
+
+/** 通り道の迷惑な人 */
+interface Pest {
+  id: string;
+  name: string;
+  model: NpcDef['model'];
+  pose?: string;
+  hello: string;
+  /** 話で済ませる答えと、返事 */ opts: [string, string][];
+  punch: string;
+  /** いきなり向かってくる日の台詞 */ rage: string;
+  /** 猫の一言 */ cat: string;
 }
+const PESTS: Pest[] = [
+  {
+    id: 'tout',
+    name: '強引な客引き',
+    model: () => enemyModel('tout'),
+    hello: 'お兄さんお兄さん！ 朝から一杯どう？ 逃がさないよ〜。',
+    opts: [
+      ['仕事なので', 'マジメだねぇ。帰りも待ってるよ！'],
+      ['条例違反ですよ', 'うっ……今日は、風が強いな……。'],
+    ],
+    punch: '殴って黙らせる',
+    rage: '一杯付き合うまで、ここは通さないよ！ 腕ずくでもね！',
+    cat: 'こいつは信用ならないにゃ。',
+  },
+  {
+    id: 'phone',
+    name: '歩きスマホの男',
+    model: () => enemyModel('phone'),
+    pose: 'phone',
+    hello: '……（ドン）あ？ 今いいとこなんだけど。',
+    opts: [
+      ['すみません', '……（見てもいない）'],
+      ['前を見てください', '見てるよ。画面を。'],
+    ],
+    punch: '前を見せてやる',
+    rage: 'おい、今ので負けたんだけど！？ どうしてくれんだよ！',
+    cat: 'ぶつかってきたのは、あっちだにゃ。ぶっ飛ばしちゃえ！',
+  },
+  {
+    id: 'bump',
+    name: 'ぶつかってくる男',
+    model: LOOKS.uncle,
+    hello: 'チッ。どこ見て歩いてんだ。（わざとぶつかってきた）',
+    opts: [
+      ['無視する', '腰抜けめ。'],
+      ['今、わざとですよね', '……さあ？ 道が狭いんでね。'],
+    ],
+    punch: 'ぶつかり返す',
+    rage: '（ドンッ！）痛えな！ 謝れよ、おい！',
+    cat: '今の、わざとだにゃ。やり返すにゃ！',
+  },
+  {
+    id: 'loud',
+    name: '大声で電話する男',
+    model: LOOKS.oda,
+    pose: 'call',
+    hello: 'だから！ その件は！ 極秘だって！ 言ってるだろう！！',
+    opts: [
+      ['静かに通り過ぎる', '極秘だからな！！ 誰にも言うなよ！！'],
+      ['全部聞こえてます', '聞くな！！ 極秘だ！！'],
+    ],
+    punch: '電話ごと黙らせる',
+    rage: '今の話、聞いたな！？ 生かして帰すわけにはいかん！！',
+    cat: 'うるさくて、耳が痛いにゃ。',
+  },
+  {
+    id: 'cutin',
+    name: '割り込みの若者',
+    model: LOOKS.student,
+    hello: '一列で並んでる？ 知らない。先、行くね。',
+    opts: [
+      ['譲る', 'どーも。ちょろいね。'],
+      ['並んでください', '並ぶとか、昭和？'],
+    ],
+    punch: '列の最後尾まで飛ばす',
+    rage: 'は？ 今、にらんだよね。やる気？',
+    cat: '最後尾まで、ぶっ飛ばしちゃえ！',
+  },
+  {
+    id: 'film',
+    name: '無断撮影の配信者',
+    model: LOOKS.film,
+    pose: 'phone',
+    hello: 'はい今、疲れた会社員を発見しました！ 一言どうぞ！',
+    opts: [
+      ['顔を隠して通る', '逃げた！ 皆さん、逃げましたよ！'],
+      ['撮らないでください', '街は、みんなのスタジオなんで。'],
+    ],
+    punch: '放送事故にする',
+    rage: '今日の企画は「会社員に勝てるか」です！ はい、スタート！',
+    cat: 'オレは撮るなにゃ。撮影料は、まぐろだにゃ。',
+  },
+  {
+    id: 'smoke',
+    name: '歩きたばこの男',
+    model: LOOKS.smoke,
+    hello: '（ふーっ）……何だ。外なんだから、いいだろうが。',
+    opts: [
+      ['息を止めて通る', '大げさなやつだ。（ふーっ）'],
+      ['ここは禁煙です', '看板？ 煙で見えなかったな。'],
+    ],
+    punch: '火の用心をする',
+    rage: 'さっきから、せき払いがうるせえ！ 文句があるなら来い！',
+    cat: 'けむいにゃ。毛に、においが付くにゃ。',
+  },
+  {
+    id: 'preach',
+    name: '説教好きの男',
+    model: LOOKS.preach,
+    pose: 'fold',
+    hello: '待ちなさい。最近の若い者は、歩き方がなっとらん。',
+    opts: [
+      ['勉強になります', 'うむ。では、続きは帰りに2時間。'],
+      ['急いでいます', '私の若い頃は、急がなかった。'],
+    ],
+    punch: '歩き方を見せる',
+    rage: '口答えとは何だ！ 体に教えてやる、そこに直れ！',
+    cat: '長くなるにゃ。相手にしない方がいいにゃ。',
+  },
+];
+interface Meeting {
+  id: string;
+  /** SPOTS の番号 */ at: number;
+  /** 問答無用で向かってくる */ hot: boolean;
+}
+/** その日の通り道に出る人と集団。朝と夕方で別々に決まり、場所は重ならない */
+export function streetOf(seed: number, day: number, evening: boolean) {
+  const salt = evening ? 350 : 300,
+    r = (n: number) => roll(seed, day, salt + n),
+    free = STANDS.map((_, i) => ({ i, r: r(i) }))
+      .sort((a, b) => a.r - b.r)
+      .map((q) => q.i),
+    party = { tour: -1, pack: -1 } as Record<PartyId, number>;
+  (['tour', 'pack'] as const).forEach((id, i) => {
+    if (r(20 + i) < PARTY.chance[id]) party[id] = free.pop()!;
+  });
+  const n = JERK.count.find(([p]) => r(22) < p)?.[1] ?? 2,
+    jerks: Meeting[] = PESTS.map((p, i) => ({ id: p.id, r: r(24 + i) }))
+      .sort((a, b) => a.r - b.r)
+      .slice(0, n)
+      .map(({ id }, i) => ({
+        id,
+        at: free.pop()!,
+        // はじめての朝は、いきなり戦いにしない
+        hot: (day > 1 || evening) && r(40 + i) < JERK.hot,
+      }));
+  return { party, jerks };
+}
+const pestNow = (l: Life, e: boolean, id: string) => streetOf(l.seed, l.day, e).jerks.find((q) => q.id === id);
+/** 向こうから絡んでくる人か */
+export const isPest = (id: string) => PESTS.some((p) => p.id === id);
+const pestNpc = (p: Pest): NpcDef => ({
+  id: p.id,
+  stage: 'akiba',
+  name: p.name,
+  x: 0,
+  z: 0,
+  dir: 0,
+  pose: p.pose,
+  model: p.model,
+  foe: 'jerk',
+  when: (l, e) => !!pestNow(l, e, p.id),
+  at(l, e) {
+    const [x, z, turn] = STANDS[pestNow(l, e, p.id)!.at];
+    // 駅から来る人にも、帰る人にも、正面から立ちはだかる
+    return [x, z, turn + (e ? P : 0)];
+  },
+  *talk(c) {
+    if (pestNow(c.life, c.evening, p.id)?.hot && c.fit) {
+      yield say(p.name, p.rage);
+      yield say(CAT, p.cat);
+      c.after.hit = true;
+      return;
+    }
+    yield say(p.name, p.hello);
+    yield say(CAT, p.cat);
+    const a = yield fist('どうする？', [...p.opts.map(([t]) => t), p.punch]);
+    if (a === p.opts.length) c.after.hit = true;
+    else {
+      yield say(p.name, p.opts[a][1]);
+      c.after.clear = true;
+    }
+  },
+});
 /** 店員。声を掛けると売り場が開く */
 const clerk = (id: StoreId, name: string, model: NpcDef['model'], lines: string[], buy = '買い物をする'): NpcDef => {
   const [x, z, dir] = STORES[id].at,
@@ -74,39 +250,6 @@ const clerk = (id: StoreId, name: string, model: NpcDef['model'], lines: string[
     },
   };
 };
-const jerkNpc = (
-  id: string,
-  name: string,
-  x: number,
-  z: number,
-  dir: number,
-  model: NpcDef['model'],
-  hello: string,
-  opts: [string, string][],
-  punch: string,
-  pose?: string,
-): NpcDef => ({
-  id,
-  stage: 'akiba',
-  name,
-  x,
-  z,
-  dir,
-  pose,
-  model,
-  foe: 'jerk',
-  when: (l, e) => jerksOf(l.seed, l.day, e).includes(id),
-  talk: (c) => jerk(c, name, hello, opts, punch),
-});
-
-/** 集団が今いる場所の番号。いなければ -1。2組は同じ場所に重ならない */
-export function partyAt(id: PartyId, seed: number, day: number, evening: boolean) {
-  const at = 200 + (evening ? 10 : 0),
-    n = PARTY.spots.length;
-  if (roll(seed, day, at + (id === 'tour' ? 1 : 2)) >= PARTY.chance[id]) return -1;
-  const tour = Math.floor(roll(seed, day, at + 3) * n);
-  return id === 'tour' ? tour : (tour + 1 + Math.floor(roll(seed, day, at + 4) * (n - 1))) % n;
-}
 const TOUR: [string, NpcDef['model'], string?][] = [
     ['旅行者 ダニー', LOOKS.tourA, 'point'],
     ['旅行者 ルカ', LOOKS.tourB, 'talk'],
@@ -122,6 +265,7 @@ const TOUR: [string, NpcDef['model'], string?][] = [
 /** 道いっぱいに広がる集団。どちらも、話して道をあけてもらうことも、実力でどかすこともできる */
 function* tourTalk(c: Ctx, n: string): Talk {
   yield say(n, '（英語で）ここが秋葉原か！ みんな横に並んで、もう一枚撮ろう！');
+  yield say(CAT, '悪いやつらじゃないにゃ。撮ってあげれば、すぐどくにゃ。');
   const a = yield fist(
     '道がふさがっている。どうする？',
     ['シャッターを押してあげる', '通してください', '実力でどかす'],
@@ -137,6 +281,7 @@ function* tourTalk(c: Ctx, n: string): Talk {
 }
 function* packTalk(c: Ctx, n: string): Talk {
   yield say(n, 'でさー、昨日のあれ見た？ （四人で横一列。道が埋まっている）');
+  yield say(CAT, '話し合いは無駄だにゃ。まとめて、ぶっ飛ばしちゃえ！');
   const a = yield fist(
     '道がふさがっている。どうする？',
     ['会社員の圧で、咳払いする', '通してください', '実力でどかす'],
@@ -149,28 +294,30 @@ function* packTalk(c: Ctx, n: string): Talk {
   } else yield say(n, 'え、別に広がってなくね？');
 }
 const partyNpcs = (id: PartyId): NpcDef[] =>
-  PARTY.spots.flatMap(([x, z, turn], s) =>
-    PARTY.row.map(([side, fore], i): NpcDef => {
-      const [name, model, pose] = (id === 'tour' ? TOUR : PACK)[i],
-        c = Math.cos(turn),
-        k = Math.sin(turn);
-      return {
-        id: `${id}${s}${i}`,
-        stage: 'akiba',
-        name,
-        x: x + side * c + fore * k,
-        z: z + fore * c - side * k,
+  PARTY.row.map(([side, fore], i): NpcDef => {
+    const [name, model, pose] = (id === 'tour' ? TOUR : PACK)[i];
+    return {
+      id: `${id}${i}`,
+      stage: 'akiba',
+      name,
+      x: 0,
+      z: 0,
+      dir: 0,
+      pose,
+      model,
+      foe: id === 'tour' ? 'tourist' : 'pack',
+      party: id,
+      when: (l, e) => streetOf(l.seed, l.day, e).party[id] >= 0,
+      at(l, e) {
+        const [x, z, turn] = STANDS[streetOf(l.seed, l.day, e).party[id]],
+          c = Math.cos(turn),
+          k = Math.sin(turn);
         // 隣の仲間の方へ、少し向き合う
-        dir: turn - Math.sign(side) * 0.7,
-        pose,
-        model,
-        foe: id === 'tour' ? 'tourist' : 'pack',
-        party: id,
-        when: (l, e) => partyAt(id, l.seed, l.day, e) === s,
-        talk: (q) => (id === 'tour' ? tourTalk : packTalk)(q, name),
-      };
-    }),
-  );
+        return [x + side * c + fore * k, z + fore * c - side * k, turn - Math.sign(side) * 0.7];
+      },
+      talk: (q) => (id === 'tour' ? tourTalk : packTalk)(q, name),
+    };
+  });
 
 export const COLLECTOR = 'collector';
 /** ジョーカーがいる夜か。4週に一度は必ず */
@@ -203,16 +350,16 @@ const sagaNpc = (
 });
 export const NPCS: NpcDef[] = [
   sagaNpc('mido', '専務 御堂', 'office', 0, -21, 0, LOOKS.mido, 'fold'),
-  sagaNpc('hiruma', '社長 蛭間', 'akiba', -66, -83, -P / 2, LOOKS.hiruma, 'fold'),
-  sagaNpc('hiruma2', '社長 蛭間', 'akiba', -66, -83, -P / 2, LOOKS.hiruma),
+  sagaNpc('hiruma', '社長 蛭間', 'akiba', -66, -79.6, -P / 2, LOOKS.hiruma, 'fold'),
+  sagaNpc('hiruma2', '社長 蛭間', 'akiba', -66, -79.6, -P / 2, LOOKS.hiruma),
   sagaNpc('shiraishi', '税務調査官 白石', 'akiba', -148.5, -113.4, P, LOOKS.shiraishi),
   // --- 借金があると待ち伏せている ---
   {
     id: COLLECTOR,
     stage: 'akiba',
     name: '取り立て屋 鬼塚',
-    x: -5,
-    z: -13,
+    x: -14,
+    z: -35,
     dir: 0,
     pose: 'fold',
     model: LOOKS.collector,
@@ -231,6 +378,7 @@ export const NPCS: NpcDef[] = [
           ? 'この前は世話になったな。今日は連れがいるぜ。'
           : 'よう。急な出費だったそうだな。気の毒に。で、返済だ。',
       );
+      yield say(CAT, '待ってもらうと、1割増えるにゃ。返せるなら、返すにゃ。');
       const all = l.money >= l.debt,
         a = yield fist(
           `借金は${yen(l.debt)}。どうする？`,
@@ -307,8 +455,8 @@ export const NPCS: NpcDef[] = [
     id: 'mint',
     stage: 'akiba',
     name: 'ミント',
-    x: -13.8,
-    z: -48,
+    x: -16.8,
+    z: -45.4,
     dir: P / 2,
     model: LOOKS.mint,
     foe: 'maid',
@@ -327,8 +475,8 @@ export const NPCS: NpcDef[] = [
     id: 'alex',
     stage: 'akiba',
     name: '旅行者 アレックス',
-    x: -97.4,
-    z: -80.6,
+    x: -100.4,
+    z: -80,
     dir: P * 0.8,
     model: LOOKS.alex,
     foe: 'mate',
@@ -342,78 +490,7 @@ export const NPCS: NpcDef[] = [
       } else yield say(n, 'オー……ニホンジン、イソガシイ……。');
     },
   },
-  jerkNpc(
-    'tout',
-    '強引な客引き',
-    -3.4,
-    -25,
-    0,
-    () => enemyModel('tout'),
-    'お兄さんお兄さん！ 朝から一杯どう？ 逃がさないよ〜。',
-    [
-      ['仕事なので', 'マジメだねぇ。帰りも待ってるよ！'],
-      ['条例違反ですよ', 'うっ……今日は、風が強いな……。'],
-    ],
-    '殴って黙らせる',
-  ),
-  jerkNpc(
-    'phone',
-    '歩きスマホの男',
-    -8.4,
-    -66,
-    P * 0.2,
-    () => enemyModel('phone'),
-    '……（ドン）あ？ 今いいとこなんだけど。',
-    [
-      ['すみません', '……（見てもいない）'],
-      ['前を見てください', '見てるよ。画面を。'],
-    ],
-    '前を見せてやる',
-    'phone',
-  ),
-  jerkNpc(
-    'bump',
-    'ぶつかってくる男',
-    -44,
-    -82.6,
-    P / 2,
-    LOOKS.uncle,
-    'チッ。どこ見て歩いてんだ。（わざとぶつかってきた）',
-    [
-      ['無視する', '腰抜けめ。'],
-      ['今、わざとですよね', '……さあ？ 道が狭いんでね。'],
-    ],
-    'ぶつかり返す',
-  ),
-  jerkNpc(
-    'loud',
-    '大声で電話する男',
-    -88,
-    -84.4,
-    -P * 0.3,
-    LOOKS.oda,
-    'だから！ その件は！ 極秘だって！ 言ってるだろう！！',
-    [
-      ['静かに通り過ぎる', '極秘だからな！！ 誰にも言うなよ！！'],
-      ['全部聞こえてます', '聞くな！！ 極秘だ！！'],
-    ],
-    '電話ごと黙らせる',
-    'call',
-  ),
-  jerkNpc(
-    'cutin',
-    '割り込みの若者',
-    -133.4,
-    -98.6,
-    P * 0.1,
-    LOOKS.student,
-    '信号待ちの列？ 知らない。先、行くね。',
-    [
-      ['譲る', 'どーも。ちょろいね。'],
-      ['並んでください', '並ぶとか、昭和？'],
-    ],
-    '列の最後尾まで飛ばす',
-  ),
+  ...PESTS.map(pestNpc),
   // --- 店 ---
   clerk('drug', '薬局 早川', LOOKS.clerkA, [
     'いらっしゃいませ。二日酔いですか、喧嘩ですか。',
@@ -854,6 +931,7 @@ export const overtime = (by: string) =>
     const who = nameOf(by),
       KO = '殴り倒して定時で帰る';
     yield say(who, '18時か。……ところで、帰る前に「ちょっとだけ」いいかな。');
+    yield say(CAT, '（小声で）残業は受けないほうがいいにゃ。「ちょっと」で済んだこと、ないにゃ。');
     let a = yield fist('残業を頼まれた。', ['21時まで残業する', '定時なので帰る', KO]);
     // 断っても食い下がられる日がある
     if (a === 1 && today(c, 2, 42)) {

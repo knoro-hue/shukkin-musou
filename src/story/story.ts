@@ -95,9 +95,11 @@ export class Story {
   load(stage: string) {
     this.clear();
     const c = this.ctx();
-    for (const def of NPCS)
-      if (def.stage === stage && (def.when?.(c.life, c.evening) ?? true) && !c.life.absent.includes(def.id)) {
-        const model = def.model(),
+    for (const npc of NPCS)
+      if (npc.stage === stage && (npc.when?.(c.life, c.evening) ?? true) && !c.life.absent.includes(npc.id)) {
+        const [x, z, dir] = npc.at?.(c.life, c.evening) ?? [npc.x, npc.z, npc.dir],
+          def = { ...npc, x, z, dir },
+          model = def.model(),
           box: Box = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
           mark = new THREE.Sprite(this.mark);
         mark.visible = false;

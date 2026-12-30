@@ -86,7 +86,7 @@ export abstract class Hud {
     add('<div id="way" class="hide"><i></i><span></span></div>');
     add('<div id="tag" class="hide"></div>');
     add(
-      `<button id="mocha" class="hide" aria-label="もちゃの話。押すと次の助言"><b>${pawMark()}もちゃ</b><span></span><i></i></button>`,
+      `<button id="mocha" class="hide" aria-label="もちゃの話。押すと閉じる"><b>${pawMark()}もちゃ</b><span></span><i></i></button>`,
     );
     add('<div id="got"></div>');
     add(

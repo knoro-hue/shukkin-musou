@@ -34,6 +34,9 @@ const camera = (b: Props) => {
 
 /** 会話相手の見た目 */
 export const LOOKS = {
+  film: make('tamura', { variant: 'film', scale: 1.08, glasses: true, extra: camera }),
+  smoke: make('oda', { variant: 'smoke', scale: 1.12, mustache: 0x3a2c24 }),
+  preach: make('kawabe', { variant: 'preach', scale: 1.06, glasses: true, mustache: 0xb4b0ac }),
   staff: make('staff', { cap: 0x24324a, extra: badge }),
   mint: make('mint', { scale: 1.02 }),
   student: make('student', { glasses: true }),

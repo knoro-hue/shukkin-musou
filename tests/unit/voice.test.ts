@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FILES from 'virtual:voices';
-import { WORDS } from '../../src/config/guide';
 import { filesOf, swayOf, VoiceController } from '../../src/audio/voice';
 import { ARTES } from '../../src/config/artes';
 import { BOSS_ORDER } from '../../src/config/bosses';
@@ -105,8 +104,8 @@ describe('声', () => {
       for (const k of ['big', 'hurt', 'down']) expect(filesOf(id, k).length, `${id} ${k}`).toBeGreaterThan(0);
   });
   it('置いてある音源は、どれも知っている人物と鍵の名前で、武器ごとの束に分かれている', () => {
-    const who = new Set<string>([...HERO_IDS, ...FOES, 'mocha']),
-      keys = new Set([...NAMED.values(), ...CRIES, ...Object.keys(WORDS).map((k) => `tip-${k}`)]);
+    const who = new Set<string>([...HERO_IDS, ...FOES]),
+      keys = new Set([...NAMED.values(), ...CRIES]);
     for (const [arm, L] of Object.entries(VERSES))
       L.forEach((_, i) => keys.add(`chant-${arm}-${i + 1}`).add(`release-${arm}-${i + 1}`));
     for (const [id, packs] of Object.entries(FILES)) {

@@ -7,7 +7,7 @@ import type { After } from '../../src/story/types';
 /** 選択肢を順に試しながら、会話を最後まで進める */
 function run(talk: (typeof SAGA)[number]['talk'], first: number) {
   const after: After = {},
-    t = talk({ life: newLife(1), evening: false, after, heal() {}, spirit() {} });
+    t = talk({ life: newLife(1), evening: false, fit: true, after, heal() {}, spirit() {} });
   let r = t.next(0),
     n = 0,
     pick = first;

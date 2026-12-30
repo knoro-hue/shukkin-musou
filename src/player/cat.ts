@@ -3,6 +3,7 @@ import type { World } from '../combat/world';
 import { CATS, PAWS, type CatId, type PawId } from '../config/cats';
 import { clamp, dirTo, lerp, rand, turnTo } from '../core/math';
 import type { Foe } from '../battle/foe';
+import { CAT_HOME, type Perch } from '../config/stages';
 import { HOME } from '../config/turns';
 import { hasPerk, pawPower, type CatState } from '../life/cats';
 import { STRIDE, CatModel, type CatPose } from '../render/cat';
@@ -136,13 +137,154 @@ export class Cat {
     this.sync(dt);
   }
   /** 会話や仕事の間は、近くで座って待つ */
-  rest(dt: number, pose: 'sit' | 'sleep' = 'sit', y = 0) {
+  rest(dt: number) {
     if (!this.model) return;
     this.t += dt;
     if (this.stage) this.leave();
     this.job = null;
-    this.y = y;
-    this.model.pose(pose, this.t);
+    this.y = 0;
+    this.model.pose('sit', this.t);
+    this.sync(dt);
+  }
+
+  // --- 自宅：気ままに歩き、飛び乗り、毛づくろいをする ---
+  /** 家での気分。until まで続け、終わったら次を選ぶ */
+  private mood: {
+    kind: 'rest' | 'walk' | 'jump' | 'chase';
+    pose: CatPose;
+    t: number;
+    until: number;
+    path: number[];
+    from: [number, number, number];
+    to: Perch | null;
+  } | null = null;
+  /** いる点の番号。飛び乗っている間は、その台 */
+  private dot = 0;
+  private on: Perch | null = null;
+  private free = false;
+  private perches: Perch[] = [];
+  /** 居間に放す。towers は、いまの部屋にある飛び乗れる所 */
+  loose(perches: Perch[]) {
+    const n = Math.floor(rand(0, CAT_HOME.dots.length - 2)),
+      [x, z] = CAT_HOME.dots[n];
+    this.settle(x, z, rand(-1, 1));
+    this.free = true;
+    this.dot = n;
+    this.on = null;
+    this.perches = perches;
+    this.mood = null;
+  }
+  /** 1か所にとどめる。その場で座ったり、毛づくろいをしたりする */
+  stay(x: number, z: number, dir: number) {
+    this.settle(x, z, dir);
+    this.free = false;
+    this.mood = null;
+  }
+  private rested(): NonNullable<Cat['mood']> {
+    const [pose, a, b] = (
+      [
+        ['sit', 2.5, 5],
+        ['groom', 2.8, 5],
+        ['stretch', 1.6, 2.2],
+        ['stand', 1, 2.2],
+        ['sleep', 5, 9],
+      ] as [CatPose, number, number][]
+    )[Math.floor(rand(0, this.on ? 5 : 4.35))];
+    return { kind: 'rest', pose, t: 0, until: rand(a, b), path: [], from: [this.x, this.y, this.z], to: null };
+  }
+  /** 点から点への道順 */
+  private way(a: number, b: number): number[] {
+    const back = new Map([[a, a]]),
+      line = [a];
+    for (const n of line)
+      for (const w of CAT_HOME.ways)
+        if (w.includes(n)) {
+          const m = w[0] === n ? w[1] : w[0];
+          if (!back.has(m)) {
+            back.set(m, n);
+            line.push(m);
+          }
+        }
+    const out: number[] = [];
+    for (let n = b; n !== a; n = back.get(n)!) out.unshift(n);
+    return out;
+  }
+  private choose(): NonNullable<Cat['mood']> {
+    const base = { ...this.rested(), pose: 'walk' as CatPose, until: 99 };
+    if (!this.free) return this.rested();
+    // 動いた後はひと休み、休んだ後は動く
+    if (this.mood && this.mood.kind !== 'rest') return this.rested();
+    if (this.on) {
+      const [x, z] = CAT_HOME.dots[this.on[0]];
+      return { ...base, kind: 'jump', to: [this.on[0], x, 0, z, dirTo(this.x, this.z, x, z)] };
+    }
+    const up = this.perches.filter((p) => p[0] === this.dot),
+      r = Math.random();
+    if (up.length && r < 0.6) return { ...base, kind: 'jump', to: up[Math.floor(rand(0, up.length))] };
+    // 自分のしっぽを追いかけるのは、広い所だけ
+    if (r > 0.86 && this.dot >= 7) return { ...base, kind: 'chase', until: 2.4 };
+    const goals = CAT_HOME.dots.map((_, i) => i).filter((i) => i !== this.dot),
+      to = up.length || Math.random() < 0.6 ? goals[Math.floor(rand(0, goals.length))] : this.perches[0][0];
+    return {
+      ...base,
+      kind: 'walk',
+      path: this.way(this.dot, to === this.dot ? goals[0] : to),
+      pose: r > 0.75 ? 'run' : 'walk',
+    };
+  }
+  home(dt: number) {
+    const m = this.model;
+    if (!m) return;
+    this.t += dt;
+    if (!this.mood || this.mood.t >= this.mood.until) this.mood = this.choose();
+    const q = this.mood;
+    q.t += dt;
+    if (q.kind === 'rest') m.pose(q.pose, this.t);
+    else if (q.kind === 'chase') {
+      // その場で小さく回る
+      const v = 1.1,
+        r = 0.19;
+      this.dir += (v / r) * dt;
+      this.x += Math.sin(this.dir) * v * dt;
+      this.z += Math.cos(this.dir) * v * dt;
+      this.phase += (v / STRIDE.walk) * dt;
+      m.pose('walk', this.phase);
+    } else if (q.kind === 'walk') {
+      const run = q.pose === 'run',
+        v = run ? 1.9 : 0.62,
+        n = q.path[0];
+      if (n === undefined) q.t = q.until;
+      else {
+        const [x, z] = CAT_HOME.dots[n],
+          d = Math.hypot(x - this.x, z - this.z);
+        this.dir = turnTo(this.dir, dirTo(this.x, this.z, x, z), (run ? 11 : 5) * dt);
+        const go = Math.min(d, v * dt);
+        if (d > 1e-4) {
+          this.x += ((x - this.x) / d) * go;
+          this.z += ((z - this.z) / d) * go;
+        }
+        if (d < 0.03) {
+          this.dot = n;
+          q.path.shift();
+        }
+        this.phase += (v / STRIDE[run ? 'run' : 'walk']) * dt;
+        m.pose(q.pose, this.phase);
+      }
+    } else {
+      // 身を低くしてから、弧を描いて跳ぶ
+      const [, x, y, z, dir] = q.to!,
+        k = clamp((q.t - 0.45) / 0.42, 0, 1),
+        [fx, fy, fz] = q.from;
+      this.dir = turnTo(this.dir, k < 1 ? dirTo(fx, fz, x, z) : dir, (k < 1 ? 9 : 5) * dt);
+      this.x = lerp(fx, x, k);
+      this.z = lerp(fz, z, k);
+      this.y = lerp(fy, y, k) + 4 * 0.22 * k * (1 - k);
+      m.pose(k <= 0 ? 'stand' : k < 1 ? 'leap' : 'stand', this.t);
+      if (q.t > 1.3) {
+        this.on = y > 0 ? q.to : null;
+        q.t = q.until;
+      }
+    }
     this.sync(dt);
   }
 

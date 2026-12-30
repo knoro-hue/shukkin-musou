@@ -1,6 +1,6 @@
 import { audio } from '../audio/audio';
 import { LIFE } from '../config/life';
-import { GYM_AT, HOME } from '../config/stages';
+import { CAT_HOME, GYM_AT, HOME } from '../config/stages';
 import { WORLD } from '../config/world';
 import { DRILLS, TRAIN } from '../config/training';
 import { TRAITS, type PathId } from '../config/crystal';
@@ -92,8 +92,6 @@ export abstract class HomeFlow extends WorkFlow {
     this.world.cam.snap();
   }
 
-  /** 猫が寝ている高さ */
-  protected bedY = 0;
   /** 家具を置き直した部屋を見せる */
   protected look(r: Room) {
     const w = this.world;
@@ -103,11 +101,14 @@ export abstract class HomeFlow extends WorkFlow {
     this.nest(r);
     w.cam.focus = { x: 0.3, y: 0.95, z: -1.6, dist: 5.4, height: 1.9, yaw: -0.1, shift: 0.27 };
   }
-  /** 猫の寝床。キャットタワーがあれば、その上 */
+  /** 猫を居間に放す。ソファと、キャットタワーがあればその上にも飛び乗る */
   private nest(r: Room) {
-    const [x, y, z] = perch(r.corner, this.def.zMin);
-    this.bedY = y;
-    this.world.cat.settle(x, z, 0.5);
+    const up = [CAT_HOME.sofa];
+    if (r.corner === 1) {
+      const [x, y, z] = perch(this.def.zMin);
+      up.push([4, x, y, z, 0.5]);
+    }
+    this.world.cat.loose(up);
   }
 
   /** 帰宅後。急な出費の知らせが先に来る */
@@ -202,12 +203,12 @@ export abstract class HomeFlow extends WorkFlow {
       const x = this.def.half - BATH.w / 2,
         z = this.def.zMin + BATH.d;
       at(x, z - 0.8, 0, 'stand');
-      cat.settle(x - 0.62, z + 0.75, 2.6);
+      cat.stay(x - 0.62, z + 0.75, 2.6);
       if (this.world.stage.steam) this.world.stage.steam.at = { p: [x, 0.5, z - 0.5], w: 1, h: 2.1 };
       cam.focus = { x: x - 0.15, y: 1.12, z: z - 0.1, dist: 3.1, height: 1.5, yaw: -0.32 };
     } else if (k === 'cook') {
       at(KITCHEN.x, KITCHEN.stand, 0, 'cook');
-      cat.settle(KITCHEN.x + 1.35, KITCHEN.z + 0.95, -2.4);
+      cat.stay(KITCHEN.x + 1.35, KITCHEN.z + 0.95, -2.4);
       if (this.world.stage.steam)
         this.world.stage.steam.at = { p: [KITCHEN.x, KITCHEN.top + 0.05, KITCHEN.z - 0.02], w: 0.26, h: 0.85 };
       cam.focus = { x: KITCHEN.x, y: 1.12, z: KITCHEN.z - 0.3, dist: 3.5, height: 1.65, yaw: 0.34 };
@@ -233,16 +234,16 @@ export abstract class HomeFlow extends WorkFlow {
       cam.focus = { x: BED_X, y: 0.6, z: this.def.zMin + 0.92, dist: 2.75, height: 2.35, yaw: -0.42 };
     } else if (k === 'dex') {
       this.sitOn(DESK, 'sitWork');
-      cat.settle(DESK.x + 0.95, DESK.z + 0.75, -0.6);
+      cat.stay(DESK.x + 0.95, DESK.z + 0.75, -0.6);
       cam.focus = { x: DESK.x, y: 0.92, z: DESK.z + 0.2, dist: 2.9, height: 1.5, yaw: 0.42 };
     } else if (k === 'int') {
       this.sitOn(CHAIR, 'sitRead');
-      cat.settle(CHAIR.x + 0.95, CHAIR.z + 0.5, -0.9);
+      cat.stay(CHAIR.x + 0.95, CHAIR.z + 0.5, -0.9);
       cam.focus = { x: CHAIR.x + 0.1, y: 0.82, z: CHAIR.z, dist: 2.8, height: 1.35, yaw: 0.25 };
     } else {
       const [x, z] = HOME.floor;
       at(x, z, 0.35, 'cheer');
-      cat.settle(x + 0.75, z + 0.25, 0.2);
+      cat.stay(x + 0.75, z + 0.25, 0.2);
       cam.focus = { x, y: 0.92, z, dist: 3.2, height: 1.4, yaw: 0.1 };
     }
     cam.snap();

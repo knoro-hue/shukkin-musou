@@ -69,7 +69,7 @@ describe('上司を殴る', () => {
       for (let r = t.next(0); !r.done; r = t.next(0)) out.push(r.value);
       return out.filter((s) => s.k === 'ask');
     };
-    const c = () => ({ life: newLife(3), evening: false, after: {}, heal() {}, spirit() {} });
+    const c = () => ({ life: newLife(3), evening: false, fit: true, after: {}, heal() {}, spirit() {} });
     const all = [
       ...JOBS.flatMap((j) => [
         ...seen(offer(j)(c())),

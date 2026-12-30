@@ -340,5 +340,4 @@ export const SHAPES: Record<Exclude<SlotId, 'wall' | 'floor' | 'decor'>, Build[]
   ],
 };
 /** 猫がくつろぐ所 [x, 高さ, z]。キャットタワーがあれば、その上 */
-export const perch = (corner: number, back: number): V3 =>
-  corner === 1 ? [CORNER[0] - 0.12, 1.66, back + CORNER[1]] : [-0.35, 0.03, -0.35];
+export const perch = (back: number): V3 => [CORNER[0] - 0.12, 1.66, back + CORNER[1]];

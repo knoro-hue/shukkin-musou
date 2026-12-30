@@ -26,10 +26,10 @@ export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 /** at は売り場の場所と、正面の向き */
 export const STORES: Record<StoreId, { name: string; note: string; at: [number, number, number] }> = {
   drug: { name: 'カエル薬局', note: '薬は体力をよく戻す。戦いの前にそろえておこう', at: [-16.6, -24, Math.PI / 2] },
-  burger: { name: 'テイジバーガー', note: '食事は、体力とやる気の両方が戻る', at: [-72.5, -98.6, 0] },
+  burger: { name: 'テイジバーガー', note: '食事は、体力とやる気の両方が戻る', at: [-47, -77.4, Math.PI] },
   cafe: { name: '喫茶 ひとやすみ', note: '飲み物と甘い物は、やる気がよく戻る', at: [-16.4, -57, Math.PI / 2] },
   wear: { name: '洋装店 いとぐち', note: '', at: [-16.6, -33.4, Math.PI / 2] },
-  dark: { name: '闇のカケラ商', note: '', at: [-57.6, -79.4, Math.PI] },
+  dark: { name: '闇のカケラ商', note: '', at: [-57, -77.4, Math.PI] },
 };
 /** 1種類につき持てる数 */
 export const BAG_MAX = 9;

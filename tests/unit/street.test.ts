@@ -1,26 +1,72 @@
 import { describe, expect, it } from 'vitest';
-import { PARTY } from '../../src/config/street';
+import { HALL } from '../../src/config/hall';
+import { STORES } from '../../src/config/items';
+import { ROUTE } from '../../src/config/stages';
+import { railBoxes, PARTY, SPOTS } from '../../src/config/street';
 import { newLife } from '../../src/life/life';
-import { NPCS, partyAt } from '../../src/story/script';
+import { Ground } from '../../src/stage/city';
+import { isPest, NPCS, streetOf } from '../../src/story/script';
 
-describe('道をふさぐ集団', () => {
-  it('2組が同じ場所に重ならず、いる日といない日がある', () => {
-    let on = 0,
-      off = 0;
-    for (let day = 1; day <= 365; day++)
+const ground = new Ground(HALL.rooms, [...HALL.rails, ...HALL.stands]),
+  boxes = railBoxes(),
+  /** 壁か柵までの距離 */
+  room = (x: number, z: number) =>
+    Math.min(
+      ground.dist(x, z),
+      ...boxes.map(([a, b, c, d]) => Math.hypot(Math.max(a - x, 0, x - b), Math.max(c - z, 0, z - d))),
+    );
+
+describe('通勤路', () => {
+  it('道順は、柵にも壁にもぶつからずに会社まで通れる', () => {
+    for (const R of [ROUTE.in, ROUTE.out])
+      R.slice(1).forEach(([x1, z1], i) => {
+        const [x0, z0] = R[i],
+          n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.5);
+        for (let k = 0; k <= n; k++) {
+          const x = x0 + ((x1 - x0) * k) / n,
+            z = z0 + ((z1 - z0) * k) / n;
+          expect(room(x, z), `${x.toFixed(1)},${z.toFixed(1)}`).toBeGreaterThan(0.35);
+        }
+      });
+  });
+  it('立ちはだかる場所は通路の中で、店の前ではない', () => {
+    for (const [x, z] of SPOTS) {
+      expect(room(x, z), `${x},${z}`).toBeGreaterThan(1.2);
+      expect(room(x, z), `${x},${z}`).toBeLessThan(3.6);
+      for (const s of Object.values(STORES)) expect(Math.hypot(s.at[0] - x, s.at[1] - z)).toBeGreaterThan(4);
+    }
+  });
+  it('迷惑な人と集団は、日によって入れ替わり、場所が重ならない', () => {
+    const seen = new Set<string>(),
+      where = new Set<number>();
+    let hot = 0,
+      n = 0,
+      crowd = 0;
+    for (let day = 1; day <= 200; day++)
       for (const e of [false, true]) {
-        const a = partyAt('tour', 7, day, e),
-          b = partyAt('pack', 7, day, e);
-        if (a >= 0) on++;
-        else off++;
-        expect(a < PARTY.spots.length && b < PARTY.spots.length).toBe(true);
-        if (a >= 0 && b >= 0) expect(a).not.toBe(b);
+        const { party, jerks } = streetOf(7, day, e),
+          groups = Object.values(party).filter((q) => q >= 0),
+          at = [...groups, ...jerks.map((j) => j.at)];
+        expect(new Set(at).size).toBe(at.length);
+        expect(at.every((i) => i < SPOTS.length)).toBe(true);
         const l = newLife(7);
         l.day = day;
-        const who = NPCS.filter((n) => n.party && n.when!(l, e));
-        expect(who.length).toBe((a >= 0 ? 4 : 0) + (b >= 0 ? 4 : 0));
+        const who = NPCS.filter((q) => (q.party || isPest(q.id)) && q.when!(l, e));
+        expect(who.length).toBe(groups.length * PARTY.row.length + jerks.length);
+        for (const q of who) expect(q.at!(l, e)).toHaveLength(3);
+        jerks.forEach((j) => {
+          seen.add(j.id);
+          where.add(j.at);
+          if (j.hot) hot++;
+          n++;
+        });
+        crowd += groups.length;
       }
-    expect(on / (on + off)).toBeGreaterThan(0.6);
-    expect(off).toBeGreaterThan(50);
+    expect(seen.size).toBe(NPCS.filter((q) => isPest(q.id)).length);
+    expect(where.size).toBe(SPOTS.length);
+    expect(hot / n).toBeGreaterThan(0.3);
+    expect(hot / n).toBeLessThan(0.6);
+    expect(crowd).toBeGreaterThan(200);
+    expect(streetOf(7, 1, false).jerks.some((j) => j.hot)).toBe(false);
   });
 });

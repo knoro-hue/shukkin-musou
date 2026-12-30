@@ -139,14 +139,11 @@ export abstract class BattleFlow extends HomeFlow {
   protected challenge() {
     this.meet({ arena: 'office', boss: 'H', team: [], lead: { who: 'H', foe: 'boss' } }, null);
   }
-  /** 名前のない通行人や社員に殴りかかる */
+  /** 18階の、名前のない社員に殴りかかる */
   protected punchWalker(q: { look: string; x: number; z: number }) {
-    const office = this.def.theme === 'office',
-      team: Fighter[] = [
-        { id: 'walker', name: office ? '社員' : '通行人', model: () => figure({ key: q.look, scale: 1.1 }) },
-      ];
+    const team: Fighter[] = [{ id: 'walker', name: '社員', model: () => figure({ key: q.look, scale: 1.1 }) }];
     this.friends(team);
-    this.meet({ arena: office ? 'office' : 'street', team, flee: true, lead: { foe: 'walker' } }, null, q);
+    this.meet({ arena: 'office', team, flee: true, lead: { foe: 'walker' } }, null, q);
   }
   /** 近くにいた人が加勢する。まれに、珍しい敵として現れる */
   private friends(team: Fighter[]) {

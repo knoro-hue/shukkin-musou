@@ -28,7 +28,6 @@ export interface RunSave {
 export interface Settings {
   volume: number;
   /** 声 */ voice: boolean;
-  /** もちゃの案内と助言の吹き出し */ guide: boolean;
   shake: boolean;
   vibrate: boolean;
   leftHand: boolean;
@@ -59,7 +58,6 @@ const defaults = (): SaveData => ({
   settings: {
     volume: 0.7,
     voice: true,
-    guide: true,
     shake: true,
     vibrate: true,
     leftHand: false,

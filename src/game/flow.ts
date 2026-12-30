@@ -1,3 +1,4 @@
+import { JERK } from '../config/street';
 import { WEAPONS } from '../config/weapons';
 import { audio, vibrate } from '../audio/audio';
 import { Boss } from '../battle/bosses';
@@ -257,6 +258,7 @@ export abstract class Flow {
     return {
       life: this.life,
       evening: this.evening,
+      fit: this.player.hp > this.player.maxHp * JERK.mercy,
       heal: (v) => {
         this.player.heal(v);
         audio.sfx('heal');
@@ -420,7 +422,6 @@ export abstract class Flow {
   /** 主人公と、いま持っている武器の声を先に読む */
   private voices() {
     void audio.voice.equip(this.life.hero, WEAPONS[this.life.gear].style);
-    if (store.data.settings.guide) void audio.voice.load('mocha');
   }
 
   protected grown() {

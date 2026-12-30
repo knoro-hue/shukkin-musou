@@ -2,14 +2,16 @@ import * as THREE from 'three';
 import { CLEAR_R } from '../config/arenas';
 import type { StageDef } from '../config/stages';
 import { floorAt, HALL, inHall } from '../config/hall';
+import { RAIL, railBoxes, RAILS, TERMINAL } from '../config/street';
 import { WORLD } from '../config/world';
 import { walkerGeometry } from '../render/figure';
 import { GeoBag } from '../render/geo';
 import { splitByArea, walkerCaster, walkerMaterial } from '../render/materials';
 import { painted } from '../render/paint';
-import { skyTexture } from '../render/photo';
+import { photoTexture, skyTexture } from '../render/photo';
 import { Atlas, fitText, makeCanvas } from '../render/textures';
-import { carGeometry } from './car';
+import { busGeometry, carGeometry } from './car';
+import { Traffic } from './traffic';
 import { cityMeshes, FRONTS, Ground, type Front } from './city';
 import type { Box } from './collision';
 import { billboard, seeded, shopfront, shutter, vsign } from './facade';
@@ -94,6 +96,108 @@ function trims(bag: GeoBag, f: Front, at: (u: number, y: number, o: number) => [
 }
 const PI2 = Math.PI / 2,
   GOODS = [0xe8584a, 0x3a8ae0, 0xf0c040, 0x48b878, 0xf4f0e4, 0x8a5ac8, 0xff9ab8];
+
+/** 歩道の白い柵、駅前のターミナルの島・停留所 */
+function terminal(
+  b: GeoBag,
+  boxes: Box[],
+  sign: (text: string) => (x: number, y: number, z: number, w: number, h: number, ry: number) => void,
+) {
+  for (const [minX, maxX, minZ, maxZ] of railBoxes()) boxes.push({ minX, maxX, minZ, maxZ });
+  const W = 0xf4f2ec,
+    K = 0x3a4048;
+  for (const L of RAILS)
+    for (let i = 1; i < L.length; i++) {
+      const [x0, z0] = L[i - 1],
+        [x1, z1] = L[i],
+        len = Math.hypot(x1 - x0, z1 - z0),
+        n = Math.max(1, Math.round(len / 2)),
+        ry = Math.atan2(-(z1 - z0), x1 - x0),
+        r: [number, number, number] = [0, ry, 0],
+        mid = (y: number): [number, number, number] => [(x0 + x1) / 2, y, (z0 + z1) / 2];
+      // 縁石と、横に渡した2本の管
+      b.box(len + 0.2, 0.16, 0.26, 0xcfc8ba, { p: mid(0.08), r });
+      for (const y of [0.48, RAIL.h - 0.03]) b.box(len, 0.07, 0.07, W, { p: mid(y), r });
+      for (let k = 0; k <= n; k++)
+        b.box(0.09, RAIL.h, 0.09, W, { p: [x0 + ((x1 - x0) * k) / n, RAIL.h / 2, z0 + ((z1 - z0) * k) / n], r });
+    }
+  // 島：縁石の上に石畳と芝
+  const [ax, bx, az, bz] = TERMINAL.island,
+    cx = (ax + bx) / 2,
+    cz = (az + bz) / 2;
+  b.box(bx - ax, 0.18, bz - az, 0xd8d0c0, { p: [cx, 0.09, cz] })
+    .box(bx - ax - 0.6, 0.03, bz - az - 0.6, 0xc8a48c, { p: [cx, 0.19, cz] })
+    .box(bx - ax - 5, 0.05, bz - az - 5, 0x86a858, { p: [cx, 0.21, cz] });
+  // 島の真ん中の時計塔
+  b.box(1.6, 0.5, 1.6, 0xd8d0c0, { p: [cx, 0.4, cz] })
+    .box(0.5, 6, 0.5, 0x4a5868, { p: [cx, 3.4, cz] })
+    .box(1.5, 1.5, 1.5, 0x4a5868, { p: [cx, 6.9, cz] });
+  for (const [x, z, t] of [
+    [0, 0.77, 0],
+    [0, -0.77, 0],
+    [0.77, 0, 1],
+    [-0.77, 0, 1],
+  ]) {
+    b.add(new THREE.CylinderGeometry(0.62, 0.62, 0.04, 28), 0xfffaf0, {
+      p: [cx + x, 6.9, cz + z],
+      r: t ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0],
+    });
+    b.box(t ? 0.06 : 0.07, 0.46, t ? 0.07 : 0.06, K, { p: [cx + x * 1.03, 7.08, cz + z * 1.03] }).box(
+      t ? 0.06 : 0.3,
+      0.07,
+      t ? 0.3 : 0.06,
+      K,
+      { p: [cx + x * 1.03 + (t ? 0 : 0.12), 6.9, cz + z * 1.03 + (t ? 0.12 : 0)] },
+    );
+  }
+  // 停留所。屋根、腰掛け、案内板。x の向きに長い
+  const stop = (x: number, z: number, text: string) => {
+    for (const u of [-1.9, 1.9]) {
+      b.box(0.1, 2.5, 0.1, K, { p: [x + u, 1.25, z + 0.35] });
+      boxes.push({ minX: x + u - 0.1, maxX: x + u + 0.1, minZ: z + 0.2, maxZ: z + 0.5 });
+    }
+    b.box(4.6, 0.1, 1.6, 0xe8edf0, { p: [x, 2.54, z] })
+      .box(4.6, 0.36, 0.08, 0x2a5a9a, { p: [x, 2.7, z + 0.78] })
+      .box(2.4, 0.07, 0.42, 0x9a7050, { p: [x, 0.46, z + 0.1] });
+    for (const u of [-1, 1]) b.box(0.08, 0.44, 0.36, K, { p: [x + u, 0.22, z + 0.1] });
+    boxes.push({ minX: x - 1.2, maxX: x + 1.2, minZ: z - 0.1, maxZ: z + 0.3 });
+    sign(text)(x, 2.7, z + 0.83, 2.6, 0.34, 0);
+  };
+  stop(3, -23, 'バスのりば');
+  stop(-6, -23, 'タクシーのりば');
+}
+
+/** 車道の舗装 */
+function asphalt() {
+  const p: number[] = [],
+    t: number[] = [],
+    id: number[] = [];
+  for (const [x0, x1, z0, z1] of TERMINAL.road) {
+    const n = p.length / 3;
+    for (const [x, z] of [
+      [x0, z1],
+      [x1, z1],
+      [x1, z0],
+      [x0, z0],
+    ]) {
+      p.push(x, 0.043, z);
+      t.push(x / 3, z / 3);
+    }
+    id.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2));
+  g.setIndex(id);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(
+    g,
+    painted(new THREE.MeshLambertMaterial({ map: photoTexture('asphalt') }), 0.9, { relief: 'asphalt' }),
+  );
+  m.receiveShadow = true;
+  m.renderOrder = 3;
+  return m;
+}
 
 export function akiba(def: StageDef, evening = false): Scenery {
   const group = new THREE.Group(),
@@ -458,7 +562,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
   {
     const m = pv.mesh();
     m.renderOrder = 3;
-    group.add(m);
+    group.add(m, asphalt());
   }
   const mark = (x: number, z: number, w: number, d: number, c = 0xfffaf0) =>
     bag.box(w, 0.012, d, c, { p: [x, 0.05, z] });
@@ -475,8 +579,6 @@ export function akiba(def: StageDef, evening = false): Scenery {
   for (const z of CROSS) zebra(MX, z, 22, 5);
   zebra(-99, -91.5, 5, 10);
   zebra(-139, -92, 5, 13);
-  zebra(-66, -91.5, 4, 9);
-  zebra(-20, -91.5, 4, 9);
   zebra(MX, -46, 22, 4);
   const lanesX = [-127, -123.4, -119.9, -116.1, -112.6, -109];
   for (const x of [-125.2, -121.7, -114.3, -110.8])
@@ -489,7 +591,41 @@ export function akiba(def: StageDef, evening = false): Scenery {
     for (const x of [-118.2, -117.8]) mark(x, (a + b) / 2, 0.14, a - b, 0xf4b820);
   mark(-123.5, -75.6, 10.6, 0.45);
   mark(-112.5, -107.6, 10.6, 0.45);
-  for (let x = 20; x > -60; x -= 7) mark(x, -91.8, 3.4, 0.14);
+  for (let x = 28; x > -92; x -= 7) mark(x, -92.6, 3.4, 0.14);
+  for (let x = 28; x > -92; x -= 7) if (x < -14 || x > 2) mark(x, -88.8, 3.4, 0.1);
+  mark(-94.8, -88.8, 0.45, 6.6);
+  // ターミナルの中：外側線、のりばの枠、進む向きの矢
+  for (const [x, z, w, d] of [
+    [9.5, -24.9, 42, 0.14],
+    [-11.4, -53, 0.14, 56],
+    [-5.2, -76, 0.14, 12],
+  ])
+    mark(x, z, w, d);
+  for (const [x, z, w, d] of [
+    [3, -27.2, 11, 0.12],
+    [3, -30.9, 11, 0.12],
+    [-2.5, -29.05, 0.12, 3.7],
+    [8.5, -29.05, 0.12, 3.7],
+    [-7.4, -46, 0.12, 13],
+    [-10.4, -46, 0.12, 13],
+    [-8.9, -39.5, 3, 0.12],
+    [-8.9, -52.5, 3, 0.12],
+  ])
+    mark(x, z, w, d, 0xf4c030);
+  for (const [x, z, dx, dz] of [
+    [14, -71.6, 1, 0],
+    [22.6, -50, 0, 1],
+    [15, -29, -1, 0],
+    [-8.8, -64, 0, -1],
+  ]) {
+    const a = Math.atan2(dx, dz);
+    bag.box(0.16, 0.012, 1.8, 0xfffaf0, { p: [x, 0.05, z], r: [0, a, 0] });
+    for (const s of [1, -1])
+      bag.box(0.16, 0.012, 0.9, 0xfffaf0, {
+        p: [x + dx * 0.72 + s * dz * 0.24, 0.05, z + dz * 0.72 - s * dx * 0.24],
+        r: [0, a - s * 0.62, 0],
+      });
+  }
   const lampMesh = (m: THREE.Material, x: number, y: number, z: number, ry: number, r = 0.15) => {
     const q = new THREE.Mesh(new THREE.CircleGeometry(r, 14), m);
     q.position.set(x, y, z);
@@ -500,8 +636,8 @@ export function akiba(def: StageDef, evening = false): Scenery {
   tact(2.6, -4, 0.42, 32);
   tact(0, 11.8, 36, 0.42);
   tact(-4, -20, 13.6, 0.42);
-  tact(-11, -53, 0.42, 66);
-  tact(-60, -84.4, 98, 0.42);
+  tact(-13, -52, 0.42, 54);
+  tact(-46, -81, 60, 0.42);
   tact(-133, -108, 0.42, 9);
   tact(-138, -112.6, 10, 0.42);
 
@@ -520,8 +656,8 @@ export function akiba(def: StageDef, evening = false): Scenery {
     [-17.6, -6],
     [-17.6, -34],
     [-17.6, -62],
-    [-40, -84],
-    [-72, -84.6],
+    [-40, -76.9],
+    [-72, -77],
     [-131, -118],
     [-131, -140],
     [-104.5, -66],
@@ -529,7 +665,8 @@ export function akiba(def: StageDef, evening = false): Scenery {
     [-131, -60],
     [-131, -30],
     [24, -10],
-    [20, -44],
+    [-3.6, -36],
+    [16.8, -64],
   ])
     lamp(x, z);
   const lamps: THREE.MeshBasicMaterial[] = ['#19e08a', '#ff3a2c'].map((c) => new THREE.MeshBasicMaterial({ color: c }));
@@ -585,11 +722,12 @@ export function akiba(def: StageDef, evening = false): Scenery {
     [-17.2, -20, 6.8],
     [-17.2, -48, 7],
     [-17.2, -74, 6.6],
-    [-30, -83.6, 6.4],
-    [-52, -84, 6.8],
-    [22, -26, 7],
-    [25, -40, 6.4],
-    [24, -58, 7],
+    [-30, -77.2, 6.4],
+    [-67, -77.2, 6.8],
+    [14, -38, 7],
+    [-1.6, -52, 6.4],
+    [15.4, -50, 6.2],
+    [6, -64, 7],
     [-131.4, -46, 7],
     [-131.4, -22, 7],
     [-105, -58, 6.8],
@@ -618,7 +756,14 @@ export function akiba(def: StageDef, evening = false): Scenery {
   bed(17, -21, 6, 2.6);
   bed(2, -44, 3, 7);
   bed(12, -58, 5, 3);
-  bed(-1, -68, 3, 6);
+  bed(0, -62, 3, 5);
+  // 並木の裏の植え込み。歩ける幅を、並木から柵までにする
+  for (const [a, b] of [
+    [-36.6, -42],
+    [-47, -54.2],
+    [-60, -73],
+  ])
+    bed(-18.6, (a + b) / 2, 1.8, a - b);
   const barrel = (x: number, z: number, bush: boolean) => {
     const rad = bush ? 0.78 : 0.7,
       h = bush ? 0.95 : 0.7;
@@ -647,8 +792,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
   barrel(15, -7.5, false);
   barrel(-14, 7, false);
   barrel(18, 4.5, true);
-  barrel(-13, -30, false);
-  barrel(8, -30, true);
+  barrel(9, -36, true);
   const pillar = (x: number, z: number, k: number) => {
     bag
       .add(new THREE.CylinderGeometry(0.62, 0.62, 1.1, 20), 0x6a3c36, { p: [x, 0.55, z] })
@@ -672,12 +816,17 @@ export function akiba(def: StageDef, evening = false): Scenery {
   };
   pillar(13, -16, 2);
   pillar(-8, -13, 0);
-  for (const [x, z] of [[6.4, -23]]) {
+  for (const [x, z] of [[11.4, -23]]) {
     bag.box(0.08, 2.0, 0.08, 0x8a8f8c, { p: [x, 1, z] });
     sp.add(x, 1.75, z + 0.06, 1.5, 0.9, ban);
     sp.add(x, 1.75, z - 0.06, 1.5, 0.9, ban, PI);
     boxes.push({ minX: x - 0.6, maxX: x + 0.6, minZ: z - 0.1, maxZ: z + 0.1 });
   }
+
+  terminal(bag, boxes, (text) => {
+    const uv = signs.add(260, 36, flat('#2a5a9a', '#fff', text));
+    return (x, y, z, w, h, ry) => sp.add(x, y, z, w, h, uv, ry);
+  });
 
   // --- 壁際の暗がり ---
   const [ac, ag] = makeCanvas(4, 64),
@@ -761,20 +910,37 @@ export function akiba(def: StageDef, evening = false): Scenery {
   };
   painted(carMat, 0.6);
   /** 止めてある車 [x, z, 色] */
-  const parked = (
+  const parked: { x: number; z: number; tint: number; kind: number; turn: number }[] = (
     [
-      [26, -20, 0xf0b820],
-      [27, -32, 0x3a4666],
-      [24, -66, 0xf0b820],
+      [28.6, -36, 0xf0b820],
+      [28.6, -42.5, 0x3a4666],
+      [28.6, -49, 0xf0b820],
+      [28.6, -55.5, 0x3a4666],
     ] as const
   ).map(([x, z, tint]) => {
     boxes.push({ minX: x - 1, maxX: x + 1, minZ: z - 2.3, maxZ: z + 2.3 });
-    return { x, z, tint, kind: 0, turn: 0.1 };
+    return { x, z, tint, kind: 3, turn: 0 };
   });
-  /** [車の形][近いか遠いか] */
-  const carMesh = [0, 1].map((k) =>
+  // 通りの端に寄せて止めた車
+  for (const [x, tint, kind] of [
+    [-22, 0xfaf4e6, 1],
+    [-34, 0xa8b4c4, 0],
+    [-55, 0x3a6ab0, 1],
+    [-68, 0xd85a4a, 0],
+  ] as const) {
+    boxes.push({ minX: x - 2.3, maxX: x + 2.3, minZ: -84.6, maxZ: -82.6 });
+    parked.push({ x, z: -83.6, tint, kind, turn: -PI / 2 });
+  }
+  const traffic = new Traffic(boxes);
+  /** [車の形][近いか遠いか]。形は 0 乗用車、1 配送車、2 バス、3 タクシー */
+  const bus = busGeometry();
+  const carMesh = [0, 1, 2, 3].map((k) =>
     [false, true].map((far) => {
-      const m = new THREE.InstancedMesh(carGeometry(k === 1, far), carMat, cars.length + parked.length);
+      const m = new THREE.InstancedMesh(
+        k === 2 ? bus : carGeometry(k === 1, far, k === 3),
+        carMat,
+        cars.length + parked.length + traffic.cars.length,
+      );
       m.frustumCulled = false;
       m.setColorAt(0, c3.set(0xffffff));
       group.add(m);
@@ -787,7 +953,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
       const dx = x - (v?.x ?? 0),
         dz = z - (v?.z ?? 0),
         ahead = v ? dx * v.fx + dz * v.fz : 0;
-      if (v && (ahead < -4 || Math.abs(dx * v.fz - dz * v.fx) > Math.max(0, ahead) * v.wide + 4)) return;
+      if (v && (ahead < -6 || Math.abs(dx * v.fz - dz * v.fx) > Math.max(0, ahead) * v.wide + 6)) return;
       const m = carMesh[kind][Math.hypot(dx, dz) < 26 ? 0 : 1],
         i = n.get(m)!;
       o.position.set(x, 0, z);
@@ -799,6 +965,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
       n.set(m, i + 1);
     };
     cars.forEach((c, i) => put(c.x, c.z, c.d > 0 ? 0 : PI, c.kind, CAR[i % CAR.length]));
+    for (const c of traffic.cars) put(c.x, c.z, c.turn, c.kind, c.tint);
     for (const c of parked) put(c.x, c.z, c.turn, c.kind, c.tint);
     for (const [m, k] of n) {
       m.count = k;
@@ -840,23 +1007,26 @@ export function akiba(def: StageDef, evening = false): Scenery {
     s: number;
     v: number;
     ph: number;
-    cross?: boolean;
-    off: number;
+    /** 1 は中央通り、2 は横の通りの信号で渡る */ cross?: 1 | 2;
+    /** 主人公をよけて、横へずれた幅 */ dodge: number;
     /** 立ち止まり具合 */ still: number;
   };
   /** [x0, z0, x1, z1, 道幅, 信号で渡る] */
-  const WAY: [number, number, number, number, number, boolean?][] = [
-    [-6, 12, -6, -80, 7],
-    [4, 12, 4, -28, 6],
-    [16, -84.6, -98, -82.6, 3],
-    [16, -98.6, -60, -98.6, 2.4],
+  const WAY: [number, number, number, number, number, (1 | 2)?][] = [
+    [-14.4, -22, -14.4, -79, 2.8],
+    [4, 12, 4, -20, 7],
+    [-15, -80, -76, -80, 2.4],
+    [-82, -83.2, -97, -83.2, 2],
+    [-14.2, -22, -14.2, -79, 3],
+    [-4, 11, -14.4, -22, 3],
+    [28, -101, -60, -101, 2],
+    [-99, -84.8, -99, -99.4, 3, 2],
     [-103, 8, -103, -78, 4],
     [-133, -30, -133, -80, 3],
     [-103, -106, -103, -180, 4],
     [-134, -104, -134, -180, 4],
-    [-106, -103, -130.5, -103, 3.4, true],
-    [-106, -80, -130.5, -80, 3.4, true],
-    [-71, 8, -71, -78, 3],
+    [-106, -103, -130.5, -103, 3.4, 1],
+    [-106, -80, -130.5, -80, 3.4, 1],
     [-148.5, -136, -148.5, -112.5, 1],
     [-150, -125, -163, -125, 2],
     [-163, -117.6, -150, -117.6, 1.4],
@@ -878,7 +1048,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
       v: 1.0 + R() * 0.6,
       ph: R() * 9,
       cross,
-      off: 0,
+      dodge: 0,
       still: 0,
     };
   });
@@ -889,25 +1059,6 @@ export function akiba(def: StageDef, evening = false): Scenery {
     group,
     boxes,
     ground,
-    /** 近くを歩いている通行人を1人受け取る（戦いを挑まれた人は列から抜ける） */
-    takeWalker(x, z, r, peek) {
-      let best: Walk | null = null,
-        bi = 0,
-        bd = r;
-      walkers.forEach((w, i) => {
-        if (w.off > 0) return;
-        const d = Math.hypot(w.ax + w.dx * w.s - x, w.az + w.dz * w.s - z);
-        if (d < bd) {
-          bd = d;
-          best = w;
-          bi = i;
-        }
-      });
-      if (!best) return null;
-      const w = best as Walk;
-      if (!peek) w.off = 60;
-      return { look: LOOK[bi % 4], x: w.ax + w.dx * w.s, z: w.az + w.dz * w.s };
-    },
     update(t, dt, cam) {
       const p: View = cam ?? { x: 0, z: 0, px: 0, pz: 0, wide: 2, fx: 0, fz: -1 };
       clock = (clock + dt) % CYCLE;
@@ -918,7 +1069,8 @@ export function akiba(def: StageDef, evening = false): Scenery {
       }
       const inRoad = p.px > ROAD.x0 - 0.6 && p.px < ROAD.x1 + 0.6 && CROSS.some((z) => Math.abs(p.pz - z) < 6),
         go = clock > RED + 1.5 && clock < CYCLE - 2 && !inRoad,
-        ped = clock < RED - 3;
+        ped = clock < RED - 3,
+        side = clock > RED + 1.5 && clock < CYCLE - 3;
       pedG.forEach((m) => {
         m.visible = ped;
       });
@@ -955,6 +1107,8 @@ export function akiba(def: StageDef, evening = false): Scenery {
         c.box.minZ = c.z - h;
         c.box.maxZ = c.z + h;
       }
+      // 横の通りは、中央通りが赤の間だけ進む
+      traffic.update(dt, clock < RED - 4, p.px, p.pz);
       drawCars(cam);
       const run = (m: THREE.Mesh, s: number, z: number) => {
         m.position.set(s, 7.1, z);
@@ -968,18 +1122,24 @@ export function akiba(def: StageDef, evening = false): Scenery {
         { fx, fz } = p,
         fl = 1;
       walkers.forEach((w, i) => {
-        if (w.off > 0) {
-          w.off -= dt;
-          return;
-        }
-        const wait = w.cross && !ped && w.s < 1.6;
-        if (!wait) w.s += w.v * (w.cross && !ped ? 1.8 : 1) * dt;
+        // 正面から来た人は、主人公の手前で横へよける
+        const fx0 = p.px - (w.ax + w.dx * w.s),
+          fz0 = p.pz - (w.az + w.dz * w.s),
+          lead = fx0 * w.dx + fz0 * w.dz,
+          off = fx0 * w.dz - fz0 * w.dx,
+          near = lead > -0.8 && lead < 2.4 && Math.abs(off) < 0.75;
+        w.dodge += ((near ? (off > 0 ? off - 0.8 : off + 0.8) : 0) - w.dodge) * (1 - Math.exp(-4 * dt));
+        const green = w.cross === 2 ? side : ped,
+          wait = w.cross && !green && w.s < 1.6;
+        if (!wait) w.s += w.v * (w.cross && !green ? 1.8 : 1) * dt;
         if (w.s > w.len) w.s = 0;
         w.still += ((wait ? 1 : 0) - w.still) * (1 - Math.exp(-7 * dt));
-        const x = w.ax + w.dx * w.s,
-          z = w.az + w.dz * w.s;
+        const x = w.ax + w.dx * w.s + w.dz * w.dodge,
+          z = w.az + w.dz * w.s - w.dx * w.dodge;
         if (inHall(p.px, p.pz) ? floor > 3 && inHall(x, z) : false) return;
         if (p.ring && Math.hypot(x - p.ring.x, z - p.ring.z) < CLEAR_R) return;
+        // 会話の間に、カメラの目の前を横切らない
+        if (cam && Math.hypot(x - p.x, z - p.z) < 1.7) return;
         // 戦いの間は、通行人を少なく粗くして、戦う人たちに描画を回す
         if (Math.hypot(x - p.x, z - p.z) > (p.ring ? 24 : 40) || Math.hypot(x - p.px, z - p.pz) < 0.7) return;
         const ahead = ((x - p.x) * fx + (z - p.z) * fz) / fl;

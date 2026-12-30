@@ -25,18 +25,7 @@ import {
   titleOf,
   yearRank,
 } from '../../src/life/life';
-import {
-  deliver,
-  jerksOf,
-  meeting,
-  NPCS,
-  offer,
-  opening,
-  overtime,
-  reaction,
-  refused,
-  leaving,
-} from '../../src/story/script';
+import { deliver, meeting, NPCS, offer, opening, overtime, reaction, refused, leaving } from '../../src/story/script';
 import type { After, Ctx, Step, Talk } from '../../src/story/types';
 
 let seed = 1;
@@ -49,7 +38,7 @@ const play = (
 ) => {
   const after: After = {},
     steps: Step[] = [],
-    g = t({ life, evening, after, heal() {}, spirit() {} });
+    g = t({ life, evening, fit: true, after, heal() {}, spirit() {} });
   let r = g.next(0);
   while (!r.done) {
     steps.push(r.value);
@@ -420,15 +409,5 @@ describe('仕事', () => {
         const texts = j.rounds!.flatMap((r) => r.c.filter((c) => c.s === want).map((c) => c.t));
         expect(play(meeting(j), (s) => s.options.findIndex((o) => texts.includes(o))).after.score).toBe(want);
       }
-  });
-  it('通り道の困った人は毎日3人、日によって変わる', () => {
-    const seen = new Set<string>();
-    for (let d = 1; d <= 60; d++)
-      for (const e of [true, false]) {
-        const j = jerksOf(9, d, e);
-        expect(new Set(j).size).toBe(3);
-        j.forEach((x) => seen.add(x));
-      }
-    expect(seen.size).toBe(5);
   });
 });

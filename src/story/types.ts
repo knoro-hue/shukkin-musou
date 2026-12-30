@@ -29,6 +29,7 @@ export interface Ctx {
   life: Life;
   evening: boolean;
   after: After;
+  /** 戦える体力がある */ fit: boolean;
   heal(v: number): void;
   spirit(v: number): void;
 }
@@ -46,6 +47,7 @@ export interface NpcDef {
   boss?: BossId;
   /** 一緒にいる集団。1人を怒らせると全員が向かってくる */ party?: string;
   when?: (l: Life, evening: boolean) => boolean;
+  /** 日によって変わる立ち位置 [x, z, 向き] */ at?: (l: Life, evening: boolean) => [number, number, number];
   talk: (c: Ctx) => Talk;
 }
 /** 近づくとボタンで使える場所 */

@@ -48,7 +48,7 @@ function loft(rings: Ring[], n = 4): THREE.BufferGeometry {
 }
 
 /** 車。車体の色は1台ずつ掛けるので白で作る。前を -z として組み、最後に +z へ向ける。far は遠くに置く粗い形 */
-export function carGeometry(van: boolean, far = false): THREE.BufferGeometry {
+export function carGeometry(van: boolean, far = false, taxi = false): THREE.BufferGeometry {
   const g = new GeoBag(false, false),
     PI = Math.PI,
     BODY = 0xffffff,
@@ -104,6 +104,8 @@ export function carGeometry(van: boolean, far = false): THREE.BufferGeometry {
     ]),
     BODY,
   );
+  // 屋根の行灯
+  if (taxi) g.box(0.4, 0.15, 0.18, 0xffe9a0, { p: [0, top + 0.12, 0.15] });
   if (far) {
     for (const s of [1, -1]) {
       for (const z of [-1.36, 1.36])
@@ -175,4 +177,42 @@ export function carGeometry(van: boolean, far = false): THREE.BufferGeometry {
   for (const x of [-0.3, 0.2])
     g.box(0.44, 0.014, 0.02, BLACK, { p: [x, van ? 1.17 : 0.955, van ? -1.95 : -1.1], r: [0, 0, 0.08] });
   return g.build().rotateY(PI);
+}
+
+/** 路線バス。前が +z。車体の色は白い所だけに掛かる */
+export function busGeometry(): THREE.BufferGeometry {
+  const g = new GeoBag(false, false),
+    BODY = 0xffffff,
+    GLASS = 0x26344a,
+    BLACK = 0x20222a,
+    W = 1.2,
+    L = 4.6;
+  g.box(W * 2, 1.05, L * 2, BODY, { p: [0, 0.85, 0] })
+    .box(W * 2, 0.62, L * 2, BODY, { p: [0, 2.7, 0] })
+    .box(W * 2 - 0.08, 1.1, L * 2 - 0.08, GLASS, { p: [0, 1.9, 0] })
+    .box(W * 2 - 0.4, 0.2, 4, 0xd4d6dc, { p: [0, 3.1, -1] })
+    .box(W * 2 + 0.02, 0.26, L * 2 + 0.02, 0xf0e8d0, { p: [0, 1.02, 0] })
+    .box(W * 2 + 0.01, 0.14, L * 2 + 0.01, BLACK, { p: [0, 0.36, 0] })
+    // 行き先の表示
+    .box(1.7, 0.36, 0.06, BLACK, { p: [0, 2.68, L + 0.01] })
+    .box(1.4, 0.2, 0.07, 0xffb84a, { p: [0, 2.68, L + 0.02] });
+  for (const s of [1, -1]) {
+    for (let i = 0; i <= 6; i++) g.box(0.05, 1.12, 0.12, BODY, { p: [s * (W - 0.02), 1.9, -L + 0.1 + i * 1.5] });
+    g.box(0.12, 1.12, 0.1, BODY, { p: [s * (W - 0.06), 1.9, L - 0.05] })
+      .box(0.34, 0.2, 0.05, 0xfff8e0, { p: [s * 0.86, 0.72, L + 0.01] })
+      .box(0.2, 0.34, 0.05, 0xe83040, { p: [s * 0.98, 0.9, -L - 0.01] })
+      .box(0.1, 0.34, 0.14, BLACK, { p: [s * (W + 0.14), 2.1, L + 0.1] });
+    for (const z of [-2.7, 2.9])
+      g.add(new THREE.CylinderGeometry(0.47, 0.47, 0.28, 20), BLACK, {
+        p: [s * (W - 0.12), 0.47, z],
+        r: [0, 0, Math.PI / 2],
+      }).add(new THREE.CylinderGeometry(0.26, 0.26, 0.3, 14), 0xc4c8d2, {
+        p: [s * (W - 0.12), 0.47, z],
+        r: [0, 0, Math.PI / 2],
+      });
+  }
+  // 乗り降りする戸は、進む向きの左側
+  for (const z of [3.7, -0.4])
+    for (const d of [-0.3, 0.3]) g.box(0.03, 1.9, 0.54, 0x5a7488, { p: [W + 0.01, 1.4, z + d] });
+  return g.build();
 }

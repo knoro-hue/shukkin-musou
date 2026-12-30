@@ -1,13 +1,15 @@
 import { audio } from '../audio/audio';
 import type { StoreId } from '../config/items';
 import { WORLD } from '../config/world';
+import { JERK } from '../config/street';
 import { dirTo } from '../core/math';
 import { dunning, repay, yen } from '../life/life';
 import { DEBT } from '../config/grow';
-import { COLLECTOR, deliver } from '../story/script';
+import { CAT, COLLECTOR, deliver, isPest } from '../story/script';
 import { type Actor } from '../story/story';
 import type { After, Ctx, Talk } from '../story/types';
 import { CHAPTERS, opens, REWARD, SAGA } from '../story/saga';
+import type { Focus } from '../render/camera';
 import { Flow } from './flow';
 
 /** 会話 */
@@ -71,6 +73,31 @@ export abstract class TalkFlow extends Flow {
     const d = Math.hypot(a.x - p.x, a.z - p.z) || 1,
       k = Math.min(1, 1.7 / d);
     this.story.place(a, p.x + (a.x - p.x) * k, p.z + (a.z - p.z) * k, dirTo(a.x, a.z, p.x, p.z), a.def.pose);
+    this.input.release();
+    audio.sfx('warn');
+    this.talkTo(a);
+  }
+
+  /** 絡まれ済みの人。同じ通り道では、1人（1組）に1度だけ */
+  private met = new Set<string>();
+  /** 迷惑な人は、近づくと向こうから立ちはだかる */
+  protected checkPest() {
+    const p = this.player;
+    if (this.def.theme !== 'akiba' || this.tutorial.active || p.state !== 'free' || this.talkCd > 0 || this.modeT < 0.8)
+      return;
+    const l = this.life,
+      key = (a: Actor) => `${l.seed}-${l.day}-${this.evening}-${a.def.party ?? a.def.id}`,
+      far = (a: Actor) => Math.hypot(a.x - p.x, a.z - p.z),
+      a = this.story.actors
+        .filter((q) => q.shown && (q.def.party || isPest(q.def.id)) && far(q) < JERK.near && !this.met.has(key(q)))
+        .sort((q, r) => far(q) - far(r))[0];
+    if (!a) return;
+    this.met.add(key(a));
+    // 一人の相手は、目の前まで詰め寄ってくる
+    const d = far(a) || 1,
+      k = Math.min(1, 1.4 / d);
+    if (!a.def.party)
+      this.story.place(a, p.x + (a.x - p.x) * k, p.z + (a.z - p.z) * k, dirTo(a.x, a.z, p.x, p.z), a.def.pose);
     this.input.release();
     audio.sfx('warn');
     this.talkTo(a);
@@ -153,13 +180,19 @@ export abstract class TalkFlow extends Flow {
           this.outcome('dunned');
         }
         if (r.clear) {
-          // 集団が道をあけて、いなくなる
+          // 一人なら脇へどき、集団ならいなくなる
+          if (!a.def.party) {
+            const { x, z, dir } = a.def,
+              q = { x: x + Math.cos(dir) * 1.45, z: z - Math.sin(dir) * 1.45 };
+            this.world.stage.move(q, 0.35);
+            this.story.place(a, q.x, q.z, dir, a.def.pose);
+          }
           for (const q of this.story.party(a)) {
             q.out = true;
             l.absent.push(q.def.id);
           }
           this.story.refresh();
-          this.ui.toast('道があいた', 1.6);
+          if (a.def.party) this.ui.toast('道があいた', 1.6);
         }
         if (r.hit) this.enrage(a);
         else if (r.store) this.shopping(r.store);
@@ -252,8 +285,33 @@ export abstract class TalkFlow extends Flow {
     }
     if (s) {
       this.player.model.talking = s.k === 'say' && s.who === WORLD.hero;
+      this.catCut(s.k === 'say' && s.who === CAT);
       this.ui.talk(s, s.who === WORLD.hero);
     } else this.endTalk();
+  }
+
+  /** 猫が口をはさむ間だけ、カメラを猫へ向ける */
+  private aside: { f: Focus | null } | null = null;
+  private catCut(on: boolean) {
+    const { cam, cat } = this.world,
+      p = this.player;
+    if (on === !!this.aside) return;
+    if (!on) {
+      cam.focus = this.aside!.f;
+      this.aside = null;
+      cam.snap();
+      return;
+    }
+    if (!cat.model) return;
+    this.aside = { f: cam.focus };
+    // 主人公の足元から、話の相手を見上げる
+    const y = p.dir + 0.9,
+      q = { x: p.x + Math.sin(y) * 0.75, z: p.z + Math.cos(y) * 0.75 };
+    this.world.stage.move(q, 0.2);
+    cat.settle(q.x, q.z, p.dir + 0.35);
+    const lift = this.world.stage.lift(q.x, q.z);
+    cam.focus = { x: q.x, z: q.z, y: 0.3 + lift, dist: 1.35, height: 0.62 + lift, yaw: p.dir + 0.75 };
+    cam.snap();
   }
 
   protected advance(choice: number) {
@@ -269,6 +327,7 @@ export abstract class TalkFlow extends Flow {
     this.then = null;
     this.player.model.talking = false;
     this.ui.talk(null);
+    this.aside = null;
     this.world.cam.focus = null;
     this.begin();
     f?.(a);

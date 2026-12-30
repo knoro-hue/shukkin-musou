@@ -17,7 +17,7 @@ import { lockPiece, recast, sellPiece, undoCast, usePiece } from '../life/affix'
 import { rankUp, unlock } from '../life/arms';
 import { ITEMS } from '../config/items';
 import { held, itemNote } from '../life/items';
-import { buyShard, canLight, light } from '../life/crystal';
+import { buyShard, light } from '../life/crystal';
 import { audio, setVibrate, vibrate } from '../audio/audio';
 import type { BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
@@ -50,11 +50,8 @@ import { CATEGORY } from '../config/posture';
 import { clipName } from '../render/motion';
 import { Dojo } from './dojo';
 import { Tutorial } from '../tutorial';
-import { RANK_MAX, rankPrice } from '../config/arms';
-import { GACHA } from '../config/gacha';
-import { bossWord, weakWord, WORDS, type WordId } from '../config/guide';
-import { armState, lacking } from '../life/arms';
-import { Guide, type Scene } from './guide';
+import { WORDS, type WordId } from '../config/guide';
+import { Guide } from './guide';
 import { Screen } from '../ui/screen';
 import { Ui, type MenuActions } from '../ui/ui';
 import { INTRO_SEC, type GoalInfo, type Mode } from './common';
@@ -85,16 +82,7 @@ export class Game extends MenuFlow {
       store.flush();
       if (this.battle?.practice) this.leave();
     });
-    this.guide = new Guide(
-      (id) => {
-        if (!audio.say('mocha', `tip-${id}`)) audio.sfx('meow');
-      },
-      () => {
-        store.data.met = true;
-        store.flush();
-      },
-    );
-    this.guide.met = store.data.met;
+    this.guide = new Guide();
     this.dojo = new Dojo(
       {
         world: this.world,
@@ -204,8 +192,11 @@ export class Game extends MenuFlow {
       else if (t.s.def.id === 'seat') this.sit();
       else if (t.s.def.id === 'meet') this.startMeeting();
     };
-    this.ui.onTip = () => this.guide.next(this.guideScene());
-    this.ui.onAsk = () => this.guide.explain(this.guideScene());
+    this.ui.onTip = () => this.guide.hush();
+    this.ui.onAsk = () => {
+      const id = this.duty;
+      if (id) this.guide.speak(id);
+    };
     this.ui.onTalk = (c) => this.advance(c);
     this.ui.today = () => ({ life: this.life, goal: this.goal?.text ?? '' });
     this.ui.onPause = () => this.pause();
@@ -745,7 +736,8 @@ export class Game extends MenuFlow {
       this.boss.t += real;
       this.boss.sync(real);
     }
-    w.cat.rest(real, this.mode === 'home' ? 'sleep' : 'sit', this.mode === 'home' ? this.bedY : 0);
+    if (this.mode === 'home') w.cat.home(real);
+    else w.cat.rest(real);
     w.stage.update(w.time, real, this.view);
     w.fx.update(real);
   }
@@ -841,101 +833,45 @@ export class Game extends MenuFlow {
   }
   // --- 進行役のもちゃ ---
   private guide: Guide;
-  /** 助言を言い尽くさずに覚えておく期間の目印。日と戦いごとに忘れる */ private guideDay = '';
-  /** いま、もちゃが話せること。黙っている場面では null */
-  private guideScene(): Scene | null {
+  /** 今やることの説明。話せない場面では null */
+  private get duty(): WordId | null {
     const l = this.life,
-      w = this.world,
       p = this.player,
-      F = w.fight;
+      g = this.goal,
+      t = this.job;
     if (
-      !store.data.settings.guide ||
+      !g ||
+      !this.world.cat.model ||
       this.mode !== 'play' ||
-      this.dojo.on ||
+      this.fighting ||
       this.tutorial.active ||
-      this.battle?.practice ||
-      w.cat.away ||
-      !w.cat.model
+      p.state !== 'free'
     )
       return null;
-    const when = (list: [boolean, WordId][]) => list.filter(([on]) => on).map(([, id]) => id);
-    if (this.fighting) {
-      if (!F || F.phase !== 'command' || p.special) return null;
-      const t = F.target,
-        full = p.fury >= p.furyCost('solo');
-      return {
-        key: `fight-${F.rounds}`,
-        goal: null,
-        fight: true,
-        tips: when([
-          [p.hp < p.maxHp * 0.32, 'danger'],
-          [!!this.boss?.alive, bossWord(this.boss?.who ?? 'M')],
-          [!!t.weak && t.weak !== p.element.kind, weakWord(t.weak ?? 'fire')],
-          [full, 'special'],
-          [t.maxGuard > 0 && t.guard < t.maxGuard * 0.4, 'poise'],
-          [w.living.length > 2, 'crowd'],
-          [full && !F.blocked({ kind: 'special', want: 'unit' }), 'unit'],
-          [true, 'turn'],
-        ]),
-      };
-    }
-    const g = this.goal,
-      t = this.job,
-      theme = this.def.theme;
-    if (!g || p.state !== 'free') return null;
-    const goal: WordId = this.saga
-      ? 'saga'
-      : theme === 'akiba'
-        ? this.evening
-          ? 'station'
-          : inHall(p.x, p.z)
-            ? 'hall'
-            : 'street'
-        : l.phase === 'leave'
-          ? 'leave'
-          : t?.kind === 'errand'
-            ? 'errand'
-            : t?.kind === 'meeting'
-              ? 'meeting'
-              : l.slot === 0
-                ? 'seat'
-                : 'wait';
-    const arm = armState(l, l.gear);
-    return {
-      key: `${l.day}-${theme}-${goal}-${g.id}-${l.slot}`,
-      goal,
-      fight: false,
-      tips: when([
-        [p.hp < p.maxHp * 0.45, 'hurt'],
-        [l.debt > 0, 'debt'],
-        [theme !== 'office' && arm.rank < RANK_MAX && !lacking(l, rankPrice(arm.rank)), 'forge'],
-        [canLight(l), 'crystal'],
-        [theme !== 'office' && l.gems >= GACHA.single, 'gems'],
-        [theme === 'office', 'mates'],
-        [theme === 'akiba' && !l.closet.items.length && l.money >= 12_000, 'wear'],
-        [theme !== 'home', 'zeal'],
-        [theme !== 'home', 'punch'],
-        [theme !== 'office' && held(l).length === 0, 'pocket'],
-      ]),
-    };
+    if (this.saga) return 'saga';
+    if (this.def.theme === 'akiba') return this.evening ? 'station' : inHall(p.x, p.z) ? 'hall' : 'street';
+    if (l.phase === 'leave') return 'leave';
+    if (t?.kind === 'errand' || t?.kind === 'meeting') return t.kind;
+    return l.slot === 0 ? 'seat' : 'wait';
   }
-  /** もちゃの話を進めて、吹き出しを頭の上に置く */
+  /** 吹き出しを頭の上に置く。はじめて会ったときだけ、自分から名乗る */
   private updateGuide(real: number) {
     const c = this.world.cat,
-      day = this.fighting ? 'fight' : `${this.life.seed}-${this.life.day}-${this.evening}`;
-    if (day !== this.guideDay) {
-      this.guideDay = day;
-      this.guide.fresh();
+      free = this.duty !== null;
+    if (free && !store.data.met && this.modeT > 1.1) {
+      store.data.met = true;
+      store.flush();
+      this.guide.speak('hello');
     }
-    this.guide.update(real, this.guideScene());
+    this.guide.update(real, free);
     const id = this.guide.now;
     c.talking = !!id;
     this.ui.bubble(
       id && {
         text: WORDS[id],
         ...this.world.cam.project(c.x, c.body.y + 0.66, c.z),
-        // 命令のボタンと、親指で動かす所には重ねない
-        low: this.fighting ? 0.5 : 0.6,
+        // 親指で動かす所には重ねない
+        low: 0.6,
       },
     );
   }
@@ -1043,13 +979,15 @@ export class Game extends MenuFlow {
       order: F.order(6).map((f) => ({ name: f === 'cat' ? w.cat.name : f ? f.name : '自分', me: !f || f === 'cat' })),
     };
   }
-  /** 殴りかかれる相手。話せる人か、すぐそばを歩く人 */
+  /** 殴りかかれる相手。話せる人か、18階ですぐそばを歩く社員 */
   private get victim(): { a: Actor } | { q: { look: string; x: number; z: number } } | null {
     const p = this.player;
     if (this.mode !== 'play' || this.fighting || this.talkCd > 0 || p.state !== 'free') return null;
     const t = this.talkTarget,
       a = t?.kind === 'npc' ? t.a : this.story.inReach(p.x, p.z, p.dir, 2.2);
     if (a) return { a };
+    // 街を歩いているだけの人には、手を出さない
+    if (this.def.theme !== 'office') return null;
     const q = this.world.stage.takeWalker(p.x + Math.sin(p.dir) * 0.8, p.z + Math.cos(p.dir) * 0.8, 1.9, true);
     return q && { q };
   }
@@ -1153,6 +1091,8 @@ export class Game extends MenuFlow {
     this.checkSaga();
     if (this.mode !== 'play') return;
     this.checkDun();
+    if (this.mode !== 'play') return;
+    this.checkPest();
     if (this.mode !== 'play') return;
     if (d.theme === 'top') {
       // 最上階の扉：近づくと印が順に灯って開く
