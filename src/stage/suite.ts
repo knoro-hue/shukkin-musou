@@ -375,10 +375,10 @@ export class Shadow {
             );
         };
       }
-      // 輪郭線と、影を落とすだけの物は写さない
-      k.visible = q.visible && q.colorWrite && q.side !== THREE.BackSide;
       this.ink.set(q, k);
     }
+    // 輪郭線と、影を落とすだけの物は写さない。着替えの途中で変わるので、毎回合わせる
+    k.visible = q.visible && q.colorWrite && q.side !== THREE.BackSide;
     return k;
   }
   dispose() {
