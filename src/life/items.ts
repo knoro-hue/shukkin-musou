@@ -10,6 +10,10 @@ export function buyItem(l: Life, id: ItemId): string {
   l.bag[id] = (l.bag[id] ?? 0) + 1;
   return '';
 }
+/** もらう。持てる上限で止まる */
+export const addItem = (l: Life, id: ItemId, n: number) => {
+  l.bag[id] = Math.min(BAG_MAX, (l.bag[id] ?? 0) + n);
+};
 /** 1つ減らす。持っていなければ false */
 export function spendItem(l: Life, id: ItemId): boolean {
   if (!l.bag[id]) return false;

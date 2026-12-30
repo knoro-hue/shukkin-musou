@@ -213,7 +213,6 @@ export abstract class BattleUi extends SheetUi {
         ...(s.yen ? [row('お金', yen(s.yen, true))] : []),
         ...(s.gems ? [row('ジェム', `+${s.gems}`)] : []),
         ...SHARD_IDS.filter((id) => s.shards[id]).map((id) => row(SHARDS[id].name, `+${s.shards[id]}`)),
-        ...s.arms.map((a) => row('武器', `★${a.star} ${a.name}`)),
         ...(s.cat ? [row('猫', `Lv${s.cat} に育った`)] : []),
       ],
       e = this.open(

@@ -22,7 +22,7 @@ import { lastHit, SPECIALS, type SpecialDef } from '../config/specials';
 import type { KeyId } from '../config/keys';
 import { PLAIN, type Arm } from '../life/arms';
 import { PLAIN_LIGHT, type Element } from '../config/look';
-import { LEECH_MAX, NO_TRAITS, type Traits } from '../config/crystal';
+import { NO_TRAITS, POINT, type Traits } from '../config/crystal';
 import { ELEMENT, imbued, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
 import type { P3 } from '../render/blaze';
@@ -73,8 +73,7 @@ export class Player {
   /** 受けるダメージの倍率、技に使うやる気の倍率、番の回る速さの倍率 */ taken = 1;
   thrift = 1;
   nimble = 1;
-  /** 結晶盤の効き目と、この戦いで起き上がれる残りの回数 */ traits: Traits = NO_TRAITS;
-  lives = 0;
+  /** 結晶盤の効き目 */ traits: Traits = NO_TRAITS;
   /** 技に乗せる属性（色と効果） */ element: ElementDef = ELEMENT.fire;
   /** 武器の属性へ戻す。術や必殺が属性を持つなら、それに変える */
   imbue(m?: { element?: ElementDef['kind']; dark?: boolean }) {
@@ -139,18 +138,27 @@ export class Player {
   }
   /** やる気の上限。限界突破で増える */
   get gaugeTop() {
-    return PLAYER.gaugeMax + (this.mine.nodes.includes('zeal3') ? BOOST.cap : 0);
+    return (
+      PLAYER.gaugeMax +
+      (this.mine.nodes.includes('zeal3') ? BOOST.cap : 0) +
+      Math.round(this.traits.int * POINT.int.cap)
+    );
+  }
+  /** 必殺と奥義に使う闘気。結晶盤で軽くなる */
+  furyCost(want: Finisher) {
+    return Math.round((want === 'arte' ? FURY.arte : FURY.solo) * (1 - this.traits.calm));
   }
   /** 闘気の上限。奥義を解放すると、奥義の分までためられる */
   get furyTop() {
     return this.mine.nodes.includes('arte') ? FURY.arte : FURY.solo;
   }
   addFury(v: number) {
-    if (!this.w.practice) this.fury = Math.min(Math.max(this.fury, this.furyTop), this.fury + v);
+    if (!this.w.practice)
+      this.fury = Math.min(Math.max(this.fury, this.furyTop), this.fury + v * (1 + this.traits.fury));
   }
   /** 奥義を出せるか */
   get arteReady() {
-    return this.fury >= FURY.arte && this.arm.nodes.includes('arte');
+    return this.fury >= this.furyCost('arte') && this.arm.nodes.includes('arte');
   }
   has = (n: NodeId) => this.arm.nodes.includes(n);
   gift(g: GiftId) {
@@ -348,16 +356,6 @@ export class Player {
     w.fx.hitStop(0.045);
     w.fx.spark(this.x, 1.2, this.z, 6, 0xff4030);
     if (this.hp > 0) return;
-    if (this.lives > 0) {
-      this.lives--;
-      this.hp = this.maxHp;
-      this.model.flash(0xffc060, 0.4);
-      w.fx.ring(this.x, this.z, 3.4, 0xffa040, 0.7);
-      w.fx.spark(this.x, 1.2, this.z, 24, 0xffc060);
-      w.events.popup(TEXT.reborn, this.x, 2.8, this.z, 'perfect');
-      audio.sfx('perfect');
-      return;
-    }
     if (w.events.rescue()) {
       this.hp = 45;
       this.model.flash(0x60ffb0, 0.3);
@@ -397,11 +395,11 @@ export class Player {
   // --- 必殺技 ---
   /** 進行中の必殺技 */ special: Special | null = null;
   startSpecial(f: Foe, want: Finisher = this.arteReady ? 'arte' : 'solo'): boolean {
-    if (this.fury < FURY.solo) return false;
+    if (this.fury < this.furyCost('solo')) return false;
     const { w } = this,
       arte = want === 'arte';
     if (arte && !this.arteReady) return false;
-    this.fury -= arte ? FURY.arte : FURY.solo;
+    this.fury -= this.furyCost(want);
     this.dir = dirTo(this.x, this.z, f.x, f.z);
     this.state = 'special';
     this.t = 0;
@@ -619,28 +617,18 @@ export class Player {
   land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
     const { w, arm } = this,
       crit = !!o.sure || (!o.quiet && Math.random() < arm.crit),
-      // 滅殺の結晶：強敵のほかは一撃で沈める
-      reap = !o.quiet && !f.isBoss && !w.practice && Math.random() < this.traits.exec,
       total =
-        (reap ? f.maxHp * 9 : 0) +
         o.dmg *
-          this.might *
-          this.bite(f) *
-          (crit ? arm.burst : 1) *
-          (this.flowing ? GIFT.flow.atk : 1) *
-          (f.hp / f.maxHp < GIFT.execute.at && this.gift('execute') ? GIFT.execute.mul : 1),
-      before = f.hp,
+        this.might *
+        this.bite(f) *
+        (crit ? arm.burst : 1) *
+        (this.flowing ? GIFT.flow.atk : 1) *
+        (f.hp / f.maxHp < GIFT.execute.at && this.gift('execute') ? GIFT.execute.mul : 1),
       // 当たった直後は、拳と相手の形だけを見せる。文字は、止め絵が明けてから出す
       tell: World['events']['popup'] = (...q) =>
         o.hush && w.fight ? w.fight.later(o.hush, () => w.events.popup(...q)) : w.events.popup(...q),
       r = f.takeHit(this.infuse({ ...o, dmg: total, knock: o.knock * arm.knock, crush: o.crush * arm.stagger }));
     if (r === 'none') return false;
-    // 吸命の結晶
-    const suck = Math.min((before - Math.max(0, f.hp)) * this.traits.leech, this.maxHp * LEECH_MAX);
-    if (suck >= 1 && this.hp < this.maxHp) {
-      this.heal(suck);
-      tell(`+${Math.round(suck)}`, this.x, 2.4, this.z, 'item');
-    }
     const [ix, iz] = touch(o.sx, o.sz, p),
       tall = f.isBoss ? 2.8 : 2.1,
       // 残りの体力より大きくても、与えた威力をそのまま見せる
@@ -651,7 +639,6 @@ export class Player {
       w.fx.blaze.sparks(p.x, 1.3, p.z, 8, this.hue, 7);
       return true;
     }
-    if (reap) tell(TEXT.reap, p.x, tall + 0.8, p.z, 'word');
     if (crit) {
       tell(TEXT.crit, p.x + 0.5, tall + 0.4, p.z, 'perfect');
       w.fx.blaze.sparks(p.x, 1.3, p.z, 10, this.hue, 8);

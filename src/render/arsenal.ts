@@ -283,6 +283,94 @@ const worn = (g: GeoBag, kind: number, tier: number, tip: boolean) => {
     .box(0.005, 0.02, 0.019, STEEL, { p: [-0.0362, -0.23, 0.006], line: 0.4 })
     .box(0.006, 0.012, 0.011, dark, { p: [-0.0364, -0.23, 0.006], line: 0 });
 };
+/** 飾って見せる手袋。握った拳を正面から見た形で、s は親指の側（1 右手、-1 左手） */
+export function gloveGeometry(s: 1 | -1, kind = 0, tier = 0): THREE.BufferGeometry {
+  const g = new Tinted(tint(kind, tier)),
+    hide = leatherOf(kind, tier),
+    c = new THREE.Color(hide),
+    dark = c.clone().multiplyScalar(0.5).getHex(),
+    lit = c.clone().multiplyScalar(1.35).getHex(),
+    rod = (r: number, len: number) => new THREE.CapsuleGeometry(r, len, 6, 12);
+  g.add(sph(0.045, 20, 14), hide, { p: [0, 0, -0.012], s: [0.98, 1.08, 0.78], line: 0.8 });
+  for (let i = 0; i < 4; i++) {
+    const x = (i - 1.5) * 0.0205 * s,
+      low = [0.002, 0, 0.001, 0.005][i];
+    // 曲げた指の、付け根から第2関節、折り返した先
+    g.add(rod(0.0108, 0.03), hide, { p: [x, 0.04 - low, 0.006], r: [PI / 2 - 0.25, 0, 0], line: 0.7 })
+      .add(rod(0.0104, 0.026), lit, { p: [x, 0.02 - low, 0.029], r: [0.12, 0, 0], line: 0.7 })
+      .add(sph(0.0118, 12, 9), dark, { p: [x, 0.048 - low, -0.006], s: [0.86, 0.8, 1.15], line: 0.5 });
+    if (kind === 3 || tier > i) g.add(sph(0.0044, 10, 8), BRASS, { p: [x, 0.0575 - low, -0.004], line: 0.2 });
+  }
+  g.add(rod(0.0118, 0.034), hide, { p: [-0.024 * s, -0.004, 0.037], r: [0.1, 0, -1.05 * s], line: 0.7 })
+    .add(rod(0.0132, 0.026), hide, { p: [-0.041 * s, -0.02, 0.014], r: [0.7, 0, -0.35 * s], line: 0.7 })
+    // 手首の折り返しと、ベルト
+    .add(cyl(0.0345, 0.0315, 0.026), hide, { p: [0, -0.048, -0.012], s: [1, 1, 0.86], line: 0.7 })
+    .add(cyl(0.0335, 0.042, 0.05), hide, { p: [0, -0.084, -0.012], s: [1, 1, 0.86], line: 0.8 })
+    .add(cyl(0.0432, 0.0432, 0.007), dark, { p: [0, -0.109, -0.012], s: [1, 1, 0.86], line: 0.5 })
+    .add(cyl(0.0352, 0.0362, 0.015), dark, { p: [0, -0.063, -0.012], s: [1, 1, 0.88], line: 0.5 })
+    .box(0.022, 0.021, 0.006, kind === 3 ? BRASS : STEEL, { p: [0.008 * s, -0.063, 0.02], line: 0.5 })
+    .box(0.012, 0.011, 0.007, dark, { p: [0.008 * s, -0.063, 0.0205], line: 0 });
+  return g.build();
+}
+/** 飾って見せる魔導書。閉じた本を、表紙から見た形 */
+export function tomeGeometry(kind = 0, tier = 0): THREE.BufferGeometry {
+  const T = tint(kind, tier),
+    g = new Tinted(T),
+    c = new THREE.Color(T[WRAP] ?? 0x3d2f6a),
+    skin = c.clone().multiplyScalar(2.2).getHex(),
+    dark = c.clone().multiplyScalar(0.8).getHex(),
+    w = 0.16,
+    h = 0.225,
+    d = 0.042,
+    z = d / 2 + 0.0035;
+  for (const s of [1, -1]) g.box(w, h, 0.007, skin, { p: [0, 0, s * (d / 2)], line: 0.7 });
+  g.add(cyl(d / 2 + 0.0035, d / 2 + 0.0035, h).scale(0.7, 1, 1), dark, { p: [-w / 2, 0, 0], line: 0.7 }).box(
+    w - 0.008,
+    h - 0.012,
+    d - 0.006,
+    PAPER,
+    { p: [-0.001, 0, 0], line: 0.3 },
+  );
+  for (const y of [-0.075, 0, 0.075])
+    g.add(cyl(d / 2 + 0.006, d / 2 + 0.006, 0.008).scale(0.72, 1, 1), BRASS, { p: [-w / 2, y, 0], line: 0.3 });
+  // 角の金具、縁取り、真ん中の陣と石
+  for (const x of [1, -1])
+    for (const y of [1, -1])
+      g.box(0.03, 0.03, 0.004, BRASS, { p: [x * (w / 2 - 0.014), y * (h / 2 - 0.014), z], line: 0.4 });
+  for (const s of [1, -1])
+    g.box(w - 0.05, 0.0025, 0.002, BRASS, { p: [0.004, s * (h / 2 - 0.018), z], line: 0 }).box(
+      0.0025,
+      h - 0.066,
+      0.002,
+      BRASS,
+      {
+        p: [s * (w / 2 - 0.018), 0, z],
+        line: 0,
+      },
+    );
+  for (const [r, t] of [
+    [0.05, 0.0024],
+    [0.041, 0.0014],
+  ])
+    g.add(new THREE.TorusGeometry(r, t, 6, 40), BRASS, { p: [0.004, 0, z], line: 0.2 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * PI * 2 + PI / 6;
+    g.box(0.071, 0.0018, 0.002, BRASS, {
+      p: [0.004 + Math.cos(a) * 0.0205, Math.sin(a) * 0.0205, z],
+      r: [0, 0, a + PI / 2],
+      line: 0,
+    });
+  }
+  g.add(
+    new THREE.OctahedronGeometry(0.014).scale(1, 1.3, 0.6),
+    [0x9b7bff, 0x6aa0ff, 0x7fe6ff, 0xffd766][kind] ?? 0xffffff,
+    {
+      p: [0.004, 0, z + 0.003],
+      line: 0.4,
+    },
+  );
+  return g.build();
+}
 /** 本の片側。s は開いた向き。背が +y の軸、紙の面が -x（読む人の側）、上の端が -y */
 export const BOOK = { w: 0.158, h: 0.225, thick: 0.026 };
 const page = (g: GeoBag, s: 1 | -1, tier: number) => {

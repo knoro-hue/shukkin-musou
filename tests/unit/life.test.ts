@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DELTA, FOCUS, LIFE } from '../../src/config/life';
 import { rankPrice } from '../../src/config/arms';
-import { BILLS, DEBT, lessonFee, SHOP, SKILL_MAX, SKILLS, type SkillId } from '../../src/config/grow';
+import { BILLS, DEBT, lessonFee, SKILL_MAX, SKILLS, type SkillId } from '../../src/config/grow';
 import { JOBS, pickJob } from '../../src/life/jobs';
 import { REST_IDS, restNeed, RESTS } from '../../src/config/rest';
 import {
@@ -191,18 +191,12 @@ describe('成長と買い物', () => {
     expect(Object.keys(l.arms)).not.toContain('bow');
     expect(reviveLife(JSON.parse(JSON.stringify(l))).money).toBe(l.money);
   });
-  it('武器は一度買えば持ち替え自由。最初の武器は、全員が超能力', () => {
-    const l = { ...newLife(1), money: 60_000 };
-    expect(l.gear).toBe('psy');
-    expect(equip(l, 'stapler', 24_000)).toBe(true);
-    expect(l.money).toBe(36_000);
-    expect(equip(l, 'psy', 12_000)).toBe(true);
-    expect(l.money).toBe(36_000);
-    expect(l.gear).toBe('psy');
-    expect(equip(l, 'harisen', 98_000)).toBe(false);
-    SHOP.forEach((s, i) => {
-      if (i) expect(s.price).toBeGreaterThan(SHOP[i - 1].price);
-    });
+  it('持っている武器にだけ、持ち替えられる', () => {
+    const l = newLife(1);
+    expect(equip(l, 'stapler')).toBe(false);
+    l.owned.push('stapler');
+    expect(equip(l, 'stapler')).toBe(true);
+    expect(l.gear).toBe('stapler');
     expect(newLife(1, 'fumiriya').owned).toEqual(['fists', 'psy']);
     const l2 = reviveLife(newLife(1, 'fumiriya', 'harisen', 'hoodie' as never));
     expect([l2.owned, l2.gear, l2.outfit]).toEqual([['fists', 'harisen'], 'harisen', 'tweed']);

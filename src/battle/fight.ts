@@ -4,6 +4,7 @@ import type { World } from '../combat/world';
 import type { FoeAct } from '../config/enemies';
 import { ITEMS, type ItemId } from '../config/items';
 import { techsOf, type MoveDef } from '../config/moves';
+import { POINT } from '../config/crystal';
 import { CHECK } from '../config/check';
 import { TEXT } from '../config/dialogue';
 import { STANCES } from '../config/stance';
@@ -104,7 +105,7 @@ export class Fight {
       const f = t.key ? this.foeOf(t.key)! : null;
       t.pace = f
         ? (f.pace * crowd) / (f.chillN ? AILMENT.slow : 1)
-        : this.p.arm.speed * this.p.nimble * (1 + this.p.traits.swift) * (this.p.flowing ? 1.12 : 1);
+        : this.p.arm.speed * this.p.nimble * (this.p.flowing ? 1.12 : 1);
     }
     if (!this.target.alive && live.length) this.target = this.nearest();
   }
@@ -153,8 +154,8 @@ export class Fight {
     const p = this.p;
     if (c.kind === 'tech' && !this.w.practice && p.gauge < this.cost(c.m)) return 'やる気が足りない';
     if (c.kind === 'special') {
-      if (p.fury < FURY.solo || this.w.practice === 'calm') return `闘気が${FURY.solo}たまると使える`;
-      if (c.want === 'arte' && !p.arteReady) return `闘気が${FURY.arte}たまると使える`;
+      if (p.fury < p.furyCost('solo') || this.w.practice === 'calm') return `闘気が${p.furyCost('solo')}たまると使える`;
+      if (c.want === 'arte' && !p.arteReady) return `闘気が${p.furyCost('arte')}たまると使える`;
       if (c.want === 'unit' && !this.w.cat.joins) return '猫がそばにいない';
       if (c.want === 'unit' && this.rest('unit')) return `猫があと${this.rest('unit')}番休むと使える`;
     }
@@ -355,8 +356,8 @@ export class Fight {
     this.guarding = false;
     this.rounds++;
     p.addGauge(ZEAL.turn);
-    // 霊泉の結晶
-    const well = Math.min(p.maxHp - p.hp, p.maxHp * p.traits.regen);
+    // 結晶盤の体力：手番ごとに少し戻る
+    const well = Math.min(p.maxHp - p.hp, p.maxHp * p.traits.vit * POINT.vit.regen);
     if (well >= 1) {
       p.heal(well);
       w.events.popup(`+${Math.round(well)}`, p.x, 2.4, p.z, 'item');
@@ -422,11 +423,6 @@ export class Fight {
     this.phase = 'watch';
     this.engage([]);
     if (p.cheerN) p.cheerN--;
-    // 双星の結晶：間を空けずに、もう一度動く
-    if (w.living.length && Math.random() < p.traits.again) {
-      weight = 0;
-      w.events.popup(TEXT.again, p.x, 2.7, p.z, 'perfect');
-    }
     spend(turn, weight);
   }
   /** 道具を使う。取り出して、口へ運ぶか手当てする */

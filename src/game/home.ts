@@ -6,7 +6,6 @@ import { GYM, RESTS, type GymSkill, type RestId } from '../config/rest';
 import {
   dateOf,
   dunning,
-  equip,
   isHoliday,
   nextDay,
   payday,
@@ -23,7 +22,6 @@ import {
   yen,
 } from '../life/life';
 import { SKILL_MAX, SKILLS, type SkillId } from '../config/grow';
-import { WEAPONS } from '../config/weapons';
 import * as THREE from 'three';
 import { store } from '../save/save';
 import { sagaNow } from '../story/saga';
@@ -198,13 +196,6 @@ export abstract class HomeFlow extends WorkFlow {
         keep();
         audio.sfx('clear');
         this.ui.toast(`${SKILLS[k].name}が上がった！ ${SKILLS[k].done}`, 2.4);
-        return true;
-      },
-      buy: (id, price) => {
-        if (!equip(l, id, price)) return false;
-        keep();
-        audio.sfx('pickup');
-        this.ui.toast(`${WEAPONS[id].name}を装備した`, 2);
         return true;
       },
       repay: () => {

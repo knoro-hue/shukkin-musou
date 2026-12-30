@@ -1,5 +1,3 @@
-import type { GearId } from './weapons';
-
 /** 給料の使い道。能力は1晩に1つだけ伸ばせる */
 export type SkillId = 'work' | 'talk' | 'power' | 'tough';
 export const SKILL_MAX = 10;
@@ -18,15 +16,6 @@ export const SKILLS: Record<SkillId, { name: string; lesson: string; effect: str
 export const SKILL_UP = { focus: 0.014, relief: 0.045, luck: 0.03, power: 0.08, hp: 10 };
 /** 次の段階の料金 */
 export const lessonFee = (lv: number) => Math.round((6_000 * (1 + lv * 0.9)) / 100) * 100;
-
-/** 自分の武器は壊れない。最初の武器は主人公ごとに違い、ほかは給料で買い足す */
-export const SHOP: { id: GearId; price: number }[] = [
-  { id: 'fists', price: 0 },
-  { id: 'rulers', price: 36_000 },
-  { id: 'harisen', price: 48_000 },
-  { id: 'psy', price: 60_000 },
-  { id: 'stapler', price: 72_000 },
-];
 
 /** なくした武器と、その買値。古い保存で持っていれば、鍛えた分も合わせて返す */
 export const RETIRED_GEAR: Record<string, number> = {

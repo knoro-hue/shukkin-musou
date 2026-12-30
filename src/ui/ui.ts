@@ -1,3 +1,5 @@
+import { KINDS } from '../config/arms';
+import { armOf, armState } from '../life/arms';
 import { AVATAR_IDS, AVATARS, type AvatarDef, type AvatarId, type Colors, type DyeId } from '../config/avatars';
 import { CHECK, CHECKS, nextCheck } from '../config/check';
 import { LEVEL } from '../config/battle';
@@ -6,7 +8,7 @@ import { BOSSES, BOSS_ORDER, type BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
 import { WORLD } from '../config/world';
 import type { RunStats, Settings } from '../save/save';
-import { DEBT, lessonFee, SHOP, SKILL_MAX, SKILLS, type SkillId } from '../config/grow';
+import { DEBT, lessonFee, SKILL_MAX, SKILLS, type SkillId } from '../config/grow';
 import { OUTFIT_IDS, OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
 import { ELEMENT, ELEMENT_IDS, elementOf } from '../config/elements';
 import { moveList, STYLES } from '../config/moves';
@@ -75,7 +77,6 @@ export interface Kept {
 /** 帰宅後にできること。できなければ false */
 export interface NightActions {
   train(k: SkillId): boolean;
-  buy(id: GearId, price: number): boolean;
   repay(): boolean;
 }
 /** メニューの中身：題名・主人公選び・設定・自宅・結果 */
@@ -248,7 +249,7 @@ export class Ui extends WearUi {
         this.gear(a, back);
       };
     this.open(
-      `<h2>武器</h2><p>押すと持ち替える。ほかの武器は、帰宅後の買い物で手に入る</p><div class="grid one">${l.owned.map((id) => `<button class="btn item${l.gear === id ? ' now' : ''}" data-a="${id}"><b>${WEAPONS[id].name}</b><em>${l.gear === id ? '装備中　' : ''}ランク${l.arms[id]?.rank ?? 1}</em><small>${STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div>${bar.html}<button class="btn main" data-a="forge">${WEAPONS[l.gear].name}を鍛える</button><button class="btn" data-a="back">もどる</button>`,
+      `<h2>武器</h2><p>押すと持ち替える。武器は福引で手に入り、お金で強くなる</p><div class="grid one">${l.owned.map((id) => `<button class="btn item pic${l.gear === id ? ' now' : ''}" data-a="${id}">${this.art(id, l.arms[id]?.kind, armOf(armState(l, id), id).tier)}<b>${KINDS[id][l.arms[id]?.kind ?? 0].name}</b><em>${l.gear === id ? '装備中　' : ''}ランク${l.arms[id]?.rank ?? 1}</em><small>${STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div>${bar.html}<button class="btn main" data-a="forge">${WEAPONS[l.gear].name}を鍛える</button><button class="btn" data-a="back">もどる</button>`,
       'dark',
       acts,
     );
@@ -264,7 +265,7 @@ export class Ui extends WearUi {
         this.swap(a, back);
       };
     this.open(
-      `<h2>武器</h2><p>服と結晶盤は、喧嘩のあとで</p><div class="grid one">${l.owned.map((id) => `<button class="btn item${l.gear === id ? ' now' : ''}" data-a="${id}"><b>${WEAPONS[id].name}</b><em>${l.gear === id ? '装備中' : `ランク${l.arms[id]?.rank ?? 1}`}</em><small>${STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>武器</h2><p>服と結晶盤は、喧嘩のあとで</p><div class="grid one">${l.owned.map((id) => `<button class="btn item pic${l.gear === id ? ' now' : ''}" data-a="${id}">${this.art(id, l.arms[id]?.kind, armOf(armState(l, id), id).tier)}<b>${KINDS[id][l.arms[id]?.kind ?? 0].name}</b><em>${l.gear === id ? '装備中' : `ランク${l.arms[id]?.rank ?? 1}`}</em><small>${STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark',
       acts,
     );
@@ -372,7 +373,7 @@ export class Ui extends WearUi {
       dr = l.rating - l.start.rating;
     this.open(
       `<h2>${off ? '休日の夜' : 'おつかれさま'}</h2><p>${dateOf(l.day).text}　第${weekOf(l.day)}週 / ${WEEKS}週　<b class="rk">${titleOf(l.rating)}</b></p><div class="stats"><span>月給</span><b>${yen(l.pay)} <i class="${dp < 0 ? 'down' : 'up'}">${dp ? yen(dp, true) : '±0'}</i></b><span>評価</span><b>${l.rating} <i class="${dr < 0 ? 'down' : 'up'}">${dr ? signed(dr) : '±0'}</i></b><span>所持金</span><b>${yen(l.money)}</b>${off ? `<span>能力</span><b class="sk">${this.skills(l)}</b>` : ''}${this.owe(l) || off ? this.owe(l) : `<span>早退させた人（累計）</span><b>${st.kills}人</b>`}</div>
-      <h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div>${last ? '<button class="btn main" data-a="go">一年を振り返る</button>' : `<div class="row four">${off ? '' : `<button class="btn" data-a="study">自分<small>${l.trained ? '済み' : '鍛える'}</small></button>`}<button class="btn" data-a="gear">装備<small>武器・服・結晶盤</small></button><button class="btn" data-a="cat">猫<small>${l.fed === l.day ? '満腹' : 'ごはん'}</small></button><button class="btn" data-a="shop">買い物<small>${l.debt ? '返済' : '武器'}</small></button><button class="btn" data-a="room">部屋<small>快適さ${comfort(l.room)}</small></button><button class="btn" data-a="gacha">福引<small>${l.gems >= 1000 ? '10回できる' : `ジェム${l.gems}`}</small></button></div><button class="btn main" data-a="walk">部屋を歩く</button><button class="btn" data-a="bed">寝る</button>`}<button class="btn" data-a="t">保存してタイトルへ</button>`,
+      <h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div>${last ? '<button class="btn main" data-a="go">一年を振り返る</button>' : `<div class="row four">${off ? '' : `<button class="btn" data-a="study">自分<small>${l.trained ? '済み' : '鍛える'}</small></button>`}<button class="btn" data-a="gear">装備<small>武器・服・結晶盤</small></button><button class="btn" data-a="cat">猫<small>${l.fed === l.day ? '満腹' : 'ごはん'}</small></button><button class="btn" data-a="shop">買い物<small>${l.debt ? '返済' : '服'}</small></button><button class="btn" data-a="room">部屋<small>快適さ${comfort(l.room)}</small></button><button class="btn" data-a="gacha">福引<small>${l.gems >= 1000 ? '10回できる' : `ジェム${l.gems}`}</small></button></div><button class="btn main" data-a="walk">部屋を歩く</button><button class="btn" data-a="bed">寝る</button>`}<button class="btn" data-a="t">保存してタイトルへ</button>`,
       'dim day',
       {
         study: () => this.study(l, n1, again),
@@ -457,30 +458,19 @@ export class Ui extends WearUi {
       acts,
     );
   }
-  /** 武器の買い物と、借金の返済 */
+  /** 服の通販と、借金の返済 */
   private shop(l: Life, n: NightActions, dress: WearActions, back: () => void) {
-    const acts: Record<string, () => void> = { back },
-      rows = SHOP.map(({ id, price }) => {
-        const w = WEAPONS[id],
-          own = l.owned.includes(id),
-          on = l.gear === id,
-          no = !own && l.money < price;
-        acts[id] = () => {
-          if (on) return;
-          if (no) this.toast('お金が足りない', 1.6);
-          else if (n.buy(id, price)) this.shop(l, n, dress, back);
-        };
-        return `<button class="btn item${no ? ' off' : ''}" data-a="${id}"><b>${w.name}</b><em>${on ? '装備中' : own ? '持ち替える' : yen(price)}</em><small>${STYLES[w.style].note}</small></button>`;
-      }).join('');
-    acts.dress = () => this.closet(l, dress, null, () => this.shop(l, n, dress, back));
-    acts.repay = () => {
-      if (n.repay()) this.shop(l, n, dress, back);
-      else this.toast('お金が足りない', 1.6);
-    };
     this.open(
-      `<h2>買い物・返済</h2><p>武器ごとに技が違う。喧嘩になると鞄から出す　所持金 <b class="rk">${yen(l.money)}</b></p><div class="grid">${l.debt ? `<button class="btn item" data-a="repay"><b>借金を返す</b><em class="owe">${yen(l.debt)}</em><small>${l.money >= l.debt ? '全額返せる' : `手持ちの${yen(l.money)}だけ返す`}</small></button>` : ''}${rows}</div><button class="btn" data-a="dress">服の通販<small>上着・パンツ・スカート・飾り</small></button><button class="btn main" data-a="back">もどる</button>`,
-      'dark wide',
-      acts,
+      `<h2>服と返済</h2><p>所持金 <b class="rk">${yen(l.money)}</b></p><div class="grid one">${l.debt ? `<button class="btn item" data-a="repay"><b>借金を返す</b><em class="owe">${yen(l.debt)}</em><small>${l.money >= l.debt ? '全額返せる' : `手持ちの${yen(l.money)}だけ返す`}</small></button>` : ''}<button class="btn item" data-a="dress"><b>服の通販</b><em>見る</em><small>上着・パンツ・スカート・飾り</small></button></div><button class="btn main" data-a="back">もどる</button>`,
+      'dark',
+      {
+        back,
+        dress: () => this.closet(l, dress, null, () => this.shop(l, n, dress, back)),
+        repay: () => {
+          if (n.repay()) this.shop(l, n, dress, back);
+          else this.toast('お金が足りない', 1.6);
+        },
+      },
     );
   }
   help(a: MenuActions, back: () => void) {

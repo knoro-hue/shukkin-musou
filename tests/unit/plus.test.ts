@@ -4,7 +4,6 @@ import { REWARD } from '../../src/config/battle';
 import { DELTA, LIFE } from '../../src/config/life';
 import { PATH_IDS } from '../../src/config/crystal';
 import { PLUS } from '../../src/config/plus';
-import { SHOP } from '../../src/config/grow';
 import type { Step, Talk } from '../../src/story/types';
 import { JOBS } from '../../src/life/jobs';
 import { deliver, meeting, offer, overtime } from '../../src/story/script';
@@ -18,7 +17,7 @@ import { empower, perfect, refill } from '../../src/life/plus';
 describe('強くてニューゲーム', () => {
   it('武器は全系統・全種類、結晶盤は全部灯っている', () => {
     const l = empower(newLife(1));
-    for (const { id } of SHOP) {
+    for (const id of Object.keys(KINDS) as (keyof typeof KINDS)[]) {
       expect(l.owned).toContain(id);
       expect(armState(l, id).kinds.length).toBe(KINDS[id].length);
     }

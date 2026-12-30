@@ -3,6 +3,7 @@ import {
   NO_TRAITS,
   NODES_OF,
   OLD_ORBS,
+  OLD_PATHS,
   PATH_IDS,
   PATH_LEN,
   RING_LV,
@@ -13,7 +14,7 @@ import {
   type PathId,
   type Traits,
 } from '../config/crystal';
-import { lacking, pay } from './arms';
+import { lacking, pay, repay } from './arms';
 import type { Life } from './life';
 
 /** 道ごとに、手前から灯した数と、灯した枝（つながる結晶の番号） */
@@ -47,11 +48,11 @@ export function light(l: Life, p: PathId, q: Node): string {
 }
 /** どれか1つでも、いま灯せるか */
 export const canLight = (l: Life) => PATH_IDS.some((p) => NODES_OF[p].some((q) => !blockOf(l, p, q)));
-/** 灯した結晶の効き目の合計 */
-export function traitsOf(l: Life, only?: PathId): Traits {
+/** 灯した結晶の効き目の合計。plus は、これから灯したつもりの1つ */
+export function traitsOf(l: Life, plus?: Node): Traits {
   const out = { ...NO_TRAITS };
-  for (const p of only ? [only] : PATH_IDS)
-    for (const q of NODES_OF[p]) if (isLit(l, p, q)) out[q.gift[0]] += q.gift[1];
+  if (plus) out[plus.gift[0]] += plus.gift[1];
+  for (const p of PATH_IDS) for (const q of NODES_OF[p]) if (isLit(l, p, q)) out[q.gift[0]] += q.gift[1];
   for (const k of TRAIT_IDS) out[k] = Math.min(out[k], TRAIT_MAX[k] ?? Infinity);
   return out;
 }
@@ -80,9 +81,17 @@ export function reviveBoard(l: Life, old: { board?: Board; orbs?: { id: string }
     if (old.plus) fillBoard(l);
     return;
   }
-  const b: Board = {};
+  const b: Board = {},
+    was = old.board as Record<string, { n: number; side: number[] } | undefined>;
+  for (const [id, to] of Object.entries(OLD_PATHS)) {
+    const q = was[id];
+    if (!q) continue;
+    if (to) was[to] ??= q;
+    else if (!old.plus)
+      for (const o of NODES_OF.int) if (o.side ? q.side?.includes(o.at) : o.at < q.n) repay(l, o.price);
+  }
   for (const p of PATH_IDS) {
-    const q = old.board[p];
+    const q = was[p];
     if (!q) continue;
     const n = Math.max(0, Math.min(PATH_LEN, Math.floor(Number(q.n)) || 0)),
       sides = NODES_OF[p].filter((o) => o.side && o.at < n).map((o) => o.at);

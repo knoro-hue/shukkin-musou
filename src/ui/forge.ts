@@ -7,7 +7,6 @@ import {
   NODES,
   RANK_MAX,
   rankPrice,
-  SHARD_IDS,
   SHARDS,
   STAT_IDS,
   STATS,
@@ -23,7 +22,7 @@ import { armOf, armState, isLR } from '../life/arms';
 import { yen, type Life } from '../life/life';
 import { ITEM_IDS, ITEMS, STORES, type ItemId, type StoreId } from '../config/items';
 import { held, itemNote } from '../life/items';
-import { glyph, itemGlyph } from './glyphs';
+import { itemGlyph } from './glyphs';
 import { BoardUi, MARK, type Light } from './boardui';
 
 /** 武器を育てる操作。できたら空文字、できなければ理由が返る */
@@ -82,7 +81,7 @@ export abstract class ForgeUi extends BoardUi {
       'rank',
       () => a.rank(g),
       s.rank === RANK_MAX
-        ? `LRに進化した！「${LR_GIFTS[g].name}」が目を覚ました`
+        ? `伝説の武器に進化した！「${LR_GIFTS[g].name}」が目を覚ました`
         : `ランク${s.rank + 1}になった！${learn ? `「${learn.name}」を覚えた` : ''}`,
     );
     act('max', () => a.perfect(g), '極めた！ 全ての技と派生が使える');
@@ -104,8 +103,9 @@ export abstract class ForgeUi extends BoardUi {
             return `<button class="btn item node${has ? ' got' : low ? ' off' : ''}" data-a="${id}"><b>${name}</b><em>${has ? '解放済み' : `ランク${d.rank}`}</em><small>${note}</small>${has ? '' : `<small>${this.price(l, d.price)}</small>`}</button>`;
           }).join('')}${(() => {
             const q = LR_GIFTS[g];
-            acts.lrgift = () => this.toast(lr ? 'いつも働いている' : `ランク${RANK_MAX}でLRに進化させると加わる`, 1.8);
-            return `<button class="btn item node${lr ? ' got' : ' off'}" data-a="lrgift"><b>${q.name}</b><em>${lr ? '解放済み' : 'LR進化'}</em><small>${q.note}</small></button>`;
+            acts.lrgift = () =>
+              this.toast(lr ? 'いつも働いている' : `ランク${RANK_MAX}で伝説の武器に進化させると加わる`, 1.8);
+            return `<button class="btn item node${lr ? ' got' : ' off'}" data-a="lrgift"><b>${q.name}</b><em>${lr ? '解放済み' : '伝説へ進化'}</em><small>${q.note}</small></button>`;
           })()}</div>`,
         kind: () =>
           `<div class="grid one">${KINDS[g]
@@ -118,15 +118,15 @@ export abstract class ForgeUi extends BoardUi {
                   })
                   .join('');
               act(`kind${i}`, () => a.kind(g, i), `${k.name}に替えた`);
-              return `<button class="btn item" data-a="kind${i}"><b>${k.name}</b><em>${s.kind === i ? '使用中' : own ? '替える' : k.prize ? '福引★5' : this.price(l, k.price)}</em><small>${k.note}${mods ? `　<span class="price">${mods}</span>` : ''}</small></button>`;
+              return `<button class="btn item pic${own ? '' : ' off'}" data-a="kind${i}">${this.art(g, i, now.tier)}<b>${k.name}</b><em>${s.kind === i ? '使用中' : own ? '替える' : `福引★${k.prize ? 5 : i ? 4 : 3}`}</em><small>${k.note}${mods ? `　<span class="price">${mods}</span>` : ''}</small></button>`;
             })
             .join('')}</div>`,
       }[this.sheetTab]();
     const tab = (id: Tab, t: string) =>
       `<button class="btn tab${this.sheetTab === id ? ' on' : ''}" data-a="tab-${id}">${t}</button>`;
-    const side = `<div class="to-side purse"><b>${yen(l.money)}</b><div>${SHARD_IDS.map((id) => `<span><i class="shard">${MARK[id]}</i>${l.shards[id] ?? 0}</span>`).join('')}</div></div>`,
-      head = `<div class="arm-head${lr ? ' lr' : ''}">${glyph(w.style, 'light')}<div><b>${lr ? '<i>LR</i>' : ''}${KINDS[g][s.kind].name}</b><u><s style="width:${(lr ? (s.rank - RANK_MAX) / (LR_MAX - RANK_MAX) : s.rank / RANK_MAX) * 100}%"></s></u></div><em>ランク<strong>${s.rank}</strong>/${lr ? LR_MAX : RANK_MAX}</em></div>`,
-      main = `<button class="btn main" data-a="rank">${top ? '最高ランク' : `${s.rank === RANK_MAX ? 'LRに進化させる' : 'ランクを上げる'}<small>${this.price(l, rankPrice(s.rank))}</small>`}</button>${l.plus ? '<button class="btn" data-a="max">最高まで鍛える</button>' : '<button class="btn" data-a="where">カケラの集め方</button>'}`;
+    const side = `<div class="to-side purse"><b>${yen(l.money)}</b><div><span></span><span><i class="shard">${MARK.lr}</i>${SHARDS.lr.name} ${l.shards.lr ?? 0}</span><span></span></div></div>`,
+      head = `<div class="arm-head${lr ? ' lr' : ''}">${this.art(g, s.kind, now.tier)}<div><b>${lr ? '<i>伝説</i>' : ''}${KINDS[g][s.kind].name}</b><u><s style="width:${(lr ? (s.rank - RANK_MAX) / (LR_MAX - RANK_MAX) : s.rank / RANK_MAX) * 100}%"></s></u></div><em>ランク<strong>${s.rank}</strong>/${lr ? LR_MAX : RANK_MAX}</em></div>`,
+      main = `<button class="btn main" data-a="rank">${top ? '最高ランク' : `${s.rank === RANK_MAX ? '伝説の武器に進化させる' : 'ランクを上げる'}<small>${this.price(l, rankPrice(s.rank))}</small>`}</button>${l.plus ? '<button class="btn" data-a="max">最高まで鍛える</button>' : '<button class="btn" data-a="where">覇晶の集め方</button>'}`;
     this.open(
       `${head}${body}${side}<div class="to-side tabs">${tab('stat', '能力')}${tab('node', '派生')}${tab('kind', '種類')}</div>${main}<button class="btn" data-a="back">もどる</button>`,
       'dark forge',
@@ -191,8 +191,13 @@ export abstract class ForgeUi extends BoardUi {
     return [q.name, q.note];
   }
   private where(l: Life, back: () => void) {
+    const from: [string, string][] = [
+      ['必ず', '社長1個、ジョーカー2個、専務・幹部H 3個、伝説の敵1個'],
+      ['たまに', '幹部 35%、課長 15%、係長・主任 10%'],
+      ['福引', 'ランク30からは、重なった★5が1個になる'],
+    ];
     this.open(
-      `<h2>カケラの集め方</h2><p>銀・風・雷・炎は誰からでも出る。役職者は大量に落とす。覇晶は、ランク30の先「LR」に使う</p><div class="help">${SHARD_IDS.map((id) => `<b><i class="shard">${MARK[id]}</i>${SHARDS[id].name}</b><span>${SHARDS[id].from}　<b class="rk">${l.shards[id] ?? 0}個</b></span>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>覇晶の集め方</h2><p>武器はお金だけでランク30まで鍛えられる。その先の「伝説の武器」に進化させ、50まで鍛える節目に、覇晶が要る　<b class="rk">いま${l.shards.lr ?? 0}個</b></p><div class="help">${from.map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark help-sheet',
       { back },
     );

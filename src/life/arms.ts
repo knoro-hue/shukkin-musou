@@ -114,17 +114,10 @@ export function unlock(l: Life, g: GearId, n: NodeId): string {
   s.nodes.push(n);
   return '';
 }
-/** 種類を替える。持っていなければ手に入れる */
+/** 持っている種類に替える */
 export function useKind(l: Life, g: GearId, i: number): string {
   const s = armState(l, g);
-  if (!s.kinds.includes(i)) {
-    if (KINDS[g][i].prize) return '福引の★5で手に入る';
-    const p = KINDS[g][i].price,
-      no = lacking(l, p);
-    if (no) return `${no}が足りない`;
-    pay(l, p);
-    s.kinds.push(i);
-  }
+  if (!s.kinds.includes(i)) return '福引で手に入る';
   s.kind = i;
   return '';
 }
@@ -144,7 +137,7 @@ export function extra(who: string | undefined, r: () => number): [ShardId, numbe
     .map(([id, v]): [ShardId, number] => [id, Math.floor(v) + (r() < v % 1 ? 1 : 0)])
     .filter(([, n]) => n > 0);
 }
-const repay = (l: Life, p: Price) => {
+export const repay = (l: Life, p: Price) => {
   l.money += p.money ?? 0;
   for (const id of SHARD_IDS) if (p[id]) l.shards[id] = (l.shards[id] ?? 0) + p[id]!;
 };

@@ -3,6 +3,7 @@ import { audio, vibrate } from '../audio/audio';
 import { Boss, Joker, summonBoss } from '../battle/bosses';
 import { Mob, type Foe } from '../battle/foe';
 import { DROPS } from '../config/arms';
+import { POINT } from '../config/crystal';
 import { ARENAS, type ArenaId } from '../config/arenas';
 import { ENCOUNTER, FIGHT_MIN, FRIENDS, LUNGE, MERCY, RARES, TOUGH, type RareId, type SpoilId } from '../config/battle';
 import { BOSSES, FINISHER, type BossId } from '../config/bosses';
@@ -158,7 +159,7 @@ export abstract class BattleFlow extends HomeFlow {
       const [model] = looks.splice(Math.floor(Math.random() * looks.length), 1);
       team.push({ id: office ? 'mate' : 'walker', name: office ? '社員' : '通りすがり', model });
     }
-    if (!(f.who && f.who in DROPS)) f.rare = rollRare();
+    if (!(f.who && f.who in DROPS)) f.rare = rollRare(1 + this.player.traits.luck * POINT.luck.rare);
   }
   /** 練習。攻めてこない相手と、同じ場所で動きを試す */
   protected practice() {

@@ -11,10 +11,9 @@ import {
   type SpoilId,
 } from '../config/battle';
 import { CAT } from '../config/cats';
-import { DROP_ARM, GACHA } from '../config/gacha';
+import { GACHA } from '../config/gacha';
 import { extra, loot } from './arms';
 import { growCat, myCat } from './cats';
-import { armsOf, giveArm, type Prize } from './gacha';
 import { foeScale, gainExp } from './level';
 import type { Life } from './life';
 import { traitsOf } from './crystal';
@@ -33,7 +32,6 @@ export interface Spoils {
   yen: number;
   gems: number;
   shards: Partial<Record<ShardId, number>>;
-  arms: Prize[];
   /** 上がったレベル、育った猫のレベル */ ups: number;
   cat: number;
 }
@@ -42,7 +40,7 @@ export interface Spoils {
 const LUMP = 20;
 /** 倒した相手の分をまとめて受け取る。crowd は、道をふさぐ集団を全員どかしたとき */
 export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.random): Spoils {
-  const s: Spoils = { exp: 0, yen: 0, gems: 0, shards: {}, arms: [], ups: 0, cat: 0 },
+  const s: Spoils = { exp: 0, yen: 0, gems: 0, shards: {}, ups: 0, cat: 0 },
     shard = (id: ShardId, n: number) => {
       s.shards[id] = (s.shards[id] ?? 0) + n;
     },
@@ -52,14 +50,10 @@ export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.ra
       s.yen += Math.round(((q.yen[0] + (q.yen[1] - q.yen[0]) * r()) * k.yen * (rare?.yen ?? 1)) / 100) * 100;
       // 1個ずつ種類を決めるので、いろいろなカケラが混ざって出る
       for (let i = (r() < q.shard ? q.n : 0) + (rare?.shard ?? 0); i > 0; i--) shard(any(COMMON_SHARDS), 1);
-      if (rare?.arm) shard('lr', LEGEND_LR);
+      if (rare?.legend) shard('lr', LEGEND_LR);
       // カケラのかたまり
       if (r() < q.lump + (rare?.lump ?? 0)) shard(any(COMMON_SHARDS), LUMP);
-      if (rare && r() < rare.arm) armed();
-    },
-    armed = () => {
-      const { g, i } = any(armsOf(4));
-      s.arms.push(giveArm(l, g, i, 4));
+      if (rare?.legend) s.gems += GACHA.legend;
     };
   let cat = 0;
   for (const f of list) {
@@ -74,7 +68,6 @@ export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.ra
     // 強敵は、決まったカケラとジェムも落とす
     shard(got.id, got.n);
     s.gems += GACHA.rival;
-    if (r() < DROP_ARM) armed();
   }
   if (crowd) take(PARTY_BONUS, foeScale(1), null);
   // 服の能力
@@ -85,6 +78,9 @@ export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.ra
   const t = traitsOf(l);
   s.yen = Math.round((s.yen * (1 + t.money)) / 100) * 100;
   s.exp = Math.round(s.exp * (1 + t.exp));
+  // 覇晶は武器の素材なので、カケラの割り増しは乗らない
+  for (const [id, n] of Object.entries(s.shards) as [ShardId, number][])
+    if (id !== 'lr') s.shards[id] = Math.round(n * (1 + t.shard));
   l.money += s.yen;
   l.gems += s.gems;
   for (const [id, n] of Object.entries(s.shards) as [ShardId, number][]) l.shards[id] = (l.shards[id] ?? 0) + n;

@@ -3,7 +3,6 @@ import { CHECK } from '../config/check';
 import { BOSSES, type BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
 import { INPUT } from '../config/tuning';
-import { FURY } from '../config/turns';
 import { WORLD } from '../config/world';
 import type { CameraRig } from '../render/camera';
 import { brushLetter } from '../render/textures';
@@ -217,7 +216,7 @@ export abstract class Hud {
       this.action(null);
     }
   }
-  /** zeal はやる気の数、fury は闘気の数、mark は必殺が使える量の目印の位置（0〜1、0 なら出さない） */
+  /** zeal はやる気の数、fury は闘気の数、mark は必殺が使える量の目印の位置（0〜1、0 なら出さない）、solo は必殺に要る量 */
   bars(
     hp: number,
     gauge: number,
@@ -225,6 +224,7 @@ export abstract class Hud {
     fury: number,
     full: number,
     mark: number,
+    solo: number,
     clock: number,
     floor: string,
     start: number,
@@ -244,7 +244,7 @@ export abstract class Hud {
     });
     this.set('fury', `${fury}/${full}`, () => {
       const b = this.el.hud.querySelector<HTMLElement>('.fury')!;
-      b.classList.toggle('full', fury >= FURY.solo);
+      b.classList.toggle('full', fury >= solo);
       (b.firstElementChild as HTMLElement).style.transform = `scaleX(${Math.min(1, fury / full)})`;
       this.el.hud.querySelector('.rage')!.textContent = `${fury}`;
     });

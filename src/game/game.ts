@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { Cosmos } from '../render/cosmos';
+import { Oracle } from '../render/oracle';
+import { weaponIcon } from '../render/showcase';
+import { totalOf } from '../life/total';
 import { FURY } from '../config/turns';
 import { readCode } from '../config/wear';
 import { OUTFIT_IDS } from '../config/heroes';
@@ -72,6 +75,9 @@ export class Game extends MenuFlow {
     this.screen.fit();
     this.ui = new Ui(root, this.world.cam, this.screen);
     this.ui.cosmos = this.cosmos;
+    this.ui.oracle = this.oracle;
+    this.ui.total = (l, plus) => totalOf(l, this.kit, plus);
+    this.ui.icon = (g, k, t) => weaponIcon(this.renderer, g, k, t);
     this.player = this.world.player = new Player(this.world);
     this.tutorial = new Tutorial(this.world, this.ui, () => {
       store.data.tutorialDone = true;
@@ -273,6 +279,7 @@ export class Game extends MenuFlow {
         draw: (n) => {
           const got = draw(this.life, n);
           if (!got) return null;
+          audio.resume();
           this.grown();
           this.save();
           return got;
@@ -312,7 +319,7 @@ export class Game extends MenuFlow {
       },
       nextDay: (near) => this.morning(near),
       carry: (id) => {
-        equip(this.life, id, 0);
+        equip(this.life, id);
         this.grown();
         this.save();
         this.ui.toast(`${WEAPONS[id].name}に持ち替えた`, 1.6);
@@ -523,7 +530,8 @@ export class Game extends MenuFlow {
     });
   }
 
-  /** 結晶盤の宇宙 */ private readonly cosmos = new Cosmos();
+  /** 結晶盤の宇宙と、福引の星の門 */ private readonly cosmos = new Cosmos();
+  private readonly oracle = new Oracle();
   // --- 毎フレーム ---
   /** 直近で最も長かった1コマ（秒） */ private dtMax = 0;
   private frame = (now: number) => {
@@ -534,11 +542,12 @@ export class Game extends MenuFlow {
     const real = steady(ms);
     this.dtMax = Math.max(real, this.dtMax * 0.98);
     this.inspect();
-    if (this.cosmos.on) {
-      // 結晶盤を開いている間は、宇宙だけを描く
-      this.cosmos.update(real, this.screen.w, this.screen.h);
+    const space = this.cosmos.on ? this.cosmos : this.oracle.on ? this.oracle : null;
+    if (space) {
+      // 結晶盤と福引を開いている間は、宇宙だけを描く
+      space.update(real, this.screen.w, this.screen.h);
       this.ui.update(real);
-      if (!this.display.probing && !this.veiled) this.cosmos.render(this.display.renderer);
+      if (!this.display.probing && !this.veiled) space.render(this.display.renderer);
       return;
     }
     if (this.glass) {
@@ -854,7 +863,7 @@ export class Game extends MenuFlow {
     if (this.fighting) {
       if (!F || F.phase !== 'command' || p.special) return null;
       const t = F.target,
-        full = p.fury >= FURY.solo;
+        full = p.fury >= p.furyCost('solo');
       return {
         key: `fight-${F.rounds}`,
         goal: null,
@@ -947,7 +956,8 @@ export class Game extends MenuFlow {
       Math.floor(p.gauge),
       Math.floor(p.fury),
       p.furyTop,
-      p.furyTop > FURY.solo ? FURY.solo / p.furyTop : 0,
+      p.furyTop > FURY.solo ? p.furyCost('solo') / p.furyTop : 0,
+      p.furyCost('solo'),
       this.clock,
       floor,
       beforeWork ? LIFE.workMin : 0,
@@ -1023,7 +1033,7 @@ export class Game extends MenuFlow {
               (want === 'unit'
                 ? `${w.cat.name}と2人で。威力大`
                 : want === 'arte'
-                  ? `${p.finisher(want).read}。闘気${FURY.arte}`
+                  ? `${p.finisher(want).read}。闘気${p.furyCost('arte')}`
                   : `${p.finisher(want).read}。全員`),
             tag: want === 'unit' ? 'ユニット' : want === 'arte' ? '奥義' : '必殺',
             ok: !no,

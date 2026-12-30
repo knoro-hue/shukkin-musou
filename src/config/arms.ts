@@ -1,10 +1,10 @@
 import { BOOST } from './turns';
 import type { GearId } from './weapons';
 
-/** 武器の成長。種類・ランク・能力値・カケラ・派生の数値は、全てここで決める */
+/** 武器の成長。種類・ランク・能力値・派生の数値は、全てここで決める。カケラは結晶盤（crystal.ts）だけに使う */
 export type StatId = 'atk' | 'speed' | 'reach' | 'crit' | 'burst' | 'stagger' | 'knock' | 'elem' | 'gauge' | 'skill';
 export type Stats = Record<StatId, number>;
-/** ふつうに鍛えられる上限。この先は、LRに進化させると LR_MAX まで上がる */
+/** ふつうに鍛えられる上限。この先は、覇晶で伝説の武器に進化させると LR_MAX まで上がる */
 export const RANK_MAX = 30;
 export const LR_MAX = 50;
 /** LRの強さ：進化した瞬間に足す値と、31からの伸びの倍率 */
@@ -69,27 +69,11 @@ export const EXTRA: Record<string, Partial<Record<ShardId, number>>> = {
 /** 強敵は倒されるたびにレベルが1つ上がって戻る。その上限と、カケラが bonus 割増しになる間隔 */
 export const REMATCH = { max: 20, bonusEvery: 3, bonusMax: 4, bonus: 0.25 };
 
-/** 次のランクへの費用。10・20で必要なカケラが増える。30からはLRで、35・40・45・50の前に覇晶が要る */
+/** 次のランクへの費用。お金だけで上がる。30からは伝説の武器で、30・35・40・45・50の前に覇晶が要る */
 export function rankPrice(rank: number): Price {
-  const p: Price = { money: 2_000 + rank * 1_000 },
-    k = (['meet', 'cost', 'guts'] as const)[rank % 3];
-  if (rank >= RANK_MAX) {
-    const at = rank - RANK_MAX,
-      n = 15 + at * 2,
-      lr = { 30: 3, 34: 2, 39: 3, 44: 4, 49: 5 }[rank];
-    return {
-      money: 60_000 + at * 20_000,
-      post: n,
-      meet: n,
-      cost: n,
-      guts: n,
-      ...(lr ? { top: 10, trump: 2, lr } : {}),
-    };
-  }
-  if (rank >= 29) return { ...p, top: 3, trump: 1 };
-  if (rank >= 20) return { ...p, post: 3, [k]: 2 };
-  if (rank >= 10) return { ...p, post: 2, [k]: 1 };
-  return rank >= 5 ? { ...p, post: 1 } : p;
+  if (rank < RANK_MAX) return { money: Math.round((2_000 + rank * 1_000 + rank ** 2 * 60) / 500) * 500 };
+  const lr = { 30: 3, 34: 2, 39: 3, 44: 4, 49: 5 }[rank];
+  return { money: 100_000 + (rank - RANK_MAX) * 25_000, ...(lr ? { lr } : {}) };
 }
 
 /** 派生。zeal はやる気の後押し（turns.ts の BOOST）、gift は武器ごとの能力、arte は奥義 */
@@ -97,14 +81,14 @@ export type ZealId = 'zeal1' | 'zeal2' | 'zeal3' | 'zeal4' | 'zeal5';
 export type NodeId = ZealId | 'gift1' | 'gift2' | 'gift3' | 'arte';
 export const NODES: Record<NodeId, { rank: number; price: Price }> = {
   zeal1: { rank: 2, price: { money: 4_000 } },
-  zeal2: { rank: 4, price: { post: 2 } },
-  gift1: { rank: 5, price: { meet: 2 } },
-  zeal3: { rank: 8, price: { guts: 3 } },
-  gift2: { rank: 11, price: { cost: 4 } },
-  zeal4: { rank: 14, price: { meet: 3, guts: 3 } },
-  arte: { rank: 18, price: { meet: 4, cost: 4, guts: 4, top: 3 } },
-  zeal5: { rank: 21, price: { cost: 4, top: 2 } },
-  gift3: { rank: 24, price: { top: 4, trump: 1 } },
+  zeal2: { rank: 4, price: { money: 8_000 } },
+  gift1: { rank: 5, price: { money: 12_000 } },
+  zeal3: { rank: 8, price: { money: 18_000 } },
+  gift2: { rank: 11, price: { money: 28_000 } },
+  zeal4: { rank: 14, price: { money: 38_000 } },
+  arte: { rank: 18, price: { money: 80_000 } },
+  zeal5: { rank: 21, price: { money: 70_000 } },
+  gift3: { rank: 24, price: { money: 120_000 } },
 };
 /** やる気の後押しの名前と説明 */
 export const ZEALS: Record<ZealId, { name: string; note: string }> = {
@@ -157,54 +141,45 @@ export const LR_GIFTS: Record<GearId, { id: GiftId; name: string; note: string }
   psy: gift('flow', '全知の書'),
 };
 
-/** 種類。能力値への足し引き。見た目は柄糸と金具の色だけが変わる（render/arsenal.ts の TINTS）。1つ目が基本の品 */
+/** 種類。能力値への足し引き。どれも福引で手に入る。1つ目が基本の品（★3）、次の2つが★4 */
 export interface Kind {
   name: string;
   note: string;
-  price: Price;
-  /** 福引の★5だけで手に入る */ prize?: boolean;
+  /** ★5の名品 */ prize?: boolean;
   mod: Partial<Stats>;
 }
-const k = (name: string, note: string, price: Price, mod: Kind['mod']): Kind => ({
-  name,
-  note,
-  price,
-  mod,
-});
-const base = (name: string): Kind => k(name, 'くせのない基本の品', {}, {});
-const prize = (name: string, note: string, mod: Kind['mod']): Kind => ({
-  ...k(name, note, {}, mod),
-  prize: true,
-});
+const k = (name: string, note: string, mod: Kind['mod']): Kind => ({ name, note, mod });
+const base = (name: string): Kind => k(name, 'くせのない基本の品', {});
+const prize = (name: string, note: string, mod: Kind['mod']): Kind => ({ ...k(name, note, mod), prize: true });
 export const KINDS: Record<GearId, Kind[]> = {
   fists: [
     base('闘神の革拳'),
-    k('玄武の重革拳', '重い一撃。少し遅い', { money: 18_000 }, { atk: 0.16, stagger: 0.25, speed: -0.06 }),
-    k('白虎の爪甲', '速くて会心が出やすい', { money: 42_000, post: 4 }, { speed: 0.12, crit: 0.1, knock: -0.2 }),
+    k('玄武の重革拳', '重い一撃。少し遅い', { atk: 0.16, stagger: 0.25, speed: -0.06 }),
+    k('白虎の爪甲', '速くて会心が出やすい', { speed: 0.12, crit: 0.1, knock: -0.2 }),
     prize('天帝の革拳', '威力・速さ・やる気がそろって高い', { atk: 0.14, speed: 0.08, gauge: 0.3 }),
   ],
   rulers: [
     base('月影双刀'),
-    k('風切の忍者刀', '軽くて速い。やる気もたまる', { money: 28_000 }, { speed: 0.12, gauge: 0.25, atk: -0.05 }),
-    k('朧夜の忍者刀', '会心の威力が高い', { money: 60_000, cost: 3 }, { burst: 0.45, crit: 0.06, skill: -0.1 }),
+    k('風切の忍者刀', '軽くて速い。やる気もたまる', { speed: 0.12, gauge: 0.25, atk: -0.05 }),
+    k('朧夜の忍者刀', '会心の威力が高い', { burst: 0.45, crit: 0.06, skill: -0.1 }),
     prize('名刀・双月', '会心の率も威力も高い', { crit: 0.14, burst: 0.4, atk: 0.06 }),
   ],
   harisen: [
     base('黒曜の太刀'),
-    k('断罪の大太刀', '重い。相手がよく飛ぶ', { money: 32_000 }, { atk: 0.17, knock: 0.4, speed: -0.08 }),
-    k('金象嵌の大太刀', '会心とやる気に優れる', { money: 68_000, guts: 3 }, { gauge: 0.35, crit: 0.1 }),
+    k('断罪の大太刀', '重い。相手がよく飛ぶ', { atk: 0.17, knock: 0.4, speed: -0.08 }),
+    k('金象嵌の大太刀', '会心とやる気に優れる', { gauge: 0.35, crit: 0.1 }),
     prize('妖刀・冥王', '軽々と振れて、辺りごと薙ぎ払う', { atk: 0.14, knock: 0.5, speed: 0.06 }),
   ],
   stapler: [
     base('雷鳴魔銃'),
-    k('翠晶の魔銃', '属性の力が強い', { money: 34_000 }, { elem: 0.5, speed: 0.06, atk: -0.05 }),
-    k('蒼雷の長銃', '射程と会心に優れる', { money: 76_000, cost: 3 }, { reach: 0.3, crit: 0.12, gauge: -0.1 }),
+    k('翠晶の魔銃', '属性の力が強い', { elem: 0.5, speed: 0.06, atk: -0.05 }),
+    k('蒼雷の長銃', '射程と会心に優れる', { reach: 0.3, crit: 0.12, gauge: -0.1 }),
     prize('神銃・天狼', '射程・会心・属性の三拍子', { reach: 0.25, crit: 0.1, elem: 0.35 }),
   ],
   psy: [
     base('虚空の魔導書'),
-    k('重圧の黒書', '威力と崩しに優れる', { money: 36_000 }, { atk: 0.14, stagger: 0.35, gauge: -0.1 }),
-    k('蒼氷の秘本', '「技」が早く戻り、属性も強い', { money: 82_000, meet: 3 }, { skill: 0.3, elem: 0.35 }),
+    k('重圧の黒書', '威力と崩しに優れる', { atk: 0.14, stagger: 0.35, gauge: -0.1 }),
+    k('蒼氷の秘本', '「技」が早く戻り、属性も強い', { skill: 0.3, elem: 0.35 }),
     prize('神典・原初', '威力・間合い・属性の三拍子', { atk: 0.13, reach: 0.2, elem: 0.35 }),
   ],
 };

@@ -2,7 +2,6 @@ import { KINDS, LR_MAX, NODE_IDS, SHARD_IDS } from '../config/arms';
 import { CAT, CAT_IDS } from '../config/cats';
 import { BAG_MAX, ITEM_IDS } from '../config/items';
 import { PLUS } from '../config/plus';
-import { SHOP } from '../config/grow';
 import type { GearId } from '../config/weapons';
 import { armState } from './arms';
 import { fillBoard } from './crystal';
@@ -14,7 +13,7 @@ import type { Life } from './life';
 export function empower(l: Life): Life {
   l.plus = true;
   l.lv = PLUS.lv;
-  l.owned = [...new Set<GearId>([...l.owned, ...SHOP.map((q) => q.id)])];
+  l.owned = [...new Set<GearId>([...l.owned, ...(Object.keys(KINDS) as GearId[])])];
   for (const g of l.owned) {
     const s = armState(l, g);
     s.rank = PLUS.rank;

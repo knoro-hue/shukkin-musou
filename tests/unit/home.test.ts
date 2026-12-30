@@ -1,3 +1,4 @@
+import { KINDS } from '../../src/config/arms';
 import { describe, expect, it } from 'vitest';
 import { STYLES } from '../../src/config/moves';
 import { CAT, CAT_IDS, CATS, PAWS } from '../../src/config/cats';
@@ -114,6 +115,16 @@ describe('福引', () => {
     expect(draw(l, 1, dull)![0].star).toBe(5);
     expect(l.pity).toBe(0);
   });
+  it('カケラは出ない。どの武器も、道具も当たる', () => {
+    const l = newLife(1),
+      r = lcg(5),
+      seen = new Set<string>();
+    l.gems = 1e9;
+    for (let i = 0; i < 400; i++) for (const q of draw(l, 10, r)!) seen.add(q.name);
+    for (const g of Object.values(KINDS)) for (const k of g) expect(seen, k.name).toContain(k.name);
+    expect(Object.keys(l.shards).filter((k) => k !== 'lr')).toEqual([]);
+    expect(l.owned.length).toBe(Object.keys(KINDS).length);
+  });
   it('ジェムが足りないと回せない', () => {
     const l = newLife(1);
     l.gems = GACHA.ten - 1;
@@ -128,6 +139,10 @@ describe('福引', () => {
     expect(l.owned).toContain('harisen');
     giveArm(l, 'harisen', 3, 5);
     expect(armState(l, 'harisen').rank).toBe(1 + GACHA.dupe5);
+    // 基本の品と、上げきった★4はお金になる
+    const { money } = l;
+    giveArm(l, 'harisen', 0, 3);
+    expect(l.money).toBe(money + GACHA.sell3);
     armState(l, 'harisen').rank = RANK_MAX;
     giveArm(l, 'harisen', 3, 5);
     expect(l.shards.lr).toBe(1);

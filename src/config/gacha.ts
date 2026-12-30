@@ -1,43 +1,29 @@
-import type { ShardId } from './arms';
+import type { ItemId } from './items';
 
-/** 福引。ジェムで回し、武器とカケラが当たる */
+/** 福引。ジェムで回し、武器と道具が当たる。武器はここだけで手に入る */
 export const GACHA = {
   single: 100,
   ten: 1_000,
-  /** ★5と★4の確率。残りが★3 */ rate5: 0.03,
+  /** ★5と★4の確率。残りが★3。★4と★5は必ず武器 */ rate5: 0.03,
   rate4: 0.17,
   /** この回数までに★5が必ず出る */ pity: 60,
-  /** ★4のうち、武器が出る割合 */ arm4: 0.6,
+  /** ★3のうち、武器が出る割合 */ arm3: 0.5,
   /** はじめに持っているジェム */ gift: 1_000,
-  /** もらえるジェム：1週間の勤め、大成功、強敵 */ weekly: 200,
+  /** もらえるジェム：1週間の勤め、大成功、強敵、伝説の敵 */ weekly: 200,
   great: 20,
   rival: 100,
-  /** 持っている武器が重なったとき、代わりに上がるランク（ランク30からは、★5で覇晶、★4で天晶） */ dupe5: 3,
+  legend: 300,
+  /** 持っている武器が重なったとき、代わりに上がるランク。ランク30からは、★5で覇晶、★4でお金 */ dupe5: 3,
   dupe4: 1,
+  /** 重なった★3と、上げきった★4の下取り */ sell3: 4_000,
+  sell4: 30_000,
 };
-/** 強敵が武器を直接落とす確率 */
-export const DROP_ARM = 0.08;
-/** ★3と★4のカケラ・お金。重みで選ぶ */
-export type Goods = {
-  shard?: ShardId;
-  money?: number;
-  n: number;
-  w: number;
-};
-export const GOODS3: Goods[] = [
-  { shard: 'post', n: 15, w: 4 },
-  { shard: 'meet', n: 10, w: 3 },
-  { shard: 'cost', n: 10, w: 3 },
-  { shard: 'guts', n: 10, w: 3 },
-  { money: 4_000, n: 1, w: 3 },
-];
-export const GOODS4: Goods[] = [
-  { shard: 'meet', n: 30, w: 3 },
-  { shard: 'cost', n: 30, w: 3 },
-  { shard: 'guts', n: 30, w: 3 },
-  { shard: 'top', n: 8, w: 3 },
-  { shard: 'post', n: 60, w: 4 },
-  { shard: 'trump', n: 3, w: 1 },
+/** ★3の道具。[品物, 数, 重み] */
+export const GOODS: [ItemId, number, number][] = [
+  ['salve', 2, 4],
+  ['drink', 2, 3],
+  ['bandage', 4, 3],
+  ['elixir', 1, 1],
 ];
 /** 仮の販売所。実際の請求はなく、支払い情報も扱わない */
 export const PACKS = [

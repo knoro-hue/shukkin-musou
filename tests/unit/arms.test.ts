@@ -84,14 +84,19 @@ describe('武器の成長', () => {
     expect(lr.reduce((p, q) => p + q)).toBe(17);
     expect(lr.slice(0, RANK_MAX - 1).every((q) => !q)).toBe(true);
   });
-  it('お金かカケラが足りないと上がらず、減りもしない', () => {
+  it('お金か覇晶が足りないと上がらず、減りもしない', () => {
     const l = newLife(1);
     l.money = 0;
     expect(rankUp(l, l.gear)).toContain('お金');
-    l.money = 1e6;
-    armState(l, l.gear).rank = 5;
-    expect(rankUp(l, l.gear)).toContain('霊銀');
-    expect(l.money).toBe(1e6);
+    l.money = 1e9;
+    armState(l, l.gear).rank = RANK_MAX;
+    expect(rankUp(l, l.gear)).toContain('覇晶');
+    expect(l.money).toBe(1e9);
+  });
+  it('カケラは武器に使わない。要るのはお金と、伝説の武器の覇晶だけ', () => {
+    const only = (p: object) => Object.keys(p).every((q) => q === 'money' || q === 'lr');
+    for (let r = 1; r < LR_MAX; r++) expect(only(rankPrice(r)), `${r}`).toBe(true);
+    for (const n of NODE_IDS) expect(Object.keys(NODES[n].price)).toEqual(['money']);
   });
   it('費用はランクとともに上がる', () => {
     for (let r = 2; r < LR_MAX; r++) expect(rankPrice(r).money!).toBeGreaterThan(rankPrice(r - 1).money!);
@@ -109,14 +114,14 @@ describe('武器の成長', () => {
     expect(new Set(names).size).toBe(GEARS.length * 4);
     for (const g of GEARS) expect(new Set(GIFTS[g].map((q) => q.id)).size).toBe(3);
   });
-  it('種類は一度手に入れれば、次からは無料で替えられる', () => {
-    const l = rich();
-    useKind(l, 'fists', 1);
-    const m = l.money;
-    useKind(l, 'fists', 0);
-    useKind(l, 'fists', 1);
-    expect(l.money).toBe(m);
-    expect(armState(l, 'fists').kind).toBe(1);
+  it('持っている種類にだけ、替えられる。ほかは福引で手に入れる', () => {
+    const l = rich(),
+      { money } = l;
+    expect(useKind(l, 'fists', 1)).toContain('福引');
+    giveArm(l, 'fists', 1, 4);
+    expect(useKind(l, 'fists', 0)).toBe('');
+    expect(useKind(l, 'fists', 1)).toBe('');
+    expect([l.money, armState(l, 'fists').kind]).toEqual([money, 1]);
   });
   it('連続技を増やしていた頃の保存は、やる気の強化に読み替える', () => {
     const l = reviveLife({ arms: { fists: { rank: 20, nodes: ['combo1', 'combo3', 'gift1'] as never } } } as never);

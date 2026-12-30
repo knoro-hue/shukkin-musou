@@ -13,9 +13,11 @@ import {
   type Traits,
 } from '../config/crystal';
 import { STORES } from '../config/items';
-import { blockOf, isLit, litCount, nextOf, traitsOf } from '../life/crystal';
+import { blockOf, isLit, litCount, nextOf } from '../life/crystal';
 import { yen, type Life } from '../life/life';
+import type { Row } from '../life/total';
 import type { Cosmos } from '../render/cosmos';
+import type { GearId } from '../config/weapons';
 import { CommandUi } from './command';
 
 /** 結晶を灯す操作。できたら空文字、できなければ理由が返る */
@@ -35,9 +37,27 @@ const PACE = 0.42;
 
 /** 結晶盤：螺旋に浮かぶ結晶を、手前から順に灯していく画面 */
 export abstract class BoardUi extends CommandUi {
-  private path: PathId = 'blade';
+  private path: PathId = 'str';
   private spot: Node | null = null;
   /** 背後に描く宇宙。ゲームの側が渡す */ cosmos: Cosmos | null = null;
+
+  /** 総合ステータス。plus は、灯したつもりの結晶 */ total: (l: Life, plus?: Node) => Row[] = () => [];
+  /** 武器の絵。戦いで持つ形を写した画像 */ icon: (g: GearId, kind: number, tier: number) => string = () => '';
+  protected art(g: GearId, kind = 0, tier = 0) {
+    return `<div class="art"><img src="${this.icon(g, kind, tier)}" alt=""></div>`;
+  }
+  /** 直前に灯して増えた項目 */ private grew: string[] = [];
+  /** 総合ステータスの窓。選んだ結晶を灯すと変わる所に、灯した後の値を並べる */
+  private totals(l: Life, p: PathId, q: Node | null) {
+    const now = this.total(l),
+      next = q ? this.total(l, q) : now,
+      f = (r: Row) => `${r.v.toLocaleString('ja-JP')}${r.unit}`,
+      cell = (r: Row, i: number) =>
+        `<span class="${r.path === p ? 'mine' : ''}${next[i].v !== r.v ? ' hit' : ''}${this.grew.includes(r.id) ? ' grew' : ''}"><i>${r.name}</i><b>${f(r)}${next[i].v !== r.v ? `<u>→${f(next[i])}</u>` : ''}</b></span>`,
+      L = now.map(cell);
+    this.grew = [];
+    return `<div class="total"><div class="five">${L.slice(0, 5).join('')}</div><div class="rest">${L.slice(5).join('')}</div></div>`;
+  }
 
   /** 値段。足りないものは赤くする */
   protected price(l: Life, p: Price) {
@@ -82,11 +102,15 @@ export abstract class BoardUi extends CommandUi {
     // 押すたびに1つ、押し続けると続けて灯す。灯したら、次の結晶へ移る
     const step = (): boolean => {
       const o = this.spot!,
+        was = this.total(l),
         bad = light(p, o);
       if (bad) {
         this.toast(bad, 1.4);
         return false;
       }
+      this.grew = this.total(l)
+        .filter((r, i) => r.v !== was[i].v)
+        .map((r) => r.id);
       this.cosmos?.spark(o);
       audio.sfx(o.big ? 'clear' : 'pickup');
       if (o.big) this.toast(`${o.name}　${this.plain(o)}`, 1.8);
@@ -98,9 +122,11 @@ export abstract class BoardUi extends CommandUi {
       return true;
     };
     const el = this.open(
-      `<div class="lattice"></div><div class="plate path"><b>${def.name}</b><p>${def.note}</p><p>環 ${Math.min(RINGS, (goal?.ring ?? RINGS - 1) + 1)} / ${RINGS}　結晶 ${litCount(l, p)} / ${list.filter((o) => !o.side).length}</p><p class="sum">${this.traits(traitsOf(l, p)) || 'まだ何も灯っていない'}</p></div>
+      `<div class="lattice"></div><div class="plate path"><b>${def.name}<small>環 ${Math.min(RINGS, (goal?.ring ?? RINGS - 1) + 1)} / ${RINGS}　結晶 ${litCount(l, p)} / ${list.filter((o) => !o.side).length}</small></b><p>${def.note}</p>${this.totals(l, p, on ? null : q)}</div>
       <div class="to-side node-info"><b>${q.side ? `枝：${q.name}` : q.name}</b><em>${on ? '灯っている' : no || '灯せる'}</em><p>${this.traits({ [q.gift[0]]: q.gift[1] })}${on ? '' : this.price(l, q.price)}</p></div>
-      <div class="to-side purse"><b>${yen(l.money)}</b><div>${SHARD_IDS.map((id) => `<span><i class="shard">${MARK[id]}</i>${l.shards[id] ?? 0}</span>`).join('')}</div></div>
+      <div class="to-side purse"><b>${yen(l.money)}</b><div>${SHARD_IDS.filter((id) => id !== 'lr')
+        .map((id) => `<span><i class="shard">${MARK[id]}</i>${l.shards[id] ?? 0}</span>`)
+        .join('')}</div></div>
       <div class="to-side tabs paths">${PATH_IDS.map((id) => `<button class="btn tab${id === p ? ' on' : ''}" data-a="path-${id}" aria-label="${PATHS[id].name}">${PATHS[id].mark}<small>${litCount(l, id)}</small></button>`).join('')}</div>
       ${bar.html}
       <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main${no ? ' off' : ''}" data-hold>${on ? '灯っている' : '灯す<small>長押しで続けて</small>'}</button></div>`,
@@ -192,7 +218,7 @@ export abstract class BoardUi extends CommandUi {
     const again = () => this.refresh(() => this.darkShop(l, buy, back)),
       acts: Record<string, () => void> = { back };
     this.open(
-      `<h2>${STORES.dark.name}</h2><p>結晶盤と武器に使うカケラを、足もとを見た値段で売っている</p><div class="grid one">${DARK_SHARDS.map(
+      `<h2>${STORES.dark.name}</h2><p>結晶盤に使うカケラを、足もとを見た値段で売っている</p><div class="grid one">${DARK_SHARDS.map(
         ([id, n, price], i) => {
           acts[`s${i}`] = () => {
             const no = buy(i);

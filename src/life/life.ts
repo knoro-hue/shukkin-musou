@@ -332,13 +332,9 @@ export function takeRest(l: Life, id: RestId): { up: boolean; left: number } | n
   l.log.push({ label: `${d.name}${d.cost ? ` −${yen(d.cost)}` : ''}`, pay: 0, rating: 0 });
   return got;
 }
-/** 武器を買う。持っていれば持ち替える */
-export function equip(l: Life, id: GearId, price: number): boolean {
-  if (!l.owned.includes(id)) {
-    if (l.money < price) return false;
-    l.money -= price;
-    l.owned.push(id);
-  }
+/** 持っている武器に持ち替える */
+export function equip(l: Life, id: GearId): boolean {
+  if (!l.owned.includes(id)) return false;
   l.gear = id;
   return true;
 }

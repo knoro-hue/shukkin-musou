@@ -31,10 +31,10 @@ export const foeScale = (lv: number) => ({
   exp: 1 + (lv - 1) * FOE_GROW.exp,
   yen: 1 + (lv - 1) * FOE_GROW.yen,
 });
-/** レア敵の抽選。珍しい方から順に当てはめる */
-export function rollRare(r: Rnd = Math.random): RareId | null {
+/** レア敵の抽選。more は運による出やすさ。珍しい方から順に当てはめる */
+export function rollRare(more = 1, r: Rnd = Math.random): RareId | null {
   let k = r();
-  for (const id of [...RARE_IDS].reverse()) if ((k -= RARES[id].chance) < 0) return id;
+  for (const id of [...RARE_IDS].reverse()) if ((k -= RARES[id].chance * more) < 0) return id;
   return null;
 }
 /** 古い保存に無い項目を補う */

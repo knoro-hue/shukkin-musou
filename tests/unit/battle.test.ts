@@ -51,7 +51,7 @@ describe('レア敵', () => {
   it('確率どおりに現れ、必ず普通より得をする', () => {
     const n = 20000,
       hit = { gold: 0, crystal: 0, legend: 0, none: 0 };
-    for (let i = 0; i < n; i++) hit[rollRare(() => (i + 0.5) / n) ?? 'none']++;
+    for (let i = 0; i < n; i++) hit[rollRare(1, () => (i + 0.5) / n) ?? 'none']++;
     for (const id of RARE_IDS) {
       expect(hit[id] / n).toBeCloseTo(RARES[id].chance, 2);
       expect(RARES[id].exp * RARES[id].yen).toBeGreaterThan(3);
@@ -90,7 +90,7 @@ describe('戦利品', () => {
     const get = (list: Fallen[], crowd = false) => collect(newLife(1), list, crowd, () => 0.5),
       one = get([{ id: 'walker', lv: 1 }]);
     expect(get([{ id: 'walker', lv: 1, rare: 'gold' }]).yen).toBeGreaterThan(one.yen * 5);
-    expect(get([{ id: 'walker', lv: 1, rare: 'legend' }]).arms.length).toBe(1);
+    expect(get([{ id: 'walker', lv: 1, rare: 'legend' }]).gems).toBeGreaterThan(0);
     expect(get([{ id: 'walker', lv: 1 }], true).yen).toBeGreaterThan(one.yen);
     expect(get([{ id: 'walker', lv: 20 }]).exp).toBeGreaterThan(one.exp * 2);
   });

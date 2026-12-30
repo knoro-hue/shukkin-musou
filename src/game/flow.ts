@@ -2,22 +2,18 @@ import { WEAPONS } from '../config/weapons';
 import { audio, vibrate } from '../audio/audio';
 import { Boss } from '../battle/bosses';
 import { World } from '../combat/world';
-import { LEVEL } from '../config/battle';
 import { LIFE, type Outcome } from '../config/life';
 import { HALL, inHall } from '../config/hall';
 import { ROUTE, STAGES, stageIndex, type StageDef, type Theme } from '../config/stages';
 import { GRADES } from '../config/look';
 import { Cinema } from '../render/cinema';
-import { PLAYER } from '../config/tuning';
 import { WORLD } from '../config/world';
 import { Input } from '../input/input';
 import { type Job } from '../life/jobs';
 import { refill } from '../life/plus';
 import { myCat } from '../life/cats';
-import { armOf, armState } from '../life/arms';
-import { traitsOf } from '../life/crystal';
+import { bodyOf } from '../life/total';
 import { apply, Focus, newLife, type Life } from '../life/life';
-import { SKILL_UP } from '../config/grow';
 import { Avatar, AVATAR, isVrm, parseVrm } from '../render/vrm';
 import { dropAvatar, keepAvatar, keptAvatar } from '../save/avatar';
 import { elementOf, imbued } from '../config/elements';
@@ -33,7 +29,6 @@ import type { CharModel } from '../render/rig';
 import { newStats, store } from '../save/save';
 import { sagaNow } from '../story/saga';
 import { AIR, Springs } from '../render/spring';
-import { easeHp } from '../life/room';
 import { Stage } from '../stage/stage';
 import { nameOf } from '../story/script';
 import { Story, type Target } from '../story/story';
@@ -435,21 +430,17 @@ export abstract class Flow {
       h = this.kit;
     l.hero = h.voice;
     if (this.mode !== 'title') this.voices();
-    p.maxHp = PLAYER.hp + l.skill.tough * SKILL_UP.hp;
-    p.power = (1 + l.skill.power * SKILL_UP.power) * h.power;
-    p.maxHp += LEVEL.hp * (l.lv - 1);
-    p.power *= 1 + LEVEL.power * (l.lv - 1);
-    const o = OUTFITS[l.outfit],
-      w = gainsOf(l.outfit, l.closet.on);
-    p.maxHp += h.hp + w.hp + easeHp(l.room);
-    p.power *= 1 + w.power;
-    p.speed = h.speed * (1 + w.speed);
-    p.taken = Math.max(0.4, 1 - w.guard);
-    p.thrift = l.outfit === 'vest' ? o.value : 1;
-    // 足の速さは、番の早さにも効く
-    p.nimble = 1 + (p.speed - 1) * 0.6;
+    const b = bodyOf(l, h),
+      { arm } = b;
+    p.maxHp = b.hp;
+    p.hp = Math.min(p.hp, p.maxHp);
+    p.power = b.power;
+    p.speed = b.speed;
+    p.nimble = b.nimble;
+    p.taken = b.taken;
+    p.thrift = b.thrift;
+    p.traits = b.traits;
     this.dress();
-    const arm = armOf(armState(l, l.gear), l.gear);
     if (p.own !== l.gear || p.mine.kind !== arm.kind || p.mine.tier !== arm.tier) {
       p.dropWeapon();
       p.own = l.gear;
@@ -457,18 +448,6 @@ export abstract class Flow {
     p.mine = arm;
     l.element = elementOf(WEAPONS[l.gear].style);
     p.element = imbued(WEAPONS[l.gear].style);
-    // 結晶盤
-    const t = traitsOf(l);
-    p.maxHp += t.life;
-    p.hp = Math.min(p.hp, p.maxHp);
-    p.power *= 1 + t.power;
-    p.taken *= 1 - t.guard;
-    p.thrift *= 1 - t.haste;
-    p.traits = t;
-    arm.burst += t.burst;
-    arm.crit += t.keen + w.keen;
-    if (l.outfit === 'double') arm.stagger *= o.value;
-    arm.gauge += t.zeal;
     this.world.cat.become(l.cat, myCat(l));
     this.ui.hero = h.name;
   }
@@ -485,10 +464,7 @@ export abstract class Flow {
       { outfit } = this.life,
       o = OUTFITS[outfit];
     if (on) {
-      p.lives = p.traits.revive;
-      // 開戦時のやる気は、闘気にも半分ためる
-      p.addFury(p.traits.start * 0.5);
-      p.addGauge(p.traits.start + gainsOf(outfit, this.life.closet.on).start);
+      p.addGauge(gainsOf(outfit, this.life.closet.on).start);
     }
     if (on && outfit === 'three') void 0;
     else if (!on && outfit === 'tweed' && !p.isDown && p.hp < p.maxHp) p.heal(o.value);

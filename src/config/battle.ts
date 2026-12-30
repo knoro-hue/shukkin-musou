@@ -87,9 +87,9 @@ export interface Rare {
   power: number;
   exp: number;
   yen: number;
-  /** 必ず落とすカケラの追加と、カケラのかたまり・★4の武器を落とす確率 */ shard: number;
+  /** 必ず落とすカケラの追加と、カケラのかたまりを落とす確率 */ shard: number;
   lump: number;
-  arm: number;
+  /** 覇晶とジェムも落とすか */ legend?: boolean;
   /** 主人公の番がこの回数を過ぎると逃げる。0 は逃げない */ limit: number;
   /** まとう光 */ color: number;
   line: string;
@@ -104,7 +104,6 @@ export const RARES: Record<RareId, Rare> = {
     yen: 8,
     shard: 15,
     lump: 0.1,
-    arm: 0,
     limit: 6,
     color: 0xffc22e,
     line: '逃げ足が速い。急いで倒せ！',
@@ -118,7 +117,6 @@ export const RARES: Record<RareId, Rare> = {
     yen: 2,
     shard: 50,
     lump: 0.6,
-    arm: 0,
     limit: 0,
     color: 0x5fd0ff,
     line: 'カケラを山ほど抱えている！',
@@ -132,13 +130,13 @@ export const RARES: Record<RareId, Rare> = {
     yen: 6,
     shard: 60,
     lump: 1,
-    arm: 1,
+    legend: true,
     limit: 0,
     color: 0xb866ff,
-    line: 'ただ者ではない。武器を落とす！',
+    line: 'ただ者ではない。覇晶を持っている！',
   },
 };
-/** 伝説の敵が必ず落とす、LR用の覇晶 */
+/** 伝説の敵が必ず落とす、伝説の武器用の覇晶 */
 export const LEGEND_LR = 1;
 export const RARE_IDS = Object.keys(RARES) as RareId[];
 

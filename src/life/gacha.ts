@@ -1,7 +1,9 @@
 import { KINDS, RANK_MAX, SHARDS } from '../config/arms';
-import { GACHA, GOODS3, GOODS4, type Goods } from '../config/gacha';
+import { GACHA, GOODS } from '../config/gacha';
+import { ITEMS, type ItemId } from '../config/items';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { armState } from './arms';
+import { addItem } from './items';
 import { yen, type Life } from './life';
 
 export interface Prize {
@@ -9,46 +11,46 @@ export interface Prize {
   name: string;
   /** 重なったときや、初めての武器のときの一言 */ note: string;
   gear?: GearId;
-  goods?: Goods;
+  kind?: number;
+  item?: ItemId;
   fresh?: boolean;
 }
 type Rnd = () => number;
 const GEARS = Object.keys(KINDS) as GearId[];
 /** ★ごとの武器の種類 */
-export const armsOf = (star: 4 | 5) =>
-  GEARS.flatMap((g) => KINDS[g].flatMap((k, i) => (i && !!k.prize === (star === 5) ? [{ g, i }] : [])));
+export const armsOf = (star: 3 | 4 | 5) =>
+  GEARS.flatMap((g) => KINDS[g].flatMap((k, i) => ((k.prize ? 5 : i ? 4 : 3) === star ? [{ g, i }] : [])));
 
-/** 武器を受け取る。重なったらランクが上がる */
-export function giveArm(l: Life, g: GearId, i: number, star: 4 | 5): Prize {
+/** 武器を受け取る。重なったらランクが上がるか、お金になる */
+export function giveArm(l: Life, g: GearId, i: number, star: 3 | 4 | 5): Prize {
   const s = armState(l, g),
-    name = KINDS[g][i].name;
-  if (!s.kinds.includes(i)) {
-    s.kinds.push(i);
-    const first = !l.owned.includes(g);
-    if (first) l.owned.push(g);
+    out = { star, name: KINDS[g][i].name, gear: g, kind: i },
+    first = !l.owned.includes(g);
+  if (first) l.owned.push(g);
+  if (first || !s.kinds.includes(i)) {
+    if (!s.kinds.includes(i)) s.kinds.push(i);
     s.kind = i;
-    return { star, name, gear: g, fresh: true, note: first ? '初めての武器' : `${WEAPONS[g].name}の新しい種類` };
+    return { ...out, fresh: true, note: first ? '初めての武器' : `${WEAPONS[g].name}の新しい種類` };
   }
+  const sell = (n: number) => {
+    l.money += n;
+    return { ...out, note: `重なった：${yen(n)}` };
+  };
+  if (star === 3) return sell(GACHA.sell3);
   const up = Math.min(Math.max(0, RANK_MAX - s.rank), star === 5 ? GACHA.dupe5 : GACHA.dupe4);
   if (up) {
     s.rank += up;
-    return { star, name, gear: g, note: `重なった：ランク+${up}` };
+    return { ...out, note: `重なった：ランク+${up}` };
   }
-  const id = star === 5 ? 'lr' : 'top';
-  l.shards[id] = (l.shards[id] ?? 0) + 1;
-  return { star, name, gear: g, note: `重なった：${SHARDS[id].name}` };
+  if (star === 4) return sell(GACHA.sell4);
+  l.shards.lr = (l.shards.lr ?? 0) + 1;
+  return { ...out, note: `重なった：${SHARDS.lr.name}+1` };
 }
-const goods = (l: Life, list: Goods[], star: 3 | 4, r: Rnd): Prize => {
-  let v = r() * list.reduce((n, q) => n + q.w, 0);
-  const d = list.find((q) => (v -= q.w) < 0) ?? list[0];
-  if (d.money) l.money += d.money;
-  if (d.shard) l.shards[d.shard] = (l.shards[d.shard] ?? 0) + d.n;
-  return {
-    star,
-    goods: d,
-    name: d.shard ? SHARDS[d.shard].name : '臨時手当',
-    note: d.shard ? `×${d.n}` : yen(d.money!),
-  };
+const goods = (l: Life, r: Rnd): Prize => {
+  let v = r() * GOODS.reduce((n, q) => n + q[2], 0);
+  const [id, n] = GOODS.find((q) => (v -= q[2]) < 0) ?? GOODS[0];
+  addItem(l, id, n);
+  return { star: 3, item: id, name: ITEMS[id].name, note: `×${n}` };
 };
 /** 福引を回す。ジェムが足りなければ null */
 export function draw(l: Life, n: 1 | 10, r: Rnd = Math.random): Prize[] | null {
@@ -64,11 +66,11 @@ export function draw(l: Life, n: 1 | 10, r: Rnd = Math.random): Prize[] | null {
     // 10回分なら、★4以上が必ず1つ入る
     else if (star === 3 && i === 9 && out.every((q) => q.star === 3)) star = 4;
     if (star === 5) l.pity = 0;
-    if (star === 5 || (star === 4 && r() < GACHA.arm4)) {
-      const list = armsOf(star as 4 | 5),
+    if (star > 3 || r() < GACHA.arm3) {
+      const list = armsOf(star),
         q = list[Math.min(list.length - 1, Math.floor(r() * list.length))];
-      out.push(giveArm(l, q.g, q.i, star as 4 | 5));
-    } else out.push(goods(l, star === 4 ? GOODS4 : GOODS3, star as 3 | 4, r));
+      out.push(giveArm(l, q.g, q.i, star));
+    } else out.push(goods(l, r));
   }
   return out;
 }
