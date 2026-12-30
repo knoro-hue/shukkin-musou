@@ -46,7 +46,7 @@ export interface Civil {
   /** 物語の人物 id */ who?: string;
 }
 /** 倒れてから立ち上がるまで */
-const DOWN = { lie: 0.5, stay: 1.3, rise: 0.75 },
+export const DOWN = { lie: 0.5, stay: 1.3, rise: 0.75 },
   /** のけぞりの長さ */ FLINCH = 0.42;
 /**
  * 敵の状態。必ずどれか1つだけで、姿勢と座標を書けるのは、その状態の処理だけ
@@ -89,6 +89,7 @@ export class Foe {
   /** 威力の倍率と、番の回る速さ */ power = 1;
   pace = 1;
   readonly isBoss: boolean = false;
+  /** 打たれても動かない巨体。ラスボスの機械だけで、人は全員がひるみ、浮き、吹き飛ぶ */ readonly fixed: boolean = false;
   /** 強敵。体力を画面の上に大きく出す */ poise = 0;
   /** 珍しい敵がまとう光の色 */ shine = 0;
   weak: ElementId | null = null;
@@ -181,9 +182,9 @@ export class Foe {
     this.model.flash(0xffffff, 0.14);
     return v;
   }
-  /** 技で浮かせる。大きな相手は浮かない */
+  /** 技で浮かせる */
   juggle(on: boolean, high = 0.75) {
-    if (this.isBoss || this.juggled === on || (on && !this.alive)) return;
+    if (this.fixed || this.juggled === on || (on && !this.alive)) return;
     this.juggled = on;
     this.hover = high;
     if (on) this.enter('hit');
@@ -288,7 +289,7 @@ export class Foe {
       return r;
     }
     // 斬られたことに気づくまでの一瞬。その場で背を反らし、遅れて崩れる
-    if (!this.isBoss) this.enter('hit');
+    if (!this.fixed) this.enter('hit');
     this.late = { t: h.delay, h };
     return 'hit';
   }
@@ -311,7 +312,7 @@ export class Foe {
   /** 台本に動かされている間の、場所と姿勢 */ puppet: Puppet | null = null;
   /** 台本に預ける */
   hang(q: Puppet | null) {
-    if (this.isBoss) return;
+    if (this.fixed) return;
     if (q && !this.puppet && this.alive) {
       if (this.state !== 'hit') this.enter('hit');
       this.kx = this.kz = this.vy = 0;
@@ -325,7 +326,7 @@ export class Foe {
   }
   /** 倒れ込んだら、その場で起き上がらせない */
   keepDown() {
-    if (this.isBoss || this.state !== 'down' || this.puppet) return;
+    if (this.fixed || this.state !== 'down' || this.puppet) return;
     if (this.y === 0 && this.since > this.flight) this.since = Math.min(this.since, this.flight + 0.3);
   }
   /** いまのやられ動作 */ private show: KeyId | null = null;
@@ -334,7 +335,7 @@ export class Foe {
   /** 打たれて向く先。急に向きを変えず、短い間に回る */ private aim: number | null = null;
   /** 前へ一回転している角度 */ private spin = 0;
   /** 床に落ちてから、起き上がるまでの秒数 */ private nap = DOWN.lie;
-  /** 前へ一回転して倒れる */ private rolled = false;
+  /** 前へ一回転して倒れる */ protected rolled = false;
   /** 打たれた動き */
   protected react(h: Hit) {
     if (this.puppet) {
@@ -367,15 +368,15 @@ export class Foe {
     this.leave(h.lift);
     return 'hit';
   }
-  /** 宙にいる長さ（秒） */ private flight = 0;
-  private toss(lift: number) {
+  /** 宙にいる長さ（秒） */ protected flight = 0;
+  protected toss(lift: number) {
     this.vy = lift;
     // 高い所から落ちるときは、その分だけ長い
     this.flight = (lift + Math.sqrt(lift * lift + 2 * FLING.gravity * this.y)) / FLING.gravity;
   }
   /** 倒れたまま、とどめを受けた */ private lain = false;
   /** 倒れ切った姿のままにする */
-  private flat() {
+  protected flat() {
     this.y = this.vy = this.kx = this.kz = this.flight = this.since = 0;
     this.lain = true;
     this.rolled = false;
@@ -396,7 +397,7 @@ export class Foe {
   private thud() {
     const v = -this.vy;
     this.vy = 0;
-    if (v < FLING.hard || this.isBoss) return;
+    if (v < FLING.hard || this.fixed) return;
     this.vy = v * FLING.bounce;
     const a = Math.atan2(this.kx, this.kz);
     for (const d of [-0.7, 0, 0.7]) this.w.fx.dust(this.x, this.z, a + d);
@@ -469,7 +470,7 @@ export class Foe {
     const v = Math.hypot(this.kx, this.kz),
       { x, z } = this,
       { wall } = this.w.stage.move(this, this.radius);
-    if (!wall || v < CRASH.speed || this.isBoss || this.crashT > 0 || this.w.practice) return;
+    if (!wall || v < CRASH.speed || this.fixed || this.crashT > 0 || this.w.practice) return;
     this.crashT = 0.8;
     this.kx *= -0.35;
     this.kz *= -0.35;
@@ -528,7 +529,7 @@ export class Foe {
     if (!this.w.fight?.lurking) this.dir = turnTo(this.dir, this.dirToPlayer, 7 * dt);
   }
   /** 吹き飛ぶ。手付けの動作があれば、床に投げ出されるまでそれで見せる */
-  private reel() {
+  protected reel() {
     // 宙にいる間は割合、床に落ちてからは秒で進める
     if (this.show)
       this.model.pose(

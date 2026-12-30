@@ -519,6 +519,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.player.fight();
     this.warned = false;
     this.quiet = this.swing = 0;
+    this.felled = null;
     const f = this.world.startFight();
     f.canFlee = b.flee;
     f.onFlee = () => this.flee();
@@ -560,7 +561,11 @@ export abstract class BattleFlow extends HomeFlow {
         1.2,
       );
     // 最後の一撃の動きが終わってから、勝利の場面へ移る
-    if (w.living.length || b.boss) this.quiet = 0;
+    const top = this.felled;
+    if (top) {
+      // 幹部も、とどめの演出と吹き飛びを見せ切ってから、倒した場面へ移る
+      if ((!F?.busy && top.laid) || (this.quiet += real) > 3) this.unveil(top);
+    } else if (w.living.length || b.boss) this.quiet = 0;
     else if (!F?.busy || (this.quiet += real) > 2.2) this.win();
   }
 
@@ -600,6 +605,19 @@ export abstract class BattleFlow extends HomeFlow {
     w.fx.impact = 0.15;
     w.fx.papers(f.x, 2, f.z, 24, 0xffffff, 9);
     vibrate([60, 40, 120]);
+    if (f.fixed) {
+      this.unveil(f);
+      return;
+    }
+    this.felled = f;
+    this.quiet = 0;
+    this.lastBlow(f);
+  }
+  /** とどめを受けて、まだ場面を移していない幹部 */ private felled: Boss | null = null;
+  /** 倒した幹部を見せる場面へ移る */
+  private unveil(f: Boss) {
+    const w = this.world;
+    this.felled = null;
     this.setMode('reveal');
     this.hush();
     this.input.setEnabled(true);

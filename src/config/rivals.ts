@@ -8,7 +8,7 @@ export interface RivalDef {
   hp?: number;
   /** 攻撃の威力（倍率） */ power: number;
   speed: number;
-  /** よろけずに耐える回数 */ poise: number;
+  /** 強敵の格。体勢の崩れにくさに足す（ひるまなくはならない） */ poise: number;
 }
 /** メインストーリーの敵。どちらも架空の人物 */
 export const VILLAINS: RivalDef[] = [

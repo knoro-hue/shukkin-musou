@@ -210,14 +210,14 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
     return;
   }
   if (play) {
-    if (!w.living.some((o) => o.isBoss)) {
+    if (!w.living.some((o) => o.fixed)) {
       yield* staged(F, m, f, play);
       return;
     }
-    // 大きな相手は打ち上げられない。全ての一撃を、その場の1振りにまとめる
+    // ラスボスの機械は打ち上げられない。全ての一撃を、その場の1振りにまとめる
     m = { ...m, hits: m.hits.slice(0, 1), dmg: m.dmg * m.hits.length, multi: m.hits.length };
   }
-  if (m.craft && tech && !f.isBoss) {
+  if (m.craft && tech && !f.fixed) {
     yield* crafted(F, m, f, CRAFTS[m.craft]);
     return;
   }
@@ -232,7 +232,7 @@ export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Scrip
     }
     if (m.float) f.juggle(true, m.float);
     // とどめが別にある技では、振りの締めは相手を倒すだけにする
-    const tail = tech && m.tail && !f.isBoss ? STAGES[m.tail] : null;
+    const tail = tech && m.tail && !f.fixed ? STAGES[m.tail] : null;
     yield* swings(F, m, f, tech, quick, side, stay, gapOf, !!tail);
     if (tail && f.alive) {
       F.lurking = false;

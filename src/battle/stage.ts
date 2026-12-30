@@ -947,7 +947,7 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   crash: ({ F: { p, w } }) => {
     const B = w.fx.blaze;
     for (const o of w.foes) {
-      if (o.isBoss) continue;
+      if (o.fixed) continue;
       B.crack(o.x, o.z, 2.4, p.hue, 1.8);
       B.dome(o.x, 0.1, o.z, 1.9, p.hue, 0.4);
       B.smoke(o.x, 0.15, o.z, 14, p.hue, 1.4, 1.2, 1.3);
@@ -3328,7 +3328,7 @@ export function* staged(
           close: true,
           hold: 0,
           jump: 0,
-          craft: { ...h, way: a + (h.way ?? 0), show: f.isBoss ? undefined : h.show },
+          craft: { ...h, way: a + (h.way ?? 0), show: f.fixed ? undefined : h.show },
         };
         blow(F, q, m.hits.length - 1, f, true, 0);
         if (!told) F.later(0.16, () => avow(F));
@@ -3340,7 +3340,7 @@ export function* staged(
           way = a + (h.way ?? 0),
           src = { x: o.x - Math.sin(way), z: o.z - Math.cos(way) };
         if (!h.shot && Math.hypot(o.x - p.x, o.z - p.z) > 3.4) continue;
-        p.graze(o, src, h.push ?? 0, h.stop, !!h.back, o.isBoss ? undefined : h.show, c);
+        p.graze(o, src, h.push ?? 0, h.stop, !!h.back, o.fixed ? undefined : h.show, c);
         // 連打で白く塗りつぶさない
         if (h.stop < 0.035) o.model.flash(0xffffff, 0);
       }

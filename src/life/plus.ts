@@ -40,9 +40,7 @@ export function refill(l: Life) {
   for (const id of SHARD_IDS) l.shards[id] = Math.max(l.shards[id] ?? 0, PLUS.shards);
   for (const id of ITEM_IDS) l.bag[id] = BAG_MAX;
   l.debt = 0;
-  // 一晩に1つ・1日1回の決まりも無い
-  l.acts = l.tired = 0;
-  l.fed = l.patted = l.brushed = l.washed = l.ate = 0;
+  // 鍛錬・シャワー・料理・猫の世話の回数と疲労度は、ふつうの始め方と同じ。ここで戻すと、済ませた回数が元に戻って見える
 }
 /** その武器を一気に最高（LRの上限）まで鍛える。top で止めるランクを選べる。できたら空文字 */
 export function perfect(l: Life, g: GearId, top = LR_MAX): string {

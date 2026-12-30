@@ -9,12 +9,12 @@ import { JOKER as J } from '../config/rivals';
 import { BREAK } from '../config/turns';
 import { clamp, damp, pick } from '../core/math';
 import { bossModel } from '../render/models';
-import { Foe, Mob, type Civil, type Hit, type HitResult } from './foe';
+import { DOWN, Foe, Mob, type Civil, type Hit, type HitResult } from './foe';
 
 const { M, C, G, H } = BOSS_ACTS,
   R = BOSS_RULE;
 
-/** 幹部の共通部分。打たれてもひるまず、体勢が崩れたときだけ膝をつく */
+/** 幹部の共通部分。ほかの相手と同じようにひるみ、浮き、吹き飛ぶ。倒れたら起き上がり、その場で目を回す */
 export class Boss extends Foe {
   readonly isBoss = true;
   readonly boss: BossDef;
@@ -68,14 +68,32 @@ export class Boss extends Foe {
     if (this.alive) this.fightTime += dt;
     super.update(dt);
   }
-  protected react(h: Hit) {
-    if (h.heavy) this.push(h.sx, h.sz, Math.min(3, h.knock * 0.4));
-  }
-  protected fall(_h: Hit): HitResult {
+  protected fall(h: Hit): HitResult {
+    this.puppet = null;
     this.defeat();
+    if (h.lie) this.flat();
+    else {
+      this.push(h.sx, h.sz, h.show ? h.knock : Math.max(5, h.knock));
+      this.rolled = !!h.behind && !h.flat;
+      this.toss(h.lift ?? 6.2);
+    }
     return 'hit';
   }
-  protected leaving() {
+  /** とどめで吹き飛んで、床に倒れ切った */
+  get laid() {
+    return this.fixed || this.since > this.flight + 0.35;
+  }
+  protected leaving(_dt: number) {
+    const t = this.since - this.flight - DOWN.lie;
+    if (!this.fixed && t < 0) {
+      this.reel();
+      this.w.stage.move(this, this.radius);
+      return;
+    }
+    if (!this.fixed && t < DOWN.rise) {
+      this.model.pose('getUp', t, 24);
+      return;
+    }
     this.model.pose(this.dizzyPose, this.t, 10);
     this.w.fx.dizzy(this.x, this.starsY, this.z, this.t, 0.6);
   }
@@ -154,6 +172,7 @@ export class HankoBoss extends Boss {
   finishing = false;
   /** 最終承認までの手番。-1 は数えていない */ count = -1;
   private arms = 0;
+  readonly fixed = true;
   constructor(w: World, x: number, z: number) {
     super(w, 'H', x, z);
     this.dizzyPose = 'robotStun';
@@ -259,9 +278,6 @@ export class Joker extends Mob {
     fx.addShake(0.6);
     audio.sfx('shout');
     return r;
-  }
-  protected react(h: Hit) {
-    super.react({ ...h, knock: h.knock * 0.6, down: h.down && this.broken });
   }
   update(dt: number) {
     if (this.alive && dt > 0) this.w.fx.blaze.aura(this.x, 0, this.z, SHADOW, 0.6, this.second ? 2 : 1);

@@ -54,7 +54,7 @@ export interface SpecialDef {
   /** 決めの擬音 */ word: string;
   /** 術の属性と、魔導書の紫のまま見せるか */ element?: import('./elements').ElementId;
   dark?: boolean;
-  /** 舞台（acts.ts）で見せる技。beats は、舞台に乗らない大きな相手に使う */ stage?: import('./acts').StageId;
+  /** 舞台（acts.ts）で見せる技。beats は、舞台に乗らないラスボスの機械に使う */ stage?: import('./acts').StageId;
   /** 締めの飛ばし方。省いた所は、武器の決まり（finales.ts）に従う */ fling?: Partial<Finale>;
   beats: Beat[];
   /** 姿勢 [時刻, 動き, 読み始め, 速さ] */ pose: [number, string, number, number][];

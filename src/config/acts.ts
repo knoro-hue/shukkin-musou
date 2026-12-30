@@ -305,8 +305,8 @@ export interface Stage {
   /** 術。立ったまま、詠唱の後に放つ。rite は両手の形（rites.ts）の出番 */ cast?: boolean;
   rite?: readonly (readonly [number, string])[];
   /** 締めの光の形を出さない。台本の光だけで見せる */ bare?: boolean;
-  /** 相手を高く打ち上げる。大きな相手には使えない */ lift?: boolean;
-  /** 必殺・奥義のうち、大きな相手にも同じものを見せる */ any?: boolean;
+  /** 相手を高く打ち上げる。ラスボスの機械には使えない */ lift?: boolean;
+  /** 必殺・奥義のうち、ラスボスの機械にも同じものを見せる */ any?: boolean;
   /** 始めの立ち位置のずれを消していく時刻。間合いより遠くから始める技に使う */ glide?: readonly [number, number];
 }
 const PI = Math.PI,

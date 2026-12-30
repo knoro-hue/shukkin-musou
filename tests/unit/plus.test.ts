@@ -1,4 +1,8 @@
-import { drill } from '../../src/life/training';
+import { FATIGUE } from '../../src/config/fatigue';
+import { TRAIN } from '../../src/config/training';
+import { caresLeft, feed, tend } from '../../src/life/cats';
+import { tire } from '../../src/life/fatigue';
+import { actsLeft, cook, drill, wash } from '../../src/life/training';
 import { describe, expect, it } from 'vitest';
 import { KINDS, NODE_IDS, RANK_MAX, SHARD_IDS } from '../../src/config/arms';
 import { REWARD } from '../../src/config/battle';
@@ -32,7 +36,6 @@ describe('強くてニューゲーム', () => {
       refill(l);
     }
     for (let i = 0; i < 5; i++) {
-      expect(drill(l, 'str')).toBeGreaterThan(0);
       expect(draw(l, 10)).toHaveLength(10);
       refill(l);
     }
@@ -41,6 +44,20 @@ describe('強くてニューゲーム', () => {
     expect(perfect(l, 'fists')).toBe('');
     expect(armState(l, 'fists').nodes).toEqual(NODE_IDS);
     expect(perfect(l, 'fists')).not.toBe('');
+  });
+  it('鍛錬・シャワー・料理・猫の世話の回数と疲労度は、補充しても元に戻らない', () => {
+    const l = empower(newLife(1));
+    drill(l, 'str');
+    wash(l);
+    cook(l);
+    feed(l, 0);
+    tend(l, 'play');
+    tend(l, 'brush');
+    tire(l, 'overtime');
+    const was = [actsLeft(l), l.washed, l.ate, caresLeft(l), l.tired];
+    refill(l);
+    expect([actsLeft(l), l.washed, l.ate, caresLeft(l), l.tired]).toEqual(was);
+    expect(was).toEqual([TRAIN.nights - 1 + TRAIN.meal.acts, 1, 1, 0, FATIGUE.add.overtime]);
   });
   it('敵は主人公より弱く、保存しても印が残る', () => {
     const l = reviveLife(JSON.parse(JSON.stringify(empower(newLife(1)))));
