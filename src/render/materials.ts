@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SPARE, SPARE_GLSL } from './glare';
+import { DYE } from './coat';
 import { CEL, HAIR, SKIN } from '../config/look';
 import { BONES } from './motion';
 import { painted } from './paint';
@@ -228,35 +229,36 @@ export function toonMaterial(side: THREE.Side = THREE.FrontSide): THREE.MeshToon
   m.userData.key = 'cel';
   return painted(m, 0.5, { flat: true, cel: true });
 }
-/**
- * 猫の毛。毛先まで細く分かれた毛束の絵で切り抜く。面の裏表に関わらず、下の肌の向きで明るさを決めるので、
- * 束の重なりが縞にならず、やわらかい一つの毛並みに見える。輪郭線は毛の中に出さない（uMark）
- */
-export function furMaterial(tuft: THREE.Texture | null): THREE.MeshToonMaterial {
-  const m = new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  if (tuft) {
-    m.alphaMap = tuft;
-    m.alphaTest = 0.4;
-  }
+/** 猫の体。人物と同じ2色の塗りに、毛の房の谷の影を1段足す。模様は、元の形での場所から塗り分ける */
+export function coatMaterial(): THREE.MeshToonMaterial {
+  const m = new THREE.MeshToonMaterial();
   m.onBeforeCompile = (sh) => {
-    celled(sh, -0.25, 0.6, 0.56);
-    sh.uniforms.uMark = HAIR_MARK;
+    celled(sh, 0.0, 0.035, 0.5);
+    sh.vertexShader =
+      'attribute vec4 aZone; varying vec4 vZone; varying vec3 vRest;\n' +
+      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = aZone; vRest = position;');
     sh.fragmentShader =
-      'uniform float uMark;\n' +
-      sh.fragmentShader
-        .replace(
-          '#include <alphamap_fragment>',
-          tuft
-            ? 'vec4 lock = texture2D(alphaMap, vAlphaMapUv); diffuseColor.a *= lock.g; diffuseColor.rgb *= .78 + .44 * lock.r;'
-            : '',
-        )
-        .replace(
-          '#include <normal_fragment_begin>',
-          'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;',
-        )
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = uMark > .5 ? .5 : 1.;');
+      `varying vec4 vZone; varying vec3 vRest;\n${DYE}` +
+      sh.fragmentShader.replace(
+        '#include <color_fragment>',
+        'diffuseColor.rgb = dyeAt(vRest, vZone) * mix(1., .74, strand(vRest) * step(vZone.x + vZone.z, .5)); diffuseColor.rgb *= mix(vec3(1.), vec3(.74, .66, .68), cutAt(.62, vZone.w));',
+      );
   };
-  m.customProgramCacheKey = () => (tuft ? 'fur' : 'pelt');
+  m.customProgramCacheKey = () => 'coat';
+  return m;
+}
+/** 猫の目と口。顔の表面に貼る絵。影の側でも暗く沈ませない */
+export function decalMaterial(map: THREE.Texture): THREE.MeshToonMaterial {
+  const m = new THREE.MeshToonMaterial({
+    map,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  m.onBeforeCompile = (sh) => celled(sh, -1.2, -1.1, 0.8);
+  m.customProgramCacheKey = () => 'decal';
   return m;
 }
 /** 武器の塗り。刃や金具は、角度で動く帯の光で金属に見せる */

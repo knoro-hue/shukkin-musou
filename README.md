@@ -399,7 +399,7 @@ PC の確認用キー：WASD/矢印 = 移動、J/Space = 殴る、1〜9 = 命令
 | 強敵とジョーカー、物語の敵（名前・体力・技） | `src/config/rivals.ts` |
 | メインストーリー（章・台詞・証拠・ごほうび） | `src/story/saga.ts` |
 | 武器の種類・ランク・派生・カケラ | `src/config/arms.ts`（奥義の台本は `src/config/artes.ts`） |
-| 猫（手の効き目・育ち方・ごはん） | `src/config/cats.ts`（体の形は `src/cat/mocha.bin`、毛と色は `src/render/fur.ts`、姿勢は `src/render/cat.ts`） |
+| 猫（手の効き目・育ち方・ごはん） | `src/config/cats.ts`（体の形は `tools/cat/sculpt.mjs` で彫り `src/cat/mocha.bin`、毛と色は `src/render/coat.ts`、姿勢は `src/render/cat.ts`） |
 | 家具の値段と快適さ | `src/config/room.ts`（形は `src/stage/furniture.ts`） |
 | 強くてニューゲームの持ち物 | `src/config/plus.ts` |
 | 福引の確率・中身・ジェム | `src/config/gacha.ts` |

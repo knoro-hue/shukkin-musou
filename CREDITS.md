@@ -8,7 +8,6 @@
 | 主人公の3Dモデル（`public/models`：千駄ヶ谷篠・桜田史利矢・ダークネス渋） | VRoid 公式のサンプルモデル（[利用条件](https://vroid.pixiv.help/hc/en-us/articles/4402614652569)）。公開リポジトリ madjin/vrm-samples から取得し、`tools/vrm/slim.py` で貼り絵を縮めたもの。形・骨・ファイル内の表記はそのまま。ゲームの中で首から下を伸ばして表示 | CC0（各ファイル内の表記を確認） |
 | 歩く・殴る・倒れるなどの動き | [Quaternius](https://quaternius.com) Universal Animation Library 1・2 | CC0 |
 | 蹴り・宙返り・側転・旋回の動き | CMU Graphics Lab Motion Capture Database（mocap.cs.cmu.edu）、BVH変換 Bruce Hahne | 自由に利用可。下記の謝辞 |
-| 猫の体の形（`src/cat/mocha.bin`） | ["Maine Coon" by vinish.dev](https://vinish.dev/free-3d-models/)。`tools/cat/bake.mjs` で肌だけを取り出し、面を減らして頭と耳の形を直したもの。毛・色・目・尻尾は独自に作成（元の毛束・動き・画像は不使用） | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 猫の歩き・走りの動き | Khronos [glTF Sample Assets の Fox](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox)。動きは tomkranis、glTF への変換は @AsoboStudio と @scurest。関節の角度だけを取り出し、猫の体に合わせて加工（元の3Dモデルは不使用） | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 書体 | [Zen Kaku Gothic New](https://github.com/googlefonts/zen-kakugothic)、[Zen Old Mincho](https://github.com/googlefonts/zen-oldmincho)、[Rajdhani](https://github.com/itfoundry/rajdhani) から使う文字だけを抜き出し（`src/font`） | SIL Open Font License 1.1（`src/font/OFL-*.txt`） |
 | 路面・壁・空の写真 | [Poly Haven](https://polyhaven.com) の pavement_03、concrete_pavement、worn_asphalt、concrete_wall_008、kloofendal_48d_partly_cloudy_puresky、belfast_sunset_puresky を縮小・加工 | CC0 |

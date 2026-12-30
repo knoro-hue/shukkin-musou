@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import GAIT from '../motion/gait.json';
 import type { CatId } from '../config/cats';
-import { coatOf, EYE, NOSE, SPINE, TAIL } from './fur';
+import { coatOf, EYE, faceSheet, NOSE, SPINE, TAIL } from './coat';
 import { GeoBag, type V3 } from './geo';
-import { furMaterial, toonMaterial } from './materials';
+import { coatMaterial, decalMaterial, outlineMaterial, toonMaterial } from './materials';
 import { caster } from './shade';
 
 /**
- * 猫。体と毛は fur.ts、ここは骨・姿勢・足運び・顔。
+ * 猫。体と毛は coat.ts、ここは骨・姿勢・足運び・顔。
  * 向きは +z が前。骨の並びは B の順
  */
 const B = {
@@ -24,7 +24,7 @@ const B = {
   br: 21,
 };
 const RAD = Math.PI / 180;
-/** 脚の節の位置（tools/cat/bake.mjs が取り出した体に合わせる）と、立っているときの向き（度。真下が0で前が正） */
+/** 脚の節の位置（tools/cat/sculpt.mjs が彫る体に合わせる）と、立っているときの向き（度。真下が0で前が正） */
 const LEG = {
   front: {
     at: [
@@ -45,74 +45,25 @@ const LEG = {
     rest: [30, -42, 4, 78],
   },
 };
-/** 目・鼻・ひげ・首輪 */
+/** ひげ・首輪・鈴。目と口は絵（coat.ts） */
 function details(collar: number) {
   const g = new GeoBag(),
-    ball = (r: number) => new THREE.SphereGeometry(r, 14, 10),
-    put = (geo: THREE.BufferGeometry, c: number, p: V3, s: V3 = [1, 1, 1], r: V3 = [0, 0, 0], bone = B.head) =>
-      g.add(geo, c, { p, s, r, line: 0 }, undefined, bone),
-    [ex, ey, ez] = EYE,
+    put = (geo: THREE.BufferGeometry, c: number, p: V3, r: V3 = [0, 0, 0], bone = B.head, line = 0) =>
+      g.add(geo, c, { p, r, line }, undefined, bone),
     [, ny, nz] = NOSE;
-  for (const k of [-1, 1]) {
-    // 目は、黒いふち・黄緑の虹彩・縦長の瞳・光の順に、少しずつ前へ重ねる
-    const turn = 0.42 * k,
-      out = (d: number, x = 0, y = 0): V3 => [
-        ex * k + Math.sin(turn) * d + Math.cos(turn) * x,
-        ey + y,
-        ez + 0.0034 + Math.cos(turn) * d - Math.sin(turn) * x,
-      ],
-      r: V3 = [0, turn, 0.12 * k];
-    // 閉じたときに見える、まぶたの裏打ち
-    put(ball(0.0166), k > 0 ? 0xb8afa4 : 0x4a382c, out(-0.0035), [1.05, 1, 0.5], r);
-    put(ball(0.0178), 0x14100e, out(0), [1.06, 0.98, 0.5], r, B.eyes);
-    put(ball(0.0152), 0x8f9a3a, out(0.0026), [1.02, 0.96, 0.5], r, B.eyes);
-    put(ball(0.0115), 0xb7a94c, out(0.005), [1, 1, 0.46], r, B.eyes);
-    put(ball(0.0078), 0x0c0a0c, out(0.0074), [0.86, 1.2, 0.46], [0, turn, 0], B.eyes);
-    put(ball(0.0034), 0xffffff, out(0.0112, 0.0042, 0.005), [1, 1, 0.4], r, B.eyes);
-    // 上まぶた。目がしらへ下がる角度で、少しかぶせる
-    put(
-      new THREE.SphereGeometry(0.019, 14, 5, 0, Math.PI * 2, 0, 0.92),
-      0x241a15,
-      out(0.0022, 0, 0.0004),
-      [1.08, 1, 0.66],
-      [0.1, turn, -0.13 * k],
-    );
-    // ひげ
-    for (let i = 0; i < 6; i++) {
-      const a = 0.16 - i * 0.115,
-        L = 0.075 + (i % 3) * 0.012,
-        c = new THREE.QuadraticBezierCurve3(
-          new THREE.Vector3((0.013 + (i % 2) * 0.004) * k, ny - 0.013 - (i % 3) * 0.004, nz - 0.0045),
-          new THREE.Vector3((0.02 + L * 0.5) * k, ny - 0.008 + a * 0.05, nz + 0.012),
-          new THREE.Vector3((0.02 + L) * k, ny - 0.016 + a * 0.1 - 0.012, nz - 0.02),
-        );
-      put(new THREE.TubeGeometry(c, 6, 0.0006, 3), 0xe8e4dc, [0, 0, 0]);
+  for (const k of [-1, 1])
+    for (let i = 0; i < 3; i++) {
+      const c = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(0.026 * k, ny - 0.006 - i * 0.004, nz - 0.013),
+        new THREE.Vector3(0.075 * k, ny + 0.004 - i * 0.012, nz - 0.004),
+        new THREE.Vector3((0.122 - i * 0.006) * k, ny + 0.002 - i * 0.02, nz - 0.05),
+      );
+      put(new THREE.TubeGeometry(c, 7, 0.0009, 3), 0xf4eee6, [0, 0, 0]);
     }
-    // 口
-    put(
-      new THREE.TorusGeometry(0.0075, 0.0009, 5, 12, Math.PI * 0.85),
-      0x7a5450,
-      [0.0072 * k, ny - 0.0135, nz + 0.0005],
-      [1, 1, 1],
-      [0.35, 0.25 * k, Math.PI + 0.07 * Math.PI],
-    );
-  }
-  // 鼻：逆三角の丸い形
-  put(ball(0.0085), 0xd98a88, [0, ny, nz + 0.0005], [1.12, 0.66, 0.6]);
-  put(ball(0.0055), 0xd98a88, [0, ny - 0.0042, nz + 0.0007], [0.9, 0.9, 0.7]);
-  for (const k of [-1, 1]) put(ball(0.0017), 0x7a3c40, [0.0046 * k, ny - 0.0014, nz + 0.0046], [1.2, 0.8, 0.6]);
-  put(new THREE.CylinderGeometry(0.0009, 0.0009, 0.008, 6), 0x7a5450, [0, ny - 0.0105, nz + 0.0015]);
-  // 首輪。長い毛に埋もれて、前の鈴だけがのぞく
-  put(
-    new THREE.TorusGeometry(0.066, 0.0075, 6, 22),
-    collar,
-    [0, 0.272, 0.146],
-    [1, 1, 1],
-    [Math.PI / 2 + 0.55, 0, 0],
-    B.neck,
-  );
-  put(ball(0.0125), 0xf0c840, [0, 0.247, 0.226], [1, 1, 1], [0, 0, 0], B.neck);
-  return g;
+  put(new THREE.TorusGeometry(0.1035, 0.0085, 8, 32), collar, [0, 0.292, 0.15], [Math.PI / 2 + 0.6, 0, 0], B.neck, 0.4);
+  put(new THREE.SphereGeometry(0.0165, 16, 12), 0xf0c840, [0, 0.231, 0.246], [0, 0, 0], B.neck, 0.4);
+  put(new THREE.BoxGeometry(0.018, 0.003, 0.004), 0x6a4a20, [0, 0.227, 0.2615], [0, 0, 0], B.neck);
+  return g.build(true);
 }
 
 export type CatPose = 'stand' | 'walk' | 'run' | 'sit' | 'leap' | 'swipe' | 'cheer' | 'sleep';
@@ -254,6 +205,8 @@ export class CatModel {
   private height = 0.21;
   private parts: THREE.SkinnedMesh[] = [];
   private asleep = false;
+  /** 目の絵。ずらして、開いた目と閉じた目を切り替える */
+  private lids: THREE.Texture;
   private blink = 0;
   private yaw = 0;
   private bend = 0;
@@ -267,7 +220,7 @@ export class CatModel {
       this.bones[i].position.set(at[0] - o[0], at[1] - o[1], at[2] - o[2]);
       if (p >= 0) this.bones[p].add(this.bones[i]);
     });
-    const { skin, fur, cast, tuft } = coatOf(),
+    const { body, cast, eyes, mouth } = coatOf(),
       root = new THREE.Group();
     root.scale.setScalar(SIZE);
     root.add(this.bones[0]);
@@ -284,9 +237,14 @@ export class CatModel {
         this.parts.push(q);
       },
       m = toonMaterial();
-    add(skin, furMaterial(null));
-    add(details(collar).build(true), m);
-    add(fur, furMaterial(tuft));
+    const extra = details(collar),
+      line = outlineMaterial(0.0036);
+    this.lids = faceSheet().clone();
+    add(body, coatMaterial());
+    add(extra, m);
+    add(eyes, decalMaterial(this.lids));
+    add(mouth, decalMaterial(faceSheet()));
+    add(body, line);
     add(cast, m);
     caster(this.parts.pop()!);
     this.group.add(root);
@@ -428,13 +386,14 @@ export class CatModel {
     this.bones[B.head].rotation.y += this.bend * 0.8;
     this.bones[B.t0].rotation.y += this.bend * 0.7;
     this.blink = (this.blink + dt) % 3.7;
-    this.bones[B.eyes].scale.y = this.asleep ? 0.03 : this.blink < 0.13 ? 0.12 : 1;
+    this.lids.offset.x = this.asleep || this.blink < 0.13 ? 0.5 : 0;
     this.bones[0].position.y = n[n.length - 1] + 0.004;
   }
   dispose() {
     this.group.removeFromParent();
     // 体と毛の形は使い回す
     this.parts[1]?.geometry.dispose();
+    this.lids.dispose();
     for (const m of new Set(this.parts.map((p) => p.material as THREE.Material))) m.dispose();
     this.parts[0]?.skeleton.dispose();
   }
