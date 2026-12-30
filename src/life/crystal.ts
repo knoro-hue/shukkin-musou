@@ -48,11 +48,15 @@ export function light(l: Life, p: PathId, q: Node): string {
 }
 /** どれか1つでも、いま灯せるか */
 export const canLight = (l: Life) => PATH_IDS.some((p) => NODES_OF[p].some((q) => !blockOf(l, p, q)));
-/** 灯した結晶の効き目の合計。plus は、これから灯したつもりの1つ */
+/** 鍛錬と、灯した結晶の効き目の合計。plus は、これから灯したつもりの1つ */
 export function traitsOf(l: Life, plus?: Node): Traits {
-  const out = { ...NO_TRAITS };
-  if (plus) out[plus.gift[0]] += plus.gift[1];
-  for (const p of PATH_IDS) for (const q of NODES_OF[p]) if (isLit(l, p, q)) out[q.gift[0]] += q.gift[1];
+  // 自宅で鍛えた分から数え始める
+  const out = { ...NO_TRAITS, ...l.body };
+  const add = (q: Node) => {
+    for (const k of TRAIT_IDS) out[k] += q.gifts[k] ?? 0;
+  };
+  if (plus) add(plus);
+  for (const p of PATH_IDS) for (const q of NODES_OF[p]) if (isLit(l, p, q)) add(q);
   for (const k of TRAIT_IDS) out[k] = Math.min(out[k], TRAIT_MAX[k] ?? Infinity);
   return out;
 }

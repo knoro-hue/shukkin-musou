@@ -445,7 +445,7 @@ export class Cosmos {
     c.rotateZ(Math.sin(t * 0.17) * 0.018);
     // 下の札に隠れない所を、画の真ん中にする
     c.aspect = width / height;
-    c.setViewOffset(width, height, 0, height * 0.11, width, height);
+    c.setViewOffset(width, height, 0, height * 0.07, width, height);
     c.updateMatrixWorld(true);
     this.px.value = this.size.y / 2 / Math.tan((c.fov * Math.PI) / 360);
     this.sky.position.copy(c.position);

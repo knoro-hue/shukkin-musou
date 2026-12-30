@@ -1,17 +1,6 @@
 import { audio } from '../audio/audio';
 import { SHARD_IDS, SHARDS, type Price, type ShardId } from '../config/arms';
-import {
-  DARK_SHARDS,
-  NODES_OF,
-  PATH_IDS,
-  PATHS,
-  RINGS,
-  TRAIT_IDS,
-  TRAITS,
-  type Node,
-  type PathId,
-  type Traits,
-} from '../config/crystal';
+import { DARK_SHARDS, NODES_OF, PATH_IDS, PATHS, RINGS, type Node, type PathId } from '../config/crystal';
 import { STORES } from '../config/items';
 import { blockOf, isLit, litCount, nextOf } from '../life/crystal';
 import { yen, type Life } from '../life/life';
@@ -58,39 +47,33 @@ export abstract class BoardUi extends CommandUi {
       .join('');
   }
   /** 直前に灯して増えた項目 */ private grew: string[] = [];
+  /** 総合ステータスを全部見るか、いまの道の分だけか */ private wide = false;
   /** 総合ステータスの窓。選んだ結晶を灯すと変わる所に、灯した後の値を並べる */
   private totals(l: Life, p: PathId, q: Node | null) {
     const now = this.total(l),
       next = q ? this.total(l, q) : now,
       f = (r: Row) => `${r.v.toLocaleString('ja-JP')}${r.unit}`,
-      cell = (r: Row, i: number) =>
-        `<span class="${r.path === p ? 'mine' : ''}${next[i].v !== r.v ? ' hit' : ''}${this.grew.includes(r.id) ? ' grew' : ''}"><i>${r.name}</i><b>${f(r)}${next[i].v !== r.v ? `<u>→${f(next[i])}</u>` : ''}</b></span>`,
-      L = now.map(cell);
+      cell = (r: Row, i: number) => {
+        const hit = next[i].v !== r.v;
+        return `<span class="${r.path === p ? 'mine' : ''}${hit ? ' hit' : ''}${this.grew.includes(r.id) ? ' grew' : ''}"><i>${r.name}</i><b>${hit ? `${f({ ...r, unit: '' })}<u>→${f(next[i])}</u>` : f(r)}</b></span>`;
+      },
+      L = now.map((r, i) => (this.wide || r.path === p ? cell(r, i) : ''));
     this.grew = [];
-    return `<div class="total"><div class="five">${L.slice(0, 5).join('')}</div><div class="rest">${L.slice(5).join('')}</div></div>`;
+    return `<div class="total"><div class="rest">${L.join('')}</div></div>`;
   }
 
-  /** 値段。足りないものは赤くする */
-  protected price(l: Life, p: Price) {
+  /** 値段。足りないものは薄くする。have なら、持っている数も並べる */
+  protected price(l: Life, p: Price, have = false) {
     const L = SHARD_IDS.filter((id) => p[id]).map(
       (id) =>
-        `<span class="${(l.shards[id] ?? 0) < p[id]! ? 'no' : ''}"><i class="shard">${MARK[id]}</i>${p[id]}</span>`,
+        `<span class="${(l.shards[id] ?? 0) < p[id]! ? 'no' : ''}"><i class="shard">${MARK[id]}</i>${p[id]}${have ? `<small>/${l.shards[id] ?? 0}</small>` : ''}</span>`,
     );
-    if (p.money) L.unshift(`<span class="${l.money < p.money ? 'no' : ''}">${yen(p.money)}</span>`);
+    if (p.money)
+      L.unshift(
+        `<span class="${l.money < p.money ? 'no' : ''}">${yen(p.money)}${have ? `<small>/${yen(l.money)}</small>` : ''}</span>`,
+      );
     return `<span class="price">${L.join('')}</span>`;
   }
-  /** 効き目を文字にする。0 のものは出さない */
-  protected traits(t: Partial<Traits>) {
-    return TRAIT_IDS.filter((k) => t[k])
-      .map((k) => {
-        const { name, unit, cut } = TRAITS[k],
-          v = t[k]!,
-          n = unit === '%' ? +(v * 100).toFixed(1) : Math.round(v * 10) / 10;
-        return `<i>${name}${cut ? '−' : '+'}${n.toLocaleString()}${unit}</i>`;
-      })
-      .join('');
-  }
-
   crystal(l: Life, light: Light, bar: { html: string; acts: Record<string, () => void> }, back: () => void) {
     const p = this.path,
       def = PATHS[p],
@@ -103,7 +86,14 @@ export abstract class BoardUi extends CommandUi {
     const q = this.spot,
       no = blockOf(l, p, q),
       on = isLit(l, p, q),
-      acts: Record<string, () => void> = { ...bar.acts, back };
+      acts: Record<string, () => void> = {
+        ...bar.acts,
+        back,
+        wide: () => {
+          this.wide = !this.wide;
+          again();
+        },
+      };
     for (const id of PATH_IDS)
       acts[`path-${id}`] = () => {
         this.path = id;
@@ -124,7 +114,7 @@ export abstract class BoardUi extends CommandUi {
         .map((r) => r.id);
       this.cosmos?.spark(o);
       audio.sfx(o.big ? 'clear' : 'pickup');
-      if (o.big) this.toast(`${o.name}　${this.plain(o)}`, 1.8);
+      if (o.big) this.toast(`${o.name}を灯した`, 1.4);
       const n = nextOf(l, p);
       if (n) {
         this.spot = n;
@@ -133,14 +123,11 @@ export abstract class BoardUi extends CommandUi {
       return true;
     };
     const el = this.open(
-      `<div class="lattice"></div><div class="plate path"><b>${def.name}<small>環 ${Math.min(RINGS, (goal?.ring ?? RINGS - 1) + 1)} / ${RINGS}　結晶 ${litCount(l, p)} / ${list.filter((o) => !o.side).length}</small></b><p>${def.note}</p>${this.totals(l, p, on ? null : q)}</div>
-      <div class="to-side node-info"><b>${q.side ? `枝：${q.name}` : q.name}</b><em>${on ? '灯っている' : no || '灯せる'}</em><p>${this.traits({ [q.gift[0]]: q.gift[1] })}${on ? '' : this.price(l, q.price)}</p></div>
-      <div class="to-side purse"><b>${yen(l.money)}</b><div>${SHARD_IDS.filter((id) => id !== 'lr')
-        .map((id) => `<span><i class="shard">${MARK[id]}</i>${l.shards[id] ?? 0}</span>`)
-        .join('')}</div></div>
+      `<div class="lattice"></div><div class="plate path"><b>${def.name}<small> 第${Math.min(RINGS, (goal?.ring ?? RINGS - 1) + 1)}環　${litCount(l, p)} / ${list.filter((o) => !o.side).length}</small></b><button class="wide" data-a="wide">${this.wide ? '閉じる' : '全能力'}</button>${this.totals(l, p, on ? null : q)}</div>
+      <div class="to-side node-info"><b>${q.side ? `枝：${q.name}` : q.name}</b><em>${on ? '灯っている' : no || '灯せる'}</em><p>${on ? def.note : this.price(l, q.price, true)}</p></div>
       <div class="to-side tabs paths">${PATH_IDS.map((id) => `<button class="btn tab${id === p ? ' on' : ''}" data-a="path-${id}" aria-label="${PATHS[id].name}">${PATHS[id].mark}<small>${litCount(l, id)}</small></button>`).join('')}</div>
       ${bar.html}
-      <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main${no ? ' off' : ''}" data-hold>${on ? '灯っている' : '灯す<small>長押しで続けて</small>'}</button></div>`,
+      <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main${no ? ' off' : ''}" data-hold>${on ? '灯っている' : '灯す<small>長押しで連続</small>'}</button></div>`,
       'dark board',
       acts,
     );
@@ -148,9 +135,6 @@ export abstract class BoardUi extends CommandUi {
     if (!this.cosmos) return;
     this.cosmos.open(l, p, this.spot);
     this.roam(el.querySelector('.lattice')!, p, again);
-  }
-  private plain(q: Node) {
-    return this.traits({ [q.gift[0]]: q.gift[1] }).replace(/<[^>]*>/g, '');
   }
   /** 長押し。画面を描き直しても指は離れないので、押した状態はここで持つ */
   private holding = false;

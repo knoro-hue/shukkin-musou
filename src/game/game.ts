@@ -202,7 +202,6 @@ export class Game extends MenuFlow {
       else if (t.kind === 'npc') this.talkTo(t.a);
       else if (t.s.def.id === 'seat') this.sit();
       else if (t.s.def.id === 'meet') this.startMeeting();
-      else this.use(t.s.def.id);
     };
     this.ui.onTip = () => this.guide.next(this.guideScene());
     this.ui.onAsk = () => this.guide.explain(this.guideScene());
@@ -661,12 +660,7 @@ export class Game extends MenuFlow {
     const p = this.player;
     const playing = this.mode === 'play';
     const mv = this.input.move;
-    // 部屋の中は、ゆっくり歩く
-    const indoor = playing && this.atHome && !this.fighting;
-    p.stick = playing
-      ? { ...w.cam.toWorld(mv.x, mv.y), mag: indoor ? mv.mag * 0.5 : mv.mag, dash: mv.dash && !indoor }
-      : { x: 0, y: 0, mag: 0 };
-    if (indoor) this.follow();
+    p.stick = playing ? { ...w.cam.toWorld(mv.x, mv.y), mag: mv.mag, dash: mv.dash } : { x: 0, y: 0, mag: 0 };
     this.talkCd = Math.max(0, this.talkCd - real);
     this.blockT = Math.max(0, this.blockT - real);
     const dt = w.fx.tickTime(real);
@@ -736,9 +730,9 @@ export class Game extends MenuFlow {
       if (this.mode === 'encounter' && this.battle?.step === 'hit') this.lungePose();
       else if (this.mode !== 'encounter' || this.battle?.step !== 'shut') p.model.pose(this.restPose(), w.time, 10);
       p.sync(real);
-      if (this.mode === 'focus' && this.focusFor === 'gym') this.exercise(real);
       w.time += real;
     }
+    if (this.mode === 'home') this.homeTick(real);
     for (const f of w.foes)
       if (f instanceof Mob) {
         f.dir = f.dirToPlayer;
@@ -757,7 +751,6 @@ export class Game extends MenuFlow {
   private restPose(): string {
     if (this.mode === 'finisher') return 'grab';
     if (this.fighting && this.mode !== 'focus') return this.player.weapon ? this.player.stance : 'stand';
-    if (this.mode === 'focus' && this.focusFor === 'gym') return this.gym === 'power' ? 'squat' : 'jog';
     if (this.seated) return this.mode === 'talk' ? 'sitTalk' : 'sitWork';
     if (this.mode === 'home') return this.homePose;
     return this.player.model.talking ? 'talk' : 'stand';
@@ -897,17 +890,15 @@ export class Game extends MenuFlow {
           : inHall(p.x, p.z)
             ? 'hall'
             : 'street'
-        : theme === 'home'
-          ? 'bed'
-          : l.phase === 'leave'
-            ? 'leave'
-            : t?.kind === 'errand'
-              ? 'errand'
-              : t?.kind === 'meeting'
-                ? 'meeting'
-                : l.slot === 0
-                  ? 'seat'
-                  : 'wait';
+        : l.phase === 'leave'
+          ? 'leave'
+          : t?.kind === 'errand'
+            ? 'errand'
+            : t?.kind === 'meeting'
+              ? 'meeting'
+              : l.slot === 0
+                ? 'seat'
+                : 'wait';
     const arm = armState(l, l.gear);
     return {
       key: `${l.day}-${theme}-${goal}-${g.id}-${l.slot}`,
@@ -916,11 +907,9 @@ export class Game extends MenuFlow {
       tips: when([
         [p.hp < p.maxHp * 0.45, 'hurt'],
         [l.debt > 0, 'debt'],
-        [theme === 'home' && l.fed !== l.day, 'hungry'],
         [theme !== 'office' && arm.rank < RANK_MAX && !lacking(l, rankPrice(arm.rank)), 'forge'],
         [canLight(l), 'crystal'],
         [theme !== 'office' && l.gems >= GACHA.single, 'gems'],
-        [theme === 'home' && l.gym !== l.day, 'gym'],
         [theme === 'office', 'mates'],
         [theme === 'akiba' && !l.closet.items.length && l.money >= 12_000, 'wear'],
         [theme !== 'home', 'zeal'],

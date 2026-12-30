@@ -1,9 +1,8 @@
 import { LEVEL } from '../config/battle';
 import { POINT, type Node, type PathId, type Traits } from '../config/crystal';
 import { OUTFITS } from '../config/heroes';
-import { SKILL_UP } from '../config/grow';
 import { PLAYER } from '../config/tuning';
-import { BOOST, FURY } from '../config/turns';
+import { BOOST } from '../config/turns';
 import { gainsOf } from '../config/wear';
 import { armOf, armState, type Arm } from './arms';
 import { traitsOf } from './crystal';
@@ -40,17 +39,12 @@ export function bodyOf(l: Life, h: Build, plus?: Node): Body {
   if (l.outfit === 'double') arm.stagger *= o.value;
   return {
     hp: Math.round(
-      (PLAYER.hp + l.skill.tough * SKILL_UP.hp + LEVEL.hp * (l.lv - 1) + h.hp + w.hp + easeHp(l.room) + t.life) *
+      (PLAYER.hp + LEVEL.hp * (l.lv - 1) + h.hp + w.hp + easeHp(l.room) + t.life) *
         (1 + t.vit * POINT.vit.hp) *
         (1 + (arm.fx.vigor ?? 0)),
     ),
     power:
-      (1 + l.skill.power * SKILL_UP.power) *
-      h.power *
-      (1 + LEVEL.power * (l.lv - 1)) *
-      (1 + w.power) *
-      (1 + t.power + t.str * POINT.str.power) *
-      (1 + t.ruin),
+      h.power * (1 + LEVEL.power * (l.lv - 1)) * (1 + w.power) * (1 + t.power + t.str * POINT.str.power) * (1 + t.ruin),
     speed,
     // 足の速さは、番の早さにも効く
     nimble: (1 + (speed - 1) * 0.6) * (1 + t.dex * POINT.dex.nimble),
@@ -83,7 +77,7 @@ export function totalOf(l: Life, h: Build, plus?: Node): Row[] {
     });
   return [
     row('str', 'str', '腕力', t.str),
-    row('dex', 'dex', '器用', t.dex),
+    row('dex', 'dex', '器用さ', t.dex),
     row('vit', 'vit', '体力', t.vit),
     row('int', 'int', '知力', t.int),
     row('luck', 'luck', '運', t.luck),
@@ -100,10 +94,10 @@ export function totalOf(l: Life, h: Build, plus?: Node): Row[] {
       'やる気上限',
       PLAYER.gaugeMax + (a.nodes.includes('zeal3') ? BOOST.cap : 0) + t.int * POINT.int.cap,
     ),
-    row('int', 'zeal', 'やる気増', a.gauge, '%'),
+    row('int', 'zeal', 'やる気', a.gauge, '%'),
     row('int', 'haste', 'やる気消費', b.thrift, '%'),
-    row('int', 'fury', '闘気増', (1 + t.fury) * (1 + (a.fx.fury ?? 0)), '%'),
-    row('int', 'calm', '必殺の闘気', FURY.solo * (1 - t.calm)),
+    row('int', 'fury', '闘気', (1 + t.fury) * (1 + (a.fx.fury ?? 0)), '%'),
+    row('int', 'calm', '闘気消費', 1 - t.calm, '%'),
     row('luck', 'exp', '経験値', (1 + t.exp) * (1 + (a.fx.sage ?? 0)), '%'),
     row('luck', 'shard', 'カケラ', (1 + t.shard) * (1 + (a.fx.hunt ?? 0)), '%'),
     row('luck', 'money', 'ゴールド', (1 + t.money) * (1 + (a.fx.wealth ?? 0)), '%'),

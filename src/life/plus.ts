@@ -1,5 +1,6 @@
 import { FORGE } from '../config/affix';
 import { KINDS, LR_MAX, NODE_IDS, SHARD_IDS } from '../config/arms';
+import { PATH_IDS } from '../config/crystal';
 import { CAT, CAT_IDS } from '../config/cats';
 import { BAG_MAX, ITEM_IDS } from '../config/items';
 import { PLUS } from '../config/plus';
@@ -23,7 +24,7 @@ export function empower(l: Life): Life {
     s.bag = KINDS[g].map((_, kind) => ({ uid: kind + 1, kind, fx: rollFx(l, 5) }));
     s.use = 1;
   }
-  for (const k of Object.keys(l.skill) as (keyof Life['skill'])[]) l.skill[k] = PLUS.skill;
+  for (const k of PATH_IDS) l.body[k] = PLUS.body;
   for (const id of CAT_IDS) l.cats[id] = { ...freshCat(id), lv: Math.min(CAT.max, PLUS.cat), bond: 100 };
   fillBoard(l);
   fillCloset(l);
@@ -40,8 +41,8 @@ export function refill(l: Life) {
   for (const id of ITEM_IDS) l.bag[id] = BAG_MAX;
   l.debt = 0;
   // 一晩に1つ・1日1回の決まりも無い
-  l.trained = false;
-  l.fed = l.patted = l.gym = 0;
+  l.acts = 0;
+  l.fed = l.patted = 0;
 }
 /** その武器を一気に最高（LRの上限）まで鍛える。top で止めるランクを選べる。できたら空文字 */
 export function perfect(l: Life, g: GearId, top = LR_MAX): string {

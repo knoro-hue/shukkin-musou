@@ -58,7 +58,7 @@ export abstract class Flow {
   protected stageI = 0;
   protected seated = false;
   protected focus: Focus | null = null;
-  protected focusFor: 'job' | 'overtime' | 'gym' = 'job';
+  protected focusFor: 'job' | 'overtime' = 'job';
 
   /** 会話が終わったときの続き */
   protected then: ((a: After) => void) | null = null;
@@ -545,7 +545,7 @@ export abstract class Flow {
       return this.evening
         ? go('退勤', `${WORLD.station}へ帰る`)
         : go('出勤', inHall(this.player.x, this.player.z) ? '3階のエレベーターで18階へ' : `${WORLD.building}へ向かう`);
-    if (d.theme === 'home') return at('自宅', 'ベッドで寝ると、次へ進む', 'bed');
+    if (d.theme === 'home') return null;
     if (d.theme !== 'office') return null;
     const t = this.job;
     if (l.phase === 'leave') return go('退勤', 'エレベーターへ');

@@ -1,21 +1,5 @@
-/** 給料の使い道。能力は1晩に1つだけ伸ばせる */
-export type SkillId = 'work' | 'talk' | 'power' | 'tough';
-export const SKILL_MAX = 10;
-export const SKILLS: Record<SkillId, { name: string; lesson: string; effect: string; done: string }> = {
-  work: { name: '仕事力', lesson: '資格の勉強', effect: '集中ゲージの光る帯が広がる', done: '参考書を1冊、読み切った' },
-  talk: {
-    name: '交渉力',
-    lesson: '話し方講座',
-    effect: '減給と評価ダウンが軽くなる',
-    done: '謝罪の声が、いい声になった',
-  },
-  power: { name: '腕力', lesson: '格闘ジム', effect: '攻撃の威力が上がる', done: 'サンドバッグに上司の顔を描いた' },
-  tough: { name: '体力', lesson: '走り込み', effect: '最大体力が増える', done: '終電3本分、走った' },
-};
-/** 1段階ごとの伸び。talk は減少の軽減率と、断っても許される確率 */
-export const SKILL_UP = { focus: 0.014, relief: 0.045, luck: 0.03, power: 0.08, hp: 10 };
-/** 次の段階の料金 */
-export const lessonFee = (lv: number) => Math.round((6_000 * (1 + lv * 0.9)) / 100) * 100;
+/** 知力と運が、仕事に効く強さ（10ごと。100まで）：集中ゲージの帯の広がり、減給と評価ダウンの軽減、断っても許される確率 */
+export const WORK_UP = { focus: 0.014, relief: 0.045, luck: 0.03 };
 
 /** なくした武器と、その買値。古い保存で持っていれば、鍛えた分も合わせて返す */
 export const RETIRED_GEAR: Record<string, number> = {

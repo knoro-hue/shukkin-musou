@@ -5,7 +5,7 @@ import { PLAYER } from '../config/tuning';
 import { clamp, dirTo } from '../core/math';
 import { pickJob, type Job } from '../life/jobs';
 import { Focus, roll } from '../life/life';
-import { SKILL_UP } from '../config/grow';
+import { WORK_UP } from '../config/grow';
 import { meeting, offer, overtime, reaction, refused } from '../story/script';
 import { type Actor } from '../story/story';
 import { hm } from './common';
@@ -13,8 +13,6 @@ import { TalkFlow } from './talk';
 
 /** 18階での仕事と、定時・残業 */
 export abstract class WorkFlow extends TalkFlow {
-  /** 自宅で鍛え終えた（home.ts） */ protected abstract trained(r: 'great' | 'ok' | 'fail'): void;
-
   // --- 仕事 ---
   /** 暗転して時刻を進める */
   protected skip(text: string, then: () => void) {
@@ -61,7 +59,7 @@ export abstract class WorkFlow extends TalkFlow {
         if (r.hit) this.enrage(a);
         else if (r.take) this.accept(j, a);
         else {
-          const ok = Math.random() < LIFE.refuseLuck + l.skill.talk * SKILL_UP.luck;
+          const ok = Math.random() < LIFE.refuseLuck + (l.body.luck / 10) * WORK_UP.luck;
           this.say(refused(j, ok), a, () => {
             this.outcome(ok ? 'forgiven' : 'refuse');
             this.closeJob();
@@ -110,16 +108,16 @@ export abstract class WorkFlow extends TalkFlow {
     p.seat(MY_SEAT.x + 1.15, MY_SEAT.z, Math.PI / 2);
   }
 
-  protected startFocus(kind: 'job' | 'overtime' | 'gym') {
+  protected startFocus(kind: 'job' | 'overtime') {
     this.focusFor = kind;
-    this.focus = new Focus(Math.min(1, this.player.gauge / PLAYER.gaugeMax), Math.random, this.life.skill.work);
+    this.focus = new Focus(Math.min(1, this.player.gauge / PLAYER.gaugeMax), Math.random, this.life.body.int);
     this.seated = true;
-    if (kind !== 'gym') this.player.seat(MY_SEAT.x, MY_SEAT.z, MY_SEAT.dir);
+    this.player.seat(MY_SEAT.x, MY_SEAT.z, MY_SEAT.dir);
     this.setMode('focus');
     this.ui.hud(false);
     this.input.setEnabled(true);
     this.world.cam.focus = { x: MY_SEAT.x, y: 0.55, z: MY_SEAT.z, dist: 2.6, height: 1.6, yaw: 0.9 };
-    this.ui.focus(this.focus, kind === 'job' ? this.job!.title : kind === 'gym' ? '自宅で筋トレ' : '残業');
+    this.ui.focus(this.focus, kind === 'job' ? this.job!.title : '残業');
   }
 
   protected updateFocus(real: number) {
@@ -134,11 +132,7 @@ export abstract class WorkFlow extends TalkFlow {
     const r = f.result;
     this.focus = null;
     this.ui.focus(null);
-    if (this.focusFor !== 'gym') this.player.gauge *= 0.5;
-    if (this.focusFor === 'gym') {
-      this.trained(r);
-      return;
-    }
+    this.player.gauge *= 0.5;
     if (this.focusFor === 'overtime') {
       this.clock = LIFE.overtimeMin;
       this.outcome(r === 'fail' ? 'fail' : 'overtime');

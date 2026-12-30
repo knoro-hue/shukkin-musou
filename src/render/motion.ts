@@ -140,13 +140,13 @@ const MAP: Record<string, (t: number) => Play> = {
     over: { clip: 'drive', t, bones: ARMS, loop: true },
     add: { head: [0.1 + S(t * 0.7) * 0.05, S(t * 0.5) * 0.08, 0] },
   }),
-  // 自宅の器具：棒を担いで腰を落とす、その場で走る
+  // 自宅の器具：棒を持って立ち上がる、その場で走る
   squat: (t) => ({
     clip: 'land',
     t: 0.16 + 0.62 * (0.5 - 0.5 * Math.cos(t * 2.4)),
     stay: true,
     ground: 'planted',
-    over: { clip: 'guard', t: 0.3, bones: ARMS },
+    over: { clip: 'carry', t: 0.3, bones: ARMS },
   }),
   jog: (t) => ({ clip: 'run', t, loop: true, stay: true, ground: 'air' }),
   // 攻撃と、その構え
@@ -182,6 +182,8 @@ const MAP: Record<string, (t: number) => Play> = {
   hurt2: once('hitHead'),
   knock: once('knock', 1.5, 0.06, 'air'),
   getUp: once('getUp', 2.1, 0.14, 'air'),
+  /** あおむけで寝る */
+  lie: (t) => ({ clip: 'getUp', t: 0.02 + S(t * 1.6) * 0.004, stay: true, ground: 'free' }),
   dizzy: loop('zombieIdle'),
   // 回避：宙返り、側転、身を沈める
   dodgeBack: once('kickFlip', 1, 0.02, 'air'),

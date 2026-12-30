@@ -171,9 +171,9 @@ export const HOME = { sofa: [0.6, -1.2, -P / 2], floor: [-0.2, 0.35, -0.35] } as
   'sofa' | 'floor',
   [number, number, number]
 >;
-/** 自宅の器具：鍛える人の立ち位置と向き、使うときに近づく所 */
+/** 自宅の器具：鍛える人の立ち位置と向き */
 export const GYM_AT = {
-  power: { x: -2.65, z: 0.55, dir: 0.5, spot: [-1.65, 0.55] },
-  tough: { x: 3.08, z: 0.3, dir: -0.12, spot: [2.15, 0.55] },
+  power: { x: -2.65, z: 0.55, dir: 0.5 },
+  tough: { x: 3.08, z: 0.3, dir: -0.12 },
 };
 export const stageIndex = (id: Theme) => STAGES.findIndex((s) => s.id === id);

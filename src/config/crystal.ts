@@ -51,7 +51,7 @@ export const NO_TRAITS = Object.fromEntries(TRAIT_IDS.map((k) => [k, 0])) as Tra
 export const TRAIT_MAX: Partial<Traits> = { guard: 0.6, haste: 0.6, calm: 0.4 };
 /** 腕力・器用さ・体力・知力・運の、1あたりの効き目 */
 export const POINT = {
-  str: { power: 0.005 },
+  str: { power: 0.008 },
   /** 番の早さと、かわす・受け流す確率 */ dex: { nimble: 0.003 },
   /** 最大HPの割合と、手番ごとに戻る割合 */ vit: { hp: 0.004, regen: 0.0005 },
   /** 属性の力と、やる気の上限 */ int: { elem: 0.006, cap: 0.5 },
@@ -66,130 +66,110 @@ interface PathDef {
   /** 始めの能力値が、何に効くか */ note: string;
   /** 結晶の光の色 */ color: string;
   /** 主に使うカケラ */ shard: ShardId;
-  /** 環ごとの、道に並ぶ結晶。最後の1つは大きな結晶 */ rings: Gift[][];
-  /** 環ごとの枝。[名前, 効き目] */ side: [string, Gift][];
+  /**
+   * 環ごとに上がる量の合計。1つ灯すたびに、この道の能力が全部いっしょに上がる。
+   * 合計を6つに割り、道の結晶4つに1つずつ、最後の大きな結晶に2つ配る
+   */
+  gain: Partial<Record<TraitId, number[]>>;
+  /** 環ごとの枝。[名前, 特に大きく伸びる能力]。ほかの能力も、ふつうの結晶と同じだけ上がる */ side: [string, Gift][];
 }
-/** 環ごとに決まった並びで、数だけが大きくなる道を作る */
-const grow = (row: (k: number) => Gift[], ks: number[]) => ks.map(row);
 export const PATHS: Record<PathId, PathDef> = {
   str: {
     mark: '剛',
     name: '剛力の道',
-    note: '腕力は、攻撃力を押し上げる',
+    note: '腕力・攻撃力・ダメージ倍率が上がる',
     color: '#ff7a5c',
     shard: 'guts',
-    rings: grow(
-      (k) => [
-        ['str', k * 200],
-        ['power', k],
-        ['ruin', k * 0.5],
-        ['str', k * 200],
-        ['power', k * 2.5],
-      ],
-      [0.015, 0.025, 0.04, 0.06, 0.1],
-    ),
+    gain: {
+      str: [6, 12, 18, 24, 42],
+      power: [0.06, 0.09, 0.15, 0.21, 0.36],
+      ruin: [0.012, 0.018, 0.03, 0.042, 0.06],
+    },
     side: [
-      ['火種', ['power', 0.05]],
-      ['砕き', ['ruin', 0.05]],
-      ['剛腕', ['str', 20]],
-      ['鬼神', ['power', 0.3]],
-      ['滅殺', ['ruin', 0.15]],
+      ['火種', ['power', 0.04]],
+      ['砕き', ['ruin', 0.04]],
+      ['剛腕', ['str', 16]],
+      ['鬼神', ['power', 0.24]],
+      ['滅殺', ['ruin', 0.12]],
     ],
   },
   dex: {
     mark: '技',
     name: '心眼の道',
-    note: '器用さは、番を早め、かわす・受け流すを増やす',
+    note: '器用さ・会心率・会心ダメージが上がる',
     color: '#ffd45c',
     shard: 'cost',
-    rings: grow(
-      (k) => [
-        ['dex', k * 300],
-        ['keen', k],
-        ['burst', k * 5],
-        ['dex', k * 300],
-        ['keen', k * 2],
-      ],
-      [0.01, 0.015, 0.02, 0.03, 0.045],
-    ),
+    gain: {
+      dex: [6, 12, 18, 24, 42],
+      keen: [0.03, 0.042, 0.06, 0.09, 0.132],
+      burst: [0.06, 0.09, 0.12, 0.18, 0.24],
+    },
     side: [
-      ['鷹の目', ['keen', 0.02]],
-      ['急所', ['burst', 0.2]],
-      ['早業', ['dex', 15]],
-      ['天眼', ['burst', 0.6]],
-      ['心眼', ['keen', 0.15]],
+      ['鷹の目', ['keen', 0.015]],
+      ['急所', ['burst', 0.15]],
+      ['早業', ['dex', 12]],
+      ['天眼', ['burst', 0.5]],
+      ['心眼', ['keen', 0.1]],
     ],
   },
   vit: {
     mark: '体',
     name: '生命の道',
-    note: '体力は、最大HPと、手番ごとの回復を増やす',
+    note: '体力・最大HPが上がり、受けるダメージが減る',
     color: '#6fe39a',
     shard: 'post',
-    rings: grow(
-      (k) => [
-        ['vit', k / 4],
-        ['life', k],
-        ['guard', 0.012 + k * 0.0005],
-        ['vit', k / 4],
-        ['life', k * 2.5],
-      ],
-      [12, 24, 40, 72, 128],
-    ),
+    gain: {
+      vit: [6, 12, 18, 30, 48],
+      life: [42, 84, 138, 252, 450],
+      guard: [0.018, 0.024, 0.03, 0.048, 0.072],
+    },
     side: [
-      ['呼吸', ['vit', 5]],
-      ['身構え', ['guard', 0.03]],
-      ['鉄壁', ['guard', 0.05]],
-      ['大樹', ['life', 300]],
-      ['金剛', ['guard', 0.1]],
+      ['呼吸', ['vit', 4]],
+      ['身構え', ['guard', 0.02]],
+      ['鉄壁', ['guard', 0.04]],
+      ['大樹', ['life', 200]],
+      ['金剛', ['guard', 0.08]],
     ],
   },
   int: {
     mark: '智',
     name: '闘志の道',
-    note: '知力は、属性の力と、やる気の上限を増やす',
+    note: '知力・やる気・闘気が上がり、使う量が減る',
     color: '#c79bff',
     shard: 'meet',
-    rings: grow(
-      (k) => [
-        ['int', k * 100],
-        ['zeal', k * 2],
-        ['fury', k * 1.2],
-        ['haste', 0.015 + k * 0.35],
-        ['calm', 0.01 + k * 0.35],
-      ],
-      [0.05, 0.08, 0.11, 0.15, 0.2],
-    ),
+    gain: {
+      int: [6, 12, 18, 24, 36],
+      zeal: [0.12, 0.18, 0.21, 0.3, 0.39],
+      fury: [0.06, 0.09, 0.12, 0.18, 0.24],
+      haste: [0.03, 0.036, 0.048, 0.066, 0.084],
+      calm: [0.024, 0.036, 0.042, 0.06, 0.078],
+    },
     side: [
-      ['着火', ['zeal', 0.1]],
-      ['無駄なし', ['haste', 0.05]],
-      ['賢者', ['int', 25]],
-      ['烈日', ['fury', 0.3]],
-      ['明鏡', ['calm', 0.1]],
+      ['着火', ['zeal', 0.08]],
+      ['無駄なし', ['haste', 0.04]],
+      ['賢者', ['int', 20]],
+      ['烈日', ['fury', 0.24]],
+      ['明鏡', ['calm', 0.08]],
     ],
   },
   luck: {
     mark: '運',
     name: '黄金の道',
-    note: '運は、珍しい敵を呼び寄せる',
+    note: '運・経験値・カケラ・ゴールドが上がる',
     color: '#66ecec',
     shard: 'post',
-    rings: grow(
-      (k) => [
-        ['luck', k * 100],
-        ['exp', k],
-        ['shard', k],
-        ['money', k],
-        ['luck', k * 200],
-      ],
-      [0.05, 0.08, 0.12, 0.18, 0.25],
-    ),
+    gain: {
+      luck: [12, 18, 30, 48, 72],
+      exp: [0.06, 0.09, 0.12, 0.18, 0.24],
+      shard: [0.06, 0.09, 0.12, 0.18, 0.24],
+      money: [0.06, 0.09, 0.12, 0.18, 0.24],
+    },
     side: [
-      ['学び', ['exp', 0.1]],
-      ['商い', ['money', 0.15]],
-      ['目利き', ['shard', 0.25]],
-      ['強運', ['luck', 40]],
-      ['黄金', ['money', 0.6]],
+      ['学び', ['exp', 0.08]],
+      ['商い', ['money', 0.12]],
+      ['目利き', ['shard', 0.2]],
+      ['強運', ['luck', 30]],
+      ['黄金', ['money', 0.5]],
     ],
   },
 };
@@ -207,7 +187,7 @@ export interface Node {
   /** 大きな結晶か、枝の結晶か */ big: boolean;
   side: boolean;
   name: string;
-  gift: Gift;
+  /** 灯すと上がる能力の全部 */ gifts: Partial<Traits>;
   price: Price;
 }
 const MONEY = [1_500, 5_000, 16_000, 48_000, 140_000],
@@ -225,37 +205,42 @@ function priceOf(p: PathDef, ring: number, step: number, heavy: number): Price {
   if (ring === 4 && heavy > 2) out.trump = 2;
   return out;
 }
+/** 1つの環で、道に並ぶ結晶の数 */
+const ROW = 5;
 /** 道に並ぶ結晶を、手前から順に。枝は、つながる結晶のすぐ後ろに入る */
 export const NODES_OF = Object.fromEntries(
   PATH_IDS.map((id) => {
     const p = PATHS[id],
       list: Node[] = [];
-    let at = 0;
-    p.rings.forEach((row, ring) =>
-      row.forEach((gift, i) => {
-        const big = i === row.length - 1;
+    for (let ring = 0; ring < RINGS; ring++)
+      for (let i = 0; i < ROW; i++) {
+        const at = ring * ROW + i,
+          big = i === ROW - 1,
+          share = (n: number) =>
+            Object.fromEntries(
+              (Object.entries(p.gain) as [TraitId, number[]][]).map(([k, v]) => [k, (v[ring] / (ROW + 1)) * n]),
+            ) as Partial<Traits>;
         list.push({
           id: `${at}`,
           at,
           ring,
           big,
           side: false,
-          name: TRAITS[gift[0]].name,
-          gift,
+          name: big ? `第${ring + 1}環の大結晶` : `${at + 1}番目の結晶`,
+          gifts: share(big ? 2 : 1),
           price: priceOf(p, ring, i, big ? 1.8 : 1),
         });
-        if (i === 2) {
-          const [name, g] = p.side[ring];
-          list.push({ id: `${at}s`, at, ring, big: true, side: true, name, gift: g, price: priceOf(p, ring, i, 2.5) });
-        }
-        at++;
-      }),
-    );
+        if (i !== 2) continue;
+        const [name, [k, v]] = p.side[ring],
+          gifts = share(1);
+        gifts[k] = (gifts[k] ?? 0) + v;
+        list.push({ id: `${at}s`, at, ring, big: true, side: true, name, gifts, price: priceOf(p, ring, i, 2.5) });
+      }
     return [id, list];
   }),
 ) as Record<PathId, Node[]>;
 /** 1本の道の、枝を除いた結晶の数 */
-export const PATH_LEN = PATHS.str.rings.reduce((n, q) => n + q.length, 0);
+export const PATH_LEN = RINGS * ROW;
 
 /** 道が6本だった頃の名前。守護の道はなくなったので、使った分を返す */
 export const OLD_PATHS: Record<string, PathId | null> = {

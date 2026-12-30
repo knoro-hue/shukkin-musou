@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { NODES_OF, PATH_IDS, PATH_LEN, RING_LV, RINGS, START, TRAIT_MAX } from '../../src/config/crystal';
+import {
+  type TraitId,
+  PATHS,
+  NODES_OF,
+  PATH_IDS,
+  PATH_LEN,
+  RING_LV,
+  RINGS,
+  START,
+  TRAIT_MAX,
+} from '../../src/config/crystal';
 import { blockOf, buyShard, canLight, light, litCount, nextOf, traitsOf } from '../../src/life/crystal';
 import { newLife, reviveLife } from '../../src/life/life';
 import { totalOf } from '../../src/life/total';
@@ -23,7 +33,10 @@ describe('結晶盤', () => {
         L.filter((q) => q.ring === k).reduce((n, q) => n + q.price.money!, 0),
       );
       for (let i = 1; i < RINGS; i++) expect(cost[i]).toBeGreaterThan(cost[i - 1]);
-      for (const q of L) expect(q.gift[1], `${p} ${q.id}`).toBeGreaterThan(0);
+      // どの結晶も、道の能力を全部いっしょに上げる
+      for (const q of L)
+        for (const k of Object.keys(PATHS[p].gain) as TraitId[])
+          expect(q.gifts[k], `${p} ${q.id} ${k}`).toBeGreaterThan(0);
     }
   });
   it('お金とカケラを払って、手前から順に灯す', () => {
@@ -34,7 +47,7 @@ describe('結晶盤', () => {
     expect(light(l, 'dex', q)).toBe('');
     expect(l.money).toBe(money - q.price.money!);
     expect(litCount(l, 'dex')).toBe(1);
-    expect(traitsOf(l).dex).toBeCloseTo(q.gift[1]);
+    expect(traitsOf(l).dex).toBeCloseTo(q.gifts.dex!);
     expect(light(l, 'dex', q)).not.toBe('');
   });
   it('枝は、つながる結晶が灯ってから。効き目は武器を替えても同じ', () => {

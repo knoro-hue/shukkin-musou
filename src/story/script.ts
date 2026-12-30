@@ -1,6 +1,6 @@
 import { STORES, type StoreId } from '../config/items';
 import { EXEC, MEET } from '../config/office';
-import { GYM_AT, MY_SEAT } from '../config/stages';
+import { MY_SEAT } from '../config/stages';
 import { JOKER } from '../config/rivals';
 import { REWARD } from '../config/battle';
 import { PARTY, type PartyId } from '../config/street';
@@ -669,16 +669,6 @@ export const NPCS: NpcDef[] = [
 export const nameOf = (id: string) => NPCS.find((n) => n.id === id)!.name;
 
 export const SPOTS: SpotDef[] = [
-  ...(['power', 'tough'] as const).map((k): SpotDef => ({
-    id: k,
-    stage: 'home',
-    x: GYM_AT[k].spot[0],
-    z: GYM_AT[k].spot[1],
-    label: '鍛える',
-  })),
-  { id: 'bed', stage: 'home', x: 1.95, z: -2.5, label: '寝る' },
-  { id: 'shelf', stage: 'home', x: -2.55, z: -3.05, label: '学ぶ' },
-  { id: 'sofa', stage: 'home', x: 0.55, z: 0.45, label: 'くつろぐ' },
   { id: 'seat', stage: 'office', x: MY_SEAT.x + 0.7, z: MY_SEAT.z, label: '座る' },
   { id: 'meet', stage: 'office', x: MEET.me.x, z: MEET.me.z + 1.1, label: '着席' },
 ];

@@ -1,3 +1,4 @@
+import { drill } from '../../src/life/training';
 import { describe, expect, it } from 'vitest';
 import { KINDS, NODE_IDS, RANK_MAX, SHARD_IDS } from '../../src/config/arms';
 import { REWARD } from '../../src/config/battle';
@@ -10,7 +11,7 @@ import { deliver, meeting, offer, overtime } from '../../src/story/script';
 import { armState, rankUp } from '../../src/life/arms';
 import { draw } from '../../src/life/gacha';
 import { foeLevel } from '../../src/life/level';
-import { newLife, reviveLife, train } from '../../src/life/life';
+import { newLife, reviveLife } from '../../src/life/life';
 import { canLight, nextOf } from '../../src/life/crystal';
 import { empower, perfect, refill } from '../../src/life/plus';
 
@@ -31,7 +32,7 @@ describe('強くてニューゲーム', () => {
       refill(l);
     }
     for (let i = 0; i < 5; i++) {
-      expect(train(l, 'power')).toBe(true);
+      expect(drill(l, 'str')).not.toBeNull();
       expect(draw(l, 10)).toHaveLength(10);
       refill(l);
     }

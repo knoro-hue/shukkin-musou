@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DELTA, FOCUS, LIFE } from '../../src/config/life';
 import { rankPrice } from '../../src/config/arms';
-import { BILLS, DEBT, lessonFee, SKILL_MAX, SKILLS, type SkillId } from '../../src/config/grow';
+import { BILLS, DEBT } from '../../src/config/grow';
+import { PATH_IDS } from '../../src/config/crystal';
+import { TRAIN } from '../../src/config/training';
+import { traitsOf } from '../../src/life/crystal';
+import { actsLeft, drill, freshBody, sleepWell } from '../../src/life/training';
 import { JOBS, pickJob } from '../../src/life/jobs';
-import { REST_IDS, restNeed, RESTS } from '../../src/config/rest';
 import {
   apply,
   dateOf,
@@ -15,13 +18,10 @@ import {
   nextDay,
   nextOf,
   WEEKS,
-  workout,
   payday,
   repay,
   reviveLife,
   settleBill,
-  takeRest,
-  train,
   titleOf,
   yearRank,
 } from '../../src/life/life';
@@ -146,34 +146,52 @@ describe('給料と評価', () => {
   });
 });
 describe('成長と買い物', () => {
-  const rich = () => ({ ...newLife(1), money: 9_999_999 });
-  it('能力は1晩に1つ、10段階まで。お金が足りなければ上がらない', () => {
-    const l = rich();
-    let paid = l.money;
-    for (let i = 0; i < SKILL_MAX; i++) {
-      expect(train(l, 'work')).toBe(true);
-      expect(train(l, 'power'), '2つ目').toBe(false);
-      paid -= lessonFee(i);
-      nextDay(l);
+  it('鍛錬は帰宅ごとに決まった回数。5つのどれも、その場で上がり、高いほど上がりにくい', () => {
+    const l = newLife(1),
+      dull = () => 0.99;
+    for (const k of PATH_IDS) {
+      l.acts = 0;
+      expect(drill(l, k, dull)).toEqual({ n: 4, great: false });
+      expect(traitsOf(l)[k]).toBe(4 + traitsOf({ ...l, body: freshBody() })[k]);
     }
-    expect(l.skill.work).toBe(SKILL_MAX);
-    expect(train(l, 'work')).toBe(false);
-    expect(l.money).toBe(paid);
-    expect(train({ ...newLife(1), money: 100 }, 'tough')).toBe(false);
+    l.acts = 0;
+    for (let i = 0; i < TRAIN.nights; i++) expect(drill(l, 'str', dull)).not.toBeNull();
+    expect(actsLeft(l)).toBe(0);
+    expect(drill(l, 'str', dull)).toBeNull();
+    // やり切って眠ると、体力も上がる
+    expect(sleepWell(l)).toBe(TRAIN.sleepVit);
+    nextDay(l);
+    expect([l.phase, actsLeft(l), sleepWell(l)]).toEqual(['home', TRAIN.holiday, 0]);
+    expect(drill(l, 'dex', () => 0)).toEqual({ n: 8, great: true });
+    l.body.int = 90;
+    expect(drill(l, 'int', dull)!.n).toBe(1);
+    l.body.int = TRAIN.max;
+    expect(drill(l, 'int', dull)).toBeNull();
+    l.body.vit = TRAIN.max;
+    l.acts = 9;
+    expect(sleepWell(l)).toBe(0);
   });
-  it('仕事力で緑が広がり、交渉力でマイナスだけが軽くなる', () => {
-    expect(new Focus(0, rnd, 10).good).toBeGreaterThan(FOCUS.good + 0.1);
-    expect(new Focus(1, rnd, 10).good).toBeLessThan(0.6);
+  it('段階が0〜10だった頃の能力は、いまの能力値へ移す', () => {
+    const l = reviveLife({ skill: { work: 2, talk: 3, power: 10, tough: 1 }, gym: 4 } as never);
+    expect(l.body).toEqual({ str: 100, dex: 0, vit: 10, int: 20, luck: 30 });
+    expect('skill' in l || 'gym' in l).toBe(false);
+    expect(reviveLife(JSON.parse(JSON.stringify(l))).body).toEqual(l.body);
+  });
+  it('一年でおおよそ全部を極められる', () => {
+    let n = 0;
+    for (let v = 0; v < TRAIN.max; n++) v += TRAIN.gain.find(([top]) => v < top)![1];
+    const year = 52 * (TRAIN.nights + TRAIN.holiday);
+    expect(n * PATH_IDS.length).toBeGreaterThan(year * 0.7);
+    expect(n * PATH_IDS.length).toBeLessThan(year * 1.3);
+  });
+  it('知力で緑が広がり、運でマイナスだけが軽くなる', () => {
+    expect(new Focus(0, rnd, 100).good).toBeGreaterThan(FOCUS.good + 0.1);
+    expect(new Focus(1, rnd, 100).good).toBeLessThan(0.6);
     const a = newLife(1),
       b = newLife(1);
-    b.skill.talk = 10;
+    b.body.luck = 100;
     expect(apply(b, 'fail', () => 0).pay).toBeGreaterThan(apply(a, 'fail', () => 0).pay * 0.6);
     expect(apply(b, 'great', () => 0).pay).toBe(apply(a, 'great', () => 0).pay);
-  });
-  it('全て鍛える費用は一年の給料で払える範囲', () => {
-    let n = 0;
-    for (let i = 0; i < SKILL_MAX; i++) n += lessonFee(i) * Object.keys(SKILLS).length;
-    expect(n).toBeLessThan((LIFE.startPay / LIFE.payDays) * 261 * 0.6);
   });
   it('なくした武器は、買値と鍛えた分を返し、使っていた人には最初の武器を渡す', () => {
     const old = {
@@ -260,62 +278,17 @@ describe('成長と買い物', () => {
       false,
     ]);
   });
-  it('週末は自宅で始まり、過ごし方を1つ選べる', () => {
+  it('週末は自宅で始まる', () => {
     const l = { ...newLife(1), day: 5 };
-    expect(takeRest(l, 'relax'), '平日').toBeNull();
-    nextDay(l);
-    expect([l.phase, l.rest]).toEqual(['home', null]);
-    expect(takeRest(l, 'relax')).toEqual({ up: true, left: 1 });
-    expect(l.skill.tough).toBe(1);
-    expect(takeRest(l, 'game'), '2つ目').toBeNull();
-    nextDay(l);
-    expect(l.phase).toBe('commute');
     nextDay(l);
     expect(l.phase).toBe('home');
-    l.money = 100;
-    expect(takeRest(l, 'outing'), 'お金が足りない').toBeNull();
-    expect(l.rest).toBeNull();
-    expect(takeRest(l, 'game')!.up).toBe(true);
     nextDay(l);
     expect(l.phase).toBe('commute');
-    const m = { ...newLife(1), day: 6, skill: { work: 0, talk: 0, power: 3, tough: SKILL_MAX } };
-    expect(takeRest(m, 'sport')).toEqual({ up: false, left: 1 });
-    nextDay(m);
-    nextDay(m);
-    expect(takeRest(m, 'sport')!.up).toBe(true);
-    expect([m.skill.power, m.xp.power]).toEqual([4, 0]);
-    m.day = 13;
-    m.rest = null;
-    expect(takeRest(m, 'relax')).toEqual({ up: false, left: 0 });
-    expect(m.skill.tough).toBe(SKILL_MAX);
-  });
-  it('自宅の器具は帰宅ごとに1回。出来が良いほど育つ', () => {
-    const l = newLife(1);
-    expect(workout(l, 'power', 'ok')).toEqual({ up: true, left: 1 });
-    expect(workout(l, 'tough', 'great'), '2回目').toBeNull();
-    nextDay(l);
-    expect(workout(l, 'tough', 'fail')).toEqual({ up: false, left: 1 });
-    nextDay(l);
-    workout(l, 'tough', 'great');
-    expect([l.skill.power, l.skill.tough]).toEqual([1, 2]);
-    l.skill.tough = SKILL_MAX;
-    nextDay(l);
-    expect(workout(l, 'tough', 'great')).toEqual({ up: false, left: 0 });
-    expect(reviveLife({ day: 3 }).gym).toBe(0);
-  });
-  it('能力を極めきるには、器具や勉強と合わせて長い時間がかかる', () => {
-    let n = 0;
-    for (let i = 0; i < SKILL_MAX; i++) n += restNeed(i);
-    expect(n * REST_IDS.length).toBeGreaterThan(70);
-    expect(n * REST_IDS.length).toBeLessThanOrEqual(104);
-    expect(new Set(REST_IDS.map((k) => RESTS[k].skill)).size).toBe(4);
-    for (const k of REST_IDS)
-      for (const t of [...RESTS[k].after, RESTS[k].note]) expect([...t].length, t).toBeLessThanOrEqual(24);
   });
   it('土日も出勤していた頃の保存は、休日の朝に直す', () => {
-    const { rest: _r, xp: _x, ask: _a, ...old } = { ...newLife(4), day: 13, phase: 'job' as const, slot: 2 };
+    const { acts: _r, ask: _a, ...old } = { ...newLife(4), day: 13, phase: 'job' as const, slot: 2 };
     const l = reviveLife(old);
-    expect([l.phase, l.slot, l.rest, l.xp.work]).toEqual(['home', 0, null, 0]);
+    expect([l.phase, l.slot, l.acts]).toEqual(['home', 0, 0]);
     expect(reviveLife({ ...old, day: 12 }).phase).toBe('job');
   });
   it('残業は、引き受ける・断る・殴り倒すを最後まで選べる', () => {
@@ -332,9 +305,6 @@ describe('成長と買い物', () => {
         expect(w.startsWith('殴') ? c.after.hit : c.after.take).toBe(!w.startsWith('定時'));
       }
     expect([...seen].sort()).toEqual([1, 2]);
-  });
-  it('能力の種類は4つ', () => {
-    expect((Object.keys(SKILLS) as SkillId[]).length).toBe(4);
   });
 });
 describe('集中ゲージ', () => {

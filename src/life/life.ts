@@ -1,7 +1,8 @@
 import { WEAPONS } from '../config/weapons';
 import { elementOf, type ElementId } from '../config/elements';
-import { BILLS, DEBT, SKILL_MAX, SKILL_UP, lessonFee, type SkillId } from '../config/grow';
-import { GYM, GYM_XP, RESTS, restNeed, type GymSkill, type RestId } from '../config/rest';
+import { BILLS, DEBT, WORK_UP } from '../config/grow';
+import type { PathId } from '../config/crystal';
+import { freshBody, reviveBody } from './training';
 import { freshCloset, type Closet } from '../config/wear';
 import { reviveCloset } from './closet';
 import { HEROES, OUTFITS, type HeroId, type OutfitId } from '../config/heroes';
@@ -56,12 +57,9 @@ export interface Life {
     overtime: number;
     earned: number;
   };
-  /** 能力の段階（0〜10）と、今夜もう伸ばしたか */
-  skill: Record<SkillId, number>;
-  trained: boolean;
-  /** 今日の休日をどう過ごしたか（平日と、まだ選んでいない日は null）と、休日にたまった経験 */
-  rest: RestId | null;
-  xp: Record<SkillId, number>;
+  /** 自宅で鍛えた能力（0〜100）と、この帰宅で鍛えた回数 */
+  body: Record<PathId, number>;
+  acts: number;
   /** 選んだ主人公、持っている武器、持ち歩く武器 */
   hero: HeroId;
   outfit: OutfitId;
@@ -81,7 +79,6 @@ export interface Life {
   cat: CatId;
   fed: number;
   patted: number;
-  /** 自宅の器具で鍛えた日 */ gym: number;
   saved: number;
   /** 置いた家具と、持っている家具 */
   room: Room;
@@ -120,10 +117,8 @@ export const newLife = (
     log: [],
     start: { pay: LIFE.startPay, rating: LIFE.startRating, money: LIFE.startMoney },
     sum: { jobs: 0, great: 0, fail: 0, refuse: 0, punch: 0, mate: 0, street: 0, late: 0, overtime: 0, earned: 0 },
-    skill: { work: 0, talk: 0, power: 0, tough: 0 },
-    trained: false,
-    rest: null,
-    xp: { work: 0, talk: 0, power: 0, tough: 0 },
+    body: freshBody(),
+    acts: 0,
     hero,
     outfit,
     closet: freshCloset(outfit),
@@ -140,7 +135,6 @@ export const newLife = (
     cat: CAT_IDS[0],
     fed: 0,
     patted: 0,
-    gym: 0,
     saved: 0,
     room: freshRoom(),
     furniture: freshOwned(),
@@ -180,6 +174,7 @@ export function reviveLife(old: Partial<Life>): Life {
   // 属性は、武器で決まる
   l.element = elementOf(WEAPONS[l.gear].style);
   l.bag = old.bag as Bag;
+  reviveBody(l, old as never);
   reviveBoard(l, old);
   reviveBag(l);
   reviveCats(l);
@@ -231,7 +226,7 @@ export function roll(seed: number, day: number, salt: number): number {
 /** 結果を給料と評価へ反映し、増減を返す */
 export function apply(l: Life, kind: Outcome, r: () => number = Math.random): LogRow {
   const d = DELTA[kind],
-    ease = 1 - l.skill.talk * SKILL_UP.relief,
+    ease = 1 - (l.body.luck / 10) * WORK_UP.relief,
     soft = (v: number) => (v < 0 ? v * ease : v),
     at = ([a, b]: [number, number], step: number) => Math.round((a + (b - a) * r()) / step) * step,
     fine = l.outfit === 'suit' ? OUTFITS.suit.value : 0,
@@ -296,45 +291,6 @@ export function repay(l: Life): number {
   l.debt -= n;
   return n;
 }
-/** 能力を1段階上げる */
-export function train(l: Life, k: SkillId): boolean {
-  const fee = lessonFee(l.skill[k]);
-  if (l.trained || l.skill[k] >= SKILL_MAX || l.money < fee) return false;
-  l.money -= fee;
-  l.skill[k]++;
-  l.trained = true;
-  return true;
-}
-/** 能力の経験をためる。たまりきると1段階上がる */
-function practice(l: Life, k: SkillId, n: number): { up: boolean; left: number } {
-  let up = false;
-  for (; n > 0 && l.skill[k] < SKILL_MAX; n--)
-    if (++l.xp[k] >= restNeed(l.skill[k])) {
-      l.xp[k] = 0;
-      l.skill[k]++;
-      up = true;
-    }
-  return { up, left: l.skill[k] >= SKILL_MAX ? 0 : restNeed(l.skill[k]) - l.xp[k] };
-}
-/** 自宅の器具で鍛える。帰宅ごとに1回。出来が良いほど経験が多い。もう鍛えた日は null */
-export function workout(l: Life, k: SkillId, r: 'great' | 'ok' | 'fail') {
-  if (l.gym === l.day) return null;
-  l.gym = l.day;
-  const n = GYM_XP[r];
-  l.log.push({ label: `${GYM[k as GymSkill].name}（経験+${n}）`, pay: 0, rating: 0 });
-  return practice(l, k, n);
-}
-/** 休日を過ごす。経験がたまると能力が1段階上がる。お金が足りない・もう過ごした日は null */
-export function takeRest(l: Life, id: RestId): { up: boolean; left: number } | null {
-  const d = RESTS[id],
-    k = d.skill;
-  if (!isHoliday(l.day) || l.rest || l.money < d.cost) return null;
-  l.money -= d.cost;
-  l.rest = id;
-  const got = practice(l, k, 1);
-  l.log.push({ label: `${d.name}${d.cost ? ` −${yen(d.cost)}` : ''}`, pay: 0, rating: 0 });
-  return got;
-}
 /** 持っている武器に持ち替える */
 export function equip(l: Life, id: GearId): boolean {
   if (!l.owned.includes(id)) return false;
@@ -353,10 +309,10 @@ export function nextDay(l: Life): boolean {
   l.day = day;
   l.phase = isHoliday(l.day) ? 'home' : 'commute';
   l.slot = 0;
-  l.job = l.ask = l.rest = null;
+  l.job = l.ask = null;
   l.absent = [];
   l.log = [];
-  l.trained = false;
+  l.acts = 0;
   l.start = { pay: l.pay, rating: l.rating, money: l.money };
   return true;
 }
@@ -391,9 +347,9 @@ export class Focus {
   constructor(
     spirit: number,
     private r: () => number = Math.random,
-    work = 0,
+    /** 知力（0〜100） */ wit = 0,
   ) {
-    this.good = FOCUS.good + FOCUS.spirit * spirit + SKILL_UP.focus * work;
+    this.good = FOCUS.good + FOCUS.spirit * spirit + (WORK_UP.focus * wit) / 10;
     this.place();
   }
   private place() {

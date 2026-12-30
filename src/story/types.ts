@@ -50,7 +50,7 @@ export interface NpcDef {
 }
 /** 近づくとボタンで使える場所 */
 export interface SpotDef {
-  id: 'seat' | 'meet' | 'power' | 'tough' | 'bed' | 'shelf' | 'sofa';
+  id: 'seat' | 'meet';
   stage: Theme;
   x: number;
   z: number;
