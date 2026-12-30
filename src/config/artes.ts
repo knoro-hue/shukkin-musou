@@ -66,7 +66,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
   harisen: {
     name: '真・煉獄殺',
     read: 'しん・れんごくさつ',
-    line: '目覚めよ、武者',
+    line: '目覚めよ、侍',
     time: 4.7,
     word: 'ザンッ',
     stage: 'kuyo',

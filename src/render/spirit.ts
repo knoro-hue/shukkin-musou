@@ -3,12 +3,13 @@ import type { Element } from '../config/look';
 import { BLEND, END, NOISE } from './blaze';
 import { makeCanvas } from './textures';
 
-/** 背後に浮かぶ気の姿。狼・武者・三日月。絵は1度だけ描き、縁を炎のように揺らして見せる */
-export type SpiritKind = 'wolf' | 'warrior' | 'crescent';
+/** 背後に浮かぶ気の姿。狼・侍・三日月。絵は1度だけ描き、縁を炎のように揺らして見せる */
+export type SpiritKind = 'wolf' | 'samurai' | 'crescent';
 type Pt = [number, number];
-const S = 512;
 /** 赤=明るさの段、緑=光る目、青=形。x は右半分だけ書き、左右対称に描く */
 function paint(kind: SpiritKind) {
+  // 侍は全身を細かく描くので、大きな紙に
+  const S = kind === 'samurai' ? 1024 : 512;
   const [cv, g] = makeCanvas(S, S);
   g.fillStyle = '#000';
   g.fillRect(0, 0, S, S);
@@ -166,131 +167,219 @@ function paint(kind: SpiritKind) {
       [0.6, -0.12],
       [0.4, -0.15],
     ]);
-  } else if (kind === 'warrior') {
-    // 胴と、段になった袖
-    poly(0.16, [
-      [0, -0.1],
-      [0.34, -0.24],
-      [0.6, -0.3],
-      [0.66, -1.12],
-      [0, -1.12],
-    ]);
-    for (let i = 0; i < 5; i++) {
-      const y = -0.26 - i * 0.16,
-        w = 0.98 + i * 0.03;
-      poly(i % 2 ? 0.34 : 0.5, [
-        [0.5, y + 0.06],
-        [0.74, y + 0.05],
-        [w, y - 0.08],
-        [w + 0.02, y - 0.22],
-        [0.72, y - 0.12],
-        [0.52, y - 0.1],
-      ]);
-      line(0.85, 0.012, [
-        [0.54, y - 0.08],
-        [0.72, y - 0.1],
-        [w, y - 0.2],
-      ]);
-    }
-    for (let i = 0; i < 4; i++)
-      line(0.55, 0.02, [
-        [0, -0.5 - i * 0.16],
-        [0.4, -0.46 - i * 0.16],
-      ]);
-    // しころ（首まわりの板）
-    for (let i = 0; i < 3; i++) {
-      const k = i * 0.13;
-      poly(0.24 + i * 0.12, [
-        [0.36, 0.34 - k],
-        [0.5 + k * 0.6, 0.3 - k],
-        [0.72 + k * 0.7, 0.02 - k],
-        [0.64 + k * 0.5, -0.1 - k],
-        [0.4, 0.12 - k],
-      ]);
-      line(0.8, 0.012, [
-        [0.4, 0.13 - k],
-        [0.64 + k * 0.5, -0.08 - k],
-        [0.72 + k * 0.7, 0.03 - k],
-      ]);
-    }
-    // 兜の丸み
-    poly(0.4, [
-      [0, 0.82],
-      [0.18, 0.79],
-      [0.36, 0.66],
-      [0.47, 0.44],
-      [0.5, 0.3],
-      [0, 0.36],
-    ]);
-    for (const x of [0.12, 0.25, 0.37])
-      line(0.7, 0.012, [
-        [x * 0.4, 0.8],
-        [x, 0.62],
-        [x * 1.16, 0.36],
-      ]);
-    // 兜のひさし
-    poly(0.72, [
-      [0, 0.38],
-      [0.52, 0.34],
-      [0.56, 0.24],
-      [0.3, 0.28],
-      [0, 0.26],
-    ]);
-    // 三日月の前立
-    poly(0.95, [
-      [0, 0.42],
-      [0.1, 0.44],
-      [0.34, 0.6],
-      [0.52, 0.84],
-      [0.56, 1.14],
-      [0.42, 0.88],
-      [0.26, 0.7],
-      [0.08, 0.58],
-      [0, 0.57],
-    ]);
-    // 面頬
-    poly(0.07, [
-      [0, 0.28],
-      [0.4, 0.27],
-      [0.38, 0.0],
-      [0, -0.02],
-    ]);
-    poly(0.46, [
-      [0, 0.08],
-      [0.06, 0.1],
-      [0.12, 0.0],
-      [0.38, 0.04],
-      [0.34, -0.16],
-      [0.2, -0.34],
-      [0, -0.38],
-    ]);
-    poly(0.03, [
-      [0, -0.12],
-      [0.2, -0.08],
-      [0.17, -0.2],
-      [0, -0.22],
-    ]);
-    for (const x of [0.03, 0.09, 0.15])
-      poly(0.95, [
-        [x - 0.022, -0.12],
-        [x + 0.022, -0.11],
-        [x, -0.165],
-      ]);
-    line(0.85, 0.014, [
-      [0.14, -0.03],
-      [0.3, -0.08],
-      [0.28, -0.2],
-    ]);
-    poly(
-      1,
+  } else if (kind === 'samurai') {
+    // 八頭身の侍。左手で鞘を押さえ、右手を柄にかけて立つ。真っ黒な影に、細い縁の光だけを入れる
+    const one = (tone: number, L: Pt[], glow = 0) => {
+        g.fillStyle = col(tone, glow);
+        g.beginPath();
+        for (const [x, y] of L) g.lineTo(x, y);
+        g.closePath();
+        g.fill();
+      },
+      edge = (w: number, L: Pt[], tone = 0.95) => {
+        g.strokeStyle = col(tone);
+        g.lineWidth = w;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(...L[0]);
+        if (L.length === 3) g.quadraticCurveTo(...L[1], ...L[2]);
+        else for (const q of L.slice(1)) g.lineTo(...q);
+        g.stroke();
+      },
+      oval = (x: number, y: number, a: number, b: number) => {
+        g.fillStyle = col(0);
+        g.beginPath();
+        g.ellipse(x, y, a, b, 0, 0, 7);
+        g.fill();
+      };
+    // 刀と脇差。鞘は腰の後ろへ伸びる
+    edge(
+      0.034,
       [
-        [0.07, 0.15],
-        [0.3, 0.23],
-        [0.27, 0.13],
-        [0.12, 0.09],
+        [0.04, 0.1],
+        [0.36, 0.02],
+        [0.66, -0.2],
       ],
-      1,
+      0,
     );
+    edge(
+      0.03,
+      [
+        [0.04, 0.06],
+        [0.26, -0.02],
+        [0.46, -0.18],
+      ],
+      0,
+    );
+    // 袴
+    one(0, [
+      [-0.13, 0.14],
+      [0.13, 0.14],
+      [0.19, -0.2],
+      [0.27, -0.6],
+      [0.37, -0.98],
+      [0.2, -1.01],
+      [0.06, -0.97],
+      [0.015, -0.5],
+      [-0.05, -0.98],
+      [-0.2, -1.02],
+      [-0.38, -0.97],
+      [-0.28, -0.6],
+      [-0.19, -0.2],
+    ]);
+    oval(-0.2, -1.02, 0.075, 0.028);
+    oval(0.21, -1.01, 0.075, 0.028);
+    // 肩衣と胴
+    one(0, [
+      [-0.05, 0.77],
+      [0.05, 0.77],
+      [0.18, 0.715],
+      [0.39, 0.69],
+      [0.33, 0.56],
+      [0.2, 0.36],
+      [0.135, 0.1],
+      [-0.135, 0.1],
+      [-0.2, 0.36],
+      [-0.33, 0.56],
+      [-0.39, 0.69],
+      [-0.18, 0.715],
+    ]);
+    // 袖。ひじを張り、両手を腰の刀へ
+    one(0, [
+      [-0.31, 0.64],
+      [-0.2, 0.52],
+      [-0.24, 0.36],
+      [-0.13, 0.24],
+      [-0.07, 0.2],
+      [-0.1, 0.13],
+      [-0.26, 0.0],
+      [-0.42, 0.08],
+      [-0.45, 0.28],
+      [-0.39, 0.5],
+    ]);
+    one(0, [
+      [0.31, 0.64],
+      [0.2, 0.52],
+      [0.25, 0.36],
+      [0.15, 0.2],
+      [0.08, 0.15],
+      [0.1, 0.07],
+      [0.25, -0.02],
+      [0.41, 0.06],
+      [0.45, 0.28],
+      [0.39, 0.5],
+    ]);
+    oval(-0.07, 0.17, 0.035, 0.03);
+    oval(0.09, 0.115, 0.035, 0.03);
+    // 首・顔・まげ
+    one(0, [
+      [-0.045, 0.82],
+      [0.045, 0.82],
+      [0.055, 0.74],
+      [-0.055, 0.74],
+    ]);
+    oval(0, 0.905, 0.083, 0.115);
+    oval(0, 0.945, 0.094, 0.085);
+    one(0, [
+      [-0.03, 1.01],
+      [0.02, 1.02],
+      [0.05, 1.06],
+      [0.03, 1.1],
+      [-0.05, 1.085],
+      [-0.075, 1.05],
+      [-0.05, 1.045],
+      [-0.01, 1.055],
+    ]);
+    // 柄と鍔
+    edge(
+      0.03,
+      [
+        [0.04, 0.1],
+        [-0.19, 0.255],
+      ],
+      0,
+    );
+    edge(
+      0.018,
+      [
+        [0.0, 0.085],
+        [0.045, 0.155],
+      ],
+      0,
+    );
+    // 縁の光：肩・袖・袴のひだ・刀
+    edge(0.007, [
+      [-0.39, 0.69],
+      [-0.2, 0.722],
+      [-0.06, 0.765],
+    ]);
+    edge(0.007, [
+      [0.39, 0.69],
+      [0.2, 0.722],
+      [0.06, 0.765],
+    ]);
+    edge(0.006, [
+      [-0.39, 0.69],
+      [-0.36, 0.6],
+      [-0.3, 0.52],
+    ]);
+    edge(0.006, [
+      [-0.45, 0.28],
+      [-0.44, 0.42],
+      [-0.39, 0.5],
+    ]);
+    edge(0.006, [
+      [0.45, 0.28],
+      [0.44, 0.42],
+      [0.39, 0.5],
+    ]);
+    edge(0.005, [
+      [-0.05, 0.76],
+      [0.0, 0.6],
+      [0.06, 0.42],
+    ]);
+    edge(0.005, [
+      [0.05, 0.76],
+      [0.01, 0.62],
+      [-0.04, 0.5],
+    ]);
+    for (const [a, b] of [
+      [-0.09, -0.27],
+      [-0.04, -0.13],
+      [0.05, 0.15],
+      [0.1, 0.29],
+    ])
+      edge(0.005, [
+        [a, 0.06],
+        [a * 1.2, -0.4],
+        [b, -0.94],
+      ]);
+    edge(0.005, [
+      [0.06, 0.112],
+      [0.36, 0.035],
+      [0.65, -0.19],
+    ]);
+    edge(0.005, [
+      [0.02, 0.125],
+      [-0.18, 0.262],
+    ]);
+    edge(0.005, [
+      [-0.09, 0.93],
+      [-0.085, 1.0],
+      [-0.03, 1.025],
+    ]);
+    // 眼光
+    for (const m of [1, -1])
+      one(
+        1,
+        [
+          [0.016 * m, 0.905],
+          [0.06 * m, 0.922],
+          [0.055 * m, 0.908],
+          [0.022 * m, 0.896],
+        ],
+        1,
+      );
   } else {
     g.fillStyle = col(0.92);
     g.beginPath();
@@ -333,6 +422,7 @@ export class Spirit {
       uX: { value: 0 },
       uBack: { value: 1.6 },
       uCalm: { value: 0 },
+      /** 影絵にする割合 */ uInk: { value: 0 },
       uA: { value: new THREE.Color() },
       uB: { value: new THREE.Color() },
       uSpare: { value: [new THREE.Vector4(), new THREE.Vector4()] },
@@ -345,17 +435,18 @@ export class Spirit {
         uniforms: this.u,
         vertexShader:
           'uniform float uBack; varying vec2 v; void main(){ v = uv; vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); c.z -= uBack; float s = length(modelMatrix[0].xyz); gl_Position = projectionMatrix * (c + vec4(position.xy * s, 0., 0.)); }',
-        fragmentShader: `varying vec2 v; uniform sampler2D uM; uniform float uT, uK, uX, uCalm; uniform vec3 uA, uB; ${NOISE}
+        fragmentShader: `varying vec2 v; uniform sampler2D uM; uniform float uT, uK, uX, uCalm, uInk; uniform vec3 uA, uB; ${NOISE}
 void main(){
   // 縁ほど大きく、上へ流れる炎のように歪ませる
   vec2 p = v; float n = fbm(vec2(v.x * 5., v.y * 5. - uT * 2.2)), m = fbm(vec2(v.x * 11. + 7., v.y * 9. - uT * 3.6)), q = 1. - uCalm;
-  p += (vec2(n, m) - .5) * vec2(.03, .05) * q; vec4 t = texture2D(uM, p);
+  p += (vec2(n, m) - .5) * vec2(.03, .05) * q * (1. - uInk * .85); vec4 t = texture2D(uM, p);
   float halo = 0.; for (int i = 1; i < 6; i++) halo = max(halo, texture2D(uM, p - vec2((m - .5) * .05, float(i) * .022 * (.5 + n)) * q).b * (1. - float(i) * .17));
   float rise = smoothstep(uK * 1.3 - .3, uK * 1.3 - .02, v.y + (n - .5) * .3), keep = (1. - rise) * gone(ns(v * 16.), uX);
   float a = ed(.5, t.b), h = ed(.42 + n * .3, halo) * (1. - a) * q;
   vec3 lo = hue(uA), hi = mix(hue(uB), vec3(1.), .45), c = mix(lo * .13, lo * .42, ed(.22, t.r)); c = mix(c, lo * .95, ed(.45, t.r)); c = mix(c, hi, ed(.7, t.r)); c = mix(c, vec3(1.), ed(.5, t.g));
+  c = mix(c, mix(vec3(.002, .002, .005), hi, ed(.5, t.r)), uInk);
   c = mix(c, mix(hue(uB), vec3(1.), .2), uCalm * ed(.8, t.r));
-  float w = max(a * mix(.86, .98, uCalm), h * .8); c = mix(lo * 1.02, c, a);
+  float w = max(a * mix(.86, .98, max(uCalm, uInk)), h * .8); c = mix(lo * 1.02, c, a);
   gl_FragColor = vec4(c * w, w) * keep;${END}}`,
       }),
     );
@@ -372,6 +463,7 @@ void main(){
     this.u.uB.value.set(el.b);
     this.u.uBack.value = back;
     this.u.uCalm.value = kind === 'crescent' ? 1 : 0;
+    this.u.uInk.value = kind === 'samurai' ? 1 : 0;
     this.mesh.position.set(x, y, z);
     this.mesh.scale.setScalar(size);
     this.mesh.visible = true;

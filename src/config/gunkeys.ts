@@ -196,8 +196,9 @@ export const GUN_KEYS = settle({
   /** 審判・終末照準：銃口を水平に構えたまま、微動だにせず狙い続ける */
   shinpan: chain(
     start(),
-    K(0.3, REST, 1),
-    K(0.7, AIM, -2),
+    // 弾を込め、閉じた手のまま、まっすぐ構える
+    ...reload(0.74).slice(0, -1),
+    K(0.8, AIM, -2),
     K(2.36, AIM, 1),
     ...recoil(2.4, AIM, 0.16),
     K(3.9, AIM, 1),

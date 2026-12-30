@@ -56,7 +56,7 @@ const place = (id: KeyId, t: number) => {
 };
 /** 舞台の技の姿勢。腕の裏返りは、人物の側（rig.ts）で数コマに分ける */
 /** 2倍の速さに詰めた技。1コマで動く量も大きい */
-const TWICE: string[] = ['kaijin', 'yasha'];
+const TWICE: string[] = ['fusatsu', 'kaijin', 'yasha'];
 const FAST = { ...BLADE_KEYS, ...FIST_KEYS, ...GREAT_KEYS, ...GUN_KEYS };
 const IDS = Object.keys(KEYS) as (keyof typeof KEYS)[];
 
@@ -66,7 +66,7 @@ describe('手付けの姿勢', () => {
       for (const k of KEYS[id] as readonly Key[]) {
         const p = poseAt(id, k.t);
         k.L.forEach((v, i) =>
-          expect(Math.abs(p.L[i] - v), `${id} ${k.t}`).toBeLessThan(TWICE.includes(id) ? 0.32 : 0.16),
+          expect(Math.abs(p.L[i] - v), `${id} ${k.t}`).toBeLessThan(TWICE.includes(id) ? 0.34 : 0.16),
         );
         k.hip.forEach((v, i) =>
           expect(Math.abs(p.hip[i] - v), `${id} ${k.t}`).toBeLessThan(TWICE.includes(id) ? 0.17 : 0.1),

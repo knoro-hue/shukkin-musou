@@ -124,7 +124,7 @@ export type CueId =
   | 'shing'
   | 'line1'
   | 'title'
-  | 'warrior'
+  | 'samurai'
   | 'nine'
   /** 銃 */
   | 'reload'
@@ -494,7 +494,7 @@ export const STAGES = {
     ],
     end: 4.2,
   },
-  fusatsu: {
+  fusatsu: timed(PACE.fusatsu, {
     keys: 'fusatsu',
     gap: 2.7,
     ref: 'open',
@@ -505,7 +505,7 @@ export const STAGES = {
       { t: 0, z: -2.7, x: 0, y: 0, face: 0 },
       { t: 0.34, z: STAR[0].z, x: STAR[0].x },
       // 星を描くように、相手のわきを10回駆け抜ける
-      ...TEN.flatMap((t, i) => {
+      ...TEN.slice(0, 9).flatMap((t, i) => {
         const p = STAR[i],
           q = STAR[i + 1],
           face = Math.PI * 0.9 * i + STAR_LEAN;
@@ -514,8 +514,12 @@ export const STAGES = {
           { t: +(t + LEG / 2).toFixed(3), ...q, e: 1 },
         ];
       }),
-      // 最後は、相手の背のずっと後ろのカメラへ向かって斬り抜け、手前で止まる
-      { t: 2.98, z: STAR[10].z * 1.7, x: STAR[10].x * 1.7, e: -3 },
+      // 最後は、相手の背のずっと後ろのカメラへ向かって踏み込み、進みながらX字に斬り抜ける
+      { t: 2.4, ...STAR[9], face: Math.PI * 8.1 + STAR_LEAN },
+      { t: 2.52, z: STAR[9].z * 0.62, x: STAR[9].x * 0.62, e: 1.6 },
+      { t: 2.7, z: STAR[10].z * 0.6, x: STAR[10].x * 0.6, e: 1 },
+      { t: 2.86, z: STAR[10].z * 1.35, x: STAR[10].x * 1.35, e: 1 },
+      { t: 3.2, z: STAR[10].z * 1.7, x: STAR[10].x * 1.7, e: -3 },
     ],
     hits: TEN.map((at, i) => ({
       at,
@@ -524,7 +528,7 @@ export const STAGES = {
       show: i === 9 ? ('chin' as const) : i % 2 ? ('cut~' as const) : ('cut' as const),
       way: Math.PI * 0.9 * i + STAR_LEAN,
       ...(i === 9
-        ? { fling: [1.4, 3.4] as const }
+        ? { fling: [1.4, 3.4] as const, art: 'cruciate' as const }
         : { push: 0, art: (['passing', 'recut', 'kesa', 'whirl'] as const)[i % 4] }),
     })),
     cuts: [
@@ -535,17 +539,20 @@ export const STAGES = {
     cues: [
       [0.05, 'flit', 0.3],
       ...TEN.slice(0, 9).flatMap((t, i) => [
+        [+(t - 0.06).toFixed(3), 'ghost'] as const,
         [t, 'streak'] as const,
         ...(i % 2 ? [[+(t + 0.03).toFixed(3), 'flit', 0.05] as const] : []),
       ]),
-      [2.3, 'await', 1.6],
+      [2.3, 'await', 1.3],
       [2.4, 'flash'],
-      [2.52, 'ghost'],
+      [2.44, 'ghost'],
+      [2.66, 'ghost'],
       [TEN[9], 'streak'],
-      [2.74, 'dust'],
+      [2.52, 'dust'],
+      [2.9, 'dust'],
     ],
     end: 4,
-  },
+  }),
   soei: {
     keys: 'soei',
     gap: 3.2,
@@ -839,6 +846,7 @@ export const STAGES = {
       [0.12, 'cutin', 0.7],
       [0.24, 'dust'],
       [0.97, 'crack'],
+      [0.98, 'shout'],
       [0.98, 'dash', 0.12],
       [1.17, 'speed'],
       [1.18, 'boom', 0.6],
@@ -984,6 +992,7 @@ export const STAGES = {
       { t: 5.3, z: -3.8, y: 0, e: 1.7 },
       { t: 6.3, z: -3.8 },
     ],
+    // 光を浴びた後も、削れた床の先に倒れたまま
     foe: [
       { t: 1.88, z: 0, x: 0, y: 0, face: 0, key: 'fell' },
       // 蹴り飛ばされて、遠くまで床を削って滑る
@@ -995,7 +1004,7 @@ export const STAGES = {
     hits: [
       { at: 1.86, whip: 0.12, stop: 0.3, by: 'footR', show: 'cut', art: 'hook' },
       ...[3.68, 3.8, 3.92, 4.04, 4.16, 4.28].map((at) => ({ at, whip: 0.05, stop: 0.012, shot: true })),
-      { at: 4.46, whip: 0.1, stop: 0.2, shot: true, show: 'chin', fling: [7, 8] },
+      { at: 4.46, whip: 0.1, stop: 0.2, shot: true, lie: true, fling: [0, 0] },
     ],
     cuts: [
       // 背後の狼まで入る、引いた構図
@@ -1116,7 +1125,7 @@ export const STAGES = {
     ],
     hits: [
       { at: 0.72, whip: 0.1, stop: 0.13, show: 'chin', art: 'dragon' },
-      { at: 2.1, whip: 0.12, stop: 0.2, art: 'kesa' },
+      { at: 2.1, whip: 0.12, stop: 0.2, art: 'plumb' },
       { at: 2.74, whip: 0.1, stop: 0.18, lie: true },
     ],
     cuts: [
@@ -1303,8 +1312,9 @@ export const STAGES = {
     ],
     cues: [
       [0.2, 'gather'],
-      [0.34, 'warrior', 0.86],
-      [0.5, 'roar'],
+      [0.34, 'samurai', 1.6],
+      // 吹雪は、侍を見せ終えてから
+      [1.12, 'roar'],
       [2.0, 'dark', 1.42],
       [2.16, 'nine', 1.12],
       [3.3, 'line'],
@@ -1582,6 +1592,7 @@ export const STAGES = {
       { t: 2.34, shot: 'doom' },
     ],
     cues: [
+      [0.02, 'reload', 0.74],
       [0.3, 'cloud', 4.4],
       [0.9, 'gather'],
       [1.7, 'scope'],
@@ -1677,15 +1688,16 @@ export const STAGES = {
     path: [
       { t: 0, z: -3.6, x: 0, y: 0, face: 0 },
       { t: 0.1, z: -3.6 },
-      // 踏み出しから一気に加速し、脇を抜ける間は風だけになって、背後で滑りながら止まる
-      { t: 0.3, z: -2.5, x: 0.75, face: 0.5, e: 2.6 },
-      { t: 0.44, z: -0.2, x: 1.6, face: 0, e: 1 },
-      { t: 0.58, z: 1.75, x: 0.95, face: -1.5, e: 1 },
-      { t: 0.8, z: 1.45, x: 0, face: -PI, e: -2.6 },
+      // まっすぐ踏み込んで加速し、相手の手前で消え、風だけが突き抜けて、背後に現れて止まる
+      { t: 0.3, z: -2.0, face: 0, e: 2.6 },
+      { t: 0.44, z: 0.3, e: 1 },
+      { t: 0.5, z: 1.1, face: -PI, e: 1 },
+      { t: 0.58, z: 1.75, face: -PI, e: 1 },
+      { t: 0.8, z: 1.45, e: -2.6 },
       { t: 1.3, z: 1.42 },
       { t: 1.5, z: 1.6, e: -2 },
     ],
-    // 回り込まれても、相手は前を向いたまま
+    // 背後を取られても、相手は前を向いたまま
     foe: [
       { t: 0, z: 0, x: 0, y: 0, face: 0, key: 'still' },
       { t: 1.24, z: 0 },
@@ -1986,7 +1998,7 @@ export const STAGES = {
       // 当たる寸前に、空へ飛び上がる
       { t: 2.74, z: -0.3, y: 5.6, pose: 'leap', size: 1.5, e: -2 },
       { t: 3.24, y: 5.8 },
-      { t: 3.56, on: 'head', x: 0, z: -0.4, y: 0.06, face: 0, e: 2 },
+      { t: 3.56, on: 'head', x: 0, z: -0.46, y: 0.06, face: 0, e: 2 },
       { t: 3.6, on: 'head', pose: 'swipe' },
       { t: 4.66, on: 'head', y: 0.12 },
       { t: 4.96, x: 1.3, z: 0.2, y: 0, pose: 'cheer', size: 1.2 },

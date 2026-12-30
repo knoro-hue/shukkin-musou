@@ -338,7 +338,9 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.cue('land');
     if (v >= 1) audio.cue('boom', 1, 0.7);
     if (v >= 0.8) w.fx.blaze.crack(f.x, f.z, 1.6 * v, PINK, 2.4);
-    w.fx.paw(f.x, 0.5, f.z, 0.36 + 0.22 * v, 0);
+    // 肉球は、踏んだ顔の上に出す
+    const h = f.model.bone.head.getWorldPosition(V);
+    w.fx.paw(h.x, 0.5, h.z, 0.36 + 0.22 * v, 0);
     w.fx.debris(f.x, f.z, 0.5, Math.round(14 * v), 0x8a93a8);
     for (let i = 0; i < 8; i++) w.fx.dust(f.x, f.z, i * 0.785);
     w.fx.air.ring(f.x, 0.16, f.z, 0, 2.4 * v, 0.4, 1.1, true);
@@ -1837,8 +1839,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.board.show(name, { x: c.position.x + n.x * k, y: 3.5, z: c.position.z + n.z * k }, c, wide * 0.8, v);
     audio.sfx('stamp');
   },
-  warrior: ({ F: { p, w } }, v = 1.3) => {
-    w.fx.spirit.show('warrior', p.x, 2.7, p.z, 2.3, { ...p.hue, a: 0x4258ff }, v, 2.4);
+  samurai: ({ F: { p, w } }, v = 1.6) => {
+    w.fx.spirit.show('samurai', p.x, 2.95, p.z, 3.1, { ...p.hue, a: 0x4258ff }, v, 2.6);
     audio.cue('boom', 0.6, 0.7);
   },
   /** 闇に開く、九つの斬撃 */
@@ -2069,8 +2071,8 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       q = { x: p.x, y: p.y + 1.35, z: p.z },
       d = { x: o.x - q.x, y: o.y - q.y - 0.5, z: o.z - q.z },
       E = p.element,
-      // 刃は、右の頭上から左の腰へ抜ける
-      tilt = -0.72;
+      // 刃は、真上から真下へ抜ける
+      tilt = -Math.PI / 2;
     w.fx.magic.slash(q, d, tilt, 3.4, 5, 0.62, E);
     F.later(0.05, () => w.fx.magic.slash(q, d, tilt, 2.4, 9, 0.5, p.hue, 0.6));
     w.fx.flash = Math.max(w.fx.flash, 0.3);
@@ -3422,7 +3424,10 @@ export function* staged(
           }
           if (q.on === 'head') {
             const h = f.model.bone.head.getWorldPosition(V);
-            return { x: h.x + q.x, y: h.y + q.y, z: h.z + q.z, dir: a + q.face };
+            // ずらす向きは、攻める向きに合わせて回す
+            const c = Math.cos(a),
+              s = Math.sin(a);
+            return { x: h.x + s * q.z + c * q.x, y: h.y + q.y, z: h.z + c * q.z - s * q.x, dir: a + q.face };
           }
           return { ...at(q.z, q.x), y: q.y, dir: a + q.face };
         },
