@@ -27,6 +27,7 @@ export interface Shot {
    */
   see?: readonly ('hero' | 'foe' | 'mark' | 'crowd')[];
   /** 引きを、どの武器のどの技でも同じにする。宙や遠くへ行った人は追わない */ even?: boolean;
+  /** 切り替えた時に相手がいた所を、画面の真ん中に据え続ける。渦に巻かれても飛ばされても追わない */ spot?: boolean;
   /** 頭の上に空ける高さ（m）。背後の霊や、降ってくる光まで入れる */ tall?: number;
   /** 宙に浮いていても、足元の床から入れる */ root?: boolean;
   /** 床すれすれから見上げる */ low?: boolean;
@@ -392,6 +393,18 @@ export const SHOTS = {
       even: true,
       root: true,
       tall: 1.8,
+      yaw: [0.62, 0.86],
+      dist: [8.6, 8.6],
+      height: [3.5, 3.5],
+      look: [1, 1],
+      fov: [58, 58],
+      sec: 2.4,
+      hand: 1,
+    }),
+    /** 術の全体攻撃。引きは同じまま、術の起きる所を真ん中に */ allspot: s({
+      see: ['foe'],
+      even: true,
+      spot: true,
       yaw: [0.62, 0.86],
       dist: [8.6, 8.6],
       height: [3.5, 3.5],
@@ -1442,12 +1455,14 @@ export class Director {
   private see = new Vector3();
   /** 宙の見せ場（火の玉・龍・穴）。光の側が毎コマ置く。r は半径 */
   mark: { x: number; y: number; z: number; r: number } | null = null;
+  private stay = { x: 0, z: 0 };
   /** なめらかに追っている、いまの構図 */
   private now = { x: 0, y: 1, z: 0, dist: 5, height: 1.8, yaw: 0, fov: 50, pitch: 0.24 };
   private snap = true;
   /** いま画面に収めている人と物。検査でも使う */
   subjects(q = this.q): Body[] {
     if (!q) return [];
+    if (q.spot) return [{ ...this.stay, y: 0, h: 5, w: 2 }];
     const body = (o: Who): Body => {
         const y = Math.max(0, o.y),
           h = o.model.height + (q.tall ?? 0);
@@ -1485,6 +1500,7 @@ export class Director {
     this.q = shot;
     this.a = a;
     this.b = b;
+    this.stay = { x: b.x, z: b.z };
     this.t = 0;
     this.fresh = this.snap;
     this.hold = axis !== undefined;

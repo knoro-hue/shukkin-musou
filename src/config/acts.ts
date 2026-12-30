@@ -288,7 +288,8 @@ type StageShot =
   /** 主人公の右後ろ / 全体攻撃に共通の引き */
   | 'rear'
   | 'all'
-  | 'allup';
+  | 'allup'
+  | 'allspot';
 export interface Stage {
   keys: KeyId;
   /** 走り込みを終える、相手までの距離（m） */ gap: number;
@@ -1341,7 +1342,7 @@ export const STAGES = {
       ...Array.from({ length: 16 }, (_, i) => zap(+(1.98 + i * 0.07).toFixed(2), 0.012)),
       zap(3.2, 0.24, { show: 'chin', fling: [2, 1] }),
     ],
-    cuts: [{ t: 0, shot: 'all' }],
+    cuts: [{ t: 0, shot: 'allspot' }],
     cues: [
       [0, 'tempest', 3.06],
       [1.96, 'mince', 1.24],
@@ -1436,7 +1437,7 @@ export const STAGES = {
       ...Array.from({ length: 8 }, (_, i) => zap(0.7 + i * 0.2, 0.012)),
       zap(2.74, 0.3, { show: 'chin', fling: [64, 13] }),
     ],
-    cuts: [{ t: 0, shot: 'all' }],
+    cuts: [{ t: 0, shot: 'allspot' }],
     cues: [
       [0, 'blackhole', 2.62],
       [2.72, 'supernova', 1.4],
