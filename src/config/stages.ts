@@ -206,7 +206,7 @@ export const CAT_HOME = {
 export type Perch = [dot: number, x: number, y: number, z: number, dir: number];
 /** 自宅の器具：鍛える人の立ち位置と向き */
 export const GYM_AT = {
-  power: { x: 5.7, z: 0.35, dir: -0.45 },
+  power: { x: 5.6, z: -0.45, dir: 0 },
   tough: { x: 3.4, z: 0.45, dir: -0.15 },
 };
 export const stageIndex = (id: Theme) => STAGES.findIndex((s) => s.id === id);

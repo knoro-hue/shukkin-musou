@@ -45,7 +45,9 @@ export type RiteId =
   | 'grip'
   | 'thrust'
   | 'lather'
-  | 'rinse';
+  | 'rinse'
+  | 'pressUp'
+  | 'pressDown';
 export const RITES: Record<RiteId, Rite> = {
   // 構え：開いた本を右手で胸の前に持ち、左手は下げておく
   book: {
@@ -153,6 +155,19 @@ export const RITES: Record<RiteId, Rite> = {
     square: true,
     tip: -0.07,
   },
+  // 腕立て伏せ：手のひらを床（体の正面）へ向けて突く。伸ばした形と、ひじを張って沈んだ形
+  pressUp: {
+    ...pair({ at: [0.4, -0.17, 0.93], palm: [0, 0, 1], tip: [-0.12, 1, 0], elbow: [1, -0.7, -0.2], curl: 0 }),
+    bow: -0.3,
+    rate: 4.5,
+    square: true,
+  },
+  pressDown: {
+    ...pair({ at: [0.46, -0.06, 0.42], palm: [0, 0, 1], tip: [-0.12, 1, 0], elbow: [1, -0.7, -0.5], curl: 0 }),
+    bow: -0.3,
+    rate: 4.5,
+    square: true,
+  },
   // 暴れる右腕を、左手で押さえこむ
   grip: {
     L: { at: [-0.12, -0.42, 0.44], palm: [-0.5, -0.6, 0.5], tip: [-0.8, 0.1, 0.5], elbow: [1, -0.8, 0], curl: 0.8 },
@@ -189,16 +204,20 @@ const HANDS = new Set<string>([
 export const riteOf = (pose: string, t: number): RiteId | null =>
   pose === 'mind'
     ? 'book'
-    : pose === 'lather'
-      ? Math.sin(t * 7) > 0
-        ? 'lather'
-        : 'rinse'
-      : HANDS.has(pose)
-        ? (pose as RiteId)
-        : pose === 'swing:invoke'
-          ? t < -0.2
-            ? 'chant'
-            : t < -0.09
-              ? 'aim'
-              : 'release'
-          : null;
+    : pose === 'pushup'
+      ? Math.sin(t * 3.6) > 0
+        ? 'pressDown'
+        : 'pressUp'
+      : pose === 'lather'
+        ? Math.sin(t * 7) > 0
+          ? 'lather'
+          : 'rinse'
+        : HANDS.has(pose)
+          ? (pose as RiteId)
+          : pose === 'swing:invoke'
+            ? t < -0.2
+              ? 'chant'
+              : t < -0.09
+                ? 'aim'
+                : 'release'
+            : null;

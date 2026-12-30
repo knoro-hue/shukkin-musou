@@ -123,9 +123,7 @@ const DECOR: Draw[] = [
   },
 ];
 
-/** バーベルを置く台の高さと、立ち位置から棒までの距離 */
-export const RACK = { y: 1.28, z: 0.42 };
-/** 筋トレの一角：床の敷物、棒を置く台、ランニングマシン */
+/** 鍛える一角：腕立て伏せをする敷物と、ランニングマシン */
 function gym(b: GeoBag) {
   const P = GYM_AT.power,
     T = GYM_AT.tough,
@@ -137,13 +135,8 @@ function gym(b: GeoBag) {
     ],
     part = (o: typeof P, w: number, h: number, d: number, c: number, x: number, y: number, z: number, tilt = 0) =>
       b.box(w, h, d, c, { p: put(o, x, y, z), r: [tilt, o.dir, 0] });
-  part(P, 1.7, 0.03, 1.5, 0x6f7073, 0, 0.015, 0.1);
-  for (const s of [1, -1]) {
-    part(P, 0.07, RACK.y, 0.07, 0x2b2c2f, s * 0.5, RACK.y / 2, RACK.z + 0.06);
-    part(P, 0.09, 0.05, 0.7, 0x23262c, s * 0.5, 0.05, RACK.z);
-    part(P, 0.07, 0.05, 0.14, 0x23262c, s * 0.5, RACK.y - 0.05, RACK.z);
-  }
-  part(P, 1, 0.05, 0.05, 0x2b2c2f, 0, 0.35, RACK.z + 0.1);
+  part(P, 0.86, 0.014, 2.05, 0x6f7073, 0, 0.007, 0.72);
+  for (const z of [-0.22, 1.66]) part(P, 0.86, 0.016, 0.03, 0xd9d5cc, 0, 0.008, z);
   // ランニングマシン。前（向いている方）に操作盤が立つ
   part(T, 0.78, 0.1, 1.7, 0xe9e5dc, 0, 0.05, 0);
   part(T, 0.56, 0.02, 1.5, 0x16181c, 0, 0.11, 0);
@@ -154,29 +147,6 @@ function gym(b: GeoBag) {
   part(T, 0.8, 0.3, 0.07, 0x23262c, 0, 1.2, 0.78, -0.4);
   part(T, 0.4, 0.16, 0.02, 0xdfe4e6, 0, 1.22, 0.74, -0.4);
 }
-/** 棒と重り。使う間は、手の動きに合わせて動かす */
-function barbell() {
-  const b = new GeoBag(true),
-    disc = (x: number, r: number, w: number, c: number) =>
-      b.add(new THREE.CylinderGeometry(r, r, w, 24), c, { p: [x, 0, 0], r: [0, 0, Math.PI / 2] });
-  disc(0, 0.016, 1.7, 0xc8ccd4);
-  for (const s of [1, -1]) {
-    disc(s * 0.66, 0.2, 0.05, 0x2b2c2f);
-    disc(s * 0.72, 0.16, 0.05, 0x8b8c8e);
-    disc(s * 0.77, 0.04, 0.05, 0x8a9098);
-  }
-  const g = b.build(),
-    group = new THREE.Group();
-  group.add(
-    new THREE.Mesh(g, painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.2, { pure: true })),
-    caster(new THREE.Mesh(g)),
-  );
-  const { x, z, dir } = GYM_AT.power;
-  group.position.set(x + Math.sin(dir) * RACK.z, RACK.y, z + Math.cos(dir) * RACK.z);
-  group.rotation.y = dir;
-  return group;
-}
-
 /** 自宅の1LDK。左から、キッチン・居間・寝室・シャワー室。手前(+z)の壁を抜いて、カメラが中を見られるようにする */
 export function home(def: StageDef, night: boolean, room: Room = freshRoom()): Scenery {
   const group = new THREE.Group(),
@@ -239,8 +209,6 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
   const place = { half: -LIVING, back };
   for (const s of ['rug', 'sofa', 'bed', 'media', 'corner'] as const) SHAPES[s][room[s]](b, place);
   gym(b);
-  const bar = barbell();
-  group.add(bar);
   // 居間の低い机：黒い脚と、白い天板
   b.box(0.62, 0.035, 1.1, MONO.white, { p: [-0.95, 0.35, -1.2] });
   for (const x of [-1.2, -0.7])
@@ -433,7 +401,6 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
   );
   return {
     group,
-    bar,
     steam,
     shadow,
     book: novel,

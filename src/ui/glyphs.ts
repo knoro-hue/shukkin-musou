@@ -143,3 +143,25 @@ export function glyph(id: StyleId, k: PadIcon): string {
 /** 肉球の絵 */
 export const pawMark = () =>
   `<svg class="paw" viewBox="0 0 24 24" fill="currentColor"><ellipse cx="12" cy="16" rx="6.4" ry="5.2"/><ellipse cx="4.6" cy="10.4" rx="2.3" ry="3"/><ellipse cx="9.4" cy="6" rx="2.4" ry="3.2"/><ellipse cx="14.8" cy="6" rx="2.4" ry="3.2"/><ellipse cx="19.5" cy="10.4" rx="2.3" ry="3"/></svg>`;
+
+/** 右の縦の札の絵 */
+export const railGlyph = (k: 'arms' | 'wear' | 'board' | 'gacha') =>
+  `<svg viewBox="-32 -32 64 64" aria-hidden="true"><g fill="currentColor">${
+    {
+      arms: at(SWORD, 42, 1.12, 0, 1) + `<g stroke="var(--cut)" stroke-width="1.600">${at(SWORD, -42, 1.12, 0, 1)}</g>`,
+      // 襟の付いた上着
+      wear:
+        '<path d="M-9 -25 0 -17 9 -25 20 -20 29 -4 20 2 17 -3v29h-34v-29l-3 5 -9 -6 9 -16z"/>' +
+        cut('M-9 -25 0 -4 9 -25M0 -4v29M5 6h6', 2.2),
+      // 光る結晶
+      board:
+        '<path d="M0 -29 17 -11 0 29 -17 -11z"/>' +
+        cut('M-17 -11h34M-7 -11 0 -29 7 -11 0 29z', 2) +
+        line('M-26 10v10M-31 15h10M25 -26v8M21 -22h8', 2.6),
+      // 星の札
+      gacha:
+        '<path d="M-28 -16h56v10a6 6 0 0 0 0 12v10h-56v-10a6 6 0 0 0 0 -12z"/>' +
+        `<g fill="var(--cut)">${at(`<path d="${STAR}"/>`, 0, 1.5, 4, 0)}</g>` +
+        cut('M-14 -12v4M-14 -2v4M-14 8v4', 2.4),
+    }[k]
+  }</g></svg>`;

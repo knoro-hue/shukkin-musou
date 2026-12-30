@@ -249,10 +249,6 @@ export class Stage {
     if (this.scenery.ground?.push(p, r)) h.wall = true;
     return h;
   }
-  /** 自宅のバーベル */
-  get bar() {
-    return this.scenery.bar;
-  }
   /** 座っている人の向きに、椅子を回す。回せる椅子が無ければ false */
   swivel(x: number, z: number, dir: number): boolean {
     const c = this.props.find((p) => p.kind === 'chair' && p.alive && Math.hypot(p.x - x, p.z - z) < 0.45);

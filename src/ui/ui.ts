@@ -1,3 +1,4 @@
+import { RAIL, railHtml, type RailKey } from './rail';
 import { FATIGUE } from '../config/fatigue';
 import { tiredText } from '../life/fatigue';
 import { caresLeft, myCat, type CatState } from '../life/cats';
@@ -234,6 +235,11 @@ export class Ui extends HomeUi {
       { back },
     );
   }
+  /** 右の縦の札から、その画面を直に開く */
+  shortcut(k: RailKey, a: MenuActions, back: () => void) {
+    if (k === 'gacha') this.gacha(this.today().life, a.gacha, back);
+    else this.gear(a, back, k);
+  }
   /** 装備：武器・服装・結晶盤を、下の札で行き来する */
   gear(a: MenuActions, back: () => void, tab: GearTab = 'arms') {
     const l = this.today().life,
@@ -400,6 +406,9 @@ export class Ui extends HomeUi {
       baths = +!washed + +!ate,
       cares = caresLeft(l),
       acts: Record<string, () => void> = {
+        ...Object.fromEntries(
+          (Object.keys(RAIL) as RailKey[]).map((k) => [`rail-${k}`, () => this.shortcut(k, a, again)]),
+        ),
         yes: () => n.sleep(),
         no: () => {
           this.leafAt = null;
@@ -469,17 +478,16 @@ export class Ui extends HomeUi {
       ],
       this.links(
         [
-          { id: 'gear', name: '装備', note: '', go: () => this.gear(a, again) },
           { id: 'bag', name: '持ち物', note: '', go: () => a.bag(again) },
-          { id: 'gacha', name: '福引', note: l.gems >= 1000 ? '10回' : '', go: () => this.gacha(l, a.gacha, again) },
           { id: 'shop', name: '買い物', note: l.debt ? '返済' : '', go: () => this.shop(l, n, a.wear, again) },
           { id: 'log', name: '記録', note: '', go: () => this.diary(a, l, st, again) },
           { id: 'set', name: '設定', note: '', go: () => this.settings(a, s, again, true) },
         ],
         acts,
-      ).replace('hub-links', 'hub-links three'),
+      ).replace('hub-links', 'hub-links two'),
       acts,
       again,
+      railHtml('data-a', l),
     );
   }
   /** 猫の世話の結果。動きに重ねて、レベルと変わった所を出す */

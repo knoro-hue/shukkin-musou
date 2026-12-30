@@ -6,7 +6,7 @@ import { STYLES } from '../config/moves';
 import { totalDamage, type SpecialDef } from '../config/specials';
 import { catAt, BANNER, STAGES, track, type CueId, type FoeMark, type Stage, type StageHit } from '../config/acts';
 import { bladeOf } from '../config/swings';
-import { FINISH, HOME } from '../config/turns';
+import { FINISH, FINISH_ARTE, HOME } from '../config/turns';
 import { VERSES } from '../config/verses';
 import { clamp, dirTo, lerp, rand } from '../core/math';
 import { GRIT, RUBBLE, type Element } from '../config/look';
@@ -3174,7 +3174,13 @@ function burst({ F, f, a, grand }: Scene, h: StageHit) {
   w.fx.finish.land();
   for (const o of all) {
     if (Math.hypot(o.x - f.x, o.z - f.z) > REACH) continue;
-    const dmg = totalDamage(grand!) * FINISH * (all.length > 1 ? 0.62 : 1) * p.might * p.bite(o) * (1 + p.fx('grand')),
+    const dmg =
+        totalDamage(grand!) *
+        (p.special?.arte ? FINISH_ARTE : FINISH) *
+        (all.length > 1 ? 0.62 : 1) *
+        p.might *
+        p.bite(o) *
+        (1 + p.fx('grand')),
       y = o.y;
     if (
       o.takeHit(

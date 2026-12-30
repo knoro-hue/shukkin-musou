@@ -208,8 +208,8 @@ export class Game extends MenuFlow {
       if (!this.paused || k === 'menu') return;
       audio.sfx('ui');
       const back = () => this.resume();
-      if (k === 'gear') this.ui.gear(this.actions, back);
-      else this.openBag(back);
+      if (k === 'bag') this.openBag(back);
+      else this.ui.shortcut(k, this.actions, back);
     };
     this.ui.onSkip = () => this.tutorial.stop(true);
     this.ui.portraits = () => (this.portraits ??= renderPortraits(this.renderer));
@@ -249,6 +249,8 @@ export class Game extends MenuFlow {
       },
       room: {
         look: (r) => this.look(r),
+        view: (s) => this.viewSlot(s),
+        leave: () => this.lounge(),
         put: (s, i) => {
           const no = furnish(this.life, s, i);
           if (no) return no;

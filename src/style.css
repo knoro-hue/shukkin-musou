@@ -219,6 +219,7 @@ button {
   margin-top: 4px;
 }
 #life > * {
+  font-size: 14px;
   padding: 1px 9px;
   border-left: 1px solid var(--line);
   font-style: normal;
@@ -812,13 +813,13 @@ button {
 
 /* 街や会社では、話す・殴るだけを親指の下に置く */
 #grab {
-  --x: 22px;
+  --x: 76px;
   --y: 22px;
   --d: 84px;
 }
 /* 殴るは、話すと間違えないように親指を伸ばす高さへ離す */
 #punch {
-  --x: 28px;
+  --x: 82px;
   --y: 172px;
   --d: 64px;
 }
@@ -3381,7 +3382,7 @@ button {
   bottom: calc(var(--sb) + 12px);
   transform: translateX(-50%);
   display: grid;
-  grid-template-columns: repeat(3, 104px);
+  grid-template-columns: repeat(2, 128px);
   gap: 8px;
   pointer-events: none;
 }
@@ -3403,10 +3404,15 @@ button {
 /* 歩いている間の一時停止は、下の「メニュー」に任せる */
 .field #pause,
 #app:has(#talk:not(.hide)) #dock,
+#app:has(#talk:not(.hide)) #rail,
 #app:has(#focus:not(.hide)) #dock,
+#app:has(#focus:not(.hide)) #rail,
 #app:has(#layer.cinema) #dock,
+#app:has(#layer.cinema) #rail,
 #app:not(.field) #dock,
-.in-dojo #dock {
+#app:not(.field) #rail,
+.in-dojo #dock,
+.in-dojo #rail {
   display: none;
 }
 #grab {
@@ -3436,7 +3442,7 @@ button {
   background: linear-gradient(90deg, #9cc4dc40, #9cc4dc10);
 }
 
-#app:has(.sheet.closet) :is(#hud, #quest, #way, #mocha, .act, #dock, #tag) {
+#app:has(.sheet.closet) :is(#hud, #quest, #way, #mocha, .act, #dock, #rail, #tag) {
   display: none;
 }
 /* 服の画面。上に姿見、下に衣装棚 */
@@ -3681,7 +3687,7 @@ button {
   touch-action: none;
 }
 
-#app:has(.sheet.board) :is(#hud, #quest, #way, #mocha, .act, #dock, #tag, #pause) {
+#app:has(.sheet.board) :is(#hud, #quest, #way, #mocha, .act, #dock, #rail, #tag, #pause) {
   display: none;
 }
 .board > .main > .path {
@@ -3799,7 +3805,7 @@ button {
 .sheet.sky::before {
   display: none;
 }
-#app:has(.sheet.sky) :is(#hud, #quest, #way, #mocha, .act, #dock, #tag, #pause) {
+#app:has(.sheet.sky) :is(#hud, #quest, #way, #mocha, .act, #dock, #rail, #tag, #pause) {
   display: none;
 }
 .gacha > .main > :first-child {
@@ -4092,7 +4098,7 @@ button {
 }
 .hub-list {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.16fr) repeat(4, minmax(0, 1fr));
   gap: 5px;
 }
 .btn.hub-row {
@@ -4401,4 +4407,72 @@ button {
 /* 猫の番の命令は2つずつ */
 #cmd .grid2.two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* --- 武器・服装・結晶盤・福引：右下に縦に並べる札。左利きでは左下 --- */
+#rail,
+.sheet.hub .rail {
+  position: absolute;
+  z-index: 10;
+  right: calc(var(--sr) + 10px);
+  bottom: calc(var(--sb) + 76px);
+  display: grid;
+  gap: 7px;
+  width: 56px;
+  margin: 0;
+  pointer-events: none;
+}
+/* 自宅では、開いた札の中身に重ならない高さまで上げる */
+.sheet.hub .rail {
+  bottom: calc(var(--sb) + 356px);
+}
+.left #rail,
+.left .sheet.hub .rail {
+  right: auto;
+  left: calc(var(--sl) + 10px);
+}
+:is(#rail, .rail) button {
+  --cut: #0b1626;
+  pointer-events: auto;
+  touch-action: none;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  height: 54px;
+  padding: 0;
+  color: var(--ice);
+  background: #0a1524b8;
+  border: 1px solid var(--line);
+}
+:is(#rail, .rail) svg {
+  width: 29px;
+  height: 29px;
+}
+:is(#rail, .rail) b {
+  font: 700 14px/1.1 var(--gothic);
+  letter-spacing: -0.02em;
+}
+:is(#rail, .rail) button:active {
+  background: var(--ice);
+  color: var(--void);
+}
+/* 福引を引けるときは、ぼんやり光る */
+:is(#rail, .rail) .lit {
+  border-color: #e4f3ff;
+  animation: lure 2.4s ease-in-out infinite alternate;
+}
+@keyframes lure {
+  from {
+    box-shadow: 0 0 5px 0 #bfe6ff50;
+  }
+  to {
+    box-shadow:
+      0 0 20px 5px #bfe6ffb0,
+      inset 0 0 12px #bfe6ff70;
+  }
+}
+/* 戦いの間は、相手の体力に重ならないよう1行だけにする */
+#app:not(.field) #life :is(.pay, i) {
+  display: none;
 }

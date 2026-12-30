@@ -4,7 +4,7 @@ import { PLAIN_LIGHT, type Element } from '../config/look';
 import { firstHit, lastHit, SEAL, type Beat, type SpecialDef } from '../config/specials';
 import { STAGES, type Stage } from '../config/acts';
 import { FINALES, type Finale } from '../config/finales';
-import { DIVE, FINISH } from '../config/turns';
+import { DIVE, FINISH, FINISH_ARTE } from '../config/turns';
 import { clamp, dirTo, lerp, rand, turnTo } from '../core/math';
 import { ARTS, type ArtId } from '../render/arts';
 import type { World } from '../combat/world';
@@ -80,7 +80,7 @@ export class Special {
     this.sx = this.cx = p.x;
     this.sz = this.cz = p.z;
     // 相手が多いほど、1人あたりは軽くする
-    this.share = FINISH * (w.living.length > 1 ? 0.62 : 1);
+    this.share = (key.startsWith('arte') ? FINISH_ARTE : FINISH) * (w.living.length > 1 ? 0.62 : 1);
     // 猫と一緒に出す技は、猫が育つほど強い
     if (d.cat) this.share *= 1 + w.cat.s.lv * 0.02;
     w.fx.blaze.mood(true, this.fin.dark);

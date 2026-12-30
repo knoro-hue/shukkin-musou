@@ -140,14 +140,14 @@ const MAP: Record<string, (t: number) => Play> = {
     over: { clip: 'drive', t, bones: ARMS, loop: true },
     add: { head: [0.1 + S(t * 0.7) * 0.05, S(t * 0.5) * 0.08, 0] },
   }),
-  // 自宅の器具：棒を持って立ち上がる、その場で走る
-  squat: (t) => ({
-    clip: 'land',
-    t: 0.16 + 0.62 * (0.5 - 0.5 * Math.cos(t * 2.4)),
-    stay: true,
-    ground: 'planted',
-    over: { clip: 'carry', t: 0.3, bones: ARMS },
+  /** 腕立て伏せ。まっすぐ立った形のまま、うつぶせに倒す（倒すのは game/home.ts、腕は config/rites.ts） */
+  pushup: () => ({
+    clip: 'stand',
+    t: 0.4,
+    ground: 'free',
+    add: { legL1: [0.13, 0, 0], legR1: [-0.15, 0, 0] },
   }),
+  /** ランニングマシンの上で走る */
   jog: (t) => ({ clip: 'run', t, loop: true, stay: true, ground: 'air' }),
   // 攻撃と、その構え
   // 構え：素手は突き、武器はそれぞれの技の素材から取る

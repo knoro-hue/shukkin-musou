@@ -22,8 +22,9 @@ export const FURY = {
 };
 /** 能力解放によるやる気の後押し：始めの値と上限に足す量、たまる量と消費の倍率、技で倒したときに戻る割合 */
 export const BOOST = { start: 25, cap: 50, gain: 1.35, thrift: 0.82, refund: 0.5 };
-/** 必殺技・奥義の威力の倍率 */
+/** 必殺技・ユニット必殺の威力の倍率と、奥義の倍率。奥義は闘気を倍使うので、最も重い技の3倍半ほどを一撃で出す */
 export const FINISH = 2;
+export const FINISH_ARTE = 5;
 export const GUARD = {
   /** 防御を選んでから次の番まで：受けるダメージの倍率 */ taken: 0.5,
   /** 回復する割合 */ heal: 0.06,

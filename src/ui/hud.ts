@@ -1,3 +1,4 @@
+import { canDraw, railHtml, type RailKey } from './rail';
 import { FATIGUE } from '../config/fatigue';
 import { putName } from './named';
 import { audio } from '../audio/audio';
@@ -24,6 +25,9 @@ const ICONS: Record<string, string> = {
 export const clockText = (m: number) => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
 
 /** 遊んでいる間の表示とボタン、会話。ゲーム側の状態は持たない */
+/** 画面の下と、右の縦の札 */
+export type DockKey = RailKey | 'bag' | 'menu';
+
 export abstract class Hud {
   readonly layer: HTMLElement;
   readonly pauseBtn: HTMLButtonElement;
@@ -50,7 +54,7 @@ export abstract class Hud {
   onGrab = () => {};
   onSkip = () => {};
   onPause = () => {};
-  /** 画面の下のボタン */ onDock: (k: 'gear' | 'bag' | 'menu') => void = () => {};
+  /** 画面の下のボタン */ onDock: (k: DockKey) => void = () => {};
 
   constructor(
     readonly root: HTMLElement,
@@ -72,7 +76,7 @@ export abstract class Hud {
     add('<div id="flash"></div>');
     this.layer = add('<div id="layer"></div>');
     add(
-      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">やる気<b class="zeal"></b></div><div class="bar gauge"><i class="main"></i></div><div class="lab">闘気<b class="rage"></b></div><div class="bar gauge fury"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><u></u><b></b><span></span><em></em><i></i></div></div>`,
+      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">やる気<b class="zeal"></b></div><div class="bar gauge"><i class="main"></i></div><div class="lab">闘気<b class="rage"></b></div><div class="bar gauge fury"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><u></u><b></b><em></em><span></span><small class="pay"></small><small class="owe"></small><i></i></div></div>`,
     );
     add(
       '<div id="focus" class="hide"><div class="ti"></div><div class="track"><u></u><s></s><i></i></div><div class="msg"></div></div>',
@@ -104,8 +108,9 @@ export abstract class Hud {
       '<button id="grab" class="act hide" aria-label="話す"><i class="ic"><svg viewBox="0 0 32 32" fill="currentColor"></svg></i><b></b></button>',
     );
     this.pauseBtn = add('<button id="pause" class="hide" aria-label="一時停止"></button>') as HTMLButtonElement;
+    add(`<div id="rail" class="hide">${railHtml('data-k')}</div>`);
     add(
-      '<div id="dock" class="hide"><button data-k="gear">装備</button><button data-k="bag">持ち物</button><button data-k="menu">メニュー</button></div>',
+      '<div id="dock" class="hide"><button data-k="bag">持ち物</button><button data-k="menu">メニュー</button></div>',
     );
     add('<button id="skip" class="hide">練習をスキップ</button>');
     add('<div id="verse"></div>');
@@ -146,12 +151,14 @@ export abstract class Hud {
     press('grab', () => this.onGrab());
     press('pause', () => this.onPause());
     press('skip', () => this.onSkip());
-    this.el.dock.addEventListener('pointerdown', (e) => {
+    const dock = (e: PointerEvent) => {
       const k = (e.target as HTMLElement).closest<HTMLElement>('[data-k]')?.dataset.k;
       e.stopPropagation();
       e.preventDefault();
-      if (k) this.onDock(k as 'gear' | 'bag' | 'menu');
-    });
+      if (k) this.onDock(k as DockKey);
+    };
+    this.el.dock.addEventListener('pointerdown', dock);
+    this.el.rail.addEventListener('pointerdown', dock);
     let held: { id: number; opt: HTMLElement | null } | null = null;
     const optAt = (e: PointerEvent) =>
       document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#talk [data-c]') ?? null;
@@ -219,6 +226,7 @@ export abstract class Hud {
     this.show('hud', on);
     this.show('pause', on);
     this.show('dock', on);
+    this.show('rail', on);
     if (!on) {
       this.show('stick', false);
       this.el.chain.innerHTML = '';
@@ -279,12 +287,16 @@ export abstract class Hud {
   }
   status(l: Life) {
     const d = dateOf(l.day);
-    this.set('life', `${l.day}/${l.pay}/${l.rating}/${l.debt}/${l.lv}/${l.tired}`, () => {
+    this.set('life', `${l.day}/${l.pay}/${l.rating}/${l.debt}/${l.lv}/${l.tired}/${l.money}/${l.gems}`, () => {
+      this.el.rail.querySelector('[data-k=gacha]')!.classList.toggle('lit', canDraw(l));
       const e = this.el.hud.querySelector('#life')!;
       e.querySelector('b')!.textContent = d.text;
       const m = e.querySelector('span')!;
-      m.textContent = l.debt ? `借金 ${yen(l.debt)}` : `月給 ${yen(l.pay)}`;
-      m.classList.toggle('owe', l.debt > 0);
+      m.textContent = `所持金 ${yen(l.money)}`;
+      e.querySelector('.pay')!.textContent = `月給 ${yen(l.pay)}`;
+      const o = e.querySelector('.owe')!;
+      o.textContent = `借金 ${yen(l.debt)}`;
+      o.classList.toggle('hide', !l.debt);
       e.querySelector('em')!.textContent = `評価 ${l.rating}`;
       e.querySelector('u')!.textContent = `Lv ${l.lv}`;
       // 能力に響くほど疲れているときだけ出す

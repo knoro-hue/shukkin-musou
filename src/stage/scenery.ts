@@ -29,8 +29,7 @@ export interface View {
 export interface Scenery {
   group: THREE.Group;
   boxes: Box[];
-  /** 自宅のバーベルと湯気 */ bar?: THREE.Object3D;
-  steam?: Steam;
+  /** 自宅の湯気 */ steam?: Steam;
   /** シャワーの磨りガラス越しに見える主人公 */ shadow?: Shadow;
   /** 読む本 */ book?: THREE.Object3D;
   /** 猫の世話の道具 */ cares?: Record<'bowl' | 'rod' | 'tip' | 'brush', THREE.Mesh>;

@@ -45,6 +45,7 @@ export abstract class HomeUi extends WearUi {
     more: string,
     acts: Record<string, () => void>,
     again: () => void,
+    rail: string,
   ) {
     const turn = (id: HomePage) => () => {
         this.leafAt = this.leafAt === id ? null : id;
@@ -54,7 +55,7 @@ export abstract class HomeUi extends WearUi {
       open = this.leafAt === 'more' ? more : tabs.find((t) => t.id === this.leafAt)?.body;
     for (const t of tabs) run[`tab-${t.id}`] = t.go ?? turn(t.id as HomePage);
     this.open(
-      `<div class="plate hub-head"><b>${head.title}</b><p>${head.note}</p><button class="btn hub-more${this.leafAt === 'more' ? ' on' : ''}" data-a="tab-more">メニュー</button></div>${open ? `<div class="to-side hub-open">${open}</div>` : ''}<div class="to-side hub-tabs">${tabs
+      `<div class="plate hub-head"><b>${head.title}</b><p>${head.note}</p><button class="btn hub-more${this.leafAt === 'more' ? ' on' : ''}" data-a="tab-more">メニュー</button></div>${open ? `<div class="to-side hub-open">${open}</div>` : ''}<div class="to-side rail">${rail}</div><div class="to-side hub-tabs">${tabs
         .map(
           (t) =>
             `<button class="btn${t.id === this.leafAt ? ' on' : ''}" data-a="tab-${t.id}">${t.name}${t.note ? `<small>${t.note}</small>` : ''}</button>`,
