@@ -124,6 +124,7 @@ export abstract class Hud {
     );
     add('<button id="skip" class="hide">練習をスキップ</button>');
     add('<div id="verse"></div>');
+    add('<div id="headline"></div>');
     add('<div id="banner" class="hide"><b></b><small></small></div>');
     add(
       '<div id="cut" class="hide"><div class="band"><u></u><img alt=""><div class="tx"><b></b><span></span></div></div></div>',
@@ -725,6 +726,22 @@ export abstract class Hud {
               { opacity: 1, transform: 'none' },
             ],
         { duration: hit ? 130 : 180, delay: hit ? 0 : (i / n) * 520, fill: 'both' },
+      ),
+    );
+  }
+  /** 技名を、画面の上に大きく太く出す */
+  headline(name: string, sec: number) {
+    const e = this.el.headline;
+    e.style.setProperty('--n', String([...name].length));
+    e.innerHTML = [...name].map((c) => `<i>${c}</i>`).join('');
+    e.animate([{ opacity: 1 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], { duration: sec * 1000, fill: 'both' });
+    [...e.children].forEach((c, i) =>
+      c.animate(
+        [
+          { opacity: 0, transform: 'scale(2.2)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 150, delay: i * 70, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'both' },
       ),
     );
   }

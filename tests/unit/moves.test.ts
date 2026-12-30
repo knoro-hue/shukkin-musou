@@ -12,15 +12,7 @@ const all = Object.entries(STYLES) as [StyleId, (typeof STYLES)[StyleId]][],
   every = (id: StyleId) => [STYLES[id].attack, ...STYLES[id].techs],
   total = (m: MoveDef) => m.dmg * m.hits.length;
 const NAMES: Record<StyleId, string[]> = {
-  fists: [
-    '灰燼・双連撃',
-    '断罪の鉄槌',
-    '蒼天昇撃',
-    '影歩・零距離閃',
-    '絶脈・鎖骨砕',
-    '天狼・覇光掌',
-    '終焉掌・無明崩壊',
-  ],
+  fists: ['灰燼・双連撃', '断罪の鉄槌', '蒼天昇撃', '瞬歩・剛拳', '絶脈・鎖骨砕', '天狼・覇光掌', '終焉掌・無明崩壊'],
   harisen: ['宵闇・抜閃', '天翔兜割', '鏡花水月・霞', '嵐舞・三日月払', '氷の世界', '一閃', '真・煉獄殺'],
   rulers: [
     '螺旋・双刃舞',

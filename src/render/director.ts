@@ -25,7 +25,8 @@ export interface Shot {
    * 何を画面に収めるか。書かなければ、主人公と相手の両方を、斜め後ろから写す。
    * hero は主人公だけ、foe は相手だけ、mark は宙の火の玉や龍など。書いたときは yaw の向きから写す
    */
-  see?: readonly ('hero' | 'foe' | 'mark')[];
+  see?: readonly ('hero' | 'foe' | 'mark' | 'crowd')[];
+  /** 引きを、どの武器のどの技でも同じにする。宙や遠くへ行った人は追わない */ even?: boolean;
   /** 頭の上に空ける高さ（m）。背後の霊や、降ってくる光まで入れる */ tall?: number;
   /** 宙に浮いていても、足元の床から入れる */ root?: boolean;
   /** 床すれすれから見上げる */ low?: boolean;
@@ -386,6 +387,40 @@ export const SHOTS = {
   },
   /** 双刀の舞台。駆け抜けても、始めの向きを基準に、主人公の右側から写し続ける */
   blade: {
+    /** 全体攻撃に共通の引き。主人公と敵の全員を、いつも同じくらいの大きさで写す */ all: s({
+      see: ['crowd', 'mark', 'hero'],
+      even: true,
+      root: true,
+      tall: 1.8,
+      yaw: [0.62, 0.86],
+      dist: [8.6, 8.6],
+      height: [3.5, 3.5],
+      look: [1, 1],
+      fov: [58, 58],
+      sec: 2.4,
+      hand: 1,
+    }),
+    /** 空へ巻き上げた全員を、同じ引きのまま追う */ allup: s({
+      see: ['crowd'],
+      even: true,
+      yaw: [0.62, 0.86],
+      dist: [8.6, 8.6],
+      height: [1.4, 1.4],
+      look: [1, 1],
+      fov: [58, 58],
+      sec: 2.4,
+      hand: 1,
+    }),
+    /** 主人公の右後ろから、奥に相手を置いて */ rear: s({
+      see: ['hero'],
+      yaw: [0.52, 0.4],
+      dist: [3.9, 3.4],
+      height: [1.35, 1.25],
+      look: [1.1, 1.1],
+      fov: [54, 50],
+      sec: 1.6,
+      hand: 0.6,
+    }),
     /** 暗転の中の技名だけを、動かさずに見せる */ plate: s({
       yaw: [1.5, 1.5],
       dist: [5, 4.95],
@@ -1394,6 +1429,7 @@ export class Director {
   get on() {
     return !!this.q;
   }
+  /** 場にいる敵の全員。戦いがつなぐ */ crowd: () => readonly Who[] = () => [];
   /** 主人公。相手を先に渡された構図でも、必ずこの人の後ろから写す */ lead: Who | null = null;
   /** 画面の縦横比 */ aspect = 390 / 844;
   /** 武器の長さに合わせた、距離の倍率 */ zoom = 1;
@@ -1415,6 +1451,7 @@ export class Director {
     const body = (o: Who): Body => {
         const y = Math.max(0, o.y),
           h = o.model.height + (q.tall ?? 0);
+        if (q.even && q.root) return { x: o.x, y: 0, z: o.z, h };
         return q.root ? { x: o.x, y: 0, z: o.z, h: y + h } : { x: o.x, y, z: o.z, h };
       },
       m = this.mark,
@@ -1423,9 +1460,11 @@ export class Director {
           ? [body(this.a)]
           : k === 'foe'
             ? [body(this.b)]
-            : m
-              ? [{ x: m.x, y: Math.max(0, m.y - m.r), z: m.z, h: m.r * 2, w: m.r }]
-              : [],
+            : k === 'crowd'
+              ? this.crowd().map(body)
+              : m
+                ? [{ x: m.x, y: Math.max(0, m.y - m.r), z: m.z, h: m.r * 2, w: q.even ? m.r * 0.75 : m.r }]
+                : [],
       );
     return L.length ? L : [body(this.a), body(this.b)];
   }
@@ -1452,7 +1491,12 @@ export class Director {
     // 駆け抜けて前後が入れ替わる技では、始めの向きを基準にし続ける
     if (axis !== undefined) this.axis = axis;
     else if (this.snap || shot.shift !== undefined) this.axis = dirTo(a.x, a.z, b.x, b.z);
-    if (was && (Math.abs(wrap(this.turn(shot, 0) - this.now.yaw)) > 1.1 || (!!shot.see?.includes('hero') && !was.see)))
+    if (
+      was &&
+      (Math.abs(wrap(this.turn(shot, 0) - this.now.yaw)) > 1.1 ||
+        (!!shot.see?.includes('hero') && !was.see) ||
+        !!shot.even !== !!was.even)
+    )
       this.snap = this.fresh = true;
   }
   stop() {
@@ -1484,11 +1528,12 @@ export class Director {
       yaw = this.turn(q, e),
       who = this.subjects();
     // 1人を写すときは、その構図の寄りのまま。2人のときは、引いて見せる構図だけ、その広さを残す
-    const min = (q.see ? v(q.dist) * 1.12 : Math.max(3.6, q.dist[1] >= 5 ? v(q.dist) * 1.15 : 0)) * this.zoom;
+    const min =
+      (q.see ? v(q.dist) * 1.12 : Math.max(3.6, q.dist[1] >= 5 ? v(q.dist) * 1.15 : 0)) * (q.even ? 1 : this.zoom);
     const rate = (x: number) => (this.snap ? 1 : 1 - Math.exp(-x * dt));
     n.yaw += wrap(yaw - n.yaw) * rate(7);
     n.fov += (fov - n.fov) * rate(7);
-    const max = Math.max(q.see?.includes('mark') ? 40 : 24, min),
+    const max = q.even ? min * 1.12 : Math.max(q.see?.includes('mark') ? 40 : 24, min),
       fit = (p: number) => frame(who, n.yaw, p, n.fov, this.aspect, { min, menu, max });
     let tilt = pitch;
     // 床すれすれの目の高さから、全体が入る見上げの角度を求める

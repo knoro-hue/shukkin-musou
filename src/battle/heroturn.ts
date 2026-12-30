@@ -948,6 +948,7 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
     if (fist && tech) w.fx.shock(f.x, y, f.z);
     w.hitProps(f.x, f.z, 1.2, 30);
     // 背後からの一撃は、止め絵の直後に崩れるところを等速で見せる
+    if (q.craft?.stop === 0) return;
     if (q.craft) w.fx.slow(CRAFT.slow.rate, CRAFT.slow.sec);
     else if (final && tech && !behind) w.fx.slow(0.22, 0.42);
   };

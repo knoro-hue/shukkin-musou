@@ -97,7 +97,7 @@ describe('声', () => {
     // 斬る瞬間は黙る技もある
     const said = all.map((q) => q.release).filter(Boolean);
     expect(new Set(said).size).toBe(said.length);
-    for (const q of all) expect(Math.max(q.chant.length, q.release.length), q.chant).toBeLessThanOrEqual(11);
+    for (const q of all) expect(Math.max(q.chant.length, q.release.length), q.chant).toBeLessThanOrEqual(12);
   });
   it('強敵は全員、大技・崩れ・倒れの声がある', () => {
     for (const id of FOES)

@@ -365,6 +365,7 @@ export class Game extends MenuFlow {
       },
       verse: (t, hit) => this.ui.verse(t, hit),
       banner: (n, r, sec) => this.ui.banner(n, r, sec),
+      headline: (n, sec) => this.ui.headline(n, sec),
       arte: (a, b, el, grand) => {
         const C = this.cinema,
           who = this.player.hero;

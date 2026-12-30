@@ -60,6 +60,31 @@ const tipOf = (F: Fight, k = 1, i = 0): P3 => {
 };
 /** 左手にも銃を抜いているか */
 const paired = (F: Fight) => !!F.p.weapon?.held.parts[1]?.visible;
+/** 床の欠片や土ぼこりが、回り込みながら at へ吸い寄せられる。near から far（m）の間に、n 個出す */
+const inhale = ({ w }: Fight, at: { x: number; z: number }, n: number, near: number, far: number) => {
+  for (let q = 0; q < n; q++) {
+    const a = rand(0, 6.283),
+      d = rand(near, far),
+      x = Math.sin(a) * d,
+      z = Math.cos(a) * d,
+      t = rand(0.35, 0.6),
+      g = 0.9 / t;
+    w.fx.blaze.puff(
+      at.x + x,
+      rand(0.06, 1.6),
+      at.z + z,
+      [-x * g + z * 1.8, rand(0.2, 1.4), -z * g - x * 1.8],
+      t,
+      q % 4 ? rand(0.03, 0.08) : rand(0.14, 0.34),
+      [0xb9ab95, 0xe8e2d6, 0x9a9084][q % 3],
+      0.8,
+      q % 4 ? 0 : 2,
+      0.6,
+      0,
+      0.12,
+    );
+  }
+};
 /** 銃口から相手へ走る弾道。heavy は −1 連射、0 普通、1 強め、2 締め、3 頭、4 特大 */
 /** 龍の頭のある所 */
 const HEAD = new Vector3();
@@ -513,7 +538,9 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   mince: ({ F, f }, v = 1) =>
     often(F, Math.round(v / 0.05), 0.05, (i) => {
       const { p, w } = F,
-        o = mid(f),
+        // 巻き込んだ全員を、順に刻む
+        near = w.living.filter((q) => Math.hypot(q.x - f.x, q.z - f.z) < 5),
+        o = mid(near[i % near.length] ?? f),
         x = o.x + rand(-0.4, 0.4),
         y = o.y + rand(-0.6, 0.6),
         z = o.z + rand(-0.4, 0.4);
@@ -1045,6 +1072,113 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
   },
   hush: () => audio.hush(0.12),
+  headline: ({ F: { p, w }, grand }, v = 2) => {
+    if (!grand) return;
+    w.events.headline(grand.name, v);
+    audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
+  },
+  quake: ({ F }, v = 0.6) => {
+    const { p, w } = F,
+      B = w.fx.blaze,
+      h = part(F, 'handR'),
+      at = { x: h.x, z: h.z };
+    w.fx.blast(at.x, 0.5, at.z, 2, p.element);
+    w.fx.flash = Math.max(w.fx.flash, 0.5);
+    B.crack(at.x, at.z, 6, p.hue, 3);
+    B.flare(at.x, 0.8, at.z, 3.4, p.hue, 0.26);
+    w.fx.air.shock(at.x, 0.6, at.z, 9, 0.6, 2);
+    w.fx.shock(at.x, 0.6, at.z);
+    w.fx.debris(at.x, at.z, 1.2, 60, 0x8a93a8);
+    w.fx.punch(1);
+    w.fx.addShake(1);
+    audio.cue('boom', 1, 0.6);
+    audio.cue('crack', 1);
+    audio.sfx('break');
+    vibrate([80, 20, 200]);
+    // 爆発が、輪になって外へ広がる
+    [2.2, 4, 5.8].forEach((r, i) =>
+      F.later(v * (0.12 + i * 0.26), () => {
+        const n = 5 + i * 2;
+        for (let q = 0; q < n; q++) {
+          const c = (q / n) * 6.283 + i * 0.5,
+            x = at.x + Math.sin(c) * r,
+            z = at.z + Math.cos(c) * r;
+          w.fx.fire.burst(x, 0.4, z, 7, 3.6, 1.5, 0.5);
+          B.pillar(x, z, 0.6, 2.6 - i * 0.4, p.hue, 0.5);
+          w.fx.dust(x, z, c);
+        }
+        w.fx.air.ring(at.x, 0.2, at.z, 0, r * 1.5, 0.45, 1.4, true);
+        w.fx.debris(at.x, at.z, r * 0.7, 16, 0x8a93a8);
+        w.fx.addShake(0.6);
+        audio.cue('boom', 0.6, 0.9 + i * 0.12);
+      }),
+    );
+  },
+  mirage: ({ F }, v = 1) => {
+    const { p, w } = F,
+      B = w.fx.blaze,
+      all = [...w.living],
+      n = Math.round(v / 0.06);
+    let k = 0;
+    often(F, n, 0.06, (i) => {
+      for (const o of all) {
+        // 敵の1人ずつへ、違う向きから分身が駆け込み、斬って抜ける
+        const q = k++ * 2.4,
+          run = lerp(2.2, -2.2, i / (n - 1)),
+          dx = Math.sin(q),
+          dz = Math.cos(q);
+        B.ghost(p.model, 0.34, { x: p.x, z: p.z, a: q + Math.PI - p.dir }, 2.2, {
+          x: o.x + dx * run - p.x,
+          z: o.z + dz * run - p.z,
+        });
+        if (i < n * 0.45) continue;
+        const y = rand(0.8, 1.5);
+        B.trace(
+          { x: o.x + dx * 2.6, y, z: o.z + dz * 2.6 },
+          { x: o.x - dx * 2.6, y: y + rand(-0.4, 0.4), z: o.z - dz * 2.6 },
+          p.hue,
+          0.24,
+          0.024,
+        );
+        w.fx.sever(o.x, y, o.z, q, rand(-0.6, 0.6), 1.6, 20);
+      }
+      if (i > n * 0.45 && i % 2) audio.sfx('swing');
+    });
+  },
+  vortex: ({ F }, v = 1.4) => {
+    const { p, w } = F,
+      B = w.fx.blaze,
+      n = Math.round(v / 0.03);
+    audio.sfx('inhale');
+    audio.cue('el.wind', 1, 0.7);
+    B.crack(p.x, p.z, 2.4, p.hue, v + 0.8);
+    often(F, n, 0.03, (i) => {
+      const k = i / n;
+      inhale(F, p, 7, 2.6, 8);
+      // 体のまわりを、刃の光が何段も重なって回る
+      for (const q of [0, 1])
+        B.slash(
+          p.x,
+          0.5 + ((i * 0.37 + q * 0.8) % 1.6),
+          p.z,
+          i * 1.9 + q * 3.1,
+          1.3 + k * 0.7,
+          1.7,
+          rand(-0.2, 0.2),
+          p.hue,
+          0.2,
+          0.86,
+        );
+      if (i % 3 === 0) B.ghost(p.model, 0.22, undefined, 1.8);
+      if (i % 6 === 0) {
+        w.fx.air.ring(p.x, 0.3 + k, p.z, 0, 4.4 - k * 1.8, 0.35, 1.2, true);
+        w.fx.gale(p.x, 0.5 + k, p.z, 4, 1.4 + k);
+      }
+      if (i % 16 === 8) audio.cue('el.wind', 0.7, 0.8 + k * 0.4);
+      if (i % 4 === 0) audio.sfx('swing');
+      w.fx.addShake(0.08 + k * 0.2);
+    });
+  },
   burst: ({ F: { p, w }, f }) => {
     const B = w.fx.blaze,
       o = mid(f);
@@ -2793,21 +2927,27 @@ const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.sfx('inhale');
     B.mood(true, 0x16171a);
     F.later(v + 0.4, () => B.mood(false));
-    M.storm({ x: f.x, y: 0, z: f.z }, 3.4, 11, v + 0.3, GRIT, {
+    M.storm({ x: f.x, y: 0, z: f.z }, 4.4, 9, v + 0.3, GRIT, {
       spin: 10,
       rise: 5,
       size: 0.016,
       long: 1.6,
       solid: 0.7,
     });
-    B.twister(f.x, f.z, 1.7, 11, E, v);
-    F.later(0.2, () => B.twister(f.x, f.z, 2.7, 9, E, v - 0.3));
+    // 底が広く、上ほど細い、円錐の渦
+    B.twister(f.x, f.z, 2.1, 11, E, v, true);
+    F.later(0.12, () => B.twister(f.x, f.z, 3.1, 9, E, v - 0.2, true));
     often(F, Math.round(v / 0.05), 0.05, (i) => {
       const k = Math.min(1, i / 12),
         a = i * 2.4;
       if (i % 4 === 0) w.fx.gale(f.x, 0.3, f.z, 3, 1.6 + k);
-      w.fx.blaze.grit(f.x + Math.sin(a) * 1.6, 0.4 + (i % 9) * 0.8, f.z + Math.cos(a) * 1.6, 3, 6);
-      w.fx.dust(f.x + Math.sin(a) * 2.6, f.z + Math.cos(a) * 2.6, a + 1.6);
+      // 上ほど内側を回る
+      const y = 0.3 + (i % 9) * 0.8,
+        r = 4 - y * 0.42;
+      B.grit(f.x + Math.sin(a) * r, y, f.z + Math.cos(a) * r, 3, 6);
+      for (const q of [0, 2.1, 4.2]) w.fx.dust(f.x + Math.sin(a + q) * 4.2, f.z + Math.cos(a + q) * 4.2, a + q + 1.9);
+      // 周りの空気と土が、足元から渦へ引き込まれる
+      inhale(F, f, 4, 4.5, 9);
       if (i % 12 === 0) audio.cue('el.wind', 0.7, 0.7 + (i % 5) * 0.08);
       if (i % 5 === 0) w.fx.debris(f.x + rand(-2, 2), f.z + rand(-2, 2), 0.6, 2, 0x8a93a8);
       w.fx.addShake(0.1 + k * 0.2);
@@ -3334,7 +3474,7 @@ export function* staged(
           close: true,
           hold: 0,
           jump: 0,
-          craft: { ...h, way: a + (h.way ?? 0), show: f.fixed ? undefined : h.show },
+          craft: { ...h, way: h.radial ? undefined : a + (h.way ?? 0), show: f.fixed ? undefined : h.show },
         };
         blow(F, q, m.hits.length - 1, f, true, 0);
         if (!told) F.later(0.16, () => avow(F));
@@ -3413,7 +3553,11 @@ export function* staged(
           if (q.gone !== undefined) gone = q.gone;
         }
       const herd = S.herd,
-        apart = herd ? 1 - clamp((t - herd[0]) / 0.4, 0, 1) + clamp((t - herd[1]) / (last.at - herd[1]), 0, 1) : 1;
+        apart = herd
+          ? 1 -
+            clamp((t - herd[0]) / 0.4, 0, 1) +
+            (herd[1] < last.at ? clamp((t - herd[1]) / (last.at - herd[1]), 0, 1) : 0)
+          : 1;
       pack.forEach(({ o, x, z }, n) => {
         if (!herd && o !== f && !grand) return;
         if (grand && o !== f) return;

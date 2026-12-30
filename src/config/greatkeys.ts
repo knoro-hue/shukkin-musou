@@ -296,17 +296,20 @@ export const GREAT_KEYS = {
     ),
   ),
   /** 鏡花水月・霞：刃を納めるように引いて消え、背後で現れて抜き払う */
-  yuki: chain(
-    start(CALM),
-    K(0.6, SEIGAN, 1, { ...both([-0.06, 1.24, 0.34], [0, 1, 0.05]), hip: [0, -0.08, 0], head: [0, 0.16, 0] }),
-    K(1.5, {}, 1, { hip: [0, -0.14, 0], head: [0, 0.3, 0] }),
-    K(1.8, IAI, 1),
-    K(2.36, IAI, 1, { hip: [0.02, -0.46, -0.05], turn: [0.68, 0.42, 0], chest: [0.55, 0.18, 0] }),
-    K(2.5, DRAWN, 2.2),
-    K(2.62, DRAWN_END, -2),
-    K(3.0, {}, 1),
-    K(3.4, CALM, 1.4),
-    K(3.8, CALM),
+  yuki: haste(
+    PACE.yuki,
+    chain(
+      start(CALM),
+      K(0.6, SEIGAN, 1, { ...both([-0.06, 1.24, 0.34], [0, 1, 0.05]), hip: [0, -0.08, 0], head: [0, 0.16, 0] }),
+      K(1.5, {}, 1, { hip: [0, -0.14, 0], head: [0, 0.3, 0] }),
+      K(1.8, IAI, 1),
+      K(2.36, IAI, 1, { hip: [0.02, -0.46, -0.05], turn: [0.68, 0.42, 0], chest: [0.55, 0.18, 0] }),
+      K(2.5, DRAWN, 2.2),
+      K(2.62, DRAWN_END, -2),
+      K(3.0, {}, 1),
+      K(3.4, CALM, 1.4),
+      K(3.8, CALM),
+    ),
   ),
 
   /** 一閃：腰に溜め、闇の中の一閃で抜けて、背を向けたまま終わる */
@@ -380,7 +383,7 @@ export const GREAT_BEATS: Partial<Record<keyof typeof GREAT_KEYS, readonly numbe
   kuroneko: [0, 0.96, 2.24],
   mikazuki: [0, 0.72, 2.1].map(PACE.mikazuki),
   koori: [0, 2.2].map(PACE.koori),
-  yuki: [0, 2.5],
+  yuki: [0, 2.5].map(PACE.yuki),
   issen: [0, 2.555],
   kuyo: [0, 1.98].map(PACE.kuyo),
 };

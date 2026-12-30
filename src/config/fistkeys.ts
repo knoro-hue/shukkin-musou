@@ -189,7 +189,7 @@ const punches = (from: number, gap: number, n: number) =>
   });
 
 export const FIST_KEYS = {
-  /** 断罪の鉄槌：消えて頭上へ出て、逆さまに拳で打ち続けながら落ち、床ごと砕く */
+  /** 断罪の鉄槌：空へ飛び立ち、床を拳で打ち抜いて、大爆発で全員を吹き飛ばす */
   tettsui: haste(
     PACE.tettsui,
     chain(
@@ -213,24 +213,17 @@ export const FIST_KEYS = {
         L: [0.12, 1.2, 0.6],
         head: [0, 0.8, 0],
       }),
-      ...[0, 1, 2, 3, 4].map((i) =>
-        K(1.12 + i * 0.06, i % 2 ? JAB : STRAIGHT, 1.4, {
-          hip: [0, 0, 0],
-          turn: [i % 2 ? -0.4 : 0.4, 0, 0],
-          chest: [i % 2 ? -0.3 : 0.4, 0, 0],
-          head: [0, -0.7, 0],
-          ...(i % 2
-            ? { L: [0.05, 1.98, 0.16] as const, R: [-0.2, 1.36, 0.24] as const }
-            : { R: [-0.05, 1.98, 0.16] as const, L: [0.2, 1.36, 0.24] as const }),
-          fL: [0.12, -0.12, 0.9],
-          fR: [-0.12, 0.04, 0.9],
-          lift: [0.12, 0.3],
-          tilt: [2.3, 0],
-        }),
-      ),
-      K(1.44, POUND, 1, { R: [-0.3, 1.5, 0.1], tilt: [0.5, 0], hip: [0, -0.2, 0], lift: [0.2, 0.2] }),
-      K(1.5, POUND, 2, { tilt: [0, 0] }),
-      K(1.58, POUND, -2, { hip: [0, -0.58, 0.02] }),
+      // 拳を頭の上まで引き上げ、体ごと床へ落とす
+      K(1.1, POUND, 1, {
+        turn: [-0.5, 0.3, 0],
+        chest: [-0.3, 0.1, 0],
+        R: [-0.3, 1.7, 0.1],
+        L: [0.3, 1.1, 0.5],
+        hip: [0, -0.1, 0],
+        lift: [0.3, 0.3],
+      }),
+      K(1.18, POUND, 2),
+      K(1.26, POUND, -2, { hip: [0, -0.58, 0.02] }),
       K(2.2, {}, 1, { head: [0, 0.2, 0] }),
       K(2.5, CALM, 1.4),
     ),
@@ -262,7 +255,7 @@ export const FIST_KEYS = {
     K(1.8, {}, 1, { hip: [0, -0.44, 0] }),
     K(2.1, CALM, 1.4),
   ),
-  /** 影歩・零距離閃：左足を踏み出し、体を右へひねって力を溜め、一気に打ち抜く */
+  /** 瞬歩・剛拳：左足を踏み出し、体を右へひねって力を溜め、一気に打ち抜く */
   zero: haste(
     PACE.zero,
     chain(
@@ -298,33 +291,36 @@ export const FIST_KEYS = {
     ),
   ),
   /** 絶脈・鎖骨砕：空へ跳び、右足を伸ばして斜めに突っ込み、倒した相手に馬乗りになって顔を連打する */
-  zetsu: chain(
-    start(),
-    K(0.12, LAND, -2, { hip: [0, -0.5, 0] }),
-    K(0.26, RISING, 1, { R: [-0.3, 1.0, -0.2], L: [0.3, 1.0, -0.2], lift: [0, 0.2] }),
-    // 頂点で膝を抱え、向きを変える
-    K(0.6, FLYING, 1, { fR: [-0.08, 0.3, 0], lift: [0.62, 0.6], turn: [0, 0.1, 0] }),
-    K(0.8, FLYING, -2),
-    K(1.02, FLYING, 1),
-    // 蹴った足を下ろして、またがる
-    K(1.18, STRADDLE, 1, { hip: [0, -0.2, 0], lift: [0.2, 0.2], fL: [0.3, 0, 0.3], fR: [-0.3, 0.1, -0.3] }),
-    K(1.3, STRADDLE, 1.4),
-    K(1.4, STRADDLE, 1, { R: [-0.3, 0.94, 0.0], L: [0.24, 0.8, 0.3] }),
-    ...BARRAGE.slice(0, -1).flatMap((t, i) => {
-      const k = i % 2 ? (q: Part) => q : flip;
-      return [K(t, k(BEAT), 2)];
-    }),
-    // 右の拳を高く振りかぶって、最後の1発
-    K(BARRAGE[14] - 0.24, STRADDLE, -2, {
-      turn: [-0.5, 0.2, 0],
-      chest: [-0.5, 0, 0],
-      R: [-0.42, 1.28, -0.16],
-      L: [0.2, 0.62, 0.5],
-    }),
-    K(BARRAGE[14] - 0.1, {}, 1),
-    K(BARRAGE[14], BEAT, 2.4, { turn: [0.5, 0.86, 0], R: [0.0, 0.2, 0.62] }),
-    K(BARRAGE[14] + 0.4, {}, 1),
-    K(3.6, STRADDLE),
+  zetsu: haste(
+    PACE.zetsu,
+    chain(
+      start(),
+      K(0.12, LAND, -2, { hip: [0, -0.5, 0] }),
+      K(0.26, RISING, 1, { R: [-0.3, 1.0, -0.2], L: [0.3, 1.0, -0.2], lift: [0, 0.2] }),
+      // 頂点で膝を抱え、向きを変える
+      K(0.6, FLYING, 1, { fR: [-0.08, 0.3, 0], lift: [0.62, 0.6], turn: [0, 0.1, 0] }),
+      K(0.8, FLYING, -2),
+      K(1.02, FLYING, 1),
+      // 蹴った足を下ろして、またがる
+      K(1.18, STRADDLE, 1, { hip: [0, -0.2, 0], lift: [0.2, 0.2], fL: [0.3, 0, 0.3], fR: [-0.3, 0.1, -0.3] }),
+      K(1.3, STRADDLE, 1.4),
+      K(1.4, STRADDLE, 1, { R: [-0.3, 0.94, 0.0], L: [0.24, 0.8, 0.3] }),
+      ...BARRAGE.slice(0, -1).flatMap((t, i) => {
+        const k = i % 2 ? (q: Part) => q : flip;
+        return [K(t, k(BEAT), 2)];
+      }),
+      // 右の拳を高く振りかぶって、最後の1発
+      K(BARRAGE[14] - 0.24, STRADDLE, -2, {
+        turn: [-0.5, 0.2, 0],
+        chest: [-0.5, 0, 0],
+        R: [-0.42, 1.28, -0.16],
+        L: [0.2, 0.62, 0.5],
+      }),
+      K(BARRAGE[14] - 0.1, {}, 1),
+      K(BARRAGE[14], BEAT, 2.4, { turn: [0.5, 0.86, 0], R: [0.0, 0.2, 0.62] }),
+      K(BARRAGE[14] + 0.4, {}, 1),
+      K(3.6, STRADDLE),
+    ),
   ),
   /** 天狼・覇光掌：狼を背負って溜め、消えて宙の回し蹴り、着地して両手の光を放つ */
   tenro: chain(
@@ -480,10 +476,10 @@ export const FIST_KEYS = {
   ),
 } satisfies Record<string, Key[]>;
 export const FIST_BEATS: Partial<Record<keyof typeof FIST_KEYS, readonly number[]>> = {
-  tettsui: [0, 1.12, 1.18, 1.24, 1.3, 1.36, 1.5].map(PACE.tettsui),
+  tettsui: [0, 1.18].map(PACE.tettsui),
   shoten: [0, 0.38],
   zero: [0, 1.16].map(PACE.zero),
-  zetsu: [0, ...BARRAGE],
+  zetsu: [0, ...BARRAGE].map(PACE.zetsu),
   tenro: [0, 1.86, 3.54],
   sougaken: [0, ...Array.from({ length: 27 }, (_, i) => 0.68 + i * 0.062), 2.95],
   mumyo: [0, ...Array.from({ length: 62 }, (_, i) => 1.12 + i * 0.075), 5.94, 8.2].map(PACE.mumyo),

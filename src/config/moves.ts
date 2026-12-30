@@ -152,9 +152,14 @@ export const STYLES: Record<StyleId, Style> = {
         word: 'ゴガッ',
         craft: 'kaijin',
       }),
-      tech('断罪の鉄槌', 'だんざいのてっつい', ['dive'], 9, 'hammer', { hold: 0.15, word: 'ズドン', stage: 'tettsui' }),
+      tech('断罪の鉄槌', 'だんざいのてっつい', ['dive'], 9, 'hammer', {
+        area: 'all',
+        hold: 0.15,
+        word: 'ズドン',
+        stage: 'tettsui',
+      }),
       tech('蒼天昇撃', 'そうてんしょうげき', ['upper'], 6, 'soar', { launch: true, word: 'ドッゴォ', stage: 'shoten' }),
-      tech('影歩・零距離閃', 'かげあゆみ・ぜろきょりせん', ['palm'], 8, 'pierce', {
+      tech('瞬歩・剛拳', 'しゅんぽ・ごうけん', ['palm'], 8, 'pierce', {
         way: 'blink',
         word: 'ズンッ',
         stage: 'zero',
@@ -235,6 +240,7 @@ export const STYLES: Record<StyleId, Style> = {
         stage: 'kabuto',
       }),
       tech('鏡花水月・霞', 'きょうかすいげつ・かすみ', ['flat'], 7, 'passing', {
+        area: 'all',
         way: 'cross',
         late: 0.12,
         word: 'キィィン',
@@ -312,6 +318,7 @@ export const STYLES: Record<StyleId, Style> = {
       spell('ファイアーボール', 'ふぁいあーぼーる', 5, 'mote', { element: 'fire', word: 'ゴォッ', stage: 'mijin' }),
       spell('トルネード', 'とるねーど', 4, 'chains', {
         element: 'wind',
+        area: 'all',
         stun: true,
         word: 'ズバババッ',
         stage: 'sabaku',

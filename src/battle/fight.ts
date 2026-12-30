@@ -79,6 +79,7 @@ export class Fight {
     if (w.cat.joins && !w.practice) this.turns.push({ key: PAL, pace: CAT.pace, wait: 0.42 });
     this.enlist();
     this.director.lead = this.p;
+    this.director.crowd = () => this.w.living;
     this.director.zoom = STANCES[this.p.styleId].cam;
     this.director.bound = this.w.stage.def.theme === 'akiba' ? 99 : 8.4;
     this.p.lives = this.p.fx('revive') ? 1 : 0;

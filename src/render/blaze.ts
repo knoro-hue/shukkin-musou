@@ -158,7 +158,7 @@ const SH: Record<
       const g = new THREE.CylinderGeometry(1, 0.25, 1, 30, 14, true).translate(0, 0.5, 0);
       return g;
     },
-    vs: 'vec3 q = position; q.x += sin(uT * 5. + q.y * 5.) * .16 * q.y; q.z += cos(uT * 4.2 + q.y * 5.) * .16 * q.y; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(q, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
+    vs: 'vec3 q = position; q.xz *= mix(1., (1.45 - q.y) / (.25 + .75 * q.y), uP.y); q.x += sin(uT * 5. + q.y * 5.) * .16 * q.y; q.z += cos(uT * 4.2 + q.y * 5.) * .16 * q.y; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(q, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
     fs: `float n = fbm(vec2(v.x * 9. + uT * 5. + v.y * 5., v.y * 7. - uT * 2.)), e = 1. - abs(dot(normalize(vN), normalize(vE))), x = n + e * .18; float th = .44 + smoothstep(.75, 1., uK) * .5 + smoothstep(.12, 0., uK) * .5 + smoothstep(.75, 1., v.y) * .4, a = smoothstep(th, th + .16, x); if (uP.x > .5) { // 土を含んだ空気。らせんの筋が、薄く重なって流れる
         float f = 1. - e, h = ns(vec2(v.x * 34. + v.y * 19. + uT * 13., v.y * 3. - uT * 2.)) * .6 + ns(vec2(v.x * 88. + v.y * 37. + uT * 21., v.y * 6.)) * .4, on = smoothstep(.12, 0., 1. - uK) > .5 ? (1. - uK) / .12 : smoothstep(0., .12, uK); a = smoothstep(.38, .86, h) * (.22 + .6 * n) * smoothstep(0., .45, f) * smoothstep(1., .55, v.y) * on; vec3 g = mix(vec3(.42, .38, .32), vec3(.92, .89, .83), h); gl_FragColor = vec4(g * a, a) * .62; } else gl_FragColor = ink((x - .5) * 2.4, a, uA, uB) * .85;`,
   },
@@ -246,7 +246,7 @@ export interface P3 {
 const AIM = new THREE.Vector3(),
   UP = new THREE.Vector3(0, 1, 0);
 /** 残像の数 */
-const GHOSTS = 10;
+const GHOSTS = 18;
 export type DropShape = 'spear' | 'needle' | 'meteor';
 
 export class Blaze {
@@ -713,8 +713,9 @@ export class Blaze {
     f.u.uP.value.set(el.kind === 'fire' || el.kind === 'light' ? 1 : 0, 0);
     f.mesh.rotation.y = rand(0, 6);
   }
-  twister(x: number, z: number, r: number, h: number, el: Element, t: number) {
-    this.take('twister', x, 0, z, el, t, r, h, r).u.uP.value.set(el.kind === 'wind' ? 1 : 0, 0);
+  /** 竜巻。cone は、底が広く上が細い円錐にする */
+  twister(x: number, z: number, r: number, h: number, el: Element, t: number, cone = false) {
+    this.take('twister', x, 0, z, el, t, r, h, r).u.uP.value.set(el.kind === 'wind' ? 1 : 0, +cone);
   }
 
   // --- 組み合わせ ---
@@ -854,8 +855,8 @@ export class Blaze {
     for (const g of this.ghosts) g.mesh.visible = false;
     for (const g of this.ghosts) g.t = 0;
   }
-  /** いまの姿勢の、色のない淡い残像を1つ残す。spin を渡すと、その点のまわりへ回した所に置く。k は濃さ */
-  ghost(m: CharModel, t = 0.32, spin?: { x: number; z: number; a: number }, k = 1) {
+  /** いまの姿勢の、色のない淡い残像を1つ残す。spin を渡すと、その点のまわりへ回した所に置く。k は濃さ（2 以上なら、主人公の手元に重なる所も消さない）、go はそこからのずれ（m） */
+  ghost(m: CharModel, t = 0.32, spin?: { x: number; z: number; a: number }, k = 1, go = { x: 0, z: 0 }) {
     const src = m.group.children[0] as THREE.SkinnedMesh;
     m.group.updateMatrixWorld(true);
     src.skeleton.update();
@@ -868,7 +869,7 @@ export class Blaze {
         uniforms: { ...SPARE, uA: { value: new THREE.Color() }, uO: { value: 0 }, uD: { value: 0 } },
         vertexShader:
           '#include <common>\n#include <skinning_pars_vertex>\nvarying vec3 vN, vE; void main(){\n#include <beginnormal_vertex>\n#include <skinbase_vertex>\n#include <skinnormal_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\nvN = normalMatrix * objectNormal; vec4 m = modelViewMatrix * vec4(transformed, 1.); vE = -m.xyz; gl_Position = projectionMatrix * m; }',
-        fragmentShader: `${SPARE_GLSL}varying vec3 vN, vE; uniform vec3 uA; uniform float uO, uD; void main(){ float f = 1. - abs(dot(normalize(vN), normalize(vE))), a = (.1 + uD * .48 + .5 * f * f) * uO; gl_FragColor = vec4(uA * (1. + f) * a, a * .8);${END}}`,
+        fragmentShader: `${SPARE_GLSL}varying vec3 vN, vE; uniform vec3 uA; uniform float uO, uD; void main(){ float f = 1. - abs(dot(normalize(vN), normalize(vE))), a = (.1 + uD * .48 + .5 * f * f) * uO; gl_FragColor = vec4(uA * (1. + f) * a, a * .8); vec4 whole = gl_FragColor;${END} if (uD > .99) gl_FragColor = whole; }`,
       });
       const mesh = new THREE.SkinnedMesh(m.shape, mat);
       mesh.frustumCulled = false;
@@ -897,7 +898,7 @@ export class Blaze {
       s = Math.sin(a),
       { x, z } = spin ?? { x: 0, z: 0 };
     g.mesh.rotation.y = a;
-    g.mesh.position.set(x - (x * c + z * s), 0, z - (z * c - x * s));
+    g.mesh.position.set(x - (x * c + z * s) + go.x, 0, z - (z * c - x * s) + go.z);
     g.mesh.visible = true;
   }
 

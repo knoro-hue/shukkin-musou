@@ -3318,6 +3318,27 @@ button {
   color: var(--line);
 }
 
+/* 奥義の技名。画面の上に、大きく太く */
+#headline {
+  position: absolute;
+  inset: 11cqh 0 auto;
+  z-index: 29;
+  text-align: center;
+  font: 700 calc(94cqw / var(--n, 8)) / 1.1 var(--mincho);
+  color: #fff;
+  -webkit-text-stroke: 1.5px #fff;
+  text-shadow:
+    0 0 14px #000,
+    0 3px 6px #000;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+#headline i {
+  display: inline-block;
+  font-style: normal;
+}
+
 /* 必殺技の締め。暗転に技名だけを残す */
 #banner {
   position: absolute;
