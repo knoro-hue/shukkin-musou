@@ -318,6 +318,8 @@ const TRI = new THREE.Triangle(),
   HIT = new THREE.Vector3(),
   BARY = new THREE.Vector3();
 
+const [TORSO, NECK] = ['torso', 'neck'].map((n) => BONES.indexOf(n));
+
 /** 部品を縫い付ける人 */
 export class Trimmer {
   constructor(
@@ -325,6 +327,16 @@ export class Trimmer {
     readonly s: Surface,
     /** 裾が脚と一緒に揺れる服では、部品が沈まないように余分に浮かせる */ private plump = 0,
   ) {}
+  /** 襟もとの部品を、胴の骨へまとめて付ける。首の骨を混ぜる割合を返す。点ごとに骨が違うと、体に着せたときに裂ける */
+  pin: ((p: V3) => number) | null = null;
+  /** 面の向きを決める。別々の布を、ひと続きの肌に見せる */
+  turn: ((p: V3) => V3) | null = null;
+  /** 点に付ける骨 */
+  bind(p: V3) {
+    if (!this.pin) return this.s.bind(p);
+    const k = this.pin(p);
+    return { sk: [TORSO, NECK, 0, 0], wt: [1 - k, k, 0, 0] };
+  }
   /** 格子の布。f は横 u・縦 v（0〜1）から場所を返す。表は、u を右・v を下に見る側 */
   sheet(
     nu: number,
@@ -351,10 +363,11 @@ export class Trimmer {
             )
             .normalize();
         if (!n.lengthSq()) n.set(0, 0, 1);
+        if (this.turn) n.set(...this.turn(p)).normalize();
         const [tu, tv] = tile ? tile(i / nu, j / nv) : [i / nu, j / nv];
         id.push(
           this.out.add(
-            { p, n: n.toArray() as V3, uv: typeof c === 'function' ? c(p) : spot(c, tu, tv), ...this.s.bind(p) },
+            { p, n: n.toArray() as V3, uv: typeof c === 'function' ? c(p) : spot(c, tu, tv), ...this.bind(p) },
             line,
           ),
         );
@@ -448,7 +461,7 @@ export class Trimmer {
   }
   /** 小さな粒。石やパール */
   bead(c: Dye, o: V3, r: V3) {
-    this.sheet(10, 6, c, (u, v) => {
+    this.sheet(14, 9, c, (u, v) => {
       const a = u * Math.PI * 2,
         b = v * Math.PI;
       return [
@@ -905,7 +918,76 @@ const around = (body: Surface, z: Size, at: (f: number) => number, off: number) 
   };
 };
 /** シャツの前を開ける深さ。ネクタイを締めるなら閉じる */
-export const buttonOf = (z: Size, shut: boolean) => z.ny - (shut ? 0.022 : 0.056);
+export const buttonOf = (z: Size, shut: boolean, wide = false) => z.ny - (shut ? 0.022 : wide ? 0.084 : 0.056);
+/** 襟と胸当てを載せる面。首の輪から、胸へなだらかに下りる */
+export function bibOf(s: Surface, body: Surface, z: Size) {
+  const { ny } = z,
+    up = body.base(ny, z.nz + 0.012),
+    ring = around(body, z, (f) => ny + lerp(0.004 + up, -0.02 + up * 0.35, f ** 1.5), 0.008),
+    top = ring(0)[2];
+  return { up, ring, zs: (x: number, y: number) => Math.min(s.at(x, y), top + (ny - 0.02 - y) * 0.75 + 0.006) };
+}
+/** 開いた襟の中の肌。neck は首の付け根の輪、at は胸元の面 */
+export interface Bare {
+  neck: (a: number, v: number, lift?: number) => V3;
+  at: (x: number, y: number) => number;
+}
+/** 首の付け根の輪。上は首の太さ、下は襟の内側へ届く */
+const neckOf =
+  (ring: (a: number, more?: number) => V3) =>
+  (a: number, v: number, lift = 0): V3 => {
+    const p = ring(a, lerp(lerp(-0.034, -0.017, Math.max(0, Math.cos(a))), -0.003, v ** 0.7) + lift);
+    return [p[0], p[1] + lerp(0.05, -0.002, v ** 0.8), p[2]];
+  };
+/** 首から胸元までの肌の向き。前から横へ、なめらかに回る */
+const fleshTurn =
+  (z: Size) =>
+  ([x, , zz]: V3): V3 => {
+    const a = Math.atan2(x, zz - z.nz + 0.008);
+    return [Math.sin(a), 0.12, Math.cos(a)];
+  };
+/** 首から胸元の肌を、なめらかな形で張る。元の肌は面が粗く、襟ぐりの広い服では角や裂け目が見える */
+export function throat(
+  out: Sewer,
+  body: Surface,
+  z: Size,
+  low: number,
+  /** 肌の面から下げる量。上に着るシャツを突き抜けないようにする */ sink: number,
+  chest: Surface | null = null,
+): Bare {
+  const t = new Trimmer(out, chest ?? body),
+    { ny } = z,
+    { ring } = bibOf(body, body, z),
+    neck = neckOf(ring),
+    at = (x: number, y: number) => {
+      // 布に隠れるわきの方は、腕を組んでも突き抜けないように奥へ下げる
+      const d = body.at(x, y) - sink - (chest ? 0 : 0.034 * smooth(0.055, 0.092, Math.abs(x)));
+      return chest ? Math.max(d, lerp(d, chest.at(x, y) + 0.001, smooth(ny - 0.02, ny - 0.07, y))) : d;
+    };
+  t.turn = fleshTurn(z);
+  t.pin = (p) => 0.45 * smooth(ny + 0.005, ny + 0.04, p[1]);
+  t.sheet(
+    48,
+    6,
+    () => SKIN,
+    (u, v) => neck((u - 0.5) * Math.PI * 2, v),
+  );
+  // 肩ひもの服では、ひもと同じ骨に付けて、ひもを隠さない
+  t.pin = chest ? null : () => 0;
+  t.sheet(
+    24,
+    16,
+    () => SKIN,
+    (u, v) => {
+      // 服に隠れる所まで広げない。襟ぐりに合わせて、下ほど細くする
+      const x = (u - 0.5) * (chest ? 0.21 : lerp(0.14, 0.02, v)),
+        // 肩の傾きより上へは出さない
+        y = lerp(ny + 0.002 - 0.052 * smooth(0.045, 0.105, Math.abs(x)), low, v);
+      return [x, y, at(x, y)];
+    },
+  );
+  return { neck, at };
+}
 /**
  * シャツの低い襟。首の後ろ（うなじ）が見える高さに折り、第一ボタンだけを外す。
  * s はシャツの身ごろ、body は首の肌
@@ -917,15 +999,15 @@ export function shirtCollar(
   z: Size,
   shut: boolean,
   /** 首の付け根から、上着やベストの合わせまでの深さ */ deep: number,
-) {
+  /** 首飾りが見えるように、第二ボタンまで開けるか */ wide = false,
+): Bare {
   const t = new Trimmer(out, s),
     { ny } = z,
-    yo = buttonOf(z, shut),
-    gap = (y: number) => 0.0015 + (shut ? 0 : 0.42) * Math.max(0, y - yo),
-    up = body.base(ny, z.nz + 0.012),
-    yr = (f: number) => ny + lerp(0.004 + up, -0.02 + up * 0.35, f ** 1.5),
-    ring = around(body, z, yr, 0.008),
-    zs = (x: number, y: number) => Math.min(s.at(x, y), ring(0)[2] + (ny - 0.02 - y) * 0.75 + 0.006);
+    yo = buttonOf(z, shut, wide),
+    gap = (y: number) => (shut ? -0.001 : 0.0015) + (shut ? 0 : wide ? 0.5 : 0.42) * Math.max(0, y - yo),
+    { ring, zs } = bibOf(s, body, z),
+    skin = (x: number, y: number) => zs(x, y) - lerp(0.012, 0.007, Math.max(0, Math.min(1, (ny - y) / (ny - yo)))),
+    neck = neckOf(ring);
   // ネクタイを外すと見える、身ごろの重なりのすき間をふさぐ
   t.sheet(
     8,
@@ -939,18 +1021,29 @@ export function shirtCollar(
   );
   // 体の肌の、模様の無い所。顔の色合わせも一緒にかかる
   const tone = SKIN;
+  t.turn = fleshTurn(z);
+  t.pin = (p) => 0.45 * smooth(ny + 0.005, ny + 0.04, p[1]);
+  // 首の付け根。元の粗い形の代わりに、なめらかな輪で作る
+  t.sheet(
+    48,
+    6,
+    () => tone,
+    (u, v) => neck((u - 0.5) * Math.PI * 2, v),
+  );
   // 開いた所の奥に見える肌
   if (!shut)
     t.sheet(
-      8,
-      8,
+      12,
+      10,
       () => tone,
       (u, v) => {
-        const x = (u - 0.5) * 0.075,
+        const x = (u - 0.5) * (wide ? 0.104 : 0.075),
           y = lerp(ny + 0.004, yo - 0.012, v);
-        return [x, y, zs(x, y) - lerp(0.012, 0.007, v)];
+        return [x, y, skin(x, y)];
       },
     );
+  t.pin = () => 0;
+  t.turn = null;
   // 胸の上の身ごろ。襟を外した所をうめる
   for (const m of [1, -1]) {
     // 縦の縞がつながるように、柄はすぐ下の布から借りる
@@ -972,7 +1065,7 @@ export function shirtCollar(
     });
   }
   // 折り襟。後ろは首の付け根のすぐ上で折れる
-  const a0 = shut ? 0.05 : 0.3,
+  const a0 = shut ? 0.05 : wide ? 0.5 : 0.3,
     way = (u: number) => lerp(a0, Math.PI * 2 - a0, u),
     front = (u: number) => smooth(0.72, 1, Math.abs(u * 2 - 1)),
     leaf = (u: number, v: number): V3 => {
@@ -982,7 +1075,7 @@ export function shirtCollar(
         b = ring(a, 0.0015),
         top: V3 = [b[0], b[1] + lerp(0.017, 0.012, f), b[2]],
         o = ring(a, 0.0125),
-        tip: V3 = [m * 0.047, ny - 0.079, 0];
+        tip: V3 = [m * (wide ? 0.06 : 0.047), ny - 0.079, 0];
       tip[2] = zs(tip[0], tip[1]) + 0.005;
       const end: V3 = [lerp(o[0], tip[0], f), lerp(o[1] - 0.012, tip[1], f), lerp(o[2], tip[2], f)],
         p = [0, 1, 2].map((k) => lerp(top[k], end[k], v)) as V3,
@@ -1005,6 +1098,7 @@ export function shirtCollar(
       a = way(1 - u);
     return [p[0] + Math.sin(a) * 0.0008, p[1], p[2] + Math.max(0.0008, Math.cos(a) * 0.0008)];
   });
+  return { neck, at: skin };
 }
 
 /** 丸首のニットの、首まわりの縁 */
@@ -1033,28 +1127,42 @@ export function pendant(
   z: Size,
   /** 首の付け根から石までの長さ */ deep: number,
   /** 面から浮かせる量 */ lift: number,
+  /** 開いた襟の中の肌。あれば、鎖は布の下を通って肌の上に出る */ bare: Bare | null = null,
 ) {
   const t = new Trimmer(out, s),
     { ny } = z,
     low = ny - deep,
     up = body.base(ny, z.nz + 0.012),
-    ring = around(body, z, (f) => ny + lerp(0.012 + up, -0.012 + up * 0.35, f), 0.0105),
+    // 丸首のシャツの上に出すときは、襟の縁より外を通す
+    ring = around(body, z, (f) => ny + lerp(0.012 + up, -0.012 + up * 0.35, f), lift > 0.01 ? 0.018 : 0.0105),
     from = 1.05,
-    hang = (x: number, y: number): V3 => [x, y, s.at(x, y) + lift],
+    hang = (x: number, y: number): V3 => [x, y, (bare ?? s).at(x, y) + lift],
     side = ring(from),
     drop = (m: number) =>
-      curve([
-        ring(m * 2.2),
-        ring(m * 1.6),
-        [side[0] * m, side[1], side[2]],
-        hang(m * 0.026, lerp(ny - 0.012, low, 0.55)),
-        hang(m * 0.006, low + 0.003),
-      ]),
+      curve(
+        bare
+          ? [
+              bare.neck(m * 2.4, 0.45, 0.002),
+              bare.neck(m * 1.6, 0.45, 0.002),
+              bare.neck(m * 0.95, 0.6, 0.002),
+              bare.neck(m * 0.5, 0.95, 0.003),
+              hang(m * 0.017, lerp(ny - 0.02, low, 0.45)),
+              hang(m * 0.0008, low - 0.001),
+            ]
+          : [
+              ring(m * 2.2),
+              ring(m * 1.6),
+              [side[0] * m, side[1], side[2]],
+              hang(m * 0.026, lerp(ny - 0.012, low, 0.55)),
+              hang(m * 0.0008, low - 0.001),
+            ],
+      ),
     whole = (u: number) => {
       const m = u < 0.5 ? 1 : -1,
         k = u < 0.5 ? u * 2 : 2 - u * 2;
       return drop(m)(1 - k);
     };
+  if (bare) t.pin = () => 0;
   if (g.gem === 'pearls') {
     for (let i = 0; i <= 34; i++) t.bead('chain', whole((i + 0.5) / 35), [0.0046, 0.0046, 0.0046]);
     return;

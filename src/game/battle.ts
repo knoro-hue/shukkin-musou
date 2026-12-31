@@ -738,6 +738,7 @@ export abstract class BattleFlow extends HomeFlow {
       }
       w.cam.shot = null;
       w.cam.cut();
+      this.display.still = true;
       audio.play('result');
       // 決め台詞。同じ言葉を続けない
       const L = HEROES[p.hero].win;
