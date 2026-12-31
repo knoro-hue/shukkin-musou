@@ -22,7 +22,7 @@ const V = new Vector3();
 /** 奥義の締め。体力は、ここで一度に減る */
 function burst({ F, f, a, grand }: Scene, h: StageHit) {
   const { p, w } = F,
-    all = w.living;
+    all = grand!.area === 'one' ? [f] : w.living;
   w.fx.finish.land();
   for (const o of all) {
     const dmg =
@@ -131,7 +131,7 @@ export function* staged(
   if (grand)
     arm(
       F,
-      { ...m, finishVfxPreset: p.vfxOf(want) },
+      { ...m, area: grand.area ?? 'all', finishVfxPreset: p.vfxOf(want) },
       () => f,
       last.at,
       Math.max(0.16, last.whip),
@@ -195,7 +195,7 @@ export function* staged(
         return;
       }
       // 途中の一撃。手応えだけで、体力は締めでまとめて減る
-      for (const o of grand || m.area === 'all' ? w.living : [f]) {
+      for (const o of (grand ? grand.area !== 'one' : m.area === 'all') ? w.living : [f]) {
         const c = h.by && o === f ? part(F, h.by) : { ...mid(o), y: mid(o).y + (h.high ?? 0) },
           way = a + (h.way ?? 0),
           src = { x: o.x - Math.sin(way), z: o.z - Math.cos(way) };

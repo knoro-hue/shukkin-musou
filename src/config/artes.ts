@@ -16,6 +16,7 @@ export const ARTES: Record<GearId, SpecialDef> = {
     name: '終焉掌・無明崩壊',
     read: 'しゅうえんしょう・むみょうほうかい',
     line: 'これで、終わりだ',
+    area: 'one',
     time: 4.3,
     word: 'ゴガァァァン',
     stage: 'mumyo',
@@ -153,8 +154,8 @@ export const ARTES: Record<GearId, SpecialDef> = {
     ],
   },
   stapler: {
-    name: '審判・終末照準',
-    read: 'しんぱん・しゅうまつしょうじゅん',
+    name: '雷神・終焉の裁き',
+    read: 'らいじん・しゅうえんのさばき',
     line: '判決を下す',
     time: 4.6,
     word: 'ドォォォン',

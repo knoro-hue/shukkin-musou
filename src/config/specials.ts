@@ -49,6 +49,7 @@ export interface SpecialDef {
   name: string;
   /** 名前の読み */ read?: string;
   line: string;
+  /** 狙った1人だけか、全員か。省くと全員 */ area?: 'one' | 'all';
   /** 放つ瞬間の決め台詞。省くと技名を叫ぶ。声の鍵は、技の鍵に -cry を付けたもの */ cry?: string;
   time: number;
   /** 決めの擬音 */ word: string;
@@ -98,6 +99,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
     name: '天狼・覇光掌',
     read: 'てんろう・はこうしょう',
     line: '吠えろ、狼よ',
+    area: 'one',
     time: 2.9,
     word: 'ドゴォォッ',
     stage: 'tenro',
@@ -127,6 +129,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
     name: '一閃',
     read: 'いっせん',
     line: '刃よ、凍れ',
+    area: 'one',
     time: 3.3,
     word: 'ズバァンッ',
     stage: 'issen',
@@ -159,6 +162,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
     name: '双影十字斬',
     read: 'そうえいじゅうじざん',
     line: 'これが奥義だ',
+    area: 'one',
     time: 3,
     word: 'ザシュゥッ',
     stage: 'soei',
@@ -195,6 +199,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
     name: '零距離処刑弾',
     read: 'ぜろきょりしょけいだん',
     line: '遊びは終わりだ',
+    area: 'one',
     cry: '死ね',
     time: 3.1,
     word: 'ズドォォン',

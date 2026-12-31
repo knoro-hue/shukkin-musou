@@ -204,3 +204,16 @@ describe('武器ごとの見た目', () => {
     }
   });
 });
+
+describe('奥義の当たる人数', () => {
+  it('拳は両方1人、双刀・太刀・銃は奥義が1人で最終奥義が全員、魔導書は両方全員', () => {
+    const of = (d: { area?: string }) => d.area ?? 'all';
+    expect(Object.entries(SPECIALS).map(([k, d]) => [k, of(d), of(ARTES[k as keyof typeof ARTES])])).toEqual([
+      ['fists', 'one', 'one'],
+      ['harisen', 'one', 'all'],
+      ['rulers', 'one', 'all'],
+      ['stapler', 'one', 'all'],
+      ['psy', 'all', 'all'],
+    ]);
+  });
+});

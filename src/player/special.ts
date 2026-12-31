@@ -121,9 +121,13 @@ export class Special {
       {
         el: this.p.element,
         hand: () => this.hand(),
-        foes: () => [this.target, ...w.living.filter((f) => f !== this.target)].map(mid),
+        foes: () => [this.target, ...this.struck.filter((f) => f !== this.target)].map(mid),
       },
     );
+  }
+  /** 当たる相手 */
+  private get struck() {
+    return this.d.area === 'one' ? [this.target].filter((f) => f.alive) : this.w.living;
   }
   get foe() {
     return this.target;
@@ -168,7 +172,7 @@ export class Special {
       hand: this.hand(),
       dir: dirTo(p.x, p.z, T.x, T.z),
       to: mid(T),
-      all: w.living.length ? w.living.map(mid) : [mid(T)],
+      all: this.struck.length ? this.struck.map(mid) : [mid(T)],
       n,
       fly: 0,
       later: (sec, run) => this.at(t + sec, run),
@@ -184,7 +188,7 @@ export class Special {
       F = this.fin,
       // 真横へ飛ばすときは、押す側を横へずらす
       a = dirTo(p.x, p.z, T.x, T.z) - (F.side ? 1.35 : 0);
-    for (const f of this.w.living) {
+    for (const f of this.struck) {
       const total = last ? this.owed * this.share * p.might * p.bite(f) * (1 + p.traits.grand) : 0;
       if (
         f.takeHit(

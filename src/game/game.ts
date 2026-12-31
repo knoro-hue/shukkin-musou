@@ -1021,9 +1021,7 @@ export class Game extends MenuFlow {
               no ||
               (want === 'unit'
                 ? `${w.cat.name}と2人で。威力大`
-                : want === 'arte'
-                  ? `${p.finisher(want).read}。闘気${p.furyCost('arte')}`
-                  : `${p.finisher(want).read}。全員`),
+                : `${p.finisher(want).read}。${p.finisher(want).area === 'one' ? '1人' : '全員'}${want === 'arte' ? `。闘気${p.furyCost('arte')}` : ''}`),
             tag: want === 'unit' ? 'ユニット' : want === 'arte' ? '最終奥義' : '奥義',
             ok: !no,
           };

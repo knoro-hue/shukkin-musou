@@ -990,10 +990,10 @@ function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
 }
 /** 奥義・最終奥義。カメラは台本に任せる */
 export function* performSpecial(F: Fight, f: Foe, want?: Finisher): Script {
-  const { p, w } = F;
-  F.engage(w.living);
-  const plan = STAGES[p.finisher(want ?? (p.arteReady ? 'arte' : 'solo')).stage ?? ('' as keyof typeof STAGES)] as
-    Stage | undefined;
+  const { p, w } = F,
+    d = p.finisher(want ?? (p.arteReady ? 'arte' : 'solo'));
+  F.engage(d.area === 'one' ? [f] : w.living);
+  const plan = STAGES[d.stage ?? ('' as keyof typeof STAGES)] as Stage | undefined;
   // 遠くから放つ術は、カットインの前に跳び下がって間を取る
   if (plan?.cast) yield* backstep(F, f, plan.gap);
   F.director.stop();

@@ -26,6 +26,7 @@ export interface Scene {
 export const mid = (o: Foe): P3 => ({ x: o.x, y: o.y + Math.min(1.5, o.model.height * 0.55), z: o.z }),
   /** 竜巻の高さと太さ（m） */ TOWER = { h: 20, r: 1.35, sec: 1.95 };
 const BOLT: Element = { kind: 'bolt', a: 0x58b0ff, b: 0xf4fbff },
+  /** 光線に巻き付く雷 */ GOLD: Element = { kind: 'bolt', a: 0xffc21a, b: 0xfff3a0 },
   /** 肉球の色 */ PINK: Element = { kind: 'light', a: 0xff6f9f, b: 0xffe2ec },
   FROST: Element = { kind: 'water', a: 0xb4def2, b: 0xffffff },
   WHITE: Element = { kind: 'light', a: 0xffffff, b: 0xffffff },
@@ -2411,7 +2412,7 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     });
     audio.cue('draw', 0.9, 1.5);
   },
-  ruin: ({ F, f, a }, v = 1.4) => {
+  ruin: ({ F, f, a, at }, v = 1.4) => {
     const { p, w } = F,
       B = w.fx.blaze,
       M = w.fx.magic,
@@ -2426,9 +2427,14 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         y: Math.max(0.05, from.y + (1.1 - from.y) * Math.min(1, d / far) + y),
         z: from.z + c * d - s * x,
       });
-    // 芯の光は細く。主役は、その周りを暴れる雷
-    B.beam(from.x, from.y, from.z, a, far + 9, 0.34, p.hue, v, 2.4);
-    B.beam(from.x, from.y, from.z, a, far + 9, 0.14, WHITE, v, 2.4);
+    // 銃口では細く、先へ行くほど太い。撃ち続けるほど、全体がふくらんでいく
+    const long = far + 11,
+      size = (k: number) => ({ r: lerp(0.36, 0.6, k), flare: lerp(3, 10, k ** 1.3) }),
+      /** 銃口から d 進んだ所の、光線の半径（m） */
+      wide = (d: number, k: number) => size(k).r * (0.55 + (0.45 * d) / long) * (1 + size(k).flare * (d / long) ** 1.4),
+      outer = B.beam(from.x, from.y, from.z, a, long, size(0).r, p.hue, v + 0.35, size(0).flare),
+      body = B.beam(from.x, from.y, from.z, a, long, size(0).r * 0.7, BOLT, v + 0.35, size(0).flare),
+      inner = B.beam(from.x, from.y, from.z, a, long, size(0).r * 0.34, WHITE, v + 0.35, size(0).flare);
     B.flare(from.x, from.y, from.z, 1.6, p.hue, 0.3);
     B.mood(true, 0x2a3a9a);
     F.later(v + 0.3, () => B.mood(false));
@@ -2456,17 +2462,41 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         for (const u of [-1, 1]) w.fx.dust(q.x + c * u * 0.5, q.z - s * u * 0.5, a + u * 1.3);
         w.fx.addShake(0.35);
       });
+    // 撃つ背中ごしに、光線の先を見る。ふくらむのに合わせて、下がりながら見上げる
+    const t0 = F.clock;
+    F.director.ride = (eye, see) => {
+      const k = clamp((F.clock - t0) / v, 0, 1),
+        o = at(-7.2 - k * 2.6, 0.95 + k * 0.2),
+        q = at(1.5 + k * 2, 0.12);
+      eye.set(o.x, 2.3 + k * 0.9, o.z);
+      see.set(q.x, 1.5 + k * 0.8, q.z);
+    };
+    F.later(v, () => (F.director.ride = null));
     const n = Math.round(v / 0.04);
     often(F, n, 0.04, (i) => {
-      // 束になって走る、太い雷。毎回、違う曲がり方をする
-      for (let j = 0; j < 3; j++) {
-        const q = i * 0.9 + j * 2.094,
-          r = 0.55 + (j % 2) * 0.3;
-        let was = on(0.1);
-        for (let d = 1; d <= 3; d++) {
-          const z = (far + 4) * (d / 3),
-            e = on(z, Math.cos(q + d * 1.4) * r * d * 0.55, Math.sin(q + d * 1.4) * r * d * 0.5);
-          M.bolt(was, e, d % 2 ? BOLT : p.hue, 1.5, 0.16);
+      const k = i / n;
+      outer(size(k).r, size(k).flare);
+      body(size(k).r * 0.74, size(k).flare);
+      inner(size(k).r * lerp(0.36, 0.58, k), size(k).flare);
+      // 行き着く先は、まぶしくて見えない
+      if (i % 2 === 0) {
+        const o = on(long * 0.72);
+        B.flare(o.x, o.y, o.z, wide(long, k) * 1.9, BOLT, 0.16);
+      }
+      // 光線に巻き付いて先へ走る、弧を描く金の雷。太い所ほど大きく巻く
+      for (let j = 0; j < 2; j++) {
+        const d0 = ((i * 0.55 + j * (long / 2)) % (long - 3)) + 0.5,
+          turn = (i + j) % 2 ? 1 : -1,
+          R = wide(d0, k);
+        let was: P3 | null = null;
+        for (let q = 0; q <= 8; q++) {
+          // 上から下へ回り込みながら、前へ傾く。節ごとに折れて、稲妻の形になる
+          const u = q / 8,
+            g = HALF * 1.2 - u * HALF * 2.4 + rand(-0.14, 0.14),
+            d = d0 + (1 - Math.cos(u * HALF)) * (0.8 + R * 0.9) + rand(-0.16, 0.16) * (1 + R),
+            m = wide(d, k) * rand(0.98, 1.2),
+            e = on(d, Math.cos(g) * m * turn, Math.sin(g) * m);
+          if (was) B.trace(was, e, GOLD, 0.13, (0.05 + R * 0.05) * (1.1 - Math.abs(u - 0.5)));
           was = e;
         }
       }
@@ -2475,7 +2505,7 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       M.bolt(e, { x: e.x + c * rand(-1.6, 1.6), y: 0.03, z: e.z - s * rand(-1.6, 1.6) }, BOLT, 0.95, 0.2);
       M.crackle(on(rand(1, far)), 3, 1.7, BOLT, 0.18);
       // 空からも、続けざまに落ちる
-      if (i % 3 === 0) {
+      if (i % 5 === 0) {
         const u = i % 2 ? 1 : -1,
           q = on(rand(1.5, far + 3), u * rand(0.8, 2.6));
         B.bolt(q.x, q.z, 26, BOLT, 5.5, 0.26);

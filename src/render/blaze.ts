@@ -686,11 +686,19 @@ export class Blaze {
     flare = 0,
     down = 0,
   ) {
-    for (const k of [1, 0.5]) {
+    const L = [1, 0.5].map((k) => {
       const f = this.take('beam', x, y, z, el, t, r * k, len, r * k);
       f.mesh.rotation.set(Math.PI / 2 + down, dir, 0, 'YXZ');
       f.u.uP.value.set(len, flare);
-    }
+      return { f, k };
+    });
+    /** 撃っている間に、太さと広がりを変える */
+    return (r: number, flare: number) => {
+      for (const { f, k } of L) {
+        f.base.set(r * k, len, r * k);
+        f.u.uP.value.y = flare;
+      }
+    };
   }
   bolt(x: number, z: number, h: number, el: Element, w = 1.6, t = 0.28) {
     const f = this.take('bolt', x, 0, z, el, t, w, h, 1);

@@ -17,7 +17,7 @@ def lines(root):
     for file, key in (('specials', 'special'), ('artes', 'arte'), ('units', 'unit')):
         arm = ''
         for m in re.finditer(
-            r"^  (\w+): \{|^ +name: '([^']*)',\n(?: +read: '([^']*)',\n)? +line: '([^']*)',(?:\n +cry: '([^']*)')?", read(file), re.M
+            r"^  (\w+): \{|^ +name: '([^']*)',\n(?: +read: '([^']*)',\n)? +line: '([^']*)',(?:\n +area: '\w+',)?(?:\n +cry: '([^']*)')?", read(file), re.M
         ):
             if m[1]:
                 arm = m[1]
