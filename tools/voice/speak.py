@@ -79,6 +79,9 @@ TIPS = [('18階', 'じゅうはっかい'), ('3階', 'さんがい'), ('空い�
 # 録り直した声。[乱数の種, 読み（省くと上の読み替えのまま）]。同じ種では、別人のような声になった
 RETAKE = {
     ('shino', 'chant-psy-7'): (1, '[low, solemn]うつせ！ きんきのかがみ。'),
+    ('shino', 'atk-1'): (4, None),
+    ('shino', 'end-2'): (2, None),
+    ('shino', 'arte-harisen-cry'): (4, None),
     ('shibu', 'chant-psy-7'): (2, None),
     ('fumiriya', 'chant-psy-7'): (21, None),
 }
