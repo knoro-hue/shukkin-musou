@@ -119,8 +119,14 @@ RETAKE = {
 }
 # 敵の台詞の読み
 ROUGH = [('身の程', 'みのほど'), ('無礼者', 'ぶれいもの'), ('訴えますよ', 'うったえますよ'), ('最高潮', 'さいこうちょう'), ('俺', 'おれ'), ('今、にらんだ', 'いま、にらんだ'), ('一気に', 'いっきに'), ('開演', 'かいえん'), ('お見事', 'おみごと')]
+TAKES = json.load(open(f'{HERE}/takes.json', encoding='utf8')) if os.path.exists(f'{HERE}/takes.json') else {}
 # 長さの上限（秒）。掛け声は src/config/voice.ts の max と合わせる
 TOP = {'atk': 0.85, 'end': 1.1, 'hurt': 0.65}
+
+
+def bare(said):
+    """演技の指定を外した、読む文"""
+    return said.partition(']')[2].replace('<forceful>', '').replace('</forceful>', '')
 
 
 def jobs():
@@ -201,7 +207,8 @@ def main():
             v = VOICES.get(who) or FOES[who]
             a = rt.synthesize(SamplingRequest(text=v['sample'], voice_caption=v['caption'], num_steps=32, seed=v.get('seed', 7)))
             write(a.audio.float().cpu().numpy().reshape(-1).astype('f8'), 'win', ref, a.sample_rate)
-        seed, again = RETAKE.get((who, key), (7, None))
+        # 選び抜いたテイク（takes.py）があれば、同じ種と文で録る
+        seed, again = TAKES.get(f'{who}/{key}') or RETAKE.get((who, key), (7, None))
         r = rt.synthesize(SamplingRequest(text=again or said, ref_wav=ref, num_steps=24, seed=seed, cfg_scale_speaker=3.5))
         x = r.audio.float().cpu().numpy().reshape(-1)
         x = np.interp(np.arange(int(len(x) * R / r.sample_rate)) * r.sample_rate / R, np.arange(len(x)), x) if r.sample_rate != R else x
