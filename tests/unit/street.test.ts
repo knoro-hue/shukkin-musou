@@ -39,8 +39,7 @@ describe('通勤路', () => {
   it('迷惑な人と集団は、日によって入れ替わり、場所が重ならない', () => {
     const seen = new Set<string>(),
       where = new Set<number>();
-    let hot = 0,
-      n = 0,
+    let n = 0,
       crowd = 0;
     for (let day = 1; day <= 200; day++)
       for (const e of [false, true]) {
@@ -57,7 +56,6 @@ describe('通勤路', () => {
         jerks.forEach((j) => {
           seen.add(j.id);
           where.add(j.at);
-          if (j.hot) hot++;
           n++;
         });
         crowd += groups.length;
@@ -65,9 +63,8 @@ describe('通勤路', () => {
     expect(seen.size).toBe(NPCS.filter((q) => isPest(q.id)).length);
     expect(where.size).toBe(SPOTS.length);
     expect(n + crowd).toBeLessThan(400 * 1.3);
-    expect(hot / n).toBeGreaterThan(0.2);
-    expect(hot / n).toBeLessThan(0.5);
     expect(crowd).toBeGreaterThan(40);
-    expect(streetOf(7, 1, false).jerks.some((j) => j.hot)).toBe(false);
+    // はじめての朝は、だれも絡んでこない
+    expect(streetOf(7, 1, false).jerks).toHaveLength(0);
   });
 });

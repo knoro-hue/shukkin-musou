@@ -1,3 +1,4 @@
+import { voiceKind, type VoiceKind } from '../config/voice';
 import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
 import { CRAFT } from '../config/crafts';
@@ -322,9 +323,9 @@ export class Foe {
     if (!h.soft) this.react(h);
     return 'hit';
   }
-  /** 声の持ち主。名のある相手だけ */
-  get voice(): string | undefined {
-    return this.civil?.who?.replace(/2$/, '');
+  /** 声の種類。練習の相手は黙っている */
+  get voice(): VoiceKind | undefined {
+    return this.w.practice ? undefined : voiceKind(this.civil?.who, this.id);
   }
   /** 体勢が崩れた。次の手番を休み、その間は痛手が増える */
   crumble() {

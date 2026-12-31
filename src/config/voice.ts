@@ -1,13 +1,14 @@
 import MANIFEST from '../../voice/manifest.json';
 import { ARTES } from './artes';
 import { SPECIALS } from './specials';
+import type { EnemyId } from './enemies';
 import { UNITS } from './units';
 
 /**
  * 声の設定。音源は voice/<人物の id>/<鍵>.mp3（または .wav .ogg）に置く。
  * 同じ鍵で何種類も言わせるときは <鍵>-1.mp3、<鍵>-2.mp3 …と番号を付ける。置いていない鍵は、何も鳴らさずに進む
  *   主人公の声 … 先に書き出した合成音声。詠唱・決め台詞・奥義・勝利の一言には、軽い響きを付ける
- *   強敵の掛け声・被弾・やられ声 … 人の録音。短く、間をあけて鳴らし、手応えは効果音に任せる
+ *   敵の台詞 … 同じく合成音声。種類ごと（柄の悪い男、酔っぱらい、浮かれた若者、会社員、女性、重役、ジョーカー）に、短い一言だけ
  */
 
 /** 音の通り道。それぞれ別の大きさを持ち、最後に1つへまとまる */
@@ -109,13 +110,55 @@ const shout = (rank: number, rest: number, max: number, or?: string): LineDef =>
     rest: 0,
     max: 0,
   });
+/** 敵の声の種類。文と演技は voice/manifest.json の foes */
+export type VoiceKind = keyof typeof MANIFEST.foes;
+export const FOES = MANIFEST.foes as Record<
+  VoiceKind,
+  { lines: Record<'open' | 'yell' | 'big' | 'ouch' | 'down', string[]> }
+>;
+/** 名のある相手の声。書いていない人は、役回りごとの声（ROLE）になる */
+const WHO: Record<string, VoiceKind> = {
+  mint: 'lady',
+  reception: 'lady',
+  sakura: 'lady',
+  morishita: 'lady',
+  ichinose: 'lady',
+  tour2: 'lady',
+  'shop-black': 'joker',
+  preach: 'elder',
+  drunk: 'drunk',
+  sake: 'drunk',
+  film: 'hype',
+  cutin: 'hype',
+  champ: 'hype',
+  live: 'hype',
+};
+const ROLE: Partial<Record<EnemyId | 'boss', VoiceKind>> = {
+  walker: 'office',
+  mate: 'office',
+  ghost: 'office',
+  ghostPaper: 'office',
+  tourist: 'hype',
+  pack: 'hype',
+  maid: 'lady',
+  chief: 'elder',
+  boss: 'elder',
+  joker: 'joker',
+};
+export const voiceKind = (who: string | undefined, role: EnemyId | 'boss'): VoiceKind =>
+  WHO[who ?? ''] ?? ROLE[role] ?? 'yakara';
+
 /** 鍵の一覧。鍵の最初の言葉で引く */
 export const LINES: Record<string, LineDef> = {
   /** 通常攻撃 / 奥義の締め / 被弾 */ atk: shout(1, 2.5, 0.85),
   end: shout(2, 1.5, 1.1, 'atk'),
   hurt: shout(3, 2, 0.65),
-  /** 強敵の大技 / 強敵が倒れたとき */ big: { ...shout(2, 2, 0.9), reverb: 0.12 },
-  down: shout(3, 0, 1),
+  /** 敵。絡んでくるとき（meet-<人>）/ 戦いの始まり */ meet: line(2, 0, 'line'),
+  open: line(2, 0, 'line'),
+  /** 敵。攻撃 / 大技 / 痛手 / 倒れたとき */ yell: shout(1, 2, 0),
+  big: { ...shout(2, 2, 0), reverb: 0.12 },
+  ouch: shout(2, 2.5, 0),
+  down: shout(3, 0.5, 0),
   /** 進行役のもちゃの言葉。tip-<鍵> */ tip: line(1, 0, 'line'),
   /** 勝利ポーズ */ win: line(3, 0.18, 'line'),
   /** 奥義の始めの一言と、放つ瞬間の技名（末尾が -cry）。special-<武器>、最終奥義は arte-<武器> */ special: line(

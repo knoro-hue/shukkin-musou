@@ -10,7 +10,6 @@ import { INPUT } from '../config/tuning';
 import { WORLD } from '../config/world';
 import type { CameraRig } from '../render/camera';
 import { brushLetter } from '../render/textures';
-import { ELEMENT, type ElementId } from '../config/elements';
 import type { Stick } from '../input/stick';
 import { pawMark } from './glyphs';
 import type { Screen } from './screen';
@@ -94,9 +93,6 @@ export abstract class Hud {
       '<div id="focus" class="hide"><div class="ti"></div><div class="track"><u></u><s></s><i></i></div><div class="msg"></div></div>',
     );
     add('<div id="report"></div>');
-    add(
-      '<div id="boss" class="hide"><div class="nm"></div><div class="bar"><i class="lag"></i><i class="main"></i></div><div class="bar poise"><i class="main"></i></div></div>',
-    );
     add('<div id="combo" class="hide"></div>');
     add('<div id="toast"></div>');
     add(`<div id="saved">● ${TEXT.checkpoint}</div>`);
@@ -244,7 +240,6 @@ export abstract class Hud {
     if (!on) {
       this.show('stick', false);
       this.el.chain.innerHTML = '';
-      this.show('boss', false);
       this.show('combo', false);
       this.quest(null);
       this.way(null);
@@ -383,29 +378,6 @@ export abstract class Hud {
         { duration: 160 },
       );
     }
-  }
-  /** 強敵の体力と、体勢の残り */
-  boss(name: string | null, hp = 0, weak: ElementId | null = null, guard = 1) {
-    this.show('boss', name !== null);
-    if (name === null) return;
-    const h = Math.round(hp * 300) / 300;
-    this.set('bossName', name + weak, () => {
-      const nm = this.el.boss.querySelector('.nm')!;
-      putName(nm, name);
-      if (!weak) return;
-      const tag = document.createElement('em');
-      tag.textContent = `弱点 ${ELEMENT[weak].mark}`;
-      nm.append(tag);
-    });
-    this.set('bossHp', h, () =>
-      this.el.boss.querySelectorAll<HTMLElement>('.bar:not(.poise) i').forEach((i) => {
-        i.style.transform = `scaleX(${h})`;
-      }),
-    );
-    const g = Math.round(guard * 100) / 100;
-    this.set('bossG', g, () => {
-      this.el.boss.querySelector<HTMLElement>('.poise i')!.style.transform = `scaleX(${g})`;
-    });
   }
   combo(n: number) {
     this.show('combo', n >= 2 && this.hudOn);

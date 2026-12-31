@@ -504,7 +504,7 @@ export class Fight {
     fx.slow(0.3, 0.35);
     fx.punch(0.5);
     audio.sfx('break');
-    audio.say(f.voice, 'hurt');
+    audio.say(f.voice, 'ouch');
   }
   /** 次の番を遅らせる */
   delay(part: number) {

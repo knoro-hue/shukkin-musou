@@ -156,7 +156,7 @@ button {
   position: absolute;
   inset: 1px;
   transform-origin: left;
-  background: linear-gradient(90deg, #7fb0cc, var(--ice));
+  background: linear-gradient(#ffffff70, #ffffff00 50%, #00000030), linear-gradient(90deg, #1f9d6b, #6df2a4);
 }
 .bar i.lag {
   background: #4b7590;
@@ -171,13 +171,13 @@ button {
   width: 78%;
 }
 .bar.gauge i {
-  background: var(--mid);
+  background: linear-gradient(90deg, #1c5fd0, #4fc3ff);
 }
 .bar.gauge.fury i {
-  background: linear-gradient(90deg, #3f7fb0, #8fd0ff);
+  background: linear-gradient(90deg, #c2410c, #ff9d2e);
 }
 .bar.gauge.full i {
-  background: #fff;
+  background: linear-gradient(90deg, #ff9d2e, #fff1b8);
   animation: blink 0.25s infinite alternate;
 }
 #clock {
@@ -244,35 +244,13 @@ button {
     var(--brace),
     var(--pane);
 }
-#boss {
-  position: absolute;
-  z-index: 8;
-  top: calc(var(--st) + 98px);
-  left: 14px;
-  right: 14px;
-  pointer-events: none;
-  text-shadow:
-    0 0 3px var(--void),
-    0 0 8px var(--void);
-}
-#boss .nm {
-  white-space: nowrap;
-  font: 700 17px/1.3 var(--mincho);
-  letter-spacing: 0.08em;
-}
-#boss .bar {
-  height: 10px;
-}
-#boss .bar i.main {
-  background: linear-gradient(90deg, var(--ice), #7fb0cc);
-}
 /* 案内。主人公に重ならない高さで、ボタンと同じ側の端に付ける。上が本筋、下が行き先。端の矢印で畳める */
 #quest {
   position: absolute;
   z-index: 9;
   right: var(--sr);
   /* 主人公の頭より上。低い画面でも、上の表示には重ねない */
-  bottom: min(calc(var(--sb) + 436px), calc(100cqh - var(--st) - 270px));
+  bottom: min(calc(var(--sb) + 488px), calc(100cqh - var(--st) - 236px));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -953,30 +931,60 @@ button {
   left: 0;
   top: 0;
   z-index: 6;
-  width: 96px;
+  width: 104px;
   pointer-events: none;
   text-align: center;
 }
 .foe b {
   display: block;
-  font: 700 14px/1.2 var(--gothic);
+  font: 700 14px/1.25 var(--gothic);
   white-space: nowrap;
   text-shadow:
     0 0 3px var(--void),
     0 0 6px var(--void);
 }
+.foe.bare b {
+  display: none;
+}
 .foe .bar {
-  height: 6px;
+  height: 9px;
+  background: #1a0608d0;
+  border-color: #ffd9c266;
+  box-shadow: 0 0 0 1px #05080ec0;
+}
+.foe .bar.life i.main {
+  background:
+    linear-gradient(#ffffff70, #ffffff00 45%, #00000045), linear-gradient(90deg, #b3122a, #ff5a3c 70%, #ffb26b);
+}
+.foe .bar i.lag {
+  background: #fff3d6;
 }
 /* 体勢の残り。空になると崩れる */
-.foe .bar.poise,
-#boss .bar.poise {
-  height: 4px;
+.foe .bar.poise {
+  height: 5px;
   margin-top: 2px;
 }
-.foe .bar.poise i.main,
-#boss .bar.poise i.main {
-  background: var(--line);
+.foe .bar.poise i.main {
+  background: linear-gradient(90deg, #c9922a, #ffe08a);
+}
+/* 強敵 */
+.foe.grand {
+  width: 196px;
+}
+.foe.grand b {
+  font: 700 16px/1.35 var(--mincho);
+}
+.foe.grand b em {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  background: var(--pane);
+  font: 700 14px/18px var(--gothic);
+  letter-spacing: 0;
+}
+.foe.grand .bar.life {
+  height: 13px;
 }
 /* 狙っている相手 */
 .foe.on::after {
@@ -2676,14 +2684,6 @@ button {
   padding-inline: 4px;
   white-space: nowrap;
 }
-#boss .nm em {
-  display: inline-block;
-  margin-left: 10px;
-  padding: 0 7px;
-  border: 1px solid var(--line);
-  font: 700 14px/19px var(--gothic);
-  letter-spacing: 0;
-}
 .arm {
   padding: 0 4px;
   min-height: 44px;
@@ -2832,7 +2832,7 @@ button {
   height: 6cqh;
 }
 #app:has(#layer.cinema)
-  :is(#hud, #combo, .act, #chain, #quest, #stick, #pause, #boss, #tag, #way, #toast, #order, #act, #tap) {
+  :is(#hud, #combo, .act, #chain, #quest, #stick, #pause, #tag, #way, #toast, #order, #act, #tap, #vital) {
   opacity: 0;
   pointer-events: none;
 }
@@ -3010,11 +3010,11 @@ button {
   position: absolute;
   z-index: 7;
   left: calc(var(--sl) + 14px);
-  top: calc(var(--st) + 100px);
+  top: calc(var(--st) + 12px);
   display: flex;
   gap: 3px;
   pointer-events: none;
-  right: calc(var(--sr) + 14px);
+  right: calc(var(--sr) + 70px);
 }
 #order span {
   width: auto;
@@ -3045,9 +3045,166 @@ button {
   flex: 1.3;
 }
 
+/* 命令を選ぶ間は、右上のボタンが無い */
+#app:has(#cmd:not(.hide)) #order {
+  right: calc(var(--sr) + 14px);
+}
 /* 行動順が出ている間は、その下へずらす */
-#app:has(#order:not(.hide)) :is(#boss, #tut) {
-  top: calc(var(--st) + 136px);
+#app:has(#order:not(.hide)) #tut {
+  top: calc(var(--st) + 52px);
+}
+
+/* 戦いの間の、自分の体力・やる気・闘気。命令の一覧のすぐ上に乗せる */
+#vital {
+  position: absolute;
+  z-index: 9;
+  left: calc(var(--sl) + 12px);
+  right: calc(var(--sr) + 12px);
+  bottom: calc(var(--sb) + 14px + var(--rise, 0px));
+  transition: bottom 0.16s ease-out;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 12px;
+  padding: 7px 12px 9px;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent, #cfeaff 18% 60%, transparent) 0 0 / 100% 1px no-repeat,
+    linear-gradient(90deg, #7fd6ff, #7fd6ff00 70%) 0 100% / 100% 2px no-repeat,
+    linear-gradient(105deg, #0b1d33f2, #0a1424e0 55%, #132a45d8);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+#vital .v {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 1px 8px;
+  --a: #1f9d6b;
+  --b: #6df2a4;
+  --c: #e9ffd8;
+}
+#vital .hp {
+  grid-column: 1 / -1;
+}
+#vital .zl {
+  --a: #1c5fd0;
+  --b: #4fc3ff;
+  --c: #e2f8ff;
+}
+#vital .fy {
+  --a: #c2410c;
+  --b: #ff9d2e;
+  --c: #fff1b8;
+}
+#vital.half .hp {
+  --a: #b7791f;
+  --b: #ffd04a;
+  --c: #fffbe0;
+}
+#vital.low .hp {
+  --a: #a00f2b;
+  --b: #ff4d5e;
+  --c: #ffe0dc;
+}
+#vital b {
+  font: 700 14px/1 var(--gothic);
+  letter-spacing: 0.08em;
+  color: var(--b);
+}
+#vital span {
+  text-align: right;
+  white-space: nowrap;
+  line-height: 1;
+}
+#vital strong {
+  font: 400 21px/0.9 var(--latin);
+  color: #fff;
+}
+#vital .hp strong {
+  font-size: 30px;
+}
+#vital small {
+  font: 400 17px/1 var(--latin);
+  color: var(--mid);
+}
+#vital .tube {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 9px;
+  overflow: hidden;
+  background: linear-gradient(#02060c, #14263a);
+  border: 1px solid #bfe3f780;
+  transform: skewX(-24deg);
+}
+#vital .hp .tube {
+  height: 15px;
+}
+#vital .tube i {
+  position: absolute;
+  inset: 1px;
+  transform-origin: left;
+  transition: transform 0.12s;
+}
+#vital .tube .main {
+  background:
+    linear-gradient(#ffffff8c, #ffffff14 46%, #00000038 54%, #00000010),
+    linear-gradient(90deg, var(--a), var(--b) 78%, var(--c));
+}
+#vital .tube .lag {
+  background: #fff;
+  opacity: 0.75;
+  transition: transform 0.5s 0.25s;
+}
+/* 目盛り */
+#vital .tube::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #02060c80 0 10%);
+}
+/* 奥義が使える所 */
+#vital .tube.two::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  left: var(--mark);
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1px;
+  background: #fff;
+}
+#vital .fy.lit .tube {
+  border-color: #ffe9a8;
+}
+#vital .fy.lit :is(.main, strong) {
+  animation: lit 0.45s infinite alternate;
+}
+#vital.low .hp :is(.main, strong) {
+  animation: lit 0.3s infinite alternate;
+}
+#vital.ouch {
+  animation: ouch 0.28s;
+}
+@keyframes lit {
+  to {
+    opacity: 0.62;
+  }
+}
+@keyframes ouch {
+  25% {
+    transform: translateX(-7px);
+  }
+  55% {
+    transform: translateX(5px);
+  }
+}
+/* 戦いの間は、時計や所持金を出さず、画面の上を空ける */
+#app:not(.field) #hud {
+  display: none;
+}
+#app:not(.field) #chain {
+  bottom: calc(var(--sb) + 112px);
 }
 
 /* 敵の技の名前 */

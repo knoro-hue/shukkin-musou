@@ -12,10 +12,12 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = f'{HERE}/../..'
 sys.path.insert(0, HERE)
-from lines import lines, wins, words  # noqa: E402
+from lines import lines, meets, wins, words  # noqa: E402
 
 R = 44100
-VOICES = json.load(open(f'{ROOT}/voice/manifest.json', encoding='utf8'))['voices']
+DATA = json.load(open(f'{ROOT}/voice/manifest.json', encoding='utf8'))
+VOICES = DATA['voices']
+FOES = DATA['foes']
 # 読み間違える言葉。かなで書いて渡す
 KANA = [
     ('美しい薔薇には棘がある', 'うつくしいバラには、トゲがある'),
@@ -80,6 +82,8 @@ RETAKE = {
     ('shibu', 'chant-psy-7'): (2, None),
     ('fumiriya', 'chant-psy-7'): (21, None),
 }
+# 敵の台詞の読み
+ROUGH = [('身の程', 'みのほど'), ('無礼者', 'ぶれいもの'), ('訴えますよ', 'うったえますよ'), ('最高潮', 'さいこうちょう'), ('俺', 'おれ'), ('今、にらんだ', 'いま、にらんだ'), ('一気に', 'いっきに'), ('開演', 'かいえん'), ('お見事', 'おみごと')]
 # 長さの上限（秒）。掛け声は src/config/voice.ts の max と合わせる
 TOP = {'atk': 0.85, 'end': 1.1, 'hurt': 0.65}
 
@@ -103,6 +107,18 @@ def jobs():
                 read = read.replace(a, b)
             act = {'incant': 'chant', 'atk': 'shout', 'end': 'shout'}.get(kind, kind)
             yield who, key, kind, text, v[act].format(read)
+
+
+def rough():
+    """敵の台詞。種類ごとの短い一言と、街で絡んでくるときの台詞"""
+    for who, v in FOES.items():
+        said = [(f'{k}-{i}', t) for k, L in v['lines'].items() for i, t in enumerate(L, 1)]
+        said += [(f'meet-{k}', t) for k, kind, t in meets(ROOT) if kind == who]
+        for key, text in said:
+            read = text
+            for a, b in ROUGH:
+                read = read.replace(a, b)
+            yield who, key, 'foe', text, v['style'].format(read)
 
 
 def shape(x, kind):
@@ -137,13 +153,18 @@ def main():
 
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     rt = InferenceRuntime.from_key(RuntimeKey(checkpoint=model, model_device=dev, codec_device=dev))
-    for who, key, kind, text, said in jobs():
-        if not key.startswith(only):
+    # 鍵の始まりのほか、「人物/」や「人物/鍵の始まり」でも絞れる
+    for who, key, kind, text, said in [*jobs(), *rough()]:
+        if not (key.startswith(only) or f'{who}/{key}'.startswith(only)):
+            continue
+        # 途中で止まったら、続きから
+        if os.environ.get('RESUME') and os.path.exists(f'{out}/{who}/{key}.mp3'):
             continue
         ref = f'{HERE}/ref/{who}.mp3'
         if not os.path.exists(ref):
             # 声の手本が無い人物は、説明文（caption）から声を作って手本にする
-            a = rt.synthesize(SamplingRequest(text=VOICES[who]['sample'], voice_caption=VOICES[who]['caption'], num_steps=32, seed=7))
+            v = VOICES.get(who) or FOES[who]
+            a = rt.synthesize(SamplingRequest(text=v['sample'], voice_caption=v['caption'], num_steps=32, seed=v.get('seed', 7)))
             write(a.audio.float().cpu().numpy().reshape(-1).astype('f8'), 'win', ref, a.sample_rate)
         seed, again = RETAKE.get((who, key), (7, None))
         r = rt.synthesize(SamplingRequest(text=again or said, ref_wav=ref, num_steps=24, seed=seed, cfg_scale_speaker=3.5))

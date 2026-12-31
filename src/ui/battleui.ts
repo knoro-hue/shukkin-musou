@@ -1,6 +1,7 @@
 import { putName } from './named';
 import { SHARD_IDS, SHARDS } from '../config/arms';
 import { ENCOUNTER } from '../config/battle';
+import { ELEMENT, type ElementId } from '../config/elements';
 import { MAX_FOES } from '../config/tuning';
 import type { CameraRig } from '../render/camera';
 import { yen } from '../life/life';
@@ -9,6 +10,19 @@ import { glyph } from './glyphs';
 import { SheetUi } from './sheet';
 import type { Screen } from './screen';
 
+/** 敵の頭の上に出す名前と体力。grand は強敵、bare は名前を外して棒だけ */
+interface FoeTag {
+  x: number;
+  y: number;
+  behind: boolean;
+  name: string;
+  hp: number;
+  guard: number;
+  on: boolean;
+  grand: boolean;
+  bare: boolean;
+  weak: ElementId | null;
+}
 /** エンカウント戦の画面：刀で切り裂く移行、敵の紹介、敵の体力、戦績 */
 export abstract class BattleUi extends SheetUi {
   onPunch = () => {};
@@ -28,7 +42,7 @@ export abstract class BattleUi extends SheetUi {
     for (let i = 0; i < MAX_FOES; i++)
       this.bars5.push(
         add(
-          '<div class="foe hide"><b></b><div class="bar"><i class="main"></i></div><div class="bar poise"><i class="main"></i></div></div>',
+          '<div class="foe hide"><b></b><div class="bar life"><i class="lag"></i><i class="main"></i></div><div class="bar poise"><i class="main"></i></div></div>',
         ),
       );
     add('<div id="versus" class="hide"><div class="band"></div><em></em><b></b><span class="lv"></span><p></p></div>');
@@ -183,13 +197,20 @@ export abstract class BattleUi extends SheetUi {
       );
   }
   /** 敵の頭の上の、レベルと名前と体力 */
-  foes(list: { x: number; y: number; behind: boolean; name: string; hp: number; guard: number; on: boolean }[]) {
+  foes(list: FoeTag[]) {
     const W = this.root.clientWidth,
       H = this.root.clientHeight;
     // 重なる名札は、上へずらして読めるようにする
-    const done: { x: number; y: number }[] = [];
+    const done: FoeTag[] = [];
     for (const p of [...list].sort((a, b) => b.y - a.y)) {
-      while (done.some((q) => Math.abs(q.x - p.x) * W < 176 && Math.abs(q.y - p.y) * H < 30)) p.y -= 10 / H;
+      while (
+        done.some(
+          (q) =>
+            Math.abs(q.x - p.x) * W < (!p.bare ? 176 : p.grand || q.grand ? 160 : 116) &&
+            Math.abs(q.y - p.y) * H < (p.bare ? 20 : p.grand || q.grand ? 58 : 42),
+        )
+      )
+        p.y -= 10 / H;
       done.push(p);
     }
     this.bars5.forEach((e, i) => {
@@ -197,12 +218,22 @@ export abstract class BattleUi extends SheetUi {
         on = !!p && !p.behind && p.x > -0.05 && p.x < 1.05 && p.y > 0.02 && p.y < 0.95;
       this.set(`foe${i}`, on, () => e.classList.toggle('hide', !on));
       if (!on) return;
-      e.style.transform = `translate(${Math.max(74, Math.min(W - 74, p.x * W))}px, ${Math.max(0.2, p.y) * H}px) translate(-50%, -100%)`;
-      this.set(`foeN${i}`, p.name, () => {
-        e.firstElementChild!.textContent = p.name;
+      const edge = p.grand ? 124 : 78;
+      e.style.transform = `translate(${Math.max(edge, Math.min(W - edge, p.x * W))}px, ${Math.max(0.17, p.y) * H}px) translate(-50%, -100%)`;
+      this.set(`foeN${i}`, p.name + p.weak, () => {
+        const b = e.firstElementChild!;
+        putName(b, p.name);
+        if (!p.weak) return;
+        const tag = document.createElement('em');
+        tag.textContent = `弱点 ${ELEMENT[p.weak].mark}`;
+        b.append(tag);
       });
-      this.set(`foeH${i}`, Math.round(p.hp * 100), () => {
-        e.querySelector<HTMLElement>('i')!.style.transform = `scaleX(${p.hp})`;
+      this.set(`foeB${i}`, `${p.grand}${p.bare}`, () => {
+        e.classList.toggle('grand', p.grand);
+        e.classList.toggle('bare', p.bare);
+      });
+      this.set(`foeH${i}`, Math.round(p.hp * 200), () => {
+        e.querySelectorAll<HTMLElement>('.life i').forEach((q) => (q.style.transform = `scaleX(${p.hp})`));
       });
       this.set(`foeG${i}`, Math.round(p.guard * 50), () => {
         e.querySelector<HTMLElement>('.poise i')!.style.transform = `scaleX(${p.guard})`;

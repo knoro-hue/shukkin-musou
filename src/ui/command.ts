@@ -10,7 +10,18 @@ import { glyph, itemGlyph, pawMark } from './glyphs';
 import type { Screen } from './screen';
 
 /** 画面に出す、戦いの今の状態 */
+/** 戦いの間、命令の上に出す自分の状態。solo は奥義に要る闘気 */
+export interface Vital {
+  hp: number;
+  maxHp: number;
+  zeal: number;
+  zealTop: number;
+  fury: number;
+  furyTop: number;
+  solo: number;
+}
 export interface FightView {
+  vital: Vital;
   phase: Phase;
   style: StyleId;
   /** 狙っている相手と、替えられるか */ target: string;
@@ -46,6 +57,9 @@ export abstract class CommandUi extends BattleUi {
       return e;
     };
     add('<div id="order" class="hide"></div>');
+    const g = (k: string, name: string) =>
+      `<div class="v ${k}"><b>${name}</b><span><strong></strong><small></small></span><div class="tube"><i class="lag"></i><i class="main"></i></div></div>`;
+    add(`<div id="vital" class="hide">${g('hp', '体力')}${g('zl', 'やる気')}${g('fy', '闘気')}</div>`);
     add('<div id="act" class="hide"><small></small><b></b><em></em></div>');
     let held: { id: number; x: number; y: number; k: string } | null = null;
     const c = add('<div id="cmd" class="hide"></div>');
@@ -77,6 +91,7 @@ export abstract class CommandUi extends BattleUi {
     const mine = v?.phase === 'command' || v?.phase === 'cat';
     this.show('cmd', mine);
     this.show('order', mine || v?.phase === 'watch');
+    this.show('vital', !!v);
     if (!v) {
       this.page = 'main';
       this.act(null);
@@ -92,7 +107,47 @@ export abstract class CommandUi extends BattleUi {
         .join('');
     });
     if (mine) this.commands(v);
+    // 命令の一覧のすぐ上に乗せる。一覧が無い間は、画面の下の端へ下ろす
+    this.set('rise', mine ? this.tall : 0, () =>
+      this.el.vital.style.setProperty('--rise', `${mine ? this.tall + 6 : 0}px`),
+    );
+    this.vitals(v.vital);
   }
+  /** 命令の一覧の丈 */ private tall = 0;
+  /** 自分の体力・やる気・闘気 */
+  private vitals(q: Vital) {
+    const e = this.el.vital,
+      put = (k: string, now: number, top: number, unit = true) =>
+        this.set(`v-${k}`, `${Math.ceil(now)}/${top}`, () => {
+          const d = e.querySelector<HTMLElement>(`.${k}`)!,
+            r = Math.max(0, Math.min(1, now / top));
+          d.querySelector('strong')!.textContent = `${Math.ceil(now)}`;
+          d.querySelector('small')!.textContent = unit ? `/${Math.round(top)}` : '';
+          d.querySelectorAll<HTMLElement>('i').forEach((i) => (i.style.transform = `scaleX(${r})`));
+        });
+    put('hp', q.hp, q.maxHp);
+    put('zl', Math.floor(q.zeal), q.zealTop, false);
+    put('fy', Math.floor(q.fury), q.furyTop, false);
+    const r = q.hp / q.maxHp;
+    this.set('v-mood', r < 0.3 ? 'low' : r < 0.55 ? 'half' : '', () => {
+      e.classList.toggle('low', r < 0.3);
+      e.classList.toggle('half', r >= 0.3 && r < 0.55);
+    });
+    this.set('v-lit', q.fury >= q.solo, () => e.querySelector('.fy')!.classList.toggle('lit', q.fury >= q.solo));
+    this.set('v-mark', q.solo < q.furyTop ? q.solo / q.furyTop : 0, () => {
+      const t = e.querySelector<HTMLElement>('.fy .tube')!;
+      t.classList.toggle('two', q.solo < q.furyTop);
+      t.style.setProperty('--mark', `${(q.solo / q.furyTop) * 100}%`);
+    });
+    // 打たれた瞬間に揺らす
+    if (q.hp < this.lastHp - 0.5) {
+      e.classList.remove('ouch');
+      void e.offsetWidth;
+      e.classList.add('ouch');
+    }
+    this.lastHp = q.hp;
+  }
+  private lastHp = 0;
   private commands(v: FightView) {
     const key = [
       this.page,
@@ -181,6 +236,7 @@ export abstract class CommandUi extends BattleUi {
     this.el.cmd.classList.toggle('wide', this.page !== 'main');
     this.el.cmd.innerHTML = `<div class="aimrow"><button data-k="aim" class="aim${v.many ? '' : ' one'}"><small>狙い</small><b></b>${v.many ? '<em>替える</em>' : ''}</button><button data-k="menu" class="menu">メニュー</button></div>${html}`;
     putName(this.el.cmd.querySelector('.aim b')!, v.target);
+    this.tall = this.el.cmd.offsetHeight;
   }
 
   /** キーボードの 1〜6 で選ぶ */

@@ -49,7 +49,8 @@ const badge = (t: string, bg: string, fg: string) => {
 /** その場にいる人と、座れる場所と、会話 */
 export class Story {
   actors: Actor[] = [];
-  /** 殴られてのけぞっている人 */ struck: Actor | null = null;
+  /** 殴られてのけぞっている人と、それからの秒数 */ struck: Actor | null = null;
+  private reel = 0;
   /** 人と印。戦いの間はまとめて隠す */ readonly group = new THREE.Group();
   private spots: Spot[] = [];
   private talk: Talk | null = null;
@@ -238,6 +239,11 @@ export class Story {
       if (r < first) [first, second] = [r, first];
       else if (r < second) second = r;
     }
+    // のけぞりが終わったら、滑った分を元の場所へ戻す
+    if (!this.struck && this.reel) {
+      this.reel = 0;
+      for (const a of this.actors) a.model.group.position.set(a.x, 0, a.z);
+    }
     for (const a of this.actors) {
       if (!a.shown) continue;
       const d = Math.hypot(a.x - p.x, a.z - p.z),
@@ -276,7 +282,14 @@ export class Story {
       const speak = me && this.step?.k === 'say' && this.step.who.startsWith(a.def.name);
       a.model.talking = speak || (a.pose === 'call' && d < 9);
       if (a === this.struck) {
-        a.model.pose('hurt', 0.12, 40);
+        // 斬られて、浮きながら後ろへ吹き飛ぶ
+        this.reel += dt;
+        const k = Math.min(0.62, this.reel),
+          back = 2.4 * k;
+        g.position.y = up + Math.max(0, 2.9 * k - 5 * k * k);
+        g.position.x = a.x - Math.sin(a.dir) * back;
+        g.position.z = a.z - Math.cos(a.dir) * back;
+        a.model.pose('knock', 0.06 + k * 0.5, 40);
         a.model.update(dt);
         continue;
       }

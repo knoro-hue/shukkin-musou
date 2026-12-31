@@ -2,18 +2,29 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import FILES from 'virtual:voices';
 import { filesOf, swayOf, VoiceController } from '../../src/audio/voice';
 import { ARTES } from '../../src/config/artes';
-import { BOSS_ORDER } from '../../src/config/bosses';
 import { STYLES, type StyleId } from '../../src/config/moves';
 import { VERSES } from '../../src/config/verses';
 import { HERO_IDS } from '../../src/config/heroes';
-import { JOKER, RIVALS } from '../../src/config/rivals';
+import { MOBS, PESTS } from '../../src/story/script';
 import { UNITS } from '../../src/config/units';
 import { SPECIALS } from '../../src/config/specials';
-import { CAST, castOf, CROWD, LINES, lineOf, NAMED, SWAY, type Bus } from '../../src/config/voice';
+import {
+  CAST,
+  castOf,
+  CROWD,
+  FOES,
+  LINES,
+  lineOf,
+  NAMED,
+  SWAY,
+  voiceKind,
+  type Bus,
+  type VoiceKind,
+} from '../../src/config/voice';
 
 /** 放つ瞬間の技名。始めの一言とは別の音源 */
 const CRIES = [...NAMED.values()].map((k) => `${k}-cry`);
-const FOES = [...RIVALS.map((r) => r.id), ...BOSS_ORDER, JOKER.id, 'hiruma', 'mido'];
+const KINDS = Object.keys(FOES) as VoiceKind[];
 
 /** 音の装置の代わり。鳴らし始めた音と、つないだ先だけを覚える */
 function rig() {
@@ -99,13 +110,22 @@ describe('声', () => {
     expect(new Set(said).size).toBe(said.length);
     for (const q of all) expect(Math.max(q.chant.length, q.release.length), q.chant).toBeLessThanOrEqual(12);
   });
-  it('強敵は全員、大技・崩れ・倒れの声がある', () => {
-    for (const id of FOES)
-      for (const k of ['big', 'hurt', 'down']) expect(filesOf(id, k).length, `${id} ${k}`).toBeGreaterThan(0);
+  it('敵は種類ごとに、始まり・攻撃・大技・痛手・倒れの台詞と、絡んでくるときの台詞がある', () => {
+    for (const id of KINDS)
+      for (const [k, L] of Object.entries(FOES[id].lines)) expect(filesOf(id, k), `${id} ${k}`).toHaveLength(L.length);
+    for (const p of PESTS) expect(filesOf(p.voice, `meet-${p.id}`), p.id).toHaveLength(1);
+    for (const [id, m] of Object.entries(MOBS)) expect(filesOf(m.voice, `meet-${id}`), id).toHaveLength(1);
+    for (const p of PESTS) expect(voiceKind(p.id, 'jerk'), p.id).toBe(p.voice);
+    for (const [id, m] of Object.entries(MOBS))
+      expect(voiceKind(`${id}0`, id === 'tour' ? 'tourist' : 'pack')).toBe(m.voice);
   });
   it('置いてある音源は、どれも知っている人物と鍵の名前で、武器ごとの束に分かれている', () => {
-    const who = new Set<string>([...HERO_IDS, ...FOES]),
-      keys = new Set([...NAMED.values(), ...CRIES]);
+    const who = new Set<string>([...HERO_IDS, ...KINDS]),
+      keys = new Set([
+        ...NAMED.values(),
+        ...CRIES,
+        ...[...PESTS.map((p) => p.id), ...Object.keys(MOBS)].map((k) => `meet-${k}`),
+      ]);
     for (const [arm, L] of Object.entries(VERSES))
       L.forEach((_, i) => keys.add(`chant-${arm}-${i + 1}`).add(`release-${arm}-${i + 1}`));
     for (const [id, packs] of Object.entries(FILES)) {
@@ -196,20 +216,20 @@ describe('声', () => {
   });
   it('同時に鳴る声は上限まで。あふれたら軽い声が譲る', async () => {
     const { v, played } = rig();
-    const foes = ['president', 'M', 'C'];
+    const foes = ['elder', 'yakara', 'lady'];
     await Promise.all([v.equip('fumiriya', 'psy'), ...foes.map((f) => v.load(f))]);
-    for (const f of foes) expect(v.say(f, 'hurt')).toBeGreaterThan(0);
+    for (const f of foes) expect(v.say(f, 'ouch')).toBeGreaterThan(0);
     expect(played).toHaveLength(CROWD);
     expect(v.say('fumiriya', 'atk')).toBe(0);
     expect(v.say('fumiriya', 'release-psy-1')).toBeGreaterThan(0);
-    // 掛け声の長さの上限で1回、譲って1回止められたものが1つだけある
-    expect(played.filter((n) => n.stop.mock.calls.length > 1)).toHaveLength(1);
+    // 敵の声のうち、譲って止められたものが1つだけある
+    expect(played.slice(0, foes.length).filter((n) => n.stop.mock.calls.length > 0)).toHaveLength(1);
   });
   it('再戦や離脱では全て止め、待っていた声も、敵の声も残さない', async () => {
     const { v, ctx, played, got } = rig();
     await v.equip('fumiriya', 'psy');
     v.say('fumiriya', 'chant-psy-1');
-    v.say('president', 'big');
+    v.say('elder', 'big');
     v.release();
     expect(played[0].stop).toHaveBeenCalled();
     await new Promise((r) => setTimeout(r, 5));
@@ -218,7 +238,7 @@ describe('声', () => {
     expect(v.say('fumiriya', 'chant-psy-1')).toBeGreaterThan(0);
     const n = got.mock.calls.length;
     ctx.currentTime = 9;
-    await v.load('president');
+    await v.load('elder');
     expect(got.mock.calls.length).toBe(n + 1);
   });
   it('配役は、主人公全員に性別・高さ・大きさがあり、スロットごとに上書きできる', () => {

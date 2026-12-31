@@ -1,3 +1,4 @@
+import { voiceKind } from '../config/voice';
 import { Vector3 } from 'three';
 import { audio } from '../audio/audio';
 import type { StoreId } from '../config/items';
@@ -81,7 +82,7 @@ export abstract class TalkFlow extends Flow {
 
   /** 絡まれ済みの人。同じ通り道では、1人（1組）に1度だけ */
   private met = new Set<string>();
-  /** 迷惑な人は、近づくと向こうから立ちはだかる */
+  /** 邪魔者は、近づくと向こうから絡んでくる */
   protected checkPest() {
     const p = this.player;
     if (this.def.theme !== 'akiba' || this.tutorial.active || p.state !== 'free' || this.talkCd > 0 || this.modeT < 0.8)
@@ -90,9 +91,13 @@ export abstract class TalkFlow extends Flow {
       key = (a: Actor) => `${l.seed}-${l.day}-${this.evening}-${a.def.party ?? a.def.id}`,
       far = (a: Actor) => Math.hypot(a.x - p.x, a.z - p.z),
       a = this.story.actors
-        .filter((q) => q.shown && (q.def.party || isPest(q.def.id)) && far(q) < JERK.near && !this.met.has(key(q)))
+        .filter((q) => q.shown && (q.def.party || isPest(q.def.id)) && far(q) < JERK.near + 9 && !this.met.has(key(q)))
         .sort((q, r) => far(q) - far(r))[0];
     if (!a) return;
+    const v = voiceKind(a.def.id, a.def.foe);
+    // 声は、近づいてくる間に読んでおく
+    void audio.voice.load(v);
+    if (far(a) >= JERK.near) return;
     this.met.add(key(a));
     // 一人の相手は、目の前まで詰め寄ってくる
     const d = far(a) || 1,
@@ -102,6 +107,7 @@ export abstract class TalkFlow extends Flow {
     this.input.release();
     audio.sfx('warn');
     this.talkTo(a);
+    if (p.hp > p.maxHp * JERK.mercy) audio.say(v, `meet-${a.def.party ?? a.def.id}`);
   }
 
   /** 本筋が進められるなら、相手の前へ連れて行って始める。金の帯を押したときと、進めずに帰ろうとしたとき */

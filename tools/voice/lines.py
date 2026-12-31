@@ -40,3 +40,10 @@ def words(root):
     """進行役のもちゃの言葉 → [(鍵, 文)]"""
     s = open(f'{root}/src/config/guide.ts', encoding='utf8').read()
     return [(f'tip-{k}', t) for k, t in re.findall(r"^  '?([a-z-]+)'?: '([^']+)',$", s, re.M)]
+
+
+def meets(root):
+    """街で絡んでくるときの台詞 → [(人, 声の種類, 文)]"""
+    s = open(f'{root}/src/story/script.ts', encoding='utf8').read()
+    one = re.findall(r"^    id: '(\w+)',\n(?:    (?!id:).*\n)*?    voice: '(\w+)',\n    rage: '([^']*)',", s, re.M)
+    return one + re.findall(r"^  (\w+): \{ voice: '(\w+)', rage: '([^']*)' \},", s, re.M)

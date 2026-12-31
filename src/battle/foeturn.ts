@@ -110,7 +110,7 @@ export function* foeTurn(F: Fight, f: Foe): Script {
     return;
   }
   const side = f.slot % 2 ? 1 : -1;
-  if (a.heavy) audio.say(f.voice, 'big');
+  audio.say(f.voice, a.heavy ? 'big' : 'yell');
   if (a.heavy || f.poise) F.director.play(SHOTS.menace, f, p, side);
   else F.director.play(SHOTS.foe, p, f, side);
   yield* F.wait(a.heavy || f.poise ? 0.55 : STEP.think, () => {

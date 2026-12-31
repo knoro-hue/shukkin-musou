@@ -7,6 +7,7 @@ import { Boss, Joker, summonBoss } from '../battle/bosses';
 import { Mob, type Foe } from '../battle/foe';
 import { DROPS } from '../config/arms';
 import { ARENAS, type ArenaId } from '../config/arenas';
+import { FOES } from '../config/voice';
 import { ENCOUNTER, FIGHT_MIN, FRIENDS, LUNGE, MERCY, RARES, TOUGH, type RareId, type SpoilId } from '../config/battle';
 import { BOSSES, FINISHER, type BossId } from '../config/bosses';
 import { STAGES, stageIndex } from '../config/stages';
@@ -216,9 +217,8 @@ export abstract class BattleFlow extends HomeFlow {
     const q = this.aimed;
     if (q) {
       p.dir = dirTo(p.x, p.z, q.x, q.z);
-      // 足先から武器の先まで入るよう、真横に近い低い所から写す
-      const yaw = p.dir + Math.PI * 0.56;
-      this.world.cam.focus = { x: (p.x + q.x) / 2, y: 1, z: (p.z + q.z) / 2, dist: 3.5, height: 0.8, yaw };
+      this.world.cam.focus = this.behind(q);
+      this.world.cam.cut();
       p.dropWeapon();
       p.draw(true, ENCOUNTER.arm);
       audio.cue('draw', 0.9);
@@ -230,6 +230,50 @@ export abstract class BattleFlow extends HomeFlow {
       this.lunge = { ref, blade, pace, x: p.x, z: p.z, go: Math.max(0, go), at: pace.lead + ENCOUNTER.hold };
     } else this.battle.step = 'shut';
     if (this.battle.step === 'shut') this.shut();
+  }
+  /** 主人公の斜め後ろから、背中越しに相手の全身を写す。壁や物に遮られない側を選ぶ */
+  private behind(q: { x: number; z: number }) {
+    const p = this.player,
+      { stage } = this.world,
+      sight = stage.sight(),
+      up = stage.lift(p.x, p.z),
+      from = new THREE.Vector3(),
+      to = new THREE.Vector3(),
+      V = ENCOUNTER.view,
+      // 相手に寄せた所を見る
+      x = p.x + (q.x - p.x) * V.aim,
+      z = p.z + (q.z - p.z) * V.aim;
+    let best = { yaw: p.dir + Math.PI - V.turn[0], dist: 1.6 },
+      most = -9;
+    for (const turn of V.turn) {
+      const yaw = p.dir + Math.PI - turn;
+      let clear: number = V.dist;
+      // 2人とも、頭から足元まで見えること
+      for (const [o, h] of [
+        [q, 1.5],
+        [q, 0.15],
+        [p, 1.5],
+        [p, 0.15],
+      ] as const) {
+        from.set(o.x, up + h, o.z);
+        to.set(x + Math.sin(yaw) * (V.dist + 0.3), up + V.up, z + Math.cos(yaw) * (V.dist + 0.3));
+        const far = from.distanceTo(to),
+          d = sight(from, to);
+        if (d < far - 0.05) clear = Math.min(clear, Math.max(1.6, (d / far) * V.dist - 0.2));
+      }
+      // 店先の台や棚に、カメラがもぐり込まない側を選ぶ
+      let tidy = clear;
+      for (const k of [1, 0.6]) {
+        from.set(x + Math.sin(yaw) * clear * k, up + V.up, z + Math.cos(yaw) * clear * k);
+        to.copy(from).setY(up - 0.2);
+        if (sight(from, to) < V.up - 0.45) tidy -= 1.5;
+      }
+      if (tidy > most + 0.3) {
+        most = tidy;
+        best = { yaw, dist: clear };
+      }
+    }
+    return { x, y: up + V.look, z, height: up + V.up, ...best };
   }
   /** 街で斬りかかる一撃：動き、始まりの場所、進む距離、当たる時刻 */
   private lunge: {
@@ -478,6 +522,11 @@ export abstract class BattleFlow extends HomeFlow {
       n = b.team.length - 1;
     b.step = 'show';
     for (const o of this.world.foes) if (o.voice) void audio.voice.load(o.voice);
+    // 始まりの一言。画面の文字と声をそろえる。珍しい敵と幹部は、専用の言葉のまま黙って出す
+    const kind = rare || !(m instanceof Mob) ? undefined : m.voice,
+      opens = kind ? FOES[kind].lines.open : [],
+      nth = Math.floor(Math.random() * opens.length);
+    if (kind) audio.say(kind, `open-${nth + 1}`);
     this.modeT = 0;
     audio.play(b.lead.foe === 'joker' ? 'joker' : 'fight');
     audio.sfx(rare ? 'perfect' : 'warn');
@@ -488,7 +537,7 @@ export abstract class BattleFlow extends HomeFlow {
       lv: m.lv,
       note: b.practice
         ? '好きなだけ試せる。時計は止まっている'
-        : (rare?.line ?? pick(m instanceof Mob ? m.def.lines : [JOKER.lines[0]])),
+        : (rare?.line ?? opens[nth] ?? pick(m instanceof Mob ? m.def.lines : [JOKER.lines[0]])),
       rare: !!rare,
     });
     this.world.cam.focus = { ...OPENING };
@@ -722,7 +771,6 @@ export abstract class BattleFlow extends HomeFlow {
     audio.voice.stopAll();
     this.ui.closeSheet();
     this.boss = null;
-    this.ui.boss(null);
     this.player.hp = this.player.maxHp;
     this.player.gauge = b.back.gauge;
     this.player.fury = b.back.fury;
@@ -777,7 +825,6 @@ export abstract class BattleFlow extends HomeFlow {
     this.player.model.closeup = false;
     this.player.dropWeapon();
     this.boss = null;
-    this.ui.boss(null);
     this.stageLight();
     this.ui.foes([]);
     this.ui.versus(null);
@@ -960,7 +1007,6 @@ export abstract class BattleFlow extends HomeFlow {
     audio.sfx('leave');
     b.gone = true;
     this.boss = null;
-    this.ui.boss(null);
     this.win();
   }
 

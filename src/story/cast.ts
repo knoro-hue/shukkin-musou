@@ -61,6 +61,16 @@ const jester = (top: number, left: number, right: number, coat: number) => (b: P
   );
 };
 
+/** 頭に巻いた布。片側に結び目が垂れる */
+const band = (c: number) => (b: Props) => {
+  const h = b.rig.origin('head'),
+    y = b.mark.top[1] - h[1] - 0.075,
+    r = b.mark.wide + 0.018;
+  b.add('head', new THREE.CylinderGeometry(r, r + 0.004, 0.04, 26, 1, true), c, { p: [0, y, 0.008] })
+    .box('head', 0.035, 0.05, 0.03, c, { p: [r, y, 0.01] })
+    .box('head', 0.03, 0.2, 0.012, c, { p: [r + 0.02, y - 0.1, 0], r: [0, 0, 0.16] });
+};
+
 /** 会話相手の見た目 */
 export const LOOKS = {
   kowaku: make('student', { variant: 'kowaku', scale: 1.08, glasses: true, extra: lanyard }),
@@ -72,6 +82,11 @@ export const LOOKS = {
   mint: make('mint', { scale: 1.02 }),
   student: make('student', { glasses: true }),
   uncle: make('uncle', { mustache: 0xb4b0ac }),
+  // 首から外した赤いネクタイを、頭に巻いている
+  drunk: make('oda', { variant: 'drunk', scale: 1.1, mustache: 0x4a3c34, extra: band(0xb8202c) }),
+  sake: make('kawabe', { variant: 'sake', scale: 1.1, glasses: true, extra: band(0x2c4a8c) }),
+  champ: make('phone', { variant: 'champ', scale: 1.12, extra: band(0xe8b820) }),
+  live: make('student', { variant: 'live', scale: 1.1, glasses: true, extra: band(0xe0508c) }),
   alex: make('alex', {
     scale: 1.2,
     extra: (b) => {

@@ -443,7 +443,6 @@ export abstract class Flow {
     this.ui.finisher(null);
     this.ui.elevator(false);
     this.ui.fade(false);
-    this.ui.boss(null);
     this.ui.combo(0);
     this.ui.toast('', 0.01);
     this.ui.focus(null);

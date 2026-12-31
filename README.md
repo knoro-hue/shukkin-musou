@@ -72,7 +72,7 @@ Source が「Deploy from a branch」のままだと、ビルド前のソース�
 
 | 時刻 | 場所 | すること |
 |---|---|---|
-| 8:00 | 秋葉原駅前 → ベルサール秋葉原 | 約250mの通勤。迷惑な人や道をふさぐ集団が日替わりで0〜2人（組）ほど現れ、近づくと絡んでくる（いきなり戦いになることもある）。話しても、殴っても、素通りしてもよい |
+| 8:00 | 秋葉原駅前 → ベルサール秋葉原 | 約250mの通勤。因縁をつける人・酔っぱらい・浮かれて暴れる人や集団が日替わりで0〜2人（組）ほど現れ、近づくとそのまま戦いになる（初日の朝は出ない。体力が35%以下なら見逃される。逃げるのは自由） |
 | 〜9:00 | 1階 → 3階 → 18階 | 街から歩いてそのまま入れる。1階のショールームから、2階で折り返すエスカレーターを2本乗り継ぎ、3階でエレベーターに乗り、自分の席に座る。9時を過ぎると遅刻 |
 | 10:00 | 18階 | 1日1件の仕事。引き受ける・断る・殴るから選ぶ |
 | 18:00 | 18階 → 秋葉原駅 | 定時。35%で残業を頼まれる。引き受ける・断る・殴り倒すから選ぶ。その後は、そのまま帰宅も、歩いて駅まで帰ることもできる |
@@ -295,7 +295,7 @@ Source が「Deploy from a branch」のままだと、ビルド前のソース�
 
 自宅の「猫の世話」で、ごはん・じゃらして遊ぶ・ブラッシングを1日1回ずつでき、経験がたまってレベルが上がります（最大20）。なつき度が60以上なら特技の休みが1回短くなり、Lv5・10・15で特別な力（続けて2回・身代わり・合わせ技）を覚えます。
 
-もちゃは物語の登場人物です。本筋・取り立て・残業の誘い・通勤路の迷惑な人との会話で、一言だけ口をはさみます（台詞は `src/story/script.ts` と `saga.ts` の `CAT`）。ふだんは自分から話しません（はじめて会ったときの挨拶だけ、吹き出しで言います。声は無し）。
+もちゃは物語の登場人物です。本筋・取り立て・残業の誘いの会話で、一言だけ口をはさみます（台詞は `src/story/script.ts` と `saga.ts` の `CAT`）。ふだんは自分から話しません（はじめて会ったときの挨拶だけ、吹き出しで言います。声は無し）。
 
 画面の端の案内（青い帯）を押すと、行き先まで自動で歩きます。会話や戦いで途切れても、終われば続きを歩き、着いたら話しかける・座るまで行います。もう一度押すか、指で動かすと止まります（道探しは `src/game/auto.ts`）。
 
@@ -435,7 +435,7 @@ PC の確認用キー：WASD/矢印 = 移動、J/Space = 殴る、1〜9 = 命令
 | 技の締めの光（全ての技の型・色・コマ数・止め・画角、5段階の区間） | `src/config/finish.ts`（進行は `src/render/finishvfx.ts`、形は `finishshapes.ts` と `dragon.ts`） |
 | 技の光（コマ数・塗りの段・影の濃さ・反転と集中線） | `src/config/celfx.ts` |
 | 宙での体の傾き | `src/config/turns.ts` の `DIVE` |
-| 通勤路の迷惑な人と集団（人数・確率・場所・いきなり戦いになる割合） | `src/config/street.ts` の `JERK`・`PARTY`・`SPOTS`（台詞は `src/story/script.ts`） |
+| 通勤路の迷惑な人と集団（人数・確率・場所・見逃される体力） | `src/config/street.ts` の `JERK`・`PARTY`・`SPOTS`（台詞は `src/story/script.ts`） |
 | 歩道の柵、駅前のターミナル、車の通り道 | `src/config/street.ts` の `RAILS`・`TERMINAL`・`LANES`（走らせるのは `src/stage/traffic.ts`） |
 | 結晶盤（網の形・効き目・能力・値段） | `src/config/crystal.ts` |
 | 結晶盤の見た目（星空・線・結晶とカメラ）。文字札と操作は `src/ui/boardui.ts` | `src/render/cosmos.ts` |
@@ -614,7 +614,7 @@ README の動画は `node tools/look/record.mjs <出力フォルダ> walk harise
 - **勝った後**：とどめの余韻 → 上半身に寄って決め台詞（声と縦書きの文字）→ 戦績、と進みます。武器をしまう動きは挟みません。台詞は `heroes.ts` の `win`
 - **魔導書の手**：両腕の形だけを `src/config/rites.ts` に位置と向きで書き、腕の骨を合わせます。術は2通りです。ふつうの術は、右を向いて右手の本を読み、顔のカットインの後、体だけを30度相手へ回して左手で放ちます。カットインが終わる時には左手まで差し出し終え、光を集めて一瞬溜め、放つ瞬間に視野・逆光・揺れを強めます（時間割と強さは `src/config/esper.ts`、進行は `src/battle/esper.ts`）。奥義・最終奥義・ユニット奥義は道が別で、始めから終わりまで相手へ正面を向いたまま、本を閉じてしまい、合掌して唱え、力を溜めてから放ちます（`rites.ts` の `square` が、元の動きの半身を打ち消します）
 - **技ごとの光**：どの技にも1つずつ、専用の光があります（`src/render/arts.ts`）。暗転の色・飛ばし方・止まる長さは `src/config/finales.ts`
-- **声**：すべて先に書き出した音源を鳴らします。遊んでいる最中の合成はしません。主人公の声は AI の音声合成（Irodori-TTS）、強敵の声は人の録音です（`src/audio/voice.ts` の `VoiceController`）。音は `BGM`・`SFX`・`VOICE`・`CUTIN_VOICE` に分かれ、カットインの声が鳴る間は曲と効果音を下げます。間隔・同時に鳴る数・優先・響き・抑揚（`FEELS`）・速さの揺らぎ（`SWAY`）は `src/config/voice.ts`。同じ声は続けて鳴らず、読めない音源は無音で進みます
+- **声**：すべて先に書き出した音源を鳴らします。遊んでいる最中の合成はしません。主人公も敵も、AI の音声合成（Irodori-TTS）です。敵は7種類の声（`manifest.json` の `foes`）を、役回りごとに使い分けます（`src/config/voice.ts` の `voiceKind`）（`src/audio/voice.ts` の `VoiceController`）。音は `BGM`・`SFX`・`VOICE`・`CUTIN_VOICE` に分かれ、カットインの声が鳴る間は曲と効果音を下げます。間隔・同時に鳴る数・優先・響き・抑揚（`FEELS`）・速さの揺らぎ（`SWAY`）は `src/config/voice.ts`。同じ声は続けて鳴らず、読めない音源は無音で進みます
 - **決め台詞**：どの技にも、短い詠唱と決め台詞が1組ずつあります（`src/config/verses.ts`）。詠唱は技を出すたびに唱え、顔のカットインは戦いの初回だけです（魔導書は毎回）
 - **打つ姿勢**：配布モーションは腰を深く落としたものが多いので、人物の脚に合わせて腰を起こし、床についた足はその場に留めます（`rig.ts` の `stand`）。素手と蹴りは、技ごとに手足の届く長さを測り、相手に当たる所まで踏み込みます（間合いは `turns.ts` の `BARE`）
 - **キャラ設定**：スタート画面の「キャラ設定」で、キャラ・服装・カラーを選び、「この姿に決める」で残します。続きの保存があれば、その姿も替わります
@@ -640,7 +640,7 @@ README の動画は `node tools/look/record.mjs <出力フォルダ> walk harise
 
 系統と武器の名前：`fists`（革手袋）、`rulers`（双刀）、`harisen`（大太刀）、`stapler`（銃）、`psy`（魔導書）。
 
-声：`shino`（シノ）、`shibu`（シブ）、`fumiriya`（フミリヤ）。強敵は `src/config/bosses.ts` と `rivals.ts` の id。
+声：`shino`（シノ）、`shibu`（シブ）、`fumiriya`（フミリヤ）。敵は `yakara`（柄の悪い男）、`drunk`（酔っぱらい）、`hype`（浮かれた若者）、`office`（会社員）、`lady`（女性）、`elder`（重役）、`joker`。
 
 | スロット | 鍵 | 場面 | 響き | 今の音源 |
 | --- | --- | --- | --- | --- |
@@ -652,7 +652,8 @@ README の動画は `node tools/look/record.mjs <出力フォルダ> walk harise
 | 決め台詞 | `win-<番号>` | 勝利ポーズ | あり | あり（合成音声） |
 | セリフ | `tech-<系統>-<1〜8>` | 技の名前（`src/config/moves.ts` の並び順） | なし | なし |
 | セリフ | `intro` `start` | 主人公選び・戦いの始まり | なし | なし |
-| セリフ | `big` `down` `start` | 強敵の大技・倒れたとき・始まり | 大技だけ少し | 大技と倒れたとき |
+| セリフ | `meet-<人>` `open` | 敵が絡んでくるとき・戦いの始まり | なし | あり（合成音声） |
+| 掛け声 | `yell` `big` `ouch` `down` | 敵の攻撃・大技・痛手・倒れたとき | 大技だけ少し | あり（合成音声） |
 
 ### 声の配役（`voice/manifest.json`）
 
@@ -661,6 +662,7 @@ README の動画は `node tools/look/record.mjs <出力フォルダ> walk harise
 | 項目 | 意味 | 変えたとき |
 | --- | --- | --- |
 | `voices` | 声の説明（`caption`）、場面ごとの演技の指定、掛け声の文 | 書き出し直す |
+| `foes` | 敵の声の種類ごとの説明・演技・台詞 | 書き出し直す |
 | `gender` | `female` か `male` | ビルドだけ |
 | `pitchSemitones` | 鳴らすときの高さ（半音）。速さも一緒に変わる | ビルドだけ |
 | `gainDb` | 鳴らすときの大きさ（dB） | ビルドだけ |
@@ -690,6 +692,5 @@ iPhone は、画像や音の合計が上限を超えるとページごと落と�
 - 猫の歩き・走り：`python3 -I tools/cat/gait.py <Fox.glb> src/motion/gait.json`（Khronos glTF Sample Assets の Fox から関節の角度だけを取り出す）
 - 書体：`python3 tools/font/subset.py <元の書体のフォルダ>`（要 fonttools・brotli）。画面の文章に新しい漢字を足したら作り直す。足りないと単体テスト「見た目」が落ちる
 - 路面・壁・空：`tools/photo/bake.py`（Poly Haven の元画像から `src/photo` を作る）
-- 強敵の掛け声：`python3 -I tools/voice/build.py <素材のフォルダ> voice`（要 numpy・ffmpeg）
-- 主人公の声：`python tools/voice/speak.py <Irodori-TTS のフォルダ> <v5-Small の model.safetensors> voice [鍵の始まり]`（要 ffmpeg。GPU は無くてもよい）。セリフを変えたら書き出し直す
+- 主人公と敵の声：`python tools/voice/speak.py <Irodori-TTS のフォルダ> <v5-Small の model.safetensors> voice [鍵の始まり か 人物/鍵の始まり]`（要 ffmpeg。GPU は無くてもよい）。セリフを変えたら書き出し直す
 - 街：`node tools/city/bake.mjs <PLATEAUのデータ> src/city/akiba.bin`

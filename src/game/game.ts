@@ -963,28 +963,23 @@ export class Game extends MenuFlow {
     );
     ui.status(l);
     ui.arena(this.fighting);
-    // 強敵の体力は上に大きく、ほかの敵は頭の上に出す
+    // 敵の体力は頭の上に出す。強敵は一回り大きく、弱点も添える。こちらが攻める間は、名前を外して棒だけにする
     const top = this.boss?.alive
       ? this.boss
       : w.living.find((f) => f instanceof Mob && (f.shine > 0 || f.maxHp > 700 || f.poise > 0));
-    ui.boss(
-      top ? `Lv${top.lv} ${top.name}` : null,
-      top ? top.hp / top.maxHp : 0,
-      top?.weak ?? null,
-      top ? top.guard / top.maxGuard : 1,
-    );
     ui.foes(
-      p.special || !w.fight || w.fight.phase === 'attack'
+      p.special || !w.fight
         ? []
-        : w.living
-            .filter((f) => f !== top)
-            .map((f) => ({
-              ...w.cam.project(f.x, f.y + f.model.height + 0.28, f.z),
-              name: `Lv${f.lv} ${f.name}`,
-              hp: f.hp / f.maxHp,
-              guard: f.guard / f.maxGuard,
-              on: w.fight?.busyTurn === false && f === w.fight.target,
-            })),
+        : w.living.map((f) => ({
+            ...w.cam.project(f.x, f.y + f.model.height + 0.28, f.z),
+            name: `Lv${f.lv} ${f.name}`,
+            grand: f === top,
+            weak: f === top ? f.weak : null,
+            bare: w.fight?.phase === 'attack',
+            hp: f.hp / f.maxHp,
+            guard: f.guard / f.maxGuard,
+            on: w.fight?.busyTurn === false && f === w.fight.target,
+          })),
     );
     ui.stick(this.input.stick);
     ui.punch(!!this.victim);
@@ -1005,6 +1000,15 @@ export class Game extends MenuFlow {
       F = w.fight;
     if (!F || p.special) return null;
     return {
+      vital: {
+        hp: p.hp,
+        maxHp: p.maxHp,
+        zeal: p.gauge,
+        zealTop: p.gaugeTop,
+        fury: p.fury,
+        furyTop: p.furyTop,
+        solo: p.furyCost('solo'),
+      },
       phase: F.phase,
       style: p.styleId,
       target: F.target.name,

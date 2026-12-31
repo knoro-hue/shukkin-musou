@@ -1,13 +1,13 @@
 {
   "voices": {
     "shino": {
-      "caption": "澄んだ声の若い女性。凛としていて、芯が強い。",
-      "chant": "[low, solemn]{}",
-      "release": "[cold, commanding]<forceful>{}</forceful>",
-      "cry": "[furious, shouting]<forceful>{}</forceful>",
-      "win": "[calm, relieved]{}",
-      "shout": "[sharp, forceful shout]<forceful>{}</forceful>",
-      "hurt": "[pained, breathy]{}",
+      "caption": "やや高めの、凛々しくて冷たい女性の声。感情を抑えた、低い抑揚の、かっこいい話し方。アニメの女騎士。",
+      "chant": "[cool, calm, low intonation]{}",
+      "release": "[cold, sharp, commanding]<forceful>{}</forceful>",
+      "cry": "[cold, fierce, commanding shout]<forceful>{}</forceful>",
+      "win": "[cool, composed]{}",
+      "shout": "[cool, sharp shout]<forceful>{}</forceful>",
+      "hurt": "[suppressed pain, short]{}",
       "atk": [
         "はっ！",
         "たあっ！",
@@ -22,8 +22,10 @@
       "hurtLines": [
         "くっ！",
         "うっ！",
-        "ああっ！"
-      ]
+        "まだよ！"
+      ],
+      "sample": "私はシノ。剣の道に、迷いはない。来るなら、覚悟を決めなさい。一太刀で終わらせる。",
+      "seed": 3
     },
     "shibu": {
       "caption": "大人びた、低めで艶のある声の若い女性。余裕があり、どこか妖しい。",
@@ -101,6 +103,188 @@
       "gender": "male",
       "pitchSemitones": 0,
       "gainDb": 0
+    },
+    "hype": {
+      "gender": "male",
+      "pitchSemitones": -2,
+      "gainDb": 0
+    }
+  },
+  "foes": {
+    "yakara": {
+      "caption": "柄の悪い中年の男。低くどすの利いた、しゃがれた声。けんか腰。",
+      "sample": "おい、どこ見て歩いてんだ。なめてんのか、こら。ただじゃおかねえぞ。",
+      "style": "[angry, rough shout]{}",
+      "lines": {
+        "open": [
+          "やんのか、コラ！",
+          "ぶっ飛ばすぞ！"
+        ],
+        "yell": [
+          "オラァ！",
+          "くらえ！"
+        ],
+        "big": [
+          "覚悟しろ！"
+        ],
+        "ouch": [
+          "いってえ！",
+          "この野郎！"
+        ],
+        "down": [
+          "覚えてろよ……"
+        ]
+      }
+    },
+    "drunk": {
+      "caption": "ひどく酔っぱらった中年の男。ろれつの回らない、間延びした声。",
+      "sample": "ひっく、なんだよぉ。俺はまだまだ、飲めるんだぞぉ。もう一杯、持ってこぉい。",
+      "style": "[drunk, slurred]{}",
+      "lines": {
+        "open": [
+          "かかってこぉい！",
+          "酔ってねえってば！"
+        ],
+        "yell": [
+          "うぃー！",
+          "どっこいしょー！"
+        ],
+        "big": [
+          "一気に、いくぞぉ！"
+        ],
+        "ouch": [
+          "いてえよぉ！",
+          "目が回るぅ！"
+        ],
+        "down": [
+          "もう、飲めない……"
+        ]
+      }
+    },
+    "hype": {
+      "caption": "興奮して浮かれた若い男。高めで明るく、勢いのある声。",
+      "sample": "うわあ、最高だよ！今日は人生でいちばんの日だ！みんな、盛り上がっていこうぜ！",
+      "style": "[excited, shouting]{}",
+      "lines": {
+        "open": [
+          "いくぜ、いくぜー！",
+          "盛り上がってきたー！"
+        ],
+        "yell": [
+          "いえーい！",
+          "それー！"
+        ],
+        "big": [
+          "最高潮だー！"
+        ],
+        "ouch": [
+          "いたいって！",
+          "マジか！"
+        ],
+        "down": [
+          "もう無理……"
+        ]
+      }
+    },
+    "office": {
+      "caption": "気弱でまじめな会社員の若い男。少しあわてた声。",
+      "sample": "あの、すみません。急にそういうことをされると、とても困ります。やめてください。",
+      "style": "[nervous, shouting]{}",
+      "lines": {
+        "open": [
+          "やめてください！",
+          "訴えますよ！"
+        ],
+        "yell": [
+          "えいっ！",
+          "このっ！"
+        ],
+        "big": [
+          "本気ですよ！"
+        ],
+        "ouch": [
+          "痛いです！",
+          "ひどい！"
+        ],
+        "down": [
+          "早退します……"
+        ]
+      }
+    },
+    "lady": {
+      "caption": "落ち着いた大人の女性。はっきりした、気の強い声。",
+      "sample": "ちょっと、どういうつもりなの。いい加減にしないと、本気で怒りますよ。",
+      "style": "[annoyed, sharp]{}",
+      "lines": {
+        "open": [
+          "いい度胸ね！",
+          "怒りますよ！"
+        ],
+        "yell": [
+          "はいっ！",
+          "そこ！"
+        ],
+        "big": [
+          "お仕置きです！"
+        ],
+        "ouch": [
+          "痛っ！",
+          "何するの！"
+        ],
+        "down": [
+          "もう帰ります……"
+        ]
+      }
+    },
+    "elder": {
+      "caption": "威厳のある初老の男。低く太い、よく通る声。会社の重役。",
+      "sample": "君は、自分が何をしているのか分かっているのかね。身の程を、教えてやろう。",
+      "style": "[commanding, stern]{}",
+      "lines": {
+        "open": [
+          "身の程を知れ！",
+          "教育が必要だな。"
+        ],
+        "yell": [
+          "甘い！",
+          "ぬるいわ！"
+        ],
+        "big": [
+          "思い知れ！"
+        ],
+        "ouch": [
+          "ぐっ、貴様！",
+          "無礼者！"
+        ],
+        "down": [
+          "この私が……"
+        ]
+      }
+    },
+    "joker": {
+      "caption": "不気味で芝居がかった、謎めいた道化の男。ねっとりとした、余裕のある声。",
+      "sample": "ようこそ、夜の舞台へ。切り札は、最後まで見せないものだよ。ふふふ。",
+      "style": "[theatrical, sinister]{}",
+      "lines": {
+        "open": [
+          "さあ、開演だ。",
+          "遊ぼうか。"
+        ],
+        "yell": [
+          "ほら！",
+          "そこだ！"
+        ],
+        "big": [
+          "切り札だ！"
+        ],
+        "ouch": [
+          "やるねえ！",
+          "おっと！"
+        ],
+        "down": [
+          "お見事……"
+        ]
+      }
     }
   }
 }
