@@ -94,26 +94,36 @@ export const ABILITIES = {
   rage: ['逆境', 'HPが半分以下の間、威力が50%上がる'],
   finisher: ['覇気', '必殺・奥義の威力が50%上がる'],
   breaker: ['粉砕', '体勢を崩した相手への威力が50%上がる'],
+  charge: ['溜め', '「防御」の次に出す攻撃・技・必殺の威力が2倍になる'],
+  rampage: ['無双', '敵を倒すと、続けてもう1度動ける'],
   triple: ['連撃の極み', '通常攻撃の判定が、さらに1回増える'],
   opening: ['一番槍', '戦いの最初の攻撃が、必ず会心になる'],
   spirit: ['闘魂', '会心が出るたびに、闘気が5たまる'],
   probe: ['急所突き', '弱点を突くたびに、やる気が8たまる'],
   gale: ['疾風', '自分の番が3回来るたびに、続けてもう1度動ける'],
+  pursuit: ['追い打ち', '相手の体勢を崩すと、続けてもう1度動ける'],
+  spotless: ['無傷の集中', '戦いで1度も打たれていない間、威力が30%上がる'],
   sure: ['心眼の極み', '通常攻撃が、必ず会心になる'],
   phoenix: ['不死鳥', '1戦に1度、倒れてもHP50%で立ち上がる'],
   breath: ['深呼吸', '戦いが始まると、HPが30%回復する'],
   drain: ['吸命', '与えたダメージの5%だけ、HPが回復する'],
   thorns: ['茨', '受けたダメージと同じだけ、相手に返す'],
+  mindshield: ['気合いの盾', '受けるダメージの40%を、HPの代わりにやる気で受ける'],
+  stoic: ['仁王立ち', '受けるダメージが半分になる。代わりに、見切りと受け流しが出なくなる'],
   sturdy: ['金剛の極み', '1回に受けるダメージが、最大HPの25%を超えない'],
   brim: ['満ちる意欲', '戦いが始まると、やる気が満タンになる'],
   arts: ['奥伝', '技の威力が40%上がる'],
   prism: ['精霊の加護', '属性の力が2倍になる'],
   ignite: ['闘気開放', '戦いが始まると、闘気が50回復する'],
+  overdraw: ['身を削る', 'やる気が足りない技も、足りない分をHPで払って出せる'],
+  allweak: ['万象の弱点', 'どの属性の攻撃でも、必ず弱点を突いたことになる'],
   ember: ['闘気の極み', '必殺・奥義を使っても、闘気が50残る'],
   rich: ['黄金', '手に入るお金が50%増える'],
   lure: ['招き猫', '珍しい敵が、2倍現れやすくなる'],
   jewel: ['宝石商', '手に入るジェムが2倍になる'],
   mine: ['採掘', '手に入るカケラが50%増える'],
+  giant: ['大物狩り', '役職者や名のある強敵との戦いで、威力が30%上がる'],
+  victory: ['勝利の余韻', '戦いに勝つと、HPとやる気が30%戻る'],
   jackpot: ['黄金の極み', 'お金・カケラ・ジェムが、さらに1.5倍になる'],
   combo: ['闘心', '通常攻撃でたまる闘気が2倍になる'],
   insight: ['見切りの才', '見切り・受け流しのたびに、やる気が15たまる'],
@@ -134,6 +144,13 @@ export const ABILITY = {
   probe: 8,
   insight: 15,
   feast: 0.1,
+  charge: 2,
+  spotless: 1.3,
+  giant: 1.3,
+  mindshield: 0.4,
+  stoic: 0.5,
+  victory: 0.3,
+  /** やる気1が、最大HPのどれだけに当たるか。気合いの盾と、身を削るで使う */ breathOf: 0.006,
   /** 何番ごとに続けて動けるか */ gale: 3,
 };
 
@@ -144,7 +161,7 @@ interface PathDef {
   /** 主に使うカケラ */ shard: ShardId;
   /** 4つの枝で上がる能力。外側・外側・内側・内側 */ arms: [TraitId, TraitId, TraitId, TraitId];
   /** 外側の枝の途中。省くと、この方向の能力値 */ turn?: [TraitId, TraitId];
-  /** 枝の先の能力4つと、いちばん奥の1つ */ tips: [AbilityId, AbilityId, AbilityId, AbilityId, AbilityId];
+  /** 枝の先の能力4つ、いちばん奥の1つ、いちばん外の2つ */ tips: readonly AbilityId[];
 }
 export const PATHS: Record<PathId, PathDef> = {
   str: {
@@ -153,7 +170,7 @@ export const PATHS: Record<PathId, PathDef> = {
     color: '#ff7a5c',
     shard: 'guts',
     arms: ['hit', 'crush', 'power', 'grand'],
-    tips: ['double', 'breaker', 'rage', 'finisher', 'triple'],
+    tips: ['double', 'breaker', 'rage', 'finisher', 'triple', 'rampage', 'charge'],
   },
   dex: {
     mark: '技',
@@ -161,7 +178,7 @@ export const PATHS: Record<PathId, PathDef> = {
     color: '#ffd45c',
     shard: 'cost',
     arms: ['keen', 'swift', 'burst', 'weak'],
-    tips: ['opening', 'gale', 'spirit', 'probe', 'sure'],
+    tips: ['opening', 'gale', 'spirit', 'probe', 'sure', 'spotless', 'pursuit'],
   },
   luck: {
     mark: '運',
@@ -169,7 +186,7 @@ export const PATHS: Record<PathId, PathDef> = {
     color: '#66ecec',
     shard: 'post',
     arms: ['money', 'shard', 'rare', 'gem'],
-    tips: ['rich', 'mine', 'lure', 'jewel', 'jackpot'],
+    tips: ['rich', 'mine', 'lure', 'jewel', 'jackpot', 'giant', 'victory'],
   },
   int: {
     mark: '智',
@@ -178,7 +195,7 @@ export const PATHS: Record<PathId, PathDef> = {
     shard: 'meet',
     arms: ['zeal', 'fury', 'tech', 'elem'],
     turn: ['haste', 'calm'],
-    tips: ['brim', 'ignite', 'arts', 'prism', 'ember'],
+    tips: ['brim', 'ignite', 'arts', 'prism', 'ember', 'overdraw', 'allweak'],
   },
   vit: {
     mark: '体',
@@ -186,7 +203,7 @@ export const PATHS: Record<PathId, PathDef> = {
     color: '#6fe39a',
     shard: 'post',
     arms: ['life', 'guard', 'regen', 'leech'],
-    tips: ['phoenix', 'thorns', 'breath', 'drain', 'sturdy'],
+    tips: ['phoenix', 'thorns', 'breath', 'drain', 'sturdy', 'stoic', 'mindshield'],
   },
 };
 /** 鍛錬や一覧に並べる順 */
@@ -200,7 +217,7 @@ export interface Node {
   id: string;
   /** 方向。境目の結晶は、右回りで手前の方向 */ path: PathId;
   /** 境目の結晶の、もう片方の方向 */ also?: PathId;
-  /** 中心から何段目か（0〜7） */ tier: number;
+  /** 中心から何段目か（0〜8） */ tier: number;
   /** 大きさ：ふつう、大きい、能力 */ size: 0 | 1 | 2;
   name: string;
   gifts: Partial<Traits>;
@@ -211,10 +228,10 @@ export interface Node {
   /** つながる結晶 */ links: string[];
 }
 /** 段ごとの、上がる量の倍率・お金・カケラ */
-const GROW = [1, 1.3, 1.6, 2, 2.6, 3.4, 0, 0],
-  MONEY = [1_000, 2_000, 4_000, 9_000, 20_000, 42_000, 90_000, 200_000],
-  SHARD = [2, 3, 5, 9, 15, 24, 40, 70],
-  /** 段の中心からの距離 */ FAR = [1.9, 3.3, 4.8, 6.3, 7.9, 9.5, 11.4, 13.4],
+const GROW = [1, 1.3, 1.6, 2, 2.6, 3.4, 0, 0, 0],
+  MONEY = [1_000, 2_000, 4_000, 9_000, 20_000, 42_000, 90_000, 130_000, 200_000],
+  SHARD = [2, 3, 5, 9, 15, 24, 40, 52, 70],
+  /** 段の中心からの距離 */ FAR = [1.9, 3.3, 4.8, 6.3, 7.9, 9.5, 11.4, 13.4, 13.4],
   /** 大きい結晶の、量と値段の倍率 */ BIG = 1.8;
 /** 1つの方向の形。[名前, 段, 角度(度), 大きさ, 上がる能力（0〜3 は枝、main は能力値、turn は枝の途中）, つながる元] */
 type Slot = [string, number, number, 0 | 1 | 2, string, string[]];
@@ -222,9 +239,9 @@ const SHAPE: Slot[] = [
   ['r', 0, 0, 1, 'main', ['core']],
   ['a1', 1, -17, 0, '0', ['r']],
   ['b1', 1, 17, 0, '1', ['r']],
-  ['a2', 2, -20.5, 0, '0', ['a1']],
+  ['a2', 2, -19, 0, '0', ['a1']],
   ['m2', 2, 1, 0, 'main', ['a1', 'b1']],
-  ['b2', 2, 21, 0, '1', ['b1']],
+  ['b2', 2, 19.5, 0, '1', ['b1']],
   ['a3', 3, -25, 1, '0', ['a2']],
   ['c3', 3, -8, 0, '2', ['m2']],
   ['d3', 3, 9, 0, '3', ['m2']],
@@ -243,7 +260,9 @@ const SHAPE: Slot[] = [
   ['C', 6, -9, 2, 'tip2', ['c5', 'm5']],
   ['D', 6, 9, 2, 'tip3', ['m5', 'd5']],
   ['B', 6, 25, 2, 'tip1', ['b5']],
-  ['Z', 7, 0, 2, 'tip4', ['C', 'D']],
+  ['P', 7, -18, 2, 'tip5', ['A', 'C']],
+  ['Q', 7, 18, 2, 'tip6', ['D', 'B']],
+  ['Z', 8, 0, 2, 'tip4', ['C', 'D']],
 ];
 /** 境目の結晶。[名前, 段, 大きさ, 手前の方向のつながる元, 次の方向のつながる元] */
 const SEAMS: [string, number, 0 | 1 | 2, string, string][] = [
@@ -262,7 +281,8 @@ function priceOf(tier: number, size: number, a: ShardId, b?: ShardId): Price {
     for (const s of b ? [a, b] : [a]) out[s] = (out[s] ?? 0) + Math.round(b ? n * 0.5 : n);
   }
   if (tier === 6) out.top = 2;
-  if (tier === 7) Object.assign(out, { top: 5, trump: 2 });
+  if (tier === 7) Object.assign(out, { top: 3, trump: 1 });
+  if (tier === 8) Object.assign(out, { top: 5, trump: 2 });
   return out;
 }
 export const CORE = 'core';

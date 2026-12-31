@@ -1,3 +1,4 @@
+import { DROPS } from '../config/arms';
 import * as THREE from 'three';
 import { UNIT_FINISH, WEAPON_FINISH, type FinishVfx } from '../config/finish';
 import { Timeline, WINDOWS } from '../battle/timeline';
@@ -140,9 +141,16 @@ export class Player {
     return this.mine;
   }
   /** 猫の応援が続く、残りの手番 */ cheerN = 0;
+  /** 防御で溜めた、次の一手の倍率 */ surge = 1;
+  /** この戦いで、まだ打たれていない */ clean = false;
   /** 威力の倍率 */ get might() {
     return (
-      this.power * this.arm.atk * (this.cheerN > 0 ? CHEER : 1) * (this.hp <= this.maxHp / 2 ? 1 + this.fx('rage') : 1)
+      this.surge *
+      (this.clean && this.can('spotless') ? ABILITY.spotless : 1) *
+      this.power *
+      this.arm.atk *
+      (this.cheerN > 0 ? CHEER : 1) *
+      (this.hp <= this.maxHp / 2 ? 1 + this.fx('rage') : 1)
     );
   }
   /** やる気の上限。限界突破で増える */
@@ -360,7 +368,14 @@ export class Player {
       return;
     }
     dmg *= PLAYER.damageTakenMul * this.taken * (guarding ? GUARD.taken * (this.gift('aegis') ? GIFT.aegis : 1) : 1);
+    if (this.can('stoic')) dmg *= ABILITY.stoic;
     if (this.can('sturdy')) dmg = Math.min(dmg, this.maxHp * ABILITY.sturdy);
+    if (this.can('mindshield')) {
+      const part = Math.min(dmg * ABILITY.mindshield, this.gauge * this.breath);
+      this.gauge -= part / this.breath;
+      dmg -= part;
+    }
+    this.clean = false;
     this.hp = Math.max(0, this.hp - dmg);
     this.model.flash(0xff3030, 0.14);
     audio.sfx('hurt');
@@ -598,11 +613,20 @@ export class Player {
   }
 
   // --- 威力 ---
+  /** 弱点を突いているか */
+  pierces(f: Foe) {
+    return f.weak === this.element.kind || this.can('allweak');
+  }
+  /** やる気1で払える体力 */
+  get breath() {
+    return this.maxHp * ABILITY.breathOf;
+  }
   /** 属性と弱点による威力の倍率 */
   bite(f: Foe) {
     return (
-      (f.weak === this.element.kind ? INFUSE.weak + this.fx('weak') : 1) *
+      (this.pierces(f) ? INFUSE.weak + this.fx('weak') : 1) *
       (f.broken && this.can('breaker') ? ABILITY.breaker : 1) *
+      (this.can('giant') && (f.isBoss || (f.civil?.who ?? '') in DROPS) ? ABILITY.giant : 1) *
       (this.element.kind === 'earth' ? INFUSE.power : 1) *
       (this.element.kind === 'bolt' ? 1 + INFUSE.shock * this.arm.elem : 1)
     );
@@ -620,8 +644,8 @@ export class Player {
       el = this.element;
     if (w.practice) return;
     if (f.hp <= 0 && this.can('feast')) this.heal(this.maxHp * ABILITY.feast);
-    if (f.weak === el.kind && this.can('probe')) this.addGauge(ABILITY.probe);
-    if (f.weak === el.kind && w.time - this.weakT > 0.7) {
+    if (this.pierces(f) && this.can('probe')) this.addGauge(ABILITY.probe);
+    if (this.pierces(f) && w.time - this.weakT > 0.7) {
       this.weakT = w.time;
       tell(TEXT.weak, f.x, f.isBoss ? 3.4 : 2.7, f.z, 'perfect');
     }

@@ -60,6 +60,8 @@ export class Fight {
   /** 防御を選んだ */ guarding = false;
   /** 見切り・受け流しの後で、次の攻撃が必ず会心になる */ opened = false;
   /** まだ1度も攻撃していない */ fresh = true;
+  /** 防御で力を溜めている */ private charged = false;
+  /** いまの手で、体勢を崩した相手がいる */ private shaken = false;
   /** 疾風で続けて動けるまでに、数えた番 */ private beat = 0;
   /** 道具を1つ減らす。無ければ false */ onItem: (id: ItemId) => boolean = () => false;
   /** 経過した主人公の手番 */ rounds = 0;
@@ -85,6 +87,8 @@ export class Fight {
     this.director.crowd = () => this.w.living;
     this.director.zoom = STANCES[this.p.styleId].cam;
     this.director.bound = this.w.stage.def.theme === 'akiba' ? 99 : 8.4;
+    this.p.surge = 1;
+    this.p.clean = true;
     this.p.lives = this.p.fx('revive') ? 1 : 0;
     this.p.gauge = Math.max(this.p.gauge, ZEAL.start + (this.p.has('zeal1') ? BOOST.start : 0));
   }
@@ -160,7 +164,10 @@ export class Fight {
   }
   blocked(c: Command): string {
     const p = this.p;
-    if (c.kind === 'tech' && !this.w.practice && p.gauge < this.cost(c.m)) return 'やる気が足りない';
+    if (c.kind === 'tech' && !this.w.practice && p.gauge < this.cost(c.m)) {
+      if (!p.can('overdraw')) return 'やる気が足りない';
+      if (this.debt(c.m) >= p.hp) return 'やる気もHPも足りない';
+    }
     if (c.kind === 'special') {
       if (p.fury < p.furyCost('solo') || this.w.practice === 'calm') return `闘気が${p.furyCost('solo')}たまると使える`;
       if (c.want === 'arte' && !p.arteReady) return `闘気が${p.furyCost('arte')}たまると使える`;
@@ -179,6 +186,10 @@ export class Fight {
   cost(m: MoveDef) {
     const { p } = this;
     return Math.round((m.cost * p.thrift * (p.has('zeal4') ? BOOST.thrift : 1)) / p.arm.skill);
+  }
+  /** やる気の足りない分を、体力で払うときの量 */
+  private debt(m: MoveDef) {
+    return Math.max(0, this.cost(m) - this.p.gauge) * this.p.breath;
   }
   get techs() {
     return techsOf(this.p.styleId, this.p.arm.rank);
@@ -399,13 +410,25 @@ export class Fight {
     this.phase = 'watch';
     p.vivid = c.kind === 'tech' || c.kind === 'special';
     let weight: number = WEIGHT.attack;
+    const blow = c.kind === 'attack' || c.kind === 'tech' || c.kind === 'special',
+      crowd = w.living.length;
+    this.shaken = false;
+    if (blow && this.charged) {
+      p.surge = ABILITY.charge;
+      this.charged = false;
+    }
     if (c.kind === 'attack') {
       w.events.tutorial('command');
       yield* performMove(this, this.attack, f, false);
     } else if (c.kind === 'tech') {
       weight = WEIGHT.tech;
       const cost = w.practice ? 0 : this.cost(c.m),
-        alive = w.living.length;
+        alive = w.living.length,
+        debt = w.practice ? 0 : this.debt(c.m);
+      if (debt) {
+        p.hp = Math.max(1, p.hp - debt);
+        w.events.popup(`HP−${Math.round(debt)}`, p.x, 2.2, p.z, 'ouch');
+      }
       p.gauge = Math.max(0, p.gauge - cost);
       p.addFury(FURY.tech.base + c.m.cost * FURY.tech.cost);
       w.events.tutorial('skill');
@@ -434,7 +457,8 @@ export class Fight {
       p.addFury(FURY.guard);
       p.heal(p.maxHp * GUARD.heal);
       w.fx.ring(p.x, p.z, 2, 0x9ad0ff, 0.5);
-      w.events.popup('守りを固めた', p.x, 2.5, p.z, 'word');
+      this.charged = p.can('charge');
+      w.events.popup(this.charged ? '力を溜めた' : '守りを固めた', p.x, 2.5, p.z, 'word');
       audio.sfx('guard');
       yield* this.wait(0.55, () => p.model.pose('parry', 0.2, 16));
     } else {
@@ -445,11 +469,14 @@ export class Fight {
     this.phase = 'watch';
     this.engage([]);
     if (p.cheerN) p.cheerN--;
-    if (c.kind === 'attack' || c.kind === 'tech' || c.kind === 'special') this.fresh = false;
+    if (blow) this.fresh = false;
+    p.surge = 1;
     // 疾風：間を空けずに、もう一度動く
     const gale = p.can('gale') && ++this.beat >= ABILITY.gale;
     if (gale) this.beat = 0;
-    if (w.living.length && (gale || Math.random() < p.fx('again'))) {
+    // 無双と追い打ち：倒すか崩した手の後は、続けて動ける
+    const press = blow && ((p.can('rampage') && w.living.length < crowd) || (p.can('pursuit') && this.shaken));
+    if (w.living.length && (gale || press || Math.random() < p.fx('again'))) {
       weight = 0;
       w.events.popup(TEXT.again, p.x, 2.7, p.z, 'perfect');
     }
@@ -490,6 +517,7 @@ export class Fight {
   /** 体勢が崩れた瞬間 */
   onBreak(f: Foe) {
     const { fx, events } = this.w;
+    this.shaken = true;
     events.popup(TEXT.broke, f.x, f.model.height + 0.9, f.z, 'perfect');
     fx.blaze.sign(
       { x: f.x, y: 1.2, z: f.z },
@@ -519,6 +547,7 @@ export class Fight {
 
   /** 敵の1撃に、自動でどう反応するか。大技は受け流せない */
   react(a: FoeAct): React {
+    if (this.p.can('stoic')) return 'hurt';
     const of = (q: { base: number; guard: number }) => q.base * this.p.nimble + (this.guarding ? q.guard : 0),
       r = Math.random(),
       parry = a.heavy ? 0 : of(REACT.parry);

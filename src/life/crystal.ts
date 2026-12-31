@@ -1,5 +1,6 @@
 import { SHARD_IDS, type Price, type ShardId } from '../config/arms';
 import {
+  ABILITIES,
   CORE,
   DARK_SHARDS,
   NO_TRAITS,
@@ -79,10 +80,20 @@ export function traitsOf(l: Life, plus: Node[] = []): Traits {
 }
 /** 身につけた能力 */
 export const abilitiesOf = (l: Life, plus: Node[] = []): Set<AbilityId> =>
-  new Set([...l.web.map((id) => NODE.get(id)!), ...plus].flatMap((q) => (q.ability ? [q.ability] : [])));
+  new Set(
+    [...l.web.map((id) => NODE.get(id)!), ...plus].flatMap((q) =>
+      q.ability && !l.mute.includes(q.ability) ? [q.ability] : [],
+    ),
+  );
+/** 身につけた能力を、外す・付け直す */
+export function toggle(l: Life, id: AbilityId) {
+  l.mute = l.mute.includes(id) ? l.mute.filter((k) => k !== id) : [...l.mute, id];
+}
 /** 全部を灯す（強くてニューゲーム・木人道場） */
 export const fillBoard = (l: Life) => {
   l.web = NODES.map((q) => q.id);
+  // 代償のある能力は、外した所から始める
+  l.mute = ['stoic'];
 };
 /** 闇商人からカケラを買う */
 export function buyShard(l: Life, i: number): string {
@@ -95,6 +106,7 @@ export function buyShard(l: Life, i: number): string {
 /** 前の結晶盤（道ごとの数と枝）や、レベル、魔晶石があった頃の保存 */
 interface Old {
   web?: unknown;
+  mute?: AbilityId[];
   board?: Record<string, { n?: number; side?: number[] } | undefined>;
   orbs?: { id: string }[];
   lv?: number;
@@ -103,6 +115,7 @@ interface Old {
 /** 古い保存を直す。前の盤に使った分と、レベルの分は、お金とカケラで全部返す */
 export function reviveBoard(l: Life, old: Old) {
   const was = l.money;
+  l.mute = Array.isArray(old.mute) ? old.mute.filter((k) => k in ABILITIES) : [];
   if (Array.isArray(old.orbs) && !old.board && !old.plus)
     for (const o of old.orbs) l.money += (o && OLD_ORBS[o.id]) || 0;
   for (const s of Object.values(l.arms)) delete (s as { slots?: unknown }).slots;

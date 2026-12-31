@@ -22,8 +22,8 @@ import type { Piece } from '../life/arms';
 import type { GearId } from '../config/weapons';
 import { CommandUi } from './command';
 
-/** 結晶を灯す操作。できたら空文字、できなければ理由が返る */
-export type Light = (q: Node) => string;
+/** 結晶を灯す操作。turn なら、身につけた能力を外す・付け直す。できたら空文字、できなければ理由が返る */
+export type Light = (q: Node, turn?: boolean) => string;
 export const MARK: Record<ShardId, string> = {
   post: '銀',
   meet: '風',
@@ -69,6 +69,7 @@ export abstract class BoardUi extends CommandUi {
     const again = () => this.refresh(() => this.crystal(l, light, bar, back)),
       q = (this.spot ??= NODES.find((o) => isNext(l, o)) ?? NODES[0]),
       on = isLit(l, q.id),
+      off = on && !!q.ability && l.mute.includes(q.ability),
       route = routeTo(l, q),
       no = blockOf(l, q),
       c = this.cosmos,
@@ -77,6 +78,14 @@ export abstract class BoardUi extends CommandUi {
         back,
         all: () => (c!.to.z > 45 ? c!.look(q.x, q.y, ZOOM.home) : c!.look(0, 0, ZOOM.far)),
         light: () => {
+          if (on) {
+            if (!q.ability) return;
+            light(q, true);
+            audio.sfx('ui');
+            this.toast(`「${q.name}」を${l.mute.includes(q.ability) ? '外した' : '付けた'}`, 1.4);
+            again();
+            return;
+          }
           const bad = light(q);
           if (bad) {
             this.toast(bad, 1.4);
@@ -110,17 +119,17 @@ export abstract class BoardUi extends CommandUi {
       },
       count = (p: string) => l.web.filter((id) => id.startsWith(p)).length;
     const el = this.open(
-      `<div class="lattice"><div class="tags">${NODES.map((o) => `<i class="t${o.size}${o.ability ? ' tip' : ''}${isLit(l, o.id) ? ' on' : isNext(l, o) ? ' next' : ''}${o === q ? ' pick' : ''}" style="--x:${o.x.toFixed(2)};--y:${(-o.y).toFixed(2)};--c:${colour(o)}">${tag(o)}</i>`).join('')}${AROUND.map(
+      `<div class="lattice"><div class="tags">${NODES.map((o) => `<i class="t${o.size}${o.ability ? ' tip' : ''}${o.ability && l.mute.includes(o.ability) ? ' mute' : ''}${isLit(l, o.id) ? ' on' : isNext(l, o) ? ' next' : ''}${o === q ? ' pick' : ''}" style="--x:${o.x.toFixed(2)};--y:${(-o.y).toFixed(2)};--c:${colour(o)}">${tag(o)}</i>`).join('')}${AROUND.map(
         (p, i) => {
           const a = (i / AROUND.length) * Math.PI * 2;
           return `<i class="area" style="--x:${(Math.sin(a) * 8).toFixed(2)};--y:${(-Math.cos(a) * 8).toFixed(2)};--c:${PATHS[p].color}">${PATHS[p].name}<b>${count(p)}</b></i>`;
         },
       ).join('')}</div></div>
       <div class="plate path"><b>結晶盤<small>${l.web.length} / ${NODES.length}</small></b><button class="wide" data-a="all">全体</button></div>
-      <div class="to-side node-info" style="--c:${colour(q)}"><b>${q.ability ? '<small>能力</small>' : ''}${q.name}</b><em>${on ? '灯っている' : no || (route.length > 1 ? `ここまで${route.length}個` : '灯せる')}</em><p class="does">${q.ability || q.also ? giftText(q) : `${PATHS[q.path].name}の方向`}</p>${diff.length ? `<div class="diff">${diff.slice(0, 6).join('')}</div>` : ''}${on ? '' : `<p>${this.price(l, sumOf(route), true)}</p>`}</div>
+      <div class="to-side node-info" style="--c:${colour(q)}"><b>${q.ability ? '<small>能力</small>' : ''}${q.name}</b><em>${off ? '外している' : on ? '灯っている' : no || (route.length > 1 ? `ここまで${route.length}個` : '灯せる')}</em><p class="does">${q.ability || q.also ? giftText(q) : `${PATHS[q.path].name}の方向`}</p>${diff.length ? `<div class="diff">${diff.slice(0, 6).join('')}</div>` : ''}${on ? '' : `<p>${this.price(l, sumOf(route), true)}</p>`}</div>
       <div class="to-side tabs paths">${AROUND.map((p) => `<button class="btn tab" style="--c:${PATHS[p].color}" data-a="path-${p}" aria-label="${PATHS[p].name}">${PATHS[p].mark}<small>${count(p)}</small></button>`).join('')}</div>
       ${bar.html}
-      <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main${no ? ' off' : ''}" data-a="light">${on ? '灯っている' : route.length > 1 ? `ここまで灯す<small>${route.length}個</small>` : '灯す'}</button></div>`,
+      <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main${no && !(on && q.ability) ? ' off' : ''}" data-a="light">${on ? (q.ability ? (off ? '付ける' : '外す') : '灯っている') : route.length > 1 ? `ここまで灯す<small>${route.length}個</small>` : '灯す'}</button></div>`,
       'dark board',
       acts,
     );
