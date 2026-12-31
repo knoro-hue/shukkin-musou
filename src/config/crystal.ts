@@ -200,7 +200,9 @@ export interface Node {
   id: string;
   /** 方向。境目の結晶は、右回りで手前の方向 */ path: PathId;
   /** 境目の結晶の、もう片方の方向 */ also?: PathId;
-  /** 中心から何段目か（0〜7） */ tier: number;
+  /** 値段と上がる量の段（0〜7） */ tier: number;
+  /** 蜘蛛の巣の何本目の放射線（0〜19、真上から右回り）と、内から何番目の輪（1〜7） */ spoke: number;
+  ring: number;
   /** 大きさ：ふつう、大きい、能力 */ size: 0 | 1 | 2;
   name: string;
   gifts: Partial<Traits>;
@@ -214,43 +216,48 @@ export interface Node {
 const GROW = [1, 1.3, 1.6, 2, 2.6, 3.4, 0, 0],
   MONEY = [1_000, 2_000, 4_000, 9_000, 20_000, 42_000, 90_000, 200_000],
   SHARD = [2, 3, 5, 9, 15, 24, 40, 70],
-  /** 段の中心からの距離 */ FAR = [1.9, 3.3, 4.8, 6.3, 7.9, 9.5, 11.4, 13.4],
   /** 大きい結晶の、量と値段の倍率 */ BIG = 1.8;
-/** 1つの方向の形。[名前, 段, 角度(度), 大きさ, 上がる能力（0〜3 は枝、main は能力値、turn は枝の途中）, つながる元] */
-type Slot = [string, number, number, 0 | 1 | 2, string, string[]];
-const SHAPE: Slot[] = [
-  ['r', 0, 0, 1, 'main', ['core']],
-  ['a1', 1, -17, 0, '0', ['r']],
-  ['b1', 1, 17, 0, '1', ['r']],
-  ['a2', 2, -20.5, 0, '0', ['a1']],
-  ['m2', 2, 1, 0, 'main', ['a1', 'b1']],
-  ['b2', 2, 21, 0, '1', ['b1']],
-  ['a3', 3, -25, 1, '0', ['a2']],
-  ['c3', 3, -8, 0, '2', ['m2']],
-  ['d3', 3, 9, 0, '3', ['m2']],
-  ['b3', 3, 25, 1, '1', ['b2']],
-  ['a4', 4, -24, 0, 'turn0', ['a3']],
-  ['c4', 4, -14, 0, '2', ['a3', 'c3']],
-  ['m4', 4, 0, 1, 'main', ['c3', 'd3']],
-  ['d4', 4, 14, 0, '3', ['d3', 'b3']],
-  ['b4', 4, 24, 0, 'turn1', ['b3']],
-  ['a5', 5, -26, 0, '0', ['a4']],
-  ['c5', 5, -13, 1, '2', ['c4']],
-  ['m5', 5, 1, 0, 'main', ['m4']],
-  ['d5', 5, 13, 1, '3', ['d4']],
-  ['b5', 5, 26, 0, '1', ['b4']],
-  ['A', 6, -25, 2, 'tip0', ['a5']],
-  ['C', 6, -9, 2, 'tip2', ['c5', 'm5']],
-  ['D', 6, 9, 2, 'tip3', ['m5', 'd5']],
-  ['B', 6, 25, 2, 'tip1', ['b5']],
-  ['Z', 7, 0, 2, 'tip4', ['C', 'D']],
+/**
+ * 盤は、蜘蛛の巣。20本の放射線と、同じ間隔の輪が交わる所に、結晶を1つずつ置く。隣り合う結晶は、すべてつながる
+ *   GAP は輪の間隔。内側の BARE 本は、結晶を置かない糸だけの輪
+ */
+export const WEB = { spokes: 20, rings: 7, gap: 1.9, bare: 2 };
+export const radiusOf = (ring: number) => (ring + WEB.bare) * WEB.gap;
+/** [名前, 段, 大きさ, 上がる能力（0〜3 は枝、main は能力値、turn は枝の途中）] */
+type Slot = [string, number, 0 | 1 | 2, string];
+/** 1つの方向は、放射線4本。内側の輪から外側へ。外ほど高く、よく効く。before は、手前の方向との架け橋 */
+const SPOKES: (Slot | 'before-s2' | 's1' | 's3')[][] = [
+  [
+    ['a1', 1, 0, '0'],
+    ['a2', 2, 0, '0'],
+    ['a3', 3, 1, '0'],
+    'before-s2',
+    ['a4', 4, 0, 'turn0'],
+    ['a5', 5, 0, '0'],
+    ['A', 6, 2, 'tip0'],
+  ],
+  [
+    ['r', 0, 1, 'main'],
+    ['c3', 3, 0, '2'],
+    ['c4', 4, 0, '2'],
+    ['m4', 4, 1, 'main'],
+    ['c5', 5, 1, '2'],
+    ['C', 6, 2, 'tip2'],
+    ['Z', 7, 2, 'tip4'],
+  ],
+  [
+    ['m2', 2, 0, 'main'],
+    ['d3', 3, 0, '3'],
+    ['d4', 4, 0, '3'],
+    ['b4', 4, 0, 'turn1'],
+    ['m5', 5, 0, 'main'],
+    ['d5', 5, 1, '3'],
+    ['D', 6, 2, 'tip3'],
+  ],
+  [['b1', 1, 0, '1'], 's1', ['b2', 2, 0, '1'], ['b3', 3, 1, '1'], ['b5', 5, 0, '1'], ['B', 6, 2, 'tip1'], 's3'],
 ];
-/** 境目の結晶。[名前, 段, 大きさ, 手前の方向のつながる元, 次の方向のつながる元] */
-const SEAMS: [string, number, 0 | 1 | 2, string, string][] = [
-  ['s1', 2, 0, 'b2', 'a2'],
-  ['s2', 4, 1, 'b4', 'a4'],
-  ['s3', 6, 2, 'b5', 'a5'],
-];
+/** となりの方向との架け橋の、段と大きさ */
+const SEAMS = { s1: [2, 0], s2: [4, 1], s3: [6, 2] } as const;
 function priceOf(tier: number, size: number, a: ShardId, b?: ShardId): Price {
   const heavy = size === 1 ? BIG : 1,
     n = Math.round(SHARD[tier] * heavy),
@@ -271,62 +278,78 @@ export const START = ['str-r', 'vit-r'];
 export const NODES: Node[] = [];
 export const NODE = new Map<string, Node>();
 {
-  const put = (q: Omit<Node, 'x' | 'y' | 'name'>, deg: number) => {
-      // 機械で並べたように見えないよう、少しだけずらす
-      const n = NODES.length,
-        a = ((deg + Math.sin(n * 7.3) * 1.3) * Math.PI) / 180,
-        r = FAR[q.tier] + Math.sin(n * 4.1) * 0.16,
+  const at = new Map<string, Node>(),
+    put = (q: Omit<Node, 'x' | 'y' | 'name' | 'links'>) => {
+      const a = ((q.spoke - 1.5) / WEB.spokes) * Math.PI * 2,
+        r = radiusOf(q.ring),
         [[k, v]] = (Object.entries(q.gifts) as [TraitId, number][]).concat([['str', 0]]),
         name = q.ability ? ABILITIES[q.ability][0] : q.also ? '架け橋' : `${TRAITS[k].name}${amount(k, v)}`,
-        node = { ...q, name, x: Math.sin(a) * r, y: Math.cos(a) * r };
+        node: Node = { ...q, name, x: Math.sin(a) * r, y: Math.cos(a) * r, links: [] };
       NODES.push(node);
       NODE.set(q.id, node);
+      at.set(`${q.spoke}/${q.ring}`, node);
     },
-    step = 360 / AROUND.length,
     round = (k: TraitId, v: number) => (TRAITS[k].unit ? Math.round(v * 1000) / 1000 : Math.round(v)),
     gain = (k: TraitId, tier: number, size: number) => round(k, TRAITS[k].base * GROW[tier] * (size ? BIG : 1));
   AROUND.forEach((path, i) => {
     const d = PATHS[path];
-    for (const [id, tier, deg, size, what, from] of SHAPE) {
-      const tip = what.startsWith('tip') ? d.tips[+what[3]] : undefined,
-        turn = what.startsWith('turn') ? (d.turn?.[+what[4]] ?? path) : null,
-        k: TraitId = what === 'main' ? path : (turn ?? d.arms[+what]);
-      put(
-        {
+    SPOKES.forEach((line, n) =>
+      line.forEach((slot, j) => {
+        const spoke = i * SPOKES.length + n,
+          ring = j + 1;
+        if (typeof slot === 'string') {
+          const before = slot.startsWith('before'),
+            key = (before ? slot.slice(7) : slot) as keyof typeof SEAMS,
+            [tier, size] = SEAMS[key],
+            k = before ? (i + AROUND.length - 1) % AROUND.length : i,
+            from = AROUND[k],
+            also = AROUND[(k + 1) % AROUND.length];
+          put({
+            id: `${from}-${key}`,
+            path: from,
+            also,
+            tier,
+            size,
+            spoke,
+            ring,
+            gifts: size === 2 ? {} : { [from]: gain(from, tier, 0), [also]: gain(also, tier, 0) },
+            ability: size === 2 ? BRIDGE[k] : undefined,
+            price: priceOf(tier, size, PATHS[from].shard, PATHS[also].shard),
+          });
+          return;
+        }
+        const [id, tier, size, what] = slot,
+          tip = what.startsWith('tip') ? d.tips[+what[3]] : undefined,
+          turn = what.startsWith('turn') ? (d.turn?.[+what[4]] ?? path) : null,
+          k: TraitId = what === 'main' ? path : (turn ?? d.arms[+what]);
+        put({
           id: `${path}-${id}`,
           path,
           tier,
           size,
+          spoke,
+          ring,
           gifts: tip ? {} : { [k]: gain(k, tier, size) },
           ability: tip,
           price: priceOf(tier, size, d.shard),
-          links: from.map((f) => (f === CORE ? CORE : `${path}-${f}`)),
-        },
-        i * step + deg,
-      );
+        });
+      }),
+    );
+  });
+  // 縦（放射線）と横（輪）の、隣どうしをつなぐ
+  for (const q of NODES) {
+    const n = WEB.spokes;
+    if (q.ring === 1) q.links.push(CORE);
+    for (const [s, r] of [
+      [q.spoke, q.ring - 1],
+      [q.spoke, q.ring + 1],
+      [(q.spoke + 1) % n, q.ring],
+      [(q.spoke + n - 1) % n, q.ring],
+    ]) {
+      const o = at.get(`${s}/${r}`);
+      if (o) q.links.push(o.id);
     }
-  });
-  AROUND.forEach((path, i) => {
-    const also = AROUND[(i + 1) % AROUND.length];
-    for (const [id, tier, size, from, to] of SEAMS)
-      put(
-        {
-          id: `${path}-${id}`,
-          path,
-          also,
-          tier,
-          size,
-          gifts: size === 2 ? {} : { [path]: gain(path, tier, 0), [also]: gain(also, tier, 0) },
-          ability: size === 2 ? BRIDGE[i] : undefined,
-          price: priceOf(tier, size, PATHS[path].shard, PATHS[also].shard),
-          links: [`${path}-${from}`, `${also}-${to}`],
-        },
-        (i + 0.5) * step,
-      );
-  });
-  // つながりは、両側から引けるようにする
-  for (const q of NODES) for (const id of q.links) NODE.get(id)?.links.push(q.id);
-  for (const q of NODES) q.links = [...new Set(q.links)];
+  }
 }
 /** 線を引く組。重ならないように1度ずつ */
 export const EDGES: [string, string][] = NODES.flatMap((q) =>

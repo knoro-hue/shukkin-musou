@@ -4,7 +4,6 @@ import {
   AROUND,
   DARK_SHARDS,
   giftText,
-  NODE,
   NODES,
   PATHS,
   TRAITS,
@@ -34,7 +33,7 @@ export const MARK: Record<ShardId, string> = {
   lr: '覇',
 };
 
-/** 結晶盤：中心から枝分かれする網を、好きな方向へ灯していく画面 */
+/** 結晶盤：蜘蛛の巣の交わる所に並ぶ結晶を、隣から隣へ灯していく画面 */
 export abstract class BoardUi extends CommandUi {
   private spot: Node | null = null;
   /** 背後に描く宇宙。ゲームの側が渡す */ cosmos: Cosmos | null = null;
@@ -75,7 +74,8 @@ export abstract class BoardUi extends CommandUi {
       acts: Record<string, () => void> = {
         ...bar.acts,
         back,
-        all: () => (c!.to.z > 45 ? c!.look(q.x, q.y, ZOOM.home) : c!.look(0, 0, ZOOM.far)),
+        all: () =>
+          c!.to.z > 45 ? c!.look(q.x, q.y, ZOOM.home) : c!.look(0, 0, c!.whole(this.screen.w, this.screen.h)),
         light: () => {
           const bad = light(q);
           if (bad) {
@@ -90,9 +90,9 @@ export abstract class BoardUi extends CommandUi {
       };
     for (const p of AROUND)
       acts[`path-${p}`] = () => {
-        // 押すたびに、その方向の根元から奥へ見ていく
-        const o = NODE.get(`${p}-m4`)!;
-        c?.look(o.x, o.y, 30);
+        // その方向の4本を、内から外まで収める
+        const a = (AROUND.indexOf(p) / AROUND.length) * Math.PI * 2;
+        c?.look(Math.sin(a) * 11.4, Math.cos(a) * 11.4, 27);
       };
     // 灯すと変わる能力。前と後を並べる
     const now = this.total(l),
@@ -113,7 +113,7 @@ export abstract class BoardUi extends CommandUi {
       `<div class="lattice"><div class="tags">${NODES.map((o) => `<i class="t${o.size}${o.ability ? ' tip' : ''}${isLit(l, o.id) ? ' on' : isNext(l, o) ? ' next' : ''}${o === q ? ' pick' : ''}" style="--x:${o.x.toFixed(2)};--y:${(-o.y).toFixed(2)};--c:${colour(o)}">${tag(o)}</i>`).join('')}${AROUND.map(
         (p, i) => {
           const a = (i / AROUND.length) * Math.PI * 2;
-          return `<i class="area" style="--x:${(Math.sin(a) * 8).toFixed(2)};--y:${(-Math.cos(a) * 8).toFixed(2)};--c:${PATHS[p].color}">${PATHS[p].name}<b>${count(p)}</b></i>`;
+          return `<i class="area" style="--x:${(Math.sin(a) * 3).toFixed(2)};--y:${(-Math.cos(a) * 3).toFixed(2)};--c:${PATHS[p].color}">${PATHS[p].name}<b>${count(p)}</b></i>`;
         },
       ).join('')}</div></div>
       <div class="plate path"><b>結晶盤<small>${l.web.length} / ${NODES.length}</small></b><button class="wide" data-a="all">全体</button></div>
@@ -137,7 +137,7 @@ export abstract class BoardUi extends CommandUi {
       unit = v.unit;
       tags.style.setProperty('--u', `${unit}px`);
       // 引いたときは、文字を減らして全体の形を見せる
-      tags.className = `tags${unit < 34 ? ' mid' : ''}${unit < 24 ? ' far' : ''}`;
+      tags.className = `tags${unit < 26 ? ' mid' : ''}${unit < 18 ? ' far' : ''}`;
     };
     c.open(l, q, route);
     c.update(0, this.screen.w, this.screen.h);

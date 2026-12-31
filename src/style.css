@@ -4984,8 +4984,8 @@ button {
   font: 700 14px/15px var(--latin);
   letter-spacing: 0;
 }
-.lattice .tags .t1 {
-  --drop: 0.76;
+.lattice .tags i:not(.t2) {
+  --drop: 0.64;
 }
 .lattice .tags .t2 {
   --drop: 0.98;
@@ -5001,8 +5001,8 @@ button {
   z-index: 1;
   color: #fff;
 }
+/* 方向の名前。巣の真ん中の、結晶の無い所に置く */
 .lattice .tags .area {
-  display: none;
   font: 700 20px/24px var(--mincho);
   color: var(--c);
   transform: translate(-50%, -50%);
@@ -5014,8 +5014,13 @@ button {
 .lattice .tags.far i:not(.area) {
   display: none;
 }
+/* 引いたときは、巣の外から読める大きさのまま、文字だけを短くする */
 .lattice .tags.far .area {
-  display: block;
+  font-size: 14px;
+  line-height: 16px;
+}
+.lattice .tags.far .area b {
+  display: none;
 }
 .board .node-info {
   border-left: 3px solid var(--c);
