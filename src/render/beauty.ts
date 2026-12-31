@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { SKIN as FLESH } from '../config/look';
+import { GLOSS, SHEEN } from './materials';
 
 /**
  * カットインの顔の、描き込み。3D の陰のかわりに、絵として塗り直す。
@@ -137,15 +139,25 @@ export function embellish(s: THREE.ShaderMaterial) {
     ART_VERT.head +
     s.vertexShader.replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>${ART_VERT.body(face)}`);
   if (!k) return;
+  // 首と顔の肌にも、体と同じツヤをのせる
+  const flesh = k?.[0] === SKIN;
+  if (flesh) s.uniforms.uGloss = GLOSS;
   s.fragmentShader = s.fragmentShader
-    .replace('void postCorrection() {', `${PARS}vec3 gBase, gNormal;${k[0]}\nvoid postCorrection() {`)
+    .replace(
+      'void postCorrection() {',
+      `${PARS}${flesh ? `uniform vec3 uGloss;${SHEEN}` : ''}vec3 gBase, gNormal;${k[0]}\nvoid postCorrection() {`,
+    )
     .replace(
       'material.diffuseColor = diffuseColor.rgb;',
       'material.diffuseColor = diffuseColor.rgb; gBase = diffuseColor.rgb; gNormal = normal;',
     )
     .replace(
       '#include <tonemapping_fragment>',
-      `#ifndef OUTLINE\n  if (uArt > 0.) gl_FragColor.rgb = paint(gBase, gNormal, normalize(vViewPosition));\n#endif\n#include <tonemapping_fragment>`,
+      `#ifndef OUTLINE\n  if (uArt > 0.) gl_FragColor.rgb = paint(gBase, gNormal, normalize(vViewPosition));\n${
+        flesh
+          ? `else { vec2 sh = sheenAt(normalize(gNormal), normalize(vViewPosition), vArt) * uGloss.x * ${face ? FLESH.face.toFixed(2) : '1.'} * (1. - uDark); gl_FragColor.rgb += (1. - gl_FragColor.rgb) * (sh.x * ${FLESH.core.toFixed(2)} + sh.y * ${FLESH.veil.toFixed(2)}) * .8; }`
+          : ''
+      }\n#endif\n#include <tonemapping_fragment>`,
     );
 }
 

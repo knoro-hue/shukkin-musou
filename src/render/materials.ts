@@ -43,6 +43,17 @@ const celled = (sh: Shader, lo: number, hi: number, dark: number) => {
 /** 肌・髪・服のツヤの強さ（設定）。1 が標準、0 で消える */
 export const GLOSS = { value: new THREE.Vector3(1, 1, 1) };
 
+/**
+ * 肌のツヤ。x は細く締まった光、y はその周りのやわらかい照り。n と e は画面から見た面の向きと、目への向き。
+ * 腕のように縦に長い所では、光が帯になって走る。at で帯の濃さをゆるく変え、一本調子の筋に見せない
+ */
+export const SHEEN = /* glsl */ `
+vec2 sheenAt(vec3 n, vec3 e, vec3 at) {
+  float a = max(dot(n, normalize(e + vec3(.5, .22, .1))), 0.), b = max(dot(n, normalize(e + vec3(.3, .75, .3))), 0.), k = max(a, b);
+  float ease = .72 + .28 * sin(at.y * 31. + at.x * 17. + 1.3) * sin(at.y * 13. + at.z * 23.);
+  return vec2(smoothstep(.3, .75, pow(k, 90.)) * ease, pow(k, 14.));
+}
+`;
 /** 頭皮を髪の色に染める。生え際では毛の1本ずつに分かれて、肌へ溶け込む */
 const SCALP = `
 float hairline(float a) { float h = ${LINE[0][1].toFixed(2)};
@@ -90,6 +101,9 @@ const FINISH = `
   if (skin > .5) {
     outgoingLight *= mix(vec3(1.), mix(vec3(${SKIN.soft.join(', ')}), vec3(1.), smoothstep(.02, .8, gDot)), gLit) * vec3(${SKIN.tint.map((v) => v.toFixed(3)).join(', ')});
     float edge = (gDot - .04) / .13; outgoingLight *= mix(vec3(1.), vec3(1.04, .74, .66), exp(-edge * edge) * ${SKIN.blush.toFixed(2)}); }
+  // 腕・肩・胸もと・手：丸みの端へ向かって赤みが差し、肌の厚みが出る
+  float limb = skin * step(cu.x, .25);
+  if (limb > .5) { float r0 = 1. - abs(dot(normalize(normal), normalize(vViewPosition))); outgoingLight *= vec3(${SKIN.base.join(', ')}) * mix(vec3(1.), vec3(.95, .72, .68), smoothstep(.1, .75, r0) * ${SKIN.deep.toFixed(2)}); }
   // 瞳と白目は、前髪の影の中でも沈ませない
   outgoingLight *= 1. + .45 * (1. - gLit) * max(step(.75, cu.x) * step(.5, cu.y) * step(cu.y, .75), step(.25, cu.x) * step(cu.x, .4375) * step(.625, cu.y) * step(cu.y, .6875));
   outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, 1.1);
@@ -106,8 +120,10 @@ const FINISH = `
   outgoingLight += gGlove * (smoothstep(.35, .8, pow(hv, 12.)) * .16 + smoothstep(.55, .9, rf) * .06) * vec3(1., .94, .86);
   outgoingLight += uRim * (pow(rf, 2.2) * 1.5 + smoothstep(.6, .8, rf) * .5) * (.35 + .65 * clamp(rn.y * .6 + .55, 0., 1.)); 
   // 肌と白い布は白飛びさせない。色味を保ったまま、上限へなめらかに近づける
-  { float mx = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)), cap = mix(mix(${SKIN.white.toFixed(2)}, ${SKIN.top.toFixed(2)}, skin), .98, hair), kn = cap * .62;
+  { float mx = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)), cap = mix(mix(${SKIN.white.toFixed(2)}, mix(${SKIN.top.toFixed(2)}, ${SKIN.body.toFixed(2)}, limb), skin), .98, hair), kn = cap * .62;
     if (mx > kn) outgoingLight *= (kn + (cap - kn) * (1. - exp(-(mx - kn) / ((cap - kn) * 1.6)))) / mx; }
+  // 肌のツヤ。明るさの上限を決めた後に重ね、下地に沈ませない
+  if (limb > .5) { vec2 sh = sheenAt(rn, re, vPlace) * uGloss.x * (.3 + .7 * gLit); outgoingLight += max(vec3(1., .97, .94) - outgoingLight, 0.) * min(sh.x * ${SKIN.core.toFixed(2)} + sh.y * ${SKIN.veil.toFixed(2)}, .9); }
   outgoingLight = mix(outgoingLight, uHot.rgb * (.3 + pow(rf, 1.5) * 2.2), uHot.a * spareAt(gl_FragCoord.xy / uFrame) * (.12 + .88 * smoothstep(.15, .8, rf))); }
 #include <opaque_fragment>`;
 
@@ -352,7 +368,7 @@ export function characterMaterial(map: THREE.Texture, sway?: Sway): THREE.MeshTo
     Object.assign(sh.uniforms, place);
     sh.uniforms.uTop = { value: (map.userData.top as number) ?? 1.63 };
     sh.fragmentShader =
-      `${SPARE_GLSL}uniform vec3 uRim, uFlesh; uniform vec4 uGlove; varying float vGlove; float gGlove; uniform vec4 uHot, uCoat, uPants; uniform vec2 uShorts; uniform vec4 uFaceAt, uSkull; uniform vec3 uRoots; uniform float uNose; varying vec2 vRest; varying vec3 vCrown, vPlace;\n${SCALP}` +
+      `${SPARE_GLSL}uniform vec3 uRim, uFlesh; uniform vec4 uGlove; varying float vGlove; float gGlove; uniform vec4 uHot, uCoat, uPants; uniform vec2 uShorts; uniform vec4 uFaceAt, uSkull; uniform vec3 uRoots; uniform float uNose; varying vec2 vRest; varying vec3 vCrown, vPlace;\n${SHEEN}${SCALP}` +
       sh.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>

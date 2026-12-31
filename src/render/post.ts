@@ -81,6 +81,8 @@ export class Post {
     void main(){ vec3 p = at(v); if (p.z > 60.) { gl_FragColor = vec4(1.); return; } vec3 a = at(v + vec2(px.x, 0.)) - p, a2 = p - at(v - vec2(px.x, 0.)), b = at(v + vec2(0., px.y)) - p, b2 = p - at(v - vec2(0., px.y)); if (abs(a2.z) < abs(a.z)) a = a2; if (abs(b2.z) < abs(b.z)) b = b2; vec3 n = normalize(cross(b, a));
       float r = .62, q = turnAt(gl_FragCoord.xy) * 6.283, o = 0.; vec2 s = vec2(r / tan2.x, r / tan2.y) / p.z * .5; s = min(s, vec2(.16));
       for (int i = 0; i < 6; i++) { float f = (float(i) + .6) / 6., g = q + float(i) * 2.4; vec3 d = at(v + vec2(cos(g), sin(g)) * s * f) - p; float l = length(d); o += max(0., dot(d, n) / (l + .02) - .12) * smoothstep(r * 1.6, r * .3, l); }
+      // 顔に寄った画面では、鼻や前髪が頬へ灰色のむらを落とし、くまに見える。近い物には掛けない
+      o *= smoothstep(1.5, 3.2, p.z);
       gl_FragColor = vec4(mix(clamp(1. - o * .4, 0., 1.), 1., smoothstep(35., 60., p.z))); }`,
     { t: null, px: new THREE.Vector2(), clip: new THREE.Vector2(), tan2: new THREE.Vector2() },
   );

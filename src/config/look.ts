@@ -13,9 +13,24 @@ export const HAIR = { sat: 1.3, dark: 0.84, rim: 0.3, gloss: 0.6, line: 0.2 };
 /**
  * 肌の塗り。top＝いちばん明るい所の上限（白飛びさせない）、soft＝日なたの中のゆるい陰り、
  * blush＝影との境目ににじむ赤み。white＝白いシャツなどの明るさの上限、
- * relief＝顔の立体感（鼻筋・目元・頬・くちびるの陰影）の強さ
+ * relief＝顔の立体感（鼻筋・目元・頬・くちびるの陰影）の強さ、
+ * core＝腕や肩を走る細い光、veil＝その周りのやわらかい照り、deep＝丸みの端に差す赤み、face＝顔のツヤ（体を1とする）、
+ * base＝体の肌の下地に掛ける色。光がのる余地を残し、橙に寄るのを抑えて顔の色にそろえる。body＝体の肌の明るさの上限
  */
-export const SKIN = { top: 0.97, soft: [1, 0.95, 0.94], blush: 0.25, tint: [1.02, 1.02, 1.04], white: 0.9, relief: 1 };
+export const SKIN = {
+  top: 0.97,
+  soft: [1, 0.95, 0.94],
+  blush: 0.25,
+  tint: [1.02, 1.02, 1.04],
+  white: 0.9,
+  relief: 1,
+  core: 0.9,
+  veil: 0.24,
+  deep: 0.7,
+  face: 0.35,
+  base: [0.84, 0.88, 0.94],
+  body: 0.84,
+};
 
 /** 画面全体の色調。場所ごとに変える */
 export interface Grade {

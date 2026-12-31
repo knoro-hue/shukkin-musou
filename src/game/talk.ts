@@ -51,6 +51,8 @@ export abstract class TalkFlow extends Flow {
     }
     this.story.begin(t, a);
     this.showTalk();
+    // 本筋の会話には、決め台詞がある
+    if (a && a.def.id === this.story.sagaId) void this.warmMoods().catch((e) => console.warn(e));
   }
 
   /** 取り立て屋は向こうから来る。1回の通勤・退勤につき一度 */
@@ -302,7 +304,7 @@ export abstract class TalkFlow extends Flow {
       // 決め台詞は、映像が終わると自分で次へ進む
       const tk = this.token;
       this.ui.talk(null);
-      this.ui.cutin(s.title, s.text, this.face(), 2100);
+      this.ui.cutin(s.title, s.text, this.talkFace(s.mood), 2100);
       audio.sfx('special');
       const on = () => {
         if (tk !== this.token || this.mode !== 'talk' || this.story.step !== s) return;

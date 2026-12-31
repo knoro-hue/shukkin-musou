@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AVATARS, type AvatarId } from '../../src/config/avatars';
 import { readCode } from '../../src/config/wear';
+import { GLOSS } from '../../src/render/materials';
 import { heroModel, suitName } from '../../src/render/models';
 import { loadLook, loadPeople } from '../../src/render/people';
 import { Avatar, parseVrm } from '../../src/render/vrm';
@@ -19,6 +20,8 @@ const q = new URLSearchParams(location.search),
   H = +(q.get('h') ?? 420),
   zoom = +(q.get('zoom') ?? 0),
   { cut, tall } = AVATARS[who];
+// ツヤは、ゲームの「標準」の強さで見る
+GLOSS.value.setScalar(+(q.get('gloss') ?? 0.6));
 await loadPeople();
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 r.setSize(W * views.length, H * ids.length);

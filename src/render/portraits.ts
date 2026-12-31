@@ -1,4 +1,4 @@
-import { BAND_MIEN } from '../config/cutkeys';
+import { BAND_SHOT, type BandShot } from '../config/cutkeys';
 import * as THREE from 'three';
 import { BOSSES, BOSS_ORDER, type BossId } from '../config/bosses';
 import type { Element } from '../config/look';
@@ -58,7 +58,8 @@ const sheet = (px: Uint8Array, W: number, H: number) => {
   return cv;
 };
 /** 通常技のカットインの顔。縦長の帯に合わせ、顔は上の真ん中、下は技名のために胸元で空ける */
-function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: Element) {
+function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: Element, shot: BandShot) {
+  const { mien } = shot;
   // 細い帯に合わせた横長の絵。顔だけを大きく、斜めから写す
   const W = 1180,
     H = 560,
@@ -77,14 +78,14 @@ function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: 
     m = heroModel(cut, outfit);
   m.paint(AVATAR.colors);
   AVATAR.body?.wear(m);
-  m.speech = { vowels: [0, 0, 0, 0, 0], mien: BAND_MIEN };
-  m.group.rotation.y = 0.62;
+  m.speech = { vowels: [0, 0, 0, 0, 0], mien };
+  m.group.rotation.y = shot.turn;
   scene.add(m.group);
   m.pose('stand', 0.2, 999);
   m.update(1);
   m.bone.head.rotateY(-0.12);
-  m.bone.head.rotateX(BAND_MIEN.chin * 0.6);
-  m.bone.head.rotateZ(BAND_MIEN.tilt);
+  m.bone.head.rotateX(mien.chin * 0.6);
+  m.bone.head.rotateZ(mien.tilt);
   m.group.updateMatrixWorld(true);
   const head = m.bone.head.getWorldPosition(new THREE.Vector3()),
     k = m.height / 1.75,
@@ -95,7 +96,7 @@ function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: 
     x = head.x + 0.115 * k;
   cam.position.set(x, y - 0.12 * d, head.z + d);
   cam.lookAt(x, y, head.z);
-  cam.rotateZ(-0.07);
+  cam.rotateZ(shot.roll);
   cam.updateMatrixWorld(true);
   const beauty = AVATAR.body?.beauty;
   beauty?.begin(r, scene, cam, el.b);
@@ -113,15 +114,27 @@ function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: 
   return { rt, W, H };
 }
 /** その場で描いて、出来上がるまで待つ。先に用意できていないときだけ使う */
-export function renderCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: Element): string {
-  const { rt, W, H } = shootCutin(r, cut, outfit, el),
+export function renderCutin(
+  r: THREE.WebGLRenderer,
+  cut: 'f' | 'm',
+  outfit: string,
+  el: Element,
+  shot: BandShot = BAND_SHOT,
+): string {
+  const { rt, W, H } = shootCutin(r, cut, outfit, el, shot),
     out = grab(r, rt, W, H);
   rt.dispose();
   return out;
 }
 /** 裏で描いておく。描き終わりを待つ間も、遊びは止まらない */
-export async function renderCutinLater(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: Element) {
-  const { rt, W, H } = shootCutin(r, cut, outfit, el),
+export async function renderCutinLater(
+  r: THREE.WebGLRenderer,
+  cut: 'f' | 'm',
+  outfit: string,
+  el: Element,
+  shot: BandShot = BAND_SHOT,
+) {
+  const { rt, W, H } = shootCutin(r, cut, outfit, el, shot),
     px = new Uint8Array(W * H * 4);
   await r.readRenderTargetPixelsAsync(rt, 0, 0, W, H, px).finally(() => rt.dispose());
   const blob = await new Promise<Blob | null>((done) => sheet(px, W, H).toBlob(done, 'image/png'));

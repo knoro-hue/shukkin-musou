@@ -1,3 +1,4 @@
+import type { Mood } from '../config/cutkeys';
 import { CATS } from '../config/cats';
 import { WORLD } from '../config/world';
 import type { Life } from '../life/life';
@@ -35,7 +36,7 @@ const ME = WORLD.hero,
 const say = (who: string, text: string): Step => ({ k: 'say', who, text });
 const ask = (text: string, options: string[], who = ME): Step => ({ k: 'ask', who, text, options });
 /** 決め台詞。顔の映像と大きな文字で出す */
-const shout = (title: string, text: string): Step => ({ k: 'shout', who: ME, title, text });
+const shout = (title: string, text: string, mood: Mood = 'firm'): Step => ({ k: 'shout', who: ME, title, text, mood });
 
 /** 御堂の言い分と、突きつける証拠。[言い分, 正しい証拠, 外れ2つ, 返す言葉] */
 const TRIAL: [string, string, [string, string], [string, string]][] = [
@@ -89,7 +90,7 @@ export const SAGA: SagaStep[] = [
         yield say(MIDO, 'よろしい。では、この「責任を認める書」にも判を押したまえ。');
         yield say(ME, '（……違う。ここで頭を下げたら、本当に自分がやったことになる）');
       } else if (a === 2) yield say(MIDO, '月給から引けば、100年だな。長生きしたまえ。');
-      yield shout('下げる頭は、ありません', '押していない判のために謝るほど、暇じゃないんです');
+      yield shout('下げる頭は、ありません', '押していない判のために謝るほど、暇じゃないんです', 'calm');
       yield say(MIDO, '……面白い。では探してみるといい。君の味方が、この会社に一人でもいるのならな。');
     },
   },
@@ -122,7 +123,7 @@ export const SAGA: SagaStep[] = [
       yield say(ME, '自分の記録だけでいいんです。人生が、かかっています。');
       yield say('警備 岩本', '……見なくても分かる。18時02分だ。');
       yield say('警備 岩本', '君は毎日、定時の2分後にここを通る。私はそれで、時計を合わせている。');
-      yield shout('定時退社、万歳', '23時47分に、自分がここにいるはずがない');
+      yield shout('定時退社、万歳', '23時47分に、自分がここにいるはずがない', 'soft');
       yield say('警備 岩本', '写しだ。……私は何も渡していない。いいな？ それと、明日も2分後に通れ。');
     },
   },
@@ -223,7 +224,7 @@ export const SAGA: SagaStep[] = [
         yield say('オフィサー 飯星', '「お断りします」って言える人が、いちばんかっこいいって、思ってたんです。');
       } else yield say('オフィサー 飯星', 'ですよね！ 先輩が謝って終わるところ、想像できませんもん！');
       yield say('オフィサー 飯星', 'だから……今度も、断ってください。負けるのを。');
-      yield shout('負けるのは、お断りします', '断ることだけは、誰にも負けたことがない');
+      yield shout('負けるのは、お断りします', '断ることだけは、誰にも負けたことがない', 'brave');
     },
   },
   {
@@ -241,7 +242,7 @@ export const SAGA: SagaStep[] = [
       yield say(ME, '（見ていたのか。……ひと晩中、ここで見張っていたのか）');
       yield say(ME, '……帰ったら、特上まぐろだ。財布は痛むけど。');
       yield say(CAT, '約束だにゃ。2切れだにゃ。');
-      yield shout('猫の手、借りました', '猫の手も借りたい、とはよく言ったものだ');
+      yield shout('猫の手、借りました', '猫の手も借りたい、とはよく言ったものだ', 'soft');
     },
   },
   {
@@ -328,7 +329,7 @@ export const SAGA: SagaStep[] = [
       yield say(CAT, 'まぐろ何匹分か知らないけど、受け取っちゃだめだにゃ！');
       const a = yield ask('5千万円。', ['断る', 'お断りします', '断固、断る'], HIRU);
       yield say(ME, ['断る。', 'お断りします。', '断固、お断りします。'][a]);
-      yield shout('私の給料は、働いた分だけ', '汗をかいていない金に、頭は下げない');
+      yield shout('私の給料は、働いた分だけ', '汗をかいていない金に、頭は下げない', 'calm');
       yield say(HIRU, 'なら力ずくだ！ 今度の俺は、本気だぞォ！');
       c.after.hit = true;
     },
@@ -391,7 +392,7 @@ export const SAGA: SagaStep[] = [
       yield say(MIDO, 'ば……馬鹿な……。私が、平社員に……。');
       yield say(TAX, '税務調査官の白石です。御堂さん、ドロン倉庫の脱税の件で、ご同行願います。');
       yield say(ME, '御堂さん。最後に、一つだけ。');
-      yield shout('明日から、来なくて結構です', 'お疲れさまでした。どうぞ、定時でお帰りください');
+      yield shout('明日から、来なくて結構です', 'お疲れさまでした。どうぞ、定時でお帰りください', 'calm');
       yield say('プレジデント 永井', '……3分、ちょうどだ。見事だった。3億円も、戻ってくる。');
       yield say('プレジデント 永井', '望むものを言いなさい。役職か？ 部屋か？');
       const a = yield ask('18階の全員が、こちらを見ている。', [

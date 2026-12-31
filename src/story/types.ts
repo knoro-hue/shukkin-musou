@@ -1,3 +1,4 @@
+import type { Mood } from '../config/cutkeys';
 import type { BossId } from '../config/bosses';
 import type { EnemyId } from '../config/enemies';
 import type { StoreId } from '../config/items';
@@ -9,7 +10,7 @@ export type Step =
   | { k: 'say'; who: string; text: string }
   /** hit は手が出る選択肢の番号。離れた所に置き、2回押して選ぶ */
   | { k: 'ask'; who: string; text: string; options: string[]; hit?: number }
-  | { k: 'shout'; who: string; title: string; text: string };
+  | { k: 'shout'; who: string; title: string; text: string; mood: Mood };
 /** 会話。yield したものが画面に出て、ask なら選んだ番号が返る */
 export type Talk = Generator<Step, void, number>;
 /** 会話が終わった後に起こること */

@@ -12,6 +12,9 @@ export interface Mien {
   /** 首をかしげる角度（rad） */ tilt: number;
   /** 片目を細める */ squintL: number;
   squintR: number;
+  /** 眉の内側を上げて、眉尻を下げる */ ease?: number;
+  /** 目もとの力を抜く */ calm?: number;
+  /** 口を結ぶ */ press?: number;
   /** 瞳の向き [左へ, 上へ]（度） */ gaze: readonly [number, number];
 }
 /** 表情の部品の名前の終わり → 使う値 */
@@ -20,6 +23,9 @@ const PARTS: [RegExp, (m: Mien) => number][] = [
   [/_EYE_Angry$/, (m) => m.glare],
   [/_EYE_Joy$/, (m) => m.narrow],
   [/_MTH_Fun$/, (m) => m.grin],
+  [/_BRW_Sorrow$/, (m) => m.ease ?? 0],
+  [/_EYE_Sorrow$/, (m) => m.calm ?? 0],
+  [/_MTH_Down$/, (m) => m.press ?? 0],
 ];
 /**
  * 眉・目・口を別々に動かして、顔を作る。モデルに入っている部品を使い、

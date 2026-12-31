@@ -1,3 +1,4 @@
+import { TALK_SHOTS, type Mood } from '../config/cutkeys';
 import type { Object3D } from 'three';
 import { journal } from '../core/journal';
 import { rest } from '../render/thrift';
@@ -93,8 +94,41 @@ export abstract class Flow {
     const { cut, outfit, element } = this.player,
       key = this.faceKey(element),
       // その属性の絵がまだ無ければ、用意できている別の属性の絵で済ませる。その場で描くと、画面が止まる
-      near = [...this.drawn].find(([k]) => k.startsWith(`${cut}-${outfit}-`))?.[1].src;
+      near = [...this.drawn].find(
+        ([k]) => k.startsWith(`${cut}-${outfit}-`) && !Object.keys(TALK_SHOTS).some((q) => k.endsWith(`-${q}`)),
+      )?.[1].src;
     return this.faces[key] ?? near ?? (this.faces[key] = renderCutin(this.display.renderer, cut, outfit, element));
+  }
+  /** 会話の決め台詞に出す顔。技の決め顔では代用しない */
+  protected talkFace(mood: Mood) {
+    const { cut, outfit, element } = this.player,
+      key = this.moodKey(mood);
+    return (this.faces[key] ??= renderCutin(this.display.renderer, cut, outfit, element, TALK_SHOTS[mood]));
+  }
+  private moodKey(mood: Mood) {
+    return `${this.faceKey(this.player.element)}-${mood}`;
+  }
+  private moodT = 0;
+  /** 本筋の会話が始まったら、決め台詞の顔を1枚ずつ裏で描いておく */
+  protected async warmMoods() {
+    const turn = ++this.moodT,
+      { cut, outfit, element } = this.player,
+      // 会話が終わった・着替えたら、やめる
+      go = () => turn === this.moodT && this.mode === 'talk' && this.player.outfit === outfit && !!AVATAR.body;
+    for (const mood of Object.keys(TALK_SHOTS) as Mood[]) {
+      const key = this.moodKey(mood);
+      if (this.faces[key]) continue;
+      await new Promise((done) => setTimeout(done, 350));
+      if (!go()) return;
+      const im = await renderCutinLater(this.display.renderer, cut, outfit, element, TALK_SHOTS[mood]);
+      if (!go() || this.faces[key]) {
+        URL.revokeObjectURL(im.src);
+        if (!go()) return;
+        continue;
+      }
+      this.drawn.set(key, im);
+      this.faces[key] = im.src;
+    }
   }
   private faceKey(el: ElementDef) {
     const { cut, outfit } = this.player;

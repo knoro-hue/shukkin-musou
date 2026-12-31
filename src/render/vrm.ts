@@ -10,7 +10,7 @@ import { Springs, still, type Sway } from './spring';
 import { bundles } from './strands';
 import { luma, mean } from './people';
 import { makeCanvas } from './textures';
-import { AVATARS, TRIMS, type AvatarId, type Colors } from '../config/avatars';
+import { AVATARS, TRIMS, type AvatarDef, type AvatarId, type Colors } from '../config/avatars';
 import { isTouch } from './tier';
 import type { WearId } from '../config/wear';
 import { headgear, type Skullcap } from './headgear';
@@ -930,6 +930,11 @@ export class VrmBody {
         uMark: HAIR_MARK,
         uGone: this.gone,
       });
+      const lash = (AVATARS[this.id as AvatarId] as AvatarDef | undefined)?.lash;
+      if (lash && /FaceEye(line|lash)/.test(s.name)) {
+        (s as MToon).color?.set(lash);
+        (s as MToon).shadeColorFactor?.set(lash);
+      }
       const end = s.fragmentShader.lastIndexOf('}');
       s.fragmentShader =
         'uniform vec4 uHit; uniform vec3 uGlowUp; uniform float uDark, uMark;\n' +
@@ -1116,7 +1121,7 @@ export class VrmBody {
     const mien = look.speech?.mien ?? null;
     this.mien ??= new Face(this.vrm.scene, this.old ? -1 : 1);
     this.mien.set(mien);
-    e?.setValue('angry', mien && !this.mien.able ? 0.4 : 0);
+    e?.setValue('angry', mien && !this.mien.able && mien.brow > 0.3 ? 0.4 : 0);
     e?.setValue('blinkLeft', mien?.squintL ?? 0);
     e?.setValue('blinkRight', mien?.squintR ?? 0);
     this.gaze = mien?.gaze ?? null;

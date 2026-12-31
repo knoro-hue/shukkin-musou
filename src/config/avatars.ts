@@ -14,6 +14,7 @@ export interface AvatarDef {
   voice: HeroId;
   cut: 'f' | 'm';
   tall: number;
+  /** まつ毛と目のふちの線の色。素材の色のままでは困るときだけ書く */ lash?: string;
   hp: number;
   speed: number;
   power: number;
@@ -33,6 +34,8 @@ export const AVATARS = {
     power: 1,
   },
   shibu: {
+    // 素材の線は鮮やかな青紫で、下まぶたがくまに見える
+    lash: '#4a1626',
     name: '紅音',
     read: 'アカネ',
     en: 'Design',
