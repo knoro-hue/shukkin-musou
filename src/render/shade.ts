@@ -57,6 +57,9 @@ export class Shade {
   /** 影の1辺の画素数。0 なら影を描かない */
   size = 2048;
 
+  private beat = false;
+  private was = new THREE.Vector3(1e9, 0, 0);
+
   constructor(private r: THREE.WebGLRenderer) {
     this.cam.layers.set(CASTER);
   }
@@ -66,7 +69,15 @@ export class Shade {
       on.value = 0;
       return;
     }
-    if (this.target?.width !== this.size) this.make();
+    const ready = this.target?.width === this.size;
+    if (!ready) this.make();
+    // 影は2コマに1回だけ描く。大きく移った時は、すぐ描き直す
+    this.beat = !this.beat;
+    if (ready && !this.beat && this.was.distanceToSquared(at) < 0.09) {
+      on.value = 1;
+      return;
+    }
+    this.was.copy(at);
     const c = this.cam,
       cell = (reach * 2) / this.size;
     Z.copy(dir).normalize();

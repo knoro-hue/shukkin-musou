@@ -77,8 +77,8 @@ export class Post {
     vec3 at(vec2 u){ float z = lin(u); return vec3((u * 2. - 1.) * tan2 * z, z); }
     void main(){ vec3 p = at(v); if (p.z > 60.) { gl_FragColor = vec4(1.); return; } vec3 a = at(v + vec2(px.x, 0.)) - p, a2 = p - at(v - vec2(px.x, 0.)), b = at(v + vec2(0., px.y)) - p, b2 = p - at(v - vec2(0., px.y)); if (abs(a2.z) < abs(a.z)) a = a2; if (abs(b2.z) < abs(b.z)) b = b2; vec3 n = normalize(cross(b, a));
       float r = .62, q = turnAt(gl_FragCoord.xy) * 6.283, o = 0.; vec2 s = vec2(r / tan2.x, r / tan2.y) / p.z * .5; s = min(s, vec2(.16));
-      for (int i = 0; i < 10; i++) { float f = (float(i) + .6) / 10., g = q + float(i) * 2.4; vec3 d = at(v + vec2(cos(g), sin(g)) * s * f) - p; float l = length(d); o += max(0., dot(d, n) / (l + .02) - .12) * smoothstep(r * 1.6, r * .3, l); }
-      gl_FragColor = vec4(mix(clamp(1. - o * .24, 0., 1.), 1., smoothstep(35., 60., p.z))); }`,
+      for (int i = 0; i < 6; i++) { float f = (float(i) + .6) / 6., g = q + float(i) * 2.4; vec3 d = at(v + vec2(cos(g), sin(g)) * s * f) - p; float l = length(d); o += max(0., dot(d, n) / (l + .02) - .12) * smoothstep(r * 1.6, r * .3, l); }
+      gl_FragColor = vec4(mix(clamp(1. - o * .4, 0., 1.), 1., smoothstep(35., 60., p.z))); }`,
     { t: null, px: new THREE.Vector2(), clip: new THREE.Vector2(), tan2: new THREE.Vector2() },
   );
   /** 粗く描いた背景を、奥行きごと画面へ写す。奥行きは面に沿ってまっすぐ変わるので、間を補っても段が出ない */
@@ -270,7 +270,7 @@ export class Post {
       this.main.depthTexture = d;
       const at = (k: number, f: object) =>
         new THREE.WebGLRenderTarget(Math.max(2, Math.round(s.x / k)), Math.max(2, Math.round(s.y / k)), f);
-      this.shade = [at(2, { depthBuffer: false })];
+      this.shade = [at(3, { depthBuffer: false })];
       this.soft = [at(4 * wide, o), at(8 * wide, o)];
     }
     for (let i = 0, w = s.x, h = s.y; i < (lite ? LEVELS - 1 : LEVELS); i++) {

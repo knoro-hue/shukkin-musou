@@ -889,7 +889,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
   group.add(yellow, green);
 
   // --- 車。中央通りを南北に流れる（左側通行）---
-  const cars = Array.from({ length: 15 }, (_, i) => {
+  const cars = Array.from({ length: 9 }, (_, i) => {
     const x = lanesX[i % 6],
       d = i % 6 < 3 ? -1 : 1;
     const box: Box = { minX: x - 0.9, maxX: x + 0.9, minZ: 0, maxZ: 0, moving: true };
@@ -954,7 +954,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
         dz = z - (v?.z ?? 0),
         ahead = v ? dx * v.fx + dz * v.fz : 0;
       if (v && (ahead < -6 || Math.abs(dx * v.fz - dz * v.fx) > Math.max(0, ahead) * v.wide + 6)) return;
-      const m = carMesh[kind][Math.hypot(dx, dz) < 26 ? 0 : 1],
+      const m = carMesh[kind][Math.hypot(dx, dz) < 12 ? 0 : 1],
         i = n.get(m)!;
       o.position.set(x, 0, z);
       o.rotation.set(0, turn, 0);
@@ -975,7 +975,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
   };
 
   // --- 通行人。1人ずつ歩みの位相を持ち、進んだ距離に合わせて足を運ぶ ---
-  const N = 48,
+  const N = 26,
     LOOK = ['walk1', 'walk2', 'walk3', 'walk1'];
   const people = ['walk1', 'walk2', 'walk3'].flatMap((k) => {
     const { near, far, map, bones, go } = walkerGeometry(k),
@@ -1062,10 +1062,10 @@ export function akiba(def: StageDef, evening = false): Scenery {
     update(t, dt, cam) {
       const p: View = cam ?? { x: 0, z: 0, px: 0, pz: 0, wide: 2, fx: 0, fz: -1 };
       clock = (clock + dt) % CYCLE;
-      // 戦いの間は、遠くの細かい箱を省く
+      // 遠くの細かい箱は省く。戦いの間は、もっと手前から
       for (const m of trim) {
         const { center: q, radius: r } = m.geometry.boundingSphere!;
-        m.visible = !p.ring || Math.hypot(q.x - p.ring.x, q.z - p.ring.z) - r < 60;
+        m.visible = Math.hypot(q.x - (p.ring?.x ?? p.x), q.z - (p.ring?.z ?? p.z)) - r < (p.ring ? 40 : 70);
       }
       const inRoad = p.px > ROAD.x0 - 0.6 && p.px < ROAD.x1 + 0.6 && CROSS.some((z) => Math.abs(p.pz - z) < 6),
         go = clock > RED + 1.5 && clock < CYCLE - 2 && !inRoad,
@@ -1141,7 +1141,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
         // 会話の間に、カメラの目の前を横切らない
         if (cam && Math.hypot(x - p.x, z - p.z) < 1.7) return;
         // 戦いの間は、通行人を少なく粗くして、戦う人たちに描画を回す
-        if (Math.hypot(x - p.x, z - p.z) > (p.ring ? 24 : 40) || Math.hypot(x - p.px, z - p.pz) < 0.7) return;
+        if (Math.hypot(x - p.x, z - p.z) > (p.ring ? 22 : 34) || Math.hypot(x - p.px, z - p.pz) < 0.7) return;
         const ahead = ((x - p.x) * fx + (z - p.z) * fz) / fl;
         if (cam && (ahead < -1 || Math.abs((x - p.x) * fz - (z - p.z) * fx) / fl > ahead * p.wide + 1.6)) return; // 画面の外は描かない
 
@@ -1150,7 +1150,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
         o.scale.setScalar(0.94 + (i % 5) * 0.035);
         o.updateMatrix();
         const size = 0.94 + (i % 5) * 0.035,
-          j = ['walk1', 'walk2', 'walk3'].indexOf(LOOK[i % 4]) * 2 + (ahead < 7.5 && !p.ring ? 0 : 1),
+          j = ['walk1', 'walk2', 'walk3'].indexOf(LOOK[i % 4]) * 2 + (ahead < 3.5 && !p.ring ? 0 : 1),
           a = people[j];
         (a.userData.step as THREE.InstancedBufferAttribute).setXY(
           n[j],

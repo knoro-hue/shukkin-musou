@@ -554,10 +554,7 @@ export class Game extends MenuFlow {
       journal.note(
         `${m.fps}fps 最低${m.low} 計算${m.calc} 描画${m.draw} ${this.display.state} 音${sounding.n} ${this.where()}`,
       );
-    if (m || !seen)
-      this.ui.fps(
-        seen && m ? `${m.fps}fps　最低${m.low}　${this.display.state}\n計算${m.calc}　描画${m.draw} ms` : null,
-      );
+    if (m || !seen) this.ui.fps(seen && m ? `${m.fps}fps` : null);
     const t0 = performance.now();
     const real = steady(ms);
     this.dtMax = Math.max(real, this.dtMax * 0.98);

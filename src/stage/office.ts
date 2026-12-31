@@ -631,7 +631,8 @@ export function office(def: StageDef, night: boolean): Scenery {
       ph: (i * 0.377) % 1,
       v: 0.1 + ((i * 7) % 5) * 0.02,
       size: 1.04 + (i % 4) * 0.03,
-      off: !!q.empty,
+      // 席を外している人を多めにして、描く人数を抑える
+      off: !!q.empty || i % 5 < 2,
     })),
     walk = STROLL.map(([x0, z0, x1, z1], i) => ({
       x0,
@@ -715,14 +716,14 @@ export function office(def: StageDef, night: boolean): Scenery {
         const ahead = (x - p.x) * fx + (z - p.z) * fz,
           side = Math.abs((x - p.x) * fz - (z - p.z) * fx);
         if (v && (ahead < 0.2 || side > ahead * p.wide + 0.9 || (side < 0.55 && ahead < reach))) return -1;
-        return ahead < 2.1 ? 0 : ahead < 7 ? 1 : 2;
+        return ahead < 1.5 ? 0 : ahead < 4 ? 1 : 2;
       };
       for (const q of seats) {
         if (p.ring && Math.hypot(q.x - p.ring.x, q.z - p.ring.z) < CLEAR_R) continue;
         const ahead = (q.x - p.x) * fx + (q.z - p.z) * fz,
           side = Math.abs((q.x - p.x) * fz - (q.z - p.z) * fx);
         if (v && (ahead < -1.8 || side > Math.max(0, ahead) * p.wide + 2.2)) continue;
-        const m = desks[q.bare ? 1 : 0][Math.hypot(ahead, side) < 5.5 ? 0 : 1],
+        const m = desks[q.bare ? 1 : 0][Math.hypot(ahead, side) < 3 ? 0 : 1],
           k = n.get(m) ?? 0;
         o.position.set(q.x, 0, q.z);
         o.rotation.set(0, q.dir, 0);

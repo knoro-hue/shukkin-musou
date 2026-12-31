@@ -47,9 +47,17 @@ const maps = new Map<string, THREE.Texture>(),
 
 /** 読み込んである人物の貼り絵の全部 */
 export const peopleMaps = () => maps.values();
+function half(im: HTMLImageElement): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = im.width >> 1;
+  c.height = im.height >> 1;
+  c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height);
+  return c;
+}
 async function paste(name: string, body: BlobPart) {
   const im = await decode(body);
-  const t = new THREE.Texture(im);
+  // 通りすがりの人は小さくしか映らない。貼り絵を縮めて、メモリを節約する
+  const t = new THREE.Texture(/^walk/.test(name) ? half(im) : im);
   t.flipY = false;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;

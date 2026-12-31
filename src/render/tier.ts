@@ -22,8 +22,8 @@ export const ROOM_BACK = 0.65;
 /** 人物の段ごとの、画面の細かさと仕上げ */
 export const HUMAN: Record<Grade3, { level: Level; ratio: number }> = {
   1: { level: 'lite', ratio: 1.1 },
-  2: { level: 'mid', ratio: 1.5 },
-  3: { level: 'full', ratio: 2 },
+  2: { level: 'mid', ratio: 1.4 },
+  3: { level: 'full', ratio: 1.75 },
 };
 /** 技の粒の量 */
 export const ART: Record<Grade3, number> = { 1: 0.4, 2: 0.7, 3: 1 };

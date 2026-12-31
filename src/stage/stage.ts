@@ -2,7 +2,7 @@ import type { Room } from '../life/room';
 import * as THREE from 'three';
 import { floorAt } from '../config/hall';
 import type { PropKind, StageDef } from '../config/stages';
-import { outlineMaterial, toonMaterial } from '../render/materials';
+import { toonMaterial } from '../render/materials';
 import { monoGeometry } from '../render/mono';
 import { caster } from '../render/shade';
 import { FIELD } from '../render/tier';
@@ -42,15 +42,16 @@ export class Stage {
   props: Prop[] = [];
   vendings: Vending[] = [];
   private scenery: ReturnType<typeof buildScenery>;
-  private inst = new Map<PropKind, [THREE.InstancedMesh, THREE.InstancedMesh, THREE.InstancedMesh]>();
+  private inst = new Map<PropKind, [THREE.InstancedMesh, THREE.InstancedMesh]>();
   private exitPad: THREE.Mesh;
   private doorOpen = 0;
   private litCount = 0;
   doorState: 'none' | 'closed' | 'opening' | 'open' = 'none';
   private toon = toonMaterial();
   /** 1つだけ置く物の塗り。群れと分けて、描くたびの命令の選び直しを防ぐ */ private solo = toonMaterial();
-  private line = outlineMaterial(0.012);
   private o = new THREE.Object3D();
+  /** 街を動かすコマか、動かしていない時間（秒） */ private beat = false;
+  private late = 0;
   /** 技の光を受ける床 */ readonly lit = new FloorGlow();
   /** 戦っている間の、場の中心 */ site: Site | null = null;
 
@@ -94,14 +95,13 @@ export class Stage {
     for (const kind of new Set(this.props.map((p) => p.kind))) {
       const n = this.props.filter((p) => p.kind === kind).length,
         g = this.tone(PROPS[kind].geo());
-      const a = new THREE.InstancedMesh(g, this.toon, n),
-        b = new THREE.InstancedMesh(g, this.line, n);
-      a.frustumCulled = b.frustumCulled = false;
+      const a = new THREE.InstancedMesh(g, this.toon, n);
+      a.frustumCulled = false;
       const c = caster(new THREE.InstancedMesh(g, undefined, n));
-      b.instanceMatrix = c.instanceMatrix = a.instanceMatrix;
+      c.instanceMatrix = a.instanceMatrix;
       c.frustumCulled = false;
-      this.group.add(a, b, c);
-      this.inst.set(kind, [a, b, c]);
+      this.group.add(a, c);
+      this.inst.set(kind, [a, c]);
     }
     this.fill();
     this.group.add(this.lit.mesh);
@@ -114,7 +114,7 @@ export class Stage {
         glow = new THREE.MeshBasicMaterial({ color: 0x80ffd0, transparent: true, opacity: 0.35, depthWrite: false });
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 24).rotateX(-Math.PI / 2), glow);
       ring.position.set(0, 0.03, 0.7);
-      mesh.add(new THREE.Mesh(geo, this.solo), new THREE.Mesh(geo, this.line), caster(new THREE.Mesh(geo)), ring);
+      mesh.add(new THREE.Mesh(geo, this.solo), caster(new THREE.Mesh(geo)), ring);
       mesh.position.set(v.x, this.level(v.x, v.z), v.z);
       mesh.rotation.y = s;
       this.group.add(mesh);
@@ -170,18 +170,16 @@ export class Stage {
   /** カメラに映る備品だけを並べる。view が無ければ全部 */
   /** カメラからこの距離より近い備品は描かない。戦いのカメラは備品の間も通るので、画面をふさがせない */ clear = 0;
   private fill(v?: View) {
-    // 近い順に並べ、輪郭線の形は 7m まで、影の形は 10m までの分だけ描く。遠くの線は画面全体の線描きが受け持つ
+    // 近い順に並べ、影の形は 10m までの分だけ描く。輪郭の線は、画面全体の線描きが受け持つ
     const far = (p: Prop) => (v ? Math.hypot(p.x - v.x, p.z - v.z) : 0),
       list = this.props.filter((p) => p.alive && !this.inRing(p)).sort((p, q) => far(p) - far(q));
     for (const q of v ? this.vendings : []) {
       const d = Math.hypot(q.x - v!.x, q.z - v!.z);
       q.mesh.visible = d > this.clear && !this.inRing(q);
-      q.mesh.children[1].visible = d < 7;
-      q.mesh.children[2].visible = d < 10;
+      q.mesh.children[1].visible = d < 10;
     }
-    for (const [kind, [a, b, c]] of this.inst) {
+    for (const [kind, [a, c]] of this.inst) {
       let n = 0,
-        line = 0,
         cast = 0;
       for (const p of list) {
         if (p.kind !== kind || (v && far(p) < this.clear)) continue;
@@ -195,11 +193,10 @@ export class Stage {
         this.o.rotation.set(Math.sin(p.wobble * 40) * p.wobble * 0.25, p.rot, Math.cos(p.wobble * 34) * p.wobble * 0.2);
         this.o.updateMatrix();
         a.setMatrixAt(n++, this.o.matrix);
-        if (far(p) < 7) line = n;
         if (far(p) < 10) cast = n;
       }
-      [a.count, b.count, c.count] = [n, line, cast];
-      for (const m of [a, b, c]) m.visible = m.count > 0;
+      [a.count, c.count] = [n, cast];
+      for (const m of [a, c]) m.visible = m.count > 0;
       a.instanceMatrix.needsUpdate = true;
     }
   }
@@ -316,7 +313,12 @@ export class Stage {
     const c = this.site,
       view = v && c ? { ...v, x: v.x + c.x, z: v.z + c.z, px: v.px + c.x, pz: v.pz + c.z, ring: c } : v;
     this.lit.update(dt);
-    this.scenery.update(t, dt, view);
+    // 街の人や車は、2コマに1回だけ動かす
+    this.late += dt;
+    if ((this.beat = !this.beat)) {
+      this.scenery.update(t, this.late, view);
+      this.late = 0;
+    }
     for (const p of this.props) if (p.wobble > 0) p.wobble = Math.max(0, p.wobble - dt);
     this.fill(view);
     for (const v of this.vendings) v.glow.opacity = v.used ? 0 : 0.35 + Math.sin(t * 4) * 0.2;
@@ -358,7 +360,7 @@ export class Stage {
       const m = o as THREE.Mesh;
       if (m.isMesh) {
         m.geometry.dispose();
-        if (m.material !== this.toon && m.material !== this.solo && m.material !== this.line) {
+        if (m.material !== this.toon && m.material !== this.solo) {
           const mat = m.material as THREE.MeshBasicMaterial;
           mat.map?.dispose();
           mat.dispose();
@@ -368,6 +370,5 @@ export class Stage {
     });
     this.toon.dispose();
     this.solo.dispose();
-    this.line.dispose();
   }
 }

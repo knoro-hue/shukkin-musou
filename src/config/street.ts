@@ -96,7 +96,7 @@ export const LANES: Lane[] = [
     stop: -94,
     bus: [3, -29, 8],
     taxi: [-8.8, -46, 9],
-    cars: 'bttbtt',
+    cars: 'btbt',
   },
   {
     line: [
@@ -104,7 +104,7 @@ export const LANES: Lane[] = [
       [-190, -90.2],
     ],
     stop: -94,
-    cars: 'cvc',
+    cars: 'cv',
   },
   {
     line: [
@@ -112,7 +112,7 @@ export const LANES: Lane[] = [
       [66, -95],
     ],
     stop: -144,
-    cars: 'ccv',
+    cars: 'cc',
   },
 ];
 

@@ -95,7 +95,7 @@ export class Display {
     if (level === this.post.level && ratio === this.ratio) return;
     this.post.level = level;
     NEAR.on = level === 'full';
-    this.shade.size = level === 'lite' ? 1024 : 2048;
+    this.shade.size = level === 'full' ? 1536 : 1024;
     this.resize();
   }
 
