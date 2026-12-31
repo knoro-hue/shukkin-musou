@@ -428,7 +428,7 @@ export class Player {
     const { cat, time } = this.special.d;
     if (cat && !this.special.staged) w.cat.join(cat, f, lastHit(this.special.d), time);
     // 始めの一言は、カットインの口の動きに合わせて、映像の側が言わせる
-    w.events.arte(this.special.d.name, this.special.d.line, this.special.el, arte);
+    w.events.arte(this.special.d.name, this.special.d.line, this.special.el, arte, this.special.d.hold);
     audio.sfx('special');
     vibrate([20, 30, 60]);
     return true;

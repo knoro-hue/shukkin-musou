@@ -69,6 +69,8 @@ const LIVE: Mode[] = ['play', 'dead', 'reveal', 'ending', 'lift', 'victory'];
 
 /** 奥義の前の帯を見せる長さの、下限と上限（秒） */
 const STILL = [1.1, 2] as const;
+/** 名乗りを言い終わるまで動き出さない技の、下限と上限（秒）。声の読み込みが間に合わなくても、言い終わる分は待つ */
+const HOLD = [2.6, 3.6] as const;
 /** 最後の一撃の前の帯の長さ（秒） */
 const FINALE = [0.95, 2.4] as const;
 /** 全体の組み立てと、毎フレームの処理 */
@@ -395,9 +397,13 @@ export class Game extends MenuFlow {
       },
       verse: (t, hit) => this.ui.verse(t, hit),
       headline: (n, sec) => this.ui.headline(n, sec),
-      arte: (a, b, _, grand) => {
+      arte: (a, b, _, grand, hold) => {
         // 声の長さに合わせて、通常技と同じ帯を見せる
-        const sec = clamp(audio.say(this.player.hero, a) + 0.15, STILL[0], STILL[1]);
+        const sec = clamp(
+          audio.say(this.player.hero, a) + 0.15,
+          hold && audio.voice.on ? HOLD[0] : STILL[0],
+          hold ? HOLD[1] : STILL[1],
+        );
         audio.cutin();
         this.ui.cutin(a, b, this.face(), sec * 1000 + 80, grand ? '最終奥義' : '奥義');
         this.still = sec;

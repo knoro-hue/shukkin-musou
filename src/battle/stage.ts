@@ -3,7 +3,7 @@ import { FINISH_FEEL } from '../config/finish';
 import type { MoveDef } from '../config/moves';
 import { STYLES } from '../config/moves';
 import { totalDamage, type SpecialDef } from '../config/specials';
-import { catAt, STAGES, track, type FoeMark, type Stage, type StageHit } from '../config/acts';
+import { catAt, STAGES, track, VOWS, type FoeMark, type Stage, type StageHit } from '../config/acts';
 import { bladeOf } from '../config/swings';
 import { FINISH, FINISH_ARTE, HOME } from '../config/turns';
 import { clamp, dirTo, lerp, rand } from '../core/math';
@@ -222,7 +222,7 @@ export function* staged(
     vowed = !finale;
   while (F.clock < start + S.end) {
     const t = F.clock - start;
-    if (!vowed && t >= (S.vow ?? last.at - Math.max(0.16, last.whip + 0.04))) {
+    if (!vowed && t >= (VOWS[grand!.stage!] ?? last.at - Math.max(0.16, last.whip + 0.04))) {
       vowed = true;
       w.events.finale(
         grand!.cry ?? `${grand!.name}！`,
