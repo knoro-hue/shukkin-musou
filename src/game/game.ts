@@ -28,7 +28,7 @@ import { LIFE } from '../config/life';
 import { CINEMA_GRADE, MENACE, SPRAY } from '../config/look';
 import { JOKER } from '../config/rivals';
 import type { Theme } from '../config/stages';
-import { GLOSS_STEPS } from '../config/tuning';
+import { GLOSS_STEPS, QUALITY } from '../config/tuning';
 import { WEAPONS } from '../config/weapons';
 import { angDiff, clamp, turnTo } from '../core/math';
 import { Mob, type Foe } from '../battle/foe';
@@ -46,7 +46,7 @@ import { store } from '../save/save';
 import { jokerOut } from '../story/script';
 import { Story, type Actor } from '../story/story';
 import { CHECK, CHECKS, type Check } from '../config/check';
-import { steady, steps } from '../core/clock';
+import { Meter, steady, steps } from '../core/clock';
 import { CATEGORY } from '../config/posture';
 import { clipName } from '../render/motion';
 import { Dojo } from './dojo';
@@ -526,13 +526,19 @@ export class Game extends MenuFlow {
 
   /** 結晶盤の宇宙と、福引の星の門 */ private readonly cosmos = new Cosmos();
   private readonly oracle = new Oracle();
+  private readonly meter = new Meter();
   // --- 毎フレーム ---
   /** 直近で最も長かった1コマ（秒） */ private dtMax = 0;
   private frame = (now: number) => {
     requestAnimationFrame(this.frame);
     const ms = now - this.last;
+    // 毎秒120回の画面で60回にそろえている間は、1回おきに描く
+    if (this.display.half && ms < QUALITY.quick) return;
     this.last = now;
     if (document.hidden) return;
+    const m = this.meter.add(ms),
+      seen = store.data.settings.fps || this.dojo.on;
+    if (m || !seen) this.ui.fps(seen && m ? `${m.fps}fps　最低${m.low}　${this.display.state}` : null);
     const real = steady(ms);
     this.dtMax = Math.max(real, this.dtMax * 0.98);
     this.inspect();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QUALITY } from '../../src/config/tuning';
-import { Pace } from '../../src/core/clock';
+import { FRAME, Meter, Pace, steady, steps } from '../../src/core/clock';
 
 /** gap コマに1つ、間に合わないコマを混ぜる */
 const run = (p: Pace, gap: number, n: number, beat = 1000 / 60) => {
@@ -23,5 +23,20 @@ describe('コマ落ちの見張り', () => {
     const p = new Pace();
     p.beat = 1000 / 30;
     expect(run(p, 1e9, 120, 1000 / 30)).toEqual(['fine', 'fine']);
+  });
+  it('毎秒120回の画面を見分け、体を進める幅もそろえる', () => {
+    const p = new Pace();
+    run(p, 1e9, 60, 1000 / 120);
+    expect(p.fast).toBe(true);
+    run(p, 1e9, 60);
+    expect(p.fast).toBe(false);
+    for (const ms of [7.6, 8.33, 9.2]) expect(steady(ms)).toBe(FRAME.fast);
+    expect(steps(steady(8.33))).toBe(1);
+  });
+  it('表示は、平均といちばん遅いコマを出す', () => {
+    const m = new Meter();
+    let out = null;
+    for (let i = 0; i < 30; i++) out = m.add(i === 5 ? 1000 / 30 : 1000 / 60) ?? out;
+    expect(out).toEqual({ fps: 58, low: 30 });
   });
 });

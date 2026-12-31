@@ -74,6 +74,7 @@ export class Display {
     const first = this.quality === null;
     const plan = planOf(quality);
     this.quality = quality;
+    this.halves.clear();
     this.place = '';
     FINE.on = false;
     this.places.clear();
@@ -97,7 +98,8 @@ export class Display {
     this.places.clear();
     this.pace.reset();
     this.calm = this.climbs = 0;
-    this.pace.beat = QUALITY.beat;
+    this.pace.beat = this.base = QUALITY.beat;
+    this.halves.clear();
     this.probed = -1e9;
     this.place = '';
     FINE.on = false;
@@ -112,6 +114,15 @@ export class Display {
   probing = 0;
   private beats: number[] = [];
   /** 端末の更新の間隔を最後に測った時刻（ms）。測る間は絵が止まるので、続けては測らない */ private probed = -1e9;
+  /** 端末の更新の間隔（ms） */ private base: number = QUALITY.beat;
+  /** 毎秒120回の画面でも、60回にそろえて描く場所 */ private halves = new Set<string>();
+  get half() {
+    return this.halves.has(this.place);
+  }
+  /** いまの細かさと段 */
+  get state() {
+    return `×${+this.ratio.toFixed(2)} ${{ full: '高', mid: '中', lite: '低', off: '低' }[this.post.level]}`;
+  }
   private place = '';
   private places = new Map<string, Step[]>();
   private calm = 0;
@@ -126,7 +137,8 @@ export class Display {
       this.beats.push(ms);
       if (--this.probing) return;
       const s = this.beats.slice(3).sort((a, b) => a - b);
-      this.pace.beat = Math.max(QUALITY.beat, s[s.length >> 1]);
+      this.base = Math.max(QUALITY.fastBeat, s[s.length >> 1]);
+      this.pace.beat = this.half ? Math.max(QUALITY.beat, this.base) : this.base;
       this.pace.reset();
       this.probed = performance.now();
       return;
@@ -138,6 +150,11 @@ export class Display {
     const mark = this.pace.add(ms),
       { steps } = this;
     if (!mark) return;
+    // 毎秒120回で動ける画面なら、そちらを目標にする
+    if (this.pace.fast && !this.half && this.base > QUALITY.quick) {
+      this.pace.beat = this.base = QUALITY.fastBeat;
+      return;
+    }
     if (mark === 'fine') {
       if (steps.length && this.climbs < 2 && ++this.calm > QUALITY.calm) {
         steps.pop();
@@ -156,6 +173,14 @@ export class Display {
     }
     // 見た目の差が小さい順に、細かさ → 光と影 と軽くする
     const { level, ratio } = this.now;
+    // 毎秒120回に届かないときは、ここまで軽くしてだめなら、絵を戻して毎秒60回にそろえる。ばらつくより滑らかに見える
+    if (this.base < QUALITY.quick && !this.half && ratio < 1.51 && level !== 'full' && this.quality !== 'smooth') {
+      this.halves.add(this.place);
+      steps.length = 0;
+      this.pace.beat = QUALITY.beat;
+      this.apply();
+      return;
+    }
     const next: Step | null =
       ratio > 1.51
         ? { level, ratio: Math.max(1.5, ratio * QUALITY.step) }
@@ -176,6 +201,7 @@ export class Display {
   enter(place: string) {
     this.place = place;
     this.pace.reset();
+    this.pace.beat = this.half ? Math.max(QUALITY.beat, this.base) : this.base;
     this.calm = this.climbs = 0;
     if (this.fixedRatio === null) this.apply();
   }

@@ -4613,3 +4613,18 @@ button {
 .board .paths .tab {
   color: var(--c);
 }
+/* 1秒に描いた枚数 */
+#fps {
+  position: absolute;
+  z-index: 40;
+  top: 44cqh;
+  left: var(--sl);
+  padding: 2px 8px;
+  font: 500 14px/1.4 var(--gothic);
+  color: #fff;
+  background: #060b14b0;
+  pointer-events: none;
+}
+#fps:empty {
+  display: none;
+}

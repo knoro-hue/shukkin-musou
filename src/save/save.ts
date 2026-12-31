@@ -34,6 +34,7 @@ export interface Settings {
   /** 行き先の案内を畳んでいる */ fold: boolean;
   quality: Quality;
   /** 輪郭のギザギザをならす */ fxaa: boolean;
+  /** 1秒に描いた枚数を画面に出す */ fps: boolean;
   /** 肌・髪・服のツヤ。0 なし、1 控えめ、2 標準、3 強め */ gloss: [number, number, number];
 }
 interface SaveData {
@@ -65,6 +66,7 @@ const defaults = (): SaveData => ({
     fold: false,
     quality: 'auto',
     fxaa: true,
+    fps: false,
     gloss: [2, 2, 2],
   },
   look: null,

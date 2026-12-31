@@ -247,3 +247,19 @@ describe('舞台の技', () => {
     }
   });
 });
+describe('十殺陣の締め', () => {
+  it('左右から振り下ろして交差する間、手首も腕も裏返らない', () => {
+    const hands = (t: number) => {
+      const o = solve('fusatsu', t, rest, LEG, SOLE, sample()),
+        q: Record<string, THREE.Quaternion> = {};
+      BONES.forEach((b, i) => (q[b] = PARENT[b] ? q[PARENT[b]!].clone().multiply(o.q[i]) : o.q[i].clone()));
+      return ['handL', 'handR', 'armL2', 'armR2'].map((b) => q[b]);
+    };
+    let was = hands(1.73);
+    for (let t = 1.74; t < 2.35; t += 1 / 120) {
+      const now = hands(t);
+      now.forEach((q, i) => expect((q.angleTo(was[i]) * 180) / Math.PI, `${t.toFixed(2)} ${i}`).toBeLessThan(50));
+      was = now;
+    }
+  });
+});

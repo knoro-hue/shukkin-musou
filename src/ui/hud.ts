@@ -114,6 +114,7 @@ export abstract class Hud {
     add('<div id="tut" class="hide"><b></b><em></em></div>');
     add('<div id="stick" class="hide"><i></i></div>');
     add('<div id="chain"></div>');
+    add('<div id="fps"></div>');
     add(
       '<button id="grab" class="act hide" aria-label="話す"><i class="ic"><svg viewBox="0 0 32 32" fill="currentColor"></svg></i><b></b></button>',
     );
@@ -293,6 +294,12 @@ export abstract class Hud {
       c.querySelector('small')!.textContent = floor;
       c.classList.toggle('late', start > 0 && clock >= start);
       c.classList.toggle('hurry', start > 0 && clock < start && clock > start - 4);
+    });
+  }
+  /** 1秒に描いた枚数。null で消す */
+  fps(text: string | null) {
+    this.set('fps', text ?? '', () => {
+      this.el.fps.textContent = text ?? '';
     });
   }
   status(l: Life) {
