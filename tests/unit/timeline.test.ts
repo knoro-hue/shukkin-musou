@@ -61,12 +61,14 @@ describe('1コマの進め方', () => {
     expect(steady(-5)).toBe(0);
   });
   it('端数だけの短すぎる1歩を作らない', () => {
-    for (let dt = 0.006; dt <= FRAME.max; dt += 0.0007) {
+    for (let dt = 0.006; dt <= FRAME.step * FRAME.most; dt += 0.0007) {
       const one = dt / steps(dt);
       if (dt > FRAME.step) expect(one, `${dt}`).toBeGreaterThan(FRAME.step * 0.6);
       expect(one, `${dt}`).toBeLessThan(FRAME.step * 1.26);
     }
     expect(steps(0)).toBe(0);
+    // 遅いときも、進める回数は増やさない
+    expect(steps(FRAME.max)).toBe(FRAME.most);
   });
 });
 describe('敵の状態', () => {

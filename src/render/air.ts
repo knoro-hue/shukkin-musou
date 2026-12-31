@@ -1,3 +1,4 @@
+import { GRAIN } from './noise';
 import { CELFX } from '../config/celfx';
 import * as THREE from 'three';
 import { NOISE } from './blaze';
@@ -17,7 +18,7 @@ const mat = (vs: string, fs: string, u: Record<string, THREE.IUniform>) =>
     blendSrc: THREE.OneFactor,
     blendDst: THREE.OneFactor,
     blendEquation: THREE.AddEquation,
-    uniforms: u,
+    uniforms: Object.assign(u, GRAIN),
     vertexShader: vs,
     // slope：画面の上で s の増える向き
     fragmentShader: `${NOISE}\nvec2 slope(float s){ vec2 g = vec2(dFdx(s), dFdy(s)); return g / max(length(g), 1e-6); }\n${fs}`,

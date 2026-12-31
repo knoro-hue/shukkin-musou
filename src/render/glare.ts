@@ -1,3 +1,4 @@
+import { GRAIN } from './noise';
 import * as THREE from 'three';
 import { GRIP } from '../config/stance';
 
@@ -6,6 +7,7 @@ import { GRIP } from '../config/stance';
  * xy＝画面での位置（0〜1）、z＝半径（画面の高さに対する割合）、w＝弱める強さ
  */
 export const SPARE = {
+  ...GRAIN,
   uSpare: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   /** 描く先の画素数 */ uFrame: { value: new THREE.Vector2(1, 1) },
 };

@@ -68,7 +68,7 @@ const defaults = (): SaveData => ({
     leftHand: false,
     fold: false,
     parts: { ...FIRST_PARTS },
-    tuned: 1,
+    tuned: 2,
     cap: 60,
     fxaa: true,
     fps: false,
@@ -96,8 +96,9 @@ class SaveStore {
         // 「自動」をなくす前の保存は、始めの設定に置き換える
         const { settings: s } = this.data;
         for (const k of Object.keys(FIRST_PARTS) as (keyof Parts)[]) s.parts[k] ||= FIRST_PARTS[k];
-        if (!CAPS.includes(s.cap)) s.cap = 120;
-        s.tuned = 1;
+        // 端末を熱くしないよう、枚数の上限も1度だけ60へそろえる
+        if (!CAPS.includes(s.cap) || (d.settings?.tuned ?? 0) < 2) s.cap = 60;
+        s.tuned = 2;
         if (!(this.data.style?.who in AVATARS)) this.data.style = structuredClone(PLAIN_STYLE);
         this.data.style.colors = { ...PLAIN_STYLE.colors, ...this.data.style.colors };
         // 365日勤務になる前の保存は続きから遊べない

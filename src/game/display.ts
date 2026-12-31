@@ -3,7 +3,7 @@ import { GRADES } from '../config/look';
 import { cheapShadows } from '../render/materials';
 import { Post } from '../render/post';
 import { Shade } from '../render/shade';
-import { ART, FIRST_PARTS, BACK, FINE, HUMAN, ROOM_BACK, NEAR, TIER, type Parts } from '../render/tier';
+import { ART, FIRST_PARTS, BACK, HUMAN, ROOM_BACK, NEAR, TIER, type Parts } from '../render/tier';
 
 type Kept = { usedTimes: number; kept?: boolean };
 const materials = (o: THREE.Object3D): THREE.Material[] => {
@@ -91,12 +91,11 @@ export class Display {
     return { level, ratio: Math.min(ratio, window.devicePixelRatio || 1) };
   }
   private apply() {
-    const { level, ratio } = this.grade,
-      fine = level === 'full';
-    if (level === this.post.level && ratio === this.ratio && fine === FINE.on) return;
+    const { level, ratio } = this.grade;
+    if (level === this.post.level && ratio === this.ratio) return;
     this.post.level = level;
-    FINE.on = NEAR.on = fine;
-    this.shade.size = fine ? 3072 : level === 'lite' ? 1024 : 2048;
+    NEAR.on = level === 'full';
+    this.shade.size = level === 'lite' ? 1024 : 2048;
     this.resize();
   }
 

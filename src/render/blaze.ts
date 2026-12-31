@@ -1,3 +1,5 @@
+import { FIELD } from './tier';
+import { GRAIN_GLSL } from './noise';
 import * as THREE from 'three';
 import { CELFX, onTwos } from '../config/celfx';
 import { ELEMENTS, GRIT, RUBBLE, type Element } from '../config/look';
@@ -14,9 +16,7 @@ import { makeCanvas } from './textures';
 const N = 900,
   A = CELFX.alpha,
   f2 = (n: number) => n.toFixed(3);
-export const NOISE = `${SPARE_GLSL}float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + vec2(1., 1.)), f.x), f.y); }
-float fbm(vec2 p){ return ns(p) * .55 + ns(p * 2.1) * .3 + ns(p * 4.3) * .15; }
+export const NOISE = `${SPARE_GLSL}${GRAIN_GLSL}float fbm(vec2 p){ return ns(p) * .55 + ns(p * 2.1) * .3 + ns(p * 4.3) * .15; }
 // 境目を1画素の幅だけならした段差
 float ed(float e, float x){ float w = fwidth(x) * .75 + 1e-4; return smoothstep(e - w, e + w, x); }
 // 色の強い成分を1にそろえ、明るくしても色味が飛ばないようにする
@@ -62,7 +62,9 @@ type Kind =
   | 'gash'
   | 'pit';
 /** 床に寝かせる形 */
-const FLAT: Kind[] = ['crack', 'circle', 'gash', 'pit', 'under'];
+const FLAT: Kind[] = ['crack', 'circle', 'gash', 'pit', 'under'],
+  /** 床に刻む跡 */ CARVED: Kind[] = ['crack', 'gash', 'pit'],
+  /** 刻んだ跡が残る長さの上限（秒） */ SCAR = 2;
 const BILL =
   'vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); vec2 s = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));';
 const SH: Record<
@@ -139,14 +141,14 @@ const SH: Record<
       vec3 c = hue(uA) * aura * 1.1 + mix(hue(uB), vec3(1.), .8) * core * 2.2; gl_FragColor = vec4(c, clamp(aura * .35 + core, 0., 1.)) * life;`,
   },
   circle: {
-    n: 9,
+    n: 5,
     order: 2,
     geo: () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
     vs: 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);',
     fs: `float r = length(v * 2. - 1.), g = smoothstep(0., .35, uK) * 1.1, m = texture2D(uM, v).r, line = ed(.42, m) * step(r, g) + ed(abs(r - g + .1), .018) * step(uK, .4); line *= step(r, 1.) * gone(ns(v * 34. + uS), smoothstep(.72, 1., uK)); float floor_ = step(r, min(g, 1.)) * smoothstep(1., .8, uK) * .2; gl_FragColor = vec4(mix(hue(uA), vec3(1.), .5) * line, max(line * .95, floor_));`,
   },
   crack: {
-    n: 6,
+    n: 3,
     order: 1,
     geo: () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
     vs: 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);',
@@ -190,7 +192,7 @@ const SH: Record<
   },
   // uP.x=長さと幅の比
   gash: {
-    n: 12,
+    n: 6,
     order: 1,
     geo: () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
     vs: 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);',
@@ -199,7 +201,7 @@ const SH: Record<
   },
   // 丸くえぐれた床。見る角度に合わせて底をずらし、平らな板のまま、深くくぼんで見せる
   pit: {
-    n: 12,
+    n: 4,
     order: 1,
     geo: () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
     vs: 'vec4 w = modelMatrix * vec4(position, 1.); vE = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w;',
@@ -209,7 +211,7 @@ vec3 k = mix(vec3(.13, .115, .1), vec3(.56, .52, .46), rock * .7 + rays * .3) * 
   },
   // 光の後ろに敷く影。ぎざぎざの形で、下の絵に掛け算する。uP.x=1 で床に寝かせる
   under: {
-    n: 5,
+    n: 3,
     order: 1,
     geo: () => new THREE.PlaneGeometry(2, 2),
     vs:
@@ -246,11 +248,12 @@ export interface P3 {
 const AIM = new THREE.Vector3(),
   UP = new THREE.Vector3(0, 1, 0);
 /** 残像の数 */
-const GHOSTS = 18;
+const GHOSTS = 8;
 export type DropShape = 'spear' | 'needle' | 'meteor';
 
 export class Blaze {
   readonly group = new THREE.Group();
+  /** 床に刻む跡。床と同じ細かさで描く */ readonly floor = new THREE.Group();
   /** 奥義の間だけ、空と周りを暗くして光を見せる（0〜1） */
   dim = 0;
   private dimTo = 0;
@@ -324,12 +327,17 @@ export class Blaze {
         });
       this.pools[k] = Array.from({ length: d.n }, () => {
         const m = mat.clone();
+        // 写しを作ると切れてしまう、共通の値をつなぎ直す
+        Object.assign(m.uniforms, SPARE);
         m.uniforms.uM.value = tex[k] ?? null;
         const mesh = new THREE.Mesh(geo, m);
         mesh.visible = false;
         mesh.frustumCulled = false;
         mesh.renderOrder = d.order ?? 4;
-        this.group.add(mesh);
+        if (CARVED.includes(k)) {
+          mesh.layers.enable(FIELD);
+          this.floor.add(mesh);
+        } else this.group.add(mesh);
         return {
           mesh,
           u: m.uniforms,
@@ -550,7 +558,7 @@ export class Blaze {
   ): Fx {
     const L = this.pools[k],
       f = L.find((q) => q.t <= 0) ?? L.reduce((a, b) => (a.t < b.t ? a : b));
-    f.t = f.max = t;
+    f.t = f.max = CARVED.includes(k) ? Math.min(t, SCAR) : t;
     f.grow = grow;
     f.spin = 0;
     f.base.set(w, h, d);

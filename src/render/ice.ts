@@ -1,10 +1,10 @@
+import { GRAIN, GRAIN_GLSL } from './noise';
 import * as THREE from 'three';
 
 /** 氷。床を走る霜と、無数の細かい霜柱。mirror では、大きな板で周りを囲む */
 const N = 850,
   M = 22;
-const FACET = `float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + vec2(1., 1.)), f.x), f.y); }`;
+const FACET = `${GRAIN_GLSL}`;
 /** 霜柱。根元から細り続け、少し曲がって、でこぼこした針。+y が先 */
 function needle() {
   const g = new THREE.CylinderGeometry(1, 1, 1, 5, 2, true).translate(0, 0.5, 0),
@@ -21,6 +21,7 @@ function needle() {
 export class Ice {
   readonly group = new THREE.Group();
   private u = {
+    ...GRAIN,
     uT: { value: 0 },
     /** 伸び具合と、砕け具合 */ uK: { value: 0 },
     uX: { value: 0 },

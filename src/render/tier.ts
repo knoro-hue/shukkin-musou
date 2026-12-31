@@ -1,8 +1,6 @@
 export type Level = 'full' | 'mid' | 'lite' | 'off';
 /** 材質の書き方を軽くするか。材質を作るときに読む */
 export const TIER = { low: false };
-/** 人物の画質が高のとき。人物の面を細かくし、影を3072画素にする */
-export const FINE = { on: false };
 /** 主人公と話し相手だけは、最高画質ならいつも面を細かくする */
 export const NEAR = { on: false };
 export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -23,9 +21,9 @@ export const FIRST_PARTS: Parts = { human: 3, art: 3, field: 1, town: 1 };
 export const ROOM_BACK = 0.65;
 /** 人物の段ごとの、画面の細かさと仕上げ */
 export const HUMAN: Record<Grade3, { level: Level; ratio: number }> = {
-  1: { level: 'lite', ratio: 1.25 },
-  2: { level: 'mid', ratio: 1.75 },
-  3: { level: 'full', ratio: 2.5 },
+  1: { level: 'lite', ratio: 1.1 },
+  2: { level: 'mid', ratio: 1.5 },
+  3: { level: 'full', ratio: 2 },
 };
 /** 技の粒の量 */
 export const ART: Record<Grade3, number> = { 1: 0.4, 2: 0.7, 3: 1 };

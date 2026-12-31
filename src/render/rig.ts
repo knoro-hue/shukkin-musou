@@ -15,7 +15,7 @@ import { outlineMaterial, toonMaterial } from './materials';
 import { CASTER, caster } from './shade';
 import { Springs, type Sway } from './spring';
 import { smoothShape } from './smooth';
-import { FINE, NEAR } from './tier';
+import { NEAR } from './tier';
 import type { Avatar } from './vrm';
 import { bareShape, shadeAt, skinTone } from './people';
 import { DIVE } from '../config/turns';
@@ -213,7 +213,7 @@ export class CharModel {
   /** 主人公や話し相手。いつも近くで見る */ portrait = false;
   /** カメラから遠い。面を細かくしても見分けがつかないので、元の形で描く */ distant = false;
   private refine() {
-    const on = ((FINE.on && this.closeup) || (NEAR.on && this.portrait)) && !this.distant && !!this.far;
+    const on = NEAR.on && this.portrait && !this.distant && !!this.far;
     if (on === this.fine) return;
     this.fine = on;
     const g = on ? smoothShape(this.near) : this.near;

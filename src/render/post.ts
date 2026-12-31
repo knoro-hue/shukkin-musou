@@ -37,7 +37,8 @@ export class Post {
   /** 空気のゆがみの元（air.ts）。描くものがある間だけ使う */ air: Air | null = null;
   private bend: THREE.WebGLRenderTarget | null = null;
   /** 人物と分けて描く背景（街や部屋）と、地面・建物それぞれの細かさ（画面に対する割合）。null なら分けない */
-  back: { group: THREE.Object3D; ground: THREE.Object3D[]; field: number; town: number } | null = null;
+  back: { group: THREE.Object3D; floor: THREE.Object3D; ground: THREE.Object3D[]; field: number; town: number } | null =
+    null;
   private backs: (THREE.WebGLRenderTarget | null)[] = [null, null];
   grade!: Grade;
   /** 武器を握っている手の骨。この周りだけ光を弱める */ hands: THREE.Object3D[] = [];
@@ -260,7 +261,8 @@ export class Post {
     this.main = new THREE.WebGLRenderTarget(s.x, s.y, {
       ...c,
       stencilBuffer: true,
-      samples: this.level === 'lite' ? 0 : this.level === 'mid' ? 2 : this.r.getPixelRatio() < 2 ? 4 : 2,
+      // 仕上げで輪郭をならすなら、描くときに重ねてはならさない
+      samples: this.smooth || this.level === 'lite' ? 0 : 2,
     });
     if (!lite) {
       const d = new THREE.DepthTexture(s.x, s.y, THREE.UnsignedInt248Type);
@@ -335,7 +337,7 @@ export class Post {
       ...this.color!,
       stencilBuffer: true,
       depthTexture: d,
-      samples: this.level === 'lite' ? 0 : 2,
+      samples: this.smooth || this.level === 'lite' ? 0 : 2,
     }));
   }
   /** 背景を粗く描いて画面へ写し、その上に人物と技を画面の細かさで描く */
@@ -344,17 +346,20 @@ export class Post {
       B = this.back!,
       u = this.lay.uniforms,
       two = B.field !== B.town && B.ground.length > 0,
-      front = scene.children.filter((o) => o !== B.group && o.visible && !(o as THREE.Light).isLight),
+      front = scene.children.filter((o) => o !== B.group && o !== B.floor && o.visible && !(o as THREE.Light).isLight),
       auto = r.autoClear;
     // 背景。人物と技は隠しておく
     for (const o of front) o.visible = false;
     const shown = two ? B.ground.filter((o) => o.visible) : [];
     for (const o of shown) o.visible = false;
+    // 床の跡は、床のある方に描く
+    B.floor.visible = !two;
     const a = this.backTo(0, B.town);
     r.setRenderTarget(a);
     r.render(scene, cam);
     scene.matrixWorldAutoUpdate = false;
     for (const o of shown) o.visible = true;
+    B.floor.visible = true;
     if (two) {
       const b = this.backTo(1, B.field),
         mask = cam.layers.mask;
@@ -380,9 +385,9 @@ export class Post {
     // 背景の色が残っていると、写した街ごと塗りつぶされる
     const sky = scene.background;
     scene.background = null;
-    B.group.visible = false;
+    B.group.visible = B.floor.visible = false;
     r.render(scene, cam);
-    B.group.visible = true;
+    B.group.visible = B.floor.visible = true;
     scene.background = sky;
     scene.matrixWorldAutoUpdate = true;
     r.autoClear = auto;

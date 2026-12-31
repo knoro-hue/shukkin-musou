@@ -84,7 +84,7 @@ export class World {
     this.sun.position.set(4, 9, 6);
     // 影を描くときも同じ明かりを数えさせ、材質の作り直しを防ぐ
     for (const l of [this.sun, this.hemi]) for (const n of [CASTER, FIELD]) l.layers.enable(n);
-    this.scene.add(this.hemi, this.sun, this.fx.group, this.loot.group, this.room.group);
+    this.scene.add(this.hemi, this.sun, this.fx.group, this.fx.blaze.floor, this.loot.group, this.room.group);
     this.fx.blaze.light = (x, z, r, c, k) => this.stage?.lit.add(x, z, r, c, k);
     this.scene.background = new THREE.Color(0x88c8f0);
     this.scene.fog = new THREE.Fog(0x88c8f0, 30, 90);

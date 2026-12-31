@@ -1,3 +1,4 @@
+import { GRAIN } from './noise';
 import * as THREE from 'three';
 import type { Element } from '../config/look';
 import { BLEND, END, NOISE } from './blaze';
@@ -425,6 +426,7 @@ export class Spirit {
       /** 影絵にする割合 */ uInk: { value: 0 },
       uA: { value: new THREE.Color() },
       uB: { value: new THREE.Color() },
+      ...GRAIN,
       uSpare: { value: [new THREE.Vector4(), new THREE.Vector4()] },
       uFrame: { value: new THREE.Vector2(1, 1) },
     };

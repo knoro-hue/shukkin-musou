@@ -446,7 +446,10 @@ export class Game extends MenuFlow {
     this.ui.mirror(s.leftHand, s.fold);
     this.world.cam.hand = s.leftHand ? -1 : 1;
     this.display.setParts(s.parts);
-    this.post.smooth = s.fxaa;
+    if (this.post.smooth !== s.fxaa) {
+      this.post.smooth = s.fxaa;
+      this.post.reset();
+    }
     GLOSS.value.set(...(s.gloss.map((k) => GLOSS_STEPS[k] ?? 1) as [number, number, number]));
   }
 
@@ -661,6 +664,7 @@ export class Game extends MenuFlow {
     P.air = this.display.warp ? f.air : null;
     P.back = {
       group: w.stage.group,
+      floor: f.blaze.floor,
       ground: w.stage.land,
       field: this.display.back('field', this.def.theme !== 'akiba'),
       town: this.display.back('town', this.def.theme !== 'akiba'),

@@ -1,3 +1,4 @@
+import { GRAIN_GLSL } from './noise';
 import { CELFX } from '../config/celfx';
 import * as THREE from 'three';
 import { rand } from '../core/math';
@@ -21,7 +22,7 @@ interface Lick {
 }
 /** 黒い炎。芯は黒く、縁だけが紫に光る */
 export const BLACK = -1;
-const N: Record<Kind, number> = { flame: 760, ember: 300, smoke: 320 };
+const N: Record<Kind, number> = { flame: 420, ember: 200, smoke: 110 };
 const VERT = `attribute vec4 pos, vel; attribute vec3 mis, hue; uniform float uT; varying vec2 v; varying vec3 vC; varying float vA, vS, vT, vG;
 void main(){
   float t = uT - pos.w, a = t / vel.w; vA = a; vC = hue; vS = mis.y; vT = t; v = uv * 2. - 1.;
@@ -40,9 +41,7 @@ void main(){
   gl_Position.z -= .15 / max(gl_Position.w, .6);
 }`;
 const HEAD = `${SPARE_GLSL}varying vec2 v; varying vec3 vC; varying float vA, vS, vT, vG;
-float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + vec2(1., 1.)), f.x), f.y); }
-float fbm(vec2 p){ return ns(p) * .54 + ns(p * 2.1 + 3.7) * .29 + ns(p * 4.4 + 9.1) * .17; }
+${GRAIN_GLSL}float fbm(vec2 p){ return ns(p) * .54 + ns(p * 2.1 + 3.7) * .29 + ns(p * 4.4 + 9.1) * .17; }
 // 温度の色。赤黒 → 赤 → 橙 → 黄 → 白
 vec3 burn(float k){ vec3 c = mix(vec3(.07, .004, .001), vec3(.42, .022, .003), smoothstep(0., .26, k)); c = mix(c, vec3(.95, .15, .008), smoothstep(.22, .52, k)); c = mix(c, vec3(1.35, .5, .045), smoothstep(.48, .78, k)); return mix(c, vec3(1.9, 1.3, .5), smoothstep(.8, 1., k)); }
 // 気の炎。その色の暗い所から、色を保ったまま明るくなり、芯だけ白く抜ける
@@ -80,7 +79,7 @@ const LOOK: Record<Kind, { sway: string; shape: string; frag: string }> = {
     frag: `void main(){ vec2 q = v * 1.2 + vS * 23.; float w = fbm(q + vT * .25), n = fbm(q * 1.5 + vec2(w * 1.6, -vT * .7)), d = (1. - length(v)) * 1.3 + (n - .55) * 1.3; float a = smoothstep(0., vC.r < 0. ? .5 : .85, d) * (vC.r < 0. ? 1. : 1.15) * smoothstep(0., .25, vA) * (1. - smoothstep(.45, 1., vA)) * .42;
   vec3 c = mix(vec3(.30, .05, .01), vec3(.022, .018, .02), smoothstep(.0, .35, vA + n * .15));
   // 色つきの煙は、上から光を受けた塊に見せる
-  if (vC.r >= 0.) { float lit = fbm(q * 1.5 + vec2(w * 1.6, -vT * .7) + vec2(-.16, .22)); c = min(vC, vec3(.9)) * mix(.42, 1.05, smoothstep(-.12, .16, n - lit + v.y * .1)); a *= .95; }
+  if (vC.r >= 0.) { float lit = ns(q * 1.5 + vec2(w * 1.6, -vT * .7) + vec2(-.16, .22)) * .5 + .25; c = min(vC, vec3(.9)) * mix(.42, 1.05, smoothstep(-.12, .16, n - lit + v.y * .1)); a *= .95; }
   gl_FragColor = vec4(c * a, a); ${TAIL}`,
   },
 };
@@ -200,9 +199,10 @@ export class Fire {
   dim(on: boolean) {
     this.soot.mesh.renderOrder = on ? 3.4 : 4.4;
   }
-  private chance = () => Math.random() < 0.35 + 0.65 * this.spray;
+  private chance = () => Math.random() < (0.35 + 0.65 * this.spray) * CELFX.dose.flame;
   lick(p: Lick) {
-    if (this.chance()) this.flames.add(p);
+    // 大きな炎は、1つで広い範囲を塗る。重なるほど重いので、大きいほど数を減らす
+    if (this.chance() && Math.random() < Math.max(0.35, 0.6 / p.size)) this.flames.add(p);
   }
   spark(p: Lick) {
     if (Math.random() < this.spray * CELFX.dose.grain) this.embers.add(p);

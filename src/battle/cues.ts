@@ -1212,10 +1212,12 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   /** 途中のカットイン */
   cutin: ({ F, name, grand }, v = 0.7) => {
     const { p, w } = F;
+    // 奥義は、始めの映像で顔を見せている
+    if (grand) return;
     audio.sfx('inhale');
     audio.cue('draw', 0.7);
     if (F.verse < 0) F.verse = 0;
-    w.events.cutin(name, grand?.line ?? VERSES[p.styleId][F.verse].chant, p.hue, v);
+    w.events.cutin(name, VERSES[p.styleId][F.verse].chant, p.hue, v);
   },
   /** その場から消える */
   blink: ({ F: { p, w } }) => {

@@ -1,3 +1,4 @@
+import { GRAIN } from './noise';
 import * as THREE from 'three';
 import { rand } from '../core/math';
 import { shapes } from './idol';
@@ -69,6 +70,7 @@ export class Guardian {
     uK: { value: 0 },
     uA: { value: new THREE.Color() },
     uB: { value: new THREE.Color() },
+    ...GRAIN,
     uSpare: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     uFrame: { value: new THREE.Vector2(1, 1) },
   };
