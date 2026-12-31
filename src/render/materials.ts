@@ -180,11 +180,12 @@ const swayed = (sh: Shader, s: Sway) => {
   sh.uniforms.uHem = s.hem;
   sh.uniforms.uBust = s.bust;
   sh.uniforms.uSpan = s.span;
+  sh.uniforms.uFlow = s.flow;
   sh.uniforms.uHand = s.hand;
   sh.uniforms.uThumb = s.thumb;
   sh.uniforms.uRoll = s.roll;
   sh.vertexShader =
-    `attribute vec4 aHair; ${HAIR_FLOW}uniform vec4 uHem[${HEMS}], uBust, uSpan, uHand, uThumb, uRoll;\n` +
+    `attribute vec4 aHair; ${HAIR_FLOW}uniform vec4 uHem[${HEMS}], uBust, uSpan, uHand, uThumb, uRoll; uniform vec2 uFlow;\n` +
     sh.vertexShader
       .replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>\n${FOLD}`)
       .replace(
@@ -201,7 +202,16 @@ if (uv.x > .75 && uv.y < .5) {
   float s = aHair.x, len = aHair.y; vec3 d = hairFlow(aHair, wind, 1.);
   float w = s * s * (1.6 - .6 * s); vec2 h = d.xz * w; transformed += d * w; transformed.y += dot(h, h) / (2. * max(len * s, .02)); }
 else {
-  if (uSpan.z > 0. ? uv.x > .4375 && uv.x < .75 && uv.y > .3125 && uv.y < .5625 : uSpan.z < 0. && uv.x < .4375 && uv.y < .325) { float k = clamp((uSpan.y - position.y) / (uSpan.y - abs(uSpan.z)), 0., 1.2); k *= k;
+  bool sheet = uSpan.z < 0. && uv.x < .4375 && uv.y < .325;
+  if (uFlow.x > 0.) { if (sheet || (uv.y > .875 && uv.x > .5274)) {
+    // 短い上着：胸の下から裾へ、進む向きの逆へ流れて広がる。前を開けた服は、前の端が左右へめくれる
+    float k = clamp((uSpan.y - position.y) / (uSpan.y + uSpan.z), 0., 1.05); k = k * k * (1.6 - .6 * k) * uFlow.x;
+    float a = fract(atan(dir.x, dir.y) / 6.28319 + 1.) * ${HEMS}., f = fract(a); int i = int(a) % ${HEMS}; vec3 d = mix(uHem[i].xyz, uHem[(i + 1) % ${HEMS}].xyz, f * f * (3. - 2. * f));
+    float go = min(length(uHem[${HEMS / 2}].xyz) / .12, 1.), front = smoothstep(.2, .8, dir.y) * uFlow.y, s = position.x < 0. ? -1. : 1.;
+    float wave = sin(a * 5.2 + wind * 5. - position.y * 26.) * (.004 + .016 * go);
+    d.xz += dir * (min(length(d) * .3, .04) + .035 * go * (1. - front) + wave) + vec2(s, .25) * front * (.012 + go * (.07 + .025 * sin(wind * 6.3 + s)));
+    d.y += (.02 + .012 * sin(wind * 4.1 + a)) * go; transformed += d * k; } }
+  else if (uSpan.z > 0. ? uv.x > .4375 && uv.x < .75 && uv.y > .3125 && uv.y < .5625 : uSpan.z < 0. && uv.x < .4375 && uv.y < .325) { float k = clamp((uSpan.y - position.y) / (uSpan.y - abs(uSpan.z)), 0., 1.2); k *= k;
     float a = fract(atan(dir.x, dir.y) / 6.28319 + 1.) * ${HEMS}., f = fract(a); int i = int(a) % ${HEMS}; vec3 d = mix(uHem[i].xyz, uHem[(i + 1) % ${HEMS}].xyz, f * f * (3. - 2. * f));
     transformed += (d + vec3(sin(wind + lk), 0., cos(wind + lk)) * .007 + vec3(dir.x, 0., dir.y) * min(length(d) * .4, .05)) * k; }
   float b = (position.y - uSpan.w) / .09; transformed += uBust.xyz * exp(-b * b) * smoothstep(.03, .1, position.z) * smoothstep(.17, .1, abs(position.x)); } }`,

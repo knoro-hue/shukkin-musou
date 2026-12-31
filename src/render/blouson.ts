@@ -486,7 +486,7 @@ export const gapOf = (g: Garment, { ny, hem }: Size) => {
   if (g.style?.front === 'none') return () => 0;
   return (y: number) =>
     g.style?.front === 'open'
-      ? 0.04 + 0.012 * smooth(ny - 0.16, ny - 0.03, y) + 0.008 * smooth(ny - 0.22, hem, y)
+      ? 0.04 + 0.012 * smooth(ny - 0.16, ny - 0.03, y) + (g.loose ? 0.03 : 0.008) * smooth(ny - 0.18, hem, y)
       : top * smooth(ny - (g.style?.collar === 'rib' ? 0.05 : 0.075), ny - 0.015, y);
 };
 

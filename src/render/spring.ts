@@ -15,6 +15,9 @@ export interface Sway {
   /** 手首の位置（右手。左は左右を入れ替える）と、親指を曲げる度合い */ hand: { value: THREE.Vector4 };
   /** 親指の曲げの半径、手のひらの幅 */ thumb: { value: THREE.Vector4 };
   /** 指先を柄に沿わせる半径、第2関節の y・x、度合い */ roll: { value: THREE.Vector4 };
+  /** 短い上着の、風のはらみ方と、前を開けているか（1）。0 なら長い上着やスカートの揺れ方 */ flow: {
+    value: THREE.Vector2;
+  };
   /** 頭のてっぺん、腰、裾（スカートは正、長い上着は負、0 なら揺らさない）、胸元の高さ */ span: {
     value: THREE.Vector4;
   };
@@ -27,6 +30,7 @@ export const still = (): Sway => ({
   hand: { value: new THREE.Vector4() },
   thumb: { value: new THREE.Vector4(1, 1, 0, 0) },
   roll: { value: new THREE.Vector4(1, 0, 0, 0) },
+  flow: { value: new THREE.Vector2() },
   span: { value: new THREE.Vector4(9, 0, 0, 9) },
 });
 

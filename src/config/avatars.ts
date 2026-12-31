@@ -15,6 +15,7 @@ export interface AvatarDef {
   cut: 'f' | 'm';
   tall: number;
   /** まつ毛と目のふちの線の色。素材の色のままでは困るときだけ書く */ lash?: string;
+  /** 毛先の長さと向きのばらつき（0〜1）。切りそろえた短い髪が、1枚の板に見えるのを防ぐ */ tuft?: number;
   hp: number;
   speed: number;
   power: number;
@@ -36,6 +37,7 @@ export const AVATARS = {
   shibu: {
     // 素材の線は鮮やかな青紫で、下まぶたがくまに見える
     lash: '#4a1626',
+    tuft: 1,
     name: '紅音',
     read: 'アカネ',
     en: 'Design',

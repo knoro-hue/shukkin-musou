@@ -304,6 +304,7 @@ export class VrmBody {
     uBreath: { value: 0 },
     uTurned: { value: 1 },
     uWave: { value: 0.6 },
+    uTuft: { value: 0 },
   };
   /** 髪の揺れの骨と、元の重力、風の受け方 */
   private locks: {
@@ -691,8 +692,33 @@ export class VrmBody {
     }
     // 長い束から順に、上限まで
     locks.sort((a, b) => b.hi - b.lo - (a.hi - a.lo));
-    locks.length = Math.min(locks.length, isTouch() ? SOW.phone : SOW.most);
+    const rest = locks.splice(isTouch() ? SOW.phone : SOW.most),
+      chains: { m: THREE.SkinnedMesh; first: number; n: number; hi: number; lo: number; mid: THREE.Vector3[] }[] = [];
     const grown = new Map<THREE.SkinnedMesh, { root: number; bones: THREE.Bone[]; inv: THREE.Matrix4[] }>();
+    /** 束の頂点を、骨の列に付ける */
+    const hang = (
+      m: THREE.SkinnedMesh,
+      ids: number[],
+      at: Float32Array,
+      { first, n, hi, lo }: { first: number; n: number; hi: number; lo: number },
+    ) => {
+      // 頂点は、前後2つの骨の間でなめらかに受け持つ。根元は頭に固定
+      const sk = m.geometry.getAttribute('skinIndex'),
+        wt = m.geometry.getAttribute('skinWeight'),
+        root = grown.get(m)!.root;
+      for (const i of ids) {
+        const u = Math.max(0, (hi - at[i * 3 + 1]) / (hi - lo)) * n,
+          k = Math.min(n - 1, Math.floor(u)),
+          f = u - k,
+          a = f < 0.5 ? k - 1 : k,
+          w = f < 0.5 ? 0.5 + f : k === n - 1 ? 1 : 1.5 - f,
+          [p, q, x] = f < 0.5 ? [a, k, 1 - w] : [k, k + 1, w],
+          held = at[i * 3 + 1] >= hi;
+        sk.setXYZW(i, p < 0 || held ? root : first + p, held ? root : first + Math.min(q, n - 1), 0, 0);
+        wt.setXYZW(i, held ? 1 : x, held ? 0 : 1 - x, 0, 0);
+      }
+      sk.needsUpdate = wt.needsUpdate = true;
+    };
     for (const { m, ids, at, hi, lo } of locks) {
       const n = hi - lo > 0.26 ? 4 : hi - lo > 0.12 ? 3 : 2,
         mid = Array.from({ length: n + 1 }, () => new THREE.Vector3()),
@@ -778,22 +804,22 @@ export class VrmBody {
         springs.addJoint(j);
       }
       this.added += n;
-      // 頂点は、前後2つの骨の間でなめらかに受け持つ。根元は頭に固定
-      const sk = m.geometry.getAttribute('skinIndex'),
-        wt = m.geometry.getAttribute('skinWeight'),
-        { root } = set;
-      for (const i of ids) {
-        const u = Math.max(0, (hi - at[i * 3 + 1]) / (hi - lo)) * n,
-          k = Math.min(n - 1, Math.floor(u)),
-          f = u - k,
-          a = f < 0.5 ? k - 1 : k,
-          w = f < 0.5 ? 0.5 + f : k === n - 1 ? 1 : 1.5 - f,
-          [p, q, x] = f < 0.5 ? [a, k, 1 - w] : [k, k + 1, w],
-          held = at[i * 3 + 1] >= hi;
-        sk.setXYZW(i, p < 0 || held ? root : first + p, held ? root : first + Math.min(q, n - 1), 0, 0);
-        wt.setXYZW(i, held ? 1 : x, held ? 0 : 1 - x, 0, 0);
+      chains.push({ m, first, n, hi, lo, mid });
+      hang(m, ids, at, { first, n, hi, lo });
+    }
+    // 骨を入れ切れなかった束は、いちばん近い束の骨に付ける。元の太い骨のままだと、何本もまとまって板のように動く
+    for (const { m, ids, at, hi, lo } of rest) {
+      const c = V.set(0, 0, 0);
+      for (const i of ids) c.add(U.fromArray(at, i * 3));
+      c.divideScalar(ids.length);
+      let best: (typeof chains)[number] | null = null,
+        far = 0.09;
+      for (const q of chains) {
+        if (q.m !== m) continue;
+        const d = Math.min(...q.mid.map((p) => p.distanceTo(c))) + Math.abs(q.lo - lo) * 0.3;
+        if (d < far) [far, best] = [d, q];
       }
-      sk.needsUpdate = wt.needsUpdate = true;
+      if (best) hang(m, ids, at, { ...best, hi: Math.min(best.hi, hi + 0.02) });
     }
     for (const [m, { bones, inv }] of grown) m.bind(new THREE.Skeleton(bones, inv), m.bindMatrix);
     // もう何も動かしていない元の髪の骨は、計算から外す
@@ -910,6 +936,9 @@ export class VrmBody {
     this.sway.uTurned.value = this.old ? -1 : 1;
     // 毛束ごとに骨が入っていれば、面のなびきは仕上げの分だけにする
     this.sway.uWave.value = this.added ? 0.35 : 0.6;
+    const tuft = (AVATARS[this.id as AvatarId] as AvatarDef | undefined)?.tuft ?? 0;
+    this.sway.uTuft.value = tuft;
+    if (tuft) this.sway.uWave.value = 0.9;
     const seen = new Set<THREE.Material>(),
       meshes: THREE.SkinnedMesh[] = [];
     this.vrm.scene.traverse((o) => {
@@ -976,11 +1005,15 @@ export class VrmBody {
       }
       Object.assign(s.uniforms, this.sway);
       s.vertexShader =
-        `attribute vec4 aHair; uniform float uBreath, uTurned, uWave;\n${HAIR_FLOW}` +
+        `attribute vec4 aHair; uniform float uBreath, uTurned, uWave, uTuft;\n${HAIR_FLOW}` +
         s.vertexShader.replace(
           '#include <morphtarget_vertex>',
           `#include <morphtarget_vertex>
-          if (aHair.x > 0.) { vec3 d = hairFlow(aHair, uBreath, .25) * aHair.x * aHair.x * uWave; transformed += d * vec3(uTurned, 1., uTurned); }`,
+          if (aHair.x > 0.) { float s = aHair.x; vec3 d = hairFlow(aHair, uBreath, .25) * s * s * uWave;
+          if (uTuft > 0.) { float a = fract(aHair.z * 7.31 + .17), b = fract(aHair.z * 13.7 + .53), e = s * s * uTuft * min(aHair.y / .16, 1.); vec2 way = vec2(sin(aHair.w * 6.28319), cos(aHair.w * 6.28319));
+            // 毛先の長さと向きを、束ごとに散らす。顔の前だけは控えめ
+            e *= mix(1., .35, smoothstep(.45, .8, way.y)); d.xz += (way * (a - .2) * .03 + vec2(way.y, -way.x) * (b - .5) * .034) * e; d.y += (b * 1.1 - .25) * .03 * e; }
+          transformed += d * vec3(uTurned, 1., uTurned); }`,
         );
       embellish(s);
       s.needsUpdate = true;

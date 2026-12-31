@@ -62,6 +62,14 @@ export const isShort = (name: string) => {
   const t = isLook(name) && parts(name).on.top;
   return !!t && garment(t).short !== undefined;
 };
+/** 裾を詰めた上着の、裾の高さ（腰の関節から）と、風のはらみ方。open は前を開けて着る服 */
+export function driftOf(name: string): { drop: number; flow: number; open: boolean } | null {
+  const id = isLook(name) && parts(name).on.top,
+    t = id ? garment(id) : null;
+  if (!t || t.short === undefined || t.cami) return null;
+  const open = t.style?.front === 'open';
+  return { drop: t.short, flow: t.loose ? (open ? 1.25 : 0.7) : open ? 0.75 : t.genre === '革' ? 0.3 : 0.4, open };
+}
 /** 要る素材の名前 */
 export function needs(name: string): string[] {
   if (!isLook(name)) return [name];
@@ -693,7 +701,7 @@ function mold(A: Cloth, B: Cloth, top: Garment, hem: number) {
       // しぼらない裾は、カーディガンと同じく脚にも付いて動く
       if (top.loose) {
         // 左右の脚へは、真ん中から外へ少しずつ割り振る。前の合わせ目が裂けない
-        const swing = 0.85,
+        const swing = top.style?.front === 'open' ? 0.35 : 0.7,
           l = THREE.MathUtils.clamp(0.5 + p[0] / 0.2, 0, 1);
         let leg = 0;
         const m = new Map<number, number>();

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { PartOpt } from './geo';
 import { baseOf, isHome } from './closet';
 import { forget, JACKET, farShape, lineShape, lowShape, person, personBones, type Mark } from './people';
+import { driftOf } from './closet';
 import { characterMaterial } from './materials';
 import { still } from './spring';
 import { CharModel, RigBuilder } from './rig';
@@ -183,10 +184,13 @@ export function figure(o: FigureOpt): CharModel {
     s = o.scale ?? 1,
     sway = still(),
     hip = p.bones.legR1[1];
+  const drift = p.hem ? null : driftOf(o.key);
+  if (drift) sway.flow.value.set(drift.flow, +drift.open);
   sway.span.value.set(
     p.mark.top[1],
-    hip + 0.06,
-    p.hem ||
+    drift ? hip + drift.drop + (drift.open ? 0.4 : 0.27) : hip + 0.06,
+    (drift && -(hip + drift.drop)) ||
+      p.hem ||
       (p.skirt ? 1 : p.long ? -1 : 0) *
         (hip - (hip - p.bones.legR2[1]) * (JACKET.test(baseOf(o.key)) ? 0.45 : p.long ? 0.85 : 0.62)),
     p.bones.torso[1] + 0.12,
