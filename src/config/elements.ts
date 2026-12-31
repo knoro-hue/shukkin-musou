@@ -13,7 +13,7 @@ export interface ElementDef extends Element {
 export const ELEMENT: Record<ElementId, ElementDef> = {
   fire: { ...ELEMENTS.fists, mark: '炎', name: 'ファイア', note: '当てた相手が燃え、2手番のあいだ体力が減る' },
   water: { ...ELEMENTS.harisen, mark: '氷', name: 'ブリザード', note: '当てた相手の番が、2手番のあいだ遅くなる' },
-  bolt: { ...ELEMENTS.stapler, mark: '雷', name: 'サンダー', note: '技が当たると、近くのもう1人にも電気が走る' },
+  bolt: { ...ELEMENTS.stapler, mark: '雷', name: 'サンダー', note: '電気が走り、威力が2割上がる' },
   wind: { ...ELEMENTS.rulers, mark: '風', name: 'エアロ', note: '遠くへ吹き飛ばし、やる気が3割多くたまる' },
   earth: { ...STONE, mark: '地', name: 'ストーン', note: '威力が1割上がり、相手の体勢を崩しやすい' },
   light: { ...HOLY, mark: '光', name: 'ホーリー', note: '当てるたびに体力が少し戻る' },
@@ -24,8 +24,7 @@ export const ELEMENT_IDS = Object.keys(ELEMENT) as ElementId[];
 export const INFUSE = {
   /** 弱点を突いたときの威力 */ weak: 1.35,
   /** 燃えて減る合計の、当てた威力に対する割合 */ burn: 0.3,
-  /** 電気が走る距離と、当てた威力に対する割合 */ chainR: 4.5,
-  chain: 0.35,
+  /** 雷で上がる威力の割合 */ shock: 0.2,
   knock: 1.6,
   gauge: 1.3,
   power: 1.1,

@@ -598,7 +598,8 @@ export class Player {
   bite(f: Foe) {
     return (
       (f.weak === this.element.kind ? INFUSE.weak + this.fx('weak') : 1) *
-      (this.element.kind === 'earth' ? INFUSE.power : 1)
+      (this.element.kind === 'earth' ? INFUSE.power : 1) *
+      (this.element.kind === 'bolt' ? 1 + INFUSE.shock * this.arm.elem : 1)
     );
   }
   /** 属性の性質を一撃に乗せる */
@@ -621,16 +622,6 @@ export class Player {
     else if (el.kind === 'water') f.chill();
     else if (el.kind === 'light')
       this.heal(Math.min(INFUSE.drainMax * Math.min(4, count), dmg * INFUSE.drain) * this.arm.elem);
-    else if (el.kind === 'bolt' && (this.vivid || this.special)) {
-      // 電気が走るのは、技・必殺だけ
-      const far = (o: Foe) => Math.hypot(o.x - f.x, o.z - f.z),
-        next = w.living.filter((o) => o !== f && far(o) < INFUSE.chainR).sort((a, b) => far(a) - far(b))[0];
-      if (!next) return;
-      const v = dmg * INFUSE.chain * this.arm.elem;
-      if (next.takeHit({ dmg: v, sx: f.x, sz: f.z, knock: 1, crush: 0 }) !== 'hit') return;
-      w.fx.blaze.bolt(next.x, next.z, 4, el, 1.1);
-      w.events.popup(String(Math.max(1, Math.round(v))), next.x, 2.1, next.z, 'dmg');
-    }
   }
   /** 途中の斬撃。相手をのけぞらせるだけで、体力は減らさず数字も出さない */
   graze(f: Foe, from: { x: number; z: number }, knock = 0.8, stop = 0.02, behind = false, show?: KeyId, at?: P3) {

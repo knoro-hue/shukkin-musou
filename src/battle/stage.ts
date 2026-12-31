@@ -18,23 +18,15 @@ import { avow, call, accent, arm, blow, dashTo, incant, recite, vow } from './he
 import { onStage } from '../player/special';
 import { CUES, mid, part, type Scene } from './cues';
 
-/** 必殺の爆発が届く距離（m） */
-const REACH = 6.5,
-  V = new Vector3();
+const V = new Vector3();
 /** 必殺技の締め。体力は、ここで一度に減る */
 function burst({ F, f, a, grand }: Scene, h: StageHit) {
   const { p, w } = F,
     all = w.living;
   w.fx.finish.land();
   for (const o of all) {
-    if (Math.hypot(o.x - f.x, o.z - f.z) > REACH) continue;
     const dmg =
-        totalDamage(grand!) *
-        (p.special?.arte ? FINISH_ARTE : FINISH) *
-        (all.length > 1 ? 0.62 : 1) *
-        p.might *
-        p.bite(o) *
-        (1 + p.fx('grand')),
+        totalDamage(grand!) * (p.special?.arte ? FINISH_ARTE : FINISH) * p.might * p.bite(o) * (1 + p.fx('grand')),
       y = o.y;
     if (
       o.takeHit(
@@ -203,11 +195,10 @@ export function* staged(
         return;
       }
       // 途中の一撃。手応えだけで、体力は締めでまとめて減る
-      for (const o of S.herd || S.all || grand ? w.living : [f]) {
+      for (const o of grand || m.area === 'all' ? w.living : [f]) {
         const c = h.by && o === f ? part(F, h.by) : { ...mid(o), y: mid(o).y + (h.high ?? 0) },
           way = a + (h.way ?? 0),
           src = { x: o.x - Math.sin(way), z: o.z - Math.cos(way) };
-        if (!h.shot && Math.hypot(o.x - p.x, o.z - p.z) > 3.4) continue;
         p.graze(o, src, h.push ?? 0, h.stop, !!h.back, o.fixed ? undefined : h.show, c);
         // 連打で白く塗りつぶさない
         if (h.stop < 0.035) o.model.flash(0xffffff, 0);

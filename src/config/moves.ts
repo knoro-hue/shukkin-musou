@@ -13,8 +13,8 @@ import type { StageId } from './acts';
 import { SPECIALS } from './specials';
 import type { SwingRef } from './swings';
 
-/** one は選んだ1人、all は全員。side は選んだ1人と、そばの相手に半分 */
-type Area = 'one' | 'side' | 'all';
+/** one は選んだ1人だけ、all は全員 */
+type Area = 'one' | 'all';
 /** 飛び道具の見た目。n は1回に出す数 */
 export interface ShotDef {
   kind: 'bullet' | 'slug' | 'orb';
@@ -225,7 +225,7 @@ export const STYLES: Record<StyleId, Style> = {
     note: '広い範囲をまとめて薙ぎ払う',
     far: false,
     quick: 0.96,
-    attack: hit('奈落断ち', 46, 'cross', 5, { area: 'side', tempo: 0.95, word: 'ズバァン' }),
+    attack: hit('奈落断ち', 46, 'cross', 5, { tempo: 0.95, word: 'ズバァン' }),
     techs: ladder(1.06, [
       tech('宵闇・抜閃', 'よいやみ・ばっせん', ['flat'], 5, 'crescent', {
         hold: 0.14,
@@ -370,7 +370,7 @@ for (const [id, s] of Object.entries(STYLES))
 /** その武器のランクで使える技 */
 export const techsOf = (id: StyleId, rank: number) => STYLES[id].techs.filter((m) => m.rank <= rank);
 
-const AREA: Record<Area, string> = { one: '1人', side: '1人と隣', all: '全員' };
+const AREA: Record<Area, string> = { one: '1人', all: '全員' };
 /** 技の特徴。いちばん目立つものから2つまで */
 const traits = (m: MoveDef) =>
   [

@@ -19,7 +19,6 @@ const mid = (f: Foe): Spot => ({ x: f.x, y: f.y + Math.min(1.5, f.model.height *
 const ease = (k: number) => k * k * (3 - 2 * k),
   HAND = new Vector3(),
   OTHER = new Vector3(),
-  REACH = 6.5,
   /** 駆け抜けてから振り向くまで(秒) */ PASS = 0.12;
 /** 舞台で見せられるか。打ち上げる技は、ラスボスの機械にだけ使えない。術は、相手を選ばない */
 export const onStage = (d: SpecialDef, f: Foe) =>
@@ -80,7 +79,7 @@ export class Special {
     this.sx = this.cx = p.x;
     this.sz = this.cz = p.z;
     // 相手が多いほど、1人あたりは軽くする
-    this.share = (key.startsWith('arte') ? FINISH_ARTE : FINISH) * (w.living.length > 1 ? 0.62 : 1);
+    this.share = key.startsWith('arte') ? FINISH_ARTE : FINISH;
     // 猫と一緒に出す技は、猫が育つほど強い
     if (d.cat) this.share *= 1 + w.cat.s.lv * 0.02;
     w.fx.blaze.mood(true, this.fin.dark);
@@ -175,7 +174,7 @@ export class Special {
       later: (sec, run) => this.at(t + sec, run),
     });
   }
-  /** 周りの全員に当てる。途中は手応えだけで、体力は決めの一撃で一度に減る */
+  /** 全員に当てる。途中は手応えだけで、体力は決めの一撃で一度に減る */
   private hurt(dmg: number, last: boolean, small = false, late?: number) {
     let any = false;
     this.count++;
@@ -186,7 +185,6 @@ export class Special {
       // 真横へ飛ばすときは、押す側を横へずらす
       a = dirTo(p.x, p.z, T.x, T.z) - (F.side ? 1.35 : 0);
     for (const f of this.w.living) {
-      if (Math.min(Math.hypot(f.x - T.x, f.z - T.z), Math.hypot(f.x - p.x, f.z - p.z)) - f.radius > REACH) continue;
       const total = last ? this.owed * this.share * p.might * p.bite(f) * (1 + p.fx('grand')) : 0;
       if (
         f.takeHit(

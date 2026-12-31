@@ -880,22 +880,14 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
     w.fx.addShake(m.shot!.kind === 'slug' ? 0.22 : 0.06);
     if (m.shot!.kind !== 'slug' || !audio.cue('stapler.cannon')) audio.sfx('shoot');
   }
-  const others = w.living.filter((o) => o !== f),
-    near = [...others].sort((x, y) => Math.hypot(x.x - f.x, x.z - f.z) - Math.hypot(y.x - f.x, y.z - f.z))[0],
-    targets: [Foe, number][] = [[f, 1]];
-  if (m.area === 'all') for (const o of others) targets.push([o, 1]);
-  else if (m.area === 'side' && near) targets.push([near, 0.5 + p.arm.reach]);
-  if (tech && m.area !== 'all' && final && p.gift('wave'))
-    for (const o of others) if (!targets.some((t) => t[0] === o)) targets.push([o, GIFT.wave]);
-  // 相手が多いほど、全体への技の1人あたりは軽くする
-  const share = m.area === 'all' && targets.length > 1 ? 0.8 : 1,
-    // 派生能力「残響」。遅れて別の数字を出さず、締めの一撃に重ねる
-    after = tech && final && p.gift('after') ? GIFT.after.rate * 0.5 : 0;
-  if (after && m.area !== 'all') for (const o of others) if (!targets.some((t) => t[0] === o)) targets.push([o, after]);
+  // 当たる相手は、選んだ1人か、全員。距離は見ない
+  const targets = m.area === 'all' ? [f, ...w.living.filter((o) => o !== f)] : [f],
+    // 派生能力の上乗せ
+    gift = tech && final ? 1 + (p.gift('wave') ? GIFT.wave : 0) + (p.gift('after') ? GIFT.after : 0) : 1;
   const way = final ? (m.launch ? FLING.launch : m.slam ? FLING.slam : FLING.fling) : null;
   // 締めの最後の1回だけが、全ての斬撃を合わせた威力になる。それまでは手応えだけ
   const graze = () => {
-    for (const [o] of targets)
+    for (const o of targets)
       if (q.craft && o === f) {
         p.graze(o, { x: p.x, z: p.z }, q.craft.push ?? 0, q.craft.stop, false, q.craft.show, source(F, b));
         w.fx.addShake(0.26);
@@ -906,17 +898,17 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
   const strike = () => {
     if (tech && final) w.fx.finish.land();
     const sum = m.hits.length * POWER.dmg * (split ? 1 + GIFT.split / n : 1);
-    for (const [o, k] of targets) {
+    for (const o of targets) {
       if (!o.alive) continue;
       const hit = p.land(o, o, {
-        dmg: m.dmg * sum * (k + (o === f || m.area === 'all' ? after : 0)) * share,
+        dmg: m.dmg * sum * gift,
         count: m.hits.length * n,
         sx: q.craft?.way === undefined ? p.x : o.x - Math.sin(q.craft.way),
         sz: q.craft?.way === undefined ? p.z : o.z - Math.cos(q.craft.way),
         lie: q.craft?.lie,
         knock: q.craft?.fling ? q.craft.fling[0] : way ? way.knock : big ? 5.5 : 3.2,
         lift: q.craft?.fling?.[1] ?? way?.lift,
-        crush: m.crush * m.hits.length * POWER.crush * k,
+        crush: m.crush * m.hits.length * POWER.crush,
         // 離れて撃つ通常攻撃は毎回見るので、着弾の光を抑える
         heavy: big && (tech || !fist),
         down: final,

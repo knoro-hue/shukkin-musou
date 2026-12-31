@@ -291,7 +291,6 @@ export interface Stage {
   end: number;
   /** 天井を外す */ sky?: boolean;
   /** 台本の中に、自分のカットインがある。始めの名乗りは短くする */ own?: boolean;
-  /** 全員に当てる */ all?: boolean;
   /** 場所の原点を、相手ではなく敵全員の真ん中にする。foe の高さは、それぞれの立つ所で全員に効く */ amid?: boolean;
   /** 宙でも、体を相手へ倒さない */ level?: boolean;
   /** 走り込まず、いまいる所から始める */ stay?: boolean;
@@ -728,7 +727,6 @@ export const STAGES = {
     ref: 'dive',
     lift: true,
     own: true,
-    all: true,
     swift: true,
     stay: true,
     glide: [0.08, 0.36],
@@ -1071,7 +1069,6 @@ export const STAGES = {
     gap: 4.4,
     ref: 'low',
     lift: true,
-    all: true,
     sky: true,
     stay: true,
     glide: [0, 0.62],
@@ -1174,7 +1171,6 @@ export const STAGES = {
     gap: 5,
     ref: 'flat',
     stay: true,
-    all: true,
     path: [
       { t: 0, z: -5, x: 0, y: 0, face: 0 },
       { t: 1.8, z: -4.8 },
@@ -1315,7 +1311,6 @@ export const STAGES = {
   sabaku: spell({
     sky: true,
     bare: true,
-    all: true,
     herd: [0.2, 9],
     foe: [
       { t: 0.2, z: 0, x: 0, y: 0, face: 0, r: 0, a: 0, key: 'limp' },
@@ -1410,7 +1405,6 @@ export const STAGES = {
   shoku: spell({
     sky: true,
     bare: true,
-    all: true,
     herd: [0.5, 9],
     foe: [
       { t: 0.35, z: 0, x: 0, y: 0, face: 0, r: 2.4, a: 0, key: 'limp' },
@@ -1717,7 +1711,6 @@ export const STAGES = {
     swift: true,
     amid: true,
     glide: [0.5, 0.52],
-    all: true,
     path: [
       { t: 0, z: -3.4, x: 0, y: 0, face: 0 },
       { t: 0.5, z: -3.4 },

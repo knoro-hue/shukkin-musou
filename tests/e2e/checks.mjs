@@ -1122,7 +1122,11 @@ const groups = {
       say('fire') + r.burnt,
     );
     ok(`${n} 水は相手の番が遅くなる`, r.water.pace < r.wind.pace * 0.8, say('water'));
-    ok(`${n} 雷は隣にも走る`, r.bolt.other > 5 && r.fire.other === 0, say('bolt'));
+    ok(
+      `${n} 雷は威力が上がり、ほかの敵には当たらない`,
+      r.bolt.hit > r.fire.hit * 1.1 && r.bolt.other === 0,
+      say('bolt'),
+    );
     ok(
       `${n} 風は遠くへ飛ばし、やる気がたまる`,
       r.wind.knock > r.fire.knock * 1.5 && r.wind.gauge > r.fire.gauge * 1.2,

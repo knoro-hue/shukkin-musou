@@ -113,7 +113,6 @@ export class Cat {
     const w = this.w;
     let any = false;
     for (const f of w.living) {
-      if (Math.hypot(f.x - w.player.x, f.z - w.player.z) > 8) continue;
       any = true;
       this.scratch(f, 1.4);
     }
