@@ -42,3 +42,28 @@ export const BACK = [0, 0.42, 0.65, 1];
 export const AUTO_BACK: Record<Level, number> = { full: 0.62, mid: 0.6, lite: 0.6, off: 1 };
 /** 地面だけを描くときの層 */
 export const FIELD = 7;
+
+export interface Rung {
+  level: Level;
+  ratio: number;
+}
+const DEEP: Level[] = ['full', 'mid', 'lite', 'off'],
+  RUNGS: Rung[] = [
+    { level: 'full', ratio: 2 },
+    { level: 'full', ratio: 1.6 },
+    { level: 'mid', ratio: 1.5 },
+    { level: 'mid', ratio: 1.25 },
+    { level: 'lite', ratio: 1.1 },
+    { level: 'lite', ratio: 1 },
+    { level: 'lite', ratio: 0.75 },
+  ];
+/** top から下りていく段。見た目の差が小さい順に、細かさ → 光と影 と軽くする */
+export const ladder = (top: Rung): Rung[] => [
+  top,
+  ...RUNGS.filter(
+    (r) =>
+      DEEP.indexOf(r.level) >= DEEP.indexOf(top.level) &&
+      r.ratio <= top.ratio &&
+      (r.level !== top.level || r.ratio < top.ratio),
+  ),
+];

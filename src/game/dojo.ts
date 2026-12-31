@@ -122,6 +122,10 @@ export class Dojo {
         store.data.settings.parts[k] = v;
         this.h.tuned();
       },
+      cap: (c) => {
+        store.data.settings.cap = c;
+        this.h.tuned();
+      },
       colors: () => this.h.vrm().colors(),
       paint: (part, hex) => this.h.vrm().paint(part, hex),
     });
@@ -294,6 +298,7 @@ export class Dojo {
       phase: this.scene()?.phase ?? '',
       total: notes.list.length,
       parts: { ...store.data.settings.parts },
+      cap: store.data.settings.cap,
     };
   }
 }

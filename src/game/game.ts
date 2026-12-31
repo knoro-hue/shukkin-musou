@@ -28,7 +28,7 @@ import { LIFE } from '../config/life';
 import { CINEMA_GRADE, MENACE } from '../config/look';
 import { JOKER } from '../config/rivals';
 import type { Theme } from '../config/stages';
-import { GLOSS_STEPS, QUALITY } from '../config/tuning';
+import { GLOSS_STEPS } from '../config/tuning';
 import { WEAPONS } from '../config/weapons';
 import { angDiff, clamp, turnTo } from '../core/math';
 import { Mob, type Foe } from '../battle/foe';
@@ -48,6 +48,7 @@ import { Story, type Actor } from '../story/story';
 import { CHECK, CHECKS, type Check } from '../config/check';
 import { Meter, steady, steps } from '../core/clock';
 import { sounding } from '../audio/tidy';
+import { capName } from '../core/governor';
 import { journal } from '../core/journal';
 import { CATEGORY } from '../config/posture';
 import { clipName } from '../render/motion';
@@ -99,7 +100,9 @@ export class Game extends MenuFlow {
         tuned: () => {
           this.applySettings();
           store.flush();
-          journal.note(`画質の設定 ${Object.values(store.data.settings.parts).join('')} ${this.display.state}`);
+          journal.note(
+            `画質の設定 ${Object.values(store.data.settings.parts).join('')} 目標${capName(store.data.settings.cap)} ${this.display.state}`,
+          );
         },
       },
       root,
@@ -444,6 +447,7 @@ export class Game extends MenuFlow {
     this.world.cam.hand = s.leftHand ? -1 : 1;
     this.display.setQuality(s.quality);
     this.display.setParts(s.parts);
+    this.display.setCap(s.cap);
     this.post.smooth = s.fxaa;
     GLOSS.value.set(...(s.gloss.map((k) => GLOSS_STEPS[k] ?? 1) as [number, number, number]));
   }
@@ -540,8 +544,7 @@ export class Game extends MenuFlow {
   private frame = (now: number) => {
     requestAnimationFrame(this.frame);
     const ms = now - this.last;
-    // 毎秒120回の画面で60回にそろえている間は、1回おきに描く
-    if (this.display.half && ms < QUALITY.quick) return;
+    if (this.display.early(ms)) return;
     this.last = now;
     if (document.hidden) return;
     const m = this.meter.add(ms),
@@ -563,7 +566,7 @@ export class Game extends MenuFlow {
       // 結晶盤と福引を開いている間は、宇宙だけを描く
       space.update(real, this.screen.w, this.screen.h);
       this.ui.update(real);
-      if (!this.display.probing && !this.veiled) space.render(this.display.renderer);
+      if (!this.veiled) space.render(this.display.renderer);
       return;
     }
     if (this.glass) {
@@ -581,7 +584,7 @@ export class Game extends MenuFlow {
       this.ui.update(real);
     }
     const t1 = performance.now();
-    if (!this.display.probing && !this.veiled) this.draw();
+    if (!this.veiled) this.draw();
     this.meter.spent(t1 - t0, performance.now() - t1);
   };
   /** 記録に付ける、いまの場面 */

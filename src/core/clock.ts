@@ -23,16 +23,14 @@ export const steps = (dt: number) => (dt <= 1e-5 ? 0 : Math.max(1, Math.ceil(dt 
  * 'late' なら軽くする、'fine' なら余裕がある、'even' ならそのまま。区切りの途中では null
  */
 export class Pace {
-  /** 端末の更新の間隔（ms） */ beat: number = QUALITY.beat;
-  /** この区切りの大半が、毎秒120回の速さで回っていた */ fast = false;
-  private quick = 0;
+  /** 目標の1コマの長さ（ms） */ beat: number = QUALITY.beat;
   /** 直前の区切りの、1コマの平均（ms） */ mean = 0;
   private sum = 0;
   private n = 0;
   private late = 0;
   private was = 0;
   reset() {
-    this.n = this.late = this.was = this.quick = this.sum = 0;
+    this.n = this.late = this.was = this.sum = 0;
   }
   add(ms: number): 'late' | 'even' | 'fine' | null {
     // 読み込みなどの一瞬の引っかかりは数えない
@@ -41,21 +39,20 @@ export class Pace {
     this.sum += ms;
     this.mean = this.sum / this.n;
     if (ms > this.beat * QUALITY.late) this.late++;
-    if (ms < QUALITY.quick) this.quick++;
     const { late, was } = this;
     if (late >= QUALITY.many) {
       this.reset();
       return 'late';
     }
     if (this.n < QUALITY.frames) return null;
-    this.fast = this.quick > QUALITY.frames * 0.6;
-    this.n = this.late = this.quick = this.sum = 0;
+    this.n = this.late = this.sum = 0;
     this.was = late;
     if (late >= QUALITY.some && was >= QUALITY.some) {
       this.was = 0;
       return 'late';
     }
-    return late ? 'even' : 'fine';
+    // たまの1つは、読み込みなどの引っかかり。余裕のうちに数える
+    return late > 1 ? 'even' : 'fine';
   }
 }
 

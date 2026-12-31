@@ -1,3 +1,4 @@
+import { CAPS, capName, type Cap } from '../core/governor';
 import { journal } from '../core/journal';
 import type { Screen } from './screen';
 import { audio } from '../audio/audio';
@@ -26,6 +27,7 @@ export interface DojoView {
   phase: string;
   total: number;
   /** 種類ごとの画質 */ parts: Parts;
+  /** 目標の枚数 */ cap: Cap;
 }
 type Written = Pick<Note, 'verdict' | 'tags' | 'text'>;
 type Scene = Omit<Note, 'id' | 'at' | keyof Written>;
@@ -50,6 +52,7 @@ export interface DojoActs {
   rotate(k: number): void;
   settle(): void;
   /** 種類ごとの画質を変える */ grade(k: PartKey, v: Grade3): void;
+  /** 目標の枚数を変える */ cap(c: Cap): void;
   colors(): Colors;
   paint(part: DyeId, hex: string): void;
 }
@@ -109,6 +112,7 @@ export class DojoUi {
       this.opt = !this.opt;
       this.tune = false;
     } else if (k === 'tune') this.tune = !this.tune;
+    else if (k === 'cap') a.cap(Number(v) as Cap);
     else if (k.startsWith('g-')) a.grade(k.slice(2) as PartKey, Number(v) as Grade3);
     else if (k === 'play') a.play(v as MoveKey);
     else if (k === 'gear') a.gear(v as GearId);
@@ -224,6 +228,7 @@ export class DojoUi {
       this.opt,
       this.tune,
       v.parts,
+      v.cap,
     ]);
     if (key === this.key) return;
     this.key = key;
@@ -262,7 +267,9 @@ export class DojoUi {
               (p) =>
                 `<b>${PARTS[p]}</b>${[0, 3, 2, 1].map((n) => b(`g-${p}:${n}`, GRADE3[n], v.parts[p] === n ? 'on' : '')).join('')}`,
             )
-            .join('') + b('tune', 'もどる', 'wide')
+            .join('') +
+          `<b>目標fps</b>${CAPS.map((c) => b(`cap:${c}`, capName(c), v.cap === c ? 'on' : '')).join('')}` +
+          b('tune', 'もどる', 'wide')
         : [
             b('step', '1コマ', off),
             b('rate', `速さ ${v.rate === 1 ? '1' : v.rate === 0.5 ? '1/2' : '1/4'}`, v.rate < 1 ? 'on' : ''),

@@ -1,6 +1,7 @@
 import { AVATARS, PLAIN_STYLE, type Style } from '../config/avatars';
 import type { Choice } from '../config/heroes';
 import type { BossId } from '../config/bosses';
+import type { Cap } from '../core/governor';
 import { AUTO_PARTS, type Parts, type Quality } from '../render/tier';
 import type { Life } from '../life/life';
 
@@ -34,6 +35,7 @@ export interface Settings {
   /** 行き先の案内を畳んでいる */ fold: boolean;
   quality: Quality;
   /** 人・技・地面・建物それぞれの画質 */ parts: Parts;
+  /** 目標にする毎秒の枚数。0 は、枚数も画質も自動では変えない */ cap: Cap;
   /** 輪郭のギザギザをならす */ fxaa: boolean;
   /** 1秒に描いた枚数を画面に出す */ fps: boolean;
   /** 肌・髪・服のツヤ。0 なし、1 控えめ、2 標準、3 強め */ gloss: [number, number, number];
@@ -67,6 +69,7 @@ const defaults = (): SaveData => ({
     fold: false,
     quality: 'auto',
     parts: { ...AUTO_PARTS },
+    cap: 60,
     fxaa: true,
     fps: false,
     gloss: [2, 2, 2],

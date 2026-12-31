@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { GRADES } from '../config/look';
-import { QUALITY } from '../config/tuning';
 import { cheapShadows } from '../render/materials';
-import { Pace } from '../core/clock';
+import { early, Governor, type Cap } from '../core/governor';
 import { journal } from '../core/journal';
 import { Post } from '../render/post';
 import { Shade } from '../render/shade';
@@ -14,6 +13,7 @@ import {
   BACK,
   FINE,
   HUMAN,
+  ladder,
   NEAR,
   planOf,
   TIER,
@@ -25,7 +25,7 @@ import {
 interface Step {
   level: Level;
   ratio: number;
-  /** 戦いの最高段か */ fine?: boolean;
+  /** 人物の画質「高」の、いちばん上の段か */ fine?: boolean;
 }
 type Kept = { usedTimes: number; kept?: boolean };
 const materials = (o: THREE.Object3D): THREE.Material[] => {
@@ -45,7 +45,6 @@ export class Display {
   private quality: Quality | null = null;
   private width = 1;
   private height = 1;
-  private readonly pace = new Pace();
 
   constructor(
     root: HTMLElement,
@@ -70,10 +69,6 @@ export class Display {
     this.post.grade = GRADES.akiba;
   }
 
-  private get maxRatio() {
-    return Math.min(planOf(this.quality ?? 'auto').ratio, window.devicePixelRatio || 1);
-  }
-
   resize(width = this.width, height = this.height) {
     this.width = width;
     this.height = height;
@@ -88,11 +83,7 @@ export class Display {
   setParts(p: Parts) {
     if ((Object.keys(p) as (keyof Parts)[]).every((k) => p[k] === this.parts[k])) return;
     this.parts = { ...p };
-    this.places.clear();
-    this.halves.clear();
-    this.pace.reset();
-    this.pace.beat = this.base;
-    this.calm = this.climbs = this.trial = this.rest = 0;
+    this.gov.reset();
     if (this.quality !== null) this.apply();
   }
   /** 技の粒の量 */
@@ -113,12 +104,8 @@ export class Display {
     const first = this.quality === null;
     const plan = planOf(quality);
     this.quality = quality;
-    this.halves.clear();
-    this.place = '';
+    this.gov.reset();
     FINE.on = false;
-    this.places.clear();
-    this.pace.reset();
-    this.calm = this.climbs = 0;
     this.post.level = plan.level;
     NEAR.on = plan.level === 'full';
     this.shade.size = plan.level === 'lite' ? 1024 : 2048;
@@ -135,13 +122,7 @@ export class Display {
   renew() {
     this.shade.dispose();
     this.renderer.resetState();
-    this.places.clear();
-    this.pace.reset();
-    this.calm = this.climbs = 0;
-    this.pace.beat = this.base = QUALITY.beat;
-    this.halves.clear();
-    this.probed = -1e9;
-    this.place = '';
+    this.gov.reset();
     FINE.on = false;
     for (const s of this.scenes) s.traverse((o) => materials(o).forEach((m) => (m.needsUpdate = true)));
     this.post.level = planOf(this.quality ?? 'auto').level;
@@ -151,153 +132,50 @@ export class Display {
     if (this.parts.human) this.apply();
     this.post.warm();
   }
-  /** 残りのコマ数。この間は描かずに、端末そのものの画面更新の間隔を測る */
-  probing = 0;
-  private beats: number[] = [];
-  /** 端末の更新の間隔を最後に測った時刻（ms）。測る間は絵が止まるので、続けては測らない */ private probed = -1e9;
-  /** 端末の更新の間隔（ms） */ private base: number = QUALITY.beat;
-  /** 毎秒120回の画面でも、60回にそろえて描く場所 */ private halves = new Set<string>();
-  get half() {
-    return this.halves.has(this.place);
-  }
   /** いまの細かさと段 */
   get state() {
     return `×${+this.ratio.toFixed(2)} ${{ full: '高', mid: '中', lite: '低', off: '低' }[this.post.level]}`;
   }
-  private place = '';
-  private places = new Map<string, Step[]>();
-  private calm = 0;
-  private climbs = 0;
-  /** 1段軽くする前の、1コマの長さ。効いたかを確かめている間だけ持つ */ private trial = 0;
-  /** そこから軽くした段の数 */ private tries = 0;
-  /** 軽くしても効かなかったので、この時刻までは軽くしない */ private rest = 0;
-  /** 今の場所の段を、全部戻す */
-  private restore() {
-    this.steps.length = 0;
-    this.trial = 0;
-    this.calm = this.climbs = 0;
-    this.rest = performance.now() + QUALITY.rest;
-    this.apply();
-    journal.note(`画質を戻す（下げても効かない） ${this.state}`);
+  private readonly gov = new Governor();
+  /** 目標の枚数を決める。0 は、枚数も画質も自動では変えない */
+  setCap(c: Cap) {
+    if (c === this.gov.cap) return;
+    this.gov.cap = c;
+    if (this.quality !== null) this.apply();
   }
-  /**
-   * 重い状態が続いたら1段ずつ軽くし、落ち着いたら1段ずつ戻す。段は場所ごとに覚える。
-   * 省電力や埋め込み表示で毎秒30回に抑えられた端末では、重いのではなく更新が遅いだけなので、先に見分ける
-   */
+  /** 画面の更新が目標より速いので、このコマは描かずに待つか */
+  early(ms: number) {
+    return early(ms, this.gov.cap);
+  }
+  private place = '';
+  /** 目標の枚数に届くよう、画質の段を上げ下げする */
   watch(ms: number, place = '') {
     if (this.fixedRatio !== null) return;
-    // 人物の画質を自分で決めたときは、勝手に変えない
-    if (this.parts.human && !this.probing) {
-      if (place !== this.place) this.enter(place);
-      return;
-    }
-    if (this.probing) {
-      this.beats.push(ms);
-      if (--this.probing) return;
-      const s = this.beats.slice(3).sort((a, b) => a - b);
-      this.base = Math.max(QUALITY.fastBeat, s[s.length >> 1]);
-      this.pace.beat = this.half ? Math.max(QUALITY.beat, this.base) : this.base;
-      this.pace.reset();
-      this.probed = performance.now();
-      return;
-    }
     if (place !== this.place) {
       this.enter(place);
       return;
     }
-    const mark = this.pace.add(ms),
-      { steps } = this;
-    if (!mark) return;
-    // 毎秒120回で動ける画面なら、そちらを目標にする
-    if (this.pace.fast && !this.half && this.base > QUALITY.quick) {
-      this.pace.beat = this.base = QUALITY.fastBeat;
-      return;
-    }
-    if (mark === 'fine') {
-      this.trial = 0;
-      if (steps.length && this.climbs < 6 && ++this.calm > QUALITY.calm * 2 ** this.climbs) {
-        steps.pop();
-        this.calm = 0;
-        this.climbs++;
-        this.apply();
-        journal.note(`画質を上げる ${this.state}`);
-      }
-      return;
-    }
-    this.calm = 0;
-    if (mark === 'even' || performance.now() < this.rest) return;
-    const { mean } = this.pace;
-    // 何段か軽くしても1コマが縮まない。絵を粗くするだけ損なので、元へ戻す。画面の更新に合わせて待つ分があるので、1段だけでは分からない
-    if (this.trial && mean <= this.trial * QUALITY.worth) this.trial = 0;
-    if (this.trial && this.tries >= QUALITY.tries && mean > this.trial * QUALITY.worth) {
-      this.restore();
-      return;
-    }
-    if (performance.now() - this.probed > QUALITY.again) {
-      journal.note('更新の間隔を測る');
-      this.probing = 11;
-      this.beats = [];
-      return;
-    }
-    // 見た目の差が小さい順に、細かさ → 光と影 と軽くする
-    const { level, ratio } = this.now;
-    // 毎秒120回に届かないときは、ここまで軽くしてだめなら、絵を戻して毎秒60回にそろえる。ばらつくより滑らかに見える
-    if (this.base < QUALITY.quick && !this.half && ratio < 1.51 && level !== 'full' && this.quality !== 'smooth') {
-      this.halves.add(this.place);
-      steps.length = 0;
-      this.pace.beat = QUALITY.beat;
-      this.apply();
-      return;
-    }
-    const next: Step | null =
-      ratio > 1.51
-        ? { level, ratio: Math.max(1.5, ratio * QUALITY.step) }
-        : level === 'full'
-          ? { level: 'mid', ratio }
-          : ratio > 1.01
-            ? { level, ratio: Math.max(1, ratio * QUALITY.step) }
-            : level === 'mid'
-              ? { level: 'lite', ratio }
-              : ratio > QUALITY.minPixelRatio
-                ? { level, ratio: QUALITY.minPixelRatio }
-                : null;
-    if (!next) {
-      this.restore();
-      return;
-    }
-    if (!this.trial) {
-      this.trial = mean;
-      this.tries = 0;
-    }
-    this.tries++;
-    steps.push(next);
+    const did = this.gov.add(ms, this.rungs.length - 1);
+    if (!did) return;
     this.apply();
-    journal.note(`画質を下げる ${this.state}`);
+    journal.note(`画質を${did} ${this.state}`);
   }
   /** 場所が替わった。その場所で前に決めた段にする */
   enter(place: string) {
     this.place = place;
-    this.pace.reset();
-    this.pace.beat = this.half ? Math.max(QUALITY.beat, this.base) : this.base;
-    this.calm = this.climbs = this.trial = 0;
+    this.gov.enter(place);
     if (this.fixedRatio === null) this.apply();
   }
-  private get steps() {
-    let s = this.places.get(this.place);
-    if (!s) this.places.set(this.place, (s = []));
-    return s;
+  /** いまの設定で使える段。いちばん上が、設定で選んだ画質 */
+  private get rungs() {
+    const dpr = window.devicePixelRatio || 1,
+      { level, ratio } = this.parts.human ? HUMAN[this.parts.human] : planOf(this.quality ?? 'auto');
+    return ladder({ level, ratio: Math.min(ratio, dpr) });
   }
   private get now(): Step {
-    const s = this.steps;
-    const { level } = planOf(this.quality ?? 'auto'),
-      dpr = window.devicePixelRatio || 1,
-      own = this.parts.human ? HUMAN[this.parts.human] : null;
-    if (own) return { level: own.level, ratio: Math.min(own.ratio, dpr), fine: own.level === 'full' };
-    if (s.length) return s[s.length - 1];
-    // 画面の細かい端末で、街や職場が重くなかったなら、戦いは画面そのままの細かさで描く
-    if (this.place === 'fight' && level === 'full' && dpr > 2 && [...this.places.values()].every((q) => !q.length))
-      return { level, ratio: Math.min(dpr, QUALITY.fineRatio), fine: true };
-    return { level, ratio: this.maxRatio };
+    const L = this.rungs,
+      i = Math.min(this.gov.depth, L.length - 1);
+    return { ...L[i], fine: !i && this.parts.human === 3 };
   }
   private apply() {
     const { level, ratio, fine = false } = this.now;

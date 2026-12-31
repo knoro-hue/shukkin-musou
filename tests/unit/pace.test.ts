@@ -24,12 +24,7 @@ describe('コマ落ちの見張り', () => {
     p.beat = 1000 / 30;
     expect(run(p, 1e9, 120, 1000 / 30)).toEqual(['fine', 'fine']);
   });
-  it('毎秒120回の画面を見分け、体を進める幅もそろえる', () => {
-    const p = new Pace();
-    run(p, 1e9, 60, 1000 / 120);
-    expect(p.fast).toBe(true);
-    run(p, 1e9, 60);
-    expect(p.fast).toBe(false);
+  it('毎秒120回の画面で、体を進める幅をそろえる', () => {
     for (const ms of [7.6, 8.33, 9.2]) expect(steady(ms)).toBe(FRAME.fast);
     expect(steps(steady(8.33))).toBe(1);
   });
