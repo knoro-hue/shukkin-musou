@@ -32,7 +32,7 @@ const sum = (d) =>
   );
 
 // GPU の無い検査機では後処理が重く、自動操縦の反応が遅れて負ける。実機でコマ落ちしたときに切り替わる「軽い画質」で遊ぶ（最高画質は checks.mjs で確認）
-const light = (d) => d.page.evaluate(() => __game.display.setQuality('smooth'));
+const light = (d) => d.page.evaluate(() => __game.display.setParts({ human: 1, art: 1, field: 1, town: 1 }));
 if (full) {
   const go = async (name, how) => {
     const d = await phone(s.url, { save: null });

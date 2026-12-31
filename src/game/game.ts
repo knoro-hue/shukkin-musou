@@ -48,7 +48,7 @@ import { Story, type Actor } from '../story/story';
 import { CHECK, CHECKS, type Check } from '../config/check';
 import { Meter, steady, steps } from '../core/clock';
 import { sounding } from '../audio/tidy';
-import { capName } from '../core/governor';
+import { early } from '../core/cap';
 import { journal } from '../core/journal';
 import { CATEGORY } from '../config/posture';
 import { clipName } from '../render/motion';
@@ -101,7 +101,7 @@ export class Game extends MenuFlow {
           this.applySettings();
           store.flush();
           journal.note(
-            `画質の設定 ${Object.values(store.data.settings.parts).join('')} 目標${capName(store.data.settings.cap)} ${this.display.state}`,
+            `画質の設定 ${Object.values(store.data.settings.parts).join('')} 上限${store.data.settings.cap} ${this.display.state}`,
           );
         },
       },
@@ -445,9 +445,7 @@ export class Game extends MenuFlow {
     setVibrate(s.vibrate);
     this.ui.mirror(s.leftHand, s.fold);
     this.world.cam.hand = s.leftHand ? -1 : 1;
-    this.display.setQuality(s.quality);
     this.display.setParts(s.parts);
-    this.display.setCap(s.cap);
     this.post.smooth = s.fxaa;
     GLOSS.value.set(...(s.gloss.map((k) => GLOSS_STEPS[k] ?? 1) as [number, number, number]));
   }
@@ -544,7 +542,7 @@ export class Game extends MenuFlow {
   private frame = (now: number) => {
     requestAnimationFrame(this.frame);
     const ms = now - this.last;
-    if (this.display.early(ms)) return;
+    if (early(ms, store.data.settings.cap)) return;
     this.last = now;
     if (document.hidden) return;
     const m = this.meter.add(ms),
@@ -573,7 +571,6 @@ export class Game extends MenuFlow {
       this.reflect(real);
       this.ui.update(real);
     } else if (!this.paused) {
-      if (this.world.time > 1.5) this.display.watch(ms, this.battle ? 'fight' : this.def.theme);
       this.world.fx.blaze.spray =
         this.world.fx.petals.spray =
         this.world.fx.ice.spray =

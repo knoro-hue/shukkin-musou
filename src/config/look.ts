@@ -17,9 +17,6 @@ export const HAIR = { sat: 1.3, dark: 0.84, rim: 0.3, gloss: 0.6, line: 0.2 };
  */
 export const SKIN = { top: 0.97, soft: [1, 0.95, 0.94], blush: 0.25, tint: [1.02, 1.02, 1.04], white: 0.9, relief: 1 };
 
-/** 画質の段ごとの、飛び散る粒の量 */
-export const SPRAY = { full: 1, mid: 0.8, lite: 0.55, off: 0.4 } as const;
-
 /** 画面全体の色調。場所ごとに変える */
 export interface Grade {
   /** にじむ光の強さ */ bloom: number;

@@ -1,33 +1,10 @@
 import * as THREE from 'three';
 import { GRADES } from '../config/look';
 import { cheapShadows } from '../render/materials';
-import { early, Governor, type Cap } from '../core/governor';
-import { journal } from '../core/journal';
 import { Post } from '../render/post';
 import { Shade } from '../render/shade';
-import { SPRAY } from '../config/look';
-import {
-  ART,
-  AUTO_BACK,
-  AUTO_PARTS,
-  BACK,
-  FINE,
-  HUMAN,
-  ROOM_BACK,
-  ladder,
-  NEAR,
-  planOf,
-  TIER,
-  type Level,
-  type Parts,
-  type Quality,
-} from '../render/tier';
+import { ART, FIRST_PARTS, BACK, FINE, HUMAN, ROOM_BACK, NEAR, TIER, type Parts } from '../render/tier';
 
-interface Step {
-  level: Level;
-  ratio: number;
-  /** 人物の画質「高」の、いちばん上の段か */ fine?: boolean;
-}
 type Kept = { usedTimes: number; kept?: boolean };
 const materials = (o: THREE.Object3D): THREE.Material[] => {
   const m = (o as THREE.Mesh).material;
@@ -43,7 +20,6 @@ export class Display {
   /** 確認用に解像度を固定するときの倍率 */
   fixedRatio: number | null = null;
   ratio = 1;
-  private quality: Quality | null = null;
   private width = 1;
   private height = 1;
 
@@ -73,120 +49,68 @@ export class Display {
   resize(width = this.width, height = this.height) {
     this.width = width;
     this.height = height;
-    this.ratio = this.fixedRatio ?? this.now.ratio;
+    this.ratio = this.fixedRatio ?? this.grade.ratio;
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(width, height, false);
     this.post.reset();
   }
 
-  private parts: Parts = { ...AUTO_PARTS };
-  /** 人・技・地面・建物それぞれの画質にする。0 は自動 */
+  private parts: Parts = { ...FIRST_PARTS };
+  private set = false;
+  /** 人・技・地面・建物それぞれの画質にする。決めた画質は、重くなっても動かさない */
   setParts(p: Parts) {
-    if ((Object.keys(p) as (keyof Parts)[]).every((k) => p[k] === this.parts[k])) return;
+    if (this.set && (Object.keys(p) as (keyof Parts)[]).every((k) => p[k] === this.parts[k])) return;
+    const first = !this.set,
+      low = p.field === 1;
+    this.set = true;
     this.parts = { ...p };
-    this.gov.reset();
-    if (this.quality !== null) this.apply();
+    if (TIER.low !== low) {
+      TIER.low = low;
+      // 作り終えた材質も、新しい段階の書き方に直す
+      if (!first) this.remake();
+    }
+    this.apply();
+  }
+  private remake() {
+    for (const s of this.scenes) s.traverse((o) => materials(o).forEach((m) => (m.needsUpdate = true)));
   }
   /** 技の粒の量 */
   get spray() {
-    return this.parts.art ? ART[this.parts.art] : SPRAY[this.post.level];
+    return ART[this.parts.art];
   }
   /** 空気のゆがみを出すか */
   get warp() {
     return this.parts.art !== 1;
   }
-  /** 地面・建物を描く細かさ（画面に対する割合）。部屋の中は軽く、家具も近いので、自動では落とさない */
+  /** 地面・建物を描く細かさ（画面に対する割合）。部屋の中は家具が近いので、粗くしすぎない */
   back(k: 'field' | 'town', indoor = false) {
-    const v = this.parts[k];
-    return v ? Math.max(BACK[v], indoor ? ROOM_BACK : 0) : indoor ? 1 : AUTO_BACK[this.post.level];
+    return Math.max(BACK[this.parts[k]], indoor ? ROOM_BACK : 0);
   }
-  /** 設定と端末に合わせた画質にする */
-  setQuality(quality: Quality) {
-    if (this.quality === quality) return;
-    const first = this.quality === null;
-    const plan = planOf(quality);
-    this.quality = quality;
-    this.gov.reset();
-    FINE.on = false;
-    this.post.level = plan.level;
-    NEAR.on = plan.level === 'full';
-    this.shade.size = plan.level === 'lite' ? 1024 : 2048;
-    if (TIER.low !== plan.low) {
-      TIER.low = plan.low;
-      // 作り終えた材質も、新しい段階の書き方に直す
-      if (!first) for (const s of this.scenes) s.traverse((o) => materials(o).forEach((m) => (m.needsUpdate = true)));
-    }
-    if (!first) this.resize();
-    if (this.parts.human) this.apply();
+  private get grade() {
+    const { level, ratio } = HUMAN[this.parts.human];
+    return { level, ratio: Math.min(ratio, window.devicePixelRatio || 1) };
+  }
+  private apply() {
+    const { level, ratio } = this.grade,
+      fine = level === 'full';
+    if (level === this.post.level && ratio === this.ratio && fine === FINE.on) return;
+    this.post.level = level;
+    FINE.on = NEAR.on = fine;
+    this.shade.size = fine ? 3072 : level === 'lite' ? 1024 : 2048;
+    this.resize();
   }
 
-  /** 描く先・影・材質を全部作り直す。画質を変えたあとや、表示が崩れたときに使う */
+  /** 描く先・影・材質を全部作り直す。表示が崩れたときに使う */
   renew() {
     this.shade.dispose();
     this.renderer.resetState();
-    this.gov.reset();
-    FINE.on = false;
-    for (const s of this.scenes) s.traverse((o) => materials(o).forEach((m) => (m.needsUpdate = true)));
-    this.post.level = planOf(this.quality ?? 'auto').level;
-    NEAR.on = this.post.level === 'full';
-    this.shade.size = this.post.level === 'lite' ? 1024 : 2048;
+    this.remake();
     this.resize();
-    if (this.parts.human) this.apply();
     this.post.warm();
   }
   /** いまの細かさと段 */
   get state() {
     return `×${+this.ratio.toFixed(2)} ${{ full: '高', mid: '中', lite: '低', off: '低' }[this.post.level]}`;
-  }
-  private readonly gov = new Governor();
-  /** 目標の枚数を決める。0 は、枚数も画質も自動では変えない */
-  setCap(c: Cap) {
-    if (c === this.gov.cap) return;
-    this.gov.cap = c;
-    if (this.quality !== null) this.apply();
-  }
-  /** 画面の更新が目標より速いので、このコマは描かずに待つか */
-  early(ms: number) {
-    return early(ms, this.gov.cap);
-  }
-  private place = '';
-  /** 目標の枚数に届くよう、画質の段を上げ下げする */
-  watch(ms: number, place = '') {
-    if (this.fixedRatio !== null) return;
-    if (place !== this.place) {
-      this.enter(place);
-      return;
-    }
-    const did = this.gov.add(ms, this.rungs.length - 1);
-    if (!did) return;
-    this.apply();
-    journal.note(`画質を${did} ${this.state}`);
-  }
-  /** 場所が替わった。その場所で前に決めた段にする */
-  enter(place: string) {
-    this.place = place;
-    this.gov.enter(place);
-    if (this.fixedRatio === null) this.apply();
-  }
-  /** いまの設定で使える段。いちばん上が、設定で選んだ画質 */
-  private get rungs() {
-    const dpr = window.devicePixelRatio || 1,
-      { level, ratio } = this.parts.human ? HUMAN[this.parts.human] : planOf(this.quality ?? 'auto');
-    return ladder({ level, ratio: Math.min(ratio, dpr) });
-  }
-  private get now(): Step {
-    const L = this.rungs,
-      i = Math.min(this.gov.depth, L.length - 1);
-    return { ...L[i], fine: !i && this.parts.human === 3 };
-  }
-  private apply() {
-    const { level, ratio, fine = false } = this.now;
-    if (level === this.post.level && ratio === this.ratio && fine === FINE.on) return;
-    this.post.level = level;
-    FINE.on = fine;
-    NEAR.on = level === 'full';
-    this.shade.size = fine ? 3072 : level === 'lite' ? 1024 : 2048;
-    this.resize();
   }
 
   /** 視界の外にある形も、先に描画装置へ送る。走って初めて見えた瞬間に止まるのを防ぐ */

@@ -1,5 +1,3 @@
-import { QUALITY } from '../config/tuning';
-
 /** 1コマの長さの決まり。物や体を進める幅を、画面の更新の揺れから切り離す */
 export const FRAME = {
   /** 体を進める1歩の長さ（秒） */ step: 1 / 60,
@@ -17,44 +15,6 @@ export const steady = (ms: number) => {
 };
 /** 進める秒数を、同じ長さに分ける回数。端数の短い1歩を作ると、そこだけ勢いの計算が乱れて体が震える */
 export const steps = (dt: number) => (dt <= 1e-5 ? 0 : Math.max(1, Math.ceil(dt / FRAME.step - 0.25)));
-
-/**
- * 間に合わなかったコマを数える。平均では、10コマに1つ落ちていても分からないが、目には引っかかって見える。
- * 'late' なら軽くする、'fine' なら余裕がある、'even' ならそのまま。区切りの途中では null
- */
-export class Pace {
-  /** 目標の1コマの長さ（ms） */ beat: number = QUALITY.beat;
-  /** 直前の区切りの、1コマの平均（ms） */ mean = 0;
-  private sum = 0;
-  private n = 0;
-  private late = 0;
-  private was = 0;
-  reset() {
-    this.n = this.late = this.was = this.sum = 0;
-  }
-  add(ms: number): 'late' | 'even' | 'fine' | null {
-    // 読み込みなどの一瞬の引っかかりは数えない
-    if (ms > 120) return null;
-    this.n++;
-    this.sum += ms;
-    this.mean = this.sum / this.n;
-    if (ms > this.beat * QUALITY.late) this.late++;
-    const { late, was } = this;
-    if (late >= QUALITY.many) {
-      this.reset();
-      return 'late';
-    }
-    if (this.n < QUALITY.frames) return null;
-    this.n = this.late = this.sum = 0;
-    this.was = late;
-    if (late >= QUALITY.some && was >= QUALITY.some) {
-      this.was = 0;
-      return 'late';
-    }
-    // たまの1つは、読み込みなどの引っかかり。余裕のうちに数える
-    return late > 1 ? 'even' : 'fine';
-  }
-}
 
 /** 画面に出すコマ数。half 秒ごとに、その間の平均と、いちばん遅かったコマから出す */
 export class Meter {

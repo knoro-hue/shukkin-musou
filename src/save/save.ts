@@ -1,8 +1,8 @@
 import { AVATARS, PLAIN_STYLE, type Style } from '../config/avatars';
 import type { Choice } from '../config/heroes';
 import type { BossId } from '../config/bosses';
-import type { Cap } from '../core/governor';
-import { FIRST_PARTS, type Parts, type Quality } from '../render/tier';
+import { CAPS, type Cap } from '../core/cap';
+import { FIRST_PARTS, type Parts } from '../render/tier';
 import type { Life } from '../life/life';
 
 export interface RunStats {
@@ -33,10 +33,9 @@ export interface Settings {
   vibrate: boolean;
   /** 左利き：画面の並びを左右反転する */ leftHand: boolean;
   /** 行き先の案内を畳んでいる */ fold: boolean;
-  quality: Quality;
   /** 人・技・地面・建物それぞれの画質 */ parts: Parts;
   /** 画質の始めの設定の版 */ tuned: number;
-  /** 目標にする毎秒の枚数。0 は、枚数も画質も自動では変えない */ cap: Cap;
+  /** 1秒に描く枚数の上限 */ cap: Cap;
   /** 輪郭のギザギザをならす */ fxaa: boolean;
   /** 1秒に描いた枚数を画面に出す */ fps: boolean;
   /** 肌・髪・服のツヤ。0 なし、1 控えめ、2 標準、3 強め */ gloss: [number, number, number];
@@ -68,7 +67,6 @@ const defaults = (): SaveData => ({
     vibrate: true,
     leftHand: false,
     fold: false,
-    quality: 'auto',
     parts: { ...FIRST_PARTS },
     tuned: 1,
     cap: 60,
@@ -95,7 +93,11 @@ class SaveStore {
           this.data = { ...defaults(), ...d, settings: { ...defaults().settings, ...d.settings } } as SaveData;
         // 始めの画質を決め直した版。前の保存も、1度だけこの設定から始める
         this.data.settings.parts = { ...FIRST_PARTS, ...(d.settings?.tuned && this.data.settings.parts) };
-        this.data.settings.tuned = 1;
+        // 「自動」をなくす前の保存は、始めの設定に置き換える
+        const { settings: s } = this.data;
+        for (const k of Object.keys(FIRST_PARTS) as (keyof Parts)[]) s.parts[k] ||= FIRST_PARTS[k];
+        if (!CAPS.includes(s.cap)) s.cap = 120;
+        s.tuned = 1;
         if (!(this.data.style?.who in AVATARS)) this.data.style = structuredClone(PLAIN_STYLE);
         this.data.style.colors = { ...PLAIN_STYLE.colors, ...this.data.style.colors };
         // 365日勤務になる前の保存は続きから遊べない
