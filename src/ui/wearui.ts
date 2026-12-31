@@ -141,6 +141,7 @@ export abstract class WearUi extends GachaUi {
             {
               set: 'set',
               top: 'top',
+              summer: 'top',
               pants: 'low',
               skirt: 'low',
               shoes: 'foot',

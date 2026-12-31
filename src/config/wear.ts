@@ -51,9 +51,12 @@ export interface ShoeCut {
 }
 /** くだけた上着の仕立て */
 export interface Style {
-  /** 前。open は開けて着る（留め具だけ付く）、zip はファスナー、snap はボタンで閉じる */ front:
-    'open' | 'zip' | 'snap';
-  /** 襟。point は先のとがった折り襟、stand は立ち襟、rib はゴム編みの低い襟 */ collar: 'point' | 'stand' | 'rib';
+  /** 前。open は開けて着る（留め具だけ付く）、zip はファスナー、snap はボタンで閉じる、half は胸までのボタン、none はかぶって着る */ front:
+    'open' | 'zip' | 'snap' | 'half' | 'none';
+  /** 襟。point は先のとがった折り襟、stand は立ち襟、rib はゴム編みの低い襟、crew は丸首 */ collar:
+    'point' | 'stand' | 'rib' | 'crew';
+  /** 半袖。腕の肌を見せる */ short?: boolean;
+  /** 中にTシャツを着ない */ bare?: boolean;
   /** 折り襟の大きさ */ wide?: number;
   /** flap は腰のふた付き、chest は胸のふた付き、four はその両方、slant は斜めの切り込み、zips は斜めのファスナー、pouch は前掛け */
   pocket?: 'flap' | 'chest' | 'four' | 'slant' | 'zips' | 'pouch';
@@ -74,6 +77,7 @@ export interface Garment extends Gain {
   /** 裾を詰める。腰の関節から裾までの高さ（m）。腰でしぼった、丈の短いブルゾンになる */ short?: number;
   /** くだけた上着の仕立て。書くと、襟・前・ポケットを形から作る（render/blouson.ts） */ style?: Style;
   /** 裾をしぼらず、ゆったり落とす。大きめのシャツ */ loose?: boolean;
+  /** 細い肩ひもで着る、そでの無い形 */ cami?: boolean;
   /** 襟の色 */ collar?: string;
   /** 首の後ろに下げたフード */ hood?: boolean;
   /** 前の合わせと襟をつやのある布にする色 */ satin?: string;
@@ -139,6 +143,19 @@ const WEAR = W({
   bigbeige: { part: 'top', genre: 'シャツ', name: '砂色の大きめシャツ', cloth: '厚手の綿。上着のように前を開けて着る', price: 8_800, dye: '#c8b594', from: 'knit', shirt: '#f6f5f1', zip: '#8a7452', hp: 10, short: -0.14, loose: true, style: { front: 'open', collar: 'point', pocket: 'chest' } },
   bigolive: { part: 'top', genre: 'シャツ', name: '深緑の大きめシャツ', cloth: '起毛の深い緑。胸ポケットが2つ', price: 8_800, dye: '#4f5a45', from: 'knit', shirt: '#efeee9', zip: '#2c3326', guard: 0.03, short: -0.14, loose: true, style: { front: 'snap', collar: 'point', pocket: 'chest' } },
   biggrey: { part: 'top', genre: 'シャツ', name: '灰の大きめシャツ', cloth: 'やわらかい杢の灰。立ち襟ですっきり', price: 7_800, dye: '#9a9da3', from: 'knit', shirt: '#f4f4f4', zip: '#d9dbdf', shard: 0.03, short: -0.14, loose: true, style: { front: 'snap', collar: 'stand' } },
+  // --- 夏服 ---
+  poloWhite: { part: 'top', genre: '夏服', name: '白の半袖ポロ', cloth: '細かい編み目の白。胸までのボタン', price: 5_800, dye: '#f2f2ef', from: 'knit', zip: '#dedfda', speed: 0.03, short: -0.07, loose: true, style: { front: 'half', collar: 'point', wide: 0.85, short: true, bare: true } },
+  poloNavy: { part: 'top', genre: '夏服', name: '紺の半袖ポロ', cloth: '細かい編み目の紺。襟まで同じ色', price: 5_800, dye: '#28345a', from: 'knit', zip: '#4a5680', speed: 0.02, yen: 0.02, short: -0.07, loose: true, style: { front: 'half', collar: 'point', wide: 0.85, short: true, bare: true } },
+  poloBlack: { part: 'top', genre: '夏服', name: '黒の半袖ポロ', cloth: 'さらりとした黒。ゆったりした形', price: 6_200, dye: '#26272d', from: 'knit', zip: '#4a4b55', speed: 0.02, keen: 0.01, short: -0.07, loose: true, style: { front: 'half', collar: 'point', wide: 0.85, short: true, bare: true } },
+  poloSage: { part: 'top', genre: '夏服', name: '灰緑の半袖ポロ', cloth: 'くすんだ緑の細かい編み目', price: 6_200, dye: '#8b9a84', from: 'knit', zip: '#6d7a68', speed: 0.02, hp: 5, short: -0.07, loose: true, style: { front: 'half', collar: 'point', wide: 0.85, short: true, bare: true } },
+  teeWhite: { part: 'top', genre: '夏服', name: '白の半袖Tシャツ', cloth: '厚手の白い綿。少し大きめ', price: 3_800, dye: '#f3f3f1', from: 'knit', zip: '#e2e2de', speed: 0.03, short: -0.07, loose: true, style: { front: 'none', collar: 'crew', short: true, bare: true } },
+  teeGrey: { part: 'top', genre: '夏服', name: '灰の半袖Tシャツ', cloth: '杢の灰。やわらかい綿', price: 3_800, dye: '#a6a9ae', from: 'knit', zip: '#8c8f95', speed: 0.02, hp: 4, short: -0.07, loose: true, style: { front: 'none', collar: 'crew', short: true, bare: true } },
+  teeBlack: { part: 'top', genre: '夏服', name: '黒の半袖Tシャツ', cloth: '厚手の黒い綿。少し大きめ', price: 3_800, dye: '#27282e', from: 'knit', zip: '#3c3d46', speed: 0.02, power: 0.01, short: -0.07, loose: true, style: { front: 'none', collar: 'crew', short: true, bare: true } },
+  summerSax: { part: 'top', genre: '夏服', name: '水色の半袖シャツ', cloth: '薄手の綿。胸ポケット付き', price: 6_400, dye: '#aac3da', from: 'knit', zip: '#eef1f4', speed: 0.03, shard: 0.01, short: -0.07, loose: true, style: { front: 'snap', collar: 'point', short: true, bare: true, pocket: 'chest' } },
+  summerBeige: { part: 'top', genre: '夏服', name: '砂色の半袖シャツ', cloth: 'さらりとした布。裾は出して着る', price: 6_800, dye: '#cbb999', from: 'knit', zip: '#8a7452', speed: 0.02, hp: 5, short: -0.07, loose: true, style: { front: 'snap', collar: 'point', short: true, bare: true, pocket: 'chest' } },
+  camiWhite: { part: 'top', genre: '夏服', name: '白のキャミソール', cloth: '細い肩ひもの白い綿', price: 3_200, dye: '#f4f3ef', from: 'vest', cami: true, speed: 0.04 },
+  camiBlack: { part: 'top', genre: '夏服', name: '黒のキャミソール', cloth: '細い肩ひもの黒。1枚で着られる', price: 3_200, dye: '#26262c', from: 'vest', cami: true, speed: 0.03, keen: 0.01 },
+  camiSage: { part: 'top', genre: '夏服', name: '灰緑のキャミソール', cloth: 'さらりと落ちる、くすんだ緑', price: 3_800, dye: '#8f9d88', from: 'vest', cami: true, speed: 0.03, shard: 0.01 },
   // --- パンツ ---
   jeans: { part: 'bottom', genre: 'デニム', name: 'ジーンズ', cloth: '藍の綾織り。まっすぐな形', price: 6_800, dye: '#3d5f8e', print: 'denim', from: 'blazer', hp: 8 },
   blackjeans: { part: 'bottom', genre: 'デニム', name: 'ブラックジーンズ', cloth: '黒の綾織り。細身', price: 7_800, dye: '#2a2b32', print: 'denim', from: 'coat', speed: 0.02 },
@@ -262,10 +279,11 @@ export const SUIT_PRICE: Record<OutfitId, number> = {
   three: 52_000,
 };
 /** 売り場と衣装棚の分け方 */
-export type ShelfId = 'set' | 'top' | 'pants' | 'skirt' | 'shoes' | 'ring' | 'necklace' | 'ear' | 'acc';
+export type ShelfId = 'set' | 'top' | 'summer' | 'pants' | 'skirt' | 'shoes' | 'ring' | 'necklace' | 'ear' | 'acc';
 export const SHELVES: Record<ShelfId, string> = {
   set: '一式',
   top: '上着',
+  summer: '夏服',
   pants: 'パンツ',
   skirt: 'スカート',
   shoes: '靴',
@@ -277,6 +295,7 @@ export const SHELVES: Record<ShelfId, string> = {
 export const SHELF_IDS = Object.keys(SHELVES) as ShelfId[];
 export const shelfOf = (id: WearId): ShelfId => {
   const g = garment(id);
+  if (g.genre === '夏服') return 'summer';
   if (g.part === 'bottom') return g.skirt ? 'skirt' : 'pants';
   return g.part === 'face' || g.part === 'neck' || g.part === 'hand' ? 'acc' : g.part;
 };

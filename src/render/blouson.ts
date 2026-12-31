@@ -286,6 +286,18 @@ export class Surface {
           .addScaledVector(n, lift - d)
           .toArray() as V3);
   }
+  /** いちばん近い布の上へ寄せて、lift だけ浮かせる */
+  onto(p: V3, lift: number): V3 {
+    const { t, k } = this.near(p),
+      on = new THREE.Vector3(),
+      n = new THREE.Vector3();
+    for (let j = 0; j < 3; j++) {
+      const i = this.tris[t + j] * 3;
+      on.addScaledVector(HIT.fromArray(this.r.pos, i), k[j]);
+      n.addScaledVector(HIT.fromArray(this.r.nor, i), k[j]);
+    }
+    return on.addScaledVector(n.normalize(), lift).toArray() as V3;
+  }
   /** 近くの布の重みを写す */
   bind(p: V3): { sk: number[]; wt: number[] } {
     const { t, k } = this.near(p),
@@ -458,6 +470,7 @@ export interface Size {
 /** 前の開きの半分の幅。前を開けて着る物は裾まで開き、閉じる物は首もとだけ開く */
 export const gapOf = (g: Garment, { ny, hem }: Size) => {
   const top = 0.036 * smooth(ny - 0.075, ny - 0.02, 9);
+  if (g.style?.front === 'none') return () => 0;
   return (y: number) =>
     g.style?.front === 'open'
       ? 0.04 + 0.012 * smooth(ny - 0.16, ny - 0.03, y) + 0.008 * smooth(ny - 0.22, hem, y)
@@ -516,27 +529,62 @@ export function trim(
         i = Math.floor(f);
       return [0, 1, 2].map((k) => lerp(even[i][k], even[(i + 1) % 41][k], f - i)) as V3;
     };
-  // 首のまわりの縁
-  t.sheet(40, 3, 'tee', (u, v) => {
-    const a = (u - 0.5) * Math.PI * 2,
-      [x, y, d] = loop(a),
-      k = 1 + 0.05 * Math.sin(v * Math.PI) + 0.1 * v;
-    return [x * k, y + 0.008 - 0.02 * v, zr + (d - zr) * k];
-  });
-  t.sheet(12, 22, 'tee', (u, v) => {
-    const q = u * 2 - 1,
-      [x0, y0] = loop(q * 1.15),
-      x = lerp(x0, q * 0.085, smooth(0, 0.35, v)),
-      y = lerp(y0 - 0.004, hem + 0.006, v),
-      skin = y > ny - 0.09 ? body.at(x, y) + 0.0135 : -9,
-      under = s.at(x, y) - lerp(0.013, 0.006, smooth(0.6, 1, v)),
-      d = lerp(Math.max(skin, loop(q * 1.15)[2]), Math.max(under, y > ny - 0.08 ? skin : -9), smooth(0, 0.16, v));
-    return [x, y, d];
-  });
+  if (!st.bare) {
+    // 首のまわりの縁
+    t.sheet(40, 3, 'tee', (u, v) => {
+      const a = (u - 0.5) * Math.PI * 2,
+        [x, y, d] = loop(a),
+        k = 1 + 0.05 * Math.sin(v * Math.PI) + 0.1 * v;
+      return [x * k, y + 0.008 - 0.02 * v, zr + (d - zr) * k];
+    });
+    t.sheet(12, 22, 'tee', (u, v) => {
+      const q = u * 2 - 1,
+        [x0, y0] = loop(q * 1.15),
+        x = lerp(x0, q * 0.085, smooth(0, 0.35, v)),
+        y = lerp(y0 - 0.004, hem + 0.006, v),
+        skin = y > ny - 0.09 ? body.at(x, y) + 0.0135 : -9,
+        under = s.at(x, y) - lerp(0.013, 0.006, smooth(0.6, 1, v)),
+        d = lerp(Math.max(skin, loop(q * 1.15)[2]), Math.max(under, y > ny - 0.08 ? skin : -9), smooth(0, 0.16, v));
+      return [x, y, d];
+    });
+  }
 
   // --- 前 ---
-  const top = ny - (st.front === 'open' ? 0.03 : st.collar === 'rib' ? 0.052 : 0.07);
-  if (g.home) for (let i = 0; i < 4; i++) t.stud('metal', 0, lerp(top - 0.02, hem + 0.05, i / 3), 0.009, 0.012);
+  const top = ny - (st.front === 'open' ? 0.03 : st.collar === 'rib' ? 0.052 : st.collar === 'crew' ? 0.044 : 0.07);
+  // 型紙の前の合わせ目を、裏から1枚の布でふさぐ
+  if (st.front !== 'open')
+    t.line(
+      'cloth',
+      [
+        [0, top + (st.front === 'none' ? 0.004 : -0.004)],
+        [0, hem + 0.009],
+      ],
+      0.056,
+      0.0016,
+    );
+  if (st.front === 'none') {
+    // かぶって着る服は、前に何も付けない
+  } else if (st.front === 'half') {
+    t.line(
+      'seam',
+      [
+        [0, top],
+        [0, top - 0.0868],
+      ],
+      0.0275,
+      0.0036,
+    );
+    t.line(
+      'cloth',
+      [
+        [0, top],
+        [0, top - 0.085],
+      ],
+      0.024,
+      0.0048,
+    );
+    for (const d of [0.02, 0.06]) t.stud('metal', 0, top - d, 0.0048, 0.007);
+  } else if (g.home) for (let i = 0; i < 4; i++) t.stud('metal', 0, lerp(top - 0.02, hem + 0.05, i / 3), 0.009, 0.012);
   else if (st.front === 'open')
     both((m) => {
       // 前立て。内側へ折り返して、布の厚みを見せる
@@ -718,7 +766,7 @@ export function trim(
   } else {
     // 立てた襟。ゴム編みは低く、ほかは首を包む高さ
     const knit = st.collar === 'rib',
-      tall = knit ? 0.026 : 0.04,
+      tall = st.collar === 'crew' ? 0.013 : knit ? 0.026 : 0.04,
       c: Dye = knit ? 'rib' : own;
     t.sheet(
       64,
@@ -889,7 +937,7 @@ export function shirtCollar(
     },
   );
   // 体の肌の、模様の無い所。顔の色合わせも一緒にかかる
-  const tone: [number, number] = [0.087, 0.53];
+  const tone = SKIN;
   // 開いた所の奥に見える肌
   if (!shut)
     t.sheet(
@@ -1275,5 +1323,134 @@ export function shoes(out: Sewer, r: Raw, bones: Record<string, V3>, g: Garment,
           });
         }
     }
+  }
+}
+
+/** 腕の太さ（m）。[肩 0・ひじ 1・手首 2 で測った位置, 半径] */
+const LIMB: [number, number][] = [
+  [0, 0.043],
+  [0.45, 0.04],
+  [0.95, 0.034],
+  [1.25, 0.036],
+  [1.7, 0.029],
+  [2, 0.0255],
+  [2.13, 0.0255],
+];
+/** 体の肌の、模様の無い所 */
+export const SKIN: [number, number] = [0.1247, 0.5179];
+/** 半袖やそで無しの服で見える、腕の肌。plus は太さの足し分、from は作り始める位置（肩 0・ひじ 1） */
+export function bareArms(out: Sewer, bones: Record<string, V3>, plus: number, from: number) {
+  const N = 30,
+    A = 16,
+    /** 肩の丸み。肩より上へ延ばした端を、丸く閉じる */
+    dome = (t: number) => (t < 0.08 ? Math.sqrt(Math.max(0, 1 - ((0.08 - t) / 0.24) ** 2)) : 1);
+  for (const m of ['L', 'R'] as const) {
+    const names = [`arm${m}1`, `arm${m}2`, `hand${m}`],
+      J = names.map((n) => new THREE.Vector3(...bones[n])),
+      id = names.map((n) => BONES.indexOf(n)),
+      way = [0, 1].map((k) => J[k + 1].clone().sub(J[k])),
+      P: number[] = [];
+    for (let j = 0; j <= N; j++) {
+      const t = lerp(from, 2.12, j / N),
+        k = t < 1 ? 0 : 1,
+        o = J[k].clone().addScaledVector(way[k], t - k),
+        i = Math.max(
+          1,
+          LIMB.findIndex((q) => q[0] >= t),
+        ),
+        [p, q] = [LIMB[i - 1], LIMB[i]],
+        r = lerp(p[1], q[1], smooth(p[0], q[0], t)) * dome(t) + plus * dome(t),
+        // ひじの前後で輪の向きが急に変わらないよう、上腕と前腕の向きを混ぜる
+        dir = way[0]
+          .clone()
+          .normalize()
+          .lerp(way[1].clone().normalize(), smooth(0.8, 1.2, t))
+          .normalize(),
+        side = new THREE.Vector3(1, 0, 0).addScaledVector(dir, -dir.x).normalize(),
+        fore = side.clone().cross(dir),
+        low = smooth(0.82, 1.18, t),
+        hand = smooth(1.93, 2.08, t);
+      for (let a = 0; a <= A; a++) {
+        const w = (a / A) * Math.PI * 2,
+          n = side.clone().multiplyScalar(Math.cos(w)).addScaledVector(fore, Math.sin(w));
+        P.push(
+          out.add({
+            p: o.clone().addScaledVector(n, r).toArray() as V3,
+            n: n.toArray() as V3,
+            uv: [...SKIN],
+            sk: [...id, 0],
+            wt: [1 - low, low * (1 - hand), low * hand, 0],
+          }),
+        );
+      }
+    }
+    // 表が外を向く順に張る
+    for (let j = 0; j < N; j++)
+      for (let a = 0; a < A; a++) {
+        const [p, q, u, v] = [
+          j * (A + 1) + a,
+          j * (A + 1) + a + 1,
+          (j + 1) * (A + 1) + a,
+          (j + 1) * (A + 1) + a + 1,
+        ].map((i) => P[i]);
+        out.face(p, u, q);
+        out.face(q, u, v);
+      }
+  }
+}
+
+/**
+ * キャミソール。胸から腰までを一周する布を、体の外側に沿わせて落とし、細い肩ひもで吊る。
+ * shell は体を覆うシャツとベストの面、skin は肩と胸の肌の面、low はパンツの面、end は裾の高さ
+ */
+export function camisole(out: Sewer, shell: Surface, skin: Surface, low: Surface, z: Size, end: number) {
+  const { ny, zc } = z,
+    t = new Trimmer(out, shell),
+    A = 72,
+    R = 26,
+    /** 上の縁。胸が高く、わきと背中が低い */
+    top = (a: number) => ny - lerp(0.152, 0.112, (0.5 + 0.5 * Math.cos(a)) ** 1.4),
+    rows = Array.from({ length: R + 1 }, (_, j) => {
+      const raw = Array.from({ length: A }, (_, i) => {
+        const a = (i / A) * Math.PI * 2,
+          y = lerp(top(a), end, j / R);
+        return Math.max(shell.reach(y, a, zc) - 0.007, low.reach(y, a, zc) + 0.013, 0.05);
+      });
+      return raw.map((_, i) => [-2, -1, 0, 1, 2].reduce((q, k) => q + raw[(i + k + A) % A], 0) / 5);
+    });
+  // 胸の下で体に張り付かず、すとんと落ちる
+  for (let j = 1; j <= R; j++) for (let i = 0; i < A; i++) rows[j][i] = Math.max(rows[j][i], rows[j - 1][i] - 0.0005);
+  // 胸と裾をまっすぐ結んだ線より内へは入れない
+  for (let j = 1; j < R; j++)
+    for (let i = 0; i < A; i++) rows[j][i] = Math.max(rows[j][i], lerp(rows[0][i], rows[R][i], j / R) * 0.965);
+  const at = (a: number, v: number, lift = 0): V3 => {
+    const i = Math.round(((((a / (Math.PI * 2)) % 1) + 1) % 1) * A) % A,
+      r = rows[Math.min(R, Math.round(v * R))][i] + lift + 0.004 * v * Math.sin(a * 9 + 1);
+    return [Math.sin(a) * r, lerp(top(a), end, v), zc + Math.cos(a) * r];
+  };
+  t.sheet(A, R, 'cloth', (u, v) => at((u - 0.5) * Math.PI * 2, v), undefined, true);
+  // 上の縁の縫い目
+  t.sheet(A, 1, 'seam', (u, v) => {
+    const p = at((u - 0.5) * Math.PI * 2, 0, 0.0012);
+    return [p[0], p[1] - 0.007 - v * 0.0014, p[2]];
+  });
+  // 肩ひも。肌に沿って、胸から背中へ渡す
+  const n = 26;
+  for (const m of [1, -1]) {
+    const path = curve([
+        at(m * 0.52, 0),
+        [m * 0.068, ny - 0.055, skin.at(m * 0.068, ny - 0.055)],
+        [m * 0.078, ny + 0.012, zc - 0.012],
+        [m * 0.07, ny - 0.06, zc - 0.085],
+        at(m * 2.62, 0),
+      ]),
+      P = Array.from({ length: n + 1 }, (_, i) => {
+        const p = path(i / n);
+        return i < 2 || i > n - 2 ? p : skin.onto(p, 0.0035);
+      });
+    t.sheet(2, n, 'cloth', (u, v) => {
+      const p = P[Math.round(v * n)];
+      return [p[0] + (u - 0.5) * 0.0095, p[1], p[2]];
+    });
   }
 }

@@ -457,7 +457,13 @@ function drape(g: THREE.BufferGeometry, at: (name: string) => THREE.Vector3) {
       top = (u < 0.4375 && v < 0.4375) || (v > 0.875 && u > 0.4688 && u < 0.9375),
       pants = u > 0.4375 && u < 0.75 && v > 0.328 && v < 0.5625;
     // 着せ替えのスカートは、作るときに形を整えてある
-    if (isHair(u, v) || isSkin(u, v) || (g.userData.skirt && u > 0.4375 && u < 0.75 && v > 0.3125)) continue;
+    if (
+      isHair(u, v) ||
+      isSkin(u, v) ||
+      (u < 0.25 && v > 0.4375 && v < 0.6875) ||
+      (g.userData.skirt && u > 0.4375 && u < 0.75 && v > 0.3125)
+    )
+      continue;
     P.fromBufferAttribute(pos, i);
     let dx = 0,
       dz = 0;

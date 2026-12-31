@@ -5,7 +5,10 @@ import { BONES } from './motion';
 import type { Props } from './figure';
 import { makeCanvas } from './textures';
 import {
+  bareArms,
+  camisole,
   CLOTH,
+  SKIN,
   crew,
   finger,
   gapOf,
@@ -439,8 +442,15 @@ function facing(r: Raw): Raw {
   }
   return { ...r, nor, out: nor.slice() };
 }
+/** 半袖の長さ（肩 0・ひじ 1） */
+const CUFF = 0.62;
 /** そでの太さ（m）。[肩の下, ひじ, 袖口] */
-const SLEEVES = { trim: [0.047, 0.041, 0.034], easy: [0.052, 0.045, 0.037], wide: [0.057, 0.05, 0.04] };
+const SLEEVES = {
+  short: [0.058, 0.056, 0.05],
+  trim: [0.047, 0.041, 0.034],
+  easy: [0.052, 0.045, 0.037],
+  wide: [0.057, 0.05, 0.04],
+};
 /**
  * そでを腕に沿わせる。型紙ごとにゆとりが違うので、腕に沿った場所ごとの平均の太さを測り、決めた太さまで細める。
  * しわや縫い代の凹凸は残る
@@ -490,7 +500,8 @@ function slimmer(r: Raw, b: Record<string, V3>, [top, mid, end]: number[]) {
         k = hi === lo ? 0 : THREE.MathUtils.clamp((f - lo) / (hi - lo), 0, 1);
       return (sum[lo] / cnt[lo]) * (1 - k) + (sum[hi] / cnt[hi]) * k;
     };
-  return (o: Point) => {
+  /** cut より先（半袖の外）は、袖口へ集める */
+  return (o: Point, cut = 9) => {
     if (!has.length || (!within(TOPS, ...o.uv) && !within(INNER, ...o.uv) && !within(INNER2, ...o.uv))) return;
     const share = armShare(o.sk, o.wt);
     if (share < 0.1) return;
@@ -503,6 +514,16 @@ function slimmer(r: Raw, b: Record<string, V3>, [top, mid, end]: number[]) {
         smooth(0.02, 0.32, t) * smooth(0.1, 0.8, share),
       );
     for (const i of [0, 1, 2]) o.p[i] = on.getComponent(i) + (o.p[i] - on.getComponent(i)) * k;
+    if (t <= cut) return;
+    const L = line[o.p[0] * b.armL1[0] > 0 ? 0 : 1],
+      d = L[1].clone().sub(L[0]),
+      off = new THREE.Vector3(...o.p).sub(on);
+    off.addScaledVector(d, -off.dot(d) / d.lengthSq());
+    off.setLength(THREE.MathUtils.clamp(off.length(), 0.05, 0.056));
+    // ひじを曲げても、袖口は上腕に付いたまま
+    o.sk = [BONES.indexOf(L === line[0] ? 'armL1' : 'armR1'), 0, 0, 0];
+    o.wt = [1, 0, 0, 0];
+    o.p = L[0].clone().addScaledVector(d, cut).add(off).toArray() as V3;
   };
 }
 /** 前の真ん中（x＝0）で布を切り分け、gap の幅だけ左右へ寄せて開く */
@@ -617,6 +638,8 @@ function mold(A: Cloth, B: Cloth, top: Garment, hem: number) {
     from = b.torso[1] + 0.02,
     waist = girth(B.raw, zc, to - 0.03, to + 0.03),
     chest = girth(r, zc, from, from + 0.05, TOPS),
+    /** パンツの腰のいちばん張った所。長いシャツは、その外を落ちる */
+    seat = girth(B.raw, zc, b.legL1[1] - 0.06, b.legL1[1] + 0.03),
     legs = ['legL1', 'legR1', 'legL2', 'legR2'].map((n) => BONES.indexOf(n)),
     hips = BONES.indexOf('hips');
   return {
@@ -654,13 +677,37 @@ function mold(A: Cloth, B: Cloth, top: Garment, hem: number) {
         // ゆったりしたシャツは、しぼらずに胸の幅のまま落とす
         rad =
           (top.loose
-            ? THREE.MathUtils.lerp(was, Math.max(w, chest(a)) + 0.006 + 0.018 * t, smooth(0, 0.3, t))
+            ? THREE.MathUtils.lerp(
+                was,
+                // 半袖は、胸から裾へまっすぐ。長袖の大きめシャツは、もう少しゆとりを残す
+                THREE.MathUtils.lerp(chest(a), Math.max(w, chest(a) * 0.94, seat(a) + 0.009), Math.min(1, t * 1.25)) +
+                  (top.style?.short ? 0.001 : 0.004 + 0.01 * t),
+                smooth(0, 0.3, t),
+              )
             : tight) - lining;
       p[0] = Math.sin(a) * rad;
       p[2] = zc + Math.cos(a) * rad;
       p[1] = y;
       // しぼらない裾は、カーディガンと同じく脚にも付いて動く
-      if (top.loose) return;
+      if (top.loose) {
+        // 左右の脚へは、真ん中から外へ少しずつ割り振る。前の合わせ目が裂けない
+        const swing = 0.85,
+          l = THREE.MathUtils.clamp(0.5 + p[0] / 0.2, 0, 1);
+        let leg = 0;
+        const m = new Map<number, number>();
+        sk.forEach((q, i) => {
+          if (legs.includes(q)) leg += wt[i];
+          else m.set(q, (m.get(q) ?? 0) + wt[i]);
+        });
+        if (!leg) return;
+        m.set(hips, (m.get(hips) ?? 0) + leg * (1 - swing));
+        m.set(legs[0], leg * swing * l);
+        m.set(legs[1], leg * swing * (1 - l));
+        const L = [...m].sort((u, v) => v[1] - u[1]).slice(0, 4);
+        while (L.length < 4) L.push([0, 0]);
+        L.forEach(([q, w], i) => ((sk[i] = q), (wt[i] = w)));
+        return;
+      }
       // 裾は、脚ではなく腰に付いて動く
       let free = 0;
       for (let i = 0; i < 4; i++)
@@ -772,18 +819,20 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
     slim = slimmer(
       A.raw,
       b,
-      SLEEVES[!style ? 'trim' : top!.loose || top!.quilt || top!.home ? 'wide' : 'easy'].map(
+      SLEEVES[!style ? 'trim' : style.short ? 'short' : top!.loose || top!.quilt || top!.home ? 'wide' : 'easy'].map(
         (v) => v + (cut === 'm' ? 0.004 : 0),
       ),
     ),
+    /** 素肌の腕の太さまで細める */ toArm = slimmer(A.raw, b, [0.037, 0.03, 0.022]),
     toSleeve = (o: Point) => {
       mapSleeve(o);
-      slim(o);
+      slim(o, style?.short ? CUFF : 9);
     },
     size = { ny: b.neck[1], nz: b.neck[2], hem, zc: b.hips[2] },
     /** ネクタイや蝶ネクタイを締めるなら、襟を閉じる */ shut = tie || bow,
     /** 首の高いニット。首が見えるように、襟を低くする */ knit = !style && baseOf(name).endsWith('-tweed'),
-    shirt = !style && !knit,
+    cami = !!top?.cami,
+    shirt = !style && !knit && !cami,
     tops = (u: number, v: number) => within(TOPS, u, v),
     inner = (u: number, v: number) => within(INNER, u, v),
     skin = (u: number, v: number) => (u > 0.4375 && u < 0.75 && v < 0.3125) || (u < 0.25 && v > 0.4375 && v < 0.6875),
@@ -810,7 +859,8 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
       (tie || !knot(u, v)) &&
       !(on.shoes && within(SHOE, u, v)) &&
       // 仕立て直す上着は、布と中のシャツを後で作る
-      !(style && (tops(u, v) || inner(u, v))) &&
+      !((style || cami) && (tops(u, v) || inner(u, v))) &&
+      !(cami && within(INNER2, u, v)) &&
       // シャツの高い襟は外し、低い襟を付け直す
       !(
         shirt &&
@@ -824,6 +874,9 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
       form?.shape(o);
       toSleeve(o);
       if (!style) lower(o);
+      // ベストの下のシャツは、合わせのすき間から出ないように奥へ下げる
+      if (base === 'vest' && inner(...o.uv) && o.p[2] > size.nz)
+        o.p[2] -= 0.014 * smooth(size.ny - 0.17, size.ny - 0.22, o.p[1]);
       // 上着に隠れる肩の肌は、布から透け出ないように奥へ下げる
       if (style && skin(...o.uv) && o.p[1] < size.ny + 0.012 && o.p[1] > size.ny - 0.2) {
         const k = 0.025 * smooth(0.05, 0.068, Math.abs(o.p[0])) - 0.003;
@@ -856,14 +909,47 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
     W.take(cloth1, () => true);
     trim(W, new Surface(cloth1, hem - 0.01, size.ny + 0.03), flesh, top, size, (y) => Math.max(rest(y), gap(y)));
   }
-  const front = style ? null : patchwork(inner, 0.32, 0.03);
+  if (cami) {
+    const cloths = (u: number, v: number) => tops(u, v) || inner(u, v),
+      floor = size.ny - 0.19,
+      [body, all, legs] = [new Sewing(), new Sewing(), new Sewing()];
+    all.take(A.raw, cloths);
+    legs.take(B.raw, pants);
+    // 肩と胸の肌は、体を覆っているシャツとベストの面を、体の太さまで縮めて作る
+    body.take(
+      A.raw,
+      (u, v, y, _, x) =>
+        (cloths(u, v) || within(INNER2, u, v)) &&
+        y > floor &&
+        !(Math.abs(x) < 0.06 && y > size.ny - 0.01) &&
+        !(Math.abs(x) < 0.1 && y > size.ny + 0.014),
+      (o) => {
+        const k = tops(...o.uv) ? 0.0165 : 0.0125;
+        if (armShare(o.sk, o.wt) > 0.5) toArm(o);
+        else for (const i of [0, 1, 2]) o.p[i] -= o.n[i] * k;
+        o.uv = [...SKIN];
+      },
+    );
+    const bare = facing(body.done());
+    W.take(bare, () => true);
+    camisole(
+      W,
+      new Surface(all.done(), hem - 0.02, size.ny + 0.03),
+      new Surface(bare, floor, size.ny + 0.03),
+      new Surface(legs.done(), hem - 0.2, size.ny - 0.2),
+      size,
+      b.legL1[1] - 0.055,
+    );
+  }
+  if (cami || style?.short) bareArms(W, b, cut === 'm' ? 0.006 : 0, cami ? -0.158 : 0.3);
+  const front = style || cami ? null : patchwork(inner, 0.32, 0.03);
   if (front && knit) {
     crew(W, front, flesh, size);
     if (jewel) pendant(W, front, flesh, jewel, size, 0.075, 0.006);
   } else if (front) {
     shirtCollar(W, front, flesh, size, shut, base === 'vest' ? 0.2 : 0.3);
     if (jewel) pendant(W, front, flesh, jewel, size, shut ? 0.075 : 0.047, shut ? 0.007 : -0.002);
-  } else if (jewel) pendant(W, flesh, flesh, jewel, size, 0.06, 0.0135);
+  } else if (jewel) pendant(W, flesh, flesh, jewel, size, 0.06, cami || style?.bare ? 0.004 : 0.0135);
   if (on.ring) finger(W, A.raw, b, garment(on.ring));
   if (on.shoes) shoes(W, A.raw, b, garment(on.shoes), !low?.skirt);
   if (top?.trench) {
@@ -1431,7 +1517,10 @@ function paint(
     const sleeved = !BARE.includes(top.from!),
       body = sleeved ? [0, 0, 0.4375, 0.3265] : TOPS;
     // 仕立て直す上着は、元の編み目を使わず、しわと縫い目から描く
-    if (top.style) canvasOf(g, top);
+    if (top.cami) {
+      g.fillStyle = top.dye;
+      g.fillRect(0, 0, S * TOPS[2], S * TOPS[3]);
+    } else if (top.style) canvasOf(g, top);
     else dye(g, TOPS, top.dye);
     if (top.from === 'three') dye(g, INNER2, shade2(top.dye));
     if (sleeved && top.sleeve && !top.style) dye(g, SLEEVE, top.sleeve);
@@ -1444,7 +1533,7 @@ function paint(
       if (sleeved && !top.sleeve) print(g, SLEEVE, top.print, top.dye2 ?? top.dye, true);
     }
     trims(g, top, sleeved);
-    if (top.style || top.trench) swatches(g, top);
+    if (top.style || top.trench || top.cami) swatches(g, top);
     lapels(g, top, cut);
     if (top.trench) hush(g, top);
     if (top.home) {
