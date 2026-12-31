@@ -208,6 +208,17 @@ export class Game extends MenuFlow {
     };
     this.ui.onTip = () => this.guide.hush();
     this.ui.onAsk = () => this.toggleAuto();
+    this.ui.onTale = () => {
+      if (this.mode !== 'play' || this.fighting || this.paused) return;
+      if (this.saga) {
+        this.startSaga();
+        return;
+      }
+      this.pause();
+      if (!this.paused) return;
+      audio.sfx('ui');
+      this.ui.tale(() => this.resume());
+    };
     this.ui.onFold = (shut) => {
       store.data.settings.fold = shut;
       store.flush();
@@ -848,10 +859,9 @@ export class Game extends MenuFlow {
 
   // --- 自動移動 ---
   private auto = new AutoWalk();
-  /** いま案内している行き先。本筋が進められるなら、そちら */
+  /** いま案内している行き先。本筋は別の帯で案内する */
   private get errand(): GoalInfo | null {
-    const g = this.mode === 'play' && !this.fighting && !this.tutorial.active ? this.goal : null;
-    return g && (this.saga || g);
+    return this.mode === 'play' && !this.fighting && !this.tutorial.active ? this.goal : null;
   }
   private autoKey(g: GoalInfo) {
     return `${this.life.day}-${this.def.theme}-${this.evening}-${g.id}`;
@@ -973,11 +983,8 @@ export class Game extends MenuFlow {
     ui.punch(!!this.victim);
     ui.fight(this.dojo.on ? null : this.fightView());
     ui.action(this.actionLabel());
-    // 本筋が進められるときは、そちらを先に案内する
-    const saga = goal && this.saga,
-      show = saga || goal;
-    ui.quest(show ? { title: show.title, goal: show.text, main: !saga, auto: this.auto.on } : null);
-    const way = show && !(target && show.id !== 'door') ? this.wayPoint(show) : null;
+    ui.quest(goal && { title: goal.title, goal: goal.text, auto: this.auto.on }, goal && this.tale);
+    const way = goal && !(target && goal.id !== 'door') ? this.wayPoint(goal) : null;
     ui.way(way ? { ...w.cam.project(way.x, way.y, way.z), dist: way.dist } : null);
 
     const near = target?.kind === 'npc' ? target.a : null;
@@ -1140,8 +1147,6 @@ export class Game extends MenuFlow {
       this.ui.toast('帰り道に、ただならぬ気配がする……', 2.6);
     }
     if (d.theme === 'home') return;
-    this.checkSaga();
-    if (this.mode !== 'play') return;
     this.checkDun();
     if (this.mode !== 'play') return;
     this.checkPest();
@@ -1169,7 +1174,9 @@ export class Game extends MenuFlow {
     }
     const dr = this.door;
     if (dr && this.modeT > 0.8 && p.state === 'free' && Math.hypot(p.x - dr.x, p.z - dr.z) < dr.r) {
-      this.onDoor();
+      // 進められる本筋を残したままでは帰らせない。先に場面を始める
+      if (this.saga) this.startSaga();
+      else this.onDoor();
       return;
     }
     // 歩ける範囲の端と、会社や駅に用がないとき

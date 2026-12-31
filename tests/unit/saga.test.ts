@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newLife, reviveLife } from '../../src/life/life';
-import { CHAPTERS, cluesOf, opens, SAGA, sagaNow } from '../../src/story/saga';
+import { CHAPTERS, cluesOf, opens, SAGA, sagaNow, sagaWhen } from '../../src/story/saga';
 import { NPCS } from '../../src/story/script';
 import type { After } from '../../src/story/types';
 
@@ -45,6 +45,15 @@ describe('メインストーリー', () => {
     expect(l.saga.at).toBe(SAGA.length);
     expect(sagaNow(l)).toBeNull();
     expect(cluesOf(l).length).toBe(SAGA.filter((s) => s.clue).length);
+  });
+  it('進められない間は、続きの時期を示す', () => {
+    const l = newLife(1);
+    expect(sagaWhen(l, 'akiba', false)).toBe('次の出勤日に続く');
+    l.day = 2;
+    expect(sagaWhen(l, 'akiba', false)).toBe('会社に着くと続く');
+    l.saga = { at: SAGA.findIndex((s) => s.stage === 'akiba'), day: 2 };
+    l.day = 9;
+    expect(sagaWhen(l, 'office', false)).toBe('帰り道に続く');
   });
   it('古い保存は、はじめから始まる', () => {
     expect(reviveLife({ day: 40 }).saga.at).toBe(0);

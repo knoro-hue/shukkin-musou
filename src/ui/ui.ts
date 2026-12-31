@@ -353,7 +353,7 @@ export class Ui extends TestUi {
         orb: () => this.gear(a, again, 'board'),
         cat: () => this.cats(this.today().life, a.cat, false, again),
         gacha: () => this.gacha(this.today().life, a.gacha, again),
-        saga: () => this.saga(again),
+        saga: () => this.tale(again),
         q: () => this.report1(again),
         set: () => this.settings(a, s, again, true),
       },
@@ -370,7 +370,7 @@ export class Ui extends TestUi {
     );
   }
   /** 物語のあらすじと、集めた証拠 */
-  private saga(back: () => void) {
+  tale(back: () => void) {
     const l = this.today().life,
       s = SAGA[l.saga.at],
       clues = cluesOf(l),

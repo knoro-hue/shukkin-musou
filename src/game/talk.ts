@@ -103,18 +103,13 @@ export abstract class TalkFlow extends Flow {
     this.talkTo(a);
   }
 
-  /** 向こうから始めた本筋の場面。同じ場所にいる間は、1場面につき1度だけ */
-  private called = '';
-  /** 本筋が進められるなら、相手の前へ連れて行って始める */
-  protected checkSaga() {
+  /** 本筋が進められるなら、相手の前へ連れて行って始める。金の帯を押したときと、進めずに帰ろうとしたとき */
+  protected startSaga() {
     const g = this.saga,
-      p = this.player,
-      l = this.life,
-      key = `${l.seed}-${l.day}-${l.saga.at}`;
-    if (!g || this.called === key || this.tutorial.active || p.state !== 'free' || this.talkCd > 0 || this.modeT < 0.8)
+      p = this.player;
+    if (!g || this.mode !== 'play' || this.fighting || this.tutorial.active || p.state !== 'free' || this.talkCd > 0)
       return;
     const a = this.story.actor(g.id)!;
-    this.called = key;
     this.input.release();
     this.setMode('lift');
     this.input.setEnabled(false);

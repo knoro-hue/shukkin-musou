@@ -973,7 +973,6 @@ const groups = {
 
   中断と向き: async (n) => {
     const d = await open(runAt(2, [0, 1, 0], { phase: 'desk' }));
-    await d.page.evaluate(() => (__game.checkSaga = () => {})); // 本筋の自動開始が割り込まないように
     await d.stick.to(0, -1);
     await d.page.evaluate(() => {
       Object.defineProperty(document, 'hidden', { value: true, configurable: true });
@@ -2038,7 +2037,11 @@ groups['物語'] = async (n) => {
       }, i),
     talk = async (i) => {
       ok(`${n} ${i} 相手がいる`, await at(i));
-      // 何も押さなくても、向こうから始まる
+      // 勝手には始まらず、金の帯を押すと始まる
+      await d.page.waitForSelector('#quest.lit:not(.hide) .tale');
+      await sleep(1500);
+      ok(`${n} ${i} 押すまで待つ`, await d.page.evaluate(() => __game.mode === 'play'));
+      await d.button('#quest .tale');
       await d.page.waitForFunction(() => __game.mode === 'talk', null, { timeout: 20000 });
     };
   await talk(0);
@@ -2046,6 +2049,18 @@ groups['物語'] = async (n) => {
   await chat(d, 0, () => __game.life.saga.at === 1 && __game.mode === 'play');
   await d.page.waitForFunction(() => __game.life.saga.at === 1 && __game.mode === 'play', null, { timeout: 15000 });
   ok(`${n} 第一章が進み、証拠が手に入る`, true);
+  // 帯を押さずに出口へ行くと、帰る前に始まる
+  await at(1);
+  await d.page.evaluate(() => {
+    const g = __game;
+    g.life.phase = 'leave';
+    g.talkCd = 0;
+    g.modeT = 1;
+    g.player.x = g.door.x;
+    g.player.z = g.door.z;
+  });
+  await d.page.waitForFunction(() => __game.mode === 'talk', null, { timeout: 20000 });
+  ok(`${n} 進めずに帰ろうとすると、出口で始まる`, await d.page.evaluate(() => __game.def.theme === 'office'));
   await at(11);
   await d.page.evaluate(() => {
     const g = __game;
@@ -2083,7 +2098,6 @@ groups['物語'] = async (n) => {
 };
 groups['殴るの念押しと強くて'] = async (n) => {
   const d = await open(runAt(2, [0, 0, 0], { phase: 'desk', hero: 'fumiriya', gear: 'rulers', owned: ['rulers'] }), {});
-  await d.page.evaluate(() => (__game.checkSaga = () => {})); // 本筋の自動開始が割り込まないように
   const r = await d.page.evaluate(async () => {
     const g = __game,
       wait = (ms) => new Promise((f) => setTimeout(f, ms)),

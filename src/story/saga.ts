@@ -423,6 +423,15 @@ export const sagaNow = (l: Life): SagaStep | null => {
   const s = SAGA[l.saga.at];
   return s && l.day >= l.saga.day + s.wait ? s : null;
 };
+/** いまは進められないとき、続きがいつ始まるか */
+export const sagaWhen = (l: Life, theme: string, evening: boolean) => {
+  const s = sagaNow(l),
+    out = theme === 'akiba';
+  if (s?.stage === 'akiba' && !(out && evening)) return '帰り道に続く';
+  if (s?.stage === 'office' && out && !evening) return '会社に着くと続く';
+  if (s?.stage === 'office' && !out && l.phase === 'job') return '仕事の後に続く';
+  return '次の出勤日に続く';
+};
 export const cluesOf = (l: Life) => SAGA.slice(0, l.saga.at).flatMap((s) => (s.clue ? [s.clue] : []));
 /** 章の始まりの場面か */
 export const opens = (l: Life) => l.saga.at === 0 || SAGA[l.saga.at - 1].ch !== SAGA[l.saga.at].ch;

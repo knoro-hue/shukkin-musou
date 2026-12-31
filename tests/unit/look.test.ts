@@ -11,9 +11,12 @@ describe('見た目', () => {
     for (const f of Object.values(SRC)) for (const c of f) if (c.charCodeAt(0) > 126 && !have.has(c)) miss.add(c);
     expect([...miss].join('')).toBe('');
   });
-  it('画面の部品は藍1色の濃淡だけで、文字は14px以上', () => {
+  it('画面の部品は藍1色の濃淡だけ（本筋の帯の金色を除く）で、文字は14px以上', () => {
     expect(css.length).toBeGreaterThan(10000);
-    for (const m of css.matchAll(/(?<=[:,( ])#([0-9a-f]{3,8})\b(?=[;,) ])/g)) {
+    // 目立たせるために色を変えてよいのは、本筋の帯だけ
+    const plain = css.replace(/[^{}]*\.tale\b[^{}]*\{[^{}]*\}|@keyframes tale-glow/g, '');
+    expect(plain.length).toBeGreaterThan(css.length * 0.95);
+    for (const m of plain.matchAll(/(?<=[:,( ])#([0-9a-f]{3,8})\b(?=[;,) ])/g)) {
       const h = m[1].length < 6 ? [...m[1]].map((c) => c + c).join('') : m[1];
       const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
       expect(r <= g && g <= b, `${m[0]} は藍色ではない`).toBe(true);

@@ -32,7 +32,7 @@ import { Player } from '../player/player';
 import { renderCutin, renderCutinLater } from '../render/portraits';
 import type { CharModel } from '../render/rig';
 import { newStats, store } from '../save/save';
-import { sagaNow } from '../story/saga';
+import { SAGA, sagaNow, sagaWhen } from '../story/saga';
 import { AIR, Springs } from '../render/spring';
 import { Stage } from '../stage/stage';
 import { nameOf } from '../story/script';
@@ -619,13 +619,20 @@ export abstract class Flow {
       a = this.story.actor(s.who);
     if (here !== s.stage || !a?.shown) return null;
     return {
-      title: `本筋 ${'一二三四五六'[s.ch - 1]}章`,
+      title: `メインストーリー ${'一二三四五六'[s.ch - 1]}章`,
       text: s.goal,
       x: a.x,
       z: a.z,
       y: a.model.height + 0.45,
       id: s.who,
     };
+  }
+  /** 本筋の帯。進められる間は光り、進められない日は続きの時期だけを出す。完結したら出さない */
+  protected get tale(): { title: string; goal: string; lit: boolean } | null {
+    const g = this.saga;
+    if (g) return { title: g.title, goal: g.text, lit: true };
+    if (!SAGA[this.life.saga.at]) return null;
+    return { title: 'メインストーリー', goal: sagaWhen(this.life, this.def.theme, this.evening), lit: false };
   }
   get goal(): GoalInfo | null {
     const l = this.life,

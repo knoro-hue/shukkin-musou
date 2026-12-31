@@ -61,6 +61,7 @@ export abstract class Hud {
   protected talkBorn = 0;
   /** もちゃの吹き出しを押した / 案内の札を押した */ onTip = () => {};
   onAsk = () => {};
+  /** 本筋の帯を押した */ onTale = () => {};
   /** 案内を畳んだ・開いた */ onFold: (shut: boolean) => void = () => {};
   onGrab = () => {};
   onSkip = () => {};
@@ -101,7 +102,7 @@ export abstract class Hud {
     add(`<div id="saved">● ${TEXT.checkpoint}</div>`);
     for (let i = 0; i < 26; i++) this.pops.push(add('<div class="pop"></div>'));
     add(
-      '<div id="quest" class="hide"><button class="run" aria-label="行き先まで自動で歩く"><i></i><div><b></b><small></small><span></span></div></button><button class="fold" aria-label="案内を開く・閉じる"></button></div>',
+      '<div id="quest" class="hide"><button class="tale" aria-label="メインストーリー"><i>★</i><div><b></b><span></span></div><em>進む</em></button><div class="lead"><button class="run" aria-label="行き先まで自動で歩く"><i></i><div><b></b><small></small><span></span></div></button><button class="fold" aria-label="案内を開く・閉じる"></button></div></div>',
     );
     add('<div id="way" class="hide"><i></i><span></span></div>');
     add('<div id="tag" class="hide"></div>');
@@ -154,6 +155,7 @@ export abstract class Hud {
         e.preventDefault();
         f();
       });
+    quest('.tale', () => this.onTale());
     quest('.run', () => this.onAsk());
     quest('.fold', () => {
       audio.sfx('ui');
@@ -543,19 +545,36 @@ export abstract class Hud {
     }
     this.onTalk(0);
   }
-  quest(q: { title: string; goal: string; main: boolean; auto?: boolean } | null) {
+  /** 行き先の帯 q と、その上に別枠で出す本筋の帯 tale */
+  quest(
+    q: { title: string; goal: string; auto?: boolean } | null,
+    tale: { title: string; goal: string; lit: boolean } | null = null,
+  ) {
     this.show('quest', !!q);
     if (!q) return;
+    this.set('tale', tale ? tale.title + tale.goal + tale.lit : '', () => {
+      const e = this.el.quest.querySelector<HTMLElement>('.tale')!;
+      e.classList.toggle('hide', !tale);
+      this.el.quest.classList.toggle('lit', !!tale?.lit);
+      if (!tale) return;
+      e.querySelector('b')!.textContent = tale.title;
+      e.querySelector('span')!.textContent = tale.goal;
+      if (!tale.lit) return;
+      audio.sfx('pickup');
+      e.animate([{ scale: 0.8, opacity: 0 }, { scale: 1.06, opacity: 1, offset: 0.6 }, { scale: 1 }], {
+        duration: 420,
+        easing: 'ease-out',
+      });
+    });
     this.set('questAuto', String(!!q.auto), () => {
       const e = this.el.quest;
       e.classList.toggle('auto', !!q.auto);
       e.querySelector('small')!.textContent = q.auto ? '移動中' : '自動移動';
     });
     this.set('questText', q.title + q.goal, () => {
-      const e = this.el.quest;
+      const e = this.el.quest.querySelector<HTMLElement>('.lead')!;
       e.querySelector('b')!.textContent = q.title;
       e.querySelector('span')!.textContent = q.goal;
-      e.classList.toggle('side', !q.main);
       e.animate(
         [
           { transform: `translateX(${this.root.classList.contains('left') ? -24 : 24}px)`, opacity: 0 },
