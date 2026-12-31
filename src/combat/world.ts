@@ -41,7 +41,7 @@ export interface WorldEvents {
   verse(text: string, hit: boolean): void;
   /** 技名を、画面の上に大きく出す */ headline(name: string, sec: number): void;
   /** 奥義の前の映像 */
-  arte(title: string, line: string, el: Element, grand: boolean): void;
+  arte(title: string, line: string, el: Element, grand: boolean, hold?: boolean): void;
   combo(n: number): void;
   /** 出した技。first は連続の最初 */
   move(name: string, first: boolean): void;

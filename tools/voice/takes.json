@@ -68,8 +68,8 @@
   "[cold, menacing]おうぎ、そうえいじゅうじざん"
  ],
  "fumiriya/special-rulers-cry": [
-  7,
-  "[furious, shouting]<forceful>我が刃避けれるか！</forceful>"
+  1,
+  "[furious, shouting]<forceful>我が、刃！避けれるか！</forceful>"
  ],
  "fumiriya/special-stapler": [
   1,
@@ -161,7 +161,7 @@
  ],
  "shibu/special-rulers-cry": [
   7,
-  "[fierce, shouting]<forceful>我が刃避けれるか！</forceful>"
+  "[fierce, shouting]<forceful>我が、刃！避けれるか！</forceful>"
  ],
  "shibu/special-stapler": [
   7,
@@ -361,7 +361,7 @@
  ],
  "shino/special-rulers-cry": [
   7,
-  "[fierce, passionate, commanding shout]<forceful>我が刃避けれるか！</forceful>"
+  "[fierce, passionate, commanding shout]<forceful>我が、刃！避けれるか！</forceful>"
  ],
  "shino/special-stapler": [
   7,

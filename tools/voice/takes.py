@@ -61,7 +61,7 @@ def main():
             continue
         tag, _, rest = said.partition(']')
         want, best = kana(speak.bare(said)), None
-        plain = said.replace(speak.bare(said), text.replace('　', '').replace('・', '、') + ('' if text[-1] in '！。？' else '！' if kind == 'cry' else '。'))
+        plain = said.replace(speak.bare(said), text.replace('　', '、').replace('・', '、') + ('' if text[-1] in '！。？' else '！' if kind == 'cry' else '。'))
         for n, seed in enumerate(SEEDS):
             # 漢字の読みを2度間違えたら、かなの文に替える
             line = said if best and best[1] < 0.72 and n > 1 else plain

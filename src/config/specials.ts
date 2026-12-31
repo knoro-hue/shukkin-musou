@@ -50,6 +50,7 @@ export interface SpecialDef {
   /** 名前の読み */ read?: string;
   line: string;
   /** 狙った1人だけか、全員か。省くと全員 */ area?: 'one' | 'all';
+  /** 始めの名乗りを言い終わるまで、動き出さない */ hold?: boolean;
   /** 放つ瞬間の決め台詞。省くと技名を叫ぶ。全角の空きは、帯の行の切れ目。声の鍵は、技の鍵に -cry を付けたもの */ cry?: string;
   time: number;
   /** 決めの擬音 */ word: string;
@@ -165,7 +166,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
     read: 'そうえいじゅうじざん',
     line: '奥義・双影十字斬',
     area: 'one',
-    cry: '我が刃　避けれるか',
+    cry: '我が　刃！避けれるか！',
     time: 3,
     word: 'ザシュゥッ',
     stage: 'soei',
@@ -204,6 +205,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
     line: '奥義・零距離処刑弾',
     area: 'one',
     cry: '死ね',
+    hold: true,
     time: 3.1,
     word: 'ズドォォン',
     stage: 'shokei',
