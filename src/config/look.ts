@@ -28,7 +28,7 @@ export const SKIN = {
   veil: 0.24,
   deep: 0.7,
   face: 0.35,
-  base: [0.84, 0.88, 0.94],
+  base: [0.88, 0.89, 0.97],
   body: 0.84,
 };
 
