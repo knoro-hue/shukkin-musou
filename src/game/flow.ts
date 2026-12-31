@@ -20,7 +20,8 @@ import { bodyOf } from '../life/total';
 import { apply, Focus, newLife, type Life } from '../life/life';
 import { Avatar, AVATAR, isVrm, parseVrm } from '../render/vrm';
 import { dropAvatar, keepAvatar, keptAvatar } from '../save/avatar';
-import { elementOf, imbued } from '../config/elements';
+import { elementOf, imbued, type ElementDef } from '../config/elements';
+import { STYLES } from '../config/moves';
 import { AVATAR_IDS, AVATARS, type AvatarId, type DyeId } from '../config/avatars';
 import { suitName } from '../render/models';
 import { stockAll, stocked } from '../save/stock';
@@ -28,7 +29,7 @@ import { OUTFIT_IDS, OUTFITS, type OutfitId } from '../config/heroes';
 import { gainsOf, lookCode, PAJAMA, type Closet } from '../config/wear';
 import { hasLook, loadLook } from '../render/people';
 import { Player } from '../player/player';
-import { renderCutin } from '../render/portraits';
+import { renderCutin, renderCutinLater } from '../render/portraits';
 import type { CharModel } from '../render/rig';
 import { newStats, store } from '../save/save';
 import { sagaNow } from '../story/saga';
@@ -84,11 +85,83 @@ export abstract class Flow {
   protected wayAt = 0;
   protected actions!: MenuActions;
   protected faces: Record<string, string> = {};
+  /** 先に描いて、すぐ出せる状態で持っておく顔の絵 */ private drawn = new Map<string, HTMLImageElement>();
 
   /** カットインの顔。主人公・服装・属性の組み合わせごとに1度だけ描く */
   protected face() {
     const { cut, outfit, element } = this.player;
-    return (this.faces[`${outfit}-${element.kind}`] ??= renderCutin(this.display.renderer, cut, outfit, element));
+    return (this.faces[this.faceKey(element)] ??= renderCutin(this.display.renderer, cut, outfit, element));
+  }
+  private faceKey(el: ElementDef) {
+    const { cut, outfit } = this.player;
+    return `${cut}-${outfit}-${el.kind}-${el.a}`;
+  }
+  /** いまの武器の技が使う属性ぜんぶ。魔導書は術ごとに違う */
+  private get inks(): ElementDef[] {
+    const { style } = WEAPONS[this.player.own],
+      base = imbued(style);
+    return style === 'psy'
+      ? [base, ...STYLES.psy.techs.map((m) => imbued(style, m.element, m.element && !!m.dark))]
+      : [base];
+  }
+  private warmT = 0;
+  /** 必殺の映像とカットインの絵を、使う前に裏で用意する。着替えた・武器を替えた・色を替えたときに呼ぶ */
+  protected warmCuts() {
+    window.clearTimeout(this.warmT);
+    // 続けて選んでいる間は、落ち着くまで待つ
+    this.warmT = window.setTimeout(() => void this.prepareCuts().catch((e) => console.warn(e)), 500);
+  }
+  /** 技や映像の途中には割り込まない */
+  private get idle() {
+    const F = this.world.fight;
+    return !this.cinema.on && !this.player.special && (!F || F.phase === 'command');
+  }
+  private async prepareCuts() {
+    const { cinema, player: p, display } = this,
+      who = () => `${p.cut}-${p.outfit}-${p.own}`,
+      was = who(),
+      turn = this.warmT,
+      // 着替えや色替えがあれば、そちらの用意に任せてやめる。技の途中なら、終わってからやり直す
+      go = () => {
+        if (this.warmT !== turn || was !== who() || !AVATAR.body) return false;
+        if (this.idle) return true;
+        this.warmCuts();
+        return false;
+      };
+    if (!go()) return;
+    cinema.prepare(p.cut, p.outfit);
+    await Promise.all([
+      cinema.warm(display.renderer, (run) => display.post.target(run)),
+      display.post.warmAir(this.world.fx.air, this.world.cam.cam),
+    ]);
+    if (!go() || !(await display.meet(go))) return;
+    // 1コマだけ本番どおりに描き、すぐに元の画面で上書きする
+    cinema.rehearse(p.cut, p.outfit, p.own, p.element, this.world.cam.cam.aspect);
+    this.draw();
+    cinema.stop();
+    this.draw();
+    // 前の服の絵は手放す
+    for (const [k, im] of this.drawn) {
+      if (k.startsWith(`${p.cut}-${p.outfit}-`)) continue;
+      URL.revokeObjectURL(im.src);
+      this.drawn.delete(k);
+      delete this.faces[k];
+    }
+    for (const el of this.inks) {
+      const key = this.faceKey(el);
+      if (this.faces[key]) continue;
+      // 1枚ずつ、間を空けて描く
+      await new Promise((done) => setTimeout(done, 60));
+      if (!go()) return;
+      const im = await renderCutinLater(display.renderer, p.cut, p.outfit, el);
+      if (this.warmT !== turn || this.faces[key]) {
+        URL.revokeObjectURL(im.src);
+        if (this.warmT !== turn) return;
+        continue;
+      }
+      this.drawn.set(key, im);
+      this.faces[key] = im.src;
+    }
   }
 
   /** 端末から選んだ VRM。選んだキャラの代わりに、丸ごと着る */ protected file: ArrayBuffer | null = null;
@@ -141,6 +214,9 @@ export abstract class Flow {
     this.player.model.paint(AVATAR.colors);
     this.cinema.paint();
     this.faces = {};
+    for (const im of this.drawn.values()) URL.revokeObjectURL(im.src);
+    this.drawn.clear();
+    this.warmCuts();
   }
   /** 端末のファイルを選んで着る */
   protected pickVrm() {
@@ -255,6 +331,7 @@ export abstract class Flow {
   protected dressed() {
     this.cinema.prepare(this.player.cut, this.player.outfit);
     void this.display.prepare(this.world.scene, this.world.cam.cam);
+    this.warmCuts();
   }
 
   readonly cinema = new Cinema();
@@ -464,6 +541,7 @@ export abstract class Flow {
       p.own = l.gear;
     }
     p.mine = arm;
+    this.warmCuts();
     l.element = elementOf(WEAPONS[l.gear].style);
     p.element = imbued(WEAPONS[l.gear].style);
     this.world.cat.become(l.cat, myCat(l));

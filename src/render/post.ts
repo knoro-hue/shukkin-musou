@@ -272,6 +272,23 @@ export class Post {
     this.r.render(this.scene, this.cam);
   }
 
+  private bendTo() {
+    return (this.bend ??= new THREE.WebGLRenderTarget(this.main!.width >> 1, this.main!.height >> 1, {
+      type: THREE.HalfFloatType,
+      depthBuffer: false,
+    }));
+  }
+  /** 空気のゆがみのプログラムを、使う前に組み立てる */
+  async warmAir(air: Air, cam: THREE.Camera) {
+    if (this.level !== 'full' && this.level !== 'mid') return;
+    if (!this.main) this.make();
+    const r = this.r,
+      old = r.getRenderTarget();
+    r.setRenderTarget(this.bendTo());
+    const done = r.compileAsync(air.scene, cam);
+    r.setRenderTarget(old);
+    await done;
+  }
   /** 空気のゆがみを、半分の細かさの絵に描く。軽い画質では出さない */
   private breathe(cam: THREE.PerspectiveCamera) {
     const u = this.mix.uniforms,
@@ -279,18 +296,15 @@ export class Post {
       on = !!this.air && (this.level === 'full' || this.level === 'mid') && this.air.on;
     u.airOn.value = on ? 1 : 0;
     if (!on) return;
-    this.bend ??= new THREE.WebGLRenderTarget(this.main!.width >> 1, this.main!.height >> 1, {
-      type: THREE.HalfFloatType,
-      depthBuffer: false,
-    });
-    const old = r.getClearColor(this.ink),
+    const bend = this.bendTo(),
+      old = r.getClearColor(this.ink),
       a = r.getClearAlpha();
     r.setClearColor(0x000000, 0);
-    r.setRenderTarget(this.bend);
+    r.setRenderTarget(bend);
     r.clear();
     r.render(this.air!.scene, cam);
     r.setClearColor(old, a);
-    u.air.value = this.bend.texture;
+    u.air.value = bend.texture;
   }
   private ink = new THREE.Color();
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {

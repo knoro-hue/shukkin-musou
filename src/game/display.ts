@@ -240,6 +240,21 @@ export class Display {
     for (const o of off) o.frustumCulled = true;
   }
 
+  private met = new WeakSet<object>();
+  /** 組み立てたプログラムは、初めて使うときにも中身の確かめで待たされる。少しずつ先に済ませる。go が false を返したらやめる */
+  async meet(go: () => boolean) {
+    for (const p of [...(this.renderer.info.programs ?? [])] as unknown as (Kept & {
+      isReady(): boolean;
+      getUniforms(): unknown;
+    })[]) {
+      if (this.met.has(p) || p.usedTimes < 1 || !p.isReady()) continue;
+      this.met.add(p);
+      p.getUniforms();
+      await new Promise((done) => setTimeout(done, 16));
+      if (!go()) return false;
+    }
+    return true;
+  }
   /** 使う材質のプログラムと画像を、画面に出す前に用意する。いちど作ったプログラムは捨てない */
   prepare(scene: THREE.Scene, cam: THREE.Camera): Promise<unknown> {
     const r = this.renderer;

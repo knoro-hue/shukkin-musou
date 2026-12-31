@@ -47,14 +47,18 @@ export function renderPortraits(r: THREE.WebGLRenderer): Record<BossId, string> 
 const grab = (r: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, W: number, H: number) => {
   const px = new Uint8Array(W * H * 4);
   r.readRenderTargetPixels(rt, 0, 0, W, H, px);
+  return sheet(px, W, H).toDataURL();
+};
+/** 読み戻した画素は下から並んでいるので、上下を返して紙に写す */
+const sheet = (px: Uint8Array, W: number, H: number) => {
   const [cv, g] = makeCanvas(W, H),
     im = g.createImageData(W, H);
   for (let y = 0; y < H; y++) im.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
   g.putImageData(im, 0, 0);
-  return cv.toDataURL();
+  return cv;
 };
 /** 通常技のカットインの顔。縦長の帯に合わせ、顔は上の真ん中、下は技名のために胸元で空ける */
-export function renderCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: Element): string {
+function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: Element) {
   // 細い帯に合わせた横長の絵。顔だけを大きく、斜めから写す
   const W = 1180,
     H = 560,
@@ -100,13 +104,30 @@ export function renderCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: stri
   r.clear();
   r.render(scene, cam);
   beauty?.end();
-  const out = grab(r, rt, W, H);
   AVATAR.body?.goHome();
   m.dispose();
   r.setRenderTarget(old);
   r.setClearColor(clear, alpha);
-  rt.dispose();
   sun.dispose();
   back.dispose();
+  return { rt, W, H };
+}
+/** その場で描いて、出来上がるまで待つ。先に用意できていないときだけ使う */
+export function renderCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: Element): string {
+  const { rt, W, H } = shootCutin(r, cut, outfit, el),
+    out = grab(r, rt, W, H);
+  rt.dispose();
   return out;
+}
+/** 裏で描いておく。描き終わりを待つ間も、遊びは止まらない */
+export async function renderCutinLater(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: Element) {
+  const { rt, W, H } = shootCutin(r, cut, outfit, el),
+    px = new Uint8Array(W * H * 4);
+  await r.readRenderTargetPixelsAsync(rt, 0, 0, W, H, px).finally(() => rt.dispose());
+  const blob = await new Promise<Blob | null>((done) => sheet(px, W, H).toBlob(done, 'image/png'));
+  if (!blob) throw new Error('カットインの絵を作れない');
+  const im = new Image();
+  im.src = URL.createObjectURL(blob);
+  await im.decode();
+  return im;
 }

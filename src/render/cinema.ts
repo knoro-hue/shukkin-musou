@@ -205,6 +205,24 @@ export class Cinema {
       this.scene.add(this.model.group);
     }
   }
+  /** 描くための命令を、描く前に裏で組み立てる。終わるまで、いまの画面は動き続ける */
+  async warm(r: THREE.WebGLRenderer, screen: <T>(run: () => T) => T) {
+    const m = this.model;
+    if (!m) return;
+    AVATAR.body?.wear(m);
+    const old = r.getRenderTarget(),
+      jobs = [screen(() => r.compileAsync(this.scene, this.cam))];
+    r.setRenderTarget(this.mask);
+    jobs.push(r.compileAsync(this.scene, this.cam));
+    r.setRenderTarget(old);
+    AVATAR.body?.goHome();
+    await Promise.all(jobs);
+  }
+  /** 本番と同じ絵を1コマだけ用意する。この後に draw を呼び、すぐ stop する */
+  rehearse(cut: 'f' | 'm', outfit: string, weapon: WeaponId | null, el: Element, aspect: number) {
+    this.play(cut, outfit, weapon, el, { grand: true });
+    this.update(1 / 60, aspect);
+  }
   paint() {
     this.model?.paint(AVATAR.colors);
   }
