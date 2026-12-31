@@ -137,43 +137,43 @@ describe('給料と評価', () => {
   });
 });
 describe('成長と買い物', () => {
-  it('鍛錬は帰宅ごとに決まった回数。5つのどれも、その場で上がり、高いほど上がりにくい', () => {
+  it('鍛錬は休日だけ、決まった回数。5つのどれも、その場で上がり、高いほど上がりにくい', () => {
     const l = newLife(1);
+    // 平日は鍛えられず、寝ても体力は上がらない
+    expect([actsLeft(l), drill(l, 'str'), sleepWell(l)]).toEqual([0, 0, 0]);
+    nextDay(l);
     for (const k of PATH_IDS) {
       l.acts = 0;
-      expect(drill(l, k)).toBe(4);
-      expect(traitsOf(l)[k]).toBe(4 + traitsOf({ ...l, body: freshBody() })[k]);
+      expect(drill(l, k)).toBe(8);
+      expect(traitsOf(l)[k]).toBe(8 + traitsOf({ ...l, body: freshBody() })[k]);
     }
     l.acts = 0;
-    for (let i = 0; i < TRAIN.nights; i++) expect(drill(l, 'str')).toBe(4);
+    for (let i = 0; i < TRAIN.holiday; i++) expect(drill(l, 'str')).toBe(8);
     expect(actsLeft(l)).toBe(0);
     expect(drill(l, 'str')).toBe(0);
     // やり切って眠ると、体力も上がる
     expect(sleepWell(l)).toBe(TRAIN.sleepVit);
-    nextDay(l);
-    expect([l.phase, actsLeft(l), sleepWell(l)]).toEqual(['home', TRAIN.holiday, 0]);
-    expect(drill(l, 'dex')).toBe(4);
+    l.acts = 0;
     l.body.int = 90;
-    expect(drill(l, 'int')).toBe(1);
+    expect(drill(l, 'int')).toBe(2);
     l.body.int = TRAIN.max;
     expect(drill(l, 'int')).toBe(0);
     l.body.vit = TRAIN.max;
     l.acts = 9;
     expect(sleepWell(l)).toBe(0);
   });
-  it('シャワーで1回の伸びが増え、料理で1回多く鍛えられる。どちらも帰宅ごとに1回', () => {
-    const l = newLife(1),
-      was = gainOf(l, 'str'),
-      left = actsLeft(l);
+  it('シャワーで1回の伸びが増える。料理とシャワーは1日1回', () => {
+    const l = newLife(1);
+    nextDay(l);
+    const was = gainOf(l, 'str');
     expect([wash(l), wash(l)]).toEqual([true, false]);
     expect([gainOf(l, 'str'), drill(l, 'str')]).toEqual([was + TRAIN.shower.gain, was + TRAIN.shower.gain]);
     l.acts = 0;
     l.money = TRAIN.meal.yen - 1;
     expect(cook(l)).toContain('お金');
     l.money = TRAIN.meal.yen;
-    expect([cook(l), l.money, actsLeft(l)]).toEqual(['', 0, left + TRAIN.meal.acts]);
+    expect([cook(l), l.money]).toEqual(['', 0]);
     expect(cook(l)).not.toBe('');
-    expect(actsLeft(reviveLife(JSON.parse(JSON.stringify(l))))).toBe(left + TRAIN.meal.acts);
     nextDay(l);
     // 次の日には元に戻り、また浴びられる
     expect([gainOf(l, 'str'), wash(l)]).toEqual([was, true]);
@@ -187,7 +187,7 @@ describe('成長と買い物', () => {
   it('一年でおおよそ全部を極められる', () => {
     let n = 0;
     for (let v = 0; v < TRAIN.max; n++) v += TRAIN.gain.find(([top]) => v < top)![1];
-    const year = 52 * (TRAIN.nights + TRAIN.holiday);
+    const year = 52 * TRAIN.holiday;
     expect(n * PATH_IDS.length).toBeGreaterThan(year * 0.7);
     expect(n * PATH_IDS.length).toBeLessThan(year * 1.3);
   });

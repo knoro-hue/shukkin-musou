@@ -1,5 +1,4 @@
 import { FATIGUE } from '../../src/config/fatigue';
-import { TRAIN } from '../../src/config/training';
 import { caresLeft, feed, tend } from '../../src/life/cats';
 import { tire } from '../../src/life/fatigue';
 import { actsLeft, cook, drill, wash } from '../../src/life/training';
@@ -55,7 +54,7 @@ describe('強くてニューゲーム', () => {
     const was = [actsLeft(l), l.washed, l.ate, caresLeft(l), l.tired];
     refill(l);
     expect([actsLeft(l), l.washed, l.ate, caresLeft(l), l.tired]).toEqual(was);
-    expect(was).toEqual([TRAIN.nights - 1 + TRAIN.meal.acts, 1, 1, 0, FATIGUE.add.overtime]);
+    expect(was).toEqual([0, 1, 1, 0, FATIGUE.add.overtime]);
   });
   it('敵は初めから強めで、保存しても印が残る', () => {
     const l = reviveLife(JSON.parse(JSON.stringify(empower(newLife(1)))));

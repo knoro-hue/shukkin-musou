@@ -244,13 +244,13 @@ button {
     var(--brace),
     var(--pane);
 }
-/* 案内。主人公に重ならない高さで、ボタンと同じ側の端に付ける。上が本筋、下が行き先。端の矢印で畳める */
+/* 案内。ボタンと同じ側の端に付ける。上が本筋、下が行き先。端の矢印で畳める */
 #quest {
   position: absolute;
   z-index: 9;
   right: var(--sr);
-  /* 主人公の頭より上。低い画面でも、上の表示には重ねない */
-  bottom: min(calc(var(--sb) + 488px), calc(100cqh - var(--st) - 236px));
+  /* 「持ち物」「メニュー」のすぐ上。話す・殴るボタンは、さらにその上 */
+  bottom: calc(var(--sb) + 72px);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -3678,10 +3678,10 @@ button {
   display: none;
 }
 #grab {
-  --y: 82px;
+  --y: 184px;
 }
 #punch {
-  --y: 206px;
+  --y: 292px;
 }
 
 /* 装備の札 */
@@ -4443,7 +4443,10 @@ button {
   letter-spacing: 0;
   background: var(--brace), #0a1524c8;
 }
-.hub-tabs .btn:nth-child(n + 4) {
+.hub-tabs .btn:nth-child(n + 4),
+/* 平日は4つなので、2つずつ */
+.hub-tabs .btn:first-child:nth-last-child(4),
+.hub-tabs .btn:first-child:nth-last-child(4) ~ .btn {
   grid-column: span 3;
 }
 .hub-tabs .btn.on {
@@ -4681,17 +4684,20 @@ button {
 }
 
 /* --- 武器・服装・結晶盤・福引：右下に縦に並べる札。左利きでは左下 --- */
+/* 武器・服装などは画面の上、案内の帯は下。どちらも親指の側に寄せる */
 #rail,
 .sheet.hub .rail {
   position: absolute;
   z-index: 10;
   right: calc(var(--sr) + 10px);
-  bottom: calc(var(--sb) + 76px);
   display: grid;
   gap: 7px;
   width: 56px;
   margin: 0;
   pointer-events: none;
+}
+#rail {
+  top: calc(var(--st) + 124px);
 }
 /* 自宅では、開いた札の中身に重ならない高さまで上げる */
 .sheet.hub .rail {

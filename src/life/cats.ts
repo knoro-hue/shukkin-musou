@@ -1,3 +1,4 @@
+import { TRAIN } from '../config/training';
 import {
   CARES,
   CAT,
@@ -59,15 +60,15 @@ export function pickPaw(l: Life, p: PawId): string {
 export function feed(l: Life, i: number): number | null {
   const f = FOODS[i],
     s = myCat(l);
-  if (l.fed === l.day || l.money < f.cost) return null;
+  if (!caresLeft(l) || l.money < f.cost) return null;
   l.money -= f.cost;
   l.fed = l.day;
   s.bond = Math.min(100, s.bond + f.bond);
   return growCat(s, f.xp);
 }
-/** 遊ぶ・ブラッシング。どちらも1日1回。上がった段階の数を返す。だめなら null */
+/** 遊ぶ・ブラッシング。上がった段階の数を返す。だめなら null */
 export function tend(l: Life, k: Exclude<CareId, 'feed'>): number | null {
-  if (cared(l, k)) return null;
+  if (!caresLeft(l)) return null;
   const s = myCat(l);
   if (k === 'play') l.patted = l.day;
   else l.brushed = l.day;
@@ -77,7 +78,8 @@ export function tend(l: Life, k: Exclude<CareId, 'feed'>): number | null {
 /** その世話を、今日はもう済ませた */
 export const cared = (l: Life, k: CareId) => ({ feed: l.fed, play: l.patted, brush: l.brushed })[k] === l.day;
 /** 今日まだできる世話の数 */
-export const caresLeft = (l: Life) => (['feed', 'play', 'brush'] as const).filter((k) => !cared(l, k)).length;
+export const caresLeft = (l: Life) =>
+  Math.max(0, TRAIN.cares - (['feed', 'play', 'brush'] as const).filter((k) => cared(l, k)).length);
 /** 保存の読み込み。猫が何匹もいた頃の記録は、連れていた猫の育ち具合を今の猫へ引き継ぐ */
 export function reviveCats(l: Life) {
   l.cats ??= {};

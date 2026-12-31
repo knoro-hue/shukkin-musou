@@ -5,11 +5,11 @@ import { CAT_HOME, GYM_AT, HOME } from '../config/stages';
 import { WORLD } from '../config/world';
 import { DRILLS, TRAIN } from '../config/training';
 import { TRAITS, type PathId } from '../config/crystal';
-import { actsLeft, cook, cuddle, drill, watch, sleepWell, wash } from '../life/training';
+import { actsLeft, FULL, restsLeft, cook, cuddle, drill, watch, sleepWell, wash } from '../life/training';
 import { BATH, BITES, CHAIR, DESK, KITCHEN, PAN_GRIP, PAN_YAW } from '../stage/suite';
 import { totalOf } from '../life/total';
 import { CARES, CATS, FOODS, type CareId } from '../config/cats';
-import { cared, feed, myCat, tend } from '../life/cats';
+import { cared, caresLeft, feed, myCat, tend } from '../life/cats';
 import {
   dateOf,
   dunning,
@@ -403,6 +403,12 @@ export abstract class HomeFlow extends WorkFlow {
     const p = this.player;
     return [`${Math.ceil(p.hp)}`, `${Math.floor(p.gauge)}`];
   }
+  /** 今日のリフレッシュを使い切っていれば、断って true */
+  private tiredOut() {
+    if (restsLeft(this.life)) return false;
+    this.ui.toast(FULL, 1.6);
+    return true;
+  }
   private shower() {
     const l = this.life,
       toil = this.toilOf(),
@@ -412,6 +418,7 @@ export abstract class HomeFlow extends WorkFlow {
       this.ui.toast('今日はもう浴びた', 1.6);
       return;
     }
+    if (this.tiredOut()) return;
     // 浴びている間に、パジャマの素材を届けておく
     void loadLook(suitName(this.kit.cut, lookCode(PAJAMA[this.kit.cut].outfit, PAJAMA[this.kit.cut].on))).catch(
       () => {},
@@ -425,7 +432,9 @@ export abstract class HomeFlow extends WorkFlow {
       this.ui.grown(
         l,
         'さっぱりした',
-        `<b class="rk">今日の鍛錬は、1回ごとに${TRAIN.shower.gain}多く上がる</b>`,
+        isHoliday(l.day)
+          ? `<b class="rk">今日の鍛錬は、1回ごとに${TRAIN.shower.gain}多く上がる</b>`
+          : '一日の疲れが、流れていった',
         was,
         [{ name: 'やる気', was: a[1], now: this.vigor()[1] }, toil()],
         [{ text: 'もどる', go: () => this.night() }],
@@ -438,12 +447,12 @@ export abstract class HomeFlow extends WorkFlow {
       toil = this.toilOf(),
       p = this.player,
       was = totalOf(l, this.kit),
-      a = this.vigor(),
-      left = actsLeft(l);
+      a = this.vigor();
     if (l.ate === l.day || l.money < TRAIN.meal.yen) {
       this.ui.toast(l.ate === l.day ? '今日はもう食べた' : 'お金が足りない', 1.6);
       return;
     }
+    if (this.tiredOut()) return;
     this.act('cook', '料理', 'いい匂いがしてきた……', TRAIN.sec, () => {
       cook(l);
       this.grown();
@@ -453,13 +462,9 @@ export abstract class HomeFlow extends WorkFlow {
       this.ui.grown(
         l,
         'ごちそうさま',
-        `<b class="rk">元気が出て、今日はあと${actsLeft(l)}回鍛えられる</b>`,
+        '<b class="rk">元気が出た</b>',
         was,
-        [
-          { name: 'いまのHP', was: a[0], now: this.vigor()[0] },
-          { name: '鍛錬の残り', was: `${left}回`, now: `${actsLeft(l)}回` },
-          toil(),
-        ],
+        [{ name: 'いまのHP', was: a[0], now: this.vigor()[0] }, toil()],
         [{ text: 'もどる', go: () => this.night() }],
       );
     });
@@ -470,7 +475,7 @@ export abstract class HomeFlow extends WorkFlow {
       was = totalOf(l, this.kit),
       a = this.vigor(),
       music = !screenOf(l.room);
-    if (l.watched === l.day) return;
+    if (l.watched === l.day || this.tiredOut()) return;
     this.act(
       'tv',
       music ? 'レコード' : 'テレビ',
@@ -499,7 +504,7 @@ export abstract class HomeFlow extends WorkFlow {
       toil = this.toilOf(),
       was = totalOf(l, this.kit),
       bond = s.bond;
-    if (l.lazed === l.day) return;
+    if (l.lazed === l.day || this.tiredOut()) return;
     audio.sfx('meow');
     this.act('cuddle', '猫とゴロゴロ', `${CATS[l.cat].name}と、うとうとしている……`, TRAIN.sec, () => {
       cuddle(l);
@@ -526,7 +531,7 @@ export abstract class HomeFlow extends WorkFlow {
         play: [CARES.play.name, `${name}がじゃれている……`, `${name}は、満足そうだ`] as const,
         brush: [CARES.brush.name, `${name}がのどを鳴らしている……`, `${name}の毛が、つやつやになった`] as const,
       }[k];
-    if (cared(l, k)) return k === 'feed' ? 'もうおなかいっぱい。また今度' : 'もう、そっとしておこう';
+    if (!caresLeft(l)) return cared(l, 'feed') ? 'もうおなかいっぱい。また明日' : '今日はもう、そっとしておこう';
     if (k === 'feed' && l.money < FOODS[i].cost) return 'お金が足りない';
     audio.sfx('meow');
     this.act(k, title, note, TRAIN.sec, () => {
@@ -570,7 +575,9 @@ export abstract class HomeFlow extends WorkFlow {
           ? `<b class="rk">鍛錬をやり切って眠り、体力が${up}上がった</b>`
           : l.body.vit >= TRAIN.max
             ? '体が軽い'
-            : '鍛錬を全部こなしてから寝ると、体力も上がる',
+            : off
+              ? '鍛錬を全部こなしてから寝ると、体力も上がる'
+              : '明日は休み。鍛錬は、休日にできる',
         was,
         [{ name: 'いまのHP', was: a[0], now: b[0] }, { name: 'やる気', was: a[1], now: b[1] }, toil()],
         this.testing
@@ -580,7 +587,7 @@ export abstract class HomeFlow extends WorkFlow {
                 { text: '出勤する', note: `${next}　駅から歩く`, go: () => leave(false) },
                 { text: '会社の前から', note: '早送り', go: () => leave(true) },
               ]
-            : [{ text: '休日へ', note: `${next}　もう一度鍛えられる`, go: () => leave(false) }],
+            : [{ text: '休日へ', note: `${next}　鍛錬ができる`, go: () => leave(false) }],
       );
     });
   }

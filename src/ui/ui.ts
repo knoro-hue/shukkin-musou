@@ -426,8 +426,8 @@ export class Ui extends TestUi {
       },
       rest = [
         left && `鍛錬あと${left}回`,
-        baths && `リフレッシュあと${baths}つ`,
-        cares && `猫の世話あと${cares}つ`,
+        baths && `リフレッシュあと${baths}回`,
+        cares && `猫の世話あと${cares}回`,
       ].filter(Boolean);
     this.hub(
       {
@@ -435,16 +435,21 @@ export class Ui extends TestUi {
         note: `${dateOf(l.day).text}　第${weekOf(l.day)}週<br>${yen(l.money)}${l.debt ? `　借金 ${yen(l.debt)}` : ''}<br>${tiredText(l)}`,
       },
       [
-        {
-          id: 'train',
-          name: '鍛錬',
-          note: left ? `あと${left}回` : '終わり',
-          body: this.drills(l, acts, (k) => n.train(k)),
-        },
+        // 鍛えるのは休日だけ
+        ...(off
+          ? [
+              {
+                id: 'train' as const,
+                name: '鍛錬',
+                note: left ? `あと${left}回` : '終わり',
+                body: this.drills(l, acts, (k) => n.train(k)),
+              },
+            ]
+          : []),
         {
           id: 'fresh',
           name: 'リフレッシュ',
-          note: baths ? `あと${baths}つ` : '終わり',
+          note: baths ? `あと${baths}回` : '終わり',
           body: this.links(
             [
               {
@@ -452,17 +457,15 @@ export class Ui extends TestUi {
                 name: 'シャワー',
                 note: washed
                   ? '今日はもう浴びた'
-                  : `疲労-${FATIGUE.rest.shower}　やる気+${TRAIN.shower.zeal}<br>鍛錬1回の伸び+${TRAIN.shower.gain}`,
-                done: washed,
+                  : `疲労-${FATIGUE.rest.shower}　やる気+${TRAIN.shower.zeal}${off ? `<br>鍛錬1回の伸び+${TRAIN.shower.gain}` : ''}`,
+                done: washed || !baths,
                 go: () => n.shower(),
               },
               {
                 id: 'cook',
                 name: `料理 ${yen(TRAIN.meal.yen)}`,
-                note: ate
-                  ? '今日はもう食べた'
-                  : `疲労-${FATIGUE.rest.meal}　HP+${TRAIN.meal.heal * 100}%<br>鍛錬+${TRAIN.meal.acts}回`,
-                done: ate,
+                note: ate ? '今日はもう食べた' : `疲労-${FATIGUE.rest.meal}　HP+${TRAIN.meal.heal * 100}%`,
+                done: ate || !baths,
                 go: () => n.cook(),
               },
               {
@@ -473,14 +476,14 @@ export class Ui extends TestUi {
                     ? '今日はもう聴いた'
                     : '今日はもう見た'
                   : `疲労-${FATIGUE.rest.tv}　やる気+${TRAIN.tv.zeal}`,
-                done: seen,
+                done: seen || !baths,
                 go: () => n.watch(),
               },
               {
                 id: 'cuddle',
                 name: '猫とゴロゴロする',
                 note: lazed ? '今日はもう満足' : `疲労-${FATIGUE.rest.cuddle}　なつき度+${TRAIN.cuddle.bond}`,
-                done: lazed,
+                done: lazed || !baths,
                 go: () => n.cuddle(),
               },
             ],
@@ -490,7 +493,7 @@ export class Ui extends TestUi {
         {
           id: 'cat',
           name: '猫の世話',
-          note: cares ? `あと${cares}つ` : '終わり',
+          note: cares ? `あと${cares}回` : '終わり',
           body: this.careList(l, a.cat, acts, () => this.paws(l, a.cat, again)),
         },
         { id: 'room', name: '模様替え', note: '', go: () => this.decorate(l, a.room, again) },

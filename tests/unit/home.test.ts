@@ -33,20 +33,18 @@ describe('猫', () => {
       expect(pawsOf(id, CAT.max).length).toBe(Object.keys(PAWS).length);
     }
   });
-  it('ごはんは1日1回。育つほど強く、なつくほど休みが短い', () => {
+  it('世話は1日1回、どれか1つ。育つほど強く、なつくほど休みが短い', () => {
     const l = newLife(1);
     expect(feed(l, 0)).not.toBeNull();
     expect(feed(l, 0)).toBeNull();
     for (const k of ['play', 'brush'] as const) {
       expect(cared(l, k)).toBe(false);
-      expect(tend(l, k)).not.toBeNull();
       expect(tend(l, k)).toBeNull();
     }
     expect(caresLeft(l)).toBe(0);
-    // 初日に全部の世話をすれば、必ずレベルが上がる
-    expect(myCat(l).lv).toBeGreaterThan(1);
     nextDay(l);
-    expect(caresLeft(l)).toBe(3);
+    expect(caresLeft(l)).toBe(1);
+    expect([tend(l, 'play'), tend(l, 'brush'), feed(l, 0)].map((q) => q === null)).toEqual([false, true, true]);
     const a = freshCat('kinako'),
       b = freshCat('kinako');
     growCat(b, 1e6);
