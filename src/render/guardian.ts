@@ -7,19 +7,22 @@ import { BLEND, END, NOISE, type P3 } from './blaze';
 /**
  * 「終焉掌・無明崩壊」の幻影。黒曜石の体の割れ目から炎が漏れ、炎のたてがみと砕けた光の輪を負う闘神。
  * 形は tools/idol/sculpt.mjs が彫る（src/idol/idol.bin）。腿から下は炎に溶ける。
- * 殴る間は、2本の腕に加えて、飛び交う拳の残像（SWARM）が同じ所へ降りそそぐ
+ * 殴る時は、肘を背中より後ろまで引き、脇を締めたまま、胴のひねりで左右交互にまっすぐ突く。腕の残像（GHOSTS）も同じ突きをなぞる
  */
 
-/** uLow：足元の溶け際を避ける高さ。飛ぶ拳は、aRun（現れ具合・後ろへ引く長さ・ゆらぎの種）で後ろへ流れる */
-const VS = `attribute float aC, aG; uniform float uLow; varying vec3 vN, vE, vP; varying vec4 vG;
+/** uLow：足元の溶け際を避ける高さ。uTwist：胴のひねり。腰は少し、肩は大きく回り、顔と光の輪は相手を向いたまま。飛ぶ拳は、aRun（現れ具合・後ろへ引く長さ・ゆらぎの種）で後ろへ流れる。長さが負の二の腕は、肩の側が炎に溶ける */
+const VS = `attribute float aC, aG; uniform float uLow, uTwist; varying vec3 vN, vE, vP; varying vec4 vG;
 #ifdef USE_INSTANCING
 attribute vec3 aRun;
 #endif
-void main(){ vG = vec4(aC, aG, 1., 0.); vP = position; vec3 p = position; mat4 M = modelViewMatrix; mat3 R = normalMatrix;
+void main(){ vG = vec4(aC, aG, 1., 0.); vP = position; vec3 p = position, no = normal; mat4 M = modelViewMatrix; mat3 R = normalMatrix;
 #ifdef USE_INSTANCING
-  float back = 1. - smoothstep(.0, .42, p.z); p.z -= back * aRun.y; p.xy *= 1. - back * .35; vG.z = aRun.x; vG.w = back * min(1., aRun.y * 2.); vP.xy += aRun.z; M = modelViewMatrix * instanceMatrix; R = mat3(M);
+  float back = (1. - smoothstep(.0, .42, p.z)) * step(0., aRun.y); p.z -= back * aRun.y; p.xy *= 1. - back * .35; vG.z = aRun.x * (aRun.y < 0. ? smoothstep(.1, .5, p.z) : 1.); vG.w = back * clamp(aRun.y * 2., 0., 1.); vP.xy += aRun.z; M = modelViewMatrix * instanceMatrix; R = mat3(M);
+#else
+  float w = mix(.3, 1., smoothstep(-.1, .7, p.y)) * (1. - .8 * max(smoothstep(1.1, 1.34, p.y), step(.5, aG) * step(p.z, -.2))), cs = cos(w * uTwist), sn = sin(w * uTwist);
+  mat2 tw = mat2(cs, -sn, sn, cs); p.xz = tw * p.xz; no.xz = tw * no.xz;
 #endif
-  vN = normalize(R * normal); vP.y += uLow; vec4 m = M * vec4(p, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`,
+  vN = normalize(R * no); vP.y += uLow; vec4 m = M * vec4(p, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`,
   CUT = `uniform float uT, uK; varying vec3 vN, vE, vP; varying vec4 vG; ${NOISE}
 float keep(){ float n = fbm(vec2(vP.x * 3. + vP.z * 2., vP.y * 3. - uT * 2.4)), s = ns(vec2(atan(vP.x, vP.y - 1.) * 9., vP.z * 2. + uT * 9.));
   return smoothstep(-.62, .1, vP.y + (n - .5) * .7) * step(n * .96 + .02, uK) * vG.z * (1. - smoothstep(.1, .95, vG.w * (.55 + s))); }`,
@@ -42,9 +45,10 @@ void main(){ float k = keep(); if (k < .3) discard;
   float tail = smoothstep(.05, .6, vG.w); c = mix(c, mix(lo * lo * .6, lo * lo + hi * hi * .3, smoothstep(.45, .8, ns(vec2(atan(vP.x, vP.y - 1.) * 14., 3.)))) * 1.25, tail);
   float a = (.93 - mane * .15) * smoothstep(.3, .6, k) * (1. - tail * .45); gl_FragColor = vec4(c * a, a);${END}}`;
 const ARMS = 2,
-  /** 同時に飛び交う拳の数 */ SWARM = 16,
-  /** 肩の高さと、引いた拳・通り道・肘の向き（x は体の外側が正） */
-  ROW = { sho: [0.52, 0.98, 0.0], rest: [0.5, 0.66, 0.4], via: [0.66, 1.0, 0.7], pole: [0.8, -0.5, -0.6] },
+  /** 腕の残像の数。左右に半分ずつ */ GHOSTS = 6,
+  /** 肩・引いた拳・肘の向き（x は体の外側が正）。引いた肘は、背中より後ろに来る */
+  ROW = { sho: [0.52, 0.98, 0.0], rest: [0.41, 0.63, 0.1], pole: [0.04, -0.4, -1] },
+  /** 突いた側の肩が前へ出る、胴のひねり */ TWIST = 0.62,
   /** 拳が狙う高さと左右の散らし。1発ごとに替わる */ SPOTS = [
     [0.05, 0.22],
     [0.16, -0.08],
@@ -52,7 +56,7 @@ const ARMS = 2,
     [0.1, -0.28],
     [0.0, 0.34],
   ],
-  VIA = new THREE.Vector3(),
+  UP = new THREE.Vector3(0, 1, 0),
   SHO = new THREE.Vector3(),
   TO = new THREE.Vector3(),
   EL = new THREE.Vector3(),
@@ -60,9 +64,37 @@ const ARMS = 2,
   POLE = new THREE.Vector3(),
   FRONT = new THREE.Vector3(0, 0, 1),
   TURN = new THREE.Quaternion(),
-  GROW = new THREE.Vector3(),
+  ONE = new THREE.Vector3(1, 1, 1),
+  NONE = new THREE.Vector3(),
   M4 = new THREE.Matrix4(),
-  /** 二の腕と前腕の長さ */ LEN = 0.58;
+  /** 二の腕と前腕の長さ */ LEN = 0.58,
+  /** 突きの伸び。at は0〜1の一巡り：打ち出し→一瞬止める→同じ道を引く→脇で溜める */
+  reach = (at: number) => {
+    if (at < 0.28) return (at / 0.28) ** 1.7;
+    if (at < 0.36) return 1;
+    const k = Math.min(1, (at - 0.36) / 0.36);
+    return 1 - k * k * (3 - 2 * k);
+  };
+/** 腕1本の形を SHO（肩）・EL（肘）・TO（拳）へ入れる。k は伸び、twist は胴のひねり */
+function bend(side: number, k: number, hit: THREE.Vector3, twist: number, x = 0, y = 0) {
+  const { sho, rest, pole } = ROW;
+  SHO.set(side * (sho[0] + x), sho[1] + y, sho[2]).applyAxisAngle(UP, twist);
+  // 脇から相手へ、まっすぐ
+  TO.set(side * (rest[0] + x), rest[1] + y, rest[2])
+    .applyAxisAngle(UP, twist)
+    .lerp(hit, k);
+  LINE.copy(TO).sub(SHO);
+  // 腕は伸び縮みしない。届かない所へは、腕の長さまで
+  const d = Math.min(LINE.length(), LEN * 1.98),
+    half = d / 2;
+  LINE.normalize();
+  TO.copy(SHO).addScaledVector(LINE, d);
+  POLE.set(side * pole[0], pole[1], pole[2]).applyAxisAngle(UP, twist);
+  POLE.addScaledVector(LINE, -LINE.dot(POLE)).normalize();
+  EL.copy(SHO)
+    .addScaledVector(LINE, half)
+    .addScaledVector(POLE, Math.sqrt(Math.max(0, LEN ** 2 - half * half)));
+}
 export class Guardian {
   readonly group = new THREE.Group();
   private u = {
@@ -75,34 +107,35 @@ export class Guardian {
     uFrame: { value: new THREE.Vector2(1, 1) },
   };
   private arms: { up: THREE.Group; fo: THREE.Group; side: number; at: number; n: number; hit: THREE.Vector3 }[] = [];
-  /** 飛び交う拳。from→to を at（0〜1）で進む */
-  private flock = Array.from({ length: SWARM }, (_, i) => ({
-    at: i / SWARM,
-    from: new THREE.Vector3(),
-    to: new THREE.Vector3(),
-    size: 1,
-    roll: 0,
+  /** 腕の残像。一巡りごとに、狙いと肩のずれを引き直す */
+  private flock = Array.from({ length: GHOSTS }, (_, i) => ({
+    at: i / GHOSTS,
+    side: i % 2 ? -1 : 1,
+    hit: new THREE.Vector3(),
+    x: 0,
+    y: 0,
   }));
-  private swarm: THREE.InstancedMesh;
-  private run = new THREE.InstancedBufferAttribute(new Float32Array(SWARM * 3), 3);
+  private ghosts: THREE.InstancedMesh[];
+  private run = [0, 1].map(() => new THREE.InstancedBufferAttribute(new Float32Array(GHOSTS * 3), 3));
+  private twist = { value: 0 };
   private storm = 0;
   private t = 0;
   private sec = 0;
   private aim: P3 = { x: 0, y: 1.2, z: 0 };
   /** 殴っている間か */ busy = false;
   constructor() {
-    const skin = (low: number, fly = 0) =>
+    const skin = (low: number, fly = 0, uTwist = { value: 0 }) =>
         new THREE.ShaderMaterial({
           ...BLEND,
           // 手足や拳どうしの前後が正しく重なるよう、奥行きも書く
           depthWrite: true,
           side: THREE.FrontSide,
           depthFunc: THREE.LessEqualDepth,
-          uniforms: { ...this.u, uLow: { value: low }, uFly: { value: fly } },
+          uniforms: { ...this.u, uLow: { value: low }, uFly: { value: fly }, uTwist },
           vertexShader: VS,
           fragmentShader: INK,
         }),
-      S = [skin(0), skin(1), skin(1, 1)],
+      S = [skin(0, 0, this.twist), skin(1), skin(1, 1)],
       make = (g: THREE.BufferGeometry, i: number) => {
         const o = new THREE.Group();
         const q = new THREE.Mesh(g, S[i]);
@@ -123,12 +156,14 @@ export class Guardian {
         n: i,
         hit: new THREE.Vector3(),
       });
-    many.setAttribute('aRun', this.run);
-    const swarm = new THREE.InstancedMesh(many, S[2], SWARM);
-    swarm.frustumCulled = false;
-    swarm.renderOrder = 3.5;
-    this.swarm = swarm;
-    this.group.add(swarm);
+    this.ghosts = [u.clone(), many].map((g, i) => {
+      g.setAttribute('aRun', this.run[i]);
+      const o = new THREE.InstancedMesh(g, S[2], GHOSTS);
+      o.frustumCulled = false;
+      o.renderOrder = 3.5;
+      this.group.add(o);
+      return o;
+    });
     this.group.visible = false;
   }
   /** x・z に、dir を向いて現れる。sec 秒で炎に戻る */
@@ -161,70 +196,56 @@ export class Guardian {
     g.updateMatrixWorld(true);
     TO.set(this.aim.x, this.aim.y, this.aim.z);
     const foe = g.worldToLocal(TO).clone();
-    this.arms.forEach((a, i) => {
-      const rate = this.busy ? 5.2 : 0,
-        was = a.at,
-        q = ROW;
-      a.at = (a.at + dt * rate) % 1;
-      if (a.at < was || !rate) {
+    this.storm += ((this.busy ? 1 : 0) - this.storm) * (1 - Math.exp(-9 * dt));
+    for (const a of this.arms) {
+      const was = a.at;
+      a.at = (a.at + dt * 4.6) % 1;
+      if (a.at < was || !this.busy) {
         const [x, y] = SPOTS[a.n++ % SPOTS.length];
-        a.hit.set(foe.x + a.side * x + rand(-0.05, 0.05), foe.y + y + rand(-0.05, 0.05), foe.z - 0.14);
+        a.hit.set(foe.x + a.side * x, foe.y + 0.2 + y, foe.z - 0.14);
       }
-      SHO.set(a.side * q.sho[0], q.sho[1], q.sho[2]);
-      // 引いた拳。殴っていない間は、ゆっくり息をする
-      TO.set(a.side * q.rest[0], q.rest[1] + Math.sin(t * 2.4 + i) * 0.03, q.rest[2]);
-      // 打って、来た道を戻る
-      const k = this.busy ? (a.at < 0.34 ? (a.at / 0.34) ** 1.8 : (1 - Math.min(1, (a.at - 0.34) / 0.56)) ** 1.4) : 0;
-      VIA.set(a.side * q.via[0], q.via[1], q.via[2]);
-      TO.multiplyScalar((1 - k) ** 2)
-        .addScaledVector(VIA, 2 * k * (1 - k))
-        .addScaledVector(a.hit, k * k);
-      LINE.copy(TO).sub(SHO);
-      // 腕は伸び縮みしない。届かない所へは、腕の長さまで
-      const d = Math.min(LINE.length(), LEN * 1.98),
-        half = d / 2,
-        out = Math.sqrt(Math.max(0, LEN ** 2 - half * half));
-      LINE.normalize();
-      TO.copy(SHO).addScaledVector(LINE, d);
-      POLE.set(a.side * q.pole[0], q.pole[1], q.pole[2])
-        .addScaledVector(LINE, -LINE.dot(POLE))
-        .normalize();
-      EL.copy(SHO).addScaledVector(LINE, half).addScaledVector(POLE, out);
+    }
+    const [l, r] = this.arms.map((a) => reach(a.at) * this.storm),
+      twist = (this.twist.value = (r - l) * TWIST);
+    this.arms.forEach((a, i) => {
+      bend(a.side, i ? r : l, a.hit, twist);
       for (const [o, from, to] of [
         [a.up, SHO, EL],
         [a.fo, EL, TO],
       ] as const) {
         o.position.copy(from);
-        o.quaternion.setFromUnitVectors(LINE.set(0, 0, 1), POLE.copy(to).sub(from).normalize());
+        o.quaternion.setFromUnitVectors(FRONT, LINE.copy(to).sub(from).normalize());
       }
     });
-    this.rush(dt, foe);
+    this.echo(dt, foe);
   }
-  /** 拳の残像を飛ばす。体の前いっぱいの広がりから、相手へ集まる */
-  private rush(dt: number, foe: THREE.Vector3) {
-    this.storm += ((this.busy ? 1 : 0) - this.storm) * (1 - Math.exp(-9 * dt));
+  /** 腕の残像。体の突きと同じ形で、肩と狙いだけを少しずらす。引き戻しは見せない */
+  private echo(dt: number, foe: THREE.Vector3) {
     this.flock.forEach((q, i) => {
       const was = q.at;
-      q.at = (q.at + dt * (4.6 + (i % 5) * 0.35)) % 1;
+      q.at = (q.at + dt * (4.2 + (i % 3) * 0.4)) % 1;
       if (q.at < was) {
-        const a = rand(0, Math.PI * 2),
-          r = Math.sqrt(Math.random());
-        q.from.set(Math.cos(a) * r * 1.25, 0.9 + Math.sin(a) * r * 1.05, rand(0.1, 0.5));
-        q.to.set(foe.x + rand(-0.5, 0.5), foe.y + rand(-0.55, 0.6), foe.z - 0.45).lerp(q.from, rand(0, 0.45));
-        q.size = rand(0.9, 1.3);
-        q.roll = rand(-1.2, 1.2);
+        q.hit.set(foe.x + q.side * rand(-0.1, 0.42), foe.y + 0.2 + rand(-0.36, 0.4), foe.z - 0.14);
+        q.x = rand(-0.04, 0.07);
+        q.y = rand(-0.08, 0.08);
       }
-      // 出だしは速く、当たる所で一瞬止まって消える
-      const k = 1 - (1 - Math.min(1, q.at / 0.7)) ** 2,
-        on = Math.min(1, q.at / 0.12) * Math.min(1, (1 - q.at) / 0.22) * this.storm;
-      LINE.copy(q.to).sub(q.from).normalize();
-      TO.lerpVectors(q.from, q.to, k).addScaledVector(LINE, -0.3);
-      TURN.setFromUnitVectors(FRONT, LINE).multiply(new THREE.Quaternion().setFromAxisAngle(FRONT, q.roll));
-      M4.compose(TO, TURN, GROW.setScalar(on > 0.02 ? q.size : 0));
-      this.swarm.setMatrixAt(i, M4);
-      this.run.setXYZ(i, on, 0.3 + (1 - k) * 0.6, i * 1.7);
+      const k = reach(Math.min(0.36, q.at * 0.6)),
+        on = Math.max(0, Math.min(1, (q.at - 0.14) / 0.12, (0.72 - q.at) / 0.18)) * this.storm;
+      bend(q.side, k, q.hit, -q.side * k * TWIST, q.x, q.y);
+      [SHO, EL].forEach((from, n) => {
+        TURN.setFromUnitVectors(
+          FRONT,
+          LINE.copy(n ? TO : EL)
+            .sub(from)
+            .normalize(),
+        );
+        this.ghosts[n].setMatrixAt(i, M4.compose(from, TURN, on > 0.02 ? ONE : NONE));
+        this.run[n].setXYZ(i, on, n ? 0.12 : -1, i * 1.7);
+      });
     });
-    this.swarm.instanceMatrix.needsUpdate = true;
-    this.run.needsUpdate = true;
+    for (const n of [0, 1]) {
+      this.ghosts[n].instanceMatrix.needsUpdate = true;
+      this.run[n].needsUpdate = true;
+    }
   }
 }

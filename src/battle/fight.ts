@@ -524,13 +524,25 @@ export class Fight {
       parry = a.heavy ? 0 : of(REACT.parry);
     return r < parry ? 'parry' : r < parry + of(REACT.dodge) ? 'dodge' : 'hurt';
   }
-  /** カメラが体の中へ入ってしまう相手だけを隠す。それ以外は、手前にいても消さない */
+  /** カメラが体の中へ入ってしまう相手だけを隠す。それ以外は、手前にいても消さない（1人を狙う幻影の連打の間だけは、前をふさぐ人も隠す） */
   clearView(x: number, z: number) {
     const far = (f: Foe) => Math.hypot(f.x - x, f.z - z),
-      star = this.actor ?? this.target;
+      star = this.actor ?? this.target,
+      ghost = this.w.fx.guard;
+    /** カメラと q の間に立っているか */
+    const blocks = (f: Foe, q: { x: number; z: number }) => {
+      const dx = q.x - x,
+        dz = q.z - z,
+        k = ((f.x - x) * dx + (f.z - z) * dz) / (dx * dx + dz * dz || 1);
+      return k > 0 && k < 1 && Math.hypot(f.x - x - dx * k, f.z - z - dz * k) < f.radius + 0.7;
+    };
     this.w.stage.clear = 2.8;
     for (const f of this.w.foes)
-      f.model.group.visible = f === star || f.state === 'leave' || this.engaged.has(f) || far(f) > SIGHT + f.radius;
+      f.model.group.visible =
+        f === star ||
+        f.state === 'leave' ||
+        this.engaged.has(f) ||
+        (far(f) > SIGHT + f.radius && !(ghost.busy && (blocks(f, ghost.group.position) || blocks(f, star))));
     for (const m of [this.p, ...this.w.foes]) {
       const d = Math.hypot(m.x - x, m.z - z);
       m.model.distant = d > (m.model.distant ? FAR - 0.6 : FAR);
