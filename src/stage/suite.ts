@@ -20,7 +20,7 @@ const cyl = (b: GeoBag, r: number, h: number, c: number, p: V3, r2 = r, n = 18, 
   b.add(new THREE.CylinderGeometry(r2, r, h, n), c, { p, r: turn });
 
 /** 島の作業台の真ん中。料理をする人は奥に立つ */
-export const KITCHEN = { x: -5.1, z: -1.9, stand: -2.62, top: 0.9 };
+export const KITCHEN = { x: -5.1, z: -1.9, stand: -2.43, top: 0.9 };
 /** 奥の壁ぎわの流しと棚、冷蔵庫、手前に島の作業台とスツール */
 export function kitchen(b: GeoBag, left: number, back: number) {
   const x0 = left + 1.02,
@@ -71,11 +71,8 @@ export function kitchen(b: GeoBag, left: number, back: number) {
     .box(2.34, 0.05, 0.9, M.black, { p: [K.x, K.top - 0.022, K.z + 0.04] })
     .box(2.2, 0.07, 0.6, M.black, { p: [K.x, 0.035, K.z] });
   for (const s of [-1, 0, 1]) b.box(0.008, 0.8, 0.01, M.greige, { p: [K.x + s * 0.57, 0.46, K.z + 0.362] });
-  // 火口と、フライパン
+  // 火口。フライパンは動かすので、別に作る（homeTools）
   b.box(0.62, 0.008, 0.46, M.dark, { p: [K.x, K.top + 0.006, K.z - 0.02] });
-  cyl(b, 0.15, 0.035, M.black, [K.x, K.top + 0.03, K.z - 0.02], 0.17, 26);
-  cyl(b, 0.14, 0.01, M.dark, [K.x, K.top + 0.045, K.z - 0.02], 0.15, 26);
-  b.box(0.03, 0.02, 0.24, M.black, { p: [K.x + 0.08, K.top + 0.05, K.z - 0.27], r: [0, -0.3, 0] });
   b.box(0.36, 0.022, 0.24, M.beige, { p: [K.x - 0.72, K.top + 0.012, K.z] });
   cyl(b, 0.09, 0.02, M.white, [K.x + 0.7, K.top + 0.012, K.z + 0.02], 0.12, 24);
   cyl(b, 0.09, 0.02, M.white, [K.x + 0.7, K.top + 0.026, K.z + 0.02], 0.12, 24);
@@ -446,15 +443,15 @@ export function study(b: GeoBag) {
   // 作りかけの模型の城と、部品の皿、道具立て
   const put = (g: THREE.BufferGeometry, c: number, x: number, y: number, z: number) =>
     b.add(g, c, { p: from(D, x, D.top + y, z), r: [0, D.dir, 0] });
-  box(D, 0.2, 0.03, 0.16, M.dark, 0, D.top + 0.022, 0.6);
-  box(D, 0.12, 0.09, 0.09, M.white, 0, D.top + 0.082, 0.6);
+  box(D, 0.2, 0.03, 0.16, M.dark, 0, D.top + 0.022, 0.45);
+  box(D, 0.12, 0.09, 0.09, M.white, 0, D.top + 0.082, 0.45);
   for (const x of [-0.06, 0.06]) {
-    put(new THREE.CylinderGeometry(0.022, 0.024, 0.14, 12), M.off, x, 0.107, 0.6);
-    put(new THREE.ConeGeometry(0.032, 0.06, 12), M.black, x, 0.207, 0.6);
+    put(new THREE.CylinderGeometry(0.022, 0.024, 0.14, 12), M.off, x, 0.107, 0.45);
+    put(new THREE.ConeGeometry(0.032, 0.06, 12), M.black, x, 0.207, 0.45);
   }
-  put(new THREE.CylinderGeometry(0.075, 0.06, 0.025, 20), M.beige, 0.3, 0.013, 0.42);
+  put(new THREE.CylinderGeometry(0.075, 0.06, 0.025, 20), M.beige, 0.27, 0.013, 0.4);
   for (let i = 0; i < 7; i++)
-    box(D, 0.018, 0.014, 0.022, i % 2 ? M.white : M.dark, 0.27 + (i % 3) * 0.028, D.top + 0.03, 0.4 + (i % 2) * 0.03);
+    box(D, 0.018, 0.014, 0.022, i % 2 ? M.white : M.dark, 0.24 + (i % 3) * 0.028, D.top + 0.03, 0.38 + (i % 2) * 0.03);
   put(new THREE.CylinderGeometry(0.045, 0.045, 0.11, 18), M.black, -0.52, 0.055, 0.78);
   for (let i = 0; i < 4; i++)
     b.add(new THREE.CylinderGeometry(0.005, 0.005, 0.16, 6), i % 2 ? M.steel : M.beige, {
@@ -492,22 +489,81 @@ export function study(b: GeoBag) {
     .add(new THREE.CylinderGeometry(0.13, 0.13, 0.012, 24), M.black, { p: from(C, 0.62, 0.008, 0.02) });
   [M.black, M.gray, M.off].forEach((c, i) => box(C, 0.2 - i * 0.015, 0.03, 0.14, c, 0.6, 0.526 + i * 0.031, 0.02));
 }
-/** 読む本。開いた形で、両手の間に置く */
+/** 読む本。開いた形。+y が紙の面、+z が本の上。紺の表紙に、ページの束を重ねる */
 export function book(): THREE.BufferGeometry {
   const b = new GeoBag(false, false);
-  for (const s of [1, -1])
-    b.box(0.15, 0.012, 0.215, M.black, { p: [s * 0.077, -0.004, 0], r: [0, 0, s * 0.16] }).box(
-      0.14,
-      0.018,
-      0.2,
-      M.white,
-      {
-        p: [s * 0.075, 0.01, 0],
-        r: [0, 0, s * 0.16],
-      },
-    );
+  for (const s of [1, -1]) {
+    const r: V3 = [0, 0, s * 0.2];
+    b.box(0.158, 0.006, 0.228, 0x24406e, { p: [s * 0.08, 0.003, 0], r })
+      // 表紙の題と帯
+      .box(0.09, 0.002, 0.03, 0xe8dcc0, { p: [s * 0.082, -0.002, 0.05], r })
+      .box(0.156, 0.002, 0.04, 0xb8453a, { p: [s * 0.08, -0.002, -0.07], r })
+      .box(0.144, 0.014, 0.21, M.white, { p: [s * 0.075, 0.013, 0], r });
+    // 文字の行
+    for (let i = 0; i < 9; i++)
+      b.box(i % 4 === 3 ? 0.07 : 0.11, 0.001, 0.005, 0x9a9a9a, {
+        p: [s * 0.075 - (i % 4 === 3 ? 0.02 : 0), 0.0215, 0.08 - i * 0.02],
+        r,
+      });
+  }
+  b.box(0.018, 0.008, 0.228, 0x1a2f54, { p: [0, -0.006, 0] });
   return b.build();
 }
+
+/** フライパンの、柄を握る所（フライパン底の真ん中から） */
+export const PAN_GRIP: V3 = [0, 0.108, -0.3];
+/** 具の数 */
+export const BITES = 14;
+/** 料理と模型作りの道具：フライパン（ふだんは火口の上）、具、へら、つまむ部品 */
+export function homeTools() {
+  const paint = () => painted(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.25, { pure: true }),
+    make = (draw: (b: GeoBag) => void) => {
+      const b = new GeoBag(true);
+      draw(b);
+      return new THREE.Mesh(b.build(), paint());
+    },
+    pan = make((b) => {
+      b.add(
+        new THREE.LatheGeometry(
+          [
+            [0.001, 0],
+            [0.12, 0],
+            [0.152, 0.042],
+            [0.147, 0.044],
+            [0.117, 0.007],
+            [0.001, 0.007],
+          ].map(([x, y]) => new THREE.Vector2(x, y)),
+          30,
+        ),
+        0x2c2e33,
+      );
+      b.box(0.022, 0.012, 0.07, M.steel, { p: [0, 0.052, -0.175], r: [0.4, 0, 0] });
+      b.box(0.028, 0.02, 0.19, M.black, { p: [0, 0.106, -0.295], r: [0.4, 0, 0] });
+    }),
+    spatula = make((b) => {
+      // 原点が握る所。-y の先に、平たい木のへら
+      b.add(new THREE.CylinderGeometry(0.008, 0.01, 0.3, 8), 0xb98a54, { p: [0, -0.07, 0] });
+      b.box(0.052, 0.09, 0.008, 0xc79a62, { p: [0, -0.255, 0] });
+    }),
+    part = make((b) => {
+      b.box(0.022, 0.02, 0.022, 0xb8453a, {});
+    }),
+    food = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.034, 0.02, 0.026),
+      new THREE.MeshLambertMaterial({ color: 0xffffff }),
+      BITES,
+    ),
+    c = new THREE.Color();
+  // 肉・ピーマン・にんじん・玉ねぎ
+  for (let i = 0; i < BITES; i++) food.setColorAt(i, c.set([0xa8623c, 0x4f9a3c, 0xe07a2c, 0xf0e2b0][i % 4]));
+  food.frustumCulled = false;
+  food.visible = spatula.visible = part.visible = false;
+  pan.position.set(KITCHEN.x, KITCHEN.top + 0.012, KITCHEN.z - 0.02);
+  pan.rotation.y = PAN_YAW;
+  return { pan, spatula, part, food };
+}
+/** 柄を、料理する人の左手のほうへ向ける */
+export const PAN_YAW = -0.3;
 
 /** 猫の世話の道具：ごはん皿、猫じゃらし（柄と先）、ブラシ。使う間だけ見せる */
 export function catThings() {

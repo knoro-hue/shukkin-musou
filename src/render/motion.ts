@@ -196,19 +196,34 @@ const MAP: Record<string, (t: number) => Play> = {
     ground: 'free',
     add: { legL1: [0.13, 0, 0], legR1: [-0.15, 0, 0], head: [-0.06, 0, 0] },
   }),
-  /** 椅子に掛けて、両手で本を開く */
+  /** 椅子に掛けて、両手で本を開く。目で行を追う。腕は config/rites.ts の形に合わせる */
   sitRead: (t) => ({
     ...seated('sit')(t),
-    over: { clip: 'drive', t: 0.2, bones: ARMS },
-    add: { head: [0.3 + S(t * 0.6) * 0.03, S(t * 0.8) * 0.1, 0] },
+    add: { head: [0.26 + S(t * 0.6) * 0.02, S(t * 1.7) * 0.07, 0] },
+  }),
+  /** 机に向かって、模型を組む */
+  craft: (t) => ({
+    ...seated('sit')(t),
+    add: { spine: [0.1, 0, 0], head: [0.24 + S(t * 0.7) * 0.03, 0.04 + S(t * 1.3) * 0.06, 0] },
+  }),
+  /** ひざの猫を見下ろす */
+  sitBrush: (t) => ({ ...seated('sit')(t), add: { head: [0.3, 0.06 + S(t * 0.8) * 0.05, 0] } }),
+  /** 猫じゃらしを振る */
+  wand: (t) => ({ ...loop('stand')(t), add: { head: [0.32, S(t * 1.1) * 0.08, 0] } }),
+  /** 開運の舞。ひざで拍を取り、体を左右へ流す */
+  dance: (t) => ({
+    ...loop('stand')(t),
+    add: {
+      spine: [0.02, S(t * 2.73) * 0.12, S(t * 2.73) * 0.07],
+      head: [0, S(t * 2.73) * 0.2, S(t * 2.73) * -0.06],
+    },
   }),
   /** 立って髪を洗う。腕は config/rites.ts の形に合わせる */
   lather: loop('stand'),
   /** 台に向かって料理する */
   cook: (t) => ({
     ...loop('stand')(t),
-    over: { clip: 'drive', t: t * 1.6, bones: ARMS, loop: true },
-    add: { head: [0.28 + S(t * 0.9) * 0.05, S(t * 0.7) * 0.06, 0] },
+    add: { spine: [0.13, 0, 0], torso: [0.08, 0, 0], head: [0.16 + S(t * 0.9) * 0.05, S(t * 0.7) * 0.06, 0] },
   }),
   dizzy: loop('zombieIdle'),
   // 回避：宙返り、側転、身を沈める
@@ -440,6 +455,11 @@ export function motion(name: string, t: number, out: Sample, more?: Brace): NonN
   if (p.over) read(p.over.clip, p.over.t, !!p.over.loop, out, p.over.bones);
   if (p.twin) mirror(out, ARM_L);
   if (p.add) add(out, p.add);
+  // 走る台の上でも、道を走るときと同じ腕の振りにする。台からはみ出さないよう、歩幅は抑える
+  if (name === 'jog') {
+    middle().forEach((q, i) => out.q[THIGH[i]].slerp(q, 0.38));
+    drive(out, t / CLIPS.run.dur - CLIPS.run.ph!, 0.95, 0.2);
+  }
   if (name.startsWith('hurt') && !uncorrected()) unbend(out);
   if (more && (more.low || more.tuck)) brace(out, more);
   return p.ground ?? 'planted';

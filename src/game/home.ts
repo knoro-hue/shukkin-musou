@@ -6,7 +6,7 @@ import { WORLD } from '../config/world';
 import { DRILLS, TRAIN } from '../config/training';
 import { TRAITS, type PathId } from '../config/crystal';
 import { actsLeft, cook, cuddle, drill, watch, sleepWell, wash } from '../life/training';
-import { BATH, CHAIR, DESK, KITCHEN } from '../stage/suite';
+import { BATH, BITES, CHAIR, DESK, KITCHEN, PAN_GRIP, PAN_YAW } from '../stage/suite';
 import { totalOf } from '../life/total';
 import { CARES, CATS, FOODS, type CareId } from '../config/cats';
 import { cared, feed, myCat, tend } from '../life/cats';
@@ -111,6 +111,7 @@ export abstract class HomeFlow extends WorkFlow {
     if (this.world.stage.tv) this.world.stage.tv.on = false;
     if (this.world.stage.book) this.world.stage.book.visible = false;
     for (const m of Object.values(this.world.stage.cares ?? {})) m.visible = false;
+    this.tidyUp();
     this.world.cam.focus = { x: x - 0.55, y: 0.95, z: z - 0.3, dist: 4.4, height: 1.55, yaw: -0.36, shift: 0.13 };
     this.world.cam.snap();
   }
@@ -249,6 +250,7 @@ export abstract class HomeFlow extends WorkFlow {
         p.sync(0);
       };
     this.homePose = 'stand';
+    this.tidyUp();
     if (k === 'str' || k === 'vit') {
       const g = GYM_AT[k === 'str' ? 'power' : 'tough'];
       at(g.x, g.z, g.dir, k === 'str' ? 'pushup' : 'jog', k === 'vit' ? 0.11 : 0);
@@ -267,10 +269,11 @@ export abstract class HomeFlow extends WorkFlow {
       cam.focus = { x: x - 0.15, y: 1.12, z: z - 0.1, dist: 3.1, height: 1.5, yaw: -0.32 };
     } else if (k === 'cook') {
       at(KITCHEN.x, KITCHEN.stand, 0, 'cook');
+      p.model.grasp = 'fist';
       cat.stay(KITCHEN.x + 1.35, KITCHEN.z + 0.95, -2.4);
       if (this.world.stage.steam)
         this.world.stage.steam.at = { p: [KITCHEN.x, KITCHEN.top + 0.05, KITCHEN.z - 0.02], w: 0.26, h: 0.85 };
-      cam.focus = { x: KITCHEN.x, y: 1.12, z: KITCHEN.z - 0.3, dist: 3.5, height: 1.65, yaw: 0.34 };
+      cam.focus = { x: KITCHEN.x, y: 1.13, z: KITCHEN.z - 0.35, dist: 2.35, height: 1.72, yaw: 0.5 };
     } else if (k === 'sleep') {
       // 立ち姿のまま、あおむけに倒す。首の付け根が枕の手前に来るよう、背の高さを測って合わせる
       at(BED_X, 0, 0, 'lie');
@@ -324,25 +327,27 @@ export abstract class HomeFlow extends WorkFlow {
       cam.focus = { x: x + 0.12, y: 0.24, z: z + 0.1, dist: 1.9, height: 0.8, yaw: 0.75 };
     } else if (k === 'play') {
       const [x, z] = CARE_AT;
-      at(x + 0.55, z - 0.35, -0.95, 'cook');
+      at(x + 0.55, z - 0.35, -0.95, 'wand');
+      p.model.grasp = 'fist';
       cat.pin('stand', x - 0.35, 0, z + 0.25, 2);
       cam.focus = { x: x - 0.12, y: 0.66, z, dist: 3, height: 1.1, yaw: 0.35 };
     } else if (k === 'brush') {
       // ひざの上に乗せて、背中をとかす
-      this.sitOn(SOFA, 'sitRead');
+      this.sitOn(SOFA, 'sitBrush');
+      p.model.grasp = 'fist';
       cat.pin('sleep', p.x - 0.32, SOFA.seat + 0.15, p.z + 0.05, 0.1);
       cam.focus = { x: p.x - 0.25, y: 0.72, z: p.z, dist: 1.9, height: 1.15, yaw: -0.85 };
     } else if (k === 'dex') {
-      this.sitOn(DESK, 'sitWork');
-      cat.stay(DESK.x + 0.95, DESK.z + 0.75, -0.6);
-      cam.focus = { x: DESK.x, y: 0.92, z: DESK.z + 0.2, dist: 2.9, height: 1.5, yaw: 0.42 };
+      this.sitOn(DESK, 'craft');
+      cat.stay(DESK.x + 1.0, DESK.z + 0.2, -0.6);
+      cam.focus = { x: DESK.x, y: 0.92, z: DESK.z + 0.2, dist: 2.3, height: 1.4, yaw: -0.5 };
     } else if (k === 'int') {
       this.sitOn(CHAIR, 'sitRead');
-      cat.stay(CHAIR.x + 0.95, CHAIR.z + 0.5, -0.9);
-      cam.focus = { x: CHAIR.x + 0.1, y: 0.82, z: CHAIR.z, dist: 2.8, height: 1.35, yaw: 0.25 };
+      cat.stay(CHAIR.x - 0.75, CHAIR.z + 0.55, 0.9);
+      cam.focus = { x: CHAIR.x + 0.1, y: 0.82, z: CHAIR.z, dist: 2.5, height: 1.4, yaw: 0.98 };
     } else {
       const [x, z] = HOME.floor;
-      at(x, z, 0.35, 'cheer');
+      at(x, z, 0.1, 'dance');
       cat.stay(x + 0.75, z + 0.25, 0.2);
       cam.focus = { x, y: 0.92, z, dist: 3.2, height: 1.4, yaw: 0.1 };
     }
@@ -604,18 +609,118 @@ export abstract class HomeFlow extends WorkFlow {
         events.popup(Math.floor(d.t / 1.4) % 2 ? 'すやすや' : 'ゴロゴロ', cat.x, 1.25, cat.z, 'say');
       }
     }
-    if (d.k === 'int') {
+    if (d.k === 'int' && book) {
+      // 両の手のひらの間に、紙の面を顔へ向けて置く
       m.group.updateMatrixWorld(true);
-      const [a, b] = ['handL', 'handR'].map((n) => m.bones[BONES.indexOf(n)].getWorldPosition(new THREE.Vector3())),
-        mid = a.add(b).multiplyScalar(0.5);
-      if (book) {
-        book.visible = true;
-        book.position.copy(mid);
-        book.rotation.set(0.85, this.player.dir, 0, 'YXZ');
-      }
+      book.visible = true;
+      book.position.copy(m.palmAt(0, new THREE.Vector3())).add(m.palmAt(1, new THREE.Vector3())).multiplyScalar(0.5);
+      book.rotation.set(-0.88, this.player.dir, 0, 'YXZ');
+      book.translateZ(0.03);
+      book.translateY(-0.012);
     }
+    if (d.k === 'cook') this.fry(d.t, was, loud);
+    if (d.k === 'dex') this.build(d.t);
+    if (d.k === 'luck') this.player.dir = 0.1 + Math.sin(d.t * 1.365) * 0.5;
     this.careTick(d.k, d.t, was, loud);
     if (loud && d.t >= d.sec) d.end();
+  }
+  /** 道具を元の場所へ戻し、手を離す */
+  private tidyUp() {
+    const T = this.world.stage.tools;
+    for (const c of this.player.model.carry) c.k = 0;
+    this.player.model.grasp = 'open';
+    this.reachK = 0;
+    if (!T) return;
+    T.food.visible = T.spatula.visible = T.part.visible = false;
+    T.pan.position.set(KITCHEN.x, KITCHEN.top + 0.012, KITCHEN.z - 0.02);
+    T.pan.rotation.set(0, PAN_YAW, 0);
+  }
+  /** 手が柄に届かない分（m） */ private reachK = 0;
+  /** 料理の1コマ：へらで混ぜ、ときどきフライパンをあおって具を返す。両手は道具の握る所へ運ぶ */
+  private fry(t: number, was: number, loud: boolean) {
+    const T = this.world.stage.tools,
+      { carry } = this.player.model;
+    if (!T) return;
+    const LOOP = 2.3,
+      STIR = 1.35,
+      k = Math.max(0, ((t % LOOP) - STIR) / (LOOP - STIR)),
+      // あおる間：手前へ引いて先を上げ、前へ押し出して受ける
+      heave = Math.sin(Math.min(1, k * 1.5) * Math.PI),
+      pan = T.pan;
+    pan.position.set(
+      KITCHEN.x,
+      KITCHEN.top + 0.012 + heave * 0.07,
+      KITCHEN.z - 0.02 - Math.sin(k * Math.PI * 2) * 0.05,
+    );
+    pan.rotation.set(-heave * 0.24, PAN_YAW, 0, 'YXZ');
+    // 腕の長さは人によって違う。前のコマで手が届かなかった分だけ、フライパンを手前へ寄せ、柄を起こす
+    const m = this.player.model,
+      miss = this.reachK;
+    pan.position.z -= miss * 0.75;
+    pan.rotation.x += miss * 1.6;
+    pan.updateMatrixWorld(true);
+    // 握った指の中に柄が通るよう、手のひらを柄の少し先・少し下へ
+    pan.localToWorld(carry[0].to.set(PAN_GRIP[0], PAN_GRIP[1] - 0.065, PAN_GRIP[2] + 0.03));
+    if (carry[0].k) {
+      const far = m.palmAt(0, new THREE.Vector3()).distanceTo(carry[0].to);
+      this.reachK = Math.min(0.2, Math.max(0, miss + (far - 0.03) * 0.12));
+    }
+    carry[0].k = 1;
+    // 具。混ぜる間は底で散らばり、あおると弧を描いて裏返る
+    const o = new THREE.Object3D();
+    for (let i = 0; i < BITES; i++) {
+      const a = i * 2.4 + (k ? STIR : t % LOOP) * 1.6 + Math.floor(t / LOOP),
+        r = 0.03 + 0.078 * Math.sqrt((i + 0.5) / BITES),
+        f = Math.max(0, Math.min(1, (k - 0.12 - (i % 5) * 0.03) / 0.62)),
+        up = 4 * f * (1 - f) * (0.15 + (i % 4) * 0.03);
+      o.position.set(Math.cos(a) * r, 0.02 + (i % 3) * 0.008, Math.sin(a) * r);
+      pan.localToWorld(o.position);
+      o.position.y += up;
+      o.rotation.set(f * Math.PI * 2, a, f * 3);
+      o.updateMatrix();
+      T.food.setMatrixAt(i, o.matrix);
+    }
+    T.food.instanceMatrix.needsUpdate = true;
+    T.food.visible = T.spatula.visible = true;
+    // へら。あおる間は、フライパンの外へ上げて待つ
+    const w = t * 5.2,
+      lift = Math.min(1, k * 6) * Math.min(1, (1 - k) * 6),
+      tip = new THREE.Vector3(
+        KITCHEN.x - 0.02 + Math.cos(w) * 0.05 - lift * 0.15,
+        KITCHEN.top + 0.045 + lift * 0.06,
+        KITCHEN.z - 0.04 + Math.sin(w) * 0.05 - lift * 0.12,
+      ),
+      hand = carry[1].to.set(tip.x - 0.13, tip.y + 0.2, tip.z - 0.17);
+    carry[1].k = 1;
+    if (t > 0.1) m.palmAt(1, T.spatula.position);
+    else T.spatula.position.copy(hand);
+    T.spatula.position.x += 0.012;
+    T.spatula.position.z += 0.012;
+    T.spatula.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), tip.sub(T.spatula.position).normalize());
+    if (loud && k > 0.15 && Math.max(0, ((was % LOOP) - STIR) / (LOOP - STIR)) <= 0.15) audio.sfx('push');
+  }
+  /** 模型作りの1コマ：皿の部品をつまみ、塔の上へ運んでのせる */
+  private build(t: number) {
+    const T = this.world.stage.tools,
+      { carry } = this.player.model;
+    if (!T) return;
+    const k = (t % 2.6) / 2.6,
+      ease = (x: number) => {
+        const q = Math.max(0, Math.min(1, x));
+        return q * q * (3 - 2 * q);
+      },
+      // 皿でつまむ → 塔へ → そっと置く → 戻る
+      go = ease((k - 0.12) / 0.28) - ease((k - 0.72) / 0.24),
+      y = DESK.top,
+      p = T.part.position.set(
+        DESK.x + 0.26 - go * 0.2,
+        y + 0.035 + go * 0.215 + Math.sin(go * Math.PI) * 0.06,
+        DESK.z + 0.4 + go * 0.05,
+      );
+    T.part.visible = k > 0.08 && k < 0.7;
+    carry[0].to.set(p.x + 0.015, p.y + 0.015, p.z - 0.055);
+    carry[1].to.set(DESK.x - 0.085, y + 0.075, DESK.z + 0.44);
+    carry[0].k = carry[1].k = 1;
   }
   /** 世話の1コマ：じゃらしの先を追って跳ぶ、背中をとかす */
   private careTick(k: Deed, t: number, was: number, loud: boolean) {
@@ -629,7 +734,7 @@ export abstract class HomeFlow extends WorkFlow {
       return;
     }
     m.group.updateMatrixWorld(true);
-    const hand = m.bones[BONES.indexOf('handR')].getWorldPosition(new THREE.Vector3());
+    const hand = m.palmAt(1, new THREE.Vector3());
     if (k === 'play') {
       const [x, z] = CARE_AT,
         // 先は左右に振れ、ときどき高く上がる。猫はそのたびに跳びつく
@@ -652,6 +757,8 @@ export abstract class HomeFlow extends WorkFlow {
     const s = (t * 0.9) % 1;
     T.brush.visible = true;
     T.brush.position.set(cat.x, cat.body.y + 0.27, cat.z + 0.16 - s * 0.34);
+    m.carry[1].to.copy(T.brush.position).setY(T.brush.position.y + 0.05);
+    m.carry[1].k = 1;
     if (beat(0.9)) {
       audio.sfx('swing');
       events.popup('ゴロゴロ', cat.x, 1.05, cat.z, 'say');

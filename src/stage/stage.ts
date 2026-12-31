@@ -293,6 +293,9 @@ export class Stage {
   get cares() {
     return this.scenery.cares;
   }
+  get tools() {
+    return this.scenery.tools;
+  }
   get book() {
     return this.scenery.book;
   }

@@ -939,6 +939,11 @@ export class CharModel {
     }
     this.fold(dt, snap);
   }
+  /** 手のひらの表面の真ん中（世界の座標）。0 が左、1 が右 */
+  palmAt(i: number, out: THREE.Vector3) {
+    const p = this.palm.at;
+    return this.bones[ARM[i][6]].localToWorld(out.set((i ? 1 : -1) * p.x * SURFACE, p.y, p.z));
+  }
   /** 術の手の形へ移る度合いと、いまの左右の手 [場所, 向き, ひじ, 指の曲げ] */ private riteK = 0;
   /** 前のコマで、左右の前腕が受け持ったねじれ */ private wring = [0, 0];
   private bow = 0;

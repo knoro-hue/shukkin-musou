@@ -48,7 +48,14 @@ export type RiteId =
   | 'rinse'
   | 'pressUp'
   | 'pressDown'
-  | 'pet';
+  | 'pet'
+  | 'reading'
+  | 'cooking'
+  | 'craft'
+  | 'brushing'
+  | 'wand'
+  | 'danceL'
+  | 'danceR';
 export const RITES: Record<RiteId, Rite> = {
   // 構え：開いた本を右手で胸の前に持ち、左手は下げておく
   book: {
@@ -170,6 +177,81 @@ export const RITES: Record<RiteId, Rite> = {
     rate: 8,
     square: true,
   },
+  // 本を読む：開いた本の左右の端を、表紙の裏から支える
+  reading: {
+    ...pair({
+      at: [0.25, -0.56, 0.6],
+      palm: [-0.25, 0.62, -0.75],
+      tip: [-0.5, 0.7, 0.6],
+      elbow: [0.8, -1, -0.1],
+      curl: 0.2,
+    }),
+    bow: 0.12,
+    rate: 9,
+  },
+  // 料理：左手でフライパンの柄を、右手でへらを握る。手の場所は、道具の動きに合わせて game/home.ts が運ぶ
+  cooking: {
+    L: {
+      at: [0.2, -0.75, 0.62],
+      palm: [-0.8, -0.55, -0.1],
+      tip: [-0.5, -0.7, 0.45],
+      elbow: [0.8, -0.7, -0.5],
+      curl: 0.95,
+    },
+    R: {
+      at: [0.3, -0.5, 0.62],
+      palm: [-0.65, -0.65, 0.2],
+      tip: [-0.5, -0.35, 0.8],
+      elbow: [0.9, -0.7, -0.4],
+      curl: 0.9,
+    },
+    bow: 0.18,
+    rate: 9,
+    square: true,
+  },
+  // 模型作り：右手で台を押さえ、左手の指先で部品をつまむ
+  craft: {
+    L: {
+      at: [0.3, -0.5, 0.75],
+      palm: [-0.5, -0.8, 0],
+      tip: [-0.45, -0.45, 0.75],
+      elbow: [0.9, -0.6, -0.3],
+      curl: 0.55,
+    },
+    R: { at: [0.25, -0.6, 0.8], palm: [-0.95, -0.2, 0], tip: [-0.15, -0.1, 1], elbow: [0.9, -0.6, -0.3], curl: 0.3 },
+    bow: 0.2,
+    rate: 9,
+  },
+  // ひざの猫をとかす：左手は背に添え、右手でブラシを握る
+  brushing: {
+    L: { at: [0.3, -0.75, 0.45], palm: [-0.2, -1, 0], tip: [-0.5, -0.1, 0.8], elbow: [0.9, -0.6, -0.3], curl: 0.3 },
+    R: { at: [0.3, -0.6, 0.5], palm: [0, -1, 0.1], tip: [-0.4, -0.2, 0.85], elbow: [0.9, -0.4, -0.3], curl: 0.75 },
+    bow: 0.12,
+    rate: 9,
+  },
+  // 猫じゃらしを振る：右手で柄を握り、左手は下ろしておく
+  wand: {
+    L: { at: [0.42, -0.95, 0.12], palm: [-1, 0, 0], tip: [0, -1, 0.15], elbow: [0.6, 0, -1], curl: 0.35 },
+    R: { at: [0.1, -0.55, 0.62], palm: [-0.8, -0.4, 0], tip: [-0.3, -0.5, 0.8], elbow: [0.8, -0.8, -0.2], curl: 0.95 },
+    bow: 0.12,
+    rate: 9,
+    square: true,
+  },
+  // 開運の舞：片手を高く返し、もう片手を胸の前へ流す。左右を入れ替えながら回る
+  danceL: {
+    L: { at: [0.5, 0.62, 0.35], palm: [0.2, 0.9, 0.3], tip: [0.85, 0.35, 0.2], elbow: [1, -0.6, -0.1], curl: 0.05 },
+    R: { at: [-0.12, -0.28, 0.6], palm: [-0.1, -0.95, 0.1], tip: [-0.95, 0.1, 0.3], elbow: [1, -0.4, 0], curl: 0.05 },
+    bow: -0.08,
+    rate: 5,
+    square: true,
+  },
+  danceR: {
+    L: { at: [-0.12, -0.28, 0.6], palm: [-0.1, -0.95, 0.1], tip: [-0.95, 0.1, 0.3], elbow: [1, -0.4, 0], curl: 0.05 },
+    R: { at: [0.5, 0.62, 0.35], palm: [0.2, 0.9, 0.3], tip: [0.85, 0.35, 0.2], elbow: [1, -0.6, -0.1], curl: 0.05 },
+    bow: -0.08,
+    rate: 5,
+    square: true,
+  },
   // 腕立て伏せ：手のひらを床（体の正面）へ向けて突く。伸ばした形と、ひじを張って沈んだ形
   pressUp: {
     ...pair({ at: [0.4, -0.17, 0.93], palm: [0, 0, 1], tip: [-0.12, 1, 0], elbow: [1, -0.7, -0.2], curl: 0 }),
@@ -215,9 +297,21 @@ const HANDS = new Set<string>([
   'grip',
   'thrust',
 ]);
+/** 自宅の動きの、手の形 */
+const DEEDS: Record<string, RiteId> = {
+  sitRead: 'reading',
+  cook: 'cooking',
+  craft: 'craft',
+  sitBrush: 'brushing',
+  wand: 'wand',
+};
+/** 開運の舞の、左右を入れ替える間（秒） */
+export const DANCE = 1.15;
 /** その姿勢の、手の形。術でないときは null */
 export const riteOf = (pose: string, t: number): RiteId | null =>
-  pose === 'mind'
+  DEEDS[pose] ??
+  (pose === 'dance' ? (Math.floor(t / DANCE) % 2 ? 'danceR' : 'danceL') : null) ??
+  (pose === 'mind'
     ? 'book'
     : pose === 'cuddle'
       ? 'pet'
@@ -237,4 +331,4 @@ export const riteOf = (pose: string, t: number): RiteId | null =>
                 : t < -0.09
                   ? 'aim'
                   : 'release'
-              : null;
+              : null);

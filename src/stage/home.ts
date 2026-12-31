@@ -8,7 +8,7 @@ import { Atlas, fitText, repeatTexture } from '../render/textures';
 import { disposeGroup, Panels } from './panels';
 import type { Scenery } from './scenery';
 import { BED, BED_X, quilt, SHAPES } from './furniture';
-import { catThings, BATH, book, kitchen, MONO, Shadow, shower, Steam, study, Tv } from './suite';
+import { catThings, homeTools, BATH, book, kitchen, MONO, Shadow, shower, Steam, study, Tv } from './suite';
 import { freshRoom, type Room } from '../life/room';
 
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -298,6 +298,8 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
   );
   novel.visible = false;
   group.add(novel);
+  const tools = homeTools();
+  group.add(tools.pan, tools.food, tools.spatula, tools.part);
   const cares = catThings();
   group.add(cares.bowl, cares.rod, cares.tip, cares.brush);
   const steam = new Steam();
@@ -409,6 +411,7 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
     tv: show,
     book: novel,
     cares,
+    tools,
     tuck(on, thick = 1) {
       cover[1].scale.y = thick;
       cover[1].position.y = BED.top * (1 - thick);

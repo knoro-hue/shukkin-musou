@@ -546,6 +546,7 @@ export class Game extends MenuFlow {
   private readonly meter = new Meter();
   // --- 毎フレーム ---
   /** 直近で最も長かった1コマ（秒） */ private dtMax = 0;
+  /** 最後に描いた時刻 */ private drawnAt = 0;
   private frame = (now: number) => {
     requestAnimationFrame(this.frame);
     const ms = now - this.last;
@@ -585,7 +586,12 @@ export class Game extends MenuFlow {
       this.ui.update(real);
     }
     const t1 = performance.now();
-    if (!this.veiled) this.draw();
+    // 止めている間は絵が変わらない。設定の反映のために、ときどきだけ描いて端末を休ませる
+    const idle = this.paused && !this.glass && now - this.drawnAt < 400;
+    if (!this.veiled && !idle) {
+      this.drawnAt = now;
+      this.draw();
+    }
     this.meter.spent(t1 - t0, performance.now() - t1);
   };
   /** 記録に付ける、いまの場面 */
