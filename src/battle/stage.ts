@@ -119,7 +119,9 @@ export function* staged(
         z: o.z + (Math.cos(a) * z - Math.sin(a) * x) * size,
       };
     },
-    scene: Scene = { F, f, a, name: grand?.name ?? m.name, grand, at },
+    // 奥義と最終奥義は、最後の一撃の直前に、決め台詞の帯をはさむ
+    finale = !!grand && want !== 'unit',
+    scene: Scene = { F, f, a, name: grand?.name ?? m.name, grand, at, finale },
     // 走り込みで残ったずれは、始めの一歩で消す
     slip = { x: from.x - at(first.z ?? 0, first.x).x, z: from.z - at(first.z ?? 0, first.x).z },
     pack = w.living.map((o) => ({ o, x: o.x - o0.x, z: o.z - o0.z })),
@@ -216,9 +218,18 @@ export function* staged(
     cue = 0,
     rite = 0,
     key: FoeMark | null = null,
-    gone = false;
+    gone = false,
+    vowed = !finale;
   while (F.clock < start + S.end) {
     const t = F.clock - start;
+    if (!vowed && t >= last.at - Math.max(0.16, last.whip + 0.04)) {
+      vowed = true;
+      w.events.finale(
+        grand!.cry ?? `${grand!.name}！`,
+        `${want === 'arte' ? 'arte' : 'special'}-${p.styleId}-cry`,
+        want === 'arte',
+      );
+    }
     // --- 次の一撃の段階を始める ---
     if (i < 0 || (i < S.hits.length - 1 && t >= S.hits[i].at + Math.min(0.12, (S.hits[i + 1].at - S.hits[i].at) / 2))) {
       const h = S.hits[++i],

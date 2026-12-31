@@ -112,8 +112,8 @@ export class Special {
         duck: FINISH_FEEL.duck.big,
         on: {
           STRIKE: () => {
-            audio.say(p.hero, `${this.key}-cry`);
-            if (d.cry) w.events.verse(d.cry, true);
+            if (this.key.startsWith('unit')) audio.say(p.hero, `${this.key}-cry`);
+            else w.events.finale(d.cry ?? `${d.name}！`, `${this.key}-cry`, this.arte);
           },
           BURST: () => b.id && this.art(b.id, 0, this.t),
         },

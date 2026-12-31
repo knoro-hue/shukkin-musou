@@ -34,6 +34,8 @@ export type Practice = 'command' | 'skill' | 'guard';
 export interface WorldEvents {
   popup(text: string, x: number, y: number, z: number, cls?: string): void;
   toast(text: string, sec?: number): void;
+  /** 奥義の最後の一撃の前。顔と決め台詞を大きく出す。key は声の鍵 */
+  finale(text: string, key: string, grand: boolean): void;
   cutin(title: string, line: string, el: Element, sec?: number): void;
   /** 詠唱と決め台詞の字幕。hit は決め台詞 */
   verse(text: string, hit: boolean): void;

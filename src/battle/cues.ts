@@ -21,6 +21,7 @@ export interface Scene {
   /** 攻める向き */ a: number;
   /** 技の名前 */ name: string;
   /** 奥義の台本。技なら null */ grand: SpecialDef | null;
+  /** 決め台詞は、最後の一撃の前の帯で言う */ finale?: boolean;
   /** 舞台の座標を、世界の座標へ直す */ at: (z: number, x?: number) => { x: number; z: number };
 }
 export const mid = (o: Foe): P3 => ({ x: o.x, y: o.y + Math.min(1.5, o.model.height * 0.55), z: o.z }),
@@ -387,8 +388,8 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   /** 決め台詞 */
   shout: ({ F }) => decree(F),
   /** 奥義の名前を、声と字幕で叫ぶ */
-  name: ({ F: { p, w }, grand }) => {
-    if (!grand) return;
+  name: ({ F: { p, w }, grand, finale }) => {
+    if (!grand || finale) return;
     w.events.verse(grand.name, true);
     audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
   },
@@ -403,8 +404,8 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     F.later(v, () => (D.ride = null));
   },
   /** 奥義の名前を、声だけで言う */
-  cry: ({ F: { p }, grand }) => {
-    if (grand) audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
+  cry: ({ F: { p }, grand, finale }) => {
+    if (grand && !finale) audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
   },
   /** 技名を出さない、顔と一言だけのカットイン */
   face: ({ F: { p, w }, grand }, v = 0.7) => {
@@ -1087,17 +1088,17 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       w.fx.blaze.flare(v.x, v.y, v.z, 0.4, p.hue, 0.14);
     }
   },
-  line: ({ F: { p, w }, grand }) => {
-    if (!grand) return;
+  line: ({ F: { p, w }, grand, finale }) => {
+    if (!grand || finale) return;
     // 声は技名か、台本に書いた決め台詞。字幕も同じ言葉にする
     w.events.verse(grand.cry ?? grand.name, true);
     audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
   },
   hush: () => audio.hush(0.12),
-  headline: ({ F: { p, w }, grand }, v = 2) => {
+  headline: ({ F: { p, w }, grand, finale }, v = 2) => {
     if (!grand) return;
     w.events.headline(grand.name, v);
-    audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
+    if (!finale) audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
   },
   charged: ({ F }, v = 0.3) => {
     const { p, w } = F;

@@ -784,6 +784,57 @@ export abstract class Hud {
     for (const a of c.getAnimations({ subtree: true })) a.cancel();
     c.classList.add('hide');
   }
+  /** 最後の一撃の前の帯。顔を大きく写し、決め台詞を画面いっぱいに叩きつける */
+  finale(text: string, face: string, long: number, grand: boolean) {
+    const c = this.el.cut,
+      q = <T extends HTMLElement>(k: string) => c.querySelector<T>(k)!,
+      L = [...text];
+    this.cutOff();
+    c.classList.add('grand', 'finale');
+    c.classList.toggle('last', grand);
+    q('.arc').innerHTML = sparks();
+    q('.plate em').textContent = q('span').textContent = q('.band b').innerHTML = '';
+    // 長い言葉は「・」で2行に分ける
+    const rows = L.length > 8 && text.includes('・') ? text.split('・') : [text];
+    c.style.setProperty('--n', String(Math.max(4, ...rows.map((t) => [...t].length))));
+    let n = 0;
+    q('.plate b').innerHTML = rows
+      .map((r) => `<s>${[...r].map((t) => `<i style="--i:${n++}">${t}</i>`).join('')}</s>`)
+      .join('');
+    q<HTMLImageElement>('img').src = face;
+    c.classList.remove('hide');
+    c.animate([{ opacity: 1 }, { opacity: 1, offset: 0.94 }, { opacity: 0 }], {
+      duration: long,
+      fill: 'both',
+    }).onfinish = () => c.classList.add('hide');
+    q('.band').animate(
+      [
+        { clipPath: 'polygon(0 50%, 100% 44%, 100% 46%, 0 52%)' },
+        { clipPath: 'polygon(0 9%, 100% 0, 100% 91%, 0 100%)', offset: 0.1 },
+        { clipPath: 'polygon(0 9%, 100% 0, 100% 91%, 0 100%)' },
+      ],
+      { duration: long, fill: 'both' },
+    );
+    q('img').animate(
+      [
+        { transform: 'translateX(-30%) scale(1.5)' },
+        { transform: 'none', offset: 0.13 },
+        { transform: 'translateX(1.5%) scale(1.07)' },
+      ],
+      { duration: long, fill: 'both' },
+    );
+    // 1文字ずつ、奥から叩きつける
+    const each = Math.min(48, (long * 0.42) / n);
+    for (const e of q('.plate').querySelectorAll<HTMLElement>('i'))
+      e.animate(
+        [
+          { transform: 'scale(4.2) rotate(-14deg)', opacity: 0 },
+          { transform: 'scale(0.92)', opacity: 1, offset: 0.7 },
+          { transform: 'none', opacity: 1 },
+        ],
+        { duration: 170, delay: 90 + Number(e.style.getPropertyValue('--i')) * each, fill: 'both' },
+      );
+  }
   /** 顔の帯。rank（奥義・最終奥義）を渡すと、帯のふちに電撃を走らせ、技名は下の帯に大きく出す */
   cutin(title: string, line: string, face: string, long = 1150, rank = '') {
     const c = this.el.cut,
@@ -791,6 +842,7 @@ export abstract class Hud {
     // 技名は「・」で2行に分け、顔のない右側に置く
     const parts = rank ? [title] : title.split('・');
     let n = 0;
+    c.classList.remove('finale', 'last');
     c.classList.toggle('grand', !!rank);
     q('.arc').innerHTML = rank ? sparks() : '';
     q('.plate em').textContent = rank;

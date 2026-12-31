@@ -1392,6 +1392,53 @@ button {
   background: #d8f0ff;
   padding: 2px 8px;
 }
+#cut.finale .band {
+  top: 13%;
+  height: 40%;
+}
+#cut.finale img {
+  object-position: 10% 50%;
+}
+#cut.finale .arc {
+  top: 13%;
+  height: 40%;
+}
+#cut.finale .plate {
+  top: 47%;
+  height: auto;
+  padding: 0;
+  clip-path: none;
+  background: none;
+  border: 0;
+  transform: none;
+}
+#cut.finale :is(.tx, .plate em),
+#cut.finale .plate::before,
+#cut.finale .plate::after {
+  display: none;
+}
+#cut.finale .plate b {
+  position: static;
+  translate: none;
+  rotate: -5deg;
+  text-align: center;
+  font-size: min(21cqw, calc(94cqw / var(--n)));
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  -webkit-text-stroke: 9px var(--void);
+  text-shadow:
+    0 0 22px #4aa8ff,
+    0 6px 0 var(--void);
+}
+#cut.finale .plate b s + s {
+  margin-left: 0;
+}
+#cut.finale::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #02060cc0;
+}
 #cut .plate b {
   position: absolute;
   right: calc(var(--sr) + 4cqw);
