@@ -25,9 +25,34 @@ describe('服', () => {
       expect(readCode(lookCode(p.outfit, p.on))).toEqual(p);
     }
   });
-  it('上着・パンツ・スカート・飾りが、どれも8種類以上ある', () => {
+  it('どの棚にも品物がそろっている。指輪・ネックレス・イヤリングは別々の棚に並ぶ', () => {
     for (const s of SHELF_IDS.filter((q) => q !== 'set'))
-      expect(WEAR_IDS.filter((id) => shelfOf(id) === s).length, s).toBeGreaterThanOrEqual(8);
+      expect(WEAR_IDS.filter((id) => shelfOf(id) === s).length, s).toBeGreaterThanOrEqual(
+        ['ring', 'necklace', 'ear'].includes(s) ? 5 : 8,
+      );
+    expect(shelfOf('chain')).toBe('necklace');
+    expect(shelfOf('hoops')).toBe('ear');
+    expect(shelfOf('goldring')).toBe('ring');
+    expect(shelfOf('whitesneaker')).toBe('shoes');
+  });
+  it('高級の服に柄は無い', () => {
+    for (const id of WEAR_IDS) {
+      const g = garment(id);
+      if (g.genre === '高級' && g.print) expect(g.print, id).toBe('leather');
+    }
+  });
+  it('革・ブルゾン・パーカーは、背広の型紙ではなく専用の仕立てで作る', () => {
+    for (const id of WEAR_IDS) {
+      const g = garment(id);
+      if (g.part === 'top' && ['革', 'アウトドア', 'ミリタリー', 'スポーツ', 'カジュアル'].includes(g.genre))
+        expect(g.style, id).toBeTruthy();
+    }
+  });
+  it('首もとに着けていた首飾りは、古い保存からネックレスへ移る', () => {
+    const l = newLife(1);
+    l.closet.items = ['chain'];
+    l.closet.on = { neck: 'chain' };
+    expect(reviveLife(l).closet.on).toEqual({ necklace: 'chain' });
   });
   it('説明の数字は、実際の性能と同じ', () => {
     const { value } = OUTFITS.vest;
@@ -79,7 +104,7 @@ describe('服', () => {
   it('着せ替えの鍵から、要る素材が決まる', () => {
     expect(readCode('suit+denim+pleats')).toEqual({ outfit: 'suit', on: { top: 'denim', bottom: 'pleats' } });
     expect(topOf('suit+trench')).toBe('coat');
-    expect(needs('f-knit+denim+wideslacks+redtie').sort()).toEqual(['f-knit', 'f-suit', 'f-tweed']);
+    expect(needs('f-knit+denim+wideslacks+redtie').sort()).toEqual(['f-coat', 'f-knit', 'f-suit']);
     expect(needs('m-vest')).toEqual(['m-vest']);
   });
   it('一式の値段は、すべて決まっている', () => {

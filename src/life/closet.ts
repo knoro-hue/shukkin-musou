@@ -1,5 +1,5 @@
 import { OUTFITS, OUTFIT_IDS, type OutfitId } from '../config/heroes';
-import { freshCloset, garment, isWear, PART_IDS, SUIT_PRICE, WEAR_IDS, type WearId } from '../config/wear';
+import { freshCloset, garment, isWear, SUIT_PRICE, WEAR_IDS, type WearId } from '../config/wear';
 import type { Life } from './life';
 
 export type AnyWear = OutfitId | WearId;
@@ -50,8 +50,7 @@ export function reviveCloset(l: Life) {
         on: {},
       }
     : base;
-  for (const p of PART_IDS) {
-    const id = c?.on?.[p];
-    if (id && isWear(id) && garment(id).part === p && l.closet.items.includes(id)) l.closet.on[p] = id;
-  }
+  // 分類が変わった服（首飾りなど）も、いまの部位へ移して着たままにする
+  for (const id of Object.values(c?.on ?? {}))
+    if (isWear(id) && l.closet.items.includes(id)) l.closet.on[garment(id).part] = id;
 }

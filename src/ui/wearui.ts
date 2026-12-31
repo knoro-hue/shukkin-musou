@@ -17,7 +17,7 @@ import { yen, type Life } from '../life/life';
 import { GachaUi } from './gachaui';
 
 /** 姿見の見え方。full は、画面いっぱいの全身 */
-export type View = 'set' | 'top' | 'low' | 'neck' | 'head' | 'full';
+export type View = 'set' | 'top' | 'low' | 'neck' | 'head' | 'foot' | 'hand' | 'full';
 /** 着替えと買い物の操作。できたら空文字、できなければ理由が返る */
 export interface WearActions {
   /** 姿見を出す / しまう */ mirror(on: boolean): void;
@@ -136,12 +136,19 @@ export abstract class WearUi extends GachaUi {
       part = this.want && !isSet(this.want) ? garment(this.want).part : null;
     a.look(
       at === 'acc'
-        ? part === 'hand'
-          ? 'top'
-          : part === 'neck'
-            ? 'neck'
-            : 'head'
-        : ({ set: 'set', top: 'top', pants: 'low', skirt: 'low' } as const)[at],
+        ? (({ hand: 'top', neck: 'neck' } as Record<string, View>)[part!] ?? 'head')
+        : (
+            {
+              set: 'set',
+              top: 'top',
+              pants: 'low',
+              skirt: 'low',
+              shoes: 'foot',
+              ring: 'hand',
+              necklace: 'neck',
+              ear: 'head',
+            } as const
+          )[at],
     );
   }
   /** 全身だけを、画面いっぱいに映す */

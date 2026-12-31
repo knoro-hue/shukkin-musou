@@ -31,6 +31,8 @@ const VIEWS: Record<View, [number, number, number, number]> = {
   low: [0.3, 2.6, 0.05, 0.28],
   neck: [0.78, 1.7, 0.05, 0.28],
   head: [0.88, 1.4, 0.05, 0.28],
+  foot: [0.1, 1.5, 0.05, 0.28],
+  hand: [0.47, 1.3, 0.05, 0.36],
   full: [0.47, 2.25, 0.02, 0],
 };
 /** 題名・主人公選び・再開・一時停止 */
@@ -418,8 +420,8 @@ export abstract class MenuFlow extends BattleFlow {
         g.save();
       },
       suit = (id: AnyWear) => {
-        // 頭の飾りのほかは、モデルの服の上には着られない
-        if (id in OUTFITS || garment(id as never).part !== 'face') g.takeBody(false);
+        // 頭と耳の飾りのほかは、モデルの服の上には着られない
+        if (id in OUTFITS || !['face', 'ear'].includes(garment(id as never).part)) g.takeBody(false);
       };
     return {
       mirror: (on) => g.mirror(on),

@@ -10,8 +10,12 @@ const cyl = (r0: number, r1: number, h: number, n = 10) => new THREE.CylinderGeo
 const sph = (r: number, w = 10, h = 8) => new THREE.SphereGeometry(r, w, h);
 const PI = Math.PI;
 
-/** 着ている服の素材の名前。cut は型紙（f＝女性用、m＝男性用）、outfit は一式か、着せ替えの並び（config/wear.ts の lookCode） */
-export const suitName = (cut: 'f' | 'm', outfit: string) => `${cut}-${outfit}`;
+/**
+ * 着ている服の素材の名前。cut は型紙（f＝女性用、m＝男性用）、outfit は一式か、着せ替えの並び（config/wear.ts の lookCode）。
+ * 一式だけのときも「+」を付け、襟を仕立て直した姿にする（closet.ts）
+ */
+export const suitName = (cut: 'f' | 'm', outfit: string) =>
+  outfit.includes('+') ? `${cut}-${outfit}` : `${cut}-${outfit}+`;
 /** 主人公の服と骨。頭はなく、モデルを着るまでは見えない（vrm.ts の Avatar） */
 export const heroModel = (cut: 'f' | 'm', outfit = 'suit') => {
   const m = figure({

@@ -10,7 +10,7 @@ import { Springs, still, type Sway } from './spring';
 import { bundles } from './strands';
 import { luma, mean } from './people';
 import { makeCanvas } from './textures';
-import { TRIMS, type Colors } from '../config/avatars';
+import { AVATARS, TRIMS, type AvatarId, type Colors } from '../config/avatars';
 import { isTouch } from './tier';
 import type { WearId } from '../config/wear';
 import { headgear, type Skullcap } from './headgear';
@@ -76,13 +76,17 @@ const SIDES = [
     knee: '.46',
     top: '.93',
   },
-  /** 体つき。脚を長く、胴を短くし、腰から下の布を細く見せる */ FIGURE = {
+  /**
+   * 体つき。脚を長く、胴を短くし、腰から下の布を細く見せる。
+   * shoulder は肩先までの長さ、chest は胸の幅、waist はくびれ、hips は腰の太さ。型紙（f / m）ごとに変える
+   */
+  FIGURE = {
     leg: 1.2,
     trunk: 0.82,
-    hips: 0.87,
-    waist: 0.92,
     thigh: 0.78,
     shin: 0.76,
+    f: { shoulder: 1.28, chest: 1.05, waist: 0.84, hips: 0.88 },
+    m: { shoulder: 1.38, chest: 1.08, waist: 0.88, hips: 0.82 },
   },
   /** 髪の骨に足す風の強さ、束ごとのやわらかさの幅 */ BREEZE = { wind: 5, soft: [0.85, 1.25], drag: [1.05, 1.5] },
   /** 体の移動のうち、揺れに伝えない割合。[髪, 服] */ CARRY = [0.68, 0.92],
@@ -367,16 +371,19 @@ export class VrmBody {
       was = new Map<THREE.Object3D, THREE.Matrix4>(),
       now = new Map<THREE.Object3D, THREE.Matrix4>(),
       at = (o: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(was.get(o)!),
+      { shoulder } = this.shape,
       size = (n: string) =>
-        /Eye|jaw|head/.test(n)
-          ? new THREE.Vector3(1, 1, 1)
-          : /UpperArm|LowerArm/.test(n)
-            ? new THREE.Vector3(k, w, w)
-            : /Leg/.test(n)
-              ? new THREE.Vector3(w, k * FIGURE.leg, w)
-              : /hips|spine|hest|neck/.test(n)
-                ? new THREE.Vector3(w, k * FIGURE.trunk, w)
-                : new THREE.Vector3(w, w, w);
+        /Shoulder/.test(n)
+          ? new THREE.Vector3(w * shoulder, w, w)
+          : /Eye|jaw|head/.test(n)
+            ? new THREE.Vector3(1, 1, 1)
+            : /UpperArm|LowerArm/.test(n)
+              ? new THREE.Vector3(k, w, w)
+              : /Leg/.test(n)
+                ? new THREE.Vector3(w, k * FIGURE.leg, w)
+                : /hips|spine|hest|neck/.test(n)
+                  ? new THREE.Vector3(w, k * FIGURE.trunk, w)
+                  : new THREE.Vector3(w, w, w);
     root.updateMatrixWorld(true);
     root.traverse((o) => was.set(o, o.matrixWorld.clone()));
     for (const n of Object.keys(h.humanBones) as VRMHumanBoneName[]) {
@@ -433,9 +440,12 @@ export class VrmBody {
     this.vrm.springBoneManager?.setInitState();
   }
 
+  /** 体つきの倍率。自分のVRMは女性用の値 */
+  private get shape() {
+    return FIGURE[AVATARS[this.id as AvatarId]?.cut ?? 'f'];
+  }
   /** 頭の寸法 */ private cap!: Skullcap;
-  private hat: THREE.Group | null = null;
-  private hatId: WearId | null = null;
+  private decks: Partial<Record<'face' | 'ear', { id: WearId; o: THREE.Group }>> = {};
   /** 立ち姿のうちに、目の位置と髪の大きさを測る */
   private gauge(): Skullcap {
     const h = this.vrm.humanoid,
@@ -447,7 +457,8 @@ export class VrmBody {
       face: number[] = [],
       up: number[] = [],
       out: number[] = [],
-      deep: number[] = [];
+      deep: number[] = [],
+      lobe: THREE.Vector3[] = [];
     this.vrm.scene.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
       if (!m.isSkinnedMesh) return;
@@ -461,6 +472,8 @@ export class VrmBody {
           y = V.y - eye.y,
           z = V.z * f;
         if (skin && !hair && Math.abs(y) < 0.012 && x < eye.x * 2.4 && x > eye.x * 0.8) face.push(z);
+        // 耳は、顔の面のいちばん外へ張り出した所
+        if (skin && !hair && y < 0.03 && y > -0.05 && z < eye.z) lobe.push(new THREE.Vector3(x, V.y, z));
         if (!hair) continue;
         if (x < 0.05) up.push(V.y);
         if (Math.abs(y) < 0.03 && Math.abs(z) < 0.07) out.push(x);
@@ -469,29 +482,43 @@ export class VrmBody {
     });
     const at = (L: number[], k: number, no: number) =>
       L.length ? L.sort((p, q) => p - q)[Math.min(L.length - 1, Math.floor(L.length * k))] : no;
+    const most = Math.max(0.06, ...lobe.map((p) => p.x)),
+      // 耳の下の端が耳たぶ
+      edge = lobe.filter((p) => p.x > most * 0.86).sort((p, q) => p.y - q.y),
+      ear = edge.length
+        ? edge
+            .slice(0, 5)
+            .reduce((p, q) => p.add(q), new THREE.Vector3())
+            .divideScalar(Math.min(5, edge.length))
+        : new THREE.Vector3(most, eye.y - 0.03, 0);
     return {
       eye,
+      ear,
       face: at(face, 0.9, eye.z + 0.045),
       top: at(up, 0.97, 0.22),
       wide: at(out, 0.93, 0.1),
       mid: (at(deep, 0.04, -0.09) + at(deep, 0.96, 0.09)) / 2,
     };
   }
-  /** 頭と顔の飾りを替える。null で外す */
-  deck(id: WearId | null) {
-    if (id === this.hatId) return;
-    this.hatId = id;
-    if (this.hat) {
-      this.hat.removeFromParent();
-      const [m, line] = this.hat.children as THREE.Mesh[];
-      m.geometry.dispose();
-      for (const q of [m, line]) (q.material as THREE.Material).dispose();
-      this.hat = null;
+  /** 頭と顔、耳の飾りを替える */
+  deck(on: Partial<Record<'face' | 'ear', WearId>>) {
+    for (const p of ['face', 'ear'] as const) {
+      const id = on[p] ?? null,
+        old = this.decks[p];
+      if (id === (old?.id ?? null)) continue;
+      if (old) {
+        old.o.removeFromParent();
+        const [m, line] = old.o.children as THREE.Mesh[];
+        m.geometry.dispose();
+        for (const q of [m, line]) (q.material as THREE.Material).dispose();
+        delete this.decks[p];
+      }
+      if (!id) continue;
+      const o = headgear(id, this.cap);
+      if (this.old) o.rotation.y = Math.PI;
+      this.vrm.humanoid.getNormalizedBoneNode('head')!.add(o);
+      this.decks[p] = { id, o };
     }
-    if (!id) return;
-    this.hat = headgear(id, this.cap);
-    if (this.old) this.hat.rotation.y = Math.PI;
-    this.vrm.humanoid.getNormalizedBoneNode('head')!.add(this.hat);
   }
 
   /** 顔の肌の色 */ readonly skin = new THREE.Color(1, 1, 1);
@@ -1010,14 +1037,15 @@ export class VrmBody {
       ['hand', 0.9],
       ['fing1', 0.9],
       ['fing2', 0.9],
-      ['hips', FIGURE.hips],
-      ['spine', FIGURE.waist],
+      ['hips', this.shape.hips],
+      ['spine', this.shape.waist],
       ['leg1', FIGURE.thigh],
       ['leg2', FIGURE.shin],
     ] as const) {
       size[n][0] *= k;
       size[n][2] *= k;
     }
+    size.torso[0] *= this.shape.chest;
     this.heel = m.jointY('footL') * foot;
     this.sizes = [...node].map(([from, to]) => ({
       from,
@@ -1162,9 +1190,9 @@ export class Avatar {
     m?.cover(this);
     this.body.attach(m);
   }
-  /** 頭と顔の飾り */
-  deck(id: WearId | null) {
-    this.body.deck(id);
+  /** 頭と顔、耳の飾り */
+  deck(on: Partial<Record<'face' | 'ear', WearId>>) {
+    this.body.deck(on);
   }
   goHome() {
     this.wear(this.home);

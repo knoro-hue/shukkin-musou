@@ -277,7 +277,7 @@ export abstract class Flow {
         AVATAR.body = new Avatar(
           await parseVrm(data, whole ? 'all' : 'head', file ? '' : style.who, file ? 1 : this.kit.tall),
         );
-        AVATAR.body.deck(this.worn.on.face ?? null);
+        AVATAR.body.deck(this.worn.on);
         this.paint();
         this.player.suitUp();
         this.player.sync(0);
@@ -311,7 +311,7 @@ export abstract class Flow {
     void stockAll([
       ...AVATAR_IDS.map((id) => `models/${id}.vrm`),
       ...(['f', 'm'] as const).flatMap((c) =>
-        OUTFIT_IDS.flatMap((o) => ['bin', 'webp'].map((x) => `people/${suitName(c, o)}.${x}`)),
+        OUTFIT_IDS.flatMap((o) => ['bin', 'webp'].map((x) => `people/${c}-${o}.${x}`)),
       ),
     ]);
   }
@@ -330,7 +330,7 @@ export abstract class Flow {
   /** 選んだ服装にする。素材がまだ無ければ、届くまで標準の服で待つ */
   protected dress() {
     if (!this.file && this.whole !== null && this.whole !== this.wantsWhole) void this.compose();
-    AVATAR.body?.deck(this.worn.on.face ?? null);
+    AVATAR.body?.deck(this.worn.on);
     const { hero } = this.life,
       code = () => lookCode(this.worn.outfit, this.worn.on),
       outfit = code(),

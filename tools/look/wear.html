@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8" /><title>服の確認</title
+><style>
+  body {
+    margin: 0;
+  }
+  canvas {
+    display: block;
+  }
+</style>
+<script type="module">
+  import { loadKit } from '../../src/save/fetchkit.ts';
+  await loadKit();
+  await import('./wear.ts');
+</script>

@@ -10,6 +10,7 @@ export interface Skullcap {
   /** 髪のてっぺん、耳の高さでの髪の横幅、頭の前後の真ん中 */ top: number;
   wide: number;
   mid: number;
+  /** 左の耳たぶ */ ear: THREE.Vector3;
 }
 const PI = Math.PI,
   num = (hex: string) => parseInt(hex.slice(1), 16);
@@ -33,7 +34,27 @@ function shapeOf(id: WearId, k: Skullcap): THREE.BufferGeometry {
         mid + Math.sin(tip) * (w + lift),
       ];
     };
-  if (d.genre === 'めがね' || id === 'platinum') {
+  if (d.part === 'ear') {
+    for (const s of [1, -1]) {
+      const { x, y, z } = k.ear,
+        at = (dy: number, dx = 0.002, dz = 0): [number, number, number] => [(x + dx) * s, y + dy, z + 0.004 + dz],
+        ball = (r: number, c: number, p: [number, number, number], sc: [number, number, number] = [1, 1, 1]) =>
+          add(new THREE.SphereGeometry(r, 14, 10), c, p, { s: sc, line: 0.12 });
+      if (d.gem === 'hoop')
+        add(new THREE.TorusGeometry(0.0085, 0.0011, 8, 26).rotateY(PI / 2 - 0.5 * s), a, at(-0.0085), { line: 0.12 });
+      else if (d.gem === 'bar') {
+        ball(0.0018, a, at(0));
+        add(new THREE.CylinderGeometry(0.0009, 0.0009, 0.024, 8), a, at(-0.0135), { line: 0.12 });
+      } else if (d.gem === 'drop') {
+        ball(0.0018, a, at(0));
+        add(new THREE.CylinderGeometry(0.0005, 0.0005, 0.009, 6), a, at(-0.005), { line: 0 });
+        ball(0.0036, b, at(-0.0125), [1, 1.45, 1]);
+      } else if (d.gem === 'stone') {
+        ball(0.0036, a, at(0, 0.0005));
+        ball(0.0029, b, at(0, 0.0032));
+      } else ball(d.gem === 'pearls' ? 0.0038 : 0.0024, a, at(0));
+    }
+  } else if (d.genre === 'めがね' || id === 'platinum') {
     const x = e.x * 1.76,
       y = e.y - 0.004,
       z = k.face + 0.011,

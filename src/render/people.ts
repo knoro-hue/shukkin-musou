@@ -453,7 +453,8 @@ function drape(g: THREE.BufferGeometry, at: (name: string) => THREE.Vector3) {
         for (let k = 0; k < 4; k++) if (list.includes(sk.getComponent(i, k))) w += wt.getComponent(i, k);
         return w;
       },
-      top = u < 0.4375 && v < 0.4375,
+      // 上着と、その上に付けた襟やポケット（blouson.ts の布見本）は、同じだけ動かす
+      top = (u < 0.4375 && v < 0.4375) || (v > 0.875 && u > 0.4688 && u < 0.9375),
       pants = u > 0.4375 && u < 0.75 && v > 0.328 && v < 0.5625;
     // 着せ替えのスカートは、作るときに形を整えてある
     if (isHair(u, v) || isSkin(u, v) || (g.userData.skirt && u > 0.4375 && u < 0.75 && v > 0.3125)) continue;
