@@ -15,6 +15,14 @@
   1,
   "[furious, shouting]<forceful>参る！</forceful>"
  ],
+ "fumiriya/arte-psy": [
+  7,
+  "[cold, menacing]最終奥義、黒龍殺。"
+ ],
+ "fumiriya/arte-psy-cry": [
+  3,
+  "[furious, shouting]<forceful>いでよ！黒龍！</forceful>"
+ ],
  "fumiriya/arte-rulers": [
   7,
   "[cold, menacing]最終奥義、九十九乱舞。"
@@ -22,6 +30,14 @@
  "fumiriya/arte-rulers-cry": [
   1,
   "[furious, shouting]<forceful>この刃で眠れ！</forceful>"
+ ],
+ "fumiriya/arte-stapler": [
+  7,
+  "[cold, menacing]最終奥義、終焉の裁き。"
+ ],
+ "fumiriya/arte-stapler-cry": [
+  7,
+  "[furious, shouting]<forceful>雷神よ、裁きを下せ！</forceful>"
  ],
  "fumiriya/special-fists": [
   3,
@@ -62,6 +78,18 @@
  "fumiriya/special-stapler-cry": [
   7,
   "[furious, shouting]<forceful>死ね！</forceful>"
+ ],
+ "fumiriya/win-1": [
+  7,
+  "[arrogant, dramatic, menacing]俺の中の獣が、まだ足りぬと吠えている。"
+ ],
+ "fumiriya/win-2": [
+  7,
+  "[arrogant, dramatic, menacing]神に祈れ。俺が、その神も喰らう。"
+ ],
+ "fumiriya/win-3": [
+  7,
+  "[arrogant, dramatic, menacing]終焉とは、俺の名だ。刻んでおけ。"
  ],
  "shibu/arte-fists": [
   7,
@@ -212,8 +240,8 @@
   "[cool, confident, dramatic]これでも喰らえ。"
  ],
  "shino/chant-fists-5": [
-  3,
-  "[cool, confident, dramatic]急所は見えた。"
+  5,
+  "[cool, confident, dramatic]急所は見えた"
  ],
  "shino/chant-harisen-1": [
   7,
@@ -284,7 +312,7 @@
   "[cool, confident, dramatic]十字に眠れ"
  ],
  "shino/chant-stapler-1": [
-  7,
+  4,
   "[cool, confident, dramatic]耐えれるか。"
  ],
  "shino/chant-stapler-2": [
