@@ -68,9 +68,9 @@ const LIVE: Mode[] = ['play', 'dead', 'reveal', 'ending', 'lift', 'victory'];
 /** 1回に進める時間の上限。低fpsでも速度と当たり判定を変えない */
 
 /** 奥義の前の帯を見せる長さの、下限と上限（秒） */
-const STILL = [1.1, 1.7] as const;
+const STILL = [1.1, 2] as const;
 /** 最後の一撃の前の帯の長さ（秒） */
-const FINALE = [0.95, 1.6] as const;
+const FINALE = [0.95, 2.4] as const;
 /** 全体の組み立てと、毎フレームの処理 */
 export class Game extends MenuFlow {
   private last = 0;
@@ -404,7 +404,7 @@ export class Game extends MenuFlow {
       },
       finale: (text, key, grand) => {
         // 言い終わりの余韻に、最後の一撃が重なる
-        const sec = clamp(audio.say(this.player.hero, key) * 0.8, FINALE[0], FINALE[1]);
+        const sec = clamp(audio.say(this.player.hero, key) * 0.85, FINALE[0], FINALE[1]);
         audio.cutin();
         audio.sfx('inhale');
         this.ui.finale(text, this.face(), sec * 1000 + 90, grand);

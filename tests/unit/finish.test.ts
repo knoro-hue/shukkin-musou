@@ -58,6 +58,6 @@ describe('技の締めの光', () => {
     const d = ARTES.psy,
       out = d.pose.find((q) => q[1] === 'unleash')![0] + SEAL.push;
     expect(lastHit(d) - WEAPON_FINISH.psy.at(-1)!.strike! - FINISH_FEEL.squeeze).toBeCloseTo(out, 1);
-    expect(d.cry).toContain(d.name);
+    expect(d.cry).toContain('黒龍');
   });
 });

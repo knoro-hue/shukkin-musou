@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AROUND, CORE, EDGES, NODE, NODES, PATHS, type Node } from '../config/crystal';
+import { AROUND, CORE, EDGES, NODE, NODES, PATHS, radiusOf, WEB, type Node } from '../config/crystal';
 import { isLit, isNext } from '../life/crystal';
 import type { Life } from '../life/life';
 import { cloud, GLOW, heavens, rand, SPARK, UV } from './space';
@@ -12,14 +12,15 @@ import { makeCanvas } from './textures';
 const TAU = Math.PI * 2,
   /** 弾ける光の、同時に出せる数と、1つの粒の数 */ BURSTS = 5,
   BITS = 54,
-  /** 札に隠れない所の真ん中を、画面の中央からどれだけ上へずらすか（画面の丈に対する割合） */ LIFT = 0.1,
+  /** 札に隠れない所の真ん中を、画面の中央からどれだけ上へずらすか（画面の丈に対する割合） */ LIFT = 0.145,
   /** 線の刻み */ CUTS = 10,
   /** 画の縦の角度（度） */ FOV = 46,
   SPAN = 2 * Math.tan((FOV * Math.PI) / 360);
 /** 寄る・引くの限度と、開いたときの距離 */
-export const ZOOM = { near: 11, far: 66, home: 18.5 };
+export const ZOOM = { near: 11, far: 110, home: 18.5 };
+/** 盤の端までの半径（文字の分を含む） */ const EDGE = radiusOf(WEB.rings) + 1.1;
 /** 結晶の大きさ：ふつう、大きい、能力 */
-const SIZE = [0.4, 0.58, 0.72];
+const SIZE = [0.42, 0.5, 0.72];
 const placeOf = (id: string) => (id === CORE ? { x: 0, y: 0 } : NODE.get(id)!);
 const hueOf = (q: Node) => {
   const c = new THREE.Color(PATHS[q.path].color);
@@ -166,36 +167,42 @@ export class Cosmos {
     add(veil, -3);
     // --- 方向ごとの、淡い扇形の色
     const fan = new THREE.Mesh(
-      new THREE.PlaneGeometry(36, 36),
+      new THREE.PlaneGeometry(44, 44),
       new THREE.ShaderMaterial({
         ...GLOW,
         uniforms: { uC: { value: AROUND.map((p) => new THREE.Color(PATHS[p].color)) } },
         vertexShader: UV,
-        fragmentShader: `uniform vec3 uC[5]; varying vec2 v; void main() { vec2 p = v * 2. - 1.; float r = length(p) * 18., a = fract(atan(p.x, p.y) / 6.2832 + .1) * 5.; vec3 c = vec3(0.);
+        fragmentShader: `uniform vec3 uC[5]; varying vec2 v; void main() { vec2 p = v * 2. - 1.; float r = length(p) * 22., a = fract(atan(p.x, p.y) / 6.2832 + .1) * 5.; vec3 c = vec3(0.);
           for (int i = 0; i < 5; i++) { float d = abs(a - float(i) - .5); d = min(d, 5. - d); c += uC[i] * uC[i] * smoothstep(1., .1, d); }
-          float ring = smoothstep(.05, .0, abs(fract(r / 3.2) - .5) - .47) * .25; gl_FragColor = vec4(c * (.05 + .02 * ring) * smoothstep(17., 5., r), 1.);
+          float ring = smoothstep(.05, .0, abs(fract(r / 3.8) - .5) - .47) * .25; gl_FragColor = vec4(c * (.06 + .02 * ring) * smoothstep(21., 8., r), 1.);
           #include <colorspace_fragment>
         }`,
       }),
     );
     fan.position.z = -1.5;
     add(fan, -2);
-    // --- 線：つながる結晶の間を、少しだけたわんだ帯で結ぶ
+    // --- 線：放射線はまっすぐ、輪は蜘蛛の糸らしく、少しだけ内へたるませる
     const pos: number[] = [],
       way: number[] = [],
       col: number[] = [],
       idx: number[] = [];
-    EDGES.forEach(([a, b], n) => {
-      const A = placeOf(a),
-        B = placeOf(b),
-        dx = B.x - A.x,
+    const string = (
+      n: number,
+      A: { x: number; y: number },
+      B: { x: number; y: number },
+      ca: THREE.Color,
+      cb: THREE.Color,
+      slack: boolean,
+    ) => {
+      const dx = B.x - A.x,
         dy = B.y - A.y,
         L = Math.hypot(dx, dy),
         nx = -dy / L,
         ny = dx / L,
-        bow = Math.sin(n * 5.7) * 0.05 * L,
-        ca = a === CORE ? hueOf(NODE.get(b)!) : hueOf(NODE.get(a)!),
-        cb = hueOf(NODE.get(b)!);
+        mx = (A.x + B.x) / 2,
+        my = (A.y + B.y) / 2,
+        // 中心へ向かう側へ
+        bow = slack ? -Math.sign(nx * mx + ny * my) * 0.07 * L : 0;
       for (let i = 0; i <= CUTS; i++) {
         const k = i / CUTS,
           w = bow * 4 * k * (1 - k),
@@ -210,7 +217,23 @@ export class Cosmos {
           idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
         }
       }
+    };
+    EDGES.forEach(([a, b], n) => {
+      const q = NODE.get(b)!,
+        o = NODE.get(a);
+      string(n, placeOf(a), q, hueOf(o ?? q), hueOf(q), o?.ring === q.ring);
     });
+    // 結晶の無い、内側の糸の輪
+    const dim = new THREE.Color(0x4f6f90);
+    for (let ring = 1; ring <= WEB.bare; ring++)
+      for (let i = 0; i < WEB.spokes; i++) {
+        const p = (k: number) => {
+          const a = ((k - 1.5) / WEB.spokes) * TAU,
+            r = radiusOf(ring - WEB.bare);
+          return { x: Math.sin(a) * r, y: Math.cos(a) * r };
+        };
+        string(EDGES.length + (ring - 1) * WEB.spokes + i, p(i), p(i + 1), dim, dim, true);
+      }
     const wg = new THREE.BufferGeometry();
     wg.setIndex(idx);
     wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -269,8 +292,8 @@ export class Cosmos {
     );
     this.gems.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     add(this.gems, 3);
-    // --- 大きい結晶と能力の、うしろの輪
-    const bigs = NODES.map((q, i) => ({ q, i })).filter(({ q }) => q.size),
+    // --- 結晶のうしろの輪。ふつうの結晶はどれも同じ大きさの丸、能力だけ大きな六角
+    const bigs = NODES.map((q, i) => ({ q, i })),
       rg = new THREE.PlaneGeometry(2, 2),
       M = new THREE.Matrix4();
     this.ringState = new THREE.InstancedBufferAttribute(new Float32Array(bigs.length), 1).setUsage(
@@ -297,7 +320,7 @@ export class Cosmos {
       bigs.length,
     );
     bigs.forEach(({ q }, i) => {
-      const s = q.ability ? 1.02 : 0.76;
+      const s = q.ability ? 1.02 : 0.68;
       this.rings.setMatrixAt(i, M.makeScale(s, s, 1).setPosition(q.x, q.y, -0.2));
     });
     this.bigs = bigs.map(({ q }) => q);
@@ -392,7 +415,7 @@ export class Cosmos {
     this.route = new Set(route.map((q) => q.id));
     if (fresh) {
       this.at.set(0, 0, ZOOM.far);
-      this.look(spot.x * 0.7, spot.y * 0.7, ZOOM.home);
+      this.look(spot.x, spot.y, ZOOM.home);
     }
     const rank = (id: string) => (isLit(l, id) ? 3 : this.route.has(id) ? 2 : isNext(l, NODE.get(id)!) ? 1 : 0),
       W = this.wires.array as Float32Array,
@@ -401,6 +424,11 @@ export class Cosmos {
       const x = rank(a),
         y = rank(b);
       // 両方が灯っていれば光り、片方だけなら、次の一歩として薄く見せる
+      // 中心から出る糸は、灯った所だけを光らせる。全部が光ると、どこを灯したか分からない
+      if (a === CORE) {
+        W.fill(y >= 2 ? y : 0, n * each, (n + 1) * each);
+        return;
+      }
       W.fill(x === 3 && y === 3 ? 3 : x >= 2 && y >= 2 ? 2 : x === 3 || y === 3 ? 1 : 0, n * each, (n + 1) * each);
     });
     this.wires.needsUpdate = true;
@@ -408,15 +436,21 @@ export class Cosmos {
     this.ringState.needsUpdate = true;
   }
   hide() {
+    if (!this.on) return;
     this.on = false;
     this.shutT = this.time.value;
   }
   /** 見る所を変える。盤の外へは出ない */
   look(x: number, y: number, z = this.to.z, now = false) {
     const r = Math.hypot(x, y),
-      k = r > 14 ? 14 / r : 1;
+      top = radiusOf(WEB.rings),
+      k = r > top ? top / r : 1;
     this.to.set(x * k, y * k, Math.max(ZOOM.near, Math.min(ZOOM.far, z)));
     if (now) this.at.copy(this.to);
+  }
+  /** 盤の全体が画面の幅に収まる距離 */
+  whole(w: number, h: number) {
+    return Math.min(ZOOM.far, Math.max(h / w, 1.76) * ((EDGE * 2) / SPAN));
   }
   /** 灯した */
   spark(q: Node) {

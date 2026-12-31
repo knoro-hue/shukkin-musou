@@ -352,7 +352,7 @@ export const GREAT_KEYS = {
     K(5.32, CALM),
   ),
 
-  /** 真・煉獄殺：刃を前に立てて侍を呼び、闇の中で九つ斬る */
+  /** 煉獄殺：刃を前に立てて侍を呼び、闇の中で九つ斬る */
   kuyo: haste(
     PACE.kuyo,
     chain(

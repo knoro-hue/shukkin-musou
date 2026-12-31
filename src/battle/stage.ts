@@ -222,7 +222,7 @@ export function* staged(
     vowed = !finale;
   while (F.clock < start + S.end) {
     const t = F.clock - start;
-    if (!vowed && t >= last.at - Math.max(0.16, last.whip + 0.04)) {
+    if (!vowed && t >= (S.vow ?? last.at - Math.max(0.16, last.whip + 0.04))) {
       vowed = true;
       w.events.finale(
         grand!.cry ?? `${grand!.name}！`,

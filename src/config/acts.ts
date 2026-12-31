@@ -297,6 +297,7 @@ export interface Stage {
   cuts: readonly { t: number; shot: StageShot; side?: 1 | -1; blend?: number }[];
   cues: readonly (readonly [number, CueId, number?])[];
   end: number;
+  /** 決め台詞の帯をはさむ時刻。省くと、最後の一撃の直前 */ vow?: number;
   /** 天井を外す */ sky?: boolean;
   /** 台本の中に、自分のカットインがある。始めの名乗りは短くする */ own?: boolean;
   /** 場所の原点を、相手ではなく敵全員の真ん中にする。foe の高さは、それぞれの立つ所で全員に効く */ amid?: boolean;
@@ -672,7 +673,7 @@ export const STAGES = {
     ],
     end: 2.4,
   }),
-  /** 絶界・九十九乱舞 */
+  /** 九十九乱舞 */
   tsukumo: timed(PACE.tsukumo, {
     keys: 'tsukumo',
     gap: 4.4,
@@ -898,7 +899,7 @@ export const STAGES = {
     ],
     end: 3.6,
   }),
-  /** 終焉掌・無明崩壊 */
+  /** 無明崩壊 */
   mumyo: timed(PACE.mumyo, {
     keys: 'mumyo',
     gap: 3.1,
@@ -1514,6 +1515,8 @@ export const STAGES = {
       [2.2, 'grip'],
       [5.35, 'thrust'],
     ],
+    // 龍を呼び出す瞬間に言う。一撃を食らわせるのは、その龍
+    vow: 5.28,
     hits: [zap(10.2, 0.32, { show: 'chin', fling: [8, 9] })],
     cuts: [
       { t: 0, shot: 'arm' },
@@ -1544,7 +1547,7 @@ export const STAGES = {
     end: 12.5,
   }),
   // --- 銃 ---
-  /** 雷神・終焉の裁き：雷雲を呼び、狙いを付けて、雷そのものを撃つ。床をえぐりながら走り、相手をその場に打ち倒す */
+  /** 終焉の裁き：雷雲を呼び、狙いを付けて、雷そのものを撃つ。床をえぐりながら走り、相手をその場に打ち倒す */
   shinpan: {
     keys: 'shinpan',
     gap: 4,

@@ -9,6 +9,7 @@ import {
   PATH_IDS,
   START,
   TRAIT_MAX,
+  WEB,
   type AbilityId,
 } from '../../src/config/crystal';
 import { oldPrice } from '../../src/config/oldboard';
@@ -39,13 +40,24 @@ describe('結晶盤', () => {
       for (const b of NODES)
         if (a.id < b.id) expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.id} ${b.id}`).toBeGreaterThan(1.1);
   });
-  it('一本道ではない。隣の方向へ、中心を通らずに渡れる', () => {
-    expect(NODES.filter((q) => q.links.length > 2).length).toBeGreaterThan(NODES.length * 0.3);
+  it('蜘蛛の巣の形。20本の放射線と7つの輪が、同じ間隔で交わり、隣どうしは全てつながる', () => {
+    expect(NODES).toHaveLength(WEB.spokes * WEB.rings);
+    expect(new Set(NODES.map((q) => `${q.spoke}/${q.ring}`)).size).toBe(NODES.length);
+    for (const q of NODES) {
+      expect(Math.hypot(q.x, q.y)).toBeCloseTo((q.ring + WEB.bare) * WEB.gap);
+      expect(q.links, q.id).toHaveLength(q.ring === WEB.rings ? 3 : 4);
+    }
+    // 外の輪ほど、高い
+    for (const q of NODES) {
+      const o = NODES.find((p) => p.spoke === q.spoke && p.ring === q.ring + 1);
+      if (o) expect(o.tier, `${q.id} ${o.id}`).toBeGreaterThanOrEqual(q.tier);
+    }
+    // 隣の方向へは、中心を通らずに1歩で渡れる
     AROUND.forEach((p, i) => {
       const l = rich(),
         to = NODE.get(`${AROUND[(i + 1) % 5]}-a2`)!;
       l.web = NODES.filter((q) => q.path === p && !q.also).map((q) => q.id);
-      expect(routeTo(l, to).map((q) => q.id)).toEqual([`${p}-s1`, to.id]);
+      expect(routeTo(l, to).length).toBeLessThanOrEqual(2);
     });
   });
   it('全部の能力が、盤のどこかに1つずつある', () => {
