@@ -311,6 +311,7 @@ export class Trimmer {
   constructor(
     private out: Sewer,
     readonly s: Surface,
+    /** 裾が脚と一緒に揺れる服では、部品が沈まないように余分に浮かせる */ private plump = 0,
   ) {}
   /** 格子の布。f は横 u・縦 v（0〜1）から場所を返す。表は、u を右・v を下に見る側 */
   sheet(
@@ -374,7 +375,7 @@ export class Trimmer {
             y = lerp(lerp(a[1], b[1], u), lerp(f[1], e[1], u), v);
           const p: V3 = [x, y, this.s.at(x, y) + l];
           // わきへ回り込む所は、布に沈まないように浮かせる
-          return this.s.snap(p, l * 0.95);
+          return this.s.snap(p, l * 0.95 + this.plump);
         });
     if (edge) lay(line, lift - 0.0012, edge);
     lay(c, lift, 0);
@@ -396,12 +397,12 @@ export class Trimmer {
         k = (u - 0.5) * w,
         x = Q[i][0] - ((b[1] - a[1]) / l) * k,
         y = Q[i][1] + ((b[0] - a[0]) / l) * k;
-      return this.s.snap([x, y, this.s.at(x, y) + lift], lift * 0.95);
+      return this.s.snap([x, y, this.s.at(x, y) + lift], lift * 0.95 + this.plump);
     });
   }
   /** 丸い留め具 */
   stud(c: Dye, x: number, y: number, r: number, lift = 0.0065) {
-    const o = this.s.snap([x, y, this.s.at(x, y)], lift);
+    const o = this.s.snap([x, y, this.s.at(x, y)], lift + this.plump);
     for (const [d, k, l] of [
       ['dark', 1.28, -0.0008],
       [c, 1, 0.0004],
@@ -473,7 +474,7 @@ export function trim(
   /** 首もとの布の縁の、真ん中からの幅 */ edge: (y: number) => number,
 ) {
   const st = g.style!,
-    t = new Trimmer(out, s),
+    t = new Trimmer(out, s, g.loose ? 0.004 : 0),
     { ny, nz, hem } = z,
     e = gapOf(g, z),
     own: Dye = g.collar && g.collar !== g.dye ? 'collar' : 'cloth',
