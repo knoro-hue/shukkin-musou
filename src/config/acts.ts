@@ -188,6 +188,12 @@ export type CueId =
   | 'flit'
   | 'imbue'
   | 'rend'
+  /** 蹴り上げの風の刃 / 宙で風が体へ集まる / 竜巻のように回って落ちる。v は秒数 */
+  | 'updraft'
+  | 'inrush'
+  | 'cyclone'
+  /** 着地の瞬間に合わせた、巨大な X */
+  | 'crux'
   /** 床を砕く大爆発 / 霞の分身 / 周りを吸い込む回転。v は秒数 */
   | 'quake'
   | 'mirage'
@@ -266,6 +272,7 @@ type StageShot =
   | 'takeoff'
   | 'zenith'
   | 'dunk'
+  | 'drill'
   | 'skeet'
   | 'orbit'
   | 'heavenly'
@@ -542,7 +549,7 @@ export const STAGES = {
     ],
     end: 4,
   }),
-  soei: {
+  soei: timed(PACE.soei, {
     keys: 'soei',
     gap: 3.2,
     ref: 'xcut',
@@ -559,48 +566,54 @@ export const STAGES = {
       { t: 0.96, z: -1.7, y: 0, e: 1.7 },
       { t: 1.12, z: -1.7 },
       // 打ち上げた相手を追い越して、さらに上へ
-      { t: 1.56, z: -0.95, y: 8.2, e: -1.7 },
-      { t: 2.6, z: -0.9, y: 8.5 },
-      { t: 2.74, z: -0.78, y: 5.1, e: 1.6 },
-      { t: 3.0, z: -0.74, y: 0, e: 1.3 },
-      { t: 3.9, z: -0.8 },
-      { t: 4.5, z: -1.5 },
-      { t: 4.9, z: -1.5 },
+      { t: 1.56, z: -0.95, y: 12.3, e: -1.7 },
+      { t: 2.52, z: -0.9, y: 12.8 },
+      // 頭から竜巻のように回って落ち、途中で相手を巻き込む
+      { t: 2.9, z: -0.42, y: 5.4, face: PI * 6, e: 1.5 },
+      { t: 3.12, z: -0.66, y: 0.7, face: PI * 10, e: 1 },
+      { t: 3.1201, face: 0 },
+      { t: 3.16, z: -0.74, y: 0, e: 1 },
+      { t: 4.06, z: -0.8 },
+      { t: 4.66, z: -1.5 },
+      { t: 5.06, z: -1.5 },
     ],
     foe: [
       { t: 0.5, z: 0, x: 0, y: 0, face: 0, key: 'limp' },
       { t: 1.2, y: 4.3, z: 0.12, face: PI * 2, e: -2 },
-      { t: 2.6, y: 4.8, z: 0.1 },
-      { t: 2.74, y: 4.7, z: 0.1, key: 'fell' },
-      { t: 3.0, y: 0, z: 0.16, e: 1.3 },
+      { t: 2.86, y: 4.8, z: 0.1 },
+      { t: 2.9, y: 4.6, key: 'fell' },
+      { t: 3.16, y: 0, z: 0.16, face: PI * 6, e: 1.2 },
     ],
     hits: [
       { at: 0.5, whip: 0.1, stop: 0.13, by: 'footR', art: 'soar' },
-      { at: 2.74, whip: 0.1, stop: 0.12, art: 'crucifix' },
-      { at: 3.01, whip: 0.1, stop: 0.24, lie: true },
+      { at: 2.89, whip: 0.08, stop: 0.03 },
+      { at: 3.17, whip: 0.1, stop: 0.24, lie: true },
     ],
     cuts: [
       { t: 0, shot: 'takeoff' },
       { t: 0.44, shot: 'low', blend: 0.1 },
       { t: 1.1, shot: 'takeoff', blend: 0.14 },
       { t: 1.52, shot: 'zenith', blend: 0.3 },
-      { t: 2.6, shot: 'dunk', blend: 0.1 },
-      { t: 3.1, shot: 'crater', blend: 0.3 },
+      { t: 2.52, shot: 'drill', blend: 0.12 },
+      { t: 3.22, shot: 'crater', blend: 0.3 },
     ],
     cues: [
-      [0.12, 'dash', 0.26],
+      [0.12, 'dash', 0.18],
+      [0.5, 'updraft'],
       [0.96, 'dust'],
       [1.12, 'launch', 0.44],
+      [1.5, 'inrush', 1],
       [1.56, 'imbue', 0.94],
       [1.66, 'cutin', 0.8],
-      [2.52, 'flash'],
-      [2.56, 'name'],
-      [2.62, 'ghost'],
-      [3.01, 'rend'],
-      [3.01, 'boom', 1.1],
+      [2.5, 'flash'],
+      [2.52, 'name'],
+      [2.52, 'cyclone', 0.62],
+      [3.08, 'crux'],
+      [3.17, 'rend'],
+      [3.17, 'boom', 1.1],
     ],
-    end: 4.9,
-  },
+    end: 5.06,
+  }),
   /** 夜叉・空中乱斬 */
   yasha: brisk(PACE.yasha, {
     keys: 'yasha',

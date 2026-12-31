@@ -71,14 +71,14 @@ const SH: Record<
 > = {
   // uP: x=半角 y=内側の半径
   slash: {
-    n: 22,
+    n: 12,
     geo: () => new THREE.PlaneGeometry(2, 1, 40, 1),
     vs: 'float a = position.x * uP.x, w = pow(max(0., 1. - position.x * position.x), .6), r = mix(1. - (1. - uP.y) * w, 1., position.y + .5); gl_Position = projectionMatrix * modelViewMatrix * vec4(sin(a) * r, 0., cos(a) * r, 1.);',
     fs: `float x = v.x, head = uK * 3.4, n = fbm(vec2(x * 2.2 + uS, v.y * 11.)), y = v.y + (n - .5) * .5 * (1. - v.y);
       float a = ed(x, head) * ed(head - 1.5 + n * .5, x) * ed(.2, y) * gone(ns(vec2(x * 13. + uS, v.y * 5.)), smoothstep(.45, 1., uK)); gl_FragColor = ink(.12 + smoothstep(.15, .9, y) * .5 + smoothstep(.8, .97, v.y) * .5 + (n - .5) * .3, a, uA, uB);`,
   },
   flare: {
-    n: 14,
+    n: 8,
     front: true,
     geo: () => new THREE.PlaneGeometry(2, 2),
     order: 6,
@@ -90,7 +90,7 @@ const SH: Record<
   },
   // 相手を貫く細い光の線。uP.x=傾き
   streak: {
-    n: 18,
+    n: 12,
     front: true,
     order: 6,
     geo: () => new THREE.PlaneGeometry(2, 2),
@@ -108,14 +108,14 @@ const SH: Record<
     fs: `vec2 p = v * 2. - 1.; float r = length(p), a = atan(p.y, p.x), n = fbm(vec2(a * 2.5 - uT * 1.6, r * 5. - uT)); float arc = smoothstep(-.1, .9, sin(a - uT * 2.1)) * exp(-pow((r - .68 - n * .16) * 11., 2.)) * 1.5 + smoothstep(.1, .9, sin(a * 2. + uT * 1.3)) * exp(-pow((r - .5 - n * .22) * 15., 2.)) * .7; float l = arc * (.35 + n); vec3 c = hue(uA); gl_FragColor = vec4(mix(c * .5, c, ed(.5, l)), 1.) * ed(.2, l) * step(r, 1.) * .8;`,
   },
   dome: {
-    n: 6,
+    n: 3,
     geo: () => new THREE.SphereGeometry(1, 22, 12),
     vs: 'vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
     fs: `float f = 1. - abs(dot(normalize(vN), normalize(vE))), n = fbm(vec2(v.x * 14. + uS, v.y * 9. - uK * 3.)), x = f + (n - .5) * .3; float th = mix(.5, .84, uK), a = smoothstep(th, th + .3, x) * (1. - smoothstep(.55, 1., uK)); gl_FragColor = ink((x - th) * 1.7, a, uA, uB);`,
   },
   // uP.x=上へ流れる速さ
   pillar: {
-    n: 8,
+    n: 5,
     geo: () => new THREE.CylinderGeometry(1, 1, 1, 26, 1, true).translate(0, 0.5, 0),
     vs: 'vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m;',
     fs: `float f = abs(dot(normalize(vN), normalize(vE))), w = fbm(vec2(v.x * 9., v.y * 2.4 - uT * uP.x * .8 + uS)), n = fbm(vec2(v.x * 15. + w * 2.2, v.y * 3.4 - uT * uP.x * 1.5 + uS + w * 1.6)), x = n * 1.05 + (1. - v.y) * .5 + f * .24, th = .82 + smoothstep(.4, 1., uK) * .75 + smoothstep(.12, 0., uK) * .6, a = smoothstep(th, th + .16, x) * smoothstep(1., .8, v.y); gl_FragColor = ink((x - th) * 1.5, a, uA, uB) * .9;`,
@@ -164,7 +164,7 @@ const SH: Record<
   },
   // 向きは mesh の +y。uP.x=太さの半分（m） uP.y=鎖の輪の数（0 で線）
   trace: {
-    n: 40,
+    n: 20,
     front: true,
     order: 6,
     geo: () => new THREE.PlaneGeometry(2, 1, 1, 12).translate(0, 0.5, 0),
@@ -402,7 +402,7 @@ export class Blaze {
     g = 0,
     drag = 1.5,
   ) {
-    if (this.spray < 1 && Math.random() > this.spray) return;
+    if (Math.random() > this.spray * CELFX.dose[kind === 1 ? 'smoke' : 'grain']) return;
     if (kind === 1 && this.fire) {
       this.fire.wisp(x, y, z, v, life, size, color, power);
       return;

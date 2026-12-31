@@ -27,6 +27,10 @@ export type PartKey = keyof Parts;
 export const PARTS: Record<PartKey, string> = { human: '人', art: '技', field: 'フィールド', town: '建物' };
 export const GRADE3 = ['自動', '低', '中', '高'];
 export const AUTO_PARTS: Parts = { human: 0, art: 0, field: 0, town: 0 };
+/** 始めの設定。人物と技をきれいに、地面と建物を軽く */
+export const FIRST_PARTS: Parts = { human: 3, art: 3, field: 1, town: 1 };
+/** 部屋の中では家具が目の前に来るので、背景をこれより粗くしない */
+export const ROOM_BACK = 0.65;
 /** 人物の段ごとの、画面の細かさと仕上げ（0番は使わない） */
 export const HUMAN: { level: Level; ratio: number }[] = [
   { level: 'full', ratio: 2 },

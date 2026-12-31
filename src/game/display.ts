@@ -13,6 +13,7 @@ import {
   BACK,
   FINE,
   HUMAN,
+  ROOM_BACK,
   ladder,
   NEAR,
   planOf,
@@ -96,7 +97,8 @@ export class Display {
   }
   /** 地面・建物を描く細かさ（画面に対する割合）。部屋の中は軽く、家具も近いので、自動では落とさない */
   back(k: 'field' | 'town', indoor = false) {
-    return this.parts[k] ? BACK[this.parts[k]] : indoor ? 1 : AUTO_BACK[this.post.level];
+    const v = this.parts[k];
+    return v ? Math.max(BACK[v], indoor ? ROOM_BACK : 0) : indoor ? 1 : AUTO_BACK[this.post.level];
   }
   /** 設定と端末に合わせた画質にする */
   setQuality(quality: Quality) {

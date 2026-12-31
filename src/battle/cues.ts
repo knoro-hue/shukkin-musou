@@ -83,7 +83,9 @@ const HEAD = new Vector3();
 /** 光線の、白く焼けた芯 */
 const HEART: Element = { kind: 'light', a: 0xffe2b0, b: 0xffffff };
 /** 駆けた筋に残る、白い風 */
-const STREAM: Element = { ...RUBBLE, a: 0xdfe6ea, b: 0xffffff };
+const STREAM: Element = { ...RUBBLE, a: 0xdfe6ea, b: 0xffffff },
+  /** 渦を巻く風。土ぼこりを含んで、白く飛ばない */ DRAFT: Element = { kind: 'wind', a: 0x6f8285, b: 0xc3d0d0 },
+  /** 飛ぶ風の刃 */ GUST = { a: 0xc4d6da, b: 0xffffff };
 function bullet(
   F: Fight,
   f: Foe,
@@ -1786,6 +1788,123 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     F.later(v, () => audio.sfx('perfect'));
   },
   /** 床を X に深くえぐり、割れた床が跳ね上がる */
+  /** 蹴り上げに合わせて、風の刃が床から空へ突き上がる */
+  updraft: ({ F, f, a }) => {
+    const { w } = F,
+      B = w.fx.blaze,
+      o = { x: f.x, z: f.z };
+    audio.cue('el.wind', 1, 1.3);
+    audio.cue('boom', 0.8, 1.3);
+    audio.sfx('swingHeavy');
+    B.crack(o.x, o.z, 2.6, STREAM, 2.4);
+    B.gash(o.x, o.z, a, 4.6, 0.42, 3);
+    B.twister(o.x, o.z, 0.95, 8, DRAFT, 0.5);
+    w.fx.shock(o.x, 0.5, o.z);
+    w.fx.debris(o.x, o.z, 0.3, 26, RUBBLE.a);
+    w.fx.scraps(o.x, 0.6, o.z, 16, 8);
+    for (let i = 0; i < 8; i++) w.fx.dust(o.x, o.z, i * 0.785);
+    w.fx.punch(0.9);
+    w.fx.addShake(0.6);
+    vibrate([50, 20, 90]);
+    // 大きな刃が、向きを変えながら続けて昇る
+    often(F, 5, 0.045, (i) => {
+      const q = a + i * 1.05;
+      w.fx.magic.slash(
+        { x: o.x, y: 0.5 + i * 0.3, z: o.z },
+        { x: Math.sin(q) * 0.06, y: 1, z: Math.cos(q) * 0.06 },
+        q,
+        2.3 - i * 0.2,
+        21,
+        0.46,
+        GUST,
+        1,
+        0.3,
+      );
+      w.fx.air.ring(o.x, 0.4 + i * 1.5, o.z, 0, 2.2 + i * 0.25, 0.42, 1.8, true);
+      w.fx.gale(o.x, 0.6 + i * 1.3, o.z, 4, 1.1);
+      const e = q,
+        r = rand(0.3, 1.1),
+        y = i * 0.8;
+      B.trace(
+        { x: o.x + Math.sin(e) * r, y, z: o.z + Math.cos(e) * r },
+        { x: o.x + Math.sin(e + 0.5) * r * 0.7, y: y + rand(3.5, 6), z: o.z + Math.cos(e + 0.5) * r * 0.7 },
+        STREAM,
+        0.34,
+        0.022,
+      );
+    });
+  },
+  /** 宙の体へ、四方の風が渦を巻いて集まる。近づくほど細く速くなる。v は秒数 */
+  inrush: ({ F }, v = 1) => {
+    const { p, w } = F,
+      B = w.fx.blaze,
+      n = Math.round(v / 0.03);
+    audio.cue('el.wind', 1, 0.7);
+    audio.sfx('inhale');
+    often(F, n, 0.03, (i) => {
+      const k = i / n,
+        c = { x: p.x, y: p.y + 1.3, z: p.z },
+        far = 3.3 - k * 1.1;
+      for (let j = 0; j < 3; j++) {
+        // 渦の腕。外から内へ、折れ線でつないで曲げる
+        const g = i * 0.55 + j * 1.571,
+          h = Math.sin(i * 0.37 + j * 2.1) * (1.7 - k),
+          on = (u: number): P3 => {
+            const r = far * (1 - u) ** 1.3 + 0.3,
+              e = g + u * 2.5;
+            return { x: c.x + Math.sin(e) * r, y: c.y + h * (1 - u), z: c.z + Math.cos(e) * r };
+          };
+        const u = (i % 5) / 5;
+        B.trace(on(u), on(u + 0.1), STREAM, 0.2, 0.009 + k * 0.009);
+        B.trace(on(u + 0.1), on(u + 0.2), STREAM, 0.24, 0.009 + k * 0.009);
+      }
+      if (i % 2 === 0) w.fx.magic.gather(c.x, c.y, c.z, 1, 2.6, GUST, 0.36);
+      // 風の刃が、体のまわりを締め付けるように回る
+      if (i % 3 === 0) {
+        const g = i * 1.3;
+        B.slash(c.x, c.y - 0.2, c.z, g, 2.5 - k * 1.2, 0.9, 0.3, DRAFT, 0.2, 0.93);
+        B.slash(c.x, c.y - 0.2, c.z, g + 3.14, 2.3 - k * 1.2, 0.9, -0.3, DRAFT, 0.2, 0.93);
+      }
+      if (i % 6 === 0) w.fx.air.ring(c.x, c.y, c.z, 0, 2.6 - k, 0.3, 1.4, true);
+      if (i % 4 === 0) w.fx.gale(c.x, c.y - 0.6, c.z, 2, 1.5);
+      if (i % 4 === 0) w.fx.air.lens(c.x, c.y, c.z, 1.6 + k * 1.4, 0.5 + k * 0.7);
+      if (i % 9 === 4) audio.cue('el.wind', 0.5, 1 + k * 0.9);
+      w.fx.addShake(0.04 + k * 0.2);
+    });
+  },
+  /** 体が竜巻になって、相手を巻き込みながら床まで落ちる。v は秒数 */
+  cyclone: ({ F, f }, v = 0.6) => {
+    const { p, w } = F,
+      B = w.fx.blaze,
+      n = Math.round((v - 0.06) / 0.017);
+    audio.cue('el.wind', 1, 1.5);
+    audio.sfx('swingHeavy');
+    w.fx.shock(p.x, p.y + 1, p.z);
+    B.twister(f.x, f.z, 1.15, 13.5, DRAFT, v);
+    w.fx.magic.storm({ x: f.x, y: 0, z: f.z }, 2.1, 13, v, GRIT, {
+      spin: 20,
+      rise: -9,
+      size: 0.014,
+      long: 1.8,
+      solid: 0.6,
+    });
+    often(F, n, 0.017, (i) => {
+      const y = p.y + 0.9;
+      if (i % 3 === 0) B.ghost(p.model, 0.14);
+      // 二刀の描く輪。回る向きに沿って、刃の光を並べる
+      B.slash(p.x, y, p.z, p.dir, 1.7, 1.2, 0.12, DRAFT, 0.09, 0.9);
+      B.slash(p.x, y + 0.2, p.z, p.dir + Math.PI, 1.7, 1.2, -0.12, DRAFT, 0.09, 0.9);
+      if (i % 3 === 0) w.fx.air.ring(p.x, y, p.z, 0, 2.1, 0.36, 1.6, true);
+      // 通った後ろに、渦の筋が残る
+      if (i % 2 === 0) B.slash(p.x, y + 1.5, p.z, i * 1.1, 1.1, 1.4, 0.2, DRAFT, 0.22, 0.95);
+      if (i % 4 === 0) audio.sfx('swing', 'rulers');
+      if (p.y < 5.4 && i % 3 === 0) {
+        B.sparks(f.x, f.y + 1, f.z, 5, STREAM, 9);
+        w.fx.dust(f.x, f.z, i);
+      }
+      w.fx.addShake(0.12 + (i / n) * 0.2);
+    });
+  },
   rend: ({ F, f, a }) => {
     const { p, w } = F,
       B = w.fx.blaze;
@@ -2261,6 +2380,19 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       w.fx.dust(q.x, q.z, p.dir + Math.PI);
       if (i % 2 === 0) w.fx.air.ring(q.x, 0.9, q.z, p.dir, 1.3, 0.34, 1.6);
       was = q;
+    });
+  },
+  crux: ({ F, f, a }) => {
+    ARTS.crucifix({
+      fx: F.w.fx,
+      el: F.p.hue,
+      hand: tipOf(F),
+      dir: a,
+      to: { x: f.x, y: 1, z: f.z },
+      all: [mid(f)],
+      n: 0,
+      fly: 0,
+      later: (sec, run) => F.later(sec, run),
     });
   },
   scope: ({ F, f, a }) => {

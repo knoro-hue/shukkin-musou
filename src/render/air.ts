@@ -1,3 +1,4 @@
+import { CELFX } from '../config/celfx';
 import * as THREE from 'three';
 import { NOISE } from './blaze';
 import { rand } from '../core/math';
@@ -55,7 +56,7 @@ export class Air {
         return { mesh, u, t: 1, sec: 1, v: new THREE.Vector3(), from: 1, to: 1 };
       });
     // 弧と輪。前の縁で空気がぎゅっと縮み、後ろへ細かく乱れる
-    this.arcs = pool(16, new THREE.PlaneGeometry(2, 1, 40, 1), (u) =>
+    this.arcs = pool(9, new THREE.PlaneGeometry(2, 1, 40, 1), (u) =>
       mat(
         'varying vec2 v; uniform vec2 uP; void main(){ v = vec2(position.x, position.y + .5); float a = position.x * uP.x, w = uP.x > 3. ? 1. : pow(max(0., 1. - position.x * position.x), .6), r = mix(1. - (1. - uP.y) * w, 1.04, v.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(sin(a) * r, 0., cos(a) * r, 1.); }',
         `varying vec2 v; uniform vec2 uP; uniform float uK, uS, uA, uT; void main(){ float y = v.y, n = ns(vec2(v.x * 9. + uS, y * 5. - uT * 9.)) - .5, f = smoothstep(1., .9, y) * exp(-(1. - y) * 5.5), rip = sin((1. - y) * 26. + n * 5.) * exp(-(1. - y) * 3.2) * .5; float ends = uP.x > 3. ? 1. : smoothstep(1., .55, abs(v.x)), k = smoothstep(0., .08, uK) * (1. - smoothstep(.45, 1., uK)) * ends * uA;
@@ -64,7 +65,7 @@ export class Air {
       ),
     );
     // 球の衝撃波。縁だけが強くゆがむ
-    this.shells = pool(6, new THREE.SphereGeometry(1, 20, 12), (u) =>
+    this.shells = pool(3, new THREE.SphereGeometry(1, 20, 12), (u) =>
       mat(
         'varying vec3 vN, vE; void main(){ vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
         'varying vec3 vN, vE; uniform float uK, uA; void main(){ if (!gl_FrontFacing) discard; float f = 1. - abs(dot(normalize(vN), normalize(vE))), e = smoothstep(.45, .86, f) * smoothstep(1., .9, f), k = (1. - uK) * (1. - uK) * uA; gl_FragColor = vec4(normalize(vN).xy * e * .05 * k, (smoothstep(.72, .9, f) * smoothstep(1., .93, f) * .42 - smoothstep(.4, .7, f) * smoothstep(.85, .7, f) * .12) * k, 1.); }',
@@ -114,7 +115,7 @@ export class Air {
     b.mesh.visible = true;
     b.u.uK.value = 0;
     b.u.uS.value = rand(0, 50);
-    b.u.uA.value = power;
+    b.u.uA.value = power * CELFX.dose.air;
   }
   /** 飛ぶ空気の刃。r は弧の半径、half は半角、tilt は傾き（0 で水平、1.57 で縦） */
   blade(

@@ -314,7 +314,7 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
     return this.slowT > 0;
   }
   addShake(v: number) {
-    if (this.shakeOn) this.shake = Math.min(0.7, Math.max(this.shake, v));
+    if (this.shakeOn) this.shake = Math.min(CELFX.dose.shake, Math.max(this.shake, v));
   }
 
   private emit(
@@ -363,6 +363,7 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
     }
   }
   debris(x: number, z: number, h: number, n: number, color: number) {
+    n = Math.ceil(n * CELFX.dose.rock);
     for (let i = 0; i < n; i++)
       this.emit(
         x + rand(-0.4, 0.4),

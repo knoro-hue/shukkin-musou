@@ -1,3 +1,4 @@
+import { CELFX } from '../config/celfx';
 import * as THREE from 'three';
 import { rand } from '../core/math';
 import { GROUND } from './ground';
@@ -204,10 +205,10 @@ export class Fire {
     if (this.chance()) this.flames.add(p);
   }
   spark(p: Lick) {
-    if (this.chance()) this.embers.add(p);
+    if (Math.random() < this.spray * CELFX.dose.grain) this.embers.add(p);
   }
   smoke(p: Lick) {
-    if (this.chance()) this.soot.add(p);
+    if (Math.random() < this.spray * CELFX.dose.smoke) this.soot.add(p);
   }
   /** 技の光が共通で使う、色つきの炎・白い煙・土煙。色と明るさから、燃えるものか、ただようものかを決める */
   wisp(

@@ -637,8 +637,8 @@ export class Game extends MenuFlow {
     P.near = near ? q.dist + 0.9 : this.fighting ? 11 : 26;
     P.far = near ? q.dist + 9 : this.fighting ? 30 : 130;
     P.hands = (this.fighting && this.player.weapon?.held.hands) || [];
-    P.blur = Math.min(1, f.kick * 0.9 + f.out * 0.8 + this.player.rush * 0.16);
-    P.split = Math.min(1, f.kick * 0.45 + (f.slowing ? 0.2 : 0));
+    P.blur = Math.min(1, (f.kick * 0.9 + f.out * 0.8) * CELFX.dose.fringe + this.player.rush * 0.16);
+    P.split = Math.min(0.05, (f.kick * 0.25 + (f.slowing ? 0.1 : 0)) * CELFX.dose.fringe);
     P.flash = Math.min(f.white ? 1 : CELFX.white, store.data.settings.shake ? f.flash : f.flash * 0.35);
     P.drama = f.drama;
     // 画面の揺れを切っているときは、明暗の反転も出さない
