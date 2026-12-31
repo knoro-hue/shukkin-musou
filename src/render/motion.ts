@@ -460,8 +460,8 @@ const CADENCE: [number, number][] = [
   [2.2, 1.12],
   [3.5, 1.4],
   [6.5, 1.62],
-  [9, 1.82],
-  [13, 2.05],
+  [9, 1.7],
+  [13, 1.85],
 ];
 const cadence = (v: number) => {
   const i = CADENCE.findIndex(([q]) => v < q),
@@ -482,6 +482,36 @@ const middle = () => {
   }
   return MID;
 };
+const SPRINT = {
+    /** 二の腕の振りの中心と幅（ラジアン。前が負） */ arm: [-0.12, 0.92],
+    /** ひじの曲げと、前へ振ったときの曲げ足し */ elbow: [1.5, 0.3],
+    /** 脇の開きと、前へ振った手が内へ寄る量 */ side: [0.1, 0.22],
+    /** 前へ出す太ももを引き上げる量と、後ろへ蹴り伸ばす量 */ knee: 0.42,
+    push: 0.14,
+    /** 腕と一緒に回る胸 */ chest: 0.16,
+  },
+  TWO = Math.PI * 2;
+/** 走りの腕と脚。素材は両腕を体の前で小さく振るだけなので、ひじを直角に曲げて前後へ大きく振り、太ももを高く上げる。k は腕、leg は脚の強さ */
+function drive(out: Sample, ph: number, k: number, leg: number) {
+  if (k <= 0) return;
+  const { arm, elbow, side, knee, push, chest } = SPRINT,
+    // 位相 0 で、左足が最も前。腕は、反対側の足と一緒に出る
+    fore = Math.cos(ph * TWO);
+  SIDE.forEach((n, i) => {
+    const sg = i ? -1 : 1,
+      back = fore * sg,
+      ahead = (1 - back) / 2;
+    out.q[id(`arm${n}1`)].slerp(
+      a.setFromEuler(e.set(arm[0] + arm[1] * back, -sg * side[1] * ahead, sg * side[0], 'YXZ')),
+      k,
+    );
+    out.q[id(`arm${n}2`)].slerp(a.setFromEuler(e.set(-elbow[0] - elbow[1] * ahead, 0, 0, 'XYZ')), k);
+    // 足が前へ出きる少し手前で、ひざがいちばん高くなる
+    const lift = Math.cos((ph + (i ? 0.5 : 0) + 0.09) * TWO);
+    out.q[THIGH[i]].premultiply(a.setFromEuler(e.set(-(lift > 0 ? knee : push) * lift * leg, 0, 0, 'XYZ')));
+  });
+  out.q[id('torso')].multiply(a.setFromEuler(e.set(0, -fore * chest * k, 0, 'XYZ')));
+}
 const pace = (clip: string) => CLIPS[clip].go! / CLIPS[clip].dur;
 /** 速さ（脚の長さ/秒）に合わせて歩き・走りを混ぜる。返り値は1周で進む距離（脚の長さ=1） */
 export function gait(name: string, ph: number, v: number, t: number, out: Sample): number {
@@ -502,9 +532,11 @@ export function gait(name: string, ph: number, v: number, t: number, out: Sample
   if (r > 0) {
     // 足の回転を上げたぶん歩幅を縮め、床についた足が後ろへ流れる速さを、進む速さに近づける
     const want = Math.min(go, v / cadence(v)),
-      k = (1 - want / go) * 0.6;
+      k = (1 - want / go) * (0.55 - 0.3 * s);
     middle().forEach((q, i) => out.q[THIGH[i]].slerp(q, k));
     go = want;
+    // 物を持って走るときの腕は、素材のまま
+    if (name === 'run' || name === 'rush') drive(out, ph, Math.max(r * 0.8, s), r * 0.25 + s * s * 0.75);
   }
   if (name === 'phone') read('torch', t, true, out, ARM_L);
   if (name === 'leave') read('railCall', t * 1.4, true, out, ARM_R);

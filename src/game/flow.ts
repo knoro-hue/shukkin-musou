@@ -388,6 +388,7 @@ export abstract class Flow {
   }
 
   protected setMode(m: Mode) {
+    if (m !== 'victory') this.ui.boast(null);
     if (m !== 'play') {
       this.player.stopSpecial();
       this.unstill();

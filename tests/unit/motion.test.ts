@@ -146,14 +146,13 @@ describe('構えと技の段階', () => {
         expect(q.lead - q.whip, `${id} ${m.name}`).toBeGreaterThan(q.whip);
       }
   });
-  it('勝った後は、しまう → 決めの姿勢 → 戦績 と進み、しまう物がなければ飛ばす', () => {
-    const run = (armed: boolean) => {
+  it('勝った後は、武器をしまう動きを挟まず、決め台詞の姿 → 戦績 と進む', () => {
+    const run = () => {
       const seen: string[] = [];
-      for (let t = 0; t < 6; t += 0.05) if (seen.at(-1) !== victoryAt(t, armed)[0]) seen.push(victoryAt(t, armed)[0]);
+      for (let t = 0; t < 6; t += 0.05) if (seen.at(-1) !== victoryAt(t)[0]) seen.push(victoryAt(t)[0]);
       return seen;
     };
-    expect(run(true)).toEqual(['WAIT', 'VICTORY_SHEATHE', 'VICTORY_POSE', 'RESULT_UI']);
-    expect(run(false)).toEqual(['WAIT', 'VICTORY_POSE', 'RESULT_UI']);
+    expect(run()).toEqual(['WAIT', 'VICTORY_POSE', 'RESULT_UI']);
   });
   it('のけぞりは、決めた角度より後ろへ反らない', () => {
     const s = sample(),

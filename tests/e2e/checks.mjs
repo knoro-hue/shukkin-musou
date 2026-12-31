@@ -2462,8 +2462,8 @@ groups['武器の持ち替えと勝利'] = async (n) => {
     ok(`${at} 素手の構えを流用しない`, r.idle !== 'idle', r.idle);
     ok(`${at} 5つの段階を通る`, r.phases >= 5, r.phases);
     ok(`${at} 関節が1コマで飛ばない`, r.jump < 50, r.jump);
-    ok(`${at} しまう→姿勢→戦績の順に進む`, s === 'WAIT>VICTORY_SHEATHE>VICTORY_POSE>RESULT_UI', s);
-    ok(`${at} 決めの姿勢では、しまい終えて笑顔になる`, r.steps[2]?.[1] && r.smile && r.at, JSON.stringify(r));
+    ok(`${at} 姿勢→戦績の順に進む`, s === 'WAIT>VICTORY_POSE>RESULT_UI', s);
+    ok(`${at} 決めの姿勢では、しまい終えて笑顔になる`, r.steps[1]?.[1] && r.smile && r.at, JSON.stringify(r));
     ok(`${at} 次の戦いで手に戻る`, r.back, JSON.stringify(r));
   }
   for (const id of ['harisen']) ok(`${n} ${id} は構えで両手を添える`, all[id].hold > 0.8, all[id].hold);

@@ -127,6 +127,7 @@ export abstract class Hud {
     );
     add('<button id="skip" class="hide">練習をスキップ</button>');
     add('<div id="verse"></div>');
+    add('<div id="boast"></div>');
     add('<div id="headline"></div>');
     add(
       '<div id="cut" class="hide"><div class="band"><u></u><img alt=""><div class="tx"><b></b><span></span></div></div><div class="arc"></div><div class="plate"><em></em><b></b></div></div>',
@@ -750,6 +751,25 @@ export abstract class Hud {
               { opacity: 1, transform: 'none' },
             ],
         { duration: hit ? 130 : 180, delay: hit ? 0 : (i / n) * 520, fill: 'both' },
+      ),
+    );
+  }
+  /** 勝った後の決め台詞。顔の横に、縦書きで残す。null で消す */
+  boast(text: string | null) {
+    const e = this.el.boast;
+    // 読点と句点で行を替え、2行目からは少し下げる
+    e.innerHTML = (text ?? '')
+      .split(/[、。]/)
+      .filter(Boolean)
+      .map((q) => `<p>${[...q].map((t) => `<i>${t}</i>`).join('')}</p>`)
+      .join('');
+    [...e.querySelectorAll('i')].forEach((c, i) =>
+      c.animate(
+        [
+          { opacity: 0, transform: 'translateX(10px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 220, delay: 120 + i * 45, fill: 'backwards', easing: 'ease-out' },
       ),
     );
   }

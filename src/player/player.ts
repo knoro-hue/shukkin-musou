@@ -313,7 +313,7 @@ export class Player {
   }
   private winT = 0;
   /** 勝った後の動き。step は段、k はその中の進み具合（0〜1） */
-  celebrate(step: VictoryStep, k: number, dt: number) {
+  celebrate(step: VictoryStep, dt: number) {
     const m = this.model,
       held = this.weapon?.held,
       S = STANCES[this.styleId];
@@ -327,20 +327,7 @@ export class Player {
       return;
     }
     this.winT += dt;
-    if (step === 'VICTORY_SHEATHE' && held?.stows) {
-      m.pose('stand', this.w.time, 7);
-      // 納刀の素材はないので、立ち姿に手の動きを重ねる。鞘の口まで運び、武器を移してから戻す
-      const go = k < VICTORY.swap ? k / VICTORY.swap : 1 - (k - VICTORY.swap) / (1 - VICTORY.swap),
-        e = go * go * (3 - 2 * go);
-      (['L', 'R'] as const).forEach((side, i) => {
-        if (held.goal(side, m.carry[i].to)) m.carry[i].k = e;
-      });
-      if (k >= VICTORY.swap && !held.stowed) {
-        held.stow();
-        audio.cue('draw', 0.7);
-      }
-      return;
-    }
+    // 武器は、寄りに切り替わる瞬間に腰や背へ。しまう動きは見せない
     if (held?.stows && !held.stowed) held.stow();
     m.smile = VICTORY.smile;
     m.pose(S.win, this.winT, 9);

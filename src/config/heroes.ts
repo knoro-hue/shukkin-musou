@@ -4,7 +4,7 @@ import type { GearId } from './weapons';
 export type HeroId = 'shino' | 'shibu' | 'fumiriya';
 export interface HeroDef {
   line: string;
-  /** 勝ったときの一言（声だけ）。声の鍵は win-<番号> */ win: string[];
+  /** 勝った姿と一緒に見せる決め台詞。声の鍵は win-<番号> */ win: string[];
   /** はじめに薦める武器。全員が超能力（魔導書）。選ぶ画面で替えられる */
   weapon: GearId;
 }
@@ -12,17 +12,17 @@ export interface HeroDef {
 export const HEROES: Record<HeroId, HeroDef> = {
   shino: {
     line: '静かに、終わらせます。',
-    win: ['終わりました', '静かになりましたね'],
+    win: ['もう、終わりましたよ', '次は、もう少し粘ってください', 'これで、定時に帰れます'],
     weapon: 'psy',
   },
   shibu: {
     line: '一発も、無駄にはしないわ。',
-    win: ['ふふ、おしまい', 'いい夜ね'],
+    win: ['一発も、無駄にしなかったわ', 'ふふ、出直していらっしゃい', '私の勝ちね。いい夢を'],
     weapon: 'psy',
   },
   fumiriya: {
     line: 'さっさと片付けて、帰るぞ。',
-    win: ['片付いたな', 'よし、帰るぞ'],
+    win: ['片付いたな。よし、帰るぞ', '相手が悪かったな', '定時前だ。手間を取らせるな'],
     weapon: 'psy',
   },
 };

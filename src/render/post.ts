@@ -288,8 +288,8 @@ export class Post {
     this.main = new THREE.WebGLRenderTarget(s.x, s.y, {
       ...c,
       stencilBuffer: true,
-      // 仕上げで輪郭をならすなら、描くときに重ねてはならさない
-      samples: this.smooth || this.level === 'lite' ? 0 : 2,
+      // 描くときに重ねてならす方式は使わない。背景と炎を重ねるたびに全部を写し直し、描く重さが2倍近くになる
+      samples: 0,
     });
     if (!lite) {
       const d = new THREE.DepthTexture(s.x, s.y, THREE.UnsignedInt248Type);
@@ -364,7 +364,7 @@ export class Post {
       ...this.color!,
       stencilBuffer: true,
       depthTexture: d,
-      samples: this.smooth || this.level === 'lite' ? 0 : 2,
+      samples: 0,
     }));
   }
   /** 背景を粗く描いて画面へ写し、その上に人物と技を画面の細かさで描く */

@@ -620,7 +620,8 @@ export class Game extends MenuFlow {
     P.near = near ? q.dist + 0.9 : this.fighting ? 11 : 26;
     P.far = near ? q.dist + 9 : this.fighting ? 30 : 130;
     P.hands = (this.fighting && this.player.weapon?.held.hands) || [];
-    P.blur = Math.min(1, (f.kick * 0.9 + f.out * 0.8) * CELFX.dose.fringe + this.player.rush * 0.16);
+    // 顔へ寄る場面では、突進や一撃の流れるぶれを残さない
+    P.blur = near ? 0 : Math.min(1, (f.kick * 0.9 + f.out * 0.8) * CELFX.dose.fringe + this.player.rush * 0.16);
     P.split = Math.min(0.05, (f.kick * 0.25 + (f.slowing ? 0.1 : 0)) * CELFX.dose.fringe);
     P.flash = Math.min(f.white ? 1 : CELFX.white, store.data.settings.shake ? f.flash : f.flash * 0.35);
     P.drama = f.drama;
@@ -1119,7 +1120,7 @@ export class Game extends MenuFlow {
     this.world.stage.rise(p.x, p.z);
     this.world.stage.update(this.world.time, dt, this.view);
     if (this.mode === 'ending') this.player.cheer();
-    if (this.mode === 'victory') this.player.celebrate(...this.victory, dt);
+    if (this.mode === 'victory') this.player.celebrate(this.victory[0], dt);
   }
 
   private progress(real: number, g: GoalInfo | null) {

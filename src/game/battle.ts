@@ -19,6 +19,7 @@ import { JOKER, RIVALS, VILLAINS } from '../config/rivals';
 import { MAX_FOES } from '../config/tuning';
 import { BREAK, RANKS } from '../config/turns';
 import { dirTo, pick } from '../core/math';
+import { HEROES } from '../config/heroes';
 import { victoryAt } from '../config/stance';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
 import { SHOTS } from '../render/director';
@@ -647,7 +648,6 @@ export abstract class BattleFlow extends HomeFlow {
       p = this.player;
     this.swept = false;
     this.setMode('victory');
-    audio.say(p.hero, 'win');
     this.hush();
     this.ui.hud(false);
     this.world.endFight();
@@ -660,9 +660,10 @@ export abstract class BattleFlow extends HomeFlow {
       p.heal(p.maxHp - hp);
     }
   }
+  /** 前に言った決め台詞の番号 */ private boast = 0;
   /** 勝った後の段と、その進み具合 */
   protected get victory() {
-    return victoryAt(this.modeT, !!this.player.weapon?.held.stows);
+    return victoryAt(this.modeT);
   }
   protected updateVictory() {
     const b = this.battle!,
@@ -678,22 +679,27 @@ export abstract class BattleFlow extends HomeFlow {
         f.gone = true;
       }
       w.cam.shot = null;
+      w.cam.cut();
       audio.play('result');
+      // 決め台詞。同じ言葉を続けない
+      const L = HEROES[p.hero].win;
+      this.boast = (this.boast + 1 + Math.floor(Math.random() * (L.length - 1))) % L.length;
+      audio.say(p.hero, `win-${this.boast + 1}`);
+      this.ui.boast(L[this.boast]);
     }
-    // しまう間は、武器と鞘が見える斜め後ろ寄りから。決めの姿勢は、斜め前から胸上〜全身へ寄る
-    const e = k * k * (3 - 2 * k),
-      stowing = step === 'VICTORY_SHEATHE';
-    w.cam.focus = stowing
-      ? { x: p.x, y: 1.15, z: p.z, dist: 3.3 - e * 0.3, height: 1.25, yaw: p.dir - 1.75 + e * 0.6, shift: 0.1 }
-      : {
-          x: p.x,
-          y: 1.12 + e * 0.12,
-          z: p.z,
-          dist: 2.95 - e * 0.75,
-          height: 1.05 + e * 0.12,
-          yaw: p.dir - 0.6 + e * 0.3,
-          shift: 0.24,
-        };
+    // 上半身へ寄る。下の戦績に隠れないよう、顔は画面の上へ置く
+    const e = 1 - (1 - k) ** 3,
+      h = p.model.height;
+    w.cam.focus = {
+      x: p.x,
+      y: h - 0.34,
+      z: p.z,
+      dist: 1.4 - e * 0.2,
+      height: h - 0.3,
+      yaw: p.dir - 0.42 + e * 0.16,
+      fov: 32,
+      shift: 0.19,
+    };
     if (step !== 'RESULT_UI' || this.ui.menuOpen) return;
     if (b.practice || !b.fallen.length) {
       this.leave();

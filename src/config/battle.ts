@@ -38,27 +38,29 @@ const r = (lv: number, yen: [number, number], shard = 0, n = 1, lump = 0): Rewar
 });
 export type SpoilId = EnemyId | 'boss';
 export const REWARD: Record<SpoilId, Reward> = {
-  walker: r(-1, [300, 1200], 1, 5),
-  mate: r(0, [300, 1200], 1, 6),
-  phone: r(0, [500, 1800], 1, 6),
-  tout: r(1, [1200, 4000], 1, 8, 0.03),
-  ghost: r(1, [500, 1800], 1, 8),
-  ghostPaper: r(1, [500, 1800], 1, 8),
-  jerk: r(1, [1500, 5000], 1, 10, 0.04),
-  tourist: r(0, [500, 1800], 1, 5, 0.02),
-  pack: r(0, [500, 1800], 1, 5, 0.02),
-  maid: r(4, [4000, 9000], 1, 40, 0.12),
-  thug: r(0, [800, 2500], 1, 5),
-  collector: r(2, [10_000, 20_000], 1, 40, 0.15),
+  walker: r(-1, [300, 1200], 1, 20),
+  mate: r(0, [300, 1200], 1, 24),
+  phone: r(0, [500, 1800], 1, 24),
+  tout: r(1, [1200, 4000], 1, 30, 0.03),
+  ghost: r(1, [500, 1800], 1, 30),
+  ghostPaper: r(1, [500, 1800], 1, 30),
+  jerk: r(1, [1500, 5000], 1, 40, 0.04),
+  tourist: r(0, [500, 1800], 1, 20, 0.02),
+  pack: r(0, [500, 1800], 1, 20, 0.02),
+  maid: r(4, [4000, 9000], 1, 80, 0.12),
+  thug: r(0, [800, 2500], 1, 24),
+  collector: r(2, [10_000, 20_000], 1, 80, 0.15),
   // 上司は、減給と評価を引き換えにするので、月給の3〜8割を落とす
-  chief: r(2, [80_000, 120_000], 1, 60, 0.25),
-  boss: r(3, [140_000, 200_000], 1, 110, 0.5),
-  joker: r(8, [300_000, 300_000], 1, 110, 1),
+  chief: r(2, [80_000, 120_000], 1, 100, 0.25),
+  boss: r(3, [140_000, 200_000], 1, 160, 0.5),
+  joker: r(8, [300_000, 300_000], 1, 160, 1),
 };
 /** 道をふさぐ集団を全員どかしたときの、おまけ */
-export const PARTY_BONUS = r(0, [2000, 5000], 1, 10, 0.12);
+export const PARTY_BONUS = r(0, [2000, 5000], 1, 40, 0.12);
 /** 戦利品のカケラ。天晶・星晶・覇晶は、役職者だけが落とす（arms.ts の EXTRA） */
 export const COMMON_SHARDS: ShardId[] = ['post', 'meet', 'cost', 'guts'];
+/** 出やすさ。霊銀は結晶盤のどの道でも使い、全体の6割を占めるので、半分を霊銀にする */
+export const SHARD_ODDS: ShardId[] = ['post', 'post', 'post', 'meet', 'cost', 'guts'];
 
 /** 殴った相手に加勢する人数 [最小, 最大]。書いていない敵は1人で来る */
 export const FRIENDS: Partial<Record<EnemyId, [number, number]>> = {
@@ -90,7 +92,7 @@ export const RARES: Record<RareId, Rare> = {
     hp: 1.1,
     power: 1,
     yen: 8,
-    shard: 15,
+    shard: 40,
     lump: 0.1,
     limit: 6,
     color: 0xffc22e,
@@ -102,7 +104,7 @@ export const RARES: Record<RareId, Rare> = {
     hp: 1.8,
     power: 1.1,
     yen: 2,
-    shard: 50,
+    shard: 120,
     lump: 0.6,
     limit: 0,
     color: 0x5fd0ff,
@@ -114,7 +116,7 @@ export const RARES: Record<RareId, Rare> = {
     hp: 3,
     power: 1.35,
     yen: 6,
-    shard: 60,
+    shard: 150,
     lump: 1,
     legend: true,
     limit: 0,

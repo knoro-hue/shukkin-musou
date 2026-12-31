@@ -1,7 +1,7 @@
 import { gainsOf } from '../config/wear';
 import { DROPS, type ShardId } from '../config/arms';
 import {
-  COMMON_SHARDS,
+  SHARD_ODDS,
   LEGEND_LR,
   PARTY_BONUS,
   RARES,
@@ -36,7 +36,7 @@ export interface Spoils {
 }
 
 /** カケラのかたまり1つの数 */
-const LUMP = 20;
+const LUMP = 50;
 /** 倒した相手の分をまとめて受け取る。crowd は、道をふさぐ集団を全員どかしたとき */
 export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.random): Spoils {
   const s: Spoils = { yen: 0, gems: 0, shards: {}, cat: 0 },
@@ -47,10 +47,10 @@ export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.ra
     take = (q: Reward, k: ReturnType<typeof foeScale>, rare: (typeof RARES)[RareId] | null) => {
       s.yen += Math.round(((q.yen[0] + (q.yen[1] - q.yen[0]) * r()) * k.yen * (rare?.yen ?? 1)) / 100) * 100;
       // 1個ずつ種類を決めるので、いろいろなカケラが混ざって出る
-      for (let i = (r() < q.shard ? q.n : 0) + (rare?.shard ?? 0); i > 0; i--) shard(any(COMMON_SHARDS), 1);
+      for (let i = (r() < q.shard ? q.n : 0) + (rare?.shard ?? 0); i > 0; i--) shard(any(SHARD_ODDS), 1);
       if (rare?.legend) shard('lr', LEGEND_LR);
       // カケラのかたまり
-      if (r() < q.lump + (rare?.lump ?? 0)) shard(any(COMMON_SHARDS), LUMP);
+      if (r() < q.lump + (rare?.lump ?? 0)) shard(any(SHARD_ODDS), LUMP);
       if (rare?.legend) s.gems += GACHA.legend;
     };
   let cat = 0;

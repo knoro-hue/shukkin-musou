@@ -54,7 +54,7 @@ const PI = Math.PI,
 export const STANCES: Record<StyleId, Stance> = {
   fists: {
     idle: 'idle',
-    win: 'cheer',
+    win: 'fold',
     hipsOffset: { z: 0.02, y: 0, pitch: 0.05 },
     stanceWidth: 1,
     kneeBendBias: 0.32,
@@ -123,23 +123,18 @@ export const CHAIN = {
 /** 被弾でのけぞる角度の上限。腰から順に、背骨・胸・首・頭 */
 export const RECOIL = { spine: 0.16, torso: 0.18, neck: 0.12, head: 0.2 };
 
-/** 勝った後の流れ（秒）。wait：とどめの余韻 → sheathe：しまう → pose：決めの姿勢 → 戦績の画面 */
+/** 勝った後の流れ（秒）。wait：とどめの余韻 → pose：上半身に寄って決め台詞 → 戦績の画面 */
 export const VICTORY = {
   wait: 0.75,
-  sheathe: 0.95,
-  /** しまう動きのうち、武器が手から離れる時点（0〜1） */ swap: 0.65,
   /** 手から離れた武器が、鞘の位置へ落ち着くまで */ settle: 0.14,
-  pose: 1.35,
-  /** 笑顔：目を細める量と口の開き */ smile: { eyes: 0.8, mouth: 0.32 },
+  pose: 1.9,
+  /** 決め顔。目は開いたまま、口元だけで笑う：目を細める量と口の開き */ smile: { eyes: 0.12, mouth: 0.24 },
 };
-export type VictoryStep = 'WAIT' | 'VICTORY_SHEATHE' | 'VICTORY_POSE' | 'RESULT_UI';
-/** 勝ってからの秒数で、いまの段と、その段の進み具合（0〜1）を返す。しまう物がなければ SHEATHE を飛ばす */
-export function victoryAt(t: number, armed: boolean): [VictoryStep, number] {
-  const sheathe = armed ? VICTORY.sheathe : 0,
-    a = VICTORY.wait,
-    b = a + sheathe,
-    c = b + VICTORY.pose;
+export type VictoryStep = 'WAIT' | 'VICTORY_POSE' | 'RESULT_UI';
+/** 勝ってからの秒数で、いまの段と、その段の進み具合（0〜1）を返す */
+export function victoryAt(t: number): [VictoryStep, number] {
+  const a = VICTORY.wait,
+    k = (t - a) / VICTORY.pose;
   if (t < a) return ['WAIT', t / a];
-  if (t < b) return ['VICTORY_SHEATHE', (t - a) / sheathe];
-  return t < c ? ['VICTORY_POSE', (t - b) / VICTORY.pose] : ['RESULT_UI', 1];
+  return k < 1 ? ['VICTORY_POSE', k] : ['RESULT_UI', 1];
 }
