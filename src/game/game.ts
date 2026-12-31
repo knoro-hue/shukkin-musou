@@ -25,7 +25,7 @@ import { TEXT } from '../config/dialogue';
 import { carry, floorName, inHall } from '../config/hall';
 import { STARTERS } from '../config/heroes';
 import { LIFE } from '../config/life';
-import { CINEMA_GRADE, MENACE } from '../config/look';
+import { MENACE } from '../config/look';
 import { JOKER } from '../config/rivals';
 import type { Theme } from '../config/stages';
 import { GLOSS_STEPS } from '../config/tuning';
@@ -67,13 +67,15 @@ import { MenuFlow } from './menu';
 const LIVE: Mode[] = ['play', 'dead', 'reveal', 'ending', 'lift', 'victory'];
 /** 1回に進める時間の上限。低fpsでも速度と当たり判定を変えない */
 
+/** 奥義の前の帯を見せる長さの、下限と上限（秒） */
+const STILL = [1.1, 1.7] as const;
 /** 全体の組み立てと、毎フレームの処理 */
 export class Game extends MenuFlow {
   private last = 0;
 
   constructor(root: HTMLElement) {
     super();
-    this.display = new Display(root, [this.world.scene, this.cinema.scene]);
+    this.display = new Display(root, [this.world.scene]);
     this.screen = new Screen(root);
     this.screen.fit();
     this.ui = new Ui(root, this.world.cam, this.screen);
@@ -93,7 +95,7 @@ export class Game extends MenuFlow {
         world: this.world,
         life: () => this.life,
         grown: () => this.grown(),
-        cut: () => this.cinema.stop(),
+        cut: () => this.unstill(),
         leave: () => this.toTitle(),
         settle: () => this.decide(),
         vrm: () => this.actions.vrm,
@@ -376,14 +378,12 @@ export class Game extends MenuFlow {
       },
       verse: (t, hit) => this.ui.verse(t, hit),
       headline: (n, sec) => this.ui.headline(n, sec),
-      arte: (a, b, el, grand) => {
-        const C = this.cinema,
-          who = this.player.hero;
-        C.speak = () => audio.say(who, a);
-        C.voice = () => audio.mouth(who);
-        C.play(this.player.cut, this.player.outfit, this.player.armed, el, { name: a, line: b, grand });
+      arte: (a, b, _, grand) => {
+        // 声の長さに合わせて、通常技と同じ帯を見せる
+        const sec = clamp(audio.say(this.player.hero, a) + 0.15, STILL[0], STILL[1]);
         audio.cutin();
-        this.ui.arte(a, b, el, grand);
+        this.ui.cutin(a, b, this.face(), sec * 1000 + 80, grand ? '最終奥義' : '奥義');
+        this.still = sec;
       },
       combo: (n) => this.ui.combo(n),
       move: (n, first) => {
@@ -491,7 +491,7 @@ export class Game extends MenuFlow {
 
   /** 起動時の先行読み込み。全部の場所と奥義の映像を一度組み立てる */
   async start(progress: (k: number, what: string) => void) {
-    const { world, cinema, display } = this;
+    const { world, display } = this;
     const pictures = ['asphalt', 'pavers', 'slabs', 'wall', 'sky', 'dusk'];
     if (!TIER.low) pictures.push('asphalt-n', 'pavers-n', 'slabs-n');
     // 幹部や投げ物が初めて出たときに止まらないよう、使う塗りを持つ見本も一緒に組み立てる
@@ -514,13 +514,6 @@ export class Game extends MenuFlow {
       ['最上階', place('top')],
       ['自宅', place('home')],
       ['秋葉原', place('akiba')],
-      [
-        '奥義',
-        () => {
-          cinema.prepare(this.kit.cut, 'suit');
-          return display.prepare(cinema.scene, cinema.cam);
-        },
-      ],
     ];
     for (const [i, [name, run]] of steps.entries()) {
       progress(i / steps.length, name);
@@ -586,7 +579,7 @@ export class Game extends MenuFlow {
   };
   /** 記録に付ける、いまの場面 */
   private where() {
-    return this.cinema.on ? '映像' : this.dojo.on ? this.player.model.posed : this.battle ? '戦い' : this.mode;
+    return this.still > 0 ? '帯' : this.dojo.on ? this.player.model.posed : this.battle ? '戦い' : this.mode;
   }
 
   /** 時間を進める。木人道場では、止める・1コマずつ・ゆっくりができる */
@@ -607,27 +600,9 @@ export class Game extends MenuFlow {
     const w = this.world,
       P = this.post,
       f = w.fx,
-      s = this.player.special,
-      C = this.cinema;
-    if (C.on) {
-      const g = P.grade;
-      P.grade = CINEMA_GRADE;
-      P.blur = C.flash * 0.6;
-      P.split = C.flash * 0.5;
-      P.drama = P.negative = P.lines = P.haze = 0;
-      P.air = P.back = null;
-      P.flash = C.flash * (store.data.settings.shake ? 0.8 : 0.3);
-      P.center.set(0.5, 0.5);
-      // 絵なので、ぼかさない
-      P.dof = 0;
-      P.hands = [];
-      C.mould(this.display.renderer);
-      P.nook = 0;
-      P.render(C.scene, C.cam);
-      P.nook = 1;
-      P.grade = g;
-      return;
-    }
+      s = this.player.special;
+    // 帯を見せている間は、前のコマを出したままにする
+    if (this.still > 0) return;
     const q = w.cam.focus;
     const near = q && ['talk', 'encounter', 'victory'].includes(this.mode);
     P.dof = near ? 0.95 : this.fighting ? 0.7 : 0.5;
@@ -659,6 +634,7 @@ export class Game extends MenuFlow {
     } else P.heat.w = 0;
     w.cast(this.display.shade);
     P.air = this.display.warp ? f.air : null;
+    P.mist = f.fire.group;
     P.back = {
       group: w.stage.group,
       floor: f.blaze.floor,
@@ -675,11 +651,11 @@ export class Game extends MenuFlow {
   private tick(real: number) {
     this.modeT += real;
     // 奥義の前の映像と、術を放つ間は、髪が巻き上がる
-    const gale = this.cinema.on ? 0 : Math.min(1, this.world.fx.drama * 1.2);
+    const gale = this.still > 0 ? 0 : Math.min(1, this.world.fx.drama * 1.2);
     Springs.gale += (gale - Springs.gale) * Math.min(1, real * (gale > Springs.gale ? 7 : 2.5));
     if (Springs.gale < 0.003) Springs.gale = 0;
-    if (this.cinema.on) {
-      this.playCinema(real);
+    if (this.still > 0) {
+      this.rest(real);
       return;
     }
     const w = this.world;
@@ -726,13 +702,12 @@ export class Game extends MenuFlow {
     this.ui.screenFx(focused ? 0.5 : this.mode === 'intro' ? 0.25 : 0, w.fx.impact > 0);
   }
 
-  /** 奥義の前の映像。その間、戦いの時間は止まる */
-  private playCinema(real: number) {
+  /** 奥義の前の帯。その間、戦いの時間は止まり、画面も描き直さない */
+  private rest(real: number) {
     this.ui.cinema(true);
-    const done = this.cinema.update(real, this.world.cam.cam.aspect);
-    this.ui.arteStep(done ? null : this.cinema.eyes);
-    if (!done) return;
-    this.world.fx.flash = 0.9;
+    this.still -= real;
+    if (this.still > 0) return;
+    this.world.fx.flash = 0.5;
     this.world.fx.white = true;
     this.world.fx.slow(0.4, 0.3);
   }

@@ -1,3 +1,4 @@
+import { sparks } from './sparks';
 import { canDraw, railHtml, type RailKey } from './rail';
 import { FATIGUE } from '../config/fatigue';
 import { putName } from './named';
@@ -127,9 +128,8 @@ export abstract class Hud {
     add('<div id="verse"></div>');
     add('<div id="headline"></div>');
     add(
-      '<div id="cut" class="hide"><div class="band"><u></u><img alt=""><div class="tx"><b></b><span></span></div></div></div>',
+      '<div id="cut" class="hide"><div class="band"><u></u><img alt=""><div class="tx"><b></b><span></span></div></div><div class="arc"></div><div class="plate"><em></em><b></b></div></div>',
     );
-    add('<div id="arte" class="hide"></div>');
     add(
       '<div id="intro" class="hide"><div class="vig"></div><div class="e"></div><div class="v"></div><div class="l"></div></div>',
     );
@@ -750,37 +750,26 @@ export abstract class Hud {
       ),
     );
   }
-  /** 奥義のカットイン。顔の帯が走り、技名が叩きつけられる */
-  /** 奥義・最終奥義のカットインの文字。絵は 3D の側（render/cinema.ts）が描く */
-  arte(title: string, line: string, el: { a: number; b: number }, grand: boolean) {
-    const c = this.el.arte,
-      hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`,
-      parts = title.split('・');
-    c.style.setProperty('--a', hex(el.a));
-    c.style.setProperty('--b', hex(el.b));
-    c.style.setProperty('--n', String(Math.max(...parts.map((q) => [...q].length))));
-    c.classList.toggle('grand', grand);
-    let n = 0;
-    c.innerHTML = `<div class="bar"></div><div class="bar low"></div><b>${parts
-      .map((q) => `<u>${[...q].map((t) => `<i style="--i:${n++}">${t}</i>`).join('')}</u>`)
-      .join('')}</b><span>${[...line].map((t, i) => `<i style="--i:${i}">${t}</i>`).join('')}</span>`;
-    c.classList.remove('hide', 'go');
+  /** 帯をすぐに消す */
+  cutOff() {
+    const c = this.el.cut;
+    for (const a of c.getAnimations({ subtree: true })) a.cancel();
+    c.classList.add('hide');
   }
-  /** 目元の帯から立ち絵へ移ったら、文字を出す。null で消す */
-  arteStep(eyes: boolean | null) {
-    const c = this.el.arte.classList;
-    if (eyes === null) c.add('hide');
-    else c.toggle('go', !eyes);
-  }
-  cutin(title: string, line: string, face: string, long = 1150) {
+  /** 顔の帯。rank（奥義・最終奥義）を渡すと、帯のふちに電撃を走らせ、技名は下の帯に大きく出す */
+  cutin(title: string, line: string, face: string, long = 1150, rank = '') {
     const c = this.el.cut,
       q = <T extends HTMLElement>(k: string) => c.querySelector<T>(k)!;
     // 技名は「・」で2行に分け、顔のない右側に置く
-    const parts = title.split('・');
+    const parts = rank ? [title] : title.split('・');
     let n = 0;
+    c.classList.toggle('grand', !!rank);
+    q('.arc').innerHTML = rank ? sparks() : '';
+    q('.plate em').textContent = rank;
     c.style.setProperty('--n', String(Math.max(4, ...parts.map((t) => [...t].length))));
     q<HTMLImageElement>('img').src = face;
-    q('b').innerHTML = parts
+    q('.band b').innerHTML = q('.plate b').innerHTML = '';
+    q(rank ? '.plate b' : '.band b').innerHTML = parts
       .map((q) => `<s>${[...q].map((t) => `<i style="--i:${n++}">${t}</i>`).join('')}</s>`)
       .join('');
     q('span').textContent = line;
@@ -816,6 +805,16 @@ export abstract class Hud {
       ],
       o,
     );
+    if (rank)
+      q('.plate').animate(
+        [
+          { transform: 'translateX(110%)' },
+          { transform: 'translateX(1.5%)', offset: 0.14 },
+          { transform: 'translateX(-1.5%)', offset: 0.88 },
+          { transform: 'translateX(-110%)' },
+        ],
+        { ...o, easing: 'linear' },
+      );
     for (const e of c.querySelectorAll<HTMLElement>('b i'))
       e.animate(
         [

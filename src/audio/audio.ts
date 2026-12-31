@@ -232,10 +232,6 @@ class AudioEngine {
     if (slot === 'cutin') this.duckFor(DUCK.sting.sec, DUCK.sting.to);
     return sec;
   }
-  /** いま話している声の、口の開きと進み具合 */
-  mouth(who: string) {
-    return this.voice.mouth(who);
-  }
   /** 顔のカットイン。曲を下げて、声と技名を前に出す */
   cutin() {
     if (this.running) this.duckFor(DUCK.cutin);

@@ -69,7 +69,7 @@ describe('奥義', () => {
     for (const [k, t] of Object.entries(src)) {
       expect(t as string, k).not.toMatch(/spawnExplosion|\.boom\(|do: 'boom'/);
       // 技の光は、足し算の合成と紙吹雪に頼らない
-      if (/render\/(blaze|arts|finish\w+|dragon|trail|cinema|realm)\.ts$|heroturn\.ts$|special\.ts$/.test(k))
+      if (/render\/(blaze|arts|finish\w+|dragon|trail|realm)\.ts$|heroturn\.ts$|special\.ts$/.test(k))
         expect(t as string, k).not.toMatch(/AdditiveBlending|\.papers\(|\.confetti\(/);
       if (/arts\.ts$/.test(k)) expect(t as string, k).not.toMatch(/\.dome\(|\.smoke\(/);
     }

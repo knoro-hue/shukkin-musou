@@ -93,7 +93,7 @@ const check = async (d, q) => {
         return !v.behind && v.x > 0.02 && v.x < 0.98 && v.y > 0.03 && v.y < 0.95;
       }).length >= 2;
     for (let i = 0; i < 1500; i++) {
-      const film = g.cinema.on;
+      const film = g.still > 0;
       g.tick(1 / 60);
       if (i > 30 && !D.playing) {
         done = true;

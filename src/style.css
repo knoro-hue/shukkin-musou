@@ -1110,6 +1110,106 @@ button {
   font: 700 15px var(--gothic);
   color: #fff;
 }
+/* 奥義の帯。ふちに電撃、下に技名の帯 */
+#cut .arc,
+#cut .plate {
+  display: none;
+}
+#cut.grand :is(.arc, .plate) {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+#cut .arc {
+  top: 27%;
+  height: 23%;
+}
+#cut .arc svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#cut .arc g {
+  opacity: 0;
+  animation: arc 0.15s infinite;
+}
+#cut .arc g:nth-child(2) {
+  animation-delay: 0.05s;
+}
+#cut .arc g:nth-child(3) {
+  animation-delay: 0.1s;
+}
+#cut .arc path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: bevel;
+}
+#cut .arc .glow {
+  stroke: #4aa8ff80;
+  stroke-width: 10px;
+}
+#cut .arc .core {
+  stroke: #eef8ff;
+  stroke-width: 2.6px;
+}
+#cut .arc .fork {
+  stroke: #a8dcff;
+  stroke-width: 1.5px;
+}
+@keyframes arc {
+  0%,
+  33.3% {
+    opacity: 1;
+  }
+  33.4%,
+  100% {
+    opacity: 0;
+  }
+}
+#cut.grand span {
+  font-size: 19px;
+  padding: 6px 14px;
+}
+#cut .plate {
+  top: 48.6%;
+  height: 11cqh;
+  background: linear-gradient(100deg, var(--void) 0 30%, #123a63 70%, #2f7fc0);
+  clip-path: polygon(0 34%, 100% 0, 100% 66%, 0 100%);
+}
+#cut .plate::before,
+#cut .plate::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #bfe6ff;
+  clip-path: polygon(0 38%, 100% 4%, 100% 5.6%, 0 39.6%);
+}
+#cut .plate::after {
+  clip-path: polygon(0 94.4%, 100% 60.4%, 100% 62%, 0 96%);
+}
+#cut .plate em {
+  position: absolute;
+  left: calc(var(--sl) + 4cqw);
+  top: 50%;
+  translate: 0 -8%;
+  rotate: -4.6deg;
+  font: 700 15px var(--gothic);
+  color: var(--void);
+  background: #d8f0ff;
+  padding: 2px 8px;
+}
+#cut .plate b {
+  position: absolute;
+  right: calc(var(--sr) + 4cqw);
+  top: 50%;
+  translate: 0 -62%;
+  rotate: -4.6deg;
+  font-size: min(11cqw, calc(60cqw / var(--n)));
+  text-shadow: 0 0 12px #4aa8ff;
+}
 #intro {
   position: absolute;
   inset: 0;
@@ -2583,119 +2683,10 @@ button {
 #app:has(#layer.cinema)::after {
   height: 6cqh;
 }
-/* カットインは、画面いっぱいに */
-#app:has(#arte:not(.hide))::before,
-#app:has(#arte:not(.hide))::after {
-  height: 0;
-  transition: none;
-}
 #app:has(#layer.cinema)
   :is(#hud, #combo, .act, #chain, #quest, #stick, #pause, #boss, #tag, #way, #toast, #order, #act, #tap) {
   opacity: 0;
   pointer-events: none;
-}
-/* 奥義・最終奥義のカットイン。絵は 3D の側が描き、ここは帯と文字だけ */
-#arte {
-  position: absolute;
-  inset: 0;
-  z-index: 12;
-  overflow: hidden;
-  pointer-events: none;
-}
-/* 目元だけを見せる間、上下を斜めの黒で隠す */
-#arte .bar {
-  position: absolute;
-  left: -10%;
-  width: 120%;
-  height: 50%;
-  top: -10%;
-  background: var(--void);
-  border-bottom: 5px solid var(--b);
-  box-shadow: 0 5px 0 #fff;
-  transform: rotate(-6deg);
-  transition: transform 0.09s ease-out;
-}
-#arte .bar.low {
-  top: auto;
-  bottom: -10%;
-  border-bottom: 0;
-  border-top: 5px solid var(--b);
-  box-shadow: 0 -5px 0 #fff;
-}
-#arte.go .bar,
-#arte:not(.grand) .bar {
-  transform: rotate(-6deg) translateY(-130%);
-}
-#arte.go .bar.low,
-#arte:not(.grand) .bar.low {
-  transform: rotate(-6deg) translateY(130%);
-}
-#arte b,
-#arte > span {
-  position: absolute;
-  color: #fff;
-  font-family: var(--mincho);
-  font-weight: 700;
-  paint-order: stroke fill;
-}
-#arte i {
-  display: inline-block;
-  font-style: normal;
-  opacity: 0;
-}
-/* 技名は縦書きで、顔を避けて右端に */
-#arte b {
-  --z: min(12.5cqw, calc(46cqh / var(--n)));
-  right: calc(var(--sr) + 2cqw);
-  top: calc(var(--st) + 7cqh);
-  writing-mode: vertical-rl;
-  font-size: var(--z);
-  line-height: 1.12;
-  -webkit-text-stroke: 0.16em #05080f;
-  filter: drop-shadow(0.05em 0.05em 0 var(--a));
-}
-#arte u {
-  display: block;
-  text-decoration: none;
-}
-#arte u + u {
-  margin-top: 0.9em;
-}
-/* セリフは、下の帯の上に */
-#arte > span {
-  left: 0;
-  right: 0;
-  bottom: calc(var(--sb) + 9cqh);
-  padding: 0.5em 6cqw;
-  text-align: center;
-  font-size: 7.4cqw;
-  letter-spacing: 0.08em;
-  background: linear-gradient(90deg, #05080fe0, #05080fb0 60%, #05080f00);
-  -webkit-text-stroke: 0.14em #05080f;
-  opacity: 0;
-}
-#arte.go > span {
-  opacity: 1;
-}
-#arte.go b i {
-  animation: arte-hit 0.2s calc(var(--i) * 0.045s + 0.12s) cubic-bezier(0.1, 0.8, 0.3, 1) both;
-}
-#arte.go > span i {
-  animation: arte-say 0.12s calc(var(--i) * 0.09s) both;
-}
-@keyframes arte-hit {
-  from {
-    opacity: 0;
-    transform: scale(2.4);
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes arte-say {
-  to {
-    opacity: 1;
-  }
 }
 
 /* ターン制の戦い：命令の一覧 */

@@ -11,7 +11,6 @@ import { LIFE, type Outcome } from '../config/life';
 import { HALL, inHall } from '../config/hall';
 import { ROUTE, STAGES, stageIndex, type StageDef, type Theme } from '../config/stages';
 import { GRADES } from '../config/look';
-import { Cinema } from '../render/cinema';
 import { WORLD } from '../config/world';
 import { Input } from '../input/input';
 import { type Job } from '../life/jobs';
@@ -90,8 +89,11 @@ export abstract class Flow {
 
   /** カットインの顔。主人公・服装・属性の組み合わせごとに1度だけ描く */
   protected face() {
-    const { cut, outfit, element } = this.player;
-    return (this.faces[this.faceKey(element)] ??= renderCutin(this.display.renderer, cut, outfit, element));
+    const { cut, outfit, element } = this.player,
+      key = this.faceKey(element),
+      // その属性の絵がまだ無ければ、用意できている別の属性の絵で済ませる。その場で描くと、画面が止まる
+      near = [...this.drawn].find(([k]) => k.startsWith(`${cut}-${outfit}-`))?.[1].src;
+    return this.faces[key] ?? near ?? (this.faces[key] = renderCutin(this.display.renderer, cut, outfit, element));
   }
   private faceKey(el: ElementDef) {
     const { cut, outfit } = this.player;
@@ -115,10 +117,10 @@ export abstract class Flow {
   /** 技や映像の途中には割り込まない */
   private get idle() {
     const F = this.world.fight;
-    return !this.cinema.on && !this.player.special && (!F || F.phase === 'command');
+    return this.still <= 0 && !this.player.special && (!F || F.phase === 'command');
   }
   private async prepareCuts() {
-    const { cinema, player: p, display } = this,
+    const { player: p, display } = this,
       who = () => `${p.cut}-${p.outfit}-${p.own}`,
       was = who(),
       turn = this.warmT,
@@ -130,19 +132,8 @@ export abstract class Flow {
         return false;
       };
     if (!go()) return;
-    cinema.prepare(p.cut, p.outfit);
-    await journal.span('映像の命令の組み立て', () =>
-      Promise.all([
-        cinema.warm(display.renderer, (run) => display.post.target(run)),
-        display.post.warmAir(this.world.fx.air, this.world.cam.cam),
-      ]),
-    );
+    await journal.span('命令の組み立て', () => display.post.warmAir(this.world.fx.air, this.world.cam.cam));
     if (!go() || !(await journal.span('命令の確かめ', () => display.meet(go)))) return;
-    // 1コマだけ本番どおりに描き、すぐに元の画面で上書きする
-    cinema.rehearse(p.cut, p.outfit, p.own, p.element, this.world.cam.cam.aspect);
-    this.draw();
-    cinema.stop();
-    this.draw();
     // 前の服の絵は手放す
     for (const [k, im] of this.drawn) {
       if (k.startsWith(`${p.cut}-${p.outfit}-`)) continue;
@@ -215,7 +206,6 @@ export abstract class Flow {
     AVATAR.colors = this.style.colors;
     AVATAR.body?.paint(AVATAR.colors);
     this.player.model.paint(AVATAR.colors);
-    this.cinema.paint();
     this.faces = {};
     for (const im of this.drawn.values()) URL.revokeObjectURL(im.src);
     this.drawn.clear();
@@ -332,12 +322,11 @@ export abstract class Flow {
   }
   /** 着替えた姿を、出す前に準備しておく */
   protected dressed() {
-    this.cinema.prepare(this.player.cut, this.player.outfit);
     void this.display.prepare(this.world.scene, this.world.cam.cam);
     this.warmCuts();
   }
 
-  readonly cinema = new Cinema();
+  /** 奥義の前に、顔の帯を見せて止まっている残り（秒）。この間は描き直さず、端末を休ませる */ protected still = 0;
 
   // --- 主人公選び ---
   protected demo: { t: number } | null = null;
@@ -389,15 +378,19 @@ export abstract class Flow {
   protected setMode(m: Mode) {
     if (m !== 'play') {
       this.player.stopSpecial();
-      this.cinema.stop();
+      this.unstill();
     }
     this.mode = m;
     this.modeT = 0;
   }
 
+  /** 帯を途中でやめる */
+  protected unstill() {
+    this.still = 0;
+    this.ui.cutOff();
+  }
   protected begin() {
     this.voices();
-    this.cinema.prepare(this.player.cut, this.player.outfit);
     this.setMode('play');
     this.ui.closeSheet();
     this.ui.hud(true);

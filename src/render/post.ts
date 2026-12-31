@@ -40,6 +40,9 @@ export class Post {
   back: { group: THREE.Object3D; floor: THREE.Object3D; ground: THREE.Object3D[]; field: number; town: number } | null =
     null;
   private backs: (THREE.WebGLRenderTarget | null)[] = [null, null];
+  /** 炎と煙。何重にも重なって重いので、半分の細かさの別の絵に描いて重ねる。null なら分けない */
+  mist: THREE.Object3D | null = null;
+  private fog: THREE.WebGLRenderTarget | null = null;
   grade!: Grade;
   /** 武器を握っている手の骨。この周りだけ光を弱める */ hands: THREE.Object3D[] = [];
   private size = new THREE.Vector2();
@@ -88,6 +91,15 @@ export class Post {
     void main(){ float z = deep(da, sa); gl_FragColor = texture2D(a, v); if (two > .5) { float y = deep(db, sb); if (y < z) { z = y; gl_FragColor = texture2D(b, v); } } gl_FragDepth = z; }`,
     { a: null, b: null, da: null, db: null, sa: new THREE.Vector2(), sb: new THREE.Vector2(), two: 0 },
   );
+  /** 画面の奥行きだけを写す */
+  private sink = quad(
+    'varying vec2 v; uniform highp sampler2D t; void main(){ gl_FragColor = vec4(0.); gl_FragDepth = texture2D(t, v).r; }',
+    { t: null },
+  );
+  /** 粗く描いた炎と煙を、画面へ重ねる */
+  private veil = quad('varying vec2 v; uniform sampler2D t; void main(){ gl_FragColor = texture2D(t, v); }', {
+    t: null,
+  });
   private mix = quad(
     `${SPARE_GLSL}varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx, dpx; uniform float ink, nook; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash, drama, neg, lines; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave, heat; uniform float aspect, heatT, airOn; uniform sampler2D air;
     // 明るすぎる色は、色味を残したまま抑え、ごく強い光の芯だけ白くする
@@ -174,6 +186,13 @@ export class Post {
     Object.assign(this.mix.uniforms, SPARE);
     this.up.blending = THREE.AdditiveBlending;
     this.up.transparent = true;
+    Object.assign(this.sink, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, colorWrite: false });
+    Object.assign(this.veil, {
+      transparent: true,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+    });
     Object.assign(this.lay, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mix);
     this.mesh.frustumCulled = false;
@@ -192,6 +211,8 @@ export class Post {
       t?.dispose();
     }
     this.backs = [null, null];
+    this.fog?.dispose();
+    this.fog = null;
     for (const c of [...this.chain, ...this.shade, ...this.soft]) c.dispose();
     this.chain = [];
     this.shade = [];
@@ -243,7 +264,7 @@ export class Post {
   /** 後処理のプログラムを先に作っておく */
   warm() {
     this.target(() => {
-      for (const m of [this.down, this.up, this.ao, this.lay, this.mix, this.fxaa]) {
+      for (const m of [this.down, this.up, this.ao, this.lay, this.sink, this.veil, this.mix, this.fxaa]) {
         this.mesh.material = m;
         this.r.compile(this.scene, this.cam);
       }
@@ -392,6 +413,28 @@ export class Post {
     scene.matrixWorldAutoUpdate = true;
     r.autoClear = auto;
   }
+  /** 炎と煙を、人や街に隠れる所を守って粗い絵に描き、画面へ重ねる */
+  private smother(mist: THREE.Object3D, cam: THREE.PerspectiveCamera) {
+    const r = this.r,
+      auto = r.autoClear,
+      old = r.getClearColor(this.ink),
+      a = r.getClearAlpha(),
+      w = this.main!.width >> 1,
+      h = this.main!.height >> 1,
+      fog = (this.fog ??= new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }));
+    r.setClearColor(0x000000, 0);
+    r.setRenderTarget(fog);
+    r.clear();
+    r.setClearColor(old, a);
+    r.autoClear = false;
+    this.sink.uniforms.t.value = this.main!.depthTexture;
+    this.pass(this.sink, null, fog);
+    SPARE.uFrame.value.set(w, h);
+    r.render(mist as THREE.Scene, cam);
+    SPARE.uFrame.value.set(this.main!.width, this.main!.height);
+    this.pass(this.veil, fog, this.main);
+    r.autoClear = auto;
+  }
   private ink = new THREE.Color();
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
     const r = this.r;
@@ -406,12 +449,18 @@ export class Post {
     }
     if (!this.main) this.make();
     r.setRenderTarget(this.main);
+    const mist = this.main!.depthTexture && this.mist?.children.some((o) => o.visible) ? this.mist : null;
+    if (mist) mist.visible = false;
     HAIR_MARK.value = 1;
     const B = this.back;
     // 街の影を写し直すコマは、全部そろえて描く
     if (B?.group.visible && Math.min(B.field, B.town) < 0.99 && !r.shadowMap.needsUpdate) this.apart(scene, cam);
     else r.render(scene, cam);
     HAIR_MARK.value = 0;
+    if (mist) {
+      mist.visible = true;
+      this.smother(mist, cam);
+    }
     this.breathe(cam);
     const auto = r.autoClear,
       C = this.chain,
