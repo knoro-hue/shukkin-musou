@@ -68,7 +68,7 @@ describe('暦', () => {
     expect(dateOf(365).text).toContain('3月31日');
     expect(new Set(Array.from({ length: 365 }, (_, i) => dateOf(i + 1).text)).size).toBe(365);
   });
-  it('1週を、月曜の出勤と土曜の休みの2回で進み、365日目で終わる', () => {
+  it('週に1度、月曜の出勤で進み、365日目で終わる', () => {
     const l = newLife(1);
     let n = 1;
     const seen = [l.day];
@@ -76,17 +76,17 @@ describe('暦', () => {
       n++;
       seen.push(l.day);
     }
-    expect(seen.slice(0, 5)).toEqual([1, 6, 8, 13, 15]);
-    expect(new Set(seen.map((d) => dateOf(d).week))).toEqual(new Set(['月', '土']));
+    expect(seen.slice(0, 5)).toEqual([1, 8, 15, 22, 29]);
+    expect(new Set(seen.map((d) => dateOf(d).week))).toEqual(new Set(['月']));
     // 日ごとに進んでいた頃の、週の途中の保存も続けられる
-    expect([3, 5, 7].map(nextOf)).toEqual([6, 6, 8]);
-    expect(n).toBe(WEEKS * 2 - 1);
+    expect([3, 5, 7].map(nextOf)).toEqual([8, 8, 8]);
+    expect(n).toBe(WEEKS);
     expect(l.day).toBe(365);
   });
   it('給料は出勤した日に、1週間ぶんが入る', () => {
     const l = newLife(1);
     let n = 0;
-    do if (!isHoliday(l.day)) n += payday(l);
+    do n += payday(l);
     while (nextDay(l));
     expect(n).toBe(53 * 59_500);
     expect(l.money).toBe(LIFE.startMoney + n);
@@ -137,18 +137,15 @@ describe('給料と評価', () => {
   });
 });
 describe('成長と買い物', () => {
-  it('鍛錬は休日だけ、決まった回数。5つのどれも、その場で上がり、高いほど上がりにくい', () => {
+  it('鍛錬は一晩に決まった回数。5つのどれも、その場で上がり、高いほど上がりにくい', () => {
     const l = newLife(1);
-    // 平日は鍛えられず、寝ても体力は上がらない
-    expect([actsLeft(l), drill(l, 'str'), sleepWell(l)]).toEqual([0, 0, 0]);
-    nextDay(l);
     for (const k of PATH_IDS) {
       l.acts = 0;
       expect(drill(l, k)).toBe(8);
       expect(traitsOf(l)[k]).toBe(8 + traitsOf({ ...l, body: freshBody() })[k]);
     }
     l.acts = 0;
-    for (let i = 0; i < TRAIN.holiday; i++) expect(drill(l, 'str')).toBe(8);
+    for (let i = 0; i < TRAIN.nights; i++) expect(drill(l, 'str')).toBe(8);
     expect(actsLeft(l)).toBe(0);
     expect(drill(l, 'str')).toBe(0);
     // やり切って眠ると、体力も上がる
@@ -187,7 +184,7 @@ describe('成長と買い物', () => {
   it('一年でおおよそ全部を極められる', () => {
     let n = 0;
     for (let v = 0; v < TRAIN.max; n++) v += TRAIN.gain.find(([top]) => v < top)![1];
-    const year = 52 * TRAIN.holiday;
+    const year = 52 * TRAIN.nights;
     expect(n * PATH_IDS.length).toBeGreaterThan(year * 0.7);
     expect(n * PATH_IDS.length).toBeLessThan(year * 1.3);
   });
@@ -267,7 +264,6 @@ describe('成長と買い物', () => {
     for (let s = 0; s < 20; s++) {
       const l = newLife(s * 977 + 5);
       do {
-        if (isHoliday(l.day)) continue;
         payday(l);
         if (l.bill) {
           n++;
@@ -312,12 +308,10 @@ describe('成長と買い物', () => {
       false,
     ]);
   });
-  it('週末は自宅で始まる', () => {
+  it('週末は自動で過ぎ、次の週の朝に出勤で始まる', () => {
     const l = { ...newLife(1), day: 5 };
     nextDay(l);
-    expect(l.phase).toBe('home');
-    nextDay(l);
-    expect(l.phase).toBe('commute');
+    expect([l.day, l.phase]).toEqual([8, 'commute']);
   });
   it('土日も出勤していた頃の保存は、休日の朝に直す', () => {
     const { acts: _r, ask: _a, ...old } = { ...newLife(4), day: 13, phase: 'job' as const, slot: 2 };

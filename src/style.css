@@ -3750,8 +3750,7 @@ button {
 }
 /* 服の画面。上に姿見、下に衣装棚 */
 .sheet.pick.closet {
-  background: linear-gradient(#060b1460, transparent 18% 40%, #081220f2 56%);
-  gap: 6px;
+  background: linear-gradient(#060b1460, transparent 18% 74%, #081220e0);
 }
 .sheet.closet > .main {
   touch-action: none;
@@ -3783,8 +3782,7 @@ button {
   color: var(--line);
 }
 .detail {
-  min-height: 72px;
-  padding: 6px 12px 7px;
+  padding: 6px 9px 7px;
   background: var(--brace), #0a1524d0;
 }
 .detail b {
@@ -3796,71 +3794,115 @@ button {
   font: 500 14px/1.4 var(--gothic);
   color: var(--mid);
 }
-.wardrobe {
-  height: 27cqh;
+/* 左に姿見、右に品書き。表のように詰めて並べる */
+.sheet.closet:not(.whole) {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) 57%;
+  grid-auto-rows: auto;
+  gap: 6px 8px;
+}
+.sheet.closet:not(.whole) > .main {
+  grid-area: 1 / 1;
+}
+.sheet.closet:not(.whole) > .side {
+  display: contents;
+}
+.closet .detail {
+  grid-area: 1 / 1;
+  align-self: end;
+}
+.closet .detail :is(b, span) {
+  display: block;
+}
+.closet .ledger {
+  grid-area: 1 / 2;
   overflow: hidden;
   touch-action: none;
+  background: #081220e8;
+  border: 1px solid var(--hair);
 }
-.wardrobe h4 {
-  margin: 6px 0 3px;
-  font: 700 14px var(--gothic);
-  letter-spacing: 0.08em;
-  color: var(--line);
+.closet .side > :is(.row, .gear) {
+  grid-column: 1 / -1;
 }
-.racks {
+.ledger button {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-.rack {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-content: start;
-  gap: 1px 7px;
-  min-height: 74px;
-  padding: 6px 9px;
+  width: 100%;
+  padding: 0 7px;
+  align-items: center;
   text-align: left;
-}
-.rack u {
-  grid-row: 1 / span 2;
-  align-self: center;
-  width: 16px;
-  height: 34px;
-  border: 1px solid var(--mid);
-}
-.rack b {
-  grid-column: 2;
-  font: 700 15px/1.2 var(--mincho);
   letter-spacing: 0;
+  background: none;
+  border-bottom: 1px solid var(--faint);
 }
-.rack:not(:has(u)) :is(b, em) {
-  grid-column: 1 / span 2;
+.ledger em {
+  font: 500 14px/1 var(--latin);
+  text-align: right;
 }
-.rack em {
-  grid-column: 2;
-  font: 700 14px/1.25 var(--gothic);
-  font-style: normal;
-  color: #fff;
+.fold {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 36px;
+  grid-template-columns: 1fr auto 16px;
 }
-.rack em.no {
+.ledger .fold {
+  background: #16314b;
+}
+.fold b {
+  font: 700 15px/1 var(--gothic);
+}
+.fold em {
   color: var(--mid);
 }
-.rack small {
-  grid-column: 1 / span 2;
+.fold::after {
+  content: '';
+  justify-self: end;
+  width: 7px;
+  height: 7px;
+  border: solid var(--ice);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.fold.open::after {
+  transform: rotate(45deg);
+}
+.cell {
+  height: 30px;
+  grid-template-columns: 7px minmax(0, 1fr) auto;
+  gap: 5px;
+}
+.ledger .cell:nth-child(even) {
+  background: #9cc4dc12;
+}
+.cell u {
+  display: block;
+  width: 7px;
+  height: 18px;
+  box-shadow: 0 0 0 1px #9cc4dc50;
+}
+.cell b {
+  padding-left: 3px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font: 500 14px/1.3 var(--gothic);
 }
-.rack.want {
-  outline: 2px solid var(--ice);
-  outline-offset: -2px;
+.cell.poor em {
+  color: var(--mid);
 }
-.rack.on {
-  background: linear-gradient(#9cc4dc50, #9cc4dc20);
-  border-color: var(--ice);
+.ledger .cell.on {
+  background: #9cc4dc45;
 }
-.shelf .tab {
-  min-height: 44px;
+.ledger .cell.want {
+  color: var(--void);
+  background: var(--ice);
+}
+.ledger .cell.want em {
+  color: var(--void);
+}
+.ledger .none {
+  padding: 6px 9px;
   font-size: 14px;
-  letter-spacing: 0;
 }
 
 /* 戦いのメニューは、命令のすぐ上に置く */
@@ -3884,22 +3926,19 @@ button {
 }
 
 .peek {
-  position: absolute;
-  z-index: 2;
-  right: calc(var(--sr) + 16px);
-  top: calc(var(--st) + 14px);
-  width: 72px;
-  height: 44px;
+  align-self: flex-start;
+  width: 60px;
+  height: 40px;
   font: 700 15px var(--gothic);
   color: var(--ice);
   background: var(--brace), #0a1524e0;
   border: 1px solid var(--line);
 }
-.sheet.closet > .main > .plate {
-  margin: 0 0 auto;
+.sheet.pick.closet > .main > :is(.plate, .peek):nth-child(n) {
+  margin: 0;
 }
-.closet .worn > :first-child {
-  padding-right: 84px;
+.closet .plate.worn {
+  padding-left: 9px;
 }
 .sheet.closet.whole {
   background: linear-gradient(#060b1460, transparent 16% 86%, #081220e0);

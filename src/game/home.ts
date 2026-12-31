@@ -1,3 +1,4 @@
+import { GATE } from '../config/street';
 import type { SlotId } from '../config/room';
 import { audio } from '../audio/audio';
 import { LIFE } from '../config/life';
@@ -13,7 +14,6 @@ import { cared, caresLeft, feed, myCat, tend } from '../life/cats';
 import {
   dateOf,
   dunning,
-  isHoliday,
   nextDay,
   nextOf,
   payday,
@@ -72,7 +72,7 @@ export abstract class HomeFlow extends WorkFlow {
   /** 自宅の部屋。くつろいでいる所へ */
   protected room() {
     const { hp, gauge } = this.player;
-    this.evening = !isHoliday(this.life.day);
+    this.evening = true;
     this.endCinematic();
     this.setMode('home');
     this.ui.hud(false);
@@ -432,9 +432,7 @@ export abstract class HomeFlow extends WorkFlow {
       this.ui.grown(
         l,
         'さっぱりした',
-        isHoliday(l.day)
-          ? `<b class="rk">今日の鍛錬は、1回ごとに${TRAIN.shower.gain}多く上がる</b>`
-          : '一日の疲れが、流れていった',
+        `<b class="rk">今晩の鍛錬は、1回ごとに${TRAIN.shower.gain}多く上がる</b>`,
         was,
         [{ name: 'やる気', was: a[1], now: this.vigor()[1] }, toil()],
         [{ text: 'もどる', go: () => this.night() }],
@@ -552,7 +550,7 @@ export abstract class HomeFlow extends WorkFlow {
       was = totalOf(l, this.kit),
       a = this.vigor();
     audio.sfx('heal');
-    this.act('sleep', 'おやすみ', '体を休めている……', TRAIN.sec, () => {
+    this.act('sleep', 'おやすみ', '週末も、ゆっくり体を休めている……', TRAIN.sec, () => {
       const up = sleepWell(l);
       this.grown();
       p.heal(1e6);
@@ -565,29 +563,24 @@ export abstract class HomeFlow extends WorkFlow {
           this.lounge();
           this.morning(near);
         },
-        off = isHoliday(l.day),
         next = dateOf(nextOf(l.day)).text;
       audio.sfx('clear');
       this.ui.grown(
         l,
-        'よく眠れた',
+        `${next}の朝`,
         up
           ? `<b class="rk">鍛錬をやり切って眠り、体力が${up}上がった</b>`
           : l.body.vit >= TRAIN.max
-            ? '体が軽い'
-            : off
-              ? '鍛錬を全部こなしてから寝ると、体力も上がる'
-              : '明日は休み。鍛錬は、休日にできる',
+            ? '週末が過ぎた。体が軽い'
+            : '週末が過ぎた。鍛錬を全部こなしてから寝ると、体力も上がる',
         was,
         [{ name: 'いまのHP', was: a[0], now: b[0] }, { name: 'やる気', was: a[1], now: b[1] }, toil()],
         this.testing
-          ? [{ text: off ? '平日の夜へ' : '休日の昼へ', go: () => leave(false) }]
-          : off
-            ? [
-                { text: '出勤する', note: `${next}　駅から歩く`, go: () => leave(false) },
-                { text: '会社の前から', note: '早送り', go: () => leave(true) },
-              ]
-            : [{ text: '休日へ', note: `${next}　鍛錬ができる`, go: () => leave(false) }],
+          ? [{ text: '次の夜へ', go: () => leave(false) }]
+          : [
+              { text: '駅から歩く', note: '敵に必ず出会う。お金とカケラが手に入る', go: () => leave(false) },
+              { text: '会社へ直接', note: '戦わずに、18階の席へ', go: () => leave(true) },
+            ],
       );
     });
   }
@@ -790,13 +783,12 @@ export abstract class HomeFlow extends WorkFlow {
     g.updateMatrixWorld(true);
   }
 
-  /** 寝て次へ。near なら会社の前から */
-  protected morning(near: boolean) {
+  /** 寝て次の週の朝へ。direct なら会社へ直接、でなければ駅から歩く */
+  protected morning(direct: boolean) {
     const l = this.life;
     if (l.phase !== 'home') return;
     if (this.testing) {
-      // 休日の昼と、平日の夜を行き来する
-      l.day = isHoliday(l.day) ? 8 : 6;
+      l.day = 8;
       this.ui.closeSheet();
       this.goHome();
       return;
@@ -805,26 +797,21 @@ export abstract class HomeFlow extends WorkFlow {
       this.yearEnd();
       return;
     }
-    if (isHoliday(l.day)) {
-      this.clock = LIFE.holidayMin;
-      this.job = null;
-      this.used = [];
-      this.grown();
-      this.ui.closeSheet();
-      this.goHome();
-      this.ui.toast(`${dateOf(l.day).text}　会社は休み`, 2.2);
-      return;
-    }
+    // 取り立てが来ている日は、会社の前で待ち伏せされる
+    const seat = direct && !dunning(l),
+      near = direct && !seat;
+    this.stroll = !direct;
     this.token++;
     this.grown();
     this.evening = false;
-    this.clock = LIFE.startMin + (near ? 18 : 0);
+    this.clock = LIFE.startMin + (seat ? 40 : near ? 18 : 0);
     this.job = null;
     this.used = [];
     this.ui.closeSheet();
     this.endCinematic();
-    this.loadStage('akiba');
-    this.enter(near ? [-132.5, -108, 0.75] : this.spawn('akiba'), this.player.maxHp, this.player.gauge);
+    this.loadStage(seat ? 'office' : 'akiba');
+    if (seat) l.phase = 'desk';
+    this.enter(near ? [...GATE, 0.75] : this.spawn(this.def.id), this.player.maxHp, this.player.gauge);
     this.begin();
     {
       const a = this.story.actor(COLLECTOR),

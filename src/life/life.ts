@@ -318,15 +318,15 @@ export function equip(l: Life, id: GearId): boolean {
 }
 /** 取り立て屋が来る日か */
 export const dunning = (l: Life) => l.debt > 0 && l.day >= l.dueDay;
-/** 次に進む日。出勤した日の次はその週の土曜、休日の次は翌週の月曜 */
-export const nextOf = (day: number) => weekOf(day) * 7 + (isHoliday(day) ? 1 : -1);
-/** 次へ進む。出勤した日の次はその週の土曜、休日の次は翌週の月曜。休日は自宅で始まる。1年が終わったら false */
+/** 次に進む日。土日は家で休んで過ぎ、翌週の月曜の朝になる */
+export const nextOf = (day: number) => weekOf(day) * 7 + 1;
+/** 次の出勤日の朝へ進む。1年が終わったら false */
 export function nextDay(l: Life): boolean {
   if (l.day >= LIFE.days) return false;
   const day = nextOf(l.day);
   growCat(myCat(l), catComfort(l.room) * (day - l.day));
   l.day = day;
-  l.phase = isHoliday(l.day) ? 'home' : 'commute';
+  l.phase = 'commute';
   l.slot = 0;
   l.job = l.ask = null;
   l.absent = [];

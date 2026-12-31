@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { audio } from '../audio/audio';
 import type { StoreId } from '../config/items';
 import { WORLD } from '../config/world';
-import { JERK } from '../config/street';
+import { GATE, JERK } from '../config/street';
 import { dirTo } from '../core/math';
 import { dunning, repay, yen } from '../life/life';
 import { DEBT } from '../config/grow';
@@ -82,6 +82,7 @@ export abstract class TalkFlow extends Flow {
 
   /** 絡まれ済みの人。同じ通り道では、1人（1組）に1度だけ */
   private met = new Set<string>();
+  /** 駅から歩いていて、まだだれにも絡まれていない */ protected stroll = false;
   /** 邪魔者は、近づくと向こうから絡んでくる */
   protected checkPest() {
     const p = this.player;
@@ -91,13 +92,22 @@ export abstract class TalkFlow extends Flow {
       key = (a: Actor) => `${l.seed}-${l.day}-${this.evening}-${a.def.party ?? a.def.id}`,
       far = (a: Actor) => Math.hypot(a.x - p.x, a.z - p.z),
       a = this.story.actors
-        .filter((q) => q.shown && (q.def.party || isPest(q.def.id)) && far(q) < JERK.near + 9 && !this.met.has(key(q)))
+        .filter(
+          (q) =>
+            q.shown &&
+            (q.def.party || isPest(q.def.id)) &&
+            (far(q) < JERK.near + 9 || this.stroll) &&
+            !this.met.has(key(q)),
+        )
         .sort((q, r) => far(q) - far(r))[0];
     if (!a) return;
     const v = voiceKind(a.def.id, a.def.foe);
     // 声は、近づいてくる間に読んでおく
     void audio.voice.load(v);
-    if (far(a) >= JERK.near) return;
+    // 駅から歩く朝は、必ず1度は絡まれる。すり抜けて会社の近くまで来たら、向こうから追ってくる
+    const dodged = this.stroll && l.phase === 'commute' && Math.hypot(p.x - GATE[0], p.z - GATE[1]) < JERK.gate;
+    if (far(a) >= JERK.near && !dodged) return;
+    this.stroll = false;
     this.met.add(key(a));
     this.accost(a);
   }
@@ -113,6 +123,12 @@ export abstract class TalkFlow extends Flow {
     // 一人の相手は、目の前まで詰め寄ってくる
     const d = Math.hypot(a.x - p.x, a.z - p.z) || 1,
       k = Math.min(1, 1.4 / d);
+    // 遠くから追ってきた集団は、並びのまま近くへ
+    if (a.def.party && d > JERK.near + 1) {
+      const dx = (p.x - a.x) * (1 - 2 / d),
+        dz = (p.z - a.z) * (1 - 2 / d);
+      for (const q of this.story.party(a)) this.story.place(q, q.x + dx, q.z + dz, q.dir, q.def.pose);
+    }
     if (!a.def.party)
       this.story.place(a, p.x + (a.x - p.x) * k, p.z + (a.z - p.z) * k, dirTo(a.x, a.z, p.x, p.z), a.def.pose);
     this.input.release();

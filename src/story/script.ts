@@ -37,7 +37,7 @@ const chat = (name: string, salt: number, lines: string[]) =>
 export function* opening(): Talk {
   yield say(ME, `${WORLD.station}、${WORLD.exit}。今日から新しい年度だ。`);
   yield say(ME, `会社は${WORLD.building}の18階。中央通りを渡って、歩いてすぐ。`);
-  yield say(ME, '来年の3月31日まで、週の頭に働いて、週末は休む。気に入らないことがあれば……その時だ。');
+  yield say(ME, '来年の3月31日まで、週の頭に働いて、残りは家で休む。気に入らないことがあれば……その時だ。');
 }
 
 /** 相棒の猫。大事な場面でだけ、小声で口をはさむ */
@@ -166,8 +166,9 @@ export function streetOf(seed: number, day: number, evening: boolean) {
   (['tour', 'pack'] as const).forEach((id, i) => {
     if (r(20 + i) < PARTY.chance[id]) party[id] = free.pop()!;
   });
-  // 初日の夕方は、必ずだれかいる
-  const n = Math.max(day === 1 ? 1 : 0, JERK.count.find(([p]) => r(22) < p)?.[1] ?? 1),
+  // 朝の道には、必ずだれかいる。初日は夕方も
+  const alone = party.tour < 0 && party.pack < 0,
+    n = Math.max(day === 1 || (!evening && alone) ? 1 : 0, JERK.count.find(([p]) => r(22) < p)?.[1] ?? 1),
     jerks: Meeting[] = PESTS.map((p, i) => ({ id: p.id, r: r(24 + i) }))
       .sort((a, b) => a.r - b.r)
       .slice(0, n)

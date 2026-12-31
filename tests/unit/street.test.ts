@@ -47,6 +47,8 @@ describe('通勤路', () => {
           groups = Object.values(party).filter((q) => q >= 0),
           at = [...groups, ...jerks.map((j) => j.at)];
         expect(new Set(at).size).toBe(at.length);
+        // 駅から歩く朝は、必ずだれかに出会う
+        if (!e) expect(at.length).toBeGreaterThan(0);
         expect(at.every((i) => i < SPOTS.length)).toBe(true);
         const l = newLife(7);
         l.day = day;

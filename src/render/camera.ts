@@ -16,6 +16,7 @@ export interface Focus {
   height: number;
   side?: number;
   /** 下のメニューに重ならないよう、見る相手を画面の上へ寄せる割合 */ shift?: number;
+  /** 同じく、左へ寄せる割合 */ pan?: number;
   /** 0 で手前(+z)側から見る */ yaw?: number;
   /** 画角と傾き */ fov?: number;
   roll?: number;
@@ -232,18 +233,21 @@ export class CameraRig {
       this.cam.rotation.z += rand(-1, 1) * shake * 0.03;
     }
     // 主人公選びや命令を選ぶ間は、下の一覧に重ならないよう上へ寄せて写す
-    const sh = (shot ?? this.focus)?.shift ?? 0;
-    if (sh !== this.shifted) {
+    const sh = (shot ?? this.focus)?.shift ?? 0,
+      pan = (shot ?? this.focus)?.pan ?? 0;
+    if (sh !== this.shifted || pan !== this.panned) {
       this.shifted = sh;
+      this.panned = pan;
       // 渡した大きさの比がカメラの縦横比になるので、今の比をそのまま渡す
       const a = this.cam.aspect;
-      if (sh) this.cam.setViewOffset(a, 1, 0, sh, a, 1);
+      if (sh || pan) this.cam.setViewOffset(a, 1, pan * a, sh, a, 1);
       else this.cam.clearViewOffset();
     }
     this.cam.updateMatrixWorld();
   }
   private over = 0;
   private shifted = 0;
+  private panned = 0;
 
   /** 0〜1 の画面座標。背後なら behind */
   project(x: number, y: number, z: number): { x: number; y: number; behind: boolean } {

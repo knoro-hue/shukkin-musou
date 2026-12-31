@@ -24,14 +24,14 @@ import { clone, STATION_SHOT } from './common';
 import { BattleFlow } from './battle';
 import { master } from './dojo';
 
-/** 姿見の寄り方：[見る高さ（身長に対する割合）, 離れ方（m）, 上へ寄せる割合] */
-const VIEWS: Record<View, [number, number, number]> = {
-  set: [0.6, 3, 0.2],
-  top: [0.69, 2.05, 0.2],
-  low: [0.27, 2.9, 0.2],
-  neck: [0.76, 1.5, 0.2],
-  head: [0.84, 1.15, 0.2],
-  full: [0.47, 2.25, 0.02],
+/** 姿見の寄り方：[見る高さ（身長に対する割合）, 離れ方（m）, 上へ寄せる割合, 左へ寄せる割合] */
+const VIEWS: Record<View, [number, number, number, number]> = {
+  set: [0.5, 3.3, 0.05, 0.28],
+  top: [0.66, 2.5, 0.05, 0.28],
+  low: [0.3, 2.6, 0.05, 0.28],
+  neck: [0.78, 1.7, 0.05, 0.28],
+  head: [0.88, 1.4, 0.05, 0.28],
+  full: [0.47, 2.25, 0.02, 0],
 };
 /** 題名・主人公選び・再開・一時停止 */
 export abstract class MenuFlow extends BattleFlow {
@@ -517,7 +517,7 @@ export abstract class MenuFlow extends BattleFlow {
       h = p.model.height;
     g.t += dt;
     // 選んでいる部位へ、なめらかに寄る
-    const [mid, near, shift] = VIEWS[g.at],
+    const [mid, near, shift, pan] = VIEWS[g.at],
       ease = 1 - Math.exp(-9 * dt);
     g.mid += (mid - g.mid) * ease;
     g.near += (near - g.near) * ease;
@@ -535,6 +535,7 @@ export abstract class MenuFlow extends BattleFlow {
       side: 0,
       yaw: g.yaw,
       shift,
+      pan,
       hard: true,
     };
     w.cam.update(dt || 1 / 60, p, [], 0);

@@ -3,11 +3,11 @@ import { relax, tire } from './fatigue';
 import { PATH_IDS, TRAITS, type PathId } from '../config/crystal';
 import { JOB_GAIN, JOB_GROW, type Outcome } from '../config/life';
 import { DRILLS, TRAIN } from '../config/training';
-import { isHoliday, type Life } from './life';
+import type { Life } from './life';
 
 export const freshBody = (): Record<PathId, number> => ({ str: 0, dex: 0, vit: 0, int: 0, luck: 0 });
-/** 今日、あと何回鍛えられるか。鍛えるのは休日だけ */
-export const actsLeft = (l: Life) => Math.max(0, (isHoliday(l.day) ? TRAIN.holiday : 0) - l.acts);
+/** 今晩、あと何回鍛えられるか */
+export const actsLeft = (l: Life) => Math.max(0, TRAIN.nights - l.acts);
 /** 1回の鍛錬で上がる量。運には左右されない。シャワーを浴びた晩は、少し多い */
 export const gainOf = (l: Life, k: PathId) =>
   Math.min(
@@ -74,10 +74,11 @@ export function learn(l: Life, kind: keyof typeof JOB_GROW, r: Outcome): { k: Pa
   l.log.push({ label: `仕事で成長　${TRAITS[k].name}+${n}`, pay: 0, rating: 0 });
   return { k, n };
 }
-/** 眠る。疲れが取れる。休日に、決まった回数を全部こなしていれば、体力も少し上がる。上がった量を返す */
+/** 眠る。週末も休むので、疲れが2晩ぶん取れる。決まった回数を全部こなしていれば、体力も少し上がる。上がった量を返す */
 export function sleepWell(l: Life): number {
   relax(l, 'sleep');
-  if (!isHoliday(l.day) || actsLeft(l) || l.body.vit >= TRAIN.max) return 0;
+  relax(l, 'sleep');
+  if (actsLeft(l) || l.body.vit >= TRAIN.max) return 0;
   l.body.vit += TRAIN.sleepVit;
   return TRAIN.sleepVit;
 }

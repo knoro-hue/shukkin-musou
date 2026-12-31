@@ -24,7 +24,7 @@ import { ELEMENT, ELEMENT_IDS, elementOf } from '../config/elements';
 import { moveList, STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { LIFE } from '../config/life';
-import { dateOf, isHoliday, nextOf, signed, titleOf, WEEKS, weekOf, yen, type Life } from '../life/life';
+import { dateOf, nextOf, signed, titleOf, WEEKS, weekOf, yen, type Life } from '../life/life';
 import { glyph } from './glyphs';
 import { Palette } from './palette';
 import type { CatActions } from './catui';
@@ -403,7 +403,6 @@ export class Ui extends TestUi {
   /** 自宅。札は5つで、押すと中身が開く。身支度や設定は、右上の「メニュー」にまとめる */
   day(a: MenuActions, l: Life, st: RunStats, n: NightActions, s: Settings) {
     const again = () => this.day(a, l, st, n, s),
-      off = isHoliday(l.day),
       last = l.day >= LIFE.days,
       next = dateOf(nextOf(l.day)),
       left = actsLeft(l),
@@ -431,21 +430,16 @@ export class Ui extends TestUi {
       ].filter(Boolean);
     this.hub(
       {
-        title: `${off ? '自宅・休日' : '自宅・夜'}${a.testing() ? '（テスト）' : ''}`,
+        title: `自宅・夜${a.testing() ? '（テスト）' : ''}`,
         note: `${dateOf(l.day).text}　第${weekOf(l.day)}週<br>${yen(l.money)}${l.debt ? `　借金 ${yen(l.debt)}` : ''}<br>${tiredText(l)}`,
       },
       [
-        // 鍛えるのは休日だけ
-        ...(off
-          ? [
-              {
-                id: 'train' as const,
-                name: '鍛錬',
-                note: left ? `あと${left}回` : '終わり',
-                body: this.drills(l, acts, (k) => n.train(k)),
-              },
-            ]
-          : []),
+        {
+          id: 'train',
+          name: '鍛錬',
+          note: left ? `あと${left}回` : '終わり',
+          body: this.drills(l, acts, (k) => n.train(k)),
+        },
         {
           id: 'fresh',
           name: 'リフレッシュ',
@@ -457,7 +451,7 @@ export class Ui extends TestUi {
                 name: 'シャワー',
                 note: washed
                   ? '今日はもう浴びた'
-                  : `疲労-${FATIGUE.rest.shower}　やる気+${TRAIN.shower.zeal}${off ? `<br>鍛錬1回の伸び+${TRAIN.shower.gain}` : ''}`,
+                  : `疲労-${FATIGUE.rest.shower}　やる気+${TRAIN.shower.zeal}<br>鍛錬1回の伸び+${TRAIN.shower.gain}`,
                 done: washed || !baths,
                 go: () => n.shower(),
               },
@@ -502,8 +496,8 @@ export class Ui extends TestUi {
           : {
               id: 'sleep',
               name: '寝る',
-              note: `次は${off ? '出勤日' : '休日'}`,
-              body: `<div class="hub-ask"><b>本当に寝ますか？</b><p>次は ${next.text}${rest.length ? `<br>残り：${rest.join('・')}` : ''}</p><div class="hub-links two"><button class="btn main" data-a="yes">寝る</button><button class="btn" data-a="no">まだ寝ない</button></div></div>`,
+              note: '次の週へ',
+              body: `<div class="hub-ask"><b>本当に寝ますか？</b><p>週末は自動で過ぎ、${next.text}の朝になります${rest.length ? `<br>残り：${rest.join('・')}` : ''}</p><div class="hub-links two"><button class="btn main" data-a="yes">寝る</button><button class="btn" data-a="no">まだ寝ない</button></div></div>`,
             },
       ],
       this.links(

@@ -21,10 +21,12 @@ describe('疲労度', () => {
     l.bag.burger = 1;
     spendItem(l, 'burger');
     expect(l.tired).toBe(55);
-    sleepWell(l);
-    expect(l.tired).toBe(15);
     relax(l, 'sleep');
-    expect(l.tired).toBe(0);
+    expect(l.tired).toBe(15);
+    // 寝ると週末も休む
+    l.tired = 90;
+    sleepWell(l);
+    expect(l.tired).toBe(10);
   });
   it('リフレッシュは1日2回まで、同じものは1回だけ。疲れが減り、猫はなつく', () => {
     const l = newLife(1),
