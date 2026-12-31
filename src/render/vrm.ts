@@ -78,15 +78,15 @@ const SIDES = [
   },
   /**
    * 体つき。脚を長く、胴を短くし、腰から下の布を細く見せる。
-   * shoulder は肩先までの長さ、chest は胸の幅、waist はくびれ、hips は腰の太さ。型紙（f / m）ごとに変える
+   * waist はくびれ、hips は腰の太さ。型紙（f / m）ごとに変える
    */
   FIGURE = {
     leg: 1.2,
     trunk: 0.82,
     thigh: 0.78,
     shin: 0.76,
-    f: { shoulder: 1.28, chest: 1.05, waist: 0.84, hips: 0.88 },
-    m: { shoulder: 1.38, chest: 1.08, waist: 0.88, hips: 0.82 },
+    f: { waist: 0.8, hips: 0.88 },
+    m: { waist: 0.86, hips: 0.87 },
   },
   /** 髪の骨に足す風の強さ、束ごとのやわらかさの幅 */ BREEZE = { wind: 5, soft: [0.85, 1.25], drag: [1.05, 1.5] },
   /** 体の移動のうち、揺れに伝えない割合。[髪, 服] */ CARRY = [0.68, 0.92],
@@ -125,6 +125,37 @@ export function reachTo(a: THREE.Object3D, b: THREE.Object3D, c: THREE.Object3D,
   a.getWorldPosition(A);
   c.getWorldPosition(C);
   turn(a, Q.setFromUnitVectors(C.sub(A).normalize(), V.copy(to).sub(A).normalize()));
+}
+/** 立ち方。draw は足を真ん中へ寄せる割合、most はその上限（m）、knee はひざを、toe はつま先を正面へ向け直す割合 */
+const STANCE = { draw: 0.42, most: 0.075, knee: 0.85, toe: 0.65 },
+  UP = new THREE.Vector3(0, 1, 0);
+/** 付け根と先をそのままに、外へ開いたひざだけを正面へ回す（がにまたを防ぐ） */
+function straighten(
+  a: THREE.Object3D,
+  b: THREE.Object3D,
+  c: THREE.Object3D,
+  side: THREE.Vector3,
+  ahead: THREE.Vector3,
+  k: number,
+) {
+  a.getWorldPosition(A);
+  b.getWorldPosition(B);
+  c.getWorldPosition(C);
+  const axis = C.clone().sub(A).normalize(),
+    knee = B.clone().sub(A);
+  knee.addScaledVector(axis, -knee.dot(axis));
+  if (knee.lengthSq() < 1e-7) return;
+  const x = knee.dot(side),
+    z = knee.dot(ahead);
+  // 後ろへ折れる形は直さない
+  if (z <= 0) return;
+  const to = knee
+    .clone()
+    .addScaledVector(side, -x * k)
+    .addScaledVector(axis, 0);
+  to.addScaledVector(axis, -to.dot(axis));
+  if (to.lengthSq() < 1e-7) return;
+  turn(a, Q.setFromUnitVectors(knee.normalize(), to.normalize()));
 }
 /** 口の形の名前。あ・い・う・え・お */
 const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'] as const;
@@ -371,19 +402,16 @@ export class VrmBody {
       was = new Map<THREE.Object3D, THREE.Matrix4>(),
       now = new Map<THREE.Object3D, THREE.Matrix4>(),
       at = (o: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(was.get(o)!),
-      { shoulder } = this.shape,
       size = (n: string) =>
-        /Shoulder/.test(n)
-          ? new THREE.Vector3(w * shoulder, w, w)
-          : /Eye|jaw|head/.test(n)
-            ? new THREE.Vector3(1, 1, 1)
-            : /UpperArm|LowerArm/.test(n)
-              ? new THREE.Vector3(k, w, w)
-              : /Leg/.test(n)
-                ? new THREE.Vector3(w, k * FIGURE.leg, w)
-                : /hips|spine|hest|neck/.test(n)
-                  ? new THREE.Vector3(w, k * FIGURE.trunk, w)
-                  : new THREE.Vector3(w, w, w);
+        /Eye|jaw|head/.test(n)
+          ? new THREE.Vector3(1, 1, 1)
+          : /UpperArm|LowerArm/.test(n)
+            ? new THREE.Vector3(k, w, w)
+            : /Leg/.test(n)
+              ? new THREE.Vector3(w, k * FIGURE.leg, w)
+              : /hips|spine|hest|neck/.test(n)
+                ? new THREE.Vector3(w, k * FIGURE.trunk, w)
+                : new THREE.Vector3(w, w, w);
     root.updateMatrixWorld(true);
     root.traverse((o) => was.set(o, o.matrixWorld.clone()));
     for (const n of Object.keys(h.humanBones) as VRMHumanBoneName[]) {
@@ -1032,8 +1060,8 @@ export class VrmBody {
       };
     // 腕は細身のモデルに合わせて少し詰め、手は頭に合わせて小さくする。ゆとりは型紙の側にある（people.ts の drape）
     for (const [n, k] of [
-      ['arm1', 0.88],
-      ['arm2', 0.9],
+      ['arm1', 0.83],
+      ['arm2', 0.82],
       ['hand', 0.9],
       ['fing1', 0.9],
       ['fing2', 0.9],
@@ -1045,7 +1073,6 @@ export class VrmBody {
       size[n][0] *= k;
       size[n][2] *= k;
     }
-    size.torso[0] *= this.shape.chest;
     this.heel = m.jointY('footL') * foot;
     this.sizes = [...node].map(([from, to]) => ({
       from,
@@ -1122,12 +1149,38 @@ export class VrmBody {
     redo();
     // 手は武器を握る位置へ、足は床の位置へ届かせる
     const lift = (this.part === 'all' ? this.ankle * size : this.heel) - m.jointY('footL');
+    // 腰の向きから見た、右と前
+    this.hips.getWorldQuaternion(Q);
+    if (this.old) Q.multiply(HALF);
+    const side = new THREE.Vector3(1, 0, 0).applyQuaternion(Q),
+      upright = THREE.MathUtils.smoothstep(new THREE.Vector3(0, 1, 0).applyQuaternion(Q).y, 0.6, 0.92),
+      mid = this.hips.getWorldPosition(new THREE.Vector3()),
+      floor = this.group.getWorldPosition(new THREE.Vector3()).y;
+    side.setY(0).normalize();
+    const ahead = new THREE.Vector3(-side.z, 0, side.x);
     for (const [a, b, c, g] of this.limbs) {
       m.bone[g].getWorldPosition(T);
-      if (g.startsWith('foot')) T.add(U.set(0, lift * m.scale, 0));
+      const leg = g.startsWith('foot');
+      if (leg) T.add(U.set(0, lift * m.scale, 0));
       c.getWorldQuaternion(END);
-      const keep = END.clone();
+      const keep = END.clone(),
+        // 蹴り上げた足と、倒れているときは、動きのまま
+        k = leg ? upright * (1 - THREE.MathUtils.smoothstep(T.y - floor, 0.3, 0.6)) : 0;
+      if (k > 0) {
+        // 足を体の真ん中へ寄せる。狭い立ち方ほど強く、大きく踏み開いた構えは少しだけ
+        const x = U.copy(T).sub(mid).dot(side),
+          w = Math.abs(x);
+        T.addScaledVector(side, -Math.sign(x) * Math.min(w * STANCE.draw, STANCE.most) * k);
+      }
       reachTo(a, b, c, T);
+      if (k > 0) {
+        straighten(a, b, c, side, ahead, STANCE.knee * k);
+        // つま先の開きを、正面へ戻す
+        const f = new THREE.Vector3(0, 0, this.old ? -1 : 1).applyQuaternion(keep),
+          yaw = Math.atan2(f.dot(side), f.dot(ahead)),
+          fix = -yaw * STANCE.toe * k * (1 - THREE.MathUtils.smoothstep(Math.abs(yaw), 0.6, 1.2));
+        keep.premultiply(Q.setFromAxisAngle(UP, fix));
+      }
       c.quaternion.copy(c.parent!.getWorldQuaternion(Q).invert().multiply(keep));
     }
     redo();

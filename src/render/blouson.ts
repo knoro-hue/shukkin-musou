@@ -861,7 +861,14 @@ export const buttonOf = (z: Size, shut: boolean) => z.ny - (shut ? 0.022 : 0.056
  * シャツの低い襟。首の後ろ（うなじ）が見える高さに折り、第一ボタンだけを外す。
  * s はシャツの身ごろ、body は首の肌
  */
-export function shirtCollar(out: Sewer, s: Surface, body: Surface, z: Size, shut: boolean) {
+export function shirtCollar(
+  out: Sewer,
+  s: Surface,
+  body: Surface,
+  z: Size,
+  shut: boolean,
+  /** 首の付け根から、上着やベストの合わせまでの深さ */ deep: number,
+) {
   const t = new Trimmer(out, s),
     { ny } = z,
     yo = buttonOf(z, shut),
@@ -876,7 +883,7 @@ export function shirtCollar(out: Sewer, s: Surface, body: Surface, z: Size, shut
     18,
     (p) => s.print(p),
     (u, v) => {
-      const y = lerp(ny - 0.085, ny - 0.3, v),
+      const y = lerp(ny - 0.085, ny - deep, v),
         x = (u - 0.5) * 2 * lerp(0.055, 0.004, v);
       return [x, y, s.at(x, y) - 0.0025];
     },

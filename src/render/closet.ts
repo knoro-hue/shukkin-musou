@@ -288,6 +288,23 @@ const armShare = (sk: ArrayLike<number>, wt: ArrayLike<number>, i = 0) => {
   for (let k = 0; k < 4; k++) if (ARMS.includes(sk[i + k])) w += wt[i + k];
   return w;
 };
+/** くびれの骨（spine）の重みを、胸と腰へ分ける。体の線を拾わず、上から下へ落ちる布にする。k は胸へ渡す割合 */
+function unwaist(sk: number[], wt: number[], k: number) {
+  const [spine, torso, hips] = ['spine', 'torso', 'hips'].map((n) => BONES.indexOf(n));
+  if (!sk.some((q, i) => q === spine && wt[i] > 0)) return;
+  const m = new Map<number, number>(),
+    give = (q: number, w: number) => m.set(q, (m.get(q) ?? 0) + w);
+  sk.forEach((q, i) => {
+    if (q !== spine) return give(q, wt[i]);
+    give(torso, wt[i] * k);
+    give(hips, wt[i] * (1 - k));
+  });
+  [...m]
+    .sort((u, v) => v[1] - u[1])
+    .concat([0, 1, 2, 3].map((): [number, number] => [0, 0]))
+    .slice(0, 4)
+    .forEach(([q, w], i) => ((sk[i] = q), (wt[i] = w)));
+}
 /** 太いそでの下側は、胴の型紙に割り当てられている。そでの型紙へ移して、柄や縁の布が混ざらないようにする */
 function sleeveMap(r: Raw, b: Record<string, V3>) {
   // 腕に沿った長さと、型紙の横位置の関係を、正しく割り当てられた所から求める
@@ -422,6 +439,72 @@ function facing(r: Raw): Raw {
   }
   return { ...r, nor, out: nor.slice() };
 }
+/** そでの太さ（m）。[肩の下, ひじ, 袖口] */
+const SLEEVES = { trim: [0.047, 0.041, 0.034], easy: [0.052, 0.045, 0.037], wide: [0.057, 0.05, 0.04] };
+/**
+ * そでを腕に沿わせる。型紙ごとにゆとりが違うので、腕に沿った場所ごとの平均の太さを測り、決めた太さまで細める。
+ * しわや縫い代の凹凸は残る
+ */
+function slimmer(r: Raw, b: Record<string, V3>, [top, mid, end]: number[]) {
+  const line = (['L', 'R'] as const).map((s) =>
+      [b[`arm${s}1`], b[`arm${s}2`], b[`hand${s}`]].map((q) => new THREE.Vector3(...q)),
+    ),
+    N = 20,
+    P = new THREE.Vector3(),
+    on = new THREE.Vector3(),
+    /** 腕の軸の上の点（on）と、肩 0・ひじ 1・手首 2 で測った位置 */
+    find = (x: number, y: number, z: number) => {
+      const L = line[x * b.armL1[0] > 0 ? 0 : 1];
+      P.set(x, y, z);
+      let best = 9,
+        t = 0;
+      const q = new THREE.Vector3();
+      for (const i of [0, 1]) {
+        const d = L[i + 1].clone().sub(L[i]),
+          k = THREE.MathUtils.clamp(P.clone().sub(L[i]).dot(d) / d.lengthSq(), i ? 0 : -0.2, i ? 1.25 : 1);
+        q.copy(L[i]).addScaledVector(d, k);
+        const far = q.distanceTo(P);
+        if (far < best) {
+          best = far;
+          t = i + k;
+          on.copy(q);
+        }
+      }
+      return t;
+    },
+    sum = new Float64Array(N),
+    cnt = new Float64Array(N),
+    bin = (t: number) => Math.max(0, Math.min(N - 1, Math.floor((t / 2.25) * N)));
+  for (let i = 0; i < r.pos.length / 3; i++) {
+    const [u, v] = [r.uv[i * 2], r.uv[i * 2 + 1]];
+    if (!(within(TOPS, u, v) || within(INNER2, u, v)) || armShare(r.sk, r.wt, i * 4) < 0.7) continue;
+    const t = bin(find(r.pos[i * 3], r.pos[i * 3 + 1], r.pos[i * 3 + 2]));
+    sum[t] += on.distanceTo(P);
+    cnt[t]++;
+  }
+  const has = [...cnt.keys()].filter((i) => cnt[i] > 2),
+    mean = (t: number) => {
+      const f = (t / 2.25) * N - 0.5,
+        lo = has.filter((i) => i <= f).pop() ?? has[0],
+        hi = has.find((i) => i > f) ?? has[has.length - 1],
+        k = hi === lo ? 0 : THREE.MathUtils.clamp((f - lo) / (hi - lo), 0, 1);
+      return (sum[lo] / cnt[lo]) * (1 - k) + (sum[hi] / cnt[hi]) * k;
+    };
+  return (o: Point) => {
+    if (!has.length || (!within(TOPS, ...o.uv) && !within(INNER, ...o.uv) && !within(INNER2, ...o.uv))) return;
+    const share = armShare(o.sk, o.wt);
+    if (share < 0.1) return;
+    const t = find(...o.p),
+      want =
+        t < 1 ? THREE.MathUtils.lerp(top, mid, Math.max(0, t)) : THREE.MathUtils.lerp(mid, end, Math.min(1, t - 1)),
+      k = THREE.MathUtils.lerp(
+        1,
+        THREE.MathUtils.clamp(want / mean(t), 0.5, 1),
+        smooth(0.02, 0.32, t) * smooth(0.1, 0.8, share),
+      );
+    for (const i of [0, 1, 2]) o.p[i] = on.getComponent(i) + (o.p[i] - on.getComponent(i)) * k;
+  };
+}
 /** 前の真ん中（x＝0）で布を切り分け、gap の幅だけ左右へ寄せて開く */
 function part(r: Raw, gap: (y: number) => number, s: Surface, nz: number): Raw {
   const W = new Sewing(),
@@ -535,30 +618,14 @@ function mold(A: Cloth, B: Cloth, top: Garment, hem: number) {
     waist = girth(B.raw, zc, to - 0.03, to + 0.03),
     chest = girth(r, zc, from, from + 0.05, TOPS),
     legs = ['legL1', 'legR1', 'legL2', 'legR2'].map((n) => BONES.indexOf(n)),
-    hips = BONES.indexOf('hips'),
-    spine = BONES.indexOf('spine'),
-    torso = BONES.indexOf('torso');
+    hips = BONES.indexOf('hips');
   return {
     hem: to,
     /** 閉じたあとに残る、首もとの開き */ rest: (y: number) => open(y) * (1 - smooth(ny - 0.012, ny - 0.05, y)),
     shape: ({ p, n, uv, sk, wt }: Point) => {
       if (!within(TOPS, uv[0], uv[1])) return;
       // ゆるく落ちる布なので、くびれの骨には付けず、胸と腰に分ける
-      if (top.short !== undefined && sk.some((q, i) => q === spine && wt[i] > 0)) {
-        const m = new Map<number, number>(),
-          k = smooth(from - (from - hem) * 0.6, from, p[1]),
-          give = (q: number, w: number) => m.set(q, (m.get(q) ?? 0) + w);
-        sk.forEach((q, i) => {
-          if (q !== spine) return give(q, wt[i]);
-          give(torso, wt[i] * k);
-          give(hips, wt[i] * (1 - k));
-        });
-        [...m]
-          .sort((u, v) => v[1] - u[1])
-          .concat([0, 1, 2, 3].map((): [number, number] => [0, 0]))
-          .slice(0, 4)
-          .forEach(([q, w], i) => ((sk[i] = q), (wt[i] = w)));
-      }
+      if (top.short !== undefined) unwaist(sk, wt, smooth(from - (from - hem) * 0.6, from, p[1]));
       // 型紙の継ぎ目で裂けないよう、動かす量は場所だけで決める
       if (closed && p[2] > b.neck[2] && Math.abs(p[0]) < 0.2) {
         const e = open(p[1]),
@@ -611,17 +678,19 @@ function mold(A: Cloth, B: Cloth, top: Garment, hem: number) {
   };
 }
 
+/** くびれの深さ */
+const NIP = { f: 0.16, m: 0.1 };
+/** 腰の骨から測った高さ d での、くびれの深さ。k がいちばん深い所の割合 */
+const waistAt = (d: number, k: number) => k * Math.exp(-(((d - 0.05) / (d > 0.05 ? 0.075 : 0.06)) ** 2));
 /** 腰のくびれ。いちばん細い高さを中心に、胴の布を内側へ寄せる */
-function cinch(r: Raw, b: Record<string, V3>, k: number): Raw {
+function cinch(r: Raw, b: Record<string, V3>, k: number, /** 外側の服も絞るか */ shell: boolean): Raw {
   const pos = r.pos.slice(),
-    y0 = b.spine[1] + 0.05,
     [cx, , cz] = b.spine;
   for (let i = 0; i < pos.length / 3; i++) {
     const [u, v] = [r.uv[i * 2], r.uv[i * 2 + 1]],
-      d = pos[i * 3 + 1] - y0,
-      w = k * Math.exp(-((d / (d > 0 ? 0.075 : 0.06)) ** 2));
+      w = waistAt(pos[i * 3 + 1] - b.spine[1], k);
     if (w < 0.004 || armShare(r.sk, r.wt, i * 4) > 0.3) continue;
-    if (![TOPS, BOTTOM, TIE, INNER, INNER2].some((q) => within(q, u, v))) continue;
+    if (![...(shell ? [TOPS] : []), BOTTOM, TIE, INNER, INNER2].some((q) => within(q, u, v))) continue;
     // 中のシャツは、上のベストや上着を突き抜けないよう、少し余分に寄せる
     const q = within(INNER, u, v) ? w * 1.35 : w;
     pos[i * 3] = cx + (pos[i * 3] - cx) * (1 - q);
@@ -630,15 +699,58 @@ function cinch(r: Raw, b: Record<string, V3>, k: number): Raw {
   return { ...r, pos };
 }
 
+/** 仕立ての上着の、腰の絞り（体の線ではなく、服の裁ち方）。書いていない型は、まっすぐ落とす */
+const DARTS: Partial<Record<string, number>> = { suit: 0.075, three: 0.07, blazer: 0.06, tweed: 0.045, trench: 0.17 };
+/**
+ * 上着を胸からまっすぐ落とす。型紙は胸の下や腰で体に沿っているので、胸の張りと裾の幅を結んだ線まで外へ出し、
+ * 服の形を保つ。k は腰の絞り
+ */
+function hang(r: Raw, b: Record<string, V3>, k: number): Raw {
+  const pos = r.pos.slice(),
+    sk = r.sk.slice(),
+    wt = r.wt.slice(),
+    zc = b.hips[2],
+    high = b.torso[1] + 0.07,
+    low = b.legL1[1],
+    chest = girth(r, zc, b.torso[1] + 0.02, high + 0.04, TOPS),
+    hip = girth(r, zc, low - 0.04, low + 0.02, TOPS);
+  for (let i = 0; i < pos.length / 3; i++) {
+    const [x, y, z] = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2] - zc];
+    if (y > high || !within(TOPS, r.uv[i * 2], r.uv[i * 2 + 1]) || armShare(sk, wt, i * 4) > 0.3) continue;
+    const S = [...sk.subarray(i * 4, i * 4 + 4)],
+      W = [...wt.subarray(i * 4, i * 4 + 4)];
+    unwaist(S, W, smooth(low, high, y));
+    sk.set(S, i * 4);
+    wt.set(W, i * 4);
+    const t = (high - y) / (high - low);
+    if (t > 1) continue;
+    const a = Math.atan2(x, z),
+      was = Math.hypot(x, z),
+      line = THREE.MathUtils.lerp(chest(a) + 0.004, hip(a), t ** 1.3) * (1 - waistAt(y - b.spine[1], k)),
+      // 上は胸の丸みへ、下は裾の形へ、なめらかにつなぐ
+      rad = THREE.MathUtils.lerp(was, line, smooth(0, 0.25, t) * (1 - smooth(0.85, 1, t)));
+    pos[i * 3] = Math.sin(a) * rad;
+    pos[i * 3 + 2] = zc + Math.cos(a) * rad;
+  }
+  const o = facing({ ...r, pos, sk, wt }),
+    nor = r.nor.slice();
+  for (let i = 0; i < nor.length / 3; i++)
+    if (within(TOPS, r.uv[i * 2], r.uv[i * 2 + 1])) for (const k of [0, 1, 2]) nor[i * 3 + k] = o.nor[i * 3 + k];
+  return { ...r, pos, sk, wt, nor };
+}
+
 /** 部位の服を合わせて、形と貼り絵を作る */
 export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
   const { cut, outfit, on } = parts(name),
     top = on.top ? garment(on.top) : null,
     low = on.bottom ? garment(on.bottom) : null,
     neck = on.neck ? garment(on.neck) : null,
-    // 仕立ての服とパンツは、腰をくびれさせる。くだけた上着は箱形のまま
-    fit = (c: Cloth) => ({ ...c, raw: cinch(c.raw, c.bones, cut === 'f' ? 0.18 : 0.1) }),
-    A = top?.style ? cloth(baseOf(name)) : fit(cloth(baseOf(name))),
+    base = topOf(name.slice(2)),
+    // 体に沿うのは、ベストとパンツだけ。仕立ての上着は胸から落とし、くだけた上着は箱形にする（mold）
+    fit = (c: Cloth, shell = false) => ({ ...c, raw: cinch(c.raw, c.bones, NIP[cut as 'f' | 'm'], shell) }),
+    dart = (DARTS[top?.trench ? 'trench' : base] ?? 0) * (cut === 'f' ? 1 : 0.6),
+    A0 = cloth(baseOf(name)),
+    A = top?.style ? A0 : base === 'vest' ? fit(A0, true) : { ...A0, raw: hang(fit(A0).raw, A0.bones, dart) },
     B = fit(cloth(`${cut}-${low ? (low.from ?? 'suit') : outfit}`)),
     /** 上着とパンツが同じ一式か */ same = baseOf(name) === `${cut}-${low ? (low.from ?? 'suit') : outfit}`,
     W = new Sewing(),
@@ -656,7 +768,18 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
   const form = top && (top.style || top.short !== undefined) ? mold(A, B, top, hem) : null,
     style = top?.style;
   if (form) ({ hem } = form);
-  const toSleeve = sleeveMap(A.raw, b),
+  const mapSleeve = sleeveMap(A.raw, b),
+    slim = slimmer(
+      A.raw,
+      b,
+      SLEEVES[!style ? 'trim' : top!.loose || top!.quilt || top!.home ? 'wide' : 'easy'].map(
+        (v) => v + (cut === 'm' ? 0.004 : 0),
+      ),
+    ),
+    toSleeve = (o: Point) => {
+      mapSleeve(o);
+      slim(o);
+    },
     size = { ny: b.neck[1], nz: b.neck[2], hem, zc: b.hips[2] },
     /** ネクタイや蝶ネクタイを締めるなら、襟を閉じる */ shut = tie || bow,
     /** 首の高いニット。首が見えるように、襟を低くする */ knit = !style && baseOf(name).endsWith('-tweed'),
@@ -738,7 +861,7 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
     crew(W, front, flesh, size);
     if (jewel) pendant(W, front, flesh, jewel, size, 0.075, 0.006);
   } else if (front) {
-    shirtCollar(W, front, flesh, size, shut);
+    shirtCollar(W, front, flesh, size, shut, base === 'vest' ? 0.2 : 0.3);
     if (jewel) pendant(W, front, flesh, jewel, size, shut ? 0.075 : 0.047, shut ? 0.007 : -0.002);
   } else if (jewel) pendant(W, flesh, flesh, jewel, size, 0.06, 0.0135);
   if (on.ring) finger(W, A.raw, b, garment(on.ring));
@@ -800,6 +923,13 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
     edge = W.skirt(B, low.skirt, hem < hip + 0.05 ? hem : 9);
   } else
     W.take(B.raw, pants, ({ p, n }) => {
+      // どのパンツも、太ももから足首へ細くする。太い形の物は控えめに
+      const wide = (low?.width ?? 1) > 1.1;
+      if (p[1] < hip - 0.08)
+        thin(p, (y) => {
+          const t = (hip - 0.08 - y) / (hip - 0.08 - foot);
+          return THREE.MathUtils.lerp(1, wide ? 0.74 : 0.64, Math.min(1, t) ** 0.8);
+        });
       // 太さを変えるのは、上着の裾より下から。上着の布を突き抜けない
       const from = Math.min(hip - 0.01, low?.width && low.width > 1 ? hem - 0.005 : 9);
       if (low?.width && p[1] < from)
