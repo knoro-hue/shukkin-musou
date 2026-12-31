@@ -2,7 +2,7 @@ import { BOSS_ORDER, BOSSES, type BossId } from '../config/bosses';
 import { NPCS } from '../story/script';
 import { HomeUi } from './homeui';
 
-/** 試すときの、自分の体。best は全部を極めた体、lv は主人公のレベル（0 なら、いまのまま）、full は始めから闘気とやる気が満タン */
+/** 試すときの、自分の体。best は全部を極めた体、lv は敵のレベル（0 なら、いまの週のまま）、full は始めから闘気とやる気が満タン */
 export interface TestSetup {
   best: boolean;
   lv: number;
@@ -57,7 +57,7 @@ export abstract class TestUi extends HomeUi {
       <div class="row"><button class="btn" data-a="dojo">木人で技を試す</button><button class="btn" data-a="home">自宅を試す</button></div>
       <h3>ボス戦</h3>
       <div class="to-side tabs test">${tab('now', 'いまの自分', !q.best)}${tab('best', '極めた体', q.best)}${tab('full', `闘気 ${q.full ? '満タン' : 'ゼロ'}`, q.full)}</div>
-      <div class="to-side tabs test">${LEVELS.map((v) => tab(`lv${v}`, v ? `Lv${v}` : 'いま', q.lv === v)).join('')}</div>
+      <div class="to-side tabs test">${LEVELS.map((v) => tab(`lv${v}`, v ? `敵Lv${v}` : '敵ふつう', q.lv === v)).join('')}</div>
       <div class="grid foes">${TEST_FOES.map((id) => {
         const [post, name] = nameOf(id);
         return `<button class="btn item" data-a="foe-${id}"><b>${name}</b><small>${id === 'H' ? 'ラスボス' : post || '街の強敵'}</small></button>`;

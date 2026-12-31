@@ -1,4 +1,4 @@
-import { PATH_IDS, TRAITS, type PathId } from '../config/crystal';
+import { meritOf, PATH_IDS, TRAITS, type PathId } from '../config/crystal';
 import { DRILLS, TRAIN } from '../config/training';
 import { actsLeft, gainOf } from '../life/training';
 import type { Life } from '../life/life';
@@ -78,7 +78,7 @@ export abstract class HomeUi extends WearUi {
           else if (!left) this.toast('今日はもう動けない。寝て次の日へ', 1.8);
           else train(k);
         };
-        return `<button class="btn hub-row${!left || max ? ' off' : ''}" data-a="t-${k}"><b>${TRAITS[k].name}</b><strong>${v}<i>${max ? '最大' : `→${v + gainOf(l, k)}`}</i></strong><span>${DRILLS[k].name}</span></button>`;
+        return `<button class="btn hub-row${!left || max ? ' off' : ''}" data-a="t-${k}"><b>${TRAITS[k].name}</b><strong>${v}<i>${max ? '最大' : `→${v + gainOf(l, k)}`}</i></strong><span>${DRILLS[k].name}</span><small>${max ? '―' : meritOf(k, gainOf(l, k))[0].replace(/(?=[+−])/, '<br>')}</small></button>`;
       },
     ).join('')}</div>`;
   }
@@ -107,7 +107,7 @@ export abstract class HomeUi extends WearUi {
       wide = (r: Row, i: number) => {
         const up = r.v - old[i].v,
           base = l.body[r.id as PathId];
-        return `<div class="big${up ? ' hit' : ''}"><i>${r.name}</i><b>${up ? `${old[i].v}<u>→</u><strong>${r.v}</strong>` : `<strong>${r.v}</strong>`}</b><em>${up ? `+${up}` : ''}</em><small>鍛錬 ${base}　結晶盤 ${r.v - base}</small></div>`;
+        return `<div class="big${up ? ' hit' : ''}"><i>${r.name}</i><b>${up ? `${old[i].v}<u>→</u><strong>${r.v}</strong>` : `<strong>${r.v}</strong>`}</b><em>${up ? `+${up}` : ''}</em><small>鍛錬 ${base}　結晶盤 ${r.v - base}<br>${meritOf(r.id as PathId, r.v).join('　')}</small></div>`;
       },
       cell = (name: string, a: string, b: string) =>
         `<span class="${a === b ? '' : 'hit grew'}"><i>${name}</i><b>${a === b ? b : `${a.replace(/[%回]$/, '')}<u>→${b}</u>`}</b></span>`;

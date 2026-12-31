@@ -118,7 +118,7 @@ export const FX: Record<FxId, FxDef> = {
   weak: { name: '弱点看破', title: '看破の', v: [0.15, 0.3, 0.6], note: plus('弱点を突いたときの威力'), special: true },
   grand: { name: '奥義強化', title: '覇道の', v: [0.2, 0.4, 0.8], note: plus('必殺・奥義の威力'), special: true },
   wealth: { name: '金運', title: '黄金の', v: [0.2, 0.4, 1], note: plus('取得ゴールド'), special: true },
-  sage: { name: '修練', title: '賢者の', v: [0.2, 0.4, 1], note: plus('取得経験値'), special: true },
+  sage: { name: '修練', title: '賢者の', v: [0.1, 0.2, 0.4], note: plus('技の威力'), special: true },
   hunt: { name: '採掘', title: '晶石の', v: [0.2, 0.4, 1], note: plus('取得カケラ'), special: true },
 };
 export const FX_IDS = Object.keys(FX) as FxId[];

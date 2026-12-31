@@ -1,12 +1,24 @@
 import { wearyOf } from './fatigue';
-import { LEVEL } from '../config/battle';
-import { POINT, TRAIT_MAX, type Node, type PathId, type Traits } from '../config/crystal';
+import {
+  INT_CAP,
+  PATH_IDS,
+  POINT,
+  TRAIT_IDS,
+  TRAIT_MAX,
+  VIT_HP,
+  type AbilityId,
+  type Node,
+  type PathId,
+  type Traits,
+} from '../config/crystal';
 import { OUTFITS } from '../config/heroes';
+import type { FxId } from '../config/affix';
+import { INFUSE } from '../config/elements';
 import { PLAYER } from '../config/tuning';
 import { BOOST } from '../config/turns';
 import { gainsOf } from '../config/wear';
 import { armOf, armState, type Arm } from './arms';
-import { traitsOf } from './crystal';
+import { abilitiesOf, traitsOf } from './crystal';
 import type { Life } from './life';
 import { easeHp } from './room';
 
@@ -16,7 +28,7 @@ export interface Build {
   power: number;
   speed: number;
 }
-/** 主人公・レベル・服・部屋・武器・結晶盤を、すべて足した体の能力。戦いも画面も、この値を使う */
+/** 主人公・服・部屋・武器・結晶盤を、すべて足した体の能力。戦いも画面も、この値を使う */
 export interface Body {
   hp: number;
   power: number;
@@ -25,45 +37,52 @@ export interface Body {
   /** 受けるダメージの倍率 */ taken: number;
   /** 技に使うやる気の倍率 */ thrift: number;
   arm: Arm;
-  traits: Traits;
+  /** 能力値の効き目まで足した合計 */ traits: Traits;
+  /** 結晶盤で身につけた能力 */ abilities: Set<AbilityId>;
 }
-export function bodyOf(l: Life, h: Build, plus?: Node): Body {
+export function bodyOf(l: Life, h: Build, plus?: Node[]): Body {
   const o = OUTFITS[l.outfit],
     w = gainsOf(l.outfit, l.closet.on),
     t = traitsOf(l, plus),
+    abilities = abilitiesOf(l, plus),
     arm = armOf(armState(l, l.gear), l.gear),
     speed = h.speed * (1 + w.speed),
     // 疲れているほど、攻撃・番の早さ・守りが落ちる
-    weary = wearyOf(l);
-  // 知力は、やる気と闘気の使い方にも効く
-  t.haste = Math.min(TRAIT_MAX.haste!, t.haste + t.int * POINT.int.haste);
-  t.calm = Math.min(TRAIT_MAX.calm!, t.calm + t.int * POINT.int.calm);
-  t.fury += t.int * POINT.int.fury;
+    weary = wearyOf(l),
+    fx = (k: FxId, v: number) => {
+      if (v) arm.fx[k] = (arm.fx[k] ?? 0) + v;
+    };
+  // 5つの能力値は、それぞれの効き目へ足し込む
+  for (const p of PATH_IDS) for (const k of TRAIT_IDS) t[k] += t[p] * (POINT[p][k] ?? 0);
+  for (const k of TRAIT_IDS) t[k] = Math.min(t[k], TRAIT_MAX[k] ?? Infinity);
   arm.burst += t.burst;
   arm.crit += t.keen + w.keen;
   arm.gauge += t.zeal;
-  arm.elem += t.int * POINT.int.elem;
+  arm.elem = (arm.elem + t.elem) * (abilities.has('prism') ? 2 : 1);
+  arm.stagger *= 1 + t.crush;
   if (l.outfit === 'double') arm.stagger *= o.value;
+  t.tech += (arm.fx.sage ?? 0) + (abilities.has('arts') ? 0.4 : 0);
+  t.grand += (arm.fx.grand ?? 0) + (abilities.has('finisher') ? 0.5 : 0);
+  fx('weak', t.weak);
+  fx('leech', t.leech + (abilities.has('drain') ? 0.05 : 0));
+  fx('rage', abilities.has('rage') ? 0.5 : 0);
+  fx('thorns', abilities.has('thorns') ? 1 : 0);
+  fx('wealth', abilities.has('rich') ? 0.5 : 0);
+  fx('hunt', abilities.has('mine') ? 0.5 : 0);
+  if (abilities.has('phoenix')) arm.fx.revive = Math.max(arm.fx.revive ?? 0, 0.5);
   return {
     hp: Math.round(
-      (PLAYER.hp + LEVEL.hp * (l.lv - 1) + h.hp + w.hp + easeHp(l.room) + t.life) *
-        (1 + t.vit * POINT.vit.hp) *
-        (1 + (arm.fx.vigor ?? 0)),
+      (PLAYER.hp + h.hp + w.hp + easeHp(l.room) + t.life) * (1 + t.vit * VIT_HP) * (1 + (arm.fx.vigor ?? 0)),
     ),
-    power:
-      h.power *
-      (1 + LEVEL.power * (l.lv - 1)) *
-      (1 + w.power) *
-      (1 + t.power + t.str * POINT.str.power) *
-      (1 + t.ruin) *
-      (1 - weary),
+    power: h.power * (1 + w.power) * (1 + t.power) * (1 - weary),
     speed,
     // 足の速さは、番の早さにも効く
-    nimble: (1 + (speed - 1) * 0.6) * (1 + t.dex * POINT.dex.nimble) * (1 - weary),
+    nimble: (1 + (speed - 1) * 0.6) * (1 + t.swift) * (1 - weary),
     taken: Math.max(0.4, 1 - w.guard) * (1 - t.guard) * (1 - (arm.fx.ward ?? 0)) * (1 + weary),
     thrift: (l.outfit === 'vest' ? o.value : 1) * (1 - t.haste),
     arm,
     traits: t,
+    abilities,
   };
 }
 
@@ -75,8 +94,8 @@ export interface Row {
   v: number;
   unit: string;
 }
-/** 画面に並べる総合ステータス。plus を渡すと、その結晶を灯した後の値。はじめの5つは道の能力値、残りはそれが効いた後の合計 */
-export function totalOf(l: Life, h: Build, plus?: Node): Row[] {
+/** 画面に並べる総合ステータス。plus を渡すと、その結晶たちを灯した後の値。はじめの5つは道の能力値、残りはそれが効いた後の合計 */
+export function totalOf(l: Life, h: Build, plus?: Node[]): Row[] {
   const b = bodyOf(l, h, plus),
     t = b.traits,
     a = b.arm,
@@ -93,26 +112,33 @@ export function totalOf(l: Life, h: Build, plus?: Node): Row[] {
     row('vit', 'vit', '体力', t.vit),
     row('int', 'int', '知力', t.int),
     row('luck', 'luck', '運', t.luck),
-    row('str', 'atk', '攻撃力', (b.power / (1 + t.ruin)) * a.atk * 100),
-    row('str', 'ruin', 'ダメージ', 1 + t.ruin, '%'),
+    row('str', 'atk', '攻撃力', b.power * a.atk * 100),
+    row('str', 'hit', '通常攻撃', 1 + t.hit, '%'),
+    row('int', 'tech', '技の威力', 1 + t.tech, '%'),
+    row('int', 'grand', '必殺の威力', 1 + t.grand, '%'),
     row('dex', 'keen', '会心率', Math.min(1, a.crit), '%'),
     row('dex', 'burst', '会心ダメージ', a.burst, '%'),
+    row('str', 'crush', '崩し', a.stagger, '%'),
+    row('dex', 'swift', '行動速度', b.nimble * a.speed, '%'),
+    row('dex', 'weak', '弱点の威力', INFUSE.weak + (a.fx.weak ?? 0), '%'),
+    row('int', 'elem', '属性の力', a.elem, '%'),
     row('vit', 'hp', '最大HP', b.hp),
     row('vit', 'taken', '被ダメージ', b.taken, '%'),
-    row('dex', 'swift', '行動速度', b.nimble * a.speed, '%'),
+    row('vit', 'regen', '毎番の回復', t.regen, '%'),
+    row('vit', 'leech', '体力吸収', a.fx.leech ?? 0, '%'),
     row(
       'int',
       'cap',
       'やる気上限',
-      PLAYER.gaugeMax + (a.nodes.includes('zeal3') ? BOOST.cap : 0) + t.int * POINT.int.cap,
+      PLAYER.gaugeMax + (a.nodes.includes('zeal3') ? BOOST.cap : 0) + Math.round(t.int * INT_CAP),
     ),
     row('int', 'zeal', 'やる気', a.gauge, '%'),
     row('int', 'haste', 'やる気消費', b.thrift, '%'),
     row('int', 'fury', '闘気', (1 + t.fury) * (1 + (a.fx.fury ?? 0)), '%'),
     row('int', 'calm', '闘気消費', 1 - t.calm, '%'),
-    row('luck', 'exp', '経験値', (1 + t.exp) * (1 + (a.fx.sage ?? 0)), '%'),
+    row('luck', 'money', 'お金', (1 + t.money) * (1 + (a.fx.wealth ?? 0)), '%'),
     row('luck', 'shard', 'カケラ', (1 + t.shard) * (1 + (a.fx.hunt ?? 0)), '%'),
-    row('luck', 'money', 'ゴールド', (1 + t.money) * (1 + (a.fx.wealth ?? 0)), '%'),
-    row('luck', 'rare', '珍敵の出現', 1 + t.luck * POINT.luck.rare, '%'),
+    row('luck', 'gem', 'ジェム', 1 + t.gem, '%'),
+    row('luck', 'rare', '珍敵の出現', (1 + t.rare) * (b.abilities.has('lure') ? 2 : 1), '%'),
   ];
 }

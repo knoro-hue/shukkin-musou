@@ -3,15 +3,7 @@ import type { GearId } from './weapons';
 import type { ShardId } from './arms';
 import type { EnemyId } from './enemies';
 
-/** エンカウント戦の数値。レベル、敵の強さ、レア敵、戦利品は、全てここで決める */
-export const LEVEL = {
-  max: 99,
-  /** 次のレベルに必要な経験値 = base + step × (レベル−1)^pow */ base: 16,
-  step: 10,
-  pow: 1.35,
-  /** 1レベルごとに増える体力と威力 */ hp: 5,
-  power: 0.025,
-};
+/** エンカウント戦の数値。敵の強さ、レア敵、戦利品は、全てここで決める */
 /**
  * 敵の強さの底上げ（体力と威力の倍率）。全体の難しさは、まずここで変える。
  * mob は街の人や社員、crowd は2人以上で来るときの1人ずつ、elite はメイドさんと取り立て屋、
@@ -26,21 +18,19 @@ export const TOUGH = {
 };
 /** 本筋の戦いは避けられないので、負けるたびに相手の威力を下げる。1回ごとの割合と、下限 */
 export const MERCY = { step: 0.12, min: 0.5 };
-/** 敵は主人公のレベルに合わせて強くなる。1レベルごとの伸び。武器や能力の育ちにも負けないようにする */
-export const FOE_GROW = { hp: 0.13, power: 0.038, exp: 0.12, yen: 0.05 };
+/** 敵のレベルが1週間で上がる量と、1レベルごとの伸び */
+export const FOE_GROW = { week: 1, hp: 0.13, power: 0.038, yen: 0.05 };
 
-/** 倒したときの戦利品。lv は主人公のレベルとの差、yen は [下限, 上限]、shard はカケラを落とす確率、n はその個数（1個ずつ種類が決まる）、lump はカケラのかたまりを落とす確率 */
+/** 倒したときの戦利品。lv はその週のふつうの敵との差、yen は [下限, 上限]、shard はカケラを落とす確率、n はその個数（1個ずつ種類が決まる）、lump はカケラのかたまりを落とす確率 */
 export interface Reward {
   lv: number;
-  exp: number;
   yen: [number, number];
   shard: number;
   n: number;
   lump: number;
 }
-const r = (lv: number, exp: number, yen: [number, number], shard = 0, n = 1, lump = 0): Reward => ({
+const r = (lv: number, yen: [number, number], shard = 0, n = 1, lump = 0): Reward => ({
   lv,
-  exp,
   yen,
   shard,
   n,
@@ -48,25 +38,25 @@ const r = (lv: number, exp: number, yen: [number, number], shard = 0, n = 1, lum
 });
 export type SpoilId = EnemyId | 'boss';
 export const REWARD: Record<SpoilId, Reward> = {
-  walker: r(-1, 10, [300, 1200], 1, 5),
-  mate: r(0, 12, [300, 1200], 1, 6),
-  phone: r(0, 14, [500, 1800], 1, 6),
-  tout: r(1, 18, [1200, 4000], 1, 8, 0.03),
-  ghost: r(1, 18, [500, 1800], 1, 8),
-  ghostPaper: r(1, 18, [500, 1800], 1, 8),
-  jerk: r(1, 24, [1500, 5000], 1, 10, 0.04),
-  tourist: r(0, 14, [500, 1800], 1, 5, 0.02),
-  pack: r(0, 14, [500, 1800], 1, 5, 0.02),
-  maid: r(4, 60, [4000, 9000], 1, 40, 0.12),
-  thug: r(0, 14, [800, 2500], 1, 5),
-  collector: r(2, 70, [10_000, 20_000], 1, 40, 0.15),
+  walker: r(-1, [300, 1200], 1, 5),
+  mate: r(0, [300, 1200], 1, 6),
+  phone: r(0, [500, 1800], 1, 6),
+  tout: r(1, [1200, 4000], 1, 8, 0.03),
+  ghost: r(1, [500, 1800], 1, 8),
+  ghostPaper: r(1, [500, 1800], 1, 8),
+  jerk: r(1, [1500, 5000], 1, 10, 0.04),
+  tourist: r(0, [500, 1800], 1, 5, 0.02),
+  pack: r(0, [500, 1800], 1, 5, 0.02),
+  maid: r(4, [4000, 9000], 1, 40, 0.12),
+  thug: r(0, [800, 2500], 1, 5),
+  collector: r(2, [10_000, 20_000], 1, 40, 0.15),
   // 上司は、減給と評価を引き換えにするので、月給の3〜8割を落とす
-  chief: r(2, 90, [80_000, 120_000], 1, 60, 0.25),
-  boss: r(3, 260, [140_000, 200_000], 1, 110, 0.5),
-  joker: r(8, 600, [300_000, 300_000], 1, 110, 1),
+  chief: r(2, [80_000, 120_000], 1, 60, 0.25),
+  boss: r(3, [140_000, 200_000], 1, 110, 0.5),
+  joker: r(8, [300_000, 300_000], 1, 110, 1),
 };
 /** 道をふさぐ集団を全員どかしたときの、おまけ */
-export const PARTY_BONUS = r(0, 20, [2000, 5000], 1, 10, 0.12);
+export const PARTY_BONUS = r(0, [2000, 5000], 1, 10, 0.12);
 /** 戦利品のカケラ。天晶・星晶・覇晶は、役職者だけが落とす（arms.ts の EXTRA） */
 export const COMMON_SHARDS: ShardId[] = ['post', 'meet', 'cost', 'guts'];
 
@@ -85,7 +75,6 @@ export interface Rare {
   /** 現れる確率 */ chance: number;
   hp: number;
   power: number;
-  exp: number;
   yen: number;
   /** 必ず落とすカケラの追加と、カケラのかたまりを落とす確率 */ shard: number;
   lump: number;
@@ -100,7 +89,6 @@ export const RARES: Record<RareId, Rare> = {
     chance: 0.05,
     hp: 1.1,
     power: 1,
-    exp: 2,
     yen: 8,
     shard: 15,
     lump: 0.1,
@@ -113,7 +101,6 @@ export const RARES: Record<RareId, Rare> = {
     chance: 0.04,
     hp: 1.8,
     power: 1.1,
-    exp: 2.5,
     yen: 2,
     shard: 50,
     lump: 0.6,
@@ -126,7 +113,6 @@ export const RARES: Record<RareId, Rare> = {
     chance: 0.012,
     hp: 3,
     power: 1.35,
-    exp: 6,
     yen: 6,
     shard: 60,
     lump: 1,

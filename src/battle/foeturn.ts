@@ -7,6 +7,7 @@ import { STYLES } from '../config/moves';
 import { bladeOf, timeOf, windup, type SwingRef } from '../config/swings';
 import { BARE, AILMENT, COUNTER, FURY, GUARD, HOME, REACT, STEP, ZEAL } from '../config/turns';
 import { clamp, dirTo, lerp, rand } from '../core/math';
+import { ABILITY } from '../config/crystal';
 import { ARM_REACH } from '../render/foearm';
 import { SHOTS } from '../render/director';
 import type { Fight, React, Script } from './fight';
@@ -348,12 +349,14 @@ function settle(F: Fight, f: Foe, a: FoeAct, r: React): React {
     vibrate(25);
     p.addGauge(ZEAL.parry * p.arm.gauge);
     p.addFury(FURY.parry);
+    if (p.can('insight')) p.addGauge(ABILITY.insight);
     F.opened = true;
     return r;
   }
   if (r === 'dodge') {
     p.addGauge(ZEAL.dodge * p.arm.gauge);
     p.addFury(FURY.dodge);
+    if (p.can('insight')) p.addGauge(ABILITY.insight);
     w.fx.ring(p.x, p.z, 2.6, 0x60f0ff, 0.45);
     w.fx.slow(0.3, 0.16);
     w.events.popup(TEXT.perfect, p.x, 2.6, p.z, 'perfect');

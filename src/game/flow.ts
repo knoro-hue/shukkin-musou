@@ -535,6 +535,7 @@ export abstract class Flow {
     p.taken = b.taken;
     p.thrift = b.thrift;
     p.traits = b.traits;
+    p.abilities = b.abilities;
     this.dress();
     if (p.own !== l.gear || p.mine.kind !== arm.kind || p.mine.tier !== arm.tier) {
       p.dropWeapon();

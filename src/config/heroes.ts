@@ -107,7 +107,7 @@ export const OUTFITS: Record<OutfitId, OutfitDef> = {
     power: 1,
     taken: 1,
     skill: 'ひと休み',
-    note: '喧嘩の経験値が15％増える',
+    note: '喧嘩で拾うカケラが15％増える',
     value: 1.15,
   },
   vest: {

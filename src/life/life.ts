@@ -2,7 +2,7 @@ import { reviveTired } from './fatigue';
 import { WEAPONS } from '../config/weapons';
 import { elementOf, type ElementId } from '../config/elements';
 import { BILLS, DEBT, WORK_UP } from '../config/grow';
-import type { PathId } from '../config/crystal';
+import { START, type PathId } from '../config/crystal';
 import { freshBody, reviveBody } from './training';
 import { freshCloset, type Closet } from '../config/wear';
 import { reviveCloset } from './closet';
@@ -12,9 +12,8 @@ import type { ShardId } from '../config/arms';
 import { reviveArms, type ArmState } from './arms';
 import { reviveBag, type Bag } from './items';
 import { STARTER_BAG } from '../config/items';
-import { freshBoard, reviveBoard, type Board } from './crystal';
+import { reviveBoard } from './crystal';
 import { CAT_IDS, type CatId } from '../config/cats';
-import { reviveLevel } from './level';
 import { freshCat, growCat, myCat, reviveCats, type CatState } from './cats';
 import { freshSaga, reviveSaga, type Saga } from '../story/saga';
 import { GACHA } from '../config/gacha';
@@ -78,7 +77,8 @@ export interface Life {
   shards: Partial<Record<ShardId, number>>;
   /** 鑑定の点数。引く・倒す・打ち直すたびに増え、武器に良い効果が付きやすくなる */ craft: number;
   felled: Partial<Record<string, number>>;
-  /** 結晶盤の、灯した結晶 */ board: Board;
+  /** 結晶盤の、灯した結晶 */ web: string[];
+  /** 盤の作り替えで返した分を、まだ知らせていない */ rebuilt?: boolean;
   /** 持っている道具 */ bag: Bag;
   /** 迎えた猫、連れて行く猫、最後に食べた日・なでた日・身代わりになった日 */
   cats: Partial<Record<CatId, CatState>>;
@@ -99,8 +99,7 @@ export interface Life {
   debt: number;
   dueDay: number;
   repelled: number;
-  /** 主人公のレベルと、次のレベルまでにためた経験値 */ lv: number;
-  exp: number;
+  /** テストモードで選んだ、敵のレベル */ foeLv?: number;
   /** 強くてニューゲーム（plus.ts） */ plus?: boolean;
 }
 export const newLife = (
@@ -141,7 +140,7 @@ export const newLife = (
     shards: {},
     craft: 0,
     felled: {},
-    board: freshBoard(),
+    web: [...START],
     bag: { ...STARTER_BAG },
     cats: { [CAT_IDS[0]]: freshCat(CAT_IDS[0]) },
     cat: CAT_IDS[0],
@@ -158,8 +157,6 @@ export const newLife = (
     debt: 0,
     dueDay: 0,
     repelled: 0,
-    lv: 1,
-    exp: 0,
   };
   return l;
 };
@@ -189,12 +186,11 @@ export function reviveLife(old: Partial<Life>): Life {
   l.bag = old.bag as Bag;
   reviveBody(l, old as never);
   reviveTired(l);
-  reviveBoard(l, old);
+  reviveBoard(l, old as never);
   reviveBag(l);
   reviveCats(l);
   reviveRoom(l);
   reviveSaga(l);
-  reviveLevel(l);
   if (isHoliday(l.day) && l.phase !== 'home') {
     l.phase = 'home';
     l.slot = 0;

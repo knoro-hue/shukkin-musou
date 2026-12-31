@@ -86,7 +86,7 @@ export abstract class Hud {
     add('<div id="flash"></div>');
     this.layer = add('<div id="layer"></div>');
     add(
-      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">やる気<b class="zeal"></b></div><div class="bar gauge"><i class="main"></i></div><div class="lab">闘気<b class="rage"></b></div><div class="bar gauge fury"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><u></u><b></b><em></em><span></span><small class="pay"></small><small class="owe"></small><i></i></div></div>`,
+      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">やる気<b class="zeal"></b></div><div class="bar gauge"><i class="main"></i></div><div class="lab">闘気<b class="rage"></b></div><div class="bar gauge fury"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><b></b><em></em><span></span><small class="pay"></small><small class="owe"></small><i></i></div></div>`,
     );
     add(
       '<div id="focus" class="hide"><div class="ti"></div><div class="track"><u></u><s></s><i></i></div><div class="msg"></div></div>',
@@ -297,7 +297,7 @@ export abstract class Hud {
   }
   status(l: Life) {
     const d = dateOf(l.day);
-    this.set('life', `${l.day}/${l.pay}/${l.rating}/${l.debt}/${l.lv}/${l.tired}/${l.money}/${l.gems}`, () => {
+    this.set('life', `${l.day}/${l.pay}/${l.rating}/${l.debt}/${l.web.length}/${l.tired}/${l.money}/${l.gems}`, () => {
       this.el.rail.querySelector('[data-k=gacha]')!.classList.toggle('lit', canDraw(l));
       const e = this.el.hud.querySelector('#life')!;
       e.querySelector('b')!.textContent = d.text;
@@ -308,7 +308,6 @@ export abstract class Hud {
       o.textContent = `借金 ${yen(l.debt)}`;
       o.classList.toggle('hide', !l.debt);
       e.querySelector('em')!.textContent = `評価 ${l.rating}`;
-      e.querySelector('u')!.textContent = `Lv ${l.lv}`;
       // 能力に響くほど疲れているときだけ出す
       const i = e.querySelector('i')!;
       i.textContent = `疲労 ${l.tired}%`;

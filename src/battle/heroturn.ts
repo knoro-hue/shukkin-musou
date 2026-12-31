@@ -901,7 +901,7 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
     for (const o of targets) {
       if (!o.alive) continue;
       const hit = p.land(o, o, {
-        dmg: m.dmg * sum * gift,
+        dmg: m.dmg * sum * gift * (1 + (tech ? p.traits.tech : p.traits.hit)),
         count: m.hits.length * n,
         sx: q.craft?.way === undefined ? p.x : o.x - Math.sin(q.craft.way),
         sz: q.craft?.way === undefined ? p.z : o.z - Math.cos(q.craft.way),
@@ -914,7 +914,7 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
         down: final,
         close: true,
         word: o === f ? m.word : undefined,
-        sure: behind || (F.opened && p.gift('opener')),
+        sure: behind || (F.opened && p.gift('opener')) || (F.fresh && p.can('opening')) || (!tech && p.can('sure')),
         behind: q.craft ? !!q.craft.back : behind,
         flat: o === f ? q.craft?.flat : undefined,
         // 相手の反応が始まる時刻。省いた技は、当たったその歩から動き始める
@@ -949,14 +949,15 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
       if (final && i === n + split - 1) strike();
       else graze();
     });
-  // 二連撃：同じ相手に、間を置かずもう1発
-  const twin = p.fx('twin');
-  if (!tech && final && twin)
-    F.later(fly + (n + split - 1) * 0.07 + TWIN, () => {
+  // 二連撃：同じ相手に、間を置かずもう1発。武器の効果と結晶盤の能力は、別々に数える
+  const twins = [p.fx('twin'), +p.can('double'), +p.can('triple')].filter((k) => k > 0);
+  for (const [i, twin] of (!tech && final ? twins : []).entries())
+    F.later(fly + (n + split - 1) * 0.07 + TWIN * (i + 1), () => {
       if (!f.alive) return;
       const [sx, sz] = [p.x, p.z];
       p.land(f, f, {
-        dmg: m.dmg * m.hits.length * POWER.dmg * twin,
+        dmg: m.dmg * m.hits.length * POWER.dmg * twin * (1 + p.traits.hit),
+        sure: p.can('sure'),
         sx,
         sz,
         knock: 2.4,
@@ -966,7 +967,7 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
     });
   if (!tech) {
     p.addGauge(ZEAL.attack * p.arm.gauge);
-    p.addFury(FURY.attack);
+    p.addFury(FURY.attack * (p.can('combo') ? 2 : 1));
   }
 }
 /** 二連撃の、1発目から2発目まで（秒） */

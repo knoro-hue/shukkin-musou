@@ -16,7 +16,6 @@ import type { Life } from './life';
 export function empower(l: Life): Life {
   l.plus = true;
   l.craft = FORGE.need * FORGE.max ** 2;
-  l.lv = PLUS.lv;
   l.owned = [...new Set<GearId>([...l.owned, ...(Object.keys(KINDS) as GearId[])])];
   for (const g of l.owned) {
     const s = armState(l, g);

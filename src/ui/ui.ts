@@ -10,8 +10,7 @@ import { titleOfPiece } from '../life/affix';
 import { armOf, armState, pieceOf } from '../life/arms';
 import { AVATAR_IDS, AVATARS, type AvatarDef, type AvatarId, type Colors, type DyeId } from '../config/avatars';
 import { CHECK, CHECKS, nextCheck } from '../config/check';
-import { LEVEL } from '../config/battle';
-import { need } from '../life/level';
+import { NODES } from '../config/crystal';
 import { BOSSES, BOSS_ORDER, type BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
 import { WORLD } from '../config/world';
@@ -387,7 +386,7 @@ export class Ui extends TestUi {
   private report1(back: () => void) {
     const { life: l, goal } = this.today();
     this.open(
-      `<h2>${dateOf(l.day).text}</h2><p>第${weekOf(l.day)}週 / ${WEEKS}週　${titleOf(l.rating)}${goal ? `<br>今やること：${goal}` : ''}</p><div class="stats"><span>レベル</span><b>${l.lv}${l.lv < LEVEL.max ? ` <i>あと${need(l.lv) - l.exp}</i>` : ''}</b><span>月給</span><b>${yen(l.pay)}</b><span>評価</span><b>${l.rating} / 100</b><span>所持金</span><b>${yen(l.money)}</b>${this.owe(l)}<span>能力</span><b class="sk">${this.total(
+      `<h2>${dateOf(l.day).text}</h2><p>第${weekOf(l.day)}週 / ${WEEKS}週　${titleOf(l.rating)}${goal ? `<br>今やること：${goal}` : ''}</p><div class="stats"><span>結晶盤</span><b>${l.web.length} / ${NODES.length}</b><span>月給</span><b>${yen(l.pay)}</b><span>評価</span><b>${l.rating} / 100</b><span>所持金</span><b>${yen(l.money)}</b>${this.owe(l)}<span>能力</span><b class="sk">${this.total(
         l,
       )
         .slice(0, 5)

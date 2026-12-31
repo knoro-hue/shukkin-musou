@@ -1,125 +1,141 @@
 import { describe, expect, it } from 'vitest';
+import { SHARD_IDS } from '../../src/config/arms';
 import {
-  type TraitId,
-  PATHS,
-  NODES_OF,
+  ABILITIES,
+  AROUND,
+  CORE,
+  NODE,
+  NODES,
   PATH_IDS,
-  PATH_LEN,
-  RING_LV,
-  RINGS,
   START,
   TRAIT_MAX,
+  type AbilityId,
 } from '../../src/config/crystal';
-import { blockOf, buyShard, light, litCount, nextOf, traitsOf } from '../../src/life/crystal';
+import { oldPrice } from '../../src/config/oldboard';
+import { blockOf, buyShard, fillBoard, isNext, light, routeTo, sumOf, traitsOf } from '../../src/life/crystal';
 import { newLife, reviveLife } from '../../src/life/life';
-import { totalOf } from '../../src/life/total';
-import { fillBoard } from '../../src/life/crystal';
-import { SHARD_IDS } from '../../src/config/arms';
+import { bodyOf, totalOf } from '../../src/life/total';
 
+const KIT = { hp: 0, power: 1, speed: 1 };
 const rich = () => {
   const l = newLife(1);
   l.money = 1e9;
-  l.lv = 99;
   for (const id of SHARD_IDS) l.shards[id] = 1e6;
   return l;
 };
 describe('結晶盤', () => {
-  it('5本の道に、環が5つ。上の環ほど高く、環ごとに枝が1つある', () => {
-    for (const p of PATH_IDS) {
-      const L = NODES_OF[p];
-      expect(L.filter((q) => !q.side)).toHaveLength(PATH_LEN);
-      expect(L.filter((q) => q.side).map((q) => q.ring)).toEqual([0, 1, 2, 3, 4]);
-      const cost = Array.from({ length: RINGS }, (_, k) =>
-        L.filter((q) => q.ring === k).reduce((n, q) => n + q.price.money!, 0),
-      );
-      for (let i = 1; i < RINGS; i++) expect(cost[i]).toBeGreaterThan(cost[i - 1]);
-      // どの結晶も、道の能力を全部いっしょに上げる
-      for (const q of L)
-        for (const k of Object.keys(PATHS[p].gain) as TraitId[])
-          expect(q.gifts[k], `${p} ${q.id} ${k}`).toBeGreaterThan(0);
+  it('どの結晶も中心からたどれて、つながりは両側から引ける。重なる結晶は無い', () => {
+    const seen = new Set([CORE]),
+      go = [...NODES.filter((q) => q.links.includes(CORE))];
+    for (const q of go) {
+      if (seen.has(q.id)) continue;
+      seen.add(q.id);
+      for (const id of q.links) if (id !== CORE) go.push(NODE.get(id)!);
     }
+    expect(seen.size).toBe(NODES.length + 1);
+    for (const q of NODES)
+      for (const id of q.links) if (id !== CORE) expect(NODE.get(id)!.links, `${q.id} ${id}`).toContain(q.id);
+    for (const a of NODES)
+      for (const b of NODES)
+        if (a.id < b.id) expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.id} ${b.id}`).toBeGreaterThan(1.1);
   });
-  it('お金とカケラを払って、手前から順に灯す', () => {
+  it('一本道ではない。隣の方向へ、中心を通らずに渡れる', () => {
+    expect(NODES.filter((q) => q.links.length > 2).length).toBeGreaterThan(NODES.length * 0.3);
+    AROUND.forEach((p, i) => {
+      const l = rich(),
+        to = NODE.get(`${AROUND[(i + 1) % 5]}-a2`)!;
+      l.web = NODES.filter((q) => q.path === p && !q.also).map((q) => q.id);
+      expect(routeTo(l, to).map((q) => q.id)).toEqual([`${p}-s1`, to.id]);
+    });
+  });
+  it('全部の能力が、盤のどこかに1つずつある', () => {
+    const L = NODES.flatMap((q) => (q.ability ? [q.ability] : []));
+    expect([...L].sort()).toEqual((Object.keys(ABILITIES) as AbilityId[]).sort());
+  });
+  it('選んだ所まで、間の結晶もまとめて灯す。払うのは合計だけ', () => {
     const l = rich(),
-      q = nextOf(l, 'dex')!,
+      q = NODES.find((o) => o.ability === 'ignite')!,
+      L = routeTo(l, q),
       { money } = l;
-    expect(blockOf(l, 'dex', NODES_OF.dex[1])).toContain('順に');
-    expect(light(l, 'dex', q)).toBe('');
-    expect(l.money).toBe(money - q.price.money!);
-    expect(litCount(l, 'dex')).toBe(1);
-    expect(traitsOf(l).dex).toBeCloseTo(q.gifts.dex!);
-    expect(light(l, 'dex', q)).not.toBe('');
+    expect(L.length).toBeGreaterThan(3);
+    expect(isNext(l, L[0])).toBe(true);
+    expect(light(l, q)).toBe('');
+    expect(l.money).toBe(money - sumOf(L).money!);
+    expect(l.web).toEqual([...START, ...L.map((o) => o.id)]);
+    expect(light(l, q)).not.toBe('');
+    expect(bodyOf(l, KIT).abilities.has('ignite')).toBe(true);
   });
-  it('枝は、つながる結晶が灯ってから。効き目は武器を替えても同じ', () => {
-    const l = rich(),
-      s = NODES_OF.dex.find((q) => q.side)!;
-    expect(light(l, 'dex', s)).not.toBe('');
-    for (let i = 0; i <= s.at; i++) light(l, 'dex', nextOf(l, 'dex')!);
-    expect(light(l, 'dex', s)).toBe('');
-    const was = traitsOf(l);
-    l.gear = 'fists';
-    expect(traitsOf(l)).toEqual(was);
+  it('お金やカケラが足りなければ、1つも灯さない', () => {
+    const l = newLife(1);
+    l.money = 0;
+    expect(
+      light(
+        l,
+        NODES.find((o) => o.ability)!,
+      ),
+    ).toContain('お金');
+    expect(l.web).toEqual(START);
+    expect(NODES.every((q) => blockOf(l, q))).toBe(true);
   });
-  it('上の環は、レベルで開く。お金やカケラが足りなければ灯せない', () => {
-    const l = rich();
-    l.lv = 1;
-    while (nextOf(l, 'str')!.ring === 0) expect(light(l, 'str', nextOf(l, 'str')!)).toBe('');
-    expect(light(l, 'str', nextOf(l, 'str')!)).toContain(`${RING_LV[1]}`);
-    const poor = newLife(1);
-    poor.money = 0;
-    expect(PATH_IDS.some((p) => NODES_OF[p].some((q) => !blockOf(poor, p, q)))).toBe(false);
-    expect(light(poor, 'dex', nextOf(poor, 'dex')!)).toContain('お金');
+  it('腕力や知力は、10上げただけではっきり効く', () => {
+    const at = (k: 'str' | 'int' | 'vit' | 'dex' | 'luck') => {
+        const l = newLife(1);
+        l.body[k] = 10;
+        return bodyOf(l, KIT);
+      },
+      was = bodyOf(newLife(1), KIT);
+    expect(at('str').power / was.power).toBeGreaterThan(1.1);
+    expect(at('int').traits.tech - was.traits.tech).toBeCloseTo(0.1);
+    expect(at('int').traits.grand - was.traits.grand).toBeCloseTo(0.1);
+    expect(at('vit').hp / was.hp).toBeGreaterThan(1.08);
+    expect(at('dex').arm.crit).toBeGreaterThan(was.arm.crit);
+    expect(at('luck').traits.money).toBeGreaterThan(was.traits.money);
   });
   it('全部灯しても、上限を超えない', () => {
     const l = rich();
     fillBoard(l);
-    const t = traitsOf(l);
+    const t = bodyOf(l, KIT).traits;
     for (const [k, v] of Object.entries(TRAIT_MAX)) expect(t[k as 'guard']).toBeLessThanOrEqual(v);
-    expect(t.power).toBeGreaterThan(1);
-    // 5つの能力値は、どれも伸びる
     for (const p of PATH_IDS) expect(t[p], p).toBeGreaterThan(60);
   });
-  it('魔晶石があった頃の保存は、石をお金に替えて、結晶盤を配る', () => {
+  it('灯す前に見せた値のとおりに変わる', () => {
+    const l = rich();
+    for (const q of NODES) {
+      const L = routeTo(l, q);
+      if (!L.length) continue;
+      const was = totalOf(l, KIT),
+        said = totalOf(l, KIT, L);
+      expect(light(l, q)).toBe('');
+      expect(totalOf(l, KIT)).toEqual(said);
+      if (!q.ability) expect(said, q.id).not.toEqual(was);
+    }
+    expect(l.web).toHaveLength(NODES.length);
+  });
+  it('前の盤とレベルの分は、お金とカケラで返す。2度は返さない', () => {
     const l = reviveLife({
-      money: 100,
-      orbs: [
-        { uid: 1, id: 'power', xp: 0 },
-        { uid: 2, id: 'tyrant', xp: 9 },
-      ],
-    } as never);
+        money: 100,
+        lv: 11,
+        board: { str: { n: 7, side: [2] }, wall: { n: 1, side: [] } },
+      } as never),
+      paid = [...Array.from({ length: 7 }, (_, i) => oldPrice('guts', i, false)), oldPrice('guts', 2, true)];
+    expect(l.money).toBe(100 + paid.reduce((n, q) => n + q.money!, 0) + oldPrice('meet', 0, false).money! + 80_000);
+    expect(l.shards.guts).toBeGreaterThan(40);
+    expect(l.web).toEqual(START);
+    expect(l.rebuilt).toBe(true);
+    expect('board' in l || 'lv' in l || 'exp' in l).toBe(false);
+    const again = reviveLife(JSON.parse(JSON.stringify(l)));
+    expect([again.money, again.shards, again.web]).toEqual([l.money, l.shards, l.web]);
+  });
+  it('魔晶石があった頃の保存は、石をお金に替える', () => {
+    const l = reviveLife({ money: 100, orbs: [{ id: 'power' }, { id: 'tyrant' }] } as never);
     expect(l.money).toBe(100 + 20_000 + 12_000_000);
     expect('orbs' in l).toBe(false);
-    expect(litCount(l, 'str')).toBe(START.str);
-    // もう一度読み込んでも、二重には返さない
     expect(reviveLife(l).money).toBe(l.money);
   });
   it('壊れた保存を直す', () => {
-    const l = reviveLife({ board: { str: { n: 999, side: [2, 3] }, dex: { n: 1, side: [2] }, x: 1 } } as never);
-    expect(l.board).toEqual({ str: { n: PATH_LEN, side: [2] }, dex: { n: 1, side: [] } });
-  });
-  it('道が6本だった頃の保存は、近い道へ移し、なくなった道の分を返す', () => {
-    const l = reviveLife({
-      money: 0,
-      board: { blade: { n: 7, side: [2] }, mind: { n: 2, side: [] }, wall: { n: 2, side: [] } },
-    } as never);
-    expect(l.board).toEqual({ str: { n: 7, side: [2] }, luck: { n: 2, side: [] } });
-    expect(l.money).toBeGreaterThan(0);
-    expect(l.shards.post).toBeGreaterThan(0);
-    const again = reviveLife(JSON.parse(JSON.stringify(l)));
-    expect([again.money, again.board]).toEqual([l.money, l.board]);
-  });
-  it('総合ステータスは、灯す前に見せた値のとおりに変わる', () => {
-    for (const p of PATH_IDS) {
-      const l = rich(),
-        kit = { hp: 0, power: 1, speed: 1 };
-      for (let q = nextOf(l, p); q; q = nextOf(l, p)) {
-        const was = totalOf(l, kit),
-          said = totalOf(l, kit, q);
-        expect(light(l, p, q)).toBe('');
-        expect(totalOf(l, kit)).toEqual(said);
-        expect(said, `${p} ${q.id}`).not.toEqual(was);
-      }
-    }
+    const l = reviveLife({ web: ['str-r', 'str-r', 'x', 3] } as never);
+    expect(l.web).toEqual(['str-r']);
+    expect(traitsOf(l).str).toBeGreaterThan(0);
   });
   it('闇商人からカケラを買える', () => {
     const l = newLife(1);

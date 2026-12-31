@@ -23,7 +23,7 @@ import type { KeyId } from '../config/keys';
 import { PLAIN, type Arm } from '../life/arms';
 import { PLAIN_LIGHT, type Element } from '../config/look';
 import type { FxId } from '../config/affix';
-import { NO_TRAITS, POINT, type Traits } from '../config/crystal';
+import { ABILITY, INT_CAP, NO_TRAITS, type AbilityId, type Traits } from '../config/crystal';
 import { ELEMENT, imbued, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
 import type { P3 } from '../render/blaze';
@@ -76,7 +76,11 @@ export class Player {
   /** 受けるダメージの倍率、技に使うやる気の倍率、番の回る速さの倍率 */ taken = 1;
   thrift = 1;
   nimble = 1;
-  /** 結晶盤の効き目 */ traits: Traits = NO_TRAITS;
+  /** 結晶盤の効き目と、身につけた能力 */ traits: Traits = NO_TRAITS;
+  abilities: ReadonlySet<AbilityId> = new Set();
+  can(id: AbilityId) {
+    return this.abilities.has(id);
+  }
   /** 技に乗せる属性（色と効果） */ element: ElementDef = ELEMENT.fire;
   /** 武器の属性へ戻す。術や必殺が属性を持つなら、それに変える */
   imbue(m?: { element?: ElementDef['kind']; dark?: boolean }) {
@@ -144,9 +148,7 @@ export class Player {
   /** やる気の上限。限界突破で増える */
   get gaugeTop() {
     return (
-      PLAYER.gaugeMax +
-      (this.mine.nodes.includes('zeal3') ? BOOST.cap : 0) +
-      Math.round(this.traits.int * POINT.int.cap)
+      PLAYER.gaugeMax + (this.mine.nodes.includes('zeal3') ? BOOST.cap : 0) + Math.round(this.traits.int * INT_CAP)
     );
   }
   /** 必殺と奥義に使う闘気。結晶盤で軽くなる */
@@ -358,6 +360,7 @@ export class Player {
       return;
     }
     dmg *= PLAYER.damageTakenMul * this.taken * (guarding ? GUARD.taken * (this.gift('aegis') ? GIFT.aegis : 1) : 1);
+    if (this.can('sturdy')) dmg = Math.min(dmg, this.maxHp * ABILITY.sturdy);
     this.hp = Math.max(0, this.hp - dmg);
     this.model.flash(0xff3030, 0.14);
     audio.sfx('hurt');
@@ -423,6 +426,7 @@ export class Player {
       arte = want === 'arte';
     if (arte && !this.arteReady) return false;
     this.fury -= this.furyCost(want);
+    if (this.can('ember')) this.fury = Math.max(this.fury, ABILITY.ember);
     this.dir = dirTo(this.x, this.z, f.x, f.z);
     this.state = 'special';
     this.t = 0;
@@ -598,6 +602,7 @@ export class Player {
   bite(f: Foe) {
     return (
       (f.weak === this.element.kind ? INFUSE.weak + this.fx('weak') : 1) *
+      (f.broken && this.can('breaker') ? ABILITY.breaker : 1) *
       (this.element.kind === 'earth' ? INFUSE.power : 1) *
       (this.element.kind === 'bolt' ? 1 + INFUSE.shock * this.arm.elem : 1)
     );
@@ -614,6 +619,8 @@ export class Player {
     const w = this.w,
       el = this.element;
     if (w.practice) return;
+    if (f.hp <= 0 && this.can('feast')) this.heal(this.maxHp * ABILITY.feast);
+    if (f.weak === el.kind && this.can('probe')) this.addGauge(ABILITY.probe);
     if (f.weak === el.kind && w.time - this.weakT > 0.7) {
       this.weakT = w.time;
       tell(TEXT.weak, f.x, f.isBoss ? 3.4 : 2.7, f.z, 'perfect');
@@ -676,6 +683,7 @@ export class Player {
     if (crit) {
       tell(TEXT.crit, p.x + 0.5, tall + 0.4, p.z, 'perfect');
       w.fx.blaze.sparks(p.x, 1.3, p.z, 10, this.hue, 8);
+      if (this.can('spirit')) this.addFury(ABILITY.spirit);
       if (this.gift('thirst')) {
         const n = Math.min(GIFT.thirst.most, o.count ?? 1);
         this.heal(GIFT.thirst.hp * n);

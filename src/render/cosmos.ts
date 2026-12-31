@@ -1,27 +1,29 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { NODES_OF, PATHS, RING_LV, RINGS, type Node, type PathId } from '../config/crystal';
-import { isLit, isNext, litCount } from '../life/crystal';
+import { AROUND, CORE, EDGES, NODE, NODES, PATHS, type Node } from '../config/crystal';
+import { isLit, isNext } from '../life/crystal';
 import type { Life } from '../life/life';
-import { cloud, FADE, GLOW, HALO, heavens, MOTE, rand, SPARK, UV } from './space';
+import { cloud, GLOW, heavens, rand, SPARK, UV } from './space';
 import { makeCanvas } from './textures';
 
 /**
- * 結晶盤の宇宙。星雲と渦巻く銀河の中に、結晶の螺旋を本物の立体として浮かべる。
- * カメラは螺旋の外側を回り込みながら昇るので、手前と奥・遠くの星が別々の速さで流れる
+ * 結晶盤。星空の手前に、平らな1枚の網として結晶を並べる。カメラは真正面から見て、ずらす・寄る・引くだけ。
+ * 画面の座標へは単純な掛け算で移せるので、文字の札（boardui.ts）を同じ場所に重ねられる
  */
-const TURN = 0.72,
-  RISE = 0.66,
-  /** 螺旋の半径と、環が上がるごとの広がり */ RAD = 3,
-  WIDEN = 0.16,
-  TAU = Math.PI * 2,
+const TAU = Math.PI * 2,
   /** 弾ける光の、同時に出せる数と、1つの粒の数 */ BURSTS = 5,
-  BITS = 54;
-/** 結晶の場所。round を渡すと、その高さの輪の上の点 */
-const seat = (at: number, side = false, out = new THREE.Vector3()) => {
-  const a = at * TURN + (side ? 0.34 : 0),
-    r = RAD + at * WIDEN - (side ? 1.25 : 0);
-  return out.set(Math.sin(a) * r, at * RISE + (side ? 0.95 : 0), Math.cos(a) * r);
+  BITS = 54,
+  /** 札に隠れない所の真ん中を、画面の中央からどれだけ上へずらすか（画面の丈に対する割合） */ LIFT = 0.1,
+  /** 線の刻み */ CUTS = 10,
+  /** 画の縦の角度（度） */ FOV = 46,
+  SPAN = 2 * Math.tan((FOV * Math.PI) / 360);
+/** 寄る・引くの限度と、開いたときの距離 */
+export const ZOOM = { near: 11, far: 66, home: 18.5 };
+/** 結晶の大きさ：ふつう、大きい、能力 */
+const SIZE = [0.4, 0.58, 0.72];
+const placeOf = (id: string) => (id === CORE ? { x: 0, y: 0 } : NODE.get(id)!);
+const hueOf = (q: Node) => {
+  const c = new THREE.Color(PATHS[q.path].color);
+  return q.also ? c.lerp(new THREE.Color(PATHS[q.also].color), 0.5) : c;
 };
 
 /** 環の台の絵。目盛りと数の輪 */
@@ -102,37 +104,42 @@ export function crystalShape() {
   return g;
 }
 
+/** 画面のどこに何を写しているか。札を重ねるのに使う */
+export interface View {
+  /** 盤の原点が写る所（画面の座標） */ x: number;
+  y: number;
+  /** 盤の 1 が、画面で何 px か */ unit: number;
+}
 export class Cosmos {
   /** 画面に出しているか */ on = false;
   readonly scene = new THREE.Scene();
-  readonly cam = new THREE.PerspectiveCamera(46, 0.5, 0.1, 260);
+  readonly cam = new THREE.PerspectiveCamera(FOV, 0.5, 0.1, 320);
+  /** 写す所が変わったら呼ぶ */ onView: (v: View) => void = () => {};
   private time = { value: 0 };
-  private hue = { value: new THREE.Color() };
-  private hueTo = new THREE.Color();
-  private path: PathId | null = null;
+  private hue = { value: new THREE.Color(0x4f86c8) };
+  private boom = { value: new THREE.Color() };
   private life: Life | null = null;
-  private nodes: Node[] = [];
-  /** 正面に見ている、道の番号。なめらかに追う */ private eye = 0;
-  eyeTo = 0;
   private spot: Node | null = null;
-  /** 遠くから飛び込む演出（1→0） */ private dive = 1;
-  /** 灯した瞬間の、カメラの揺り返し */ private punch = 0;
-  /** 灯りの届いている所。灯すと次の結晶まで走る */ private lit = { value: 0 };
-  private litTo = 0;
+  private route = new Set<string>();
+  /** 見ている所と距離。to はその行き先 */
+  private at = new THREE.Vector3(0, 0, ZOOM.far);
+  readonly to = new THREE.Vector3(0, 0, ZOOM.home);
   private gems!: THREE.InstancedMesh;
   private state!: THREE.InstancedBufferAttribute;
+  private rings!: THREE.InstancedMesh;
+  private ringState!: THREE.InstancedBufferAttribute;
   private halo!: THREE.Points;
-  private line!: THREE.Mesh;
-  private sides: { q: Node; m: THREE.Mesh; on: { value: number } }[] = [];
-  private rings: { m: THREE.Mesh; at: number; shut: { value: number } }[] = [];
-  private pick3 = new THREE.Group();
-  private far!: THREE.Group;
+  private wires!: THREE.BufferAttribute;
+  private back = new THREE.Group();
   private sky!: THREE.Mesh;
-  private burst!: THREE.Points;
+  private core!: THREE.Mesh;
+  private pick3 = new THREE.Group();
   private wave: THREE.Mesh[] = [];
   private bursts = Array.from({ length: BURSTS }, () => ({ value: new THREE.Vector4(0, 0, 0, -9) }));
   private burstI = 0;
+  private px = { value: 800 };
   private size = new THREE.Vector2(1, 1);
+  private shutT = -9;
 
   /** 初めて開くときに、空と結晶を作る */
   private build() {
@@ -143,195 +150,201 @@ export class Cosmos {
         m.frustumCulled = false;
         to.add(m);
       };
+    // --- 奥：星空。盤より遅く動く
     const H = heavens(u, this.px);
     this.sky = H.sky;
-    this.far = H.galaxy;
-    scene.add(H.sky, H.stars, H.galaxy);
-    // --- 惑星：遠くに2つ。1つには環がある
-    for (const [x, y, z, r, tilt, c] of [
-      [-34, 10, -30, 8.5, 0.5, 0x6fa8d8],
-      [40, 26, 20, 4.6, -0.7, 0xd8a878],
-    ]) {
-      const s = new THREE.Mesh(
-        new THREE.SphereGeometry(r, 48, 32),
-        new THREE.ShaderMaterial({
-          uniforms: { ...u, uC: { value: new THREE.Color(c) } },
-          vertexShader:
-            'varying vec3 n, e; varying float h; void main() { h = position.y; n = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); e = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
-          fragmentShader: `uniform vec3 uC, uHue; varying vec3 n, e; varying float h; void main() { vec3 L = normalize(vec3(.8, .35, .5)); float d = smoothstep(-.12, .7, dot(n, L)), f = pow(1. - max(dot(n, e), 0.), 3.);
-            float s = .82 + .18 * sin(h * 2.6 + sin(h * 5.1) * .8); vec3 c = uC * uC * s * d * .5 + mix(uC, uHue, .5) * f * (.15 + d) * .8 + vec3(.004, .007, .018);
-            gl_FragColor = vec4(c, 1.);
-            #include <colorspace_fragment>
-          }`,
-        }),
-      );
-      s.position.set(x, y, z);
-      add(s, -5);
-      if (tilt > 0) {
-        const o = new THREE.Mesh(
-          new THREE.RingGeometry(r * 1.35, r * 2.15, 90),
-          new THREE.ShaderMaterial({
-            transparent: true,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-            uniforms: { ...u, r: { value: r } },
-            vertexShader:
-              'varying float d; void main() { d = length(position.xy); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-            fragmentShader: `uniform float r; uniform vec3 uHue; varying float d; void main() { float k = (d / r - 1.35) / .8; float a = (.55 + .45 * sin(k * 46.)) * (.6 + .4 * sin(k * 17. + 1.)) * smoothstep(0., .08, k) * smoothstep(1., .8, k);
-              gl_FragColor = vec4(mix(vec3(.42, .52, .66), uHue, .3) * .5, a * .5);
-              #include <colorspace_fragment>
-            }`,
-          }),
-        );
-        o.position.copy(s.position);
-        o.rotation.set(Math.PI / 2 - 0.34, tilt, 0);
-        add(o, -4);
-      }
-    }
-    // --- 螺旋の芯を貫く光の柱
-    const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.55, 0.9, 70, 20, 1, true),
+    H.galaxy.position.set(6, -4, -30);
+    H.galaxy.rotation.set(1.1, 0.3, 0.2);
+    this.back.add(H.stars, H.galaxy);
+    scene.add(H.sky, this.back);
+    // 盤のすぐ奥に暗い幕を張り、文字と線を読みやすくする
+    const veil = new THREE.Mesh(
+      new THREE.PlaneGeometry(400, 400),
+      new THREE.MeshBasicMaterial({ color: 0x050b16, transparent: true, opacity: 0.62, depthWrite: false }),
+    );
+    veil.position.z = -2;
+    add(veil, -3);
+    // --- 方向ごとの、淡い扇形の色
+    const fan = new THREE.Mesh(
+      new THREE.PlaneGeometry(36, 36),
       new THREE.ShaderMaterial({
         ...GLOW,
-        side: THREE.DoubleSide,
-        uniforms: u,
-        vertexShader:
-          'varying vec3 n, e; varying float y; void main() { y = position.y; n = normalize(normalMatrix * normal); vec4 q = modelViewMatrix * vec4(position, 1.); e = normalize(-q.xyz); gl_Position = projectionMatrix * q; }',
-        fragmentShader: `uniform vec3 uHue; uniform float uT; varying vec3 n, e; varying float y; void main() { float k = pow(abs(dot(n, e)), 3.) * (.62 + .38 * sin(y * 1.3 - uT * 2.4)) * smoothstep(-35., -8., y) * smoothstep(35., 14., y);
-          gl_FragColor = vec4((uHue * .7 + .1) * k * .085, 1.);
+        uniforms: { uC: { value: AROUND.map((p) => new THREE.Color(PATHS[p].color)) } },
+        vertexShader: UV,
+        fragmentShader: `uniform vec3 uC[5]; varying vec2 v; void main() { vec2 p = v * 2. - 1.; float r = length(p) * 18., a = fract(atan(p.x, p.y) / 6.2832 + .1) * 5.; vec3 c = vec3(0.);
+          for (int i = 0; i < 5; i++) { float d = abs(a - float(i) - .5); d = min(d, 5. - d); c += uC[i] * uC[i] * smoothstep(1., .1, d); }
+          float ring = smoothstep(.05, .0, abs(fract(r / 3.2) - .5) - .47) * .25; gl_FragColor = vec4(c * (.05 + .02 * ring) * smoothstep(17., 5., r), 1.);
           #include <colorspace_fragment>
         }`,
       }),
     );
-    beam.position.y = 8;
-    add(beam, 0);
-    // --- 手前を漂う塵。カメラのすぐ近くを横切り、奥行きを作る
-    const D = 130,
-      dp = new Float32Array(D * 3),
-      dq = new Float32Array(D * 4);
-    for (let i = 0; i < D; i++) {
-      const a = rand() * TAU,
-        r = 1.5 + rand() * 7.5;
-      dp.set([Math.sin(a) * r, -3 + rand() * 24, Math.cos(a) * r], i * 3);
-      dq.set([0.02 + rand() * 0.03, rand() * 20, rand(), 0], i * 4);
-    }
-    add(cloud(dp, dq, MOTE, u, this.px), 6);
-    // --- 環の台
-    const tex = dial(),
-      ringG = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    for (let k = 0; k < RINGS; k++) {
-      const at = k * 5 + 2,
-        shut = { value: 0 },
-        R = (RAD + at * WIDEN) * 1.03 * 2.05,
-        m = new THREE.Mesh(
-          ringG,
-          new THREE.ShaderMaterial({
-            ...GLOW,
-            side: THREE.DoubleSide,
-            uniforms: { ...u, map: { value: tex }, uShut: shut },
-            vertexShader:
-              'varying vec2 v; varying float d; void main() { v = uv; vec4 q = modelViewMatrix * vec4(position, 1.); d = -q.z; gl_Position = projectionMatrix * q; }',
-            fragmentShader: `${FADE} uniform sampler2D map; uniform vec3 uHue; uniform float uShut, uT; varying vec2 v; varying float d; void main() { vec2 p = v * 2. - 1.; float r = length(p), a = atan(p.y, p.x), sweep = pow(fract(a / 6.2832 - uT * .06), 6.);
-              vec3 c = mix(uHue * .8 + .12, vec3(.16, .24, .34), uShut); float k = texture2D(map, v).a * (.13 + .6 * sweep * (1. - uShut)) + (1. - uShut) * smoothstep(.4, .98, r) * step(r, .98) * .018;
-              gl_FragColor = vec4(c * k * fade(d) * smoothstep(.7, 2.4, d), 1.);
-              #include <colorspace_fragment>
-            }`,
-          }),
-        );
-      m.scale.set(R, 1, R);
-      m.position.y = at * RISE - 0.05;
-      add(m, 1);
-      this.rings.push({ m, at, shut });
-    }
-    // --- 道：螺旋に沿う管。灯った所まで光が流れる
-    const last = 24,
-      curve = new THREE.CatmullRomCurve3(Array.from({ length: last * 4 + 1 }, (_, i) => seat(i / 4))),
-      tube = (c: THREE.Curve<THREE.Vector3>, n: number, r: number) => new THREE.TubeGeometry(c, n, r, 6),
-      flow = (to: { value: number }, len: number) =>
+    fan.position.z = -1.5;
+    add(fan, -2);
+    // --- 線：つながる結晶の間を、少しだけたわんだ帯で結ぶ
+    const pos: number[] = [],
+      way: number[] = [],
+      col: number[] = [],
+      idx: number[] = [];
+    EDGES.forEach(([a, b], n) => {
+      const A = placeOf(a),
+        B = placeOf(b),
+        dx = B.x - A.x,
+        dy = B.y - A.y,
+        L = Math.hypot(dx, dy),
+        nx = -dy / L,
+        ny = dx / L,
+        bow = Math.sin(n * 5.7) * 0.05 * L,
+        ca = a === CORE ? hueOf(NODE.get(b)!) : hueOf(NODE.get(a)!),
+        cb = hueOf(NODE.get(b)!);
+      for (let i = 0; i <= CUTS; i++) {
+        const k = i / CUTS,
+          w = bow * 4 * k * (1 - k),
+          c = ca.clone().lerp(cb, k);
+        for (const s of [-1, 1]) {
+          pos.push(A.x + dx * k + nx * (w + s * 0.12), A.y + dy * k + ny * (w + s * 0.12), -0.3);
+          way.push(k * L, s);
+          col.push(c.r, c.g, c.b);
+        }
+        if (i < CUTS) {
+          const o = n * (CUTS + 1) * 2 + i * 2;
+          idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
+        }
+      }
+    });
+    const wg = new THREE.BufferGeometry();
+    wg.setIndex(idx);
+    wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    wg.setAttribute('aWay', new THREE.Float32BufferAttribute(way, 2));
+    wg.setAttribute('aHue', new THREE.Float32BufferAttribute(col, 3));
+    this.wires = new THREE.BufferAttribute(new Float32Array(pos.length / 3), 1).setUsage(THREE.DynamicDrawUsage);
+    wg.setAttribute('aOn', this.wires);
+    add(
+      new THREE.Mesh(
+        wg,
         new THREE.ShaderMaterial({
           ...GLOW,
-          uniforms: { ...u, uTo: to, uLen: { value: len } },
+          side: THREE.DoubleSide,
+          uniforms: u,
           vertexShader:
-            'varying vec2 v; varying vec3 n, e; varying float d; void main() { v = uv; n = normalize(normalMatrix * normal); vec4 q = modelViewMatrix * vec4(position, 1.); d = -q.z; e = normalize(-q.xyz); gl_Position = projectionMatrix * q; }',
-          fragmentShader: `${FADE} uniform vec3 uHue; uniform float uTo, uLen, uT; varying vec2 v; varying vec3 n, e; varying float d;
-            void main() { float x = v.x * uLen, on = smoothstep(uTo + .02, uTo - .06, x), k = pow(abs(dot(n, e)), 2.), run = pow(fract(x * .5 - uT * .7), 9.), tip = exp(-abs(x - uTo) * 9.) * step(.05, uTo) * step(uTo, uLen - .05);
-              vec3 c = mix(vec3(.02, .07, .15), uHue * (.4 + 1.5 * run) + pow(k, 5.) * .5, on) + (uHue + .5) * tip * 1.2;
-              gl_FragColor = vec4(c * k * fade(d), 1.);
-              #include <colorspace_fragment>
-            }`,
-        });
-    // 芯の細い線と、まわりのにじみを1つにまとめる
-    this.line = new THREE.Mesh(
-      mergeGeometries([tube(curve, last * 14, 0.026), tube(curve, last * 10, 0.06)])!,
-      flow(this.lit, last),
+            'attribute vec2 aWay; attribute vec3 aHue; attribute float aOn; varying vec2 w; varying vec3 h; varying float o; void main() { w = aWay; h = aHue; o = aOn; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+          // o: 0 まだ遠い / 1 すぐ灯せる / 2 選んだ所への道 / 3 灯っている
+          fragmentShader: `uniform float uT; varying vec2 w; varying vec3 h; varying float o; void main() { float d = abs(w.y), line = smoothstep(.34, .12, d), soft = exp(-d * d * 7.), run = pow(fract(w.x * .35 - uT * .55), 8.);
+            vec3 c = vec3(.09, .15, .24) * line; c = mix(c, vec3(.3, .46, .6) * line, clamp(o, 0., 1.));
+            c = mix(c, (vec3(.75, .9, 1.) * (.45 + .55 * step(.45, fract(w.x * 1.6 - uT * 1.6)))) * line, clamp(o - 1., 0., 1.));
+            c = mix(c, h * (line * .95 + soft * .4) + (h + .3) * run * line * .8, clamp(o - 2., 0., 1.)); gl_FragColor = vec4(c, 1.);
+            #include <colorspace_fragment>
+          }`,
+        }),
+      ),
+      0,
     );
-    add(this.line, 2);
-    for (let k = 0; k < RINGS; k++) {
-      const at = k * 5 + 2,
-        on = { value: 0 },
-        a = seat(at),
-        b = seat(at, true),
-        m = new THREE.Mesh(
-          tube(
-            new THREE.QuadraticBezierCurve3(
-              a,
-              a
-                .clone()
-                .lerp(b, 0.5)
-                .add(new THREE.Vector3(0, -0.25, 0)),
-              b,
-            ),
-            14,
-            0.03,
-          ),
-          flow(on, 1),
-        );
-      add(m, 2);
-      this.sides.push({ q: NODES_OF.str.find((o) => o.side && o.at === at)!, m, on });
-    }
-    // --- 結晶と、その光
-    const count = NODES_OF.str.length,
-      shape = crystalShape();
-    this.state = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
-    this.state.setUsage(THREE.DynamicDrawUsage);
+    // --- 結晶
+    const n = NODES.length,
+      shape = crystalShape(),
+      hues = new Float32Array(n * 3);
+    NODES.forEach((q, i) => hueOf(q).toArray(hues, i * 3));
+    this.state = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage);
     shape.setAttribute('aState', this.state);
+    shape.setAttribute('aHue', new THREE.InstancedBufferAttribute(hues, 3));
+    const GEM = `attribute vec3 aHue; varying vec3 h;`;
     this.gems = new THREE.InstancedMesh(
       shape,
       new THREE.ShaderMaterial({
-        transparent: true,
         uniforms: u,
-        vertexShader:
-          'attribute vec3 aBar; attribute vec4 aState; varying vec3 n, e, b, o; varying vec4 s; varying float d; void main() { b = aBar; s = aState; o = position; mat4 m = modelMatrix * instanceMatrix; vec4 w = m * vec4(position, 1.); n = normalize(mat3(m) * normal); e = normalize(cameraPosition - w.xyz); vec4 q = viewMatrix * w; d = -q.z; gl_Position = projectionMatrix * q; }',
-        // s: (灯り, 次の番, 開いていない, 選択)
-        fragmentShader: `${FADE} uniform vec3 uHue; uniform float uT; varying vec3 n, e, b, o; varying vec4 s; varying float d;
+        vertexShader: `${GEM} attribute vec3 aBar; attribute vec2 aState; varying vec3 n, e, b, o; varying vec2 s; void main() { h = aHue; b = aBar; s = aState; o = position; mat4 m = modelMatrix * instanceMatrix; vec4 w = m * vec4(position, 1.); n = normalize(mat3(m) * normal); e = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
+        // s: (灯り, すぐ灯せる)
+        fragmentShader: `uniform float uT; varying vec3 n, e, b, o, h; varying vec2 s;
           float facet(vec3 r) { return pow(.5 + .5 * sin(r.x * 6. + r.y * 4.) * sin(r.z * 6. - r.y * 3.), 3.); }
-          void main() { vec3 N = normalize(n), V = normalize(e), L = normalize(vec3(-.5, .8, .4)); float f = pow(1. - max(dot(N, V), 0.), 2.4);
-            float ed = min(b.x, min(b.y, b.z)), aa = fwidth(ed), line = (1. - smoothstep(aa * .4, aa * 1.4 + .012, ed)) * smoothstep(.14, .03, aa);
-            vec3 R = refract(-V, N, .68), Q = reflect(-V, N); float in1 = facet(R + o * .6 + uT * .05), sp = pow(max(dot(Q, L), 0.), 26.), sky = .5 + .5 * Q.y;
-            vec3 cold = vec3(.003, .012, .035) + vec3(.012, .06, .14) * (in1 * 2.2 + sky * .25) + vec3(.12, .34, .6) * f * .5 + vec3(.7, .9, 1.) * sp * .7 + vec3(.1, .3, .5) * line * .6;
-            vec3 hot = uHue * uHue * (.5 + 1.6 * in1) + uHue * (.85 + f * 1.3) + vec3(1., .96, .92) * (pow(max(dot(N, V), 0.), 6.) * .55 + sp * .9) + uHue * line * 1.1;
-            vec3 c = mix(cold, hot, s.x); c += vec3(.55, .8, 1.) * s.y * (.16 + .16 * sin(uT * 4.4)) * (.12 + in1 * .9 + f * 1.4 + line); c *= mix(1., .45, s.z);
-            float k = fade(d); gl_FragColor = vec4(mix(vec3(.006, .012, .03), c, k), smoothstep(26., 12., d) * smoothstep(1.2, 3., d));
+          void main() { vec3 N = normalize(n), V = normalize(e), L = normalize(vec3(-.5, .8, .6)); float f = pow(1. - max(dot(N, V), 0.), 2.);
+            float ed = min(b.x, min(b.y, b.z)), aa = fwidth(ed), line = (1. - smoothstep(aa * .4, aa * 1.4 + .012, ed)) * smoothstep(.2, .04, aa), lam = .5 + .5 * dot(N, L);
+            vec3 R = refract(-V, N, .68); float in1 = facet(R + o * .6), sp = pow(max(dot(reflect(-V, N), L), 0.), 22.);
+            vec3 cold = mix(vec3(.02, .035, .06), h * h * .16, .6) + h * (lam * .1 + in1 * .1) + mix(vec3(.4, .5, .6), h, .5) * line * .5 + sp * .25;
+            vec3 near = h * h * (.14 + lam * .3) + h * (in1 * .25 + f * .4) + (h * .6 + .4) * line * .8 + sp * .5; near *= .85 + .25 * sin(uT * 3.6);
+            vec3 hot = h * h * (.45 + lam * .7) + h * (.35 + in1 * .8 + f * .7) + vec3(1., .97, .93) * (pow(max(dot(N, V), 0.), 5.) * .4 + sp * .9) + (h * .5 + .5) * line * .8;
+            gl_FragColor = vec4(mix(mix(cold, near, s.y), hot, s.x), 1.);
             #include <colorspace_fragment>
           }`,
       }),
-      count,
+      n,
     );
     this.gems.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     add(this.gems, 3);
-    this.halo = cloud(new Float32Array(count * 3), new Float32Array(count * 4), HALO, u, this.px);
-    add(this.halo, 4);
-    // --- 選んでいる結晶のまわりを回る、3つの輪
-    for (const [r, x, z] of [
-      [1.05, 1.2, 0.2],
-      [1.22, 0.3, 1.1],
-      [1.4, 1.57, 0],
+    // --- 大きい結晶と能力の、うしろの輪
+    const bigs = NODES.map((q, i) => ({ q, i })).filter(({ q }) => q.size),
+      rg = new THREE.PlaneGeometry(2, 2),
+      M = new THREE.Matrix4();
+    this.ringState = new THREE.InstancedBufferAttribute(new Float32Array(bigs.length), 1).setUsage(
+      THREE.DynamicDrawUsage,
+    );
+    rg.setAttribute('aOn', this.ringState);
+    rg.setAttribute('aTip', new THREE.InstancedBufferAttribute(new Float32Array(bigs.map(({ q }) => +!!q.ability)), 1));
+    rg.setAttribute(
+      'aHue',
+      new THREE.InstancedBufferAttribute(new Float32Array(bigs.flatMap(({ q }) => hueOf(q).toArray())), 3),
+    );
+    this.rings = new THREE.InstancedMesh(
+      rg,
+      new THREE.ShaderMaterial({
+        ...GLOW,
+        uniforms: u,
+        vertexShader: `${GEM} attribute float aOn, aTip; varying vec2 v; varying float o, k; void main() { h = aHue; o = aOn; k = aTip; v = position.xy; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`,
+        fragmentShader: `uniform float uT; varying vec3 h; varying vec2 v; varying float o, k; void main() { float r = length(v), a = atan(v.y, v.x), aa = fwidth(r) * 1.2;
+          float hex = r * cos(mod(a + 1.5708, 1.0472) - .5236) / .866, one = 1. - smoothstep(.02, .02 + aa, abs(mix(r, hex, k) - .86)), two = k * (1. - smoothstep(.008, .008 + aa, abs(hex - .98)));
+          float disc = smoothstep(.86, .3, r) * .16; vec3 c = mix(mix(vec3(.3, .4, .5), h, .5), h * 1.2 + .1, o); gl_FragColor = vec4(c * ((one + two * .8) * mix(.42, 1., o) + disc * mix(.5, 1.6, o)), 1.);
+          #include <colorspace_fragment>
+        }`,
+      }),
+      bigs.length,
+    );
+    bigs.forEach(({ q }, i) => {
+      const s = q.ability ? 1.02 : 0.76;
+      this.rings.setMatrixAt(i, M.makeScale(s, s, 1).setPosition(q.x, q.y, -0.2));
+    });
+    this.bigs = bigs.map(({ q }) => q);
+    add(this.rings, 1);
+    // --- 灯った結晶のにじみ
+    const hp = new Float32Array(n * 3);
+    NODES.forEach((q, i) => hp.set([q.x, q.y, -0.1], i * 3));
+    const hg = new THREE.BufferGeometry();
+    hg.setAttribute('position', new THREE.BufferAttribute(hp, 3));
+    hg.setAttribute('aHue', new THREE.BufferAttribute(hues, 3));
+    hg.setAttribute('aQ', new THREE.BufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage));
+    this.halo = new THREE.Points(
+      hg,
+      new THREE.ShaderMaterial({
+        ...GLOW,
+        uniforms: { ...u, uPx: this.px },
+        vertexShader: `${GEM} attribute vec2 aQ; uniform float uPx; varying float k; void main() { h = aHue; k = aQ.y; vec4 q = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * q; gl_PointSize = k < .01 ? 0. : min(400., aQ.x * uPx / -q.z); }`,
+        fragmentShader: `varying vec3 h; varying float k; void main() { vec2 c = gl_PointCoord * 2. - 1.; float r = length(c); gl_FragColor = vec4(h * (exp(-r * r * 7.) * .34 + exp(-r * 4.) * .16) * k * smoothstep(1., .5, r), 1.);
+          #include <colorspace_fragment>
+        }`,
+      }),
+    );
+    add(this.halo, 2);
+    // --- 中心の核
+    this.core = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 3.4),
+      new THREE.ShaderMaterial({
+        ...GLOW,
+        uniforms: { ...u, map: { value: dial() } },
+        vertexShader: UV,
+        fragmentShader: `uniform sampler2D map; uniform float uT; varying vec2 v; void main() { float r = length(v * 2. - 1.); vec3 c = vec3(.75, .9, 1.) * texture2D(map, v).a * .55 + vec3(.7, .88, 1.) * (exp(-r * r * 26.) * 1.3 + exp(-r * 5.) * .35 * (.85 + .15 * sin(uT * 1.7))); gl_FragColor = vec4(c * smoothstep(1., .9, r), 1.);
+          #include <colorspace_fragment>
+        }`,
+      }),
+    );
+    add(this.core, 1);
+    // --- 選んでいる結晶のまわりの輪
+    for (const [r, arc] of [
+      [1.16, TAU * 0.3],
+      [1.16, TAU * 0.3],
+      [1.3, TAU],
     ]) {
       const m = new THREE.Mesh(
-        new THREE.TorusGeometry(r, 0.012, 5, 70, x > 1.5 ? TAU : TAU * 0.72),
-        new THREE.MeshBasicMaterial({ ...GLOW, color: 0xbfe4f8, opacity: x > 1.5 ? 0.22 : 0.75 }),
+        new THREE.TorusGeometry(r, arc > 3 ? 0.012 : 0.03, 5, 60, arc),
+        new THREE.MeshBasicMaterial({ ...GLOW, color: 0xe6f5ff, opacity: arc > 3 ? 0.5 : 1 }),
       );
-      m.rotation.set(x, 0, z);
+      m.rotation.z = this.pick3.children.length * Math.PI;
       m.renderOrder = 5;
       this.pick3.add(m);
     }
@@ -340,23 +353,20 @@ export class Cosmos {
     const bp = new Float32Array(BURSTS * BITS * 3),
       bq = new Float32Array(BURSTS * BITS * 4);
     for (let i = 0; i < BURSTS * BITS; i++) {
-      const y = rand() * 2 - 1,
-        a = rand() * TAU,
-        r = Math.sqrt(1 - y * y),
-        v = 1 + rand() * 2.6;
-      bp.set([Math.cos(a) * r * v, y * v, Math.sin(a) * r * v], i * 3);
+      const a = rand() * TAU,
+        v = 0.8 + rand() * 2.2;
+      bp.set([Math.cos(a) * v, Math.sin(a) * v, rand()], i * 3);
       bq.set([0.05 + rand() * 0.09, Math.floor(i / BITS), rand(), rand()], i * 4);
     }
-    const boom = Object.fromEntries(this.bursts.map((b, i) => [`uB${i}`, b]));
-    this.burst = cloud(bp, bq, SPARK, { ...u, ...boom }, this.px, BURSTS);
-    add(this.burst, 7);
+    const from = Object.fromEntries(this.bursts.map((b, i) => [`uB${i}`, b])),
+      lit = { uT: this.time, uHue: this.boom };
+    add(cloud(bp, bq, SPARK, { ...lit, ...from }, this.px, BURSTS), 7);
     for (let i = 0; i < BURSTS; i++) {
       const m = new THREE.Mesh(
         new THREE.PlaneGeometry(2, 2),
         new THREE.ShaderMaterial({
           ...GLOW,
-          side: THREE.DoubleSide,
-          uniforms: { ...u, uB: this.bursts[i] },
+          uniforms: { ...lit, uB: this.bursts[i] },
           vertexShader: UV,
           fragmentShader: `uniform vec4 uB; uniform vec3 uHue; uniform float uT; varying vec2 v; void main() { float k = (uT - uB.w) / .8; if (k > 1. || k < 0.) discard; float r = length(v * 2. - 1.), e = 1. - pow(1. - k, 3.);
             float w = exp(-pow((r - e * .92) / (.03 + .05 * (1. - k)), 2.)) + exp(-r * 7.) * pow(1. - k, 3.) * 2.2;
@@ -369,127 +379,109 @@ export class Cosmos {
       add(m, 7);
     }
   }
-  private px = { value: 800 };
+  private bigs: Node[] = [];
 
-  /** 道を開く。別の道へ替えたときは、遠くから飛び込む */
-  open(l: Life, p: PathId, spot: Node) {
+  /** 盤を開く。route は、選んだ結晶まで灯すのに通る所 */
+  open(l: Life, spot: Node, route: Node[]) {
     if (!this.gems) this.build();
     // 画面の描き直しでは、閉じた直後に開き直す。時計が進んでいなければ、続きとみなす
-    const fresh = this.path !== p || (!this.on && this.shutT !== this.time.value);
+    const fresh = !this.on && this.shutT !== this.time.value;
     this.on = true;
     this.life = l;
-    this.nodes = NODES_OF[p];
     this.spot = spot;
-    this.litTo = Math.max(0, litCount(l, p) - 1);
+    this.route = new Set(route.map((q) => q.id));
     if (fresh) {
-      this.path = p;
-      this.hueTo.set(PATHS[p].color);
-      this.dive = 1;
-      this.eye = this.eyeTo = spot.at;
-      this.lit.value = this.litTo;
+      this.at.set(0, 0, ZOOM.far);
+      this.look(spot.x * 0.7, spot.y * 0.7, ZOOM.home);
     }
-    for (const r of this.rings) r.shut.value = l.lv < RING_LV[(r.at - 2) / 5] ? 1 : 0;
+    const rank = (id: string) => (isLit(l, id) ? 3 : this.route.has(id) ? 2 : isNext(l, NODE.get(id)!) ? 1 : 0),
+      W = this.wires.array as Float32Array,
+      each = (CUTS + 1) * 2;
+    EDGES.forEach(([a, b], n) => {
+      const x = rank(a),
+        y = rank(b);
+      // 両方が灯っていれば光り、片方だけなら、次の一歩として薄く見せる
+      W.fill(x === 3 && y === 3 ? 3 : x >= 2 && y >= 2 ? 2 : x === 3 || y === 3 ? 1 : 0, n * each, (n + 1) * each);
+    });
+    this.wires.needsUpdate = true;
+    this.bigs.forEach((q, i) => ((this.ringState.array as Float32Array)[i] = +isLit(l, q.id)));
+    this.ringState.needsUpdate = true;
   }
   hide() {
     this.on = false;
     this.shutT = this.time.value;
   }
-  private shutT = -9;
+  /** 見る所を変える。盤の外へは出ない */
+  look(x: number, y: number, z = this.to.z, now = false) {
+    const r = Math.hypot(x, y),
+      k = r > 14 ? 14 / r : 1;
+    this.to.set(x * k, y * k, Math.max(ZOOM.near, Math.min(ZOOM.far, z)));
+    if (now) this.at.copy(this.to);
+  }
   /** 灯した */
   spark(q: Node) {
     const b = this.bursts[(this.burstI = (this.burstI + 1) % BURSTS)].value,
-      p = seat(q.at, q.side);
-    b.set(p.x, p.y, p.z, this.time.value);
-    this.wave[this.burstI].position.copy(p);
-    this.wave[this.burstI].scale.setScalar(q.big ? 2.6 : 1.6);
-    this.punch = q.big ? 1 : 0.55;
+      w = this.wave[this.burstI];
+    this.boom.value.copy(hueOf(q));
+    b.set(q.x, q.y, 0.3, this.time.value);
+    w.position.set(q.x, q.y, 0.2);
+    w.scale.setScalar(1.5 + q.size * 0.7);
   }
-  /** 触れた所に近い結晶。x と y は画面の割合（0〜1） */
-  pick(x: number, y: number): Node | null {
-    let best: Node | null = null,
-      near = 0.075;
-    const v = new THREE.Vector3();
-    for (const q of this.nodes) {
-      const w = seat(q.at, q.side, v),
-        d = w.distanceTo(this.cam.position);
-      if (d > 13) continue;
-      w.project(this.cam);
-      const k =
-        Math.hypot((w.x * 0.5 + 0.5 - x) * this.cam.aspect, 0.5 - w.y * 0.5 - y) + d * 0.003 - (q.big ? 0.01 : 0);
-      if (k < near) [best, near] = [q, k];
-    }
-    return best;
+  private view(w: number, h: number): View {
+    const unit = h / (SPAN * this.at.z);
+    return { x: w / 2 - this.at.x * unit, y: h * (0.5 - LIFT) + this.at.y * unit, unit };
+  }
+  /** 画面の1点が、盤のどこか */
+  spotAt(x: number, y: number, w: number, h: number): [number, number] {
+    const v = this.view(w, h);
+    return [(x - v.x) / v.unit, (v.y - y) / v.unit];
+  }
+  /** 触れた所に近い結晶 */
+  pick(x: number, y: number, w: number, h: number): Node | null {
+    const [a, b] = this.spotAt(x, y, w, h),
+      far = (q: Node) => Math.hypot(q.x - a, q.y - b) - q.size * 0.12,
+      best = NODES.reduce((p, q) => (far(q) < far(p) ? q : p));
+    return far(best) * this.view(w, h).unit < 44 ? best : null;
   }
 
   update(real: number, width: number, height: number) {
     const dt = Math.min(0.05, real),
-      l = this.life,
-      p = this.path;
-    if (!l || !p) return;
+      l = this.life;
+    if (!l) return;
     const t = (this.time.value += dt),
-      ease = (k: number) => 1 - Math.exp(-k * dt);
-    this.eye += (this.eyeTo - this.eye) * ease(5.5);
-    this.dive *= 1 - ease(2.6);
-    this.punch *= 1 - ease(6);
-    this.lit.value += (this.litTo - this.lit.value) * ease(9);
-    this.hue.value.lerp(this.hueTo, ease(4));
-    // --- カメラ：螺旋の外から、正面の結晶を少し見下ろす。わずかに漂わせて、静止画に見せない
-    const a = this.eye * TURN - 0.24 + Math.sin(t * 0.23) * 0.07 + this.dive * 1.5,
-      R = RAD + this.eye * WIDEN,
-      out = R + 6.6 - this.punch * 0.5 + this.dive * 17,
-      y = this.eye * RISE,
+      ease = (k: number) => 1 - Math.exp(-k * dt),
       c = this.cam;
-    c.position.set(Math.sin(a) * out, y + 2.3 + Math.sin(t * 0.31) * 0.12 + this.dive * 8, Math.cos(a) * out);
-    const n = seat(this.eye);
-    c.lookAt(n.x * 0.72, y + 0.1, n.z * 0.72);
-    c.rotateZ(Math.sin(t * 0.17) * 0.018);
-    // 下の札に隠れない所を、画の真ん中にする
+    this.at.lerp(this.to, ease(9));
+    c.position.copy(this.at);
     c.aspect = width / height;
-    c.setViewOffset(width, height, 0, height * 0.07, width, height);
+    c.setViewOffset(width, height, 0, height * LIFT, width, height);
     c.updateMatrixWorld(true);
     this.px.value = this.size.y / 2 / Math.tan((c.fov * Math.PI) / 360);
     this.sky.position.copy(c.position);
-    // 銀河と星雲は、ゆっくりしか近づかない
-    const b = a + 0.04 + Math.sin(a * 0.9) * 0.07;
-    this.far.position.set(-Math.sin(b) * 52, y * 0.85 - 12, -Math.cos(b) * 52);
-    this.far.rotation.set(0.62, b, 0.2);
-    this.far.children.forEach((m) => (m.rotation.y = -t * 0.018));
-    this.rings.forEach((r, i) => (r.m.rotation.y = t * (i % 2 ? -0.05 : 0.04)));
-    // --- 結晶
+    // 星空は、盤の4分の1の速さで流れる
+    this.back.position.set(this.at.x * 0.75, this.at.y * 0.75, this.at.z * 0.6 - 70);
+    this.core.rotation.z = t * 0.05;
     const S = this.state.array as Float32Array,
-      hp = this.halo.geometry.getAttribute('position') as THREE.BufferAttribute,
       hq = this.halo.geometry.getAttribute('aQ') as THREE.BufferAttribute,
       M = new THREE.Matrix4(),
       Q = new THREE.Quaternion(),
       E = new THREE.Euler(),
       P = new THREE.Vector3(),
       Z = new THREE.Vector3();
-    this.nodes.forEach((q, i) => {
-      const on = isLit(l, p, q),
-        next = isNext(l, p, q) && l.lv >= RING_LV[q.ring],
-        shut = l.lv < RING_LV[q.ring] && !on,
-        s = (q.big ? 0.62 : 0.4) * (q === this.spot ? 1.12 : 1);
-      seat(q.at, q.side, P);
-      P.y += Math.sin(t * 1.1 + i * 1.7) * 0.05;
-      Q.setFromEuler(E.set(Math.sin(t * 0.6 + i) * 0.08, t * (q.big ? 0.45 : 0.7) + i, 0.06));
-      this.gems.setMatrixAt(i, M.compose(P, Q, Z.set(s, s, s)));
-      S[i * 4] += ((on ? 1 : 0) - S[i * 4]) * ease(on ? 10 : 30);
-      S[i * 4 + 1] = next ? 1 : 0;
-      S[i * 4 + 2] = shut ? 1 : 0;
-      hp.setXYZ(i, P.x, P.y, P.z);
-      hq.setXYZW(i, s * (on ? 6.6 : next ? 4.4 : 2.4), i, S[i * 4], next ? 1 : 0);
-      if (q === this.spot) this.pick3.position.copy(P);
+    NODES.forEach((q, i) => {
+      const on = isLit(l, q.id),
+        s = SIZE[q.size] * (q === this.spot ? 1.12 : 1);
+      Q.setFromEuler(E.set(0.12, t * 0.35 + i * 1.7, 0));
+      this.gems.setMatrixAt(i, M.compose(P.set(q.x, q.y, 0), Q, Z.set(s, s * 0.86, s)));
+      S[i * 2] += (+on - S[i * 2]) * ease(on ? 10 : 30);
+      S[i * 2 + 1] = +isNext(l, q);
+      hq.setXY(i, s * 5.6, S[i * 2]);
     });
-    this.gems.instanceMatrix.needsUpdate = this.state.needsUpdate = hp.needsUpdate = hq.needsUpdate = true;
-    for (const o of this.sides) {
-      const q = this.nodes.find((k) => k.side && k.at === o.q.at)!;
-      o.on.value += ((isLit(l, p, q) ? 1.1 : 0) - o.on.value) * ease(7);
-    }
-    const k = (this.spot?.big ? 0.62 : 0.42) * (1 + this.punch * 0.5);
-    this.pick3.scale.setScalar(k * 1.15);
-    this.pick3.children.forEach((m, i) => m.rotateZ(dt * [1.6, -2.1, 0.5][i]));
-    this.pick3.rotation.y = a;
-    for (const w of this.wave) w.quaternion.copy(c.quaternion);
+    this.gems.instanceMatrix.needsUpdate = this.state.needsUpdate = hq.needsUpdate = true;
+    if (this.spot) this.pick3.position.set(this.spot.x, this.spot.y, 0.4);
+    this.pick3.scale.setScalar([0.52, 0.72, 0.9][this.spot?.size ?? 0]);
+    this.pick3.rotation.z = -t * 0.9;
+    this.onView(this.view(width, height));
   }
   render(r: THREE.WebGLRenderer) {
     r.getDrawingBufferSize(this.size);

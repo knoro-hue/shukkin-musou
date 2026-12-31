@@ -4,7 +4,7 @@ import type { World } from '../combat/world';
 import type { FoeAct } from '../config/enemies';
 import { ITEMS, type ItemId } from '../config/items';
 import { techsOf, type MoveDef } from '../config/moves';
-import { POINT } from '../config/crystal';
+import { ABILITY } from '../config/crystal';
 import { CHECK } from '../config/check';
 import { TEXT } from '../config/dialogue';
 import { STANCES } from '../config/stance';
@@ -59,6 +59,8 @@ export class Fight {
   /** 主人公が打っている相手。この間、相手は元の位置へ戻らない */ private engaged = new Set<Foe>();
   /** 防御を選んだ */ guarding = false;
   /** 見切り・受け流しの後で、次の攻撃が必ず会心になる */ opened = false;
+  /** まだ1度も攻撃していない */ fresh = true;
+  /** 疾風で続けて動けるまでに、数えた番 */ private beat = 0;
   /** 道具を1つ減らす。無ければ false */ onItem: (id: ItemId) => boolean = () => false;
   /** 経過した主人公の手番 */ rounds = 0;
   /** 背後へ回っている。相手はまだ気づかず、振り向かない */ lurking = false;
@@ -375,11 +377,13 @@ export class Fight {
     this.rounds++;
     p.addGauge(ZEAL.turn);
     // 結晶盤の体力：手番ごとに少し戻る
-    const well = Math.min(p.maxHp - p.hp, p.maxHp * p.traits.vit * POINT.vit.regen);
+    const well = Math.min(p.maxHp - p.hp, p.maxHp * p.traits.regen);
     if (well >= 1) {
       p.heal(well);
       w.events.popup(`+${Math.round(well)}`, p.x, 2.4, p.z, 'item');
     }
+    if (p.can('spring')) p.fury = Math.max(p.fury, Math.min(p.furyTop, p.fury + ABILITY.spring));
+    if (this.rounds === 1) this.rouse();
     this.phase = 'command';
     w.events.myTurn();
     const chosen = yield* this.ask(
@@ -406,8 +410,8 @@ export class Fight {
       p.addFury(FURY.tech.base + c.m.cost * FURY.tech.cost);
       w.events.tutorial('skill');
       yield* performMove(this, c.m, f, true);
-      if (w.living.length < alive && p.has('zeal5')) {
-        p.addGauge(cost * BOOST.refund);
+      if (w.living.length < alive && (p.has('zeal5') || p.can('refund'))) {
+        p.gauge = Math.max(p.gauge, Math.min(p.gaugeTop, p.gauge + cost * (p.can('refund') ? 1 : BOOST.refund)));
         w.events.popup(TEXT.refund, p.x, 2.6, p.z, 'perfect');
       }
     } else if (c.kind === 'item') {
@@ -441,12 +445,36 @@ export class Fight {
     this.phase = 'watch';
     this.engage([]);
     if (p.cheerN) p.cheerN--;
+    if (c.kind === 'attack' || c.kind === 'tech' || c.kind === 'special') this.fresh = false;
     // 疾風：間を空けずに、もう一度動く
-    if (w.living.length && Math.random() < p.fx('again')) {
+    const gale = p.can('gale') && ++this.beat >= ABILITY.gale;
+    if (gale) this.beat = 0;
+    if (w.living.length && (gale || Math.random() < p.fx('again'))) {
       weight = 0;
       w.events.popup(TEXT.again, p.x, 2.7, p.z, 'perfect');
     }
     spend(turn, weight);
+  }
+  /** 戦いの最初の番に、結晶盤の能力で気力を起こす */
+  private rouse() {
+    const { p, w } = this,
+      said: string[] = [];
+    if (p.can('ignite')) {
+      p.fury = Math.max(p.fury, Math.min(p.furyTop, p.fury + ABILITY.ignite));
+      said.push(`闘気+${ABILITY.ignite}`);
+    }
+    if (p.can('brim')) {
+      p.gauge = Math.max(p.gauge, p.gaugeTop);
+      said.push('やる気 満タン');
+    }
+    if (p.can('breath') && p.hp < p.maxHp) {
+      p.heal(p.maxHp * ABILITY.breath);
+      said.push(`HP+${Math.round(p.maxHp * ABILITY.breath)}`);
+    }
+    if (!said.length || w.practice) return;
+    said.forEach((s, i) => w.events.popup(s, p.x, 2.4 + i * 0.35, p.z, 'word'));
+    w.fx.ring(p.x, p.z, 2.4, 0xffc060, 0.6);
+    audio.sfx('heal');
   }
   /** 道具を使う。取り出して、口へ運ぶか手当てする */
   private *consume(id: ItemId): Script {

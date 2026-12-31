@@ -6,7 +6,6 @@ import { audio, vibrate } from '../audio/audio';
 import { Boss, Joker, summonBoss } from '../battle/bosses';
 import { Mob, type Foe } from '../battle/foe';
 import { DROPS } from '../config/arms';
-import { POINT } from '../config/crystal';
 import { ARENAS, type ArenaId } from '../config/arenas';
 import { ENCOUNTER, FIGHT_MIN, FRIENDS, LUNGE, MERCY, RARES, TOUGH, type RareId, type SpoilId } from '../config/battle';
 import { BOSSES, FINISHER, type BossId } from '../config/bosses';
@@ -61,7 +60,6 @@ export interface Battle {
   back: { x: number; z: number; dir: number; yaw: number; hp: number; gauge: number; fury: number };
   fallen: Fallen[];
   spoils: Spoils | null;
-  was: { lv: number; exp: number };
   /** 逃げ出すまでの、主人公の手番（0 なら逃げない） */ limit: number;
   /** 進み具合。encounter の中で使う */ step: 'hit' | 'shut' | 'load' | 'show';
 }
@@ -159,7 +157,8 @@ export abstract class BattleFlow extends HomeFlow {
       const [model] = looks.splice(Math.floor(Math.random() * looks.length), 1);
       team.push({ id: office ? 'mate' : 'walker', name: office ? '社員' : '通りすがり', model });
     }
-    if (!(f.who && f.who in DROPS)) f.rare = rollRare(1 + this.player.traits.luck * POINT.luck.rare);
+    if (!(f.who && f.who in DROPS))
+      f.rare = rollRare((1 + this.player.traits.rare) * (this.player.can('lure') ? 2 : 1));
   }
   /** 練習。攻めてこない相手と、同じ場所で動きを試す */
   protected practice() {
@@ -192,8 +191,7 @@ export abstract class BattleFlow extends HomeFlow {
     a: Actor | null,
     at?: { x: number; z: number },
   ) {
-    const p = this.player,
-      l = this.life;
+    const p = this.player;
     if (this.battle) return;
     this.battle = {
       boss: null,
@@ -205,7 +203,6 @@ export abstract class BattleFlow extends HomeFlow {
       back: { x: p.x, z: p.z, dir: p.dir, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge, fury: p.fury },
       fallen: [],
       spoils: null,
-      was: { lv: l.lv, exp: l.exp },
       limit: 0,
       step: 'hit',
       ...b,
@@ -659,9 +656,7 @@ export abstract class BattleFlow extends HomeFlow {
       b.spoils = collect(l, b.fallen, b.crowd && b.fallen.length === b.team.length);
       const hp = p.maxHp;
       this.grown();
-      // レベルが上がると全快する
-      if (b.spoils.ups) p.heal(999);
-      else p.heal(p.maxHp - hp);
+      p.heal(p.maxHp - hp);
     }
   }
   /** 勝った後の段と、その進み具合 */
@@ -703,13 +698,13 @@ export abstract class BattleFlow extends HomeFlow {
       this.leave();
       return;
     }
-    audio.sfx(b.spoils!.ups ? 'clear' : 'pickup');
+    audio.sfx('pickup');
     this.showSpoils();
   }
   /** 戦績の画面。一時停止から戻ったときも出し直す */
   protected showSpoils() {
     const b = this.battle!;
-    this.ui.spoils(this.life, b.was, b.spoils!, b.fallen.length, () => this.leave());
+    this.ui.spoils(b.spoils!, b.fallen.length, () => this.leave());
   }
 
   /** 負けた後、同じ相手ともう一度 */

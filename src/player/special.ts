@@ -185,7 +185,7 @@ export class Special {
       // 真横へ飛ばすときは、押す側を横へずらす
       a = dirTo(p.x, p.z, T.x, T.z) - (F.side ? 1.35 : 0);
     for (const f of this.w.living) {
-      const total = last ? this.owed * this.share * p.might * p.bite(f) * (1 + p.fx('grand')) : 0;
+      const total = last ? this.owed * this.share * p.might * p.bite(f) * (1 + p.traits.grand) : 0;
       if (
         f.takeHit(
           p.infuse({

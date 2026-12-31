@@ -1,3 +1,4 @@
+import { SHARD_IDS } from '../config/arms';
 import { BOSS_ORDER } from '../config/bosses';
 import { JOKER } from '../config/rivals';
 import type { TestSetup } from '../ui/testui';
@@ -123,7 +124,7 @@ export abstract class MenuFlow extends BattleFlow {
     this.token++;
     this.endCinematic();
     this.life = this.body(best);
-    if (lv) this.life.lv = lv;
+    if (lv) this.life.foeLv = lv;
     this.testing = 'boss';
     this.evening = false;
     this.loadStage('akiba');
@@ -154,6 +155,7 @@ export abstract class MenuFlow extends BattleFlow {
     const l = (this.life = this.body());
     this.testing = 'home';
     Object.assign(l, { phase: 'home', day: 6, bill: null, debt: 0, tired: 50, money: 9_999_999, gems: 99_999 });
+    for (const id of SHARD_IDS) l.shards[id] = 9_999;
     this.grown();
     this.player.reset(0, 0, this.player.maxHp, 0);
     this.ui.closeSheet();

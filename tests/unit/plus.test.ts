@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { KINDS, NODE_IDS, RANK_MAX, SHARD_IDS } from '../../src/config/arms';
 import { REWARD } from '../../src/config/battle';
 import { DELTA, LIFE } from '../../src/config/life';
-import { PATH_IDS } from '../../src/config/crystal';
+import { NODES } from '../../src/config/crystal';
 import { PLUS } from '../../src/config/plus';
 import type { Step, Talk } from '../../src/story/types';
 import { JOBS } from '../../src/life/jobs';
@@ -16,7 +16,6 @@ import { armState, rankUp } from '../../src/life/arms';
 import { draw } from '../../src/life/gacha';
 import { foeLevel } from '../../src/life/level';
 import { newLife, reviveLife } from '../../src/life/life';
-import { nextOf } from '../../src/life/crystal';
 import { empower, perfect, refill } from '../../src/life/plus';
 
 describe('強くてニューゲーム', () => {
@@ -26,7 +25,7 @@ describe('強くてニューゲーム', () => {
       expect(l.owned).toContain(id);
       expect(armState(l, id).bag.length).toBe(KINDS[id].length);
     }
-    for (const p of PATH_IDS) expect(nextOf(l, p), p).toBeNull();
+    expect(l.web).toHaveLength(NODES.length);
   });
   it('使っても元に戻り、最高まで鍛え続けられる', () => {
     const l = empower(newLife(1));
@@ -58,10 +57,10 @@ describe('強くてニューゲーム', () => {
     expect([actsLeft(l), l.washed, l.ate, caresLeft(l), l.tired]).toEqual(was);
     expect(was).toEqual([TRAIN.nights - 1 + TRAIN.meal.acts, 1, 1, 0, FATIGUE.add.overtime]);
   });
-  it('敵は主人公より弱く、保存しても印が残る', () => {
+  it('敵は初めから強めで、保存しても印が残る', () => {
     const l = reviveLife(JSON.parse(JSON.stringify(empower(newLife(1)))));
     expect(l.plus).toBe(true);
-    expect(foeLevel(l, 'boss')).toBeLessThan(l.lv - 10);
+    expect(foeLevel(l, 'boss')).toBe(foeLevel(newLife(1), 'boss') + PLUS.foe);
   });
   it('ふつうの始め方では、何も増えず、一気に鍛えることもできない', () => {
     const l = newLife(1),

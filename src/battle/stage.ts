@@ -26,7 +26,7 @@ function burst({ F, f, a, grand }: Scene, h: StageHit) {
   w.fx.finish.land();
   for (const o of all) {
     const dmg =
-        totalDamage(grand!) * (p.special?.arte ? FINISH_ARTE : FINISH) * p.might * p.bite(o) * (1 + p.fx('grand')),
+        totalDamage(grand!) * (p.special?.arte ? FINISH_ARTE : FINISH) * p.might * p.bite(o) * (1 + p.traits.grand),
       y = o.y;
     if (
       o.takeHit(

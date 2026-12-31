@@ -1,18 +1,29 @@
 import { audio } from '../audio/audio';
 import { SHARD_IDS, SHARDS, type Price, type ShardId } from '../config/arms';
-import { DARK_SHARDS, NODES_OF, PATH_IDS, PATHS, RINGS, type Node, type PathId } from '../config/crystal';
+import {
+  AROUND,
+  DARK_SHARDS,
+  giftText,
+  NODE,
+  NODES,
+  PATHS,
+  TRAITS,
+  amount,
+  type Node,
+  type TraitId,
+} from '../config/crystal';
 import { STORES } from '../config/items';
-import { blockOf, isLit, litCount, nextOf } from '../life/crystal';
+import { blockOf, isLit, isNext, routeTo, sumOf } from '../life/crystal';
 import { yen, type Life } from '../life/life';
 import type { Row } from '../life/total';
-import type { Cosmos } from '../render/cosmos';
+import { ZOOM, type Cosmos } from '../render/cosmos';
 import { FX, GRADES } from '../config/affix';
 import type { Piece } from '../life/arms';
 import type { GearId } from '../config/weapons';
 import { CommandUi } from './command';
 
 /** 結晶を灯す操作。できたら空文字、できなければ理由が返る */
-export type Light = (p: PathId, q: Node) => string;
+export type Light = (q: Node) => string;
 export const MARK: Record<ShardId, string> = {
   post: '銀',
   meet: '風',
@@ -23,16 +34,12 @@ export const MARK: Record<ShardId, string> = {
   lr: '覇',
 };
 
-/** 押し続けたとき、次の結晶へ進むまで（秒） */
-const PACE = 0.42;
-
-/** 結晶盤：螺旋に浮かぶ結晶を、手前から順に灯していく画面 */
+/** 結晶盤：中心から枝分かれする網を、好きな方向へ灯していく画面 */
 export abstract class BoardUi extends CommandUi {
-  private path: PathId = 'str';
   private spot: Node | null = null;
   /** 背後に描く宇宙。ゲームの側が渡す */ cosmos: Cosmos | null = null;
 
-  /** 総合ステータス。plus は、灯したつもりの結晶 */ total: (l: Life, plus?: Node) => Row[] = () => [];
+  /** 総合ステータス。plus は、灯したつもりの結晶たち */ total: (l: Life, plus?: Node[]) => Row[] = () => [];
   /** 武器の絵。戦いで持つ形を写した画像 */ icon: (g: GearId, kind: number, tier: number) => string = () => '';
   protected art(g: GearId, kind = 0, tier = 0) {
     return `<div class="art"><img src="${this.icon(g, kind, tier)}" alt=""></div>`;
@@ -46,22 +53,6 @@ export abstract class BoardUi extends CommandUi {
       })
       .join('');
   }
-  /** 直前に灯して増えた項目 */ private grew: string[] = [];
-  /** 総合ステータスを全部見るか、いまの道の分だけか */ private wide = false;
-  /** 総合ステータスの窓。選んだ結晶を灯すと変わる所に、灯した後の値を並べる */
-  private totals(l: Life, p: PathId, q: Node | null) {
-    const now = this.total(l),
-      next = q ? this.total(l, q) : now,
-      f = (r: Row) => `${r.v.toLocaleString('ja-JP')}${r.unit}`,
-      cell = (r: Row, i: number) => {
-        const hit = next[i].v !== r.v;
-        return `<span class="${r.path === p ? 'mine' : ''}${hit ? ' hit' : ''}${this.grew.includes(r.id) ? ' grew' : ''}"><i>${r.name}</i><b>${hit ? `${f({ ...r, unit: '' })}<u>→${f(next[i])}</u>` : f(r)}</b></span>`;
-      },
-      L = now.map((r, i) => (this.wide || r.path === p ? cell(r, i) : ''));
-    this.grew = [];
-    return `<div class="total"><div class="rest">${L.join('')}</div></div>`;
-  }
-
   /** 値段。足りないものは薄くする。have なら、持っている数も並べる */
   protected price(l: Life, p: Price, have = false) {
     const L = SHARD_IDS.filter((id) => p[id]).map(
@@ -75,132 +66,150 @@ export abstract class BoardUi extends CommandUi {
     return `<span class="price">${L.join('')}</span>`;
   }
   crystal(l: Life, light: Light, bar: { html: string; acts: Record<string, () => void> }, back: () => void) {
-    const p = this.path,
-      def = PATHS[p],
-      list = NODES_OF[p],
-      again = () => this.refresh(() => this.crystal(l, light, bar, back)),
-      goal = nextOf(l, p);
-    if (!this.spot || !list.includes(this.spot)) {
-      this.spot = goal ?? list[list.length - 1];
-    }
-    const q = this.spot,
-      no = blockOf(l, p, q),
-      on = isLit(l, p, q),
+    const again = () => this.refresh(() => this.crystal(l, light, bar, back)),
+      q = (this.spot ??= NODES.find((o) => isNext(l, o)) ?? NODES[0]),
+      on = isLit(l, q.id),
+      route = routeTo(l, q),
+      no = blockOf(l, q),
+      c = this.cosmos,
       acts: Record<string, () => void> = {
         ...bar.acts,
         back,
-        wide: () => {
-          this.wide = !this.wide;
+        all: () => (c!.to.z > 45 ? c!.look(q.x, q.y, ZOOM.home) : c!.look(0, 0, ZOOM.far)),
+        light: () => {
+          const bad = light(q);
+          if (bad) {
+            this.toast(bad, 1.4);
+            return;
+          }
+          route.forEach((o, i) => window.setTimeout(() => c?.spark(o), i * 90));
+          audio.sfx(q.size ? 'clear' : 'pickup');
+          if (q.ability) this.toast(`能力「${q.name}」を身につけた`, 2);
           again();
         },
       };
-    for (const id of PATH_IDS)
-      acts[`path-${id}`] = () => {
-        this.path = id;
-        this.spot = null;
-        again();
+    for (const p of AROUND)
+      acts[`path-${p}`] = () => {
+        // 押すたびに、その方向の根元から奥へ見ていく
+        const o = NODE.get(`${p}-m4`)!;
+        c?.look(o.x, o.y, 30);
       };
-    // 押すたびに1つ、押し続けると続けて灯す。灯したら、次の結晶へ移る
-    const step = (): boolean => {
-      const o = this.spot!,
-        was = this.total(l),
-        bad = light(p, o);
-      if (bad) {
-        this.toast(bad, 1.4);
-        return false;
-      }
-      this.grew = this.total(l)
-        .filter((r, i) => r.v !== was[i].v)
-        .map((r) => r.id);
-      this.cosmos?.spark(o);
-      audio.sfx(o.big ? 'clear' : 'pickup');
-      if (o.big) this.toast(`${o.name}を灯した`, 1.4);
-      const n = nextOf(l, p);
-      if (n) {
-        this.spot = n;
-        if (this.cosmos) this.cosmos.eyeTo = n.at;
-      }
-      return true;
-    };
+    // 灯すと変わる能力。前と後を並べる
+    const now = this.total(l),
+      next = route.length ? this.total(l, route) : now,
+      f = (r: Row) => r.v.toLocaleString('ja-JP'),
+      diff = now.flatMap((r, i) =>
+        next[i].v === r.v
+          ? []
+          : [`<span><i>${r.name}</i><b>${f(r)}<u>→</u><strong>${f(next[i])}${r.unit}</strong></b></span>`],
+      ),
+      colour = (o: Node) => PATHS[o.path].color,
+      tag = (o: Node) => {
+        const [k, v] = (Object.entries(o.gifts) as [TraitId, number][])[0] ?? [];
+        return o.ability || o.also ? o.name : `${TRAITS[k].name}<b>${amount(k, v)}</b>`;
+      },
+      count = (p: string) => l.web.filter((id) => id.startsWith(p)).length;
     const el = this.open(
-      `<div class="lattice"></div><div class="plate path"><b>${def.name}<small> 第${Math.min(RINGS, (goal?.ring ?? RINGS - 1) + 1)}環　${litCount(l, p)} / ${list.filter((o) => !o.side).length}</small></b><button class="wide" data-a="wide">${this.wide ? '閉じる' : '全能力'}</button>${this.totals(l, p, on ? null : q)}</div>
-      <div class="to-side node-info"><b>${q.side ? `枝：${q.name}` : q.name}</b><em>${on ? '灯っている' : no || '灯せる'}</em><p>${on ? def.note : this.price(l, q.price, true)}</p></div>
-      <div class="to-side tabs paths">${PATH_IDS.map((id) => `<button class="btn tab${id === p ? ' on' : ''}" data-a="path-${id}" aria-label="${PATHS[id].name}">${PATHS[id].mark}<small>${litCount(l, id)}</small></button>`).join('')}</div>
+      `<div class="lattice"><div class="tags">${NODES.map((o) => `<i class="t${o.size}${o.ability ? ' tip' : ''}${isLit(l, o.id) ? ' on' : isNext(l, o) ? ' next' : ''}${o === q ? ' pick' : ''}" style="--x:${o.x.toFixed(2)};--y:${(-o.y).toFixed(2)};--c:${colour(o)}">${tag(o)}</i>`).join('')}${AROUND.map(
+        (p, i) => {
+          const a = (i / AROUND.length) * Math.PI * 2;
+          return `<i class="area" style="--x:${(Math.sin(a) * 8).toFixed(2)};--y:${(-Math.cos(a) * 8).toFixed(2)};--c:${PATHS[p].color}">${PATHS[p].name}<b>${count(p)}</b></i>`;
+        },
+      ).join('')}</div></div>
+      <div class="plate path"><b>結晶盤<small>${l.web.length} / ${NODES.length}</small></b><button class="wide" data-a="all">全体</button></div>
+      <div class="to-side node-info" style="--c:${colour(q)}"><b>${q.ability ? '<small>能力</small>' : ''}${q.name}</b><em>${on ? '灯っている' : no || (route.length > 1 ? `ここまで${route.length}個` : '灯せる')}</em><p class="does">${q.ability || q.also ? giftText(q) : `${PATHS[q.path].name}の方向`}</p>${diff.length ? `<div class="diff">${diff.slice(0, 6).join('')}</div>` : ''}${on ? '' : `<p>${this.price(l, sumOf(route), true)}</p>`}</div>
+      <div class="to-side tabs paths">${AROUND.map((p) => `<button class="btn tab" style="--c:${PATHS[p].color}" data-a="path-${p}" aria-label="${PATHS[p].name}">${PATHS[p].mark}<small>${count(p)}</small></button>`).join('')}</div>
       ${bar.html}
-      <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main${no ? ' off' : ''}" data-hold>${on ? '灯っている' : '灯す<small>長押しで連続</small>'}</button></div>`,
+      <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main${no ? ' off' : ''}" data-a="light">${on ? '灯っている' : route.length > 1 ? `ここまで灯す<small>${route.length}個</small>` : '灯す'}</button></div>`,
       'dark board',
       acts,
     );
-    this.hold(el.querySelector('[data-hold]')!, step, again);
-    if (!this.cosmos) return;
-    this.cosmos.open(l, p, this.spot);
-    this.roam(el.querySelector('.lattice')!, p, again);
-  }
-  /** 長押し。画面を描き直しても指は離れないので、押した状態はここで持つ */
-  private holding = false;
-  private hold(b: HTMLElement, step: () => boolean, again: () => void) {
-    const run = () => {
-      if (!this.holding) return;
-      const go = step();
-      again();
-      if (go) window.setTimeout(run, PACE * 1000);
-      else this.holding = false;
+    if (l.rebuilt) {
+      delete l.rebuilt;
+      this.toast('結晶盤が新しくなった。前の盤とレベルの分は、お金とカケラで返してある', 4);
+    }
+    if (!c) return;
+    const tags = el.querySelector<HTMLElement>('.tags')!;
+    let unit = 0;
+    c.onView = (v) => {
+      tags.style.transform = `translate(${v.x}px, ${v.y}px)`;
+      if (Math.abs(v.unit - unit) < 0.02) return;
+      unit = v.unit;
+      tags.style.setProperty('--u', `${unit}px`);
+      // 引いたときは、文字を減らして全体の形を見せる
+      tags.className = `tags${unit < 34 ? ' mid' : ''}${unit < 24 ? ' far' : ''}`;
     };
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      audio.unlock();
-      if (this.holding) return;
-      this.holding = true;
-      const off = () => {
-        this.holding = false;
-        window.removeEventListener('pointerup', off);
-        window.removeEventListener('pointercancel', off);
-      };
-      window.addEventListener('pointerup', off);
-      window.addEventListener('pointercancel', off);
-      // 描き直した後の画面は、いまの指を知らない。最初の1つだけは、ここで灯す
-      const go = step();
-      again();
-      if (go) window.setTimeout(run, PACE * 1000);
-      else this.holding = false;
-    });
+    c.open(l, q, route);
+    c.update(0, this.screen.w, this.screen.h);
+    this.roam(el.querySelector('.lattice')!, again);
   }
-
-  /** なぞると螺旋をたどり、触れた結晶を選ぶ */
-  private roam(pad: HTMLElement, p: PathId, again: () => void) {
+  /** なぞると盤が動き、2本指で寄る・引く。触れた結晶を選ぶ */
+  private roam(pad: HTMLElement, again: () => void) {
     const c = this.cosmos!,
-      last = NODES_OF[p][NODES_OF[p].length - 1].at;
-    let id = -1,
-      x0 = 0,
-      y0 = 0,
-      from = 0,
+      { screen } = this,
+      on = new Map<number, [number, number]>(),
+      mid = (): [number, number, number] => {
+        const L = [...on.values()],
+          [a, b] = [L[0], L[1] ?? L[0]];
+        return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(a[0] - b[0], a[1] - b[1])];
+      };
+    let was = [0, 0, 0],
+      from = [0, 0],
       moved = false;
+    const zoom = (x: number, y: number, z: number) => {
+      // 指の下の場所が動かないように寄る
+      const [a, b] = c.spotAt(x, y, screen.w, screen.h),
+        to = Math.max(ZOOM.near, Math.min(ZOOM.far, z)),
+        k = to / c.to.z;
+      c.look(a + (c.to.x - a) * k, b + (c.to.y - b) * k, to, true);
+    };
     pad.addEventListener('pointerdown', (e) => {
-      id = e.pointerId;
-      [x0, y0] = this.screen.at(e.clientX, e.clientY);
-      from = c.eyeTo;
-      moved = false;
-      pad.setPointerCapture(id);
+      const p = screen.at(e.clientX, e.clientY);
+      if (!on.size) {
+        moved = false;
+        from = p;
+      } else moved = true;
+      on.set(e.pointerId, p);
+      was = mid();
+      pad.setPointerCapture(e.pointerId);
     });
     pad.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== id) return;
-      const [x, y] = this.screen.at(e.clientX, e.clientY);
-      if (Math.hypot(x - x0, y - y0) > 8) moved = true;
-      if (moved) c.eyeTo = Math.max(0, Math.min(last, from - (x - x0) / 62 + (y - y0) / 62));
+      if (!on.has(e.pointerId)) return;
+      on.set(e.pointerId, screen.at(e.clientX, e.clientY));
+      const [x, y, d] = mid();
+      if (Math.hypot(x - from[0], y - from[1]) > 8) moved = true;
+      if (!moved) return;
+      const [a, b] = c.spotAt(was[0], was[1], screen.w, screen.h),
+        [a1, b1] = c.spotAt(x, y, screen.w, screen.h);
+      c.look(c.to.x + a - a1, c.to.y + b - b1, c.to.z, true);
+      if (on.size > 1 && was[2] > 10 && d > 10) zoom(x, y, (c.to.z * was[2]) / d);
+      was = [x, y, d];
     });
-    pad.addEventListener('pointerup', (e) => {
-      if (e.pointerId !== id) return;
-      id = -1;
-      if (moved) return;
-      const [x, y] = this.screen.at(e.clientX, e.clientY),
-        q = c.pick(x / this.screen.w, y / this.screen.h);
+    const up = (e: PointerEvent) => {
+      if (!on.delete(e.pointerId)) return;
+      if (on.size) {
+        was = mid();
+        return;
+      }
+      if (moved || e.type === 'pointercancel') return;
+      const [x, y] = screen.at(e.clientX, e.clientY),
+        q = c.pick(x, y, screen.w, screen.h);
       if (!q) return;
       this.spot = q;
-      c.eyeTo = q.at;
+      if (c.to.z > 30) c.look(q.x, q.y, ZOOM.home);
       audio.sfx('ui');
       again();
-    });
-    pad.addEventListener('pointercancel', () => (id = -1));
+    };
+    pad.addEventListener('pointerup', up);
+    pad.addEventListener('pointercancel', up);
+    pad.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        zoom(...screen.at(e.clientX, e.clientY), c.to.z * (1 + Math.sign(e.deltaY) * 0.12));
+      },
+      { passive: false },
+    );
   }
   /** 閉じたら、宇宙を描くのをやめる */
   closeSheet() {

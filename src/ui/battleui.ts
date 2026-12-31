@@ -1,11 +1,9 @@
 import { putName } from './named';
-import { audio } from '../audio/audio';
 import { SHARD_IDS, SHARDS } from '../config/arms';
-import { ENCOUNTER, LEVEL } from '../config/battle';
+import { ENCOUNTER } from '../config/battle';
 import { MAX_FOES } from '../config/tuning';
 import type { CameraRig } from '../render/camera';
-import { need } from '../life/level';
-import { yen, type Life } from '../life/life';
+import { yen } from '../life/life';
 import type { Spoils } from '../life/spoils';
 import { glyph } from './glyphs';
 import { SheetUi } from './sheet';
@@ -214,7 +212,7 @@ export abstract class BattleUi extends SheetUi {
   }
 
   // --- 戦績 ---
-  spoils(l: Life, was: { lv: number; exp: number }, s: Spoils, n: number, done: () => void) {
+  spoils(s: Spoils, n: number, done: () => void) {
     const row = (k: string, v: string) => `<span>${k}</span><b>${v}</b>`,
       items = [
         ...(s.yen ? [row('お金', yen(s.yen, true))] : []),
@@ -223,15 +221,10 @@ export abstract class BattleUi extends SheetUi {
         ...(s.cat ? [row('猫', `Lv${s.cat} に育った`)] : []),
       ],
       e = this.open(
-        `<h2>戦闘終了</h2><p class="count">${n}人を早退させた</p><div class="grow"><b class="lv">Lv<i>${was.lv}</i></b><div class="bar"><i class="main"></i></div><em>経験値 +${s.exp}</em></div>${
-          s.ups
-            ? `<p class="up">レベルアップ！ <span>体力 +${s.ups * LEVEL.hp}　攻撃 +${+(s.ups * LEVEL.power * 100).toFixed(1)}%　全回復</span></p>`
-            : ''
-        }<div class="got">${items.join('') || '<span>落とし物</span><b>なし</b>'}</div><button class="btn main" data-a="ok">もどる</button>`,
+        `<h2>戦闘終了</h2><p class="count">${n}人を早退させた</p><div class="got">${items.join('') || '<span>落とし物</span><b>なし</b>'}</div><button class="btn main" data-a="ok">もどる</button>`,
         'spoils',
         { ok: done },
       );
-    this.fillExp(e, was, l);
     e.querySelectorAll<HTMLElement>('.got > *').forEach((q, i) =>
       q.animate(
         [
@@ -241,34 +234,5 @@ export abstract class BattleUi extends SheetUi {
         { duration: 180, delay: 350 + (i >> 1) * 80, fill: 'backwards', easing: 'ease-out' },
       ),
     );
-  }
-  /** 経験値の棒を、上がった分だけ1周ずつ伸ばす */
-  private fillExp(e: HTMLElement, was: { lv: number; exp: number }, l: Life) {
-    const bar = e.querySelector<HTMLElement>('.grow .bar i')!,
-      lv = e.querySelector<HTMLElement>('.lv i')!,
-      up = e.querySelector<HTMLElement>('.up'),
-      k = (at: number, exp: number) => (at >= LEVEL.max ? 1 : exp / need(at)),
-      laps = l.lv - was.lv,
-      from = k(was.lv, was.exp),
-      total = laps + k(l.lv, l.exp) - from,
-      sec = Math.min(1.8, 0.5 + laps * 0.35),
-      t0 = performance.now();
-    let shown = was.lv;
-    if (up) up.style.visibility = 'hidden';
-    const step = () => {
-      if (!e.isConnected) return;
-      const t = Math.min(1, (performance.now() - t0) / 1000 / sec),
-        v = from + total * (1 - (1 - t) ** 3),
-        lap = Math.min(laps, Math.floor(v + 1e-6));
-      bar.style.transform = `scaleX(${t >= 1 ? k(l.lv, l.exp) : Math.min(1, v - lap)})`;
-      if (was.lv + lap !== shown) {
-        shown = was.lv + lap;
-        lv.textContent = String(shown);
-        audio.sfx('pickup');
-        if (up) up.style.visibility = '';
-      }
-      if (t < 1) requestAnimationFrame(step);
-    };
-    step();
   }
 }
