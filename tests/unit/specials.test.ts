@@ -13,8 +13,8 @@ import { MOVES, MOVING } from '../../src/render/motion';
 import { glyph } from '../../src/ui/glyphs';
 
 const all = [...Object.entries(SPECIALS), ...Object.entries(ARTES)];
-describe('必殺技', () => {
-  it('どの武器にも必殺と奥義が1つずつあり、名前が重ならない', () => {
+describe('奥義', () => {
+  it('どの武器にも奥義と最終奥義が1つずつあり、名前が重ならない', () => {
     for (const L of [SPECIALS, ARTES]) expect(Object.keys(L).sort()).toEqual(Object.keys(STYLES).sort());
     expect(new Set(all.map(([, d]) => d.name)).size).toBe(all.length);
   });
@@ -74,7 +74,7 @@ describe('必殺技', () => {
       if (/arts\.ts$/.test(k)) expect(t as string, k).not.toMatch(/\.dome\(|\.smoke\(/);
     }
   });
-  it('天翔兜割で締める奥義は、頂点で0.15秒とどまり、着地した後は振らない', () => {
+  it('天翔兜割で締める最終奥義は、頂点で0.15秒とどまり、着地した後は振らない', () => {
     const d = ARTES.harisen,
       top = d.fly!.filter((q) => q[1] === Math.max(...d.fly!.map((v) => v[1])));
     expect(top[1][0] - top[0][0]).toBeCloseTo(0.15);
@@ -123,7 +123,7 @@ describe('魔導書の術', () => {
     const [x, , z] = release.L.at;
     expect(Math.abs(Math.atan2(x, z) + release.veer!) * deg).toBeLessThan(5);
   });
-  it('必殺・奥義の形は、どれも正面を向く。横を向く角度は、ふつうの術だけが持つ', () => {
+  it('奥義・最終奥義の形は、どれも正面を向く。横を向く角度は、ふつうの術だけが持つ', () => {
     for (const k of ['book', 'seal', 'pray', 'well', 'unleash'] as const) {
       const r = RITES[k];
       expect([r.square, r.veer, r.coil, r.look], k).toEqual([true, undefined, undefined, undefined]);
@@ -175,7 +175,7 @@ describe('魔導書の術', () => {
     for (const d of [SPECIALS.psy, ARTES.psy])
       for (const b of d.beats) expect(['press', 'rain', 'swarm'], d.name).not.toContain(b.do);
   });
-  it('腕の形は、読む → 詠唱 → 片手の順に移る。必殺の形は、姿勢の名前がそのまま形になる', () => {
+  it('腕の形は、読む → 詠唱 → 片手の順に移る。奥義の形は、姿勢の名前がそのまま形になる', () => {
     expect([riteOf('mind', 0), riteOf('chant', 0), riteOf('swing:invoke', -0.25), riteOf('swing:invoke', 0)]).toEqual([
       'book',
       'chant',
@@ -186,7 +186,7 @@ describe('魔導書の術', () => {
   });
 });
 describe('台本の動き', () => {
-  it('必殺技と奥義の姿勢は、すべて用意された振りを使う', () => {
+  it('奥義と最終奥義の姿勢は、すべて用意された振りを使う', () => {
     for (const d of [...Object.values(SPECIALS), ...Object.values(ARTES)])
       for (const [, name] of d.pose)
         if (name.startsWith('swing:'))
@@ -196,7 +196,7 @@ describe('台本の動き', () => {
 });
 describe('武器ごとの見た目', () => {
   it('属性の色がある', () => expect(Object.keys(ELEMENTS).sort()).toEqual(Object.keys(STYLES).sort()));
-  it('弱・強・技・必殺の絵は武器ごとに違い、壊れた数字を含まない', () => {
+  it('弱・強・技・奥義の絵は武器ごとに違い、壊れた数字を含まない', () => {
     for (const k of ['light', 'heavy', 'skill', 'special'] as const) {
       const L = (Object.keys(STYLES) as (keyof typeof STYLES)[]).map((id) => glyph(id, k));
       expect(new Set(L).size).toBe(L.length);

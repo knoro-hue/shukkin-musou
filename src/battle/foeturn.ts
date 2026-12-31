@@ -298,7 +298,7 @@ function strikeFx(F: Fight, f: Foe, a: FoeAct, el: Element) {
     B.sparks(p.x, 1.25, p.z, 14, el, 7);
     w.fx.addShake(0.16);
   } else if (a.kind === 'arte') {
-    // 奥義：大きな十字の斬り跡と、床を割る衝撃
+    // 最終奥義：大きな十字の斬り跡と、床を割る衝撃
     audio.sfx('special');
     audio.sfx('swingHeavy', 'fists');
     for (const t of [0.8, -0.8]) B.slash(f.x, 1.2, f.z, f.dir, 3.2, 1.6, t, el, 0.4, 0.9);
@@ -492,7 +492,7 @@ function* prelude(F: Fight, f: Foe): Script {
     p.model.pose(p.stance, w.time, 14);
   });
 }
-/** 奥義の前の溜め。気をまとい、床が鳴る */
+/** 最終奥義の前の溜め。気をまとい、床が鳴る */
 function* gather(F: Fight, f: Foe, D: Defence): Script {
   const { p, w } = F,
     el = glow(f);

@@ -19,7 +19,7 @@ export type EnemyId =
   | 'joker';
 /**
  * 敵の技の種類。swing は近づいて斬る、rush は走り抜けざまに斬る、chain は鎖の分銅を飛ばす、
- * quake は足元から広がる衝撃、arte は役職者の奥義。shot（書類）と slam（叩きつけ）と final はハンコリオンだけ。
+ * quake は足元から広がる衝撃、arte は役職者の最終奥義。shot（書類）と slam（叩きつけ）と final はハンコリオンだけ。
  * count は攻撃ではなく、最終承認の数え上げ
  */
 type ActKind = 'swing' | 'rush' | 'chain' | 'quake' | 'arte' | 'shot' | 'slam' | 'count' | 'final';

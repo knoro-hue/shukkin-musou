@@ -5,7 +5,7 @@ import { GRIP } from '../config/stance';
 import type { WeaponId } from '../config/weapons';
 import { GeoBag, type PartOpt } from './geo';
 
-/** 武器・弾・必殺で落とす物の形。刃先は +y、握りは原点 */
+/** 武器・弾・奥義で落とす物の形。刃先は +y、握りは原点 */
 const PI = Math.PI,
   cyl = (a: number, b: number, h: number) => new THREE.CylinderGeometry(a, b, h, 24),
   /** 両端のとがった、丸い玉 */

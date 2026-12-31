@@ -105,7 +105,7 @@ export abstract class Flow {
       : [base];
   }
   private warmT = 0;
-  /** 必殺の映像とカットインの絵を、使う前に裏で用意する。着替えた・武器を替えた・色を替えたときに呼ぶ */
+  /** 奥義の映像とカットインの絵を、使う前に裏で用意する。着替えた・武器を替えた・色を替えたときに呼ぶ */
   protected warmCuts() {
     window.clearTimeout(this.warmT);
     // 続けて選んでいる間は、落ち着くまで待つ

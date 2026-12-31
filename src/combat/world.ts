@@ -37,7 +37,7 @@ export interface WorldEvents {
   /** 詠唱と決め台詞の字幕。hit は決め台詞 */
   verse(text: string, hit: boolean): void;
   /** 技名を、画面の上に大きく出す */ headline(name: string, sec: number): void;
-  /** 必殺技の前の映像 */
+  /** 奥義の前の映像 */
   arte(title: string, line: string, el: Element, grand: boolean): void;
   combo(n: number): void;
   /** 出した技。first は連続の最初 */
@@ -66,7 +66,7 @@ export class World {
   stats!: RunStats;
   time = 0;
   /** 練習中：双方ダメージなし。calm の間は、敵が攻めない */
-  /** calm は操作の練習。free は木人道場で、必殺も奥義も使い放題 */ practice: null | 'calm' | 'free' = null;
+  /** calm は操作の練習。free は木人道場で、奥義も最終奥義も使い放題 */ practice: null | 'calm' | 'free' = null;
   /** ターン制の戦い。戦っていない間は null */ fight: Fight | null = null;
   /** 姿見。周りは隠しても、明かりは落とさない */ lamp = false;
   /** 結界の中。街や部屋を隠す */ realm = false;
@@ -138,7 +138,7 @@ export class World {
       el = p.hue;
     this.fx.blaze.hit(x, y, z, heavy, el, flare);
     this.stage.lit.add(x, z, heavy ? 4.2 : 2.2, el.a, heavy ? 1.9 : 0.7);
-    // 技と必殺では、当たった所に属性が散る。連打の途中は、ごく小さく
+    // 技と奥義では、当たった所に属性が散る。連打の途中は、ごく小さく
     if (p.vivid || p.special) this.fx.touch(x, y, z, p.element, heavy ? 1.3 : stop < 0.035 ? 0.45 : 0.8);
     if (heavy) {
       this.fx.punch(0.35);
@@ -189,7 +189,7 @@ export class World {
     this.player.update(dt);
     this.fight?.emit();
     this.fx.finish.update(dt);
-    // 必殺技の間、相手はゆっくり動く
+    // 奥義の間、相手はゆっくり動く
     const slow = this.player.special?.pending ? dt * 0.3 : dt;
     for (const f of this.foes) f.update(slow);
     for (const f of this.foes)
@@ -229,7 +229,7 @@ export class World {
     if (on || this.room.group.visible) this.realm = on;
     this.room.show(on, x, z);
   }
-  /** 必殺技の間、周りを暗くして光を引き立てる */
+  /** 奥義の間、周りを暗くして光を引き立てる */
   mood(real = 0) {
     this.room.update(real);
     const k = this.lamp

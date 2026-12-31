@@ -77,3 +77,5 @@ export function oldPrice(shard: ShardId, at: number, side: boolean): Price {
 }
 /** 主人公のレベルがあった頃の、1レベルの値打ち。レベルをなくした代わりに渡す */
 export const OLD_LEVEL: Price = { money: 8_000, post: 4, meet: 4, cost: 4, guts: 4 };
+/** なくした、盤の外側の能力の値段。カケラは、どの方向の分も霊銀と4種で広めに返す */
+export const OLD_RIM: Price = { money: 130_000, post: 78, meet: 52, cost: 52, guts: 52, top: 3, trump: 1 };

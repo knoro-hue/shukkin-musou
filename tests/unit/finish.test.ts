@@ -14,7 +14,7 @@ import { lastHit, SEAL } from '../../src/config/specials';
 
 const all = [...Object.values(WEAPON_FINISH).flat(), ...Object.values(UNIT_FINISH)];
 describe('技の締めの光', () => {
-  it('全ての技とユニット必殺の全てに型があり、6つの型を全て使う', () => {
+  it('全ての技とユニット奥義の全てに型があり、6つの型を全て使う', () => {
     for (const [id, L] of Object.entries(WEAPON_FINISH)) {
       expect(L, id).toHaveLength(STYLES[id as keyof typeof STYLES].techs.length + 2);
       STYLES[id as keyof typeof STYLES].techs.forEach((m, i) => expect(m.finishVfxPreset, m.name).toBe(L[i]));

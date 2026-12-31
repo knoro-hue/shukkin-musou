@@ -19,7 +19,7 @@ import { onStage } from '../player/special';
 import { CUES, mid, part, type Scene } from './cues';
 
 const V = new Vector3();
-/** 必殺技の締め。体力は、ここで一度に減る */
+/** 奥義の締め。体力は、ここで一度に減る */
 function burst({ F, f, a, grand }: Scene, h: StageHit) {
   const { p, w } = F,
     all = w.living;
@@ -247,7 +247,7 @@ export function* staged(
       p.dir = a + track(S.path, t, 'face');
       w.stage.move(p, p.radius);
     }
-    // 必殺の見せ場では、爆発までの間、刃の軌跡を出さない
+    // 奥義の見せ場では、爆発までの間、刃の軌跡を出さない
     // 落ちてくる相手を待つ間は、刃の軌跡を引かない
     const idle = h.lie && !h.by && !S.pin;
     if (S.cast) p.line.step(t - h.at, Math.max(0.2, h.whip * 2), 0.3);
@@ -410,7 +410,7 @@ export function* settle(F: Fight): Script {
   F.opened = false;
   yield;
 }
-/** 必殺技を、舞台で見せる。大きな相手は打ち上げられないので、従来の台本に任せる */
+/** 奥義を、舞台で見せる。大きな相手は打ち上げられないので、従来の台本に任せる */
 export const canStage = (d: SpecialDef, f: Foe) => onStage(d, f);
 export function* stagedSpecial(F: Fight, f: Foe, d: SpecialDef, want: Finisher): Script {
   yield* staged(F, STYLES[F.p.styleId].attack, f, STAGES[d.stage!], d, want);

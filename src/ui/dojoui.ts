@@ -55,7 +55,7 @@ const PHASES: Record<string, string> = {
   IMPACT: '当たり',
   FOLLOW_THROUGH: '余韻',
   RECOVERY: '構え直し',
-  SPECIAL: '必殺',
+  SPECIAL: '奥義',
   MOVE: '移動',
   END: '終わり',
 };

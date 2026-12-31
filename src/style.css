@@ -2560,7 +2560,7 @@ button {
   }
 }
 
-/* 必殺技の間は操作の表示を隠し、上下に黒い帯を出す */
+/* 奥義の間は操作の表示を隠し、上下に黒い帯を出す */
 #app::before,
 #app::after {
   content: '';
@@ -2594,7 +2594,7 @@ button {
   opacity: 0;
   pointer-events: none;
 }
-/* 必殺・奥義のカットイン。絵は 3D の側が描き、ここは帯と文字だけ */
+/* 奥義・最終奥義のカットイン。絵は 3D の側が描き、ここは帯と文字だけ */
 #arte {
   position: absolute;
   inset: 0;
@@ -3288,7 +3288,7 @@ button {
   color: var(--line);
 }
 
-/* 奥義の技名。画面の上に、大きく太く */
+/* 最終奥義の技名。画面の上に、大きく太く */
 #headline {
   position: absolute;
   inset: 11cqh 0 auto;

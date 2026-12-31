@@ -12,7 +12,7 @@ import {
   type Node,
   type Traits,
 } from '../config/crystal';
-import { OLD_LEN, OLD_LEVEL, OLD_ORBS, OLD_PATHS, oldPrice } from '../config/oldboard';
+import { OLD_LEN, OLD_LEVEL, OLD_RIM, OLD_ORBS, OLD_PATHS, oldPrice } from '../config/oldboard';
 import { lacking, pay, repay } from './arms';
 import type { Life } from './life';
 
@@ -106,6 +106,9 @@ export function reviveBoard(l: Life, old: Old) {
   if (Array.isArray(old.orbs) && !old.board && !old.plus)
     for (const o of old.orbs) l.money += (o && OLD_ORBS[o.id]) || 0;
   for (const s of Object.values(l.arms)) delete (s as { slots?: unknown }).slots;
+  // 短い間だけ盤の外側にあった能力。灯していた分を返す
+  if (Array.isArray(old.web))
+    for (const id of new Set(old.web)) if (/^[a-z]+-[PQ]$/.test(String(id))) repay(l, OLD_RIM);
   if (Array.isArray(old.web)) l.web = [...new Set(old.web as string[])].filter((id) => NODE.has(id));
   else {
     l.web = [...START];
@@ -124,5 +127,5 @@ export function reviveBoard(l: Life, old: Old) {
   }
   // 返した分を、その日の稼ぎに数えない
   l.start = { ...l.start, money: l.start.money + l.money - was };
-  for (const k of ['orbs', 'board', 'lv', 'exp']) delete (l as unknown as Record<string, unknown>)[k];
+  for (const k of ['orbs', 'board', 'lv', 'exp', 'mute']) delete (l as unknown as Record<string, unknown>)[k];
 }

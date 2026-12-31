@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GRADES } from '../config/look';
 import { QUALITY } from '../config/tuning';
 import { cheapShadows } from '../render/materials';
+import { Pace } from '../core/clock';
 import { Post } from '../render/post';
 import { Shade } from '../render/shade';
 import { FINE, NEAR, planOf, TIER, type Level, type Quality } from '../render/tier';
@@ -29,8 +30,7 @@ export class Display {
   private quality: Quality | null = null;
   private width = 1;
   private height = 1;
-  private sum = 0;
-  private count = 0;
+  private readonly pace = new Pace();
 
   constructor(
     root: HTMLElement,
@@ -77,7 +77,8 @@ export class Display {
     this.place = '';
     FINE.on = false;
     this.places.clear();
-    this.sum = this.count = this.calm = this.climbs = 0;
+    this.pace.reset();
+    this.calm = this.climbs = 0;
     this.post.level = plan.level;
     NEAR.on = plan.level === 'full';
     this.shade.size = plan.level === 'lite' ? 1024 : 2048;
@@ -94,9 +95,10 @@ export class Display {
     this.shade.dispose();
     this.renderer.resetState();
     this.places.clear();
-    this.sum = this.count = this.calm = this.climbs = 0;
-    this.limit = QUALITY.downMs;
-    this.probed = false;
+    this.pace.reset();
+    this.calm = this.climbs = 0;
+    this.pace.beat = QUALITY.beat;
+    this.probed = -1e9;
     this.place = '';
     FINE.on = false;
     for (const s of this.scenes) s.traverse((o) => materials(o).forEach((m) => (m.needsUpdate = true)));
@@ -109,9 +111,7 @@ export class Display {
   /** 残りのコマ数。この間は描かずに、端末そのものの画面更新の間隔を測る */
   probing = 0;
   private beats: number[] = [];
-  /** これより遅ければ重いとみなす時間（ms） */
-  private limit: number = QUALITY.downMs;
-  private probed = false;
+  /** 端末の更新の間隔を最後に測った時刻（ms）。測る間は絵が止まるので、続けては測らない */ private probed = -1e9;
   private place = '';
   private places = new Map<string, Step[]>();
   private calm = 0;
@@ -126,24 +126,19 @@ export class Display {
       this.beats.push(ms);
       if (--this.probing) return;
       const s = this.beats.slice(3).sort((a, b) => a - b);
-      this.limit = Math.max(QUALITY.downMs, s[s.length >> 1] * 1.2);
-      this.probed = true;
+      this.pace.beat = Math.max(QUALITY.beat, s[s.length >> 1]);
+      this.pace.reset();
+      this.probed = performance.now();
       return;
     }
     if (place !== this.place) {
       this.enter(place);
       return;
     }
-    // 読み込みなどの一瞬の引っかかりは数えない
-    if (ms > 120) return;
-    this.sum += ms;
-    if (++this.count < QUALITY.frames) return;
-    const average = this.sum / this.count,
-      steps = this.steps;
-    this.sum = this.count = 0;
-    // 更新の遅さが解けたら、基準も元に戻す
-    if (average < this.limit * 0.6) this.limit = QUALITY.downMs;
-    if (average <= this.limit) {
+    const mark = this.pace.add(ms),
+      { steps } = this;
+    if (!mark) return;
+    if (mark === 'fine') {
       if (steps.length && this.climbs < 2 && ++this.calm > QUALITY.calm) {
         steps.pop();
         this.calm = 0;
@@ -153,17 +148,17 @@ export class Display {
       return;
     }
     this.calm = 0;
-    if (!this.probed) {
+    if (mark === 'even') return;
+    if (performance.now() - this.probed > QUALITY.again) {
       this.probing = 11;
       this.beats = [];
       return;
     }
-    this.probed = false;
+    // 見た目の差が小さい順に、細かさ → 光と影 と軽くする
     const { level, ratio } = this.now;
-    const next: Step | null = this.now.fine
-      ? { level, ratio: this.maxRatio }
-      : ratio > 1.55
-        ? { level, ratio: 1.5 }
+    const next: Step | null =
+      ratio > 1.51
+        ? { level, ratio: Math.max(1.5, ratio * QUALITY.step) }
         : level === 'full'
           ? { level: 'mid', ratio }
           : ratio > 1.01
@@ -180,8 +175,8 @@ export class Display {
   /** 場所が替わった。その場所で前に決めた段にする */
   enter(place: string) {
     this.place = place;
-    this.sum = this.count = this.calm = this.climbs = 0;
-    this.probed = false;
+    this.pace.reset();
+    this.calm = this.climbs = 0;
     if (this.fixedRatio === null) this.apply();
   }
   private get steps() {

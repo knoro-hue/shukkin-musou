@@ -132,6 +132,12 @@ describe('結晶盤', () => {
     expect('orbs' in l).toBe(false);
     expect(reviveLife(l).money).toBe(l.money);
   });
+  it('なくした外側の能力は、灯していた分を返す', () => {
+    const l = reviveLife({ money: 0, web: ['str-r', 'str-P', 'vit-Q'], mute: ['stoic'] } as never);
+    expect([l.web, l.money, l.shards.top]).toEqual([['str-r'], 260_000, 6]);
+    expect('mute' in l).toBe(false);
+    expect(reviveLife(JSON.parse(JSON.stringify(l))).money).toBe(260_000);
+  });
   it('壊れた保存を直す', () => {
     const l = reviveLife({ web: ['str-r', 'str-r', 'x', 3] } as never);
     expect(l.web).toEqual(['str-r']);

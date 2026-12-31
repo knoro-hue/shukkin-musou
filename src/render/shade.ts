@@ -95,7 +95,7 @@ export class Shade {
     scene.fog = fog;
     on.value = 1;
   }
-  /** 影を使わない絵（人物紹介や必殺の映像）を描く前に切る */
+  /** 影を使わない絵（人物紹介や奥義の映像）を描く前に切る */
   off() {
     on.value = 0;
   }

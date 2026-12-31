@@ -78,7 +78,7 @@ export function rankPrice(rank: number): Price {
   return { money: 100_000 + (rank - RANK_MAX) * 25_000, ...(lr ? { lr } : {}) };
 }
 
-/** 派生。zeal はやる気の後押し（turns.ts の BOOST）、gift は武器ごとの能力、arte は奥義 */
+/** 派生。zeal はやる気の後押し（turns.ts の BOOST）、gift は武器ごとの能力、arte は最終奥義 */
 export type ZealId = 'zeal1' | 'zeal2' | 'zeal3' | 'zeal4' | 'zeal5';
 export type NodeId = ZealId | 'gift1' | 'gift2' | 'gift3' | 'arte';
 export const NODES: Record<NodeId, { rank: number; price: Price }> = {

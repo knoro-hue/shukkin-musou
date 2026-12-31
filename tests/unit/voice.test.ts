@@ -82,7 +82,7 @@ const pack = (...keys: string[]) => ({
 });
 
 describe('声', () => {
-  it('主人公は全員、全ての武器の詠唱・決め台詞・必殺技・奥義と、掛け声・勝利の声がある', () => {
+  it('主人公は全員、全ての武器の詠唱・決め台詞・奥義・最終奥義と、掛け声・勝利の声がある', () => {
     const keys = [...NAMED.values(), ...CRIES, 'atk', 'end', 'hurt', 'win'];
     for (const [arm, L] of Object.entries(VERSES)) {
       expect(L).toHaveLength(STYLES[arm as StyleId].techs.length);
@@ -117,7 +117,7 @@ describe('声', () => {
         }
     }
   });
-  it('必殺技・奥義の名前は、1つずつ別の鍵になり、始めの一言は詠唱、放つ瞬間の技名は決め台詞として鳴る', () => {
+  it('奥義・最終奥義の名前は、1つずつ別の鍵になり、始めの一言は詠唱、放つ瞬間の技名は決め台詞として鳴る', () => {
     expect(NAMED.size).toBe(Object.keys(SPECIALS).length + Object.keys(ARTES).length + Object.keys(UNITS).length);
     expect(new Set(NAMED.values()).size).toBe(NAMED.size);
     for (const k of NAMED.values()) expect([lineOf(k).slot, lineOf(`${k}-cry`).slot], k).toEqual(['chant', 'cutin']);

@@ -22,7 +22,7 @@ export interface FoeMark extends Mark {
   a?: number;
   /** この印からの姿勢 */ key?: KeyId;
 }
-/** ユニット必殺での、猫の印 */
+/** ユニット奥義での、猫の印 */
 export interface CatMark extends Mark {
   /** 場所の原点。省くと相手の元の位置。hero は主人公の前、head は倒れた相手の顔 */ on?: 'hero' | 'head';
   /** この印からの姿勢と、前へ転がる速さ（rad/秒） */ pose?: import('../render/cat').CatPose;
@@ -61,7 +61,7 @@ export type CueId =
   | 'ruin'
   /** 相手の背のずっと後ろに据えたカメラ。v は秒数 */
   | 'await'
-  /** 必殺の名前を叫ぶ */
+  /** 奥義の名前を叫ぶ */
   | 'name'
   /** こぶしをほどき、球を包む手にする。v は秒数 */
   | 'cup'
@@ -304,7 +304,7 @@ export interface Stage {
   rite?: readonly (readonly [number, string])[];
   /** 締めの光の形を出さない。台本の光だけで見せる */ bare?: boolean;
   /** 相手を高く打ち上げる。ラスボスの機械には使えない */ lift?: boolean;
-  /** 必殺・奥義のうち、ラスボスの機械にも同じものを見せる */ any?: boolean;
+  /** 奥義・最終奥義のうち、ラスボスの機械にも同じものを見せる */ any?: boolean;
   /** 始めの立ち位置のずれを消していく時刻。間合いより遠くから始める技に使う */ glide?: readonly [number, number];
 }
 const PI = Math.PI,
@@ -711,7 +711,7 @@ export const STAGES = {
       [3.05, 'launch', 0.34],
       [3.4, 'encircle', 0.4],
       [3.62, 'hush'],
-      // 最後の一撃へ落ちながら、奥義の名を叫ぶ
+      // 最後の一撃へ落ちながら、最終奥義の名を叫ぶ
       [3.76, 'name'],
       [3.86, 'ghost'],
       [4.0, 'converge'],

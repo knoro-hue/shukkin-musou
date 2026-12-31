@@ -5,8 +5,8 @@ import type { StyleId } from './moves';
 import type { SwingRef } from './swings';
 
 /**
- * 必殺技の台本。武器ごとに1つあり、時刻は秒、高さと距離は m。
- * 奥義（artes.ts）とユニット必殺（units.ts）も同じ書き方で、進めるのは player/special.ts
+ * 奥義の台本。武器ごとに1つあり、時刻は秒、高さと距離は m。
+ * 最終奥義（artes.ts）とユニット奥義（units.ts）も同じ書き方で、進めるのは player/special.ts
  */
 export type RealmKind = 'moon' | 'earth' | 'star' | 'sun' | 'sky' | 'void';
 export type Beat =
@@ -45,7 +45,7 @@ export type Beat =
   /** 周りの世界を塗り替える */
   | { t: number; do: 'realm'; kind: RealmKind; sec: number };
 export interface SpecialDef {
-  /** ユニット必殺が持つ、猫の動き */ cat?: CatRole;
+  /** ユニット奥義が持つ、猫の動き */ cat?: CatRole;
   name: string;
   /** 名前の読み */ read?: string;
   line: string;
@@ -92,7 +92,7 @@ export const still = (ref: SwingRef, at: number, post = 0.2): SpecialDef['pose']
   0.02,
 ];
 
-/** 必殺（それぞれの武器の9番目の技） */
+/** 奥義（それぞれの武器の9番目の技） */
 export const SPECIALS: Record<StyleId, SpecialDef> = {
   fists: {
     name: '天狼・覇光掌',

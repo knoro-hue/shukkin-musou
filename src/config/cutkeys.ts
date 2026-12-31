@@ -87,7 +87,7 @@ const MIEN = {
 } as const satisfies Record<string, Mien>;
 export const BAND_MIEN: Mien = MIEN.smirk;
 
-/** 奥義・必殺の顔の撮り方。yaw は顔を斜めへ向ける角度、low は見上げる強さ、roll は画面の傾き */
+/** 最終奥義・奥義の顔の撮り方。yaw は顔を斜めへ向ける角度、low は見上げる強さ、roll は画面の傾き */
 export interface CutView {
   mien: Mien;
   yaw: number;

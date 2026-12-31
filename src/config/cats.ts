@@ -52,7 +52,7 @@ export const CAT = {
 export const PERKS = {
   twice: { lv: 5, name: '二度手間', note: '選んだ手を、続けて2回使う' },
   save: { lv: 10, name: '身代わり', note: '1日1回、倒れる寸前の主人公を助ける' },
-  join: { lv: 15, name: '合わせ技', note: '必殺技の最後に、全員へ飛びかかる' },
+  join: { lv: 15, name: '合わせ技', note: '奥義の最後に、全員へ飛びかかる' },
 };
 export type PerkId = keyof typeof PERKS;
 /** 世話。どれも1日1回。ごはんは FOODS から選ぶ */

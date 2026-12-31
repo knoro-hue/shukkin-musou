@@ -217,7 +217,7 @@ class AudioEngine {
     if (id.endsWith('.smash') || id === 'boom') this.duckFor(0.3);
     return true;
   }
-  /** 声を出す。who は主人公か強敵の id、line は鍵か必殺技の名前。音源の無い声は何も起きない */
+  /** 声を出す。who は主人公か強敵の id、line は鍵か奥義の名前。音源の無い声は何も起きない */
   /** 鳴り始めた声の長さ（秒）を返す。鳴らなければ 0 */
   say(who: string | undefined, line: string): number {
     // セリフの間は、曲を下げる

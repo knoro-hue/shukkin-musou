@@ -146,8 +146,8 @@ describe('武器の成長', () => {
     for (const n of NODE_IDS) expect(NODES[n].rank).toBeLessThanOrEqual(RANK_MAX);
   });
 });
-describe('奥義', () => {
-  it('ユニット必殺は全ての武器にあり、普通の必殺技より強く、奥義より弱い', () => {
+describe('最終奥義', () => {
+  it('ユニット奥義は全ての武器にあり、普通の奥義より強く、最終奥義より弱い', () => {
     expect(Object.keys(UNITS).sort()).toEqual([...GEARS].sort());
     for (const id of GEARS) {
       const u = UNITS[id],
@@ -159,7 +159,7 @@ describe('奥義', () => {
     }
   });
   const normal = Math.max(...Object.values(SPECIALS).map(totalDamage));
-  it('武器ごとに違い、必殺技の2倍より強い', () => {
+  it('武器ごとに違い、奥義の2倍より強い', () => {
     expect(Object.keys(ARTES).sort()).toEqual([...GEARS].sort());
     expect(new Set(Object.values(ARTES).map((d) => d.name)).size).toBe(GEARS.length);
     for (const d of Object.values(ARTES)) {

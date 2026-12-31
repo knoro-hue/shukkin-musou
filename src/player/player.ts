@@ -46,7 +46,7 @@ export interface Blow extends Hit {
 const CHEER = 1.2;
 /** 吸命と強奪で戻る体力の、1撃あたりの上限（最大体力に対する割合） */
 const LEECH_MAX = 0.3;
-/** 必殺技の選び方 */
+/** 奥義の選び方 */
 export type Finisher = 'solo' | 'unit' | 'arte';
 /** 声の鍵の始まり */
 const KEYS: Record<Finisher, string> = { solo: 'special', unit: 'unit', arte: 'arte' };
@@ -69,7 +69,7 @@ export class Player {
   radius = PLAYER.radius;
   hp = PLAYER.hp;
   gauge = 0;
-  /** 闘気。必殺と奥義に使う。戦いの後も残る */ fury = 0;
+  /** 闘気。奥義と最終奥義に使う。戦いの後も残る */ fury = 0;
   /** 成長で変わる最大体力と威力 */
   maxHp = PLAYER.hp;
   power = 1;
@@ -82,11 +82,11 @@ export class Player {
     return this.abilities.has(id);
   }
   /** 技に乗せる属性（色と効果） */ element: ElementDef = ELEMENT.fire;
-  /** 武器の属性へ戻す。術や必殺が属性を持つなら、それに変える */
+  /** 武器の属性へ戻す。術や奥義が属性を持つなら、それに変える */
   imbue(m?: { element?: ElementDef['kind']; dark?: boolean }) {
     this.element = imbued(this.styleId, m?.element as never, m?.element ? !!m.dark : undefined);
   }
-  /** 技・必殺の間だけ、光に属性の色を付ける。体そのものには付けない */ vivid = false;
+  /** 技・奥義の間だけ、光に属性の色を付ける。体そのものには付けない */ vivid = false;
   get hue(): Element {
     return this.vivid || this.special ? (this.w.fx.finish.light ?? this.element) : PLAIN_LIGHT;
   }
@@ -151,11 +151,11 @@ export class Player {
       PLAYER.gaugeMax + (this.mine.nodes.includes('zeal3') ? BOOST.cap : 0) + Math.round(this.traits.int * INT_CAP)
     );
   }
-  /** 必殺と奥義に使う闘気。結晶盤で軽くなる */
+  /** 奥義と最終奥義に使う闘気。結晶盤で軽くなる */
   furyCost(want: Finisher) {
     return Math.round((want === 'arte' ? FURY.arte : FURY.solo) * (1 - this.traits.calm));
   }
-  /** 闘気の上限。奥義を解放すると、奥義の分までためられる */
+  /** 闘気の上限。最終奥義を解放すると、最終奥義の分までためられる */
   get furyTop() {
     return this.mine.nodes.includes('arte') ? FURY.arte : FURY.solo;
   }
@@ -166,7 +166,7 @@ export class Player {
         this.fury + v * (1 + this.traits.fury) * (1 + this.fx('fury')),
       );
   }
-  /** 奥義を出せるか */
+  /** 最終奥義を出せるか */
   get arteReady() {
     return this.fury >= this.furyCost('arte') && this.arm.nodes.includes('arte');
   }
@@ -418,8 +418,8 @@ export class Player {
     this.hp = Math.min(this.maxHp, this.hp + v);
   }
 
-  // --- 必殺技 ---
-  /** 進行中の必殺技 */ special: Special | null = null;
+  // --- 奥義 ---
+  /** 進行中の奥義 */ special: Special | null = null;
   startSpecial(f: Foe, want: Finisher = this.arteReady ? 'arte' : 'solo'): boolean {
     if (this.fury < this.furyCost('solo')) return false;
     const { w } = this,
@@ -449,11 +449,11 @@ export class Player {
     this.y = 0;
     this.state = 'fight';
   }
-  /** 必殺・奥義・ユニット必殺の締めの光。定義書の Slot 9・10 */
+  /** 奥義・最終奥義・ユニット奥義の締めの光。定義書の Slot 9・10 */
   vfxOf(want: Finisher): FinishVfx {
     return want === 'unit' ? UNIT_FINISH[this.styleId] : WEAPON_FINISH[this.styleId].at(want === 'arte' ? -1 : -2)!;
   }
-  /** 必殺技の台本。solo は1人で、unit は猫と、arte は奥義 */
+  /** 奥義の台本。solo は1人で、unit は猫と、arte は最終奥義 */
   finisher(want: Finisher): SpecialDef {
     return want === 'solo' ? SPECIALS[this.styleId] : (want === 'arte' ? ARTES : UNITS)[this.own];
   }

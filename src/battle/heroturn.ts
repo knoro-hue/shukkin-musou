@@ -988,7 +988,7 @@ function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
   w.fx.addShake(0.22);
   if (d.kind !== 'slug' || !audio.cue('stapler.cannon')) audio.sfx('shoot');
 }
-/** 必殺技・奥義。カメラは台本に任せる */
+/** 奥義・最終奥義。カメラは台本に任せる */
 export function* performSpecial(F: Fight, f: Foe, want?: Finisher): Script {
   const { p, w } = F;
   F.engage(w.living);

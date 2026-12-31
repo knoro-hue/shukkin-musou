@@ -1,8 +1,8 @@
 import type { StyleId } from './moves';
 
-/** 必殺・奥義で、相手がどう飛ぶか。光の形と止める長さは config/finish.ts */
+/** 奥義・最終奥義で、相手がどう飛ぶか。光の形と止める長さは config/finish.ts */
 export interface Finale {
-  /** 必殺技の間の、空の色 */ dark: number;
+  /** 奥義の間の、空の色 */ dark: number;
   /** 相手の飛び方：押し出す勢いと打ち上げる勢い（m/秒） */ knock: number;
   lift: number;
   /** 自分から見て真横へ飛ばす */ side?: boolean;

@@ -243,7 +243,7 @@ export abstract class ForgeUi extends BoardUi {
   }
   /** 派生の名前と説明 */
   private node(g: GearId, id: NodeId): [string, string] {
-    if (id === 'arte') return [ARTES[g].name, '闘気を200までためられ、200で奥義を出せる'];
+    if (id === 'arte') return [ARTES[g].name, '闘気を200までためられ、200で最終奥義を出せる'];
     if (id in ZEALS) return [ZEALS[id as ZealId].name, ZEALS[id as ZealId].note];
     const q = GIFTS[g][Number(id.at(-1)) - 1];
     return [q.name, q.note];

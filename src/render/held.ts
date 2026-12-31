@@ -42,7 +42,7 @@ interface Mount {
 /** 武器ごとの手の形 */
 export const graspOf = (id: WeaponId): CharModel['grasp'] => (id === 'psy' ? 'open' : id in WORN ? 'fist' : 'hilt');
 
-/** 人物が構えている武器。戦いと必殺の映像で共用する */
+/** 人物が構えている武器。戦いと奥義の映像で共用する */
 export class Held {
   readonly parts: THREE.Group[] = [];
   private stance;

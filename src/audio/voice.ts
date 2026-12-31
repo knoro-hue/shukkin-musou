@@ -151,7 +151,7 @@ export class VoiceController {
       out = keys.flatMap((k) => L.flatMap((m) => m.get(k) ?? []));
     return out.length ? out : null;
   }
-  /** 言わせる。name は鍵か、必殺技の名前。鳴り始めた声の長さ（秒）を返す。鳴らなければ 0 */
+  /** 言わせる。name は鍵か、奥義の名前。鳴り始めた声の長さ（秒）を返す。鳴らなければ 0 */
   say(who: string | undefined, name: string): number {
     const c = this.ctx,
       want = NAMED.get(name) ?? name,

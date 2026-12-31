@@ -2,7 +2,7 @@ import type { Element } from './look';
 import type { StyleId } from './moves';
 
 /**
- * 技の締めの光。全ての技・必殺・奥義・ユニット必殺が、ここの6つの型と色の組から1つを選ぶ。
+ * 技の締めの光。全ての技・奥義・最終奥義・ユニット奥義が、ここの6つの型と色の組から1つを選ぶ。
  * 描くのは render/finishvfx.ts の FinishVFXRunner だけ。進み具合（0〜1）が、形・粒・カメラ・声の親になる
  */
 export type FinishPhase = 'ANTICIPATION' | 'HOLD' | 'STRIKE' | 'IMPACT' | 'RECOVERY';
@@ -91,7 +91,7 @@ const dragon = make('black_dragon', 1),
   wave = make('shockwave_ring', 4),
   hole = make('void_collapse', 1);
 
-/** 武器ごとの締めの光。並びは moves.ts の技の順で、最後の2つが必殺と奥義 */
+/** 武器ごとの締めの光。並びは moves.ts の技の順で、最後の2つが奥義と最終奥義 */
 export const WEAPON_FINISH: Record<StyleId, readonly FinishVfx[]> = {
   fists: [
     wave('self', 65, 6, { n: 3, size: 0.75 }),
@@ -156,7 +156,7 @@ export const FINISH_FEEL = {
   /** 当たってから、形が残る長さと、欠けて消える長さ（秒） */ impact: 0.3,
   rest: 0.45,
   /** 明暗が反転する長さ（秒）。60コマなら3コマ */ invert: 0.05,
-  /** 周りを暗くする深さ。技と、必殺・奥義 */ duck: { tech: 0.5, big: 0.9 },
+  /** 周りを暗くする深さ。技と、奥義・最終奥義 */ duck: { tech: 0.5, big: 0.9 },
 };
 
 /** 当たる瞬間を 0 とした秒を、進み具合（0〜1）へ直す。antic と strike は、技ごとの長さ */

@@ -149,7 +149,7 @@ export class Foe {
   steady(n: number) {
     this.guard = this.maxGuard = n;
   }
-  /** 手に持つ武器と、その技。役職のある相手は、奥義も使う */ arm: FoeArm | null = null;
+  /** 手に持つ武器と、その技。役職のある相手は、最終奥義も使う */ arm: FoeArm | null = null;
   protected acts: FoeAct[] = [];
   private arte: FoeAct | null = null;
   private turns = 0;
@@ -160,7 +160,7 @@ export class Foe {
     this.acts = actsOf(id, might);
     this.arte = titled(this.name) ? arteOf(id, might) : null;
   }
-  /** 手番に出す技。同じ技は続けない。奥義は、体力が減ったときに1度、その後は決まった間隔で使う */
+  /** 手番に出す技。同じ技は続けない。最終奥義は、体力が減ったときに1度、その後は決まった間隔で使う */
   choose(): FoeAct {
     this.turns++;
     if (this.arte && (this.woke ? this.turns % ARTE_AT.every === 0 : this.hp <= this.maxHp * ARTE_AT.hp)) {

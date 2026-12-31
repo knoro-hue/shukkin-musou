@@ -1,3 +1,4 @@
+import { FEEL } from '../config/tuning';
 import * as THREE from 'three';
 import { rand } from '../core/math';
 import { GROUND } from './ground';
@@ -67,7 +68,7 @@ export class Effects {
   private stars: THREE.InstancedMesh;
   private nShadow = 0;
   private nStar = 0;
-  /** 光る演出と、必殺技の結界 */ readonly blaze = new Blaze();
+  /** 光る演出と、奥義の結界 */ readonly blaze = new Blaze();
   readonly realm = new Realm();
   readonly petals = new Petals();
   readonly spirit = new Spirit();
@@ -190,7 +191,7 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
   /** 締めの光が決める、背景を沈める量（0〜1）と、画角を広げる角度（度） */ duck = 0;
   fov = 0;
   /** 白く飛ばす量と、画面が前へ跳ねる量（0〜1） */ flash = 0;
-  /** 必殺技の映像から戻る所だけは、白く飛ばしきってつなぐ */ white = false;
+  /** 奥義の映像から戻る所だけは、白く飛ばしきってつなぐ */ white = false;
   kick = 0;
   /** 術や大技を放った瞬間：画角が外へ広がる勢いと、明暗を強める量（0〜1） */ out = 0;
   drama = 0;
@@ -300,7 +301,9 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
     if (this.shakeOn) this.out = Math.max(this.out, kick);
     if (drama > 0.5) this.peak = CELFX.peak.negative + CELFX.peak.lines;
   }
+  /** 当たりの重みを、一瞬の止めで見せる。連打の1発ごとの1〜2コマの止めは、重みではなくコマ落ちに見えるので止めない */
   hitStop(s: number) {
+    if (s < FEEL.stopMin) return;
     this.stop = Math.max(this.stop, s);
   }
   slow(scale: number, sec: number) {

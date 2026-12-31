@@ -8,7 +8,7 @@ import { HOME } from '../config/turns';
 import { hasPerk, pawPower, type CatState } from '../life/cats';
 import { STRIDE, CatModel, type CatPose } from '../render/cat';
 
-/** ユニット必殺での動き：box は挟んで殴る、cross は交差して裂く、shot は弾になって飛ぶ、star は星になって落ちる */
+/** ユニット奥義での動き：box は挟んで殴る、cross は交差して裂く、shot は弾になって飛ぶ、star は星になって落ちる */
 export type CatRole = 'box' | 'cross' | 'shot' | 'star';
 
 /** 主人公についてくる猫。戦いでは自分の番に、選ばれた手を使う */
@@ -96,7 +96,7 @@ export class Cat {
   get size() {
     return this.held?.size ?? 1;
   }
-  /** 奥義に加わる */
+  /** 最終奥義に加わる */
   join(role: CatRole, f: Foe, last: number, end: number) {
     this.job = null;
     this.stage = { role, f, last, end };
@@ -107,7 +107,7 @@ export class Cat {
     this.stage = null;
     this.come();
   }
-  /** 合わせ技：必殺技の最後に、全員へ飛びかかる */
+  /** 合わせ技：奥義の最後に、全員へ飛びかかる */
   finish() {
     if (!hasPerk(this.s, 'join')) return;
     const w = this.w;
@@ -473,8 +473,8 @@ export class Cat {
     }
   }
 
-  // --- ユニット必殺：主人公と一緒に動く ---
-  /** 主人公と息を合わせて打つ。必殺技が終わったら、いつもの場所へ戻る */
+  // --- ユニット奥義：主人公と一緒に動く ---
+  /** 主人公と息を合わせて打つ。奥義が終わったら、いつもの場所へ戻る */
   private perform(dt: number) {
     const { role, f: T, last, end } = this.stage!,
       { w } = this,

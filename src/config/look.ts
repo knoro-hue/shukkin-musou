@@ -80,7 +80,7 @@ export const GRADES: Record<string, Grade> = {
 
 /** 強敵の気配 */
 export const MENACE = { kind: 'fire', a: 0xff1420, b: 0xff8a6a } as const;
-/** 必殺技の前の映像 */
+/** 奥義の前の映像 */
 export const CINEMA_GRADE: Grade = {
   bloom: 0.22,
   expo: 1,

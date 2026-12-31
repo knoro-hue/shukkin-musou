@@ -23,11 +23,11 @@ const ease = (k: number) => k * k * (3 - 2 * k),
 /** 舞台で見せられるか。打ち上げる技は、ラスボスの機械にだけ使えない。術は、相手を選ばない */
 export const onStage = (d: SpecialDef, f: Foe) =>
   !!d.stage && (!f.fixed || !!(STAGES[d.stage] as Stage).cast || !!(STAGES[d.stage] as Stage).any);
-/** 必殺技の進行。台本（config/specials.ts）を時刻どおりに読む */
+/** 奥義の進行。台本（config/specials.ts）を時刻どおりに読む */
 export class Special {
   readonly el: Element;
   /** 武器ごとの締め */ private fin: Finale;
-  /** 奥義か */ readonly arte: boolean;
+  /** 最終奥義か */ readonly arte: boolean;
   y = 0;
   private t = 0;
   private i = 0;

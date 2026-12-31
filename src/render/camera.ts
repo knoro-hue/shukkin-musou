@@ -36,7 +36,7 @@ export class CameraRig {
   private ly: number = CAMERA.walk.lookY;
   /** 演出用：ここを見る（null で通常） */
   focus: Focus | null = null;
-  /** 必殺技のカメラ。focus より優先し、戦闘の向きは変えない */ shot: Focus | null = null;
+  /** 奥義のカメラ。focus より優先し、戦闘の向きは変えない */ shot: Focus | null = null;
   private wasShot = false;
   /** なめらかにつながず、次のコマで切り替える */ cut() {
     this.snapNext = true;

@@ -74,6 +74,12 @@ KANA = [
 ]
 # もちゃの言葉の読み
 TIPS = [('18階', 'じゅうはっかい'), ('3階', 'さんがい'), ('空いた', 'あいた'), ('魔晶石', 'ましょうせき'), ('福引', 'ふくびき'), ('大技', 'おおわざ'), ('先に', 'さきに'), ('合体技', 'がったいわざ'), ('下の', 'したの'), ('洋装店', 'ようそうてん'), ('着がえる', 'きがえる'), ('結晶盤', 'けっしょうばん'), ('明かり', 'あかり'), ('灯す', 'ともす')]
+# 録り直した声。[乱数の種, 読み（省くと上の読み替えのまま）]。同じ種では、別人のような声になった
+RETAKE = {
+    ('shino', 'chant-psy-7'): (1, '[low, solemn]うつせ！ きんきのかがみ。'),
+    ('shibu', 'chant-psy-7'): (2, None),
+    ('fumiriya', 'chant-psy-7'): (21, None),
+}
 # 長さの上限（秒）。掛け声は src/config/voice.ts の max と合わせる
 TOP = {'atk': 0.85, 'end': 1.1, 'hurt': 0.65}
 
@@ -139,7 +145,8 @@ def main():
             # 声の手本が無い人物は、説明文（caption）から声を作って手本にする
             a = rt.synthesize(SamplingRequest(text=VOICES[who]['sample'], voice_caption=VOICES[who]['caption'], num_steps=32, seed=7))
             write(a.audio.float().cpu().numpy().reshape(-1).astype('f8'), 'win', ref, a.sample_rate)
-        r = rt.synthesize(SamplingRequest(text=said, ref_wav=ref, num_steps=24, seed=7, cfg_scale_speaker=3.5))
+        seed, again = RETAKE.get((who, key), (7, None))
+        r = rt.synthesize(SamplingRequest(text=again or said, ref_wav=ref, num_steps=24, seed=seed, cfg_scale_speaker=3.5))
         x = r.audio.float().cpu().numpy().reshape(-1)
         x = np.interp(np.arange(int(len(x) * R / r.sample_rate)) * r.sample_rate / R, np.arange(len(x)), x) if r.sample_rate != R else x
         write(x.astype('f8'), kind, f'{out}/{who}/{key}.mp3')

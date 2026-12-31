@@ -80,7 +80,7 @@ const T = new THREE.Vector3(),
   STEP = 1 / 120;
 
 export class Springs {
-  /** いまの場所の風と、必殺技で巻き上がる勢い（0〜1） */
+  /** いまの場所の風と、奥義で巻き上がる勢い（0〜1） */
   static readonly air = new THREE.Vector3();
   static gale = 0;
   private nodes: Node[] = [];

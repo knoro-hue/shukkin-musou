@@ -6,7 +6,7 @@ import { UNITS } from './units';
 /**
  * 声の設定。音源は voice/<人物の id>/<鍵>.mp3（または .wav .ogg）に置く。
  * 同じ鍵で何種類も言わせるときは <鍵>-1.mp3、<鍵>-2.mp3 …と番号を付ける。置いていない鍵は、何も鳴らさずに進む
- *   主人公の声 … 先に書き出した合成音声。詠唱・決め台詞・必殺技・勝利の一言には、軽い響きを付ける
+ *   主人公の声 … 先に書き出した合成音声。詠唱・決め台詞・奥義・勝利の一言には、軽い響きを付ける
  *   強敵の掛け声・被弾・やられ声 … 人の録音。短く、間をあけて鳴らし、手応えは効果音に任せる
  */
 
@@ -38,7 +38,7 @@ export const SLOTS: Record<Slot, SlotDef> = {
   line: { bus: 'VOICE', gain: 1.2, hold: 0, late: 0.9, duck: true, over: 1 },
   // 長い詠唱
   chant: { bus: 'CUTIN_VOICE', gain: 0.85, hold: 0, late: 0.6, duck: true, over: 1 },
-  // 発動の決め台詞と、必殺技・奥義。どの声よりも優先する
+  // 発動の決め台詞と、奥義・最終奥義。どの声よりも優先する
   cutin: { bus: 'CUTIN_VOICE', gain: 1.05, hold: 0, late: 0.25, duck: true, over: 2 },
 };
 /** 同時に鳴らす声の上限。超えるときは、いちばん軽い声を譲る */
@@ -111,24 +111,24 @@ const shout = (rank: number, rest: number, max: number, or?: string): LineDef =>
   });
 /** 鍵の一覧。鍵の最初の言葉で引く */
 export const LINES: Record<string, LineDef> = {
-  /** 通常攻撃 / 必殺技の締め / 被弾 */ atk: shout(1, 2.5, 0.85),
+  /** 通常攻撃 / 奥義の締め / 被弾 */ atk: shout(1, 2.5, 0.85),
   end: shout(2, 1.5, 1.1, 'atk'),
   hurt: shout(3, 2, 0.65),
   /** 強敵の大技 / 強敵が倒れたとき */ big: { ...shout(2, 2, 0.9), reverb: 0.12 },
   down: shout(3, 0, 1),
   /** 進行役のもちゃの言葉。tip-<鍵> */ tip: line(1, 0, 'line'),
   /** 勝利ポーズ */ win: line(3, 0.18, 'line'),
-  /** 必殺技の始めの一言と、放つ瞬間の技名（末尾が -cry）。special-<武器>、奥義は arte-<武器> */ special: line(
+  /** 奥義の始めの一言と、放つ瞬間の技名（末尾が -cry）。special-<武器>、最終奥義は arte-<武器> */ special: line(
     3,
     0.26,
     'cutin',
   ),
   arte: line(3, 0.3, 'cutin'),
-  /** ユニット必殺。unit-<武器> */ unit: line(3, 0.3, 'cutin'),
+  /** ユニット奥義。unit-<武器> */ unit: line(3, 0.3, 'cutin'),
   /** 技の前の詠唱。chant-<武器>-<番号> */ chant: line(2, 0.26, 'chant'),
   /** 技の決め台詞。release-<武器>-<番号> */ release: line(3, 0.26, 'cutin', 'end'),
 };
-/** 必殺技の始めの一言は、溜め。放つ瞬間の声より弱い詠唱として扱う */
+/** 奥義の始めの一言は、溜め。放つ瞬間の声より弱い詠唱として扱う */
 const OPENING = new Set(['special', 'arte', 'unit']);
 export const lineOf = (key: string): LineDef => {
   const kind = key.split('-')[0],
@@ -136,7 +136,7 @@ export const lineOf = (key: string): LineDef => {
   return OPENING.has(kind) && !key.endsWith('-cry') ? { ...d, slot: 'chant' } : d;
 };
 
-/** 必殺技・奥義の名前 → 鍵 */
+/** 奥義・最終奥義の名前 → 鍵 */
 export const NAMED = new Map<string, string>([
   ...Object.entries(SPECIALS).map(([id, d]) => [d.name, `special-${id}`] as [string, string]),
   ...Object.entries(ARTES).map(([id, d]) => [d.name, `arte-${id}`] as [string, string]),

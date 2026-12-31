@@ -155,7 +155,7 @@ describe('手付けの技', () => {
 describe('舞台の技', () => {
   const every = Object.entries(STAGES) as [string, Stage][],
     rulers = STYLES.rulers.techs;
-  it('感想をもらった技と必殺が、全て舞台で動く', () => {
+  it('感想をもらった技と奥義が、全て舞台で動く', () => {
     expect(rulers.map((m) => m.stage ?? m.tail ?? null)).toEqual(['rasen', 'senjin', 'yasha', 'todome', 'fusatsu']);
     expect(SPECIALS.rulers.stage).toBe('soei');
     const of = (id: 'fists' | 'harisen' | 'stapler') => STYLES[id].techs.map((m) => m.stage ?? m.craft ?? null);

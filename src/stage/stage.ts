@@ -218,7 +218,7 @@ export class Stage {
     return !p.alive;
   }
 
-  /** all は結界の中や戦いの間に全部、roof は必殺技の間だけ天井を隠す */
+  /** all は結界の中や戦いの間に全部、roof は奥義の間だけ天井を隠す */
   hide(all: boolean, roof: boolean) {
     this.group.visible = !all;
     if (roof === this.roofOff) return;

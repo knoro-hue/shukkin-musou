@@ -2,7 +2,7 @@ import type { StyleId } from '../config/moves';
 import type { ItemId } from '../config/items';
 
 /**
- * 操作ボタンの絵。武器の影絵を1つ描いておき、弱・強・必殺で傾きと軌跡を変えて使う。
+ * 操作ボタンの絵。武器の影絵を1つ描いておき、弱・強・奥義で傾きと軌跡を変えて使う。
  * 原点が中心、上向き、おおよそ ±24 の大きさ。色はボタンの文字色、切れ目は --cut。
  */
 const cut = (d: string, w = 2) =>

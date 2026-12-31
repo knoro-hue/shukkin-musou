@@ -20,7 +20,7 @@ export interface Scene {
   f: Foe;
   /** 攻める向き */ a: number;
   /** 技の名前 */ name: string;
-  /** 必殺技の台本。技なら null */ grand: SpecialDef | null;
+  /** 奥義の台本。技なら null */ grand: SpecialDef | null;
   /** 舞台の座標を、世界の座標へ直す */ at: (z: number, x?: number) => { x: number; z: number };
 }
 export const mid = (o: Foe): P3 => ({ x: o.x, y: o.y + Math.min(1.5, o.model.height * 0.55), z: o.z }),
@@ -383,7 +383,7 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   },
   /** 決め台詞 */
   shout: ({ F }) => decree(F),
-  /** 必殺の名前を、声と字幕で叫ぶ */
+  /** 奥義の名前を、声と字幕で叫ぶ */
   name: ({ F: { p, w }, grand }) => {
     if (!grand) return;
     w.events.verse(grand.name, true);
@@ -399,7 +399,7 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     };
     F.later(v, () => (D.ride = null));
   },
-  /** 必殺の名前を、声だけで言う */
+  /** 奥義の名前を、声だけで言う */
   cry: ({ F: { p }, grand }) => {
     if (grand) audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
   },

@@ -71,7 +71,7 @@ export abstract class CatUi extends ForgeUi {
       v = pawPower(l.cat, s),
       hearts = Math.round(s.bond / 20);
     this.open(
-      `<div class="arm-head">${pawMark()}<div><b>${c.name}</b><u><s style="width:${s.lv >= CAT.max ? 100 : (s.xp / CAT.need(s.lv)) * 100}%"></s></u></div><em>Lv<strong>${s.lv}</strong>/${CAT.max}</em></div>${body}<div class="to-side purse"><b>${yen(l.money)}</b><p>なつき度 <span class="hearts">${'♥'.repeat(hearts)}${'♡'.repeat(5 - hearts)}</span></p><p>${PAWS[s.paw].name}　効き目${Math.round(v)}</p><p>戦いでは、猫パンチ・特技・道具から選ぶ</p><p>ユニット必殺と奥義の威力 +${s.lv * 2}%</p></div><div class="to-side tabs">${tab('care', '世話')}${tab('paw', '戦いの手')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<div class="arm-head">${pawMark()}<div><b>${c.name}</b><u><s style="width:${s.lv >= CAT.max ? 100 : (s.xp / CAT.need(s.lv)) * 100}%"></s></u></div><em>Lv<strong>${s.lv}</strong>/${CAT.max}</em></div>${body}<div class="to-side purse"><b>${yen(l.money)}</b><p>なつき度 <span class="hearts">${'♥'.repeat(hearts)}${'♡'.repeat(5 - hearts)}</span></p><p>${PAWS[s.paw].name}　効き目${Math.round(v)}</p><p>戦いでは、猫パンチ・特技・道具から選ぶ</p><p>ユニット奥義と最終奥義の威力 +${s.lv * 2}%</p></div><div class="to-side tabs">${tab('care', '世話')}${tab('paw', '戦いの手')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark forge',
       acts,
     );

@@ -1,7 +1,7 @@
 /**
  * 武器ごとの技。ここだけを変えれば、動き・威力・光・技表の全てに反映される。
  * 「攻撃」は渾身の1撃。「技」は武器ごとに5種類（魔導書だけ7種類）で、上の段ほど強く、やる気も多く使う。
- * 必殺は specials.ts、奥義は artes.ts。光の形は render/arts.ts。
+ * 奥義は specials.ts、最終奥義は artes.ts。光の形は render/arts.ts。
  */
 import type { ArtId } from '../render/arts';
 import { WEAPON_FINISH, type FinishVfx } from './finish';
@@ -307,7 +307,7 @@ export const STYLES: Record<StyleId, Style> = {
     ]),
     counter: 'fire',
   },
-  // 術の動きは1つだけ。右を向いて本を読み、左手だけで放つ。両手で放つのは、必殺と奥義（specials.ts、artes.ts）
+  // 術の動きは1つだけ。右を向いて本を読み、左手だけで放つ。両手で放つのは、奥義と最終奥義（specials.ts、artes.ts）
   psy: {
     name: '虚空の魔導書',
     note: '術ごとに、炎・氷・雷・風・地・光を使い分ける',
@@ -397,6 +397,6 @@ export const moveList = (id: StyleId): [string, string, string, number, string?]
     m.rank,
     m.read,
   ]),
-  ['必殺', SPECIALS[id].name, '全員　闘気100で使える', 1, SPECIALS[id].read],
-  ['奥義', ARTES[id].name, '全員　闘気200で使える。派生で覚える', NODES.arte.rank, ARTES[id].read],
+  ['奥義', SPECIALS[id].name, '全員　闘気100で使える', 1, SPECIALS[id].read],
+  ['最終奥義', ARTES[id].name, '全員　闘気200で使える。派生で覚える', NODES.arte.rank, ARTES[id].read],
 ];

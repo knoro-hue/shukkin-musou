@@ -476,7 +476,7 @@ export class Game extends MenuFlow {
     return group;
   }
 
-  /** 起動時の先行読み込み。全部の場所と必殺の映像を一度組み立てる */
+  /** 起動時の先行読み込み。全部の場所と奥義の映像を一度組み立てる */
   async start(progress: (k: number, what: string) => void) {
     const { world, cinema, display } = this;
     const pictures = ['asphalt', 'pavers', 'slabs', 'wall', 'sky', 'dusk'];
@@ -502,7 +502,7 @@ export class Game extends MenuFlow {
       ['自宅', place('home')],
       ['秋葉原', place('akiba')],
       [
-        '必殺技',
+        '奥義',
         () => {
           cinema.prepare(this.kit.cut, 'suit');
           return display.prepare(cinema.scene, cinema.cam);
@@ -639,7 +639,7 @@ export class Game extends MenuFlow {
 
   private tick(real: number) {
     this.modeT += real;
-    // 必殺技の前の映像と、術を放つ間は、髪が巻き上がる
+    // 奥義の前の映像と、術を放つ間は、髪が巻き上がる
     const gale = this.cinema.on ? 0 : Math.min(1, this.world.fx.drama * 1.2);
     Springs.gale += (gale - Springs.gale) * Math.min(1, real * (gale > Springs.gale ? 7 : 2.5));
     if (Springs.gale < 0.003) Springs.gale = 0;
@@ -670,7 +670,7 @@ export class Game extends MenuFlow {
     this.updateStory(real, goal);
     this.updateMode(real);
     if (this.inRun && this.mode !== 'dead') w.stats.time += real;
-    // 必殺技で最後の相手を倒したときは、演出が終わってから話を進める
+    // 奥義で最後の相手を倒したときは、演出が終わってから話を進める
     if (this.mode === 'play' && !p.special) this.progress(real, goal);
     this.outfitTurn();
 
@@ -691,7 +691,7 @@ export class Game extends MenuFlow {
     this.ui.screenFx(focused ? 0.5 : this.mode === 'intro' ? 0.25 : 0, w.fx.impact > 0);
   }
 
-  /** 必殺技の前の映像。その間、戦いの時間は止まる */
+  /** 奥義の前の映像。その間、戦いの時間は止まる */
   private playCinema(real: number) {
     this.ui.cinema(true);
     const done = this.cinema.update(real, this.world.cam.cam.aspect);
@@ -1007,7 +1007,7 @@ export class Game extends MenuFlow {
                 : want === 'arte'
                   ? `${p.finisher(want).read}。闘気${p.furyCost('arte')}`
                   : `${p.finisher(want).read}。全員`),
-            tag: want === 'unit' ? 'ユニット' : want === 'arte' ? '奥義' : '必殺',
+            tag: want === 'unit' ? 'ユニット' : want === 'arte' ? '最終奥義' : '奥義',
             ok: !no,
           };
         }),

@@ -2,7 +2,7 @@ import { PALMS, type Beat, type SpecialDef } from './specials';
 import type { GearId } from './weapons';
 
 /**
- * ユニット必殺。猫と2人で出す必殺技で、闘気は普通の必殺技と同じ100。
+ * ユニット奥義。猫と2人で出す奥義で、闘気は普通の奥義と同じ100。
  * 猫の次の番と引き換えに、およそ1.3倍の威力になる。書き方は specials.ts と同じで、cat が猫の動き
  */
 export const UNIT = {

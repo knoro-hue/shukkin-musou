@@ -2250,7 +2250,7 @@ groups['エンカウントの同期'] = async (n) => {
   ok(`${n} エラーなし`, d.errors.length === 0, d.errors.join('|'));
   await d.browser.close();
 };
-groups['猫の番とユニット必殺'] = async (n) => {
+groups['猫の番とユニット奥義'] = async (n) => {
   for (const gear of ['fists', 'psy']) {
     const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumiriya', gear, owned: [gear] }), {}),
       get = (f, a) => d.page.evaluate(f, a);
@@ -2304,7 +2304,7 @@ groups['猫の番とユニット必殺'] = async (n) => {
     );
     ok(`${t} 猫パンチが当たり、次の番は休む`, !o.punch && o.hurt > 5 && !!o.wrong && !!o.tired, JSON.stringify(o));
     ok(
-      `${t} ユニット必殺を猫と出せる。続けては出せない`,
+      `${t} ユニット奥義を猫と出せる。続けては出せない`,
       !o.unit && o.cut === o.name && o.did > 100 && o.gauge < 60 && !!o.again && !o.solo && o.top < 4,
       JSON.stringify(o),
     );

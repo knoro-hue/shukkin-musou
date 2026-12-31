@@ -26,7 +26,7 @@ import { forecast, nextTurn, spend, type Turn } from './order';
 export type Script = Generator<void, void, void>;
 export type Command =
   | { kind: 'attack' | 'guard' | 'flee' }
-  /** 必殺技。want を省くと、出せるものから自動で選ぶ */
+  /** 奥義。want を省くと、出せるものから自動で選ぶ */
   | { kind: 'special'; want?: Finisher }
   | { kind: 'tech'; m: MoveDef }
   /** 道具。猫の番にも使えて、効き目は主人公に出る */

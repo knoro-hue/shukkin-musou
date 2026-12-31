@@ -55,7 +55,7 @@ export const BOSSES: Record<BossId, BossDef> = {
     track: 'boss',
     openLine: 'その呼吸、経費で落ちません',
     defeat: 'この出費は……認めます……',
-    hint: '体力が多い。必殺を惜しまず、押し切れ！',
+    hint: '体力が多い。奥義を惜しまず、押し切れ！',
     accent: '#ff3c78',
   },
   G: {

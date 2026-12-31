@@ -154,7 +154,7 @@ export abstract class CommandUi extends BattleUi {
         b(
           'special',
           glyph(v.style, 'special'),
-          '必殺',
+          '奥義',
           ready.length ? `${ready.length}種` : '溜め途中',
           ready.length ? page('special') : go({ kind: 'special' }),
           ready.length ? 'ready' : 'off',

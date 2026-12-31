@@ -115,7 +115,7 @@ export function totalOf(l: Life, h: Build, plus?: Node[]): Row[] {
     row('str', 'atk', '攻撃力', b.power * a.atk * 100),
     row('str', 'hit', '通常攻撃', 1 + t.hit, '%'),
     row('int', 'tech', '技の威力', 1 + t.tech, '%'),
-    row('int', 'grand', '必殺の威力', 1 + t.grand, '%'),
+    row('int', 'grand', '奥義の威力', 1 + t.grand, '%'),
     row('dex', 'keen', '会心率', Math.min(1, a.crit), '%'),
     row('dex', 'burst', '会心ダメージ', a.burst, '%'),
     row('str', 'crush', '崩し', a.stagger, '%'),

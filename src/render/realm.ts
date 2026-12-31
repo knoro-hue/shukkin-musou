@@ -3,7 +3,7 @@ import type { Element } from '../config/look';
 import type { RealmKind } from '../config/specials';
 import { makeCanvas } from './textures';
 
-/** 必殺技の「結界」。街やオフィスを消し、技の世界に塗り替える */
+/** 奥義の「結界」。街やオフィスを消し、技の世界に塗り替える */
 export class Realm {
   readonly group = new THREE.Group();
   private t = 0;

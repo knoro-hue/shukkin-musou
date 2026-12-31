@@ -251,7 +251,7 @@ export type DropShape = 'spear' | 'needle' | 'meteor';
 
 export class Blaze {
   readonly group = new THREE.Group();
-  /** 必殺技の間だけ、空と周りを暗くして光を見せる（0〜1） */
+  /** 奥義の間だけ、空と周りを暗くして光を見せる（0〜1） */
   dim = 0;
   private dimTo = 0;
   private sky: THREE.Mesh;
@@ -364,7 +364,7 @@ export class Blaze {
         land: () => {},
       });
     }
-    // 必殺中の空。流れる光の筋
+    // 奥義中の空。流れる光の筋
     const sm = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,

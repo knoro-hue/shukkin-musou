@@ -379,7 +379,7 @@ const LIST = {
   judgement: (s) => {
     const B = s.fx.blaze,
       M = s.fx.magic,
-      // 1 は技。0 は奥義で、手元の太さのまま、先へ行くほど空を覆うまで広がる
+      // 1 は技。0 は最終奥義で、手元の太さのまま、先へ行くほど空を覆うまで広がる
       grand = s.n !== 1,
       k = grand ? 1 : 0.6,
       sec = grand ? 1.6 : 0.75,

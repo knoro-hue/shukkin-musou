@@ -218,7 +218,7 @@ const MAP: Record<string, (t: number) => Play> = {
   hop: once('hop', 1.2, 0.12, 'air'),
   grab: (t) => ({ clip: 'push', t: 0.1 + t * 0.2, stay: true }),
   lift: (t) => ({ clip: 'heavy', t: 0.24 + S(t * 9) * 0.01, stay: true }),
-  // 必殺と幹部
+  // 奥義と幹部
   card: once('interact', 1, 0.62),
   cards: once('combo', 1.35, 0.3),
   shieldUp: loop('guard'),

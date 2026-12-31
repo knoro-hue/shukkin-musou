@@ -33,7 +33,7 @@ interface Host {
   world: World;
   life(): Life;
   /** 持ち物の変化を体に反映する */ grown(): void;
-  /** 必殺技の前の映像を打ち切る */ cut(): void;
+  /** 奥義の前の映像を打ち切る */ cut(): void;
   leave(): void;
   /** いまの姿に決める */ settle(): void;
   vrm(): MenuActions['vrm'];
@@ -244,9 +244,9 @@ export class Dojo {
     return [
       { key: 'attack', name: st.attack.name, tag: '攻撃', note: '' },
       ...st.techs.map((m, i) => ({ key: `t${i}` as const, name: m.name, tag: `技${i + 1}`, note: describe(m) })),
-      big('solo', '必殺'),
+      big('solo', '奥義'),
       ...(this.h.world.cat.joins ? [big('unit', 'ユニット')] : []),
-      big('arte', '奥義'),
+      big('arte', '最終奥義'),
     ];
   }
   /** 感想に添える、いまの場面 */

@@ -249,7 +249,7 @@ export abstract class Hud {
       this.action(null);
     }
   }
-  /** zeal はやる気の数、fury は闘気の数、mark は必殺が使える量の目印の位置（0〜1、0 なら出さない）、solo は必殺に要る量 */
+  /** zeal はやる気の数、fury は闘気の数、mark は奥義が使える量の目印の位置（0〜1、0 なら出さない）、solo は奥義に要る量 */
   bars(
     hp: number,
     gauge: number,
@@ -743,8 +743,8 @@ export abstract class Hud {
       ),
     );
   }
-  /** 必殺技のカットイン。顔の帯が走り、技名が叩きつけられる */
-  /** 必殺・奥義のカットインの文字。絵は 3D の側（render/cinema.ts）が描く */
+  /** 奥義のカットイン。顔の帯が走り、技名が叩きつけられる */
+  /** 奥義・最終奥義のカットインの文字。絵は 3D の側（render/cinema.ts）が描く */
   arte(title: string, line: string, el: { a: number; b: number }, grand: boolean) {
     const c = this.el.arte,
       hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`,
@@ -903,7 +903,7 @@ export abstract class Hud {
     this.root.classList.toggle('left', on);
     this.el.quest.classList.toggle('shut', shut);
   }
-  /** 必殺技の間は、操作の表示を隠して上下に帯を出す */
+  /** 奥義の間は、操作の表示を隠して上下に帯を出す */
   cinema(on: boolean) {
     this.set('cinema', on, () => this.layer.classList.toggle('cinema', on));
   }
