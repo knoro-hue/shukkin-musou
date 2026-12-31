@@ -248,6 +248,29 @@ export class Stage {
     if (this.scenery.ground?.push(p, r)) h.wall = true;
     return h;
   }
+  /**
+   * カメラの置き場所を選ぶための目。返す関数は、from から to へ、机や壁に当たらずに見通せる距離（m）を測る。
+   * 机や備品は、ふだん画面に映る分しか並べていないので、測る前に全部を置き直す（次のコマで元に戻る）
+   */
+  sight(): (from: THREE.Vector3, to: THREE.Vector3) => number {
+    this.fill();
+    this.scenery.update?.(0, 0);
+    const ray = new THREE.Raycaster(),
+      L: THREE.Object3D[] = [];
+    this.group.updateMatrixWorld();
+    this.group.traverseVisible((o) => {
+      const m = o as THREE.InstancedMesh;
+      // 影だけの形と、骨で動く人は、当たりを正しく測れない
+      if (!m.isMesh || (o as THREE.SkinnedMesh).isSkinnedMesh || m.userData.step || !m.layers.test(ray.layers)) return;
+      if (m.isInstancedMesh) m.computeBoundingSphere();
+      L.push(m);
+    });
+    return (from, to) => {
+      ray.far = from.distanceTo(to);
+      ray.set(from, to.clone().sub(from).normalize());
+      return ray.intersectObjects(L, false)[0]?.distance ?? ray.far;
+    };
+  }
   /** 座っている人の向きに、椅子を回す。回せる椅子が無ければ false */
   swivel(x: number, z: number, dir: number): boolean {
     const c = this.props.find((p) => p.kind === 'chair' && p.alive && Math.hypot(p.x - x, p.z - z) < 0.45);

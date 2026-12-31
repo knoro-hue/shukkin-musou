@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { audio } from '../audio/audio';
 import type { StoreId } from '../config/items';
 import { WORLD } from '../config/world';
@@ -288,8 +289,7 @@ export abstract class TalkFlow extends Flow {
   /** 猫が口をはさむ間だけ、カメラを猫へ向ける */
   private aside: { f: Focus | null } | null = null;
   private catCut(on: boolean) {
-    const { cam, cat } = this.world,
-      p = this.player;
+    const { cam, cat } = this.world;
     if (on === !!this.aside) return;
     if (!on) {
       cam.focus = this.aside!.f;
@@ -299,14 +299,65 @@ export abstract class TalkFlow extends Flow {
     }
     if (!cat.model) return;
     this.aside = { f: cam.focus };
+    const { q, yaw, dist, up } = this.catSpot();
     // 主人公の足元から、話の相手を見上げる
-    const y = p.dir + 0.9,
-      q = { x: p.x + Math.sin(y) * 0.75, z: p.z + Math.cos(y) * 0.75 };
-    this.world.stage.move(q, 0.2);
-    cat.settle(q.x, q.z, p.dir + 0.35);
+    cat.settle(q.x, q.z, yaw - 0.4);
     const lift = this.world.stage.lift(q.x, q.z);
-    cam.focus = { x: q.x, z: q.z, y: 0.3 + lift, dist: 1.35, height: 0.62 + lift, yaw: p.dir + 0.75 };
+    cam.focus = { x: q.x, z: q.z, y: 0.3 + lift, dist, height: up + lift, yaw };
     cam.snap();
+  }
+
+  /**
+   * 猫を座らせる所と、写す向き。机・仕切り・壁に隠れない組み合わせを、好みの順に探す。
+   * どこも狭ければ、いちばん見通せる所から、近づいて写す
+   */
+  private catSpot() {
+    const { stage } = this.world,
+      p = this.player,
+      sight = stage.sight(),
+      FAR = 1.35,
+      from = new Vector3(),
+      to = new Vector3();
+    let best = { q: { x: p.x, z: p.z }, yaw: p.dir + 0.75, dist: 0.8, up: 0.62 },
+      most = -1;
+    for (const side of [0.9, -0.9, 0, 1.9, -1.9, Math.PI]) {
+      const y = p.dir + side,
+        q = { x: p.x + Math.sin(y) * 0.75, z: p.z + Math.cos(y) * 0.75 };
+      stage.move(q, 0.2);
+      const lift = stage.lift(q.x, q.z);
+      // 低い目の高さを先に試し、だめなら机の上から見下ろす
+      for (const up of [0.62, 1.25])
+        for (const turn of [-0.15, 0.45, -0.75, 1.05, -1.35]) {
+          const yaw = y + turn;
+          let clear = FAR;
+          // 体と耳の両方が見えること。画面の端の分も、左右に少し余裕を見る
+          for (const [h, dx] of [
+            [0.12, 0],
+            [0.42, 0],
+            [0.28, 0.16],
+            [0.28, -0.16],
+          ]) {
+            const sx = Math.cos(yaw) * dx,
+              sz = -Math.sin(yaw) * dx,
+              k = FAR + 0.15;
+            from.set(q.x + sx, h + lift, q.z + sz);
+            to.set(q.x + Math.sin(yaw) * k + sx, up + lift, q.z + Math.cos(yaw) * k + sz);
+            if (clear <= most) break;
+            clear = Math.min(clear, (sight(from, to) / from.distanceTo(to)) * k - 0.15);
+          }
+          // 主人公の脚が、猫とカメラの間に入らない
+          const ax = p.x - q.x,
+            az = p.z - q.z,
+            along = ax * Math.sin(yaw) + az * Math.cos(yaw);
+          if (along > 0 && Math.abs(ax * Math.cos(yaw) - az * Math.sin(yaw)) < 0.4) continue;
+          if (clear > most + 0.01) {
+            most = clear;
+            best = { q, yaw, dist: Math.max(0.6, clear), up };
+          }
+          if (clear >= FAR - 0.01) return best;
+        }
+    }
+    return best;
   }
 
   protected advance(choice: number) {
