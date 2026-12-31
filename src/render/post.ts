@@ -249,13 +249,19 @@ export class Post {
     }
     return ok && gl.getError() === 0 ? small : { type: THREE.HalfFloatType };
   }
-  /** 材質の準備を、実際に描く先と同じ条件で行う */
-  target<T>(f: () => T): T {
+  /** 炎と煙を描く、半分の細かさの絵 */
+  private fogTo() {
+    return (this.fog ??= new THREE.WebGLRenderTarget(this.main!.width >> 1, this.main!.height >> 1, {
+      type: THREE.HalfFloatType,
+    }));
+  }
+  /** 材質の準備を、実際に描く先と同じ条件で行う。mist は炎と煙、air は空気のゆがみの絵 */
+  target<T>(f: () => T, to: 'main' | 'mist' | 'air' = 'main'): T {
     const r = this.r,
       old = r.getRenderTarget();
     if (this.level !== 'off') {
       if (!this.main) this.make();
-      r.setRenderTarget(this.main);
+      r.setRenderTarget(to === 'mist' ? this.fogTo() : to === 'air' ? this.bendTo() : this.main);
     }
     const v = f();
     r.setRenderTarget(old);
@@ -419,9 +425,9 @@ export class Post {
       auto = r.autoClear,
       old = r.getClearColor(this.ink),
       a = r.getClearAlpha(),
-      w = this.main!.width >> 1,
-      h = this.main!.height >> 1,
-      fog = (this.fog ??= new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }));
+      fog = this.fogTo(),
+      w = fog.width,
+      h = fog.height;
     r.setClearColor(0x000000, 0);
     r.setRenderTarget(fog);
     r.clear();

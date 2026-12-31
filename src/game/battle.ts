@@ -385,6 +385,8 @@ export abstract class BattleFlow extends HomeFlow {
       done = () => {
         if (this.ready !== r) return;
         this.display.upload(w.scene, c.cam);
+        // 技の光も、幕の裏で一度描いておく。戦いの途中で用意に止まらない
+        void this.display.rehearse(w.scene, this.effects, c.cam);
         r.built = true;
       };
     this.display.prepare(w.scene, c.cam).then(done, done);

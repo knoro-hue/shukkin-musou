@@ -1,3 +1,4 @@
+import type { Object3D } from 'three';
 import { journal } from '../core/journal';
 import { rest } from '../render/thrift';
 import { peopleMaps } from '../render/people';
@@ -107,6 +108,11 @@ export abstract class Flow {
       ? [base, ...STYLES.psy.techs.map((m) => imbued(style, m.element, m.element && !!m.dark))]
       : [base];
   }
+  /** 技のたびに出し入れする、光・残像・空気のゆがみ */
+  protected get effects(): Object3D[] {
+    const { fx, player } = this.world;
+    return [fx.group, fx.blaze.floor, fx.air.scene, player.model.group];
+  }
   private warmT = 0;
   /** 奥義の映像とカットインの絵を、使う前に裏で用意する。着替えた・武器を替えた・色を替えたときに呼ぶ */
   protected warmCuts() {
@@ -134,6 +140,12 @@ export abstract class Flow {
     if (!go()) return;
     await journal.span('命令の組み立て', () => display.post.warmAir(this.world.fx.air, this.world.cam.cam));
     if (!go() || !(await journal.span('命令の確かめ', () => display.meet(go)))) return;
+    if (
+      !(await journal.span('技の下描き', () =>
+        display.rehearse(this.world.scene, this.effects, this.world.cam.cam, go),
+      ))
+    )
+      return;
     // 前の服の絵は手放す
     for (const [k, im] of this.drawn) {
       if (k.startsWith(`${p.cut}-${p.outfit}-`)) continue;

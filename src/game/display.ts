@@ -5,6 +5,8 @@ import { Post } from '../render/post';
 import { Shade } from '../render/shade';
 import { ART, FIRST_PARTS, BACK, HUMAN, ROOM_BACK, NEAR, TIER, type Parts } from '../render/tier';
 
+/** 練習で描く物だけを写す層 */
+const DRILL = 30;
 type Kept = { usedTimes: number; kept?: boolean };
 const materials = (o: THREE.Object3D): THREE.Material[] => {
   const m = (o as THREE.Mesh).material;
@@ -141,6 +143,84 @@ export class Display {
       } else r.setScissorTest(false);
     });
     for (const o of off) o.frustumCulled = true;
+  }
+
+  private drilled = new WeakSet<object>();
+  /**
+   * 技の光や残像は、隠れたまま待っている。初めて見せる瞬間に、描画装置の側の用意で止まらないよう、画面の外で一度だけ描いておく。
+   * 数個ずつ進め、間で go を確かめる。go を渡さなければ、幕の裏などで一度に済ませる
+   */
+  async rehearse(scene: THREE.Scene, roots: THREE.Object3D[], cam: THREE.Camera, go?: () => boolean) {
+    const L: THREE.Object3D[] = [];
+    for (const g of roots)
+      g.traverse((o) => {
+        if (materials(o).length && !this.drilled.has(o)) L.push(o);
+      });
+    for (let i = 0; i < L.length; i += go ? 4 : L.length) {
+      if (go && !go()) return false;
+      this.drill(scene, L.slice(i, go ? i + 4 : L.length), cam);
+      if (go) await new Promise((done) => setTimeout(done, 16));
+    }
+    return true;
+  }
+  private drill(scene: THREE.Scene, L: THREE.Object3D[], cam: THREE.Camera) {
+    const r = this.renderer,
+      eye = cam.clone(),
+      undo: (() => void)[] = [],
+      // 遠くの空の果てから見る。形は全部画面の外に出るので、塗る手間はかからない
+      lights: THREE.Object3D[] = [];
+    eye.position.y += 1e5;
+    eye.updateMatrixWorld(true);
+    eye.layers.set(DRILL);
+    scene.traverse((o) => {
+      if ((o as THREE.Light).isLight) lights.push(o);
+    });
+    for (const o of lights) {
+      o.layers.enable(DRILL);
+      undo.push(() => o.layers.disable(DRILL));
+    }
+    for (const o of L) {
+      const { frustumCulled } = o,
+        n = o as THREE.InstancedMesh,
+        g = n.geometry as THREE.InstancedBufferGeometry;
+      this.drilled.add(o);
+      o.frustumCulled = false;
+      o.layers.enable(DRILL);
+      undo.push(() => {
+        o.frustumCulled = frustumCulled;
+        o.layers.disable(DRILL);
+      });
+      if (n.isInstancedMesh && !n.count) {
+        n.count = 1;
+        undo.push(() => (n.count = 0));
+      }
+      if (g.isInstancedBufferGeometry && !g.instanceCount) {
+        g.instanceCount = 1;
+        undo.push(() => (g.instanceCount = 0));
+      }
+      for (let q: THREE.Object3D | null = o; q; q = q.parent)
+        if (!q.visible) {
+          const p = q;
+          p.visible = true;
+          undo.push(() => (p.visible = false));
+        }
+    }
+    const sky = scene.background,
+      auto = r.autoClear;
+    scene.background = null;
+    r.autoClear = false;
+    const within = (o: THREE.Object3D, top: THREE.Object3D | null | undefined) => {
+      for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q === top) return true;
+      return false;
+    };
+    const { mist } = this.post,
+      air = this.post.air?.scene;
+    if (L.some((o) => !within(o, mist) && !within(o, air))) this.post.target(() => r.render(scene, eye));
+    if (mist && L.some((o) => within(o, mist))) this.post.target(() => r.render(mist as THREE.Scene, eye), 'mist');
+    if (air && L.some((o) => within(o, air))) this.post.target(() => r.render(air, eye), 'air');
+    scene.background = sky;
+    r.autoClear = auto;
+    for (const f of undo.reverse()) f();
   }
 
   private met = new WeakSet<object>();
