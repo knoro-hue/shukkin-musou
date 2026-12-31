@@ -1120,7 +1120,7 @@ export class Game extends MenuFlow {
     this.world.stage.rise(p.x, p.z);
     this.world.stage.update(this.world.time, dt, this.view);
     if (this.mode === 'ending') this.player.cheer();
-    if (this.mode === 'victory') this.player.celebrate(this.victory[0], dt);
+    if (this.mode === 'victory') this.player.celebrate(this.victory[0]);
   }
 
   private progress(real: number, g: GoalInfo | null) {

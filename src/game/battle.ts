@@ -20,7 +20,7 @@ import { MAX_FOES } from '../config/tuning';
 import { BREAK, RANKS } from '../config/turns';
 import { dirTo, pick } from '../core/math';
 import { HEROES } from '../config/heroes';
-import { victoryAt } from '../config/stance';
+import { VICTORY, victoryAt } from '../config/stance';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
 import { SHOTS } from '../render/director';
 import { spendItem } from '../life/items';
@@ -696,7 +696,7 @@ export abstract class BattleFlow extends HomeFlow {
       z: p.z,
       dist: 1.4 - e * 0.2,
       height: h - 0.3,
-      yaw: p.dir - 0.42 + e * 0.16,
+      yaw: p.dir - VICTORY.slant,
       fov: 32,
       shift: 0.19,
     };

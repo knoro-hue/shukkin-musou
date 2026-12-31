@@ -354,13 +354,13 @@ export class CharModel {
     this.say += dt * 15;
     const m = this.talking ? 0.35 + 0.65 * Math.abs(Math.sin(this.say) * Math.sin(this.say * 0.37 + 1)) : 0;
     f.x = this.shut ? 1 : this.blink < 0 && !this.speech ? Math.sin((-this.blink / 0.16) * Math.PI) : 0;
-    if (this.smile) f.x = Math.max(f.x, this.smile.eyes);
-    f.y += (Math.max(m, this.smile?.mouth ?? 0) - f.y) * (1 - Math.exp(-24 * dt));
+    f.y += (m - f.y) * (1 - Math.exp(-24 * dt));
   }
   private say = Math.random() * 9;
   /** 目を閉じたままにする */
   shut = false;
-  /** 笑顔。目を細める量と、口の開き */ smile: { eyes: number; mouth: number } | null = null;
+  /** 頭だけに重ねる向き [うつむき, 左へ, かしげ]（rad）。止め絵で使う */ nod:
+    readonly [number, number, number] | null = null;
   /** 構えの整え方。武器を持つと決まる */ stance: Stance | null = null;
   /** 体重。-1 で後ろ足、1 で前足に乗る */ load = 0;
   /** 両手で持つ柄。左手を guide の範囲に添える */ shaft: THREE.Object3D | null = null;
@@ -613,6 +613,13 @@ export class CharModel {
     if (!uncorrected()) this.stand(dt, snap, jumped);
     this.upright(dt, snap);
     if (!uncorrected()) this.arms(dt, snap);
+    if (this.nod) {
+      const h = this.bone.head,
+        [x, y, z] = this.nod;
+      h.rotateY(y);
+      h.rotateX(x);
+      h.rotateZ(z);
+    }
   }
   /** 素材か、手付けの姿勢かを見分けて読む */
   private slackOf = '';

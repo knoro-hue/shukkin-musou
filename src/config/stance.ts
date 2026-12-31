@@ -1,3 +1,4 @@
+import type { Mien } from '../render/mien';
 import type { OutfitId } from './heroes';
 import type { StyleId } from './moves';
 
@@ -128,7 +129,22 @@ export const VICTORY = {
   wait: 0.75,
   /** 手から離れた武器が、鞘の位置へ落ち着くまで */ settle: 0.14,
   pose: 1.9,
-  /** 決め顔。目は開いたまま、口元だけで笑う：目を細める量と口の開き */ smile: { eyes: 0.12, mouth: 0.24 },
+  /** 腕組みの姿を止める時点（秒）。ここから先は動かさない */ still: 0.9,
+  /** カメラを正面から外す角度と、顔をカメラへ戻す角度（rad） */ slant: 0.72,
+  turn: 0.36,
+  /** 決め顔。口は閉じ、あごを引いて、上目でカメラを見すえる */ mien: {
+    brow: 0.35,
+    glare: 0.3,
+    grin: 0.15,
+    left: 0.2,
+    right: 0,
+    narrow: 0,
+    chin: 0.24,
+    tilt: 0.05,
+    squintL: 0,
+    squintR: 0,
+    gaze: [-6, 6],
+  } as Mien,
 };
 export type VictoryStep = 'WAIT' | 'VICTORY_POSE' | 'RESULT_UI';
 /** 勝ってからの秒数で、いまの段と、その段の進み具合（0〜1）を返す */

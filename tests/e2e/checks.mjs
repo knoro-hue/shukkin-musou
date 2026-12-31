@@ -2439,14 +2439,14 @@ groups['武器の持ち替えと勝利'] = async (n) => {
         g.tick(1 / 60);
         const s = g.victory[0];
         if (r.steps.at(-1)?.[0] !== s) r.steps.push([s, h.stowed]);
-        if (s === 'VICTORY_POSE') r.smile = !!m.smile;
+        if (s === 'VICTORY_POSE') r.smile = !!m.speech;
         if (s === 'RESULT_UI') ends = 1;
       }
       r.at = !bone || root() === m.bone[bone];
       // 次の戦いの前に、必ず手へ戻る
       p.fight();
       const n = p.weapon.held;
-      r.back = !n.stowed && n.parts[0].parent.parent === m.bone[HAND(id)] && !m.smile && !p.blade;
+      r.back = !n.stowed && n.parts[0].parent.parent === m.bone[HAND(id)] && !m.speech && !p.blade;
       out[id] = r;
       g.ui.closeSheet();
       g.dropBattle();
@@ -2463,7 +2463,7 @@ groups['武器の持ち替えと勝利'] = async (n) => {
     ok(`${at} 5つの段階を通る`, r.phases >= 5, r.phases);
     ok(`${at} 関節が1コマで飛ばない`, r.jump < 50, r.jump);
     ok(`${at} 姿勢→戦績の順に進む`, s === 'WAIT>VICTORY_POSE>RESULT_UI', s);
-    ok(`${at} 決めの姿勢では、しまい終えて笑顔になる`, r.steps[1]?.[1] && r.smile && r.at, JSON.stringify(r));
+    ok(`${at} 決めの姿勢では、しまい終えて決め顔になる`, r.steps[1]?.[1] && r.smile && r.at, JSON.stringify(r));
     ok(`${at} 次の戦いで手に戻る`, r.back, JSON.stringify(r));
   }
   for (const id of ['harisen']) ok(`${n} ${id} は構えで両手を添える`, all[id].hold > 0.8, all[id].hold);

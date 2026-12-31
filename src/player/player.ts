@@ -248,7 +248,7 @@ export class Player {
     this.blade = null;
     this.line.end();
     this.snap = this.twirl = 0;
-    m.smile = null;
+    m.speech = m.nod = null;
     m.load = 0;
     for (const c of m.carry) c.k = 0;
   }
@@ -311,9 +311,8 @@ export class Player {
     this.line.end();
     this.model.load = 0;
   }
-  private winT = 0;
-  /** 勝った後の動き。step は段、k はその中の進み具合（0〜1） */
-  celebrate(step: VictoryStep, dt: number) {
+  /** 勝った後の動き。step は段 */
+  celebrate(step: VictoryStep) {
     const m = this.model,
       held = this.weapon?.held,
       S = STANCES[this.styleId];
@@ -322,15 +321,16 @@ export class Player {
     m.load = 0;
     for (const c of m.carry) c.k = 0;
     if (step === 'WAIT') {
-      this.winT = 0;
       m.pose(S.idle, this.w.time, 10);
       return;
     }
-    this.winT += dt;
     // 武器は、寄りに切り替わる瞬間に腰や背へ。しまう動きは見せない
     if (held?.stows && !held.stowed) held.stow();
-    m.smile = VICTORY.smile;
-    m.pose(S.win, this.winT, 9);
+    // 止め絵。息づかいも、まばたきも、口の動きも入れない
+    const { mien, turn, still } = VICTORY;
+    m.speech = { vowels: [0, 0, 0, 0, 0], mien };
+    m.nod = [mien.chin, -turn, mien.tilt];
+    m.pose(S.win, still, 60);
   }
   /** 向きを変える。max はこのコマで回れる角度 */
   face(dir: number, max: number) {
