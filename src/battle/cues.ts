@@ -1497,8 +1497,8 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         s = Math.sin(a),
         c = Math.cos(a);
       // 主人公の体をすり抜けて前へ出て、相手に張り付く
-      G.group.position.x += (o.x - s * 1.95 - G.group.position.x) * 0.32;
-      G.group.position.z += (o.z - c * 1.95 - G.group.position.z) * 0.32;
+      G.group.position.x += (o.x - s * 2.45 - G.group.position.x) * 0.32;
+      G.group.position.z += (o.z - c * 2.45 - G.group.position.z) * 0.32;
       G.target(o);
       const x = o.x + rand(-0.4, 0.4),
         y = o.y + rand(-0.5, 0.6),

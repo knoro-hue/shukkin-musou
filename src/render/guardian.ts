@@ -10,17 +10,19 @@ import { BLEND, END, NOISE, type P3 } from './blaze';
  * 殴る時は、肘を背中より後ろまで引き、脇を締めたまま、胴のひねりで左右交互にまっすぐ突く。腕の残像（GHOSTS）も同じ突きをなぞる
  */
 
-/** uLow：足元の溶け際を避ける高さ。uTwist：胴のひねり。腰は少し、肩は大きく回り、顔と光の輪は相手を向いたまま。飛ぶ拳は、aRun（現れ具合・後ろへ引く長さ・ゆらぎの種）で後ろへ流れる。長さが負の二の腕は、肩の側が炎に溶ける */
-const VS = `attribute float aC, aG; uniform float uLow, uTwist; varying vec3 vN, vE, vP; varying vec4 vG;
+/** uLow：足元の溶け際を避ける高さ。uTwist：胴のひねり。腰は少し、肩は大きく回り、顔と光の輪は相手を向いたまま。uLean：腰から上の前傾。顔だけは起こし、脚は前後に開く。飛ぶ拳は、aRun（現れ具合・後ろへ引く長さ・ゆらぎの種）で後ろへ流れる。長さが負の二の腕は、肩の側が炎に溶ける */
+const VS = `attribute float aC, aG; uniform float uLow, uTwist, uLean; varying vec3 vN, vE, vP; varying vec4 vG;
 #ifdef USE_INSTANCING
 attribute vec3 aRun;
 #endif
+void tip(inout vec3 p, inout vec3 n, float y, float a){ mat2 m = mat2(cos(a), sin(a), -sin(a), cos(a)); p.yz = m * vec2(p.y - y, p.z) + vec2(y, 0.); n.yz = m * n.yz; }
 void main(){ vG = vec4(aC, aG, 1., 0.); vP = position; vec3 p = position, no = normal; mat4 M = modelViewMatrix; mat3 R = normalMatrix;
 #ifdef USE_INSTANCING
   float back = (1. - smoothstep(.0, .42, p.z)) * step(0., aRun.y); p.z -= back * aRun.y; p.xy *= 1. - back * .35; vG.z = aRun.x * (aRun.y < 0. ? smoothstep(.1, .5, p.z) : 1.); vG.w = back * clamp(aRun.y * 2., 0., 1.); vP.xy += aRun.z; M = modelViewMatrix * instanceMatrix; R = mat3(M);
 #else
-  float w = mix(.3, 1., smoothstep(-.1, .7, p.y)) * (1. - .8 * max(smoothstep(1.1, 1.34, p.y), step(.5, aG) * step(p.z, -.2))), cs = cos(w * uTwist), sn = sin(w * uTwist);
+  float hd = max(smoothstep(1.1, 1.34, p.y), step(.5, aG) * step(p.z, -.2)), up = smoothstep(-.2, .3, p.y), w = mix(.3, 1., smoothstep(-.1, .7, p.y)) * (1. - .8 * hd), cs = cos(w * uTwist), sn = sin(w * uTwist);
   mat2 tw = mat2(cs, -sn, sn, cs); p.xz = tw * p.xz; no.xz = tw * no.xz;
+  p.z += max(0., -.12 - p.y) * sign(position.x) * uLean * .9; tip(p, no, 1.15, -.75 * uLean * hd); tip(p, no, -.1, uLean * up);
 #endif
   vN = normalize(R * no); vP.y += uLow; vec4 m = M * vec4(p, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`,
   CUT = `uniform float uT, uK; varying vec3 vN, vE, vP; varying vec4 vG; ${NOISE}
@@ -49,6 +51,8 @@ const ARMS = 2,
   /** 肩・引いた拳・肘の向き（x は体の外側が正）。引いた肘は、背中より後ろに来る */
   ROW = { sho: [0.52, 0.98, 0.0], rest: [0.41, 0.63, 0.1], pole: [0.04, -0.4, -1] },
   /** 突いた側の肩が前へ出る、胴のひねり */ TWIST = 0.62,
+  /** 殴る間の前傾（ラジアン） */ LEAN = 0.56,
+  /** 折れる腰の高さ。VS の -.1 と同じ */ HIP = -0.1,
   /** 拳が狙う高さと左右の散らし。1発ごとに替わる */ SPOTS = [
     [0.05, 0.22],
     [0.16, -0.08],
@@ -64,6 +68,7 @@ const ARMS = 2,
   POLE = new THREE.Vector3(),
   FRONT = new THREE.Vector3(0, 0, 1),
   TURN = new THREE.Quaternion(),
+  SIDE = new THREE.Vector3(1, 0, 0),
   ONE = new THREE.Vector3(1, 1, 1),
   NONE = new THREE.Vector3(),
   M4 = new THREE.Matrix4(),
@@ -75,21 +80,27 @@ const ARMS = 2,
     const k = Math.min(1, (at - 0.36) / 0.36);
     return 1 - k * k * (3 - 2 * k);
   };
-/** 腕1本の形を SHO（肩）・EL（肘）・TO（拳）へ入れる。k は伸び、twist は胴のひねり */
-function bend(side: number, k: number, hit: THREE.Vector3, twist: number, x = 0, y = 0) {
-  const { sho, rest, pole } = ROW;
-  SHO.set(side * (sho[0] + x), sho[1] + y, sho[2]).applyAxisAngle(UP, twist);
+/** 腕1本の形を SHO（肩）・EL（肘）・TO（拳）へ入れる。k は伸び、twist は胴のひねり、lean は前傾 */
+function bend(side: number, k: number, hit: THREE.Vector3, twist: number, lean: number, x = 0, y = 0) {
+  const { sho, rest, pole } = ROW,
+    // 肩も脇も、体と一緒に腰から前へ倒れる
+    tip = (v: THREE.Vector3) => {
+      v.applyAxisAngle(UP, twist).y -= HIP;
+      v.applyAxisAngle(SIDE, lean).y += HIP;
+      return v;
+    };
+  tip(SHO.set(side * (sho[0] + x), sho[1] + y, sho[2]));
   // 脇から相手へ、まっすぐ
-  TO.set(side * (rest[0] + x), rest[1] + y, rest[2])
-    .applyAxisAngle(UP, twist)
-    .lerp(hit, k);
+  tip(TO.set(side * (rest[0] + x), rest[1] + y, rest[2])).lerp(hit, k);
   LINE.copy(TO).sub(SHO);
   // 腕は伸び縮みしない。届かない所へは、腕の長さまで
   const d = Math.min(LINE.length(), LEN * 1.98),
     half = d / 2;
   LINE.normalize();
   TO.copy(SHO).addScaledVector(LINE, d);
-  POLE.set(side * pole[0], pole[1], pole[2]).applyAxisAngle(UP, twist);
+  POLE.set(side * pole[0], pole[1], pole[2])
+    .applyAxisAngle(UP, twist)
+    .applyAxisAngle(SIDE, lean);
   POLE.addScaledVector(LINE, -LINE.dot(POLE)).normalize();
   EL.copy(SHO)
     .addScaledVector(LINE, half)
@@ -118,24 +129,25 @@ export class Guardian {
   private ghosts: THREE.InstancedMesh[];
   private run = [0, 1].map(() => new THREE.InstancedBufferAttribute(new Float32Array(GHOSTS * 3), 3));
   private twist = { value: 0 };
+  private lean = { value: 0 };
   private storm = 0;
   private t = 0;
   private sec = 0;
   private aim: P3 = { x: 0, y: 1.2, z: 0 };
   /** 殴っている間か */ busy = false;
   constructor() {
-    const skin = (low: number, fly = 0, uTwist = { value: 0 }) =>
+    const skin = (low: number, fly = 0, uTwist = { value: 0 }, uLean = { value: 0 }) =>
         new THREE.ShaderMaterial({
           ...BLEND,
           // 手足や拳どうしの前後が正しく重なるよう、奥行きも書く
           depthWrite: true,
           side: THREE.FrontSide,
           depthFunc: THREE.LessEqualDepth,
-          uniforms: { ...this.u, uLow: { value: low }, uFly: { value: fly }, uTwist },
+          uniforms: { ...this.u, uLow: { value: low }, uFly: { value: fly }, uTwist, uLean },
           vertexShader: VS,
           fragmentShader: INK,
         }),
-      S = [skin(0, 0, this.twist), skin(1), skin(1, 1)],
+      S = [skin(0, 0, this.twist, this.lean), skin(1), skin(1, 1)],
       make = (g: THREE.BufferGeometry, i: number) => {
         const o = new THREE.Group();
         const q = new THREE.Mesh(g, S[i]);
@@ -206,9 +218,11 @@ export class Guardian {
       }
     }
     const [l, r] = this.arms.map((a) => reach(a.at) * this.storm),
-      twist = (this.twist.value = (r - l) * TWIST);
+      twist = (this.twist.value = (r - l) * TWIST),
+      // 構えから前へ倒れ込み、突くたびにもう少し体重を乗せる
+      lean = (this.lean.value = 0.12 + (LEAN - 0.12) * this.storm + Math.max(l, r) * 0.06);
     this.arms.forEach((a, i) => {
-      bend(a.side, i ? r : l, a.hit, twist);
+      bend(a.side, i ? r : l, a.hit, twist, lean);
       for (const [o, from, to] of [
         [a.up, SHO, EL],
         [a.fo, EL, TO],
@@ -231,7 +245,7 @@ export class Guardian {
       }
       const k = reach(Math.min(0.36, q.at * 0.6)),
         on = Math.max(0, Math.min(1, (q.at - 0.14) / 0.12, (0.72 - q.at) / 0.18)) * this.storm;
-      bend(q.side, k, q.hit, -q.side * k * TWIST, q.x, q.y);
+      bend(q.side, k, q.hit, -q.side * k * TWIST, this.lean.value, q.x, q.y);
       [SHO, EL].forEach((from, n) => {
         TURN.setFromUnitVectors(
           FRONT,

@@ -339,7 +339,10 @@ export function* staged(
       D.mark = { x: w.cat.x, y: w.cat.body.y + w.cat.size * 0.25, z: w.cat.z, r: 0.42 * w.cat.size };
     }
     // 幻影の頭から腰までを、カメラが追う
-    if (w.fx.guard.busy) D.mark = { x: w.fx.guard.group.position.x, y: 2.2, z: w.fx.guard.group.position.z, r: 1.25 };
+    if (w.fx.guard.busy) {
+      const g = w.fx.guard.group.position;
+      D.mark = { x: g.x + Math.sin(a) * 0.55, y: 2.05, z: g.z + Math.cos(a) * 0.55, r: 1.25 };
+    }
     if (S.pin && t < last.at) f.keepDown();
     // --- カメラと光 ---
     while (cut < S.cuts.length && S.cuts[cut].t <= t) {
