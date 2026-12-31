@@ -785,12 +785,14 @@ export abstract class Hud {
     c.classList.add('hide');
   }
   /** 最後の一撃の前の帯。顔を大きく写し、決め台詞を画面いっぱいに叩きつける */
-  finale(text: string, face: string, long: number, grand: boolean) {
+  finale(text: string, face: string, long: number, grand: boolean, foe = '') {
     const c = this.el.cut,
       q = <T extends HTMLElement>(k: string) => c.querySelector<T>(k)!,
       L = [...text];
     this.cutOff();
     c.classList.add('grand', 'finale');
+    c.classList.toggle('menacing', !!foe);
+    c.style.setProperty('--foe', foe);
     c.classList.toggle('last', grand);
     q('.arc').innerHTML = sparks();
     q('.plate em').textContent = q('span').textContent = q('.band b').innerHTML = '';
@@ -837,7 +839,7 @@ export abstract class Hud {
       );
   }
   /** 顔の帯。rank（奥義・最終奥義）を渡すと、帯のふちに電撃を走らせ、技名は下の帯に大きく出す */
-  cutin(title: string, line: string, face: string, long = 1150, rank = '') {
+  cutin(title: string, line: string, face: string, long = 1150, rank = '', foe = '') {
     const c = this.el.cut,
       q = <T extends HTMLElement>(k: string) => c.querySelector<T>(k)!;
     // 技名は「・」で2行に分け、顔のない右側に置く
@@ -845,6 +847,8 @@ export abstract class Hud {
     let n = 0;
     c.classList.remove('finale', 'last');
     c.classList.toggle('grand', !!rank);
+    c.classList.toggle('menacing', !!foe);
+    c.style.setProperty('--foe', foe);
     q('.arc').innerHTML = rank ? sparks() : '';
     q('.plate em').textContent = rank;
     c.style.setProperty('--n', String(Math.max(4, ...parts.map((t) => [...t].length))));

@@ -2,7 +2,7 @@ import type { Price, ShardId } from './arms';
 
 /**
  * 結晶盤。中心から5つの方向へ広がる蜘蛛の巣。どの放射線も、内側から順に1つずつ灯す。
- * 外の輪は、週がたつと開く（RING_WEEK）。枝の先には、戦い方を変える「能力」がある
+ * 外の輪は、メインストーリーを1章終えるごとに1つ開く。枝の先には、戦い方を変える「能力」がある
  */
 export type PathId = 'str' | 'dex' | 'vit' | 'int' | 'luck';
 export type TraitId =
@@ -116,7 +116,7 @@ export const ABILITIES = {
   mine: ['採掘', '手に入るカケラが50%増える'],
   jackpot: ['黄金の極み', 'お金・カケラ・ジェムが、さらに1.5倍になる'],
   combo: ['闘心', '通常攻撃でたまる闘気が2倍になる'],
-  insight: ['見切りの才', '見切り・受け流しのたびに、やる気が15たまる'],
+  insight: ['不動の構え', '防御で攻撃を受けるたびに、やる気が15たまる'],
   refund: ['余力', '技で倒すと、使ったやる気が全部戻る'],
   spring: ['闘気の泉', '自分の番のたびに、闘気が5たまる'],
   feast: ['狩人', '敵を倒すたびに、HPが10%回復する'],
@@ -272,8 +272,6 @@ function priceOf(tier: number, size: number, a: ShardId, b?: ShardId): Price {
   if (tier === 7) Object.assign(out, { top: 5, trump: 2 });
   return out;
 }
-/** 輪が開く週。内から1つ目〜7つ目。日がたつほど、外の輪まで灯せるようになる */
-export const RING_WEEK = [1, 3, 7, 13, 20, 29, 40];
 export const CORE = 'core';
 /** 始めから灯っている結晶 */
 export const START = ['str-r', 'vit-r'];

@@ -116,7 +116,7 @@ export const GIFT = {
 };
 const NOTE: Record<GiftId, string> = {
   flow: 'やる気が50以上あると、番の早さと威力が12%上がる',
-  opener: '見切りか受け流しの後の攻撃が、必ず会心になる',
+  opener: '防御で攻撃を受けた後の攻撃が、必ず会心になる',
   thirst: '会心のたびに、体力とやる気が戻る',
   wave: '「技」の威力が15%上がる',
   after: '「技」の威力が25%上がる',

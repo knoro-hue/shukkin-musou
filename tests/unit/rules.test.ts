@@ -3,7 +3,7 @@ import { TIERS } from '../../src/config/moves';
 import { FURY } from '../../src/config/turns';
 import { KITS } from '../../src/config/bossarts';
 import { BOSS_ACTS } from '../../src/config/bosses';
-import { ARM_ACTS, actsOf, arteOf } from '../../src/config/foearms';
+import { actsOf, arteOf } from '../../src/config/foearms';
 import { ENEMIES, type FoeAct } from '../../src/config/enemies';
 import { carry, floorAt, HALL, HALL_IN, HALL_OUT } from '../../src/config/hall';
 import { MY_SEAT, ROUTE, STAGES } from '../../src/config/stages';
@@ -23,16 +23,13 @@ describe('公平さの決まり', () => {
       [...q.arts, ...(q.ult ? [q.ult.act] : [])].map((a): [string, FoeAct] => [`${k} ${a.name}`, a]),
     ),
   ];
-  it('どの攻撃も、振りかぶりが0.6秒以上あり、続く1撃との間は押し直せる長さがある', () => {
+  it('どの攻撃も、振り上げて見せる間があり、続く1撃との間は押し直せる長さがある', () => {
     for (const [n, a] of acts) {
       // 敵の技は、どれも1回だけ当たる
       expect(a.beats.length, n).toBe(1);
-      if (a.beats.length) expect(a.beats[0], n).toBeGreaterThanOrEqual(0.6);
+      if (a.beats.length) expect(a.beats[0], n).toBeGreaterThanOrEqual(0.2);
       for (const b of a.beats.slice(1)) expect(b, n).toBeGreaterThanOrEqual(0.3);
     }
-  });
-  it('どの敵にも、受け流せる攻撃がある', () => {
-    for (const L of Object.values(ARM_ACTS)) expect(L.some((a) => !a.heavy)).toBe(true);
   });
 });
 

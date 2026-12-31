@@ -434,6 +434,8 @@ export const sagaWhen = (l: Life, theme: string, evening: boolean) => {
   return '次の出勤日に続く';
 };
 export const cluesOf = (l: Life) => SAGA.slice(0, l.saga.at).flatMap((s) => (s.clue ? [s.clue] : []));
+/** 終えた章の数 */
+export const chaptersOf = (l: Life) => (SAGA[l.saga.at]?.ch ?? CHAPTERS.length + 1) - 1;
 /** 章の始まりの場面か */
 export const opens = (l: Life) => l.saga.at === 0 || SAGA[l.saga.at - 1].ch !== SAGA[l.saga.at].ch;
 export function reviveSaga(l: Life) {

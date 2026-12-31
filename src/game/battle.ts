@@ -16,6 +16,7 @@ import type { EnemyId } from '../config/enemies';
 import { DEBT } from '../config/grow';
 import { LIFE } from '../config/life';
 import { SHADOW } from '../config/look';
+import { renderMenace } from '../render/portraits';
 import { JOKER, RIVALS, VILLAINS } from '../config/rivals';
 import { MAX_FOES } from '../config/tuning';
 import { BREAK, RANKS } from '../config/turns';
@@ -420,6 +421,11 @@ export abstract class BattleFlow extends HomeFlow {
     p.weapon?.held.stow();
     if (b.boss) this.summon(b.boss);
     else b.team.forEach((f, i) => this.place(f, i, b));
+    // 名のある相手の、カットインの顔。戦いの途中で描くと止まるので、幕の裏で描いておく
+    this.foeFaces.clear();
+    for (const f of w.foes)
+      if (f.kit?.phases.length || f.isBoss)
+        this.foeFaces.set(f, renderMenace(this.display.renderer, f.model, f.kit?.el ?? SHADOW));
     for (const f of w.foes) f.present();
     w.cat.come();
     // 残像の入れ物は、幕の裏で全部作っておく。戦いの途中で新しく作らない
@@ -669,6 +675,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.quiet = 0;
     this.lastBlow(f);
   }
+  /** 名のある相手の、カットインの顔 */ protected foeFaces = new Map<Foe, string>();
   /** とどめを受けて、まだ場面を移していない幹部 */ private felled: Boss | null = null;
   /** 倒した幹部を見せる場面へ移る */
   private unveil(f: Boss) {

@@ -24,11 +24,11 @@ export interface BossKit {
 }
 const el = (a: number, b: number, kind: Element['kind'] = 'light'): Element => ({ kind, a, b });
 type More = Partial<FoeAct>;
-const swing = (name: string, dmg: number, pose: 'heavy' | 'sweepA' | 'slashA' | 'down', more: More = {}): FoeAct => ({
+const swing = (name: string, dmg: number, pose: 'heavy' | 'cross', more: More = {}): FoeAct => ({
     name,
     kind: 'swing',
     dmg,
-    beats: [1.05],
+    beats: [0.36],
     poses: [pose],
     heavy: true,
     ...more,
@@ -37,16 +37,16 @@ const swing = (name: string, dmg: number, pose: 'heavy' | 'sweepA' | 'slashA' | 
     name,
     kind: 'quake',
     dmg,
-    beats: [1.05],
-    poses: ['down'],
+    beats: [0.5],
+    poses: ['heavy'],
     ...more,
   }),
   buff = (name: string, more: More): FoeAct => ({ name, kind: 'buff', dmg: 0, beats: [0.7], ...more }),
-  arte = (name: string, dmg: number, pose: 'heavy' | 'sweepA' | 'down', more: More = {}): FoeAct => ({
+  arte = (name: string, dmg: number, pose: 'heavy' | 'cross', more: More = {}): FoeAct => ({
     name,
     kind: 'arte',
     dmg,
-    beats: [1.05],
+    beats: [0.4],
     poses: [pose],
     heavy: true,
     pierce: true,
@@ -60,7 +60,7 @@ export const KITS: Record<string, BossKit> = {
     look: 'seal',
     arts: [
       quake('無限会議', 0.8, { seal: 'tech' }),
-      { name: '議題増殖', kind: 'rush', dmg: 1.2, beats: [1], heavy: true, drain: 30 },
+      { name: '議題増殖', kind: 'rush', dmg: 1.2, beats: [0.42], heavy: true, drain: 30 },
     ],
     ult: { act: arte('永劫回廊', 2.5, 'heavy', { root: true }), line: '結論は、永遠に先送りだ' },
     every: 4,
@@ -74,10 +74,10 @@ export const KITS: Record<string, BossKit> = {
     el: el(0xff3c78, 0xffc8dc),
     look: 'chain',
     arts: [
-      { name: '経費差し押さえ', kind: 'chain', dmg: 0.9, beats: [0.85], poses: ['chopL'], drain: 40, heal: 0.03 },
+      { name: '経費差し押さえ', kind: 'chain', dmg: 0.9, beats: [0.36], poses: ['chopL'], drain: 40, heal: 0.03 },
       quake('一律削減', 0, { share: 0.4 }),
     ],
-    ult: { act: arte('全額否認・零', 2.3, 'sweepA', { cut: 1 }), line: '貴方の存在を、計上しません' },
+    ult: { act: arte('全額否認・零', 2.3, 'cross', { cut: 1 }), line: '貴方の存在を、計上しません' },
     every: 4,
     phases: [
       { at: 0.6, line: 'その命、無駄な支出です', power: 1.1, pace: 1.15 },
@@ -89,11 +89,11 @@ export const KITS: Record<string, BossKit> = {
     el: el(0xff6a14, 0xffe0a0, 'fire'),
     look: 'fire',
     arts: [
-      buff('気合注入', { rage: 0.18 }),
+      buff('気合注入', { rage: 0.12 }),
       swing('焦熱・兜割り', 1.5, 'heavy'),
       quake('獅子の咆哮', 0.85, { root: true }),
     ],
-    ult: { act: arte('獅子爆炎斧', 2.7, 'down'), line: '魂を燃やせェッ！' },
+    ult: { act: arte('獅子爆炎斧', 2.7, 'heavy'), line: '魂を燃やせェッ！' },
     every: 4,
     phases: [
       { at: 0.6, line: '気合が足りんッ！', power: 1.15, pace: 1.08 },
@@ -107,7 +107,7 @@ export const KITS: Record<string, BossKit> = {
     arts: [
       quake('鶴の一声', 0.8, { seal: 'special' }),
       buff('全権掌握', { rage: 0.12, heal: 0.05 }),
-      swing('首切り', 1.4, 'sweepA', { drain: 25 }),
+      swing('首切り', 1.4, 'cross', { drain: 25 }),
     ],
     ult: { act: arte('最高決議・天上断罪', 2.7, 'heavy', { cut: 0.5 }), line: '頭が高い。裁きの時間だ' },
     every: 4,
@@ -121,7 +121,7 @@ export const KITS: Record<string, BossKit> = {
     el: el(0xd01c30, 0xffa89a),
     look: 'blade',
     arts: [swing('更迭', 1.4, 'heavy', { drain: 30 }), quake('粛清の輪', 0, { share: 0.35 })],
-    ult: { act: arte('粛清・奈落落とし', 2.6, 'down', { cut: 0.5 }), line: '奈落で、己の無力を数えろ' },
+    ult: { act: arte('粛清・奈落落とし', 2.6, 'heavy', { cut: 0.5 }), line: '奈落で、己の無力を数えろ' },
     every: 4,
     phases: [
       { at: 0.6, line: '私を本気にさせた罪は重いぞ', power: 1.12, pace: 1.1 },
@@ -139,7 +139,7 @@ export const KITS: Record<string, BossKit> = {
     el: el(0x3cff9a, 0xe0ffe8),
     look: 'dark',
     arts: [quake('圧力', 0.8, { drain: 20 }), buff('裏金投入', { heal: 0.05, rage: 0.08 })],
-    ult: { act: arte('闇決算', 2.2, 'sweepA'), line: '証拠ごと、消えてもらう' },
+    ult: { act: arte('闇決算', 2.2, 'cross'), line: '証拠ごと、消えてもらう' },
     every: 5,
     phases: [{ at: 0.5, line: '金なら、いくらでもある', power: 1.1, pace: 1.08 }],
   },
@@ -147,11 +147,11 @@ export const KITS: Record<string, BossKit> = {
     el: SHADOW,
     look: 'dark',
     arts: [
-      { name: '幻影の札', kind: 'chain', dmg: 0.9, beats: [0.85], poses: ['chopL'], seal: 'tech' },
+      { name: '幻影の札', kind: 'chain', dmg: 0.9, beats: [0.36], poses: ['chopL'], seal: 'tech' },
       quake('道化の宴', 0, { share: 0.45 }),
-      swing('首狩り', 1.4, 'sweepA', { cut: 0.4 }),
+      swing('首狩り', 1.4, 'cross', { cut: 0.4 }),
     ],
-    ult: { act: arte('切り札・冥府の宣告', 2.6, 'sweepA', { cut: 1 }), line: '最後の一枚を、めくろう' },
+    ult: { act: arte('切り札・冥府の宣告', 2.6, 'cross', { cut: 1 }), line: '最後の一枚を、めくろう' },
     every: 4,
     phases: [
       { at: 0.6, line: 'ショウダウンだ', power: 1.12, pace: 1.12 },
@@ -169,7 +169,7 @@ export const KITS: Record<string, BossKit> = {
   noguchi: {
     el: el(0x5cc8ff, 0xe0f6ff, 'wind'),
     look: 'blade',
-    arts: [{ name: '丸投げ', kind: 'rush', dmg: 1.3, beats: [1], heavy: true, drain: 30 }],
+    arts: [{ name: '丸投げ', kind: 'rush', dmg: 1.3, beats: [0.42], heavy: true, drain: 30 }],
     every: 5,
     phases: [{ at: 0.4, line: '後は任せた、とは言わせん', power: 1.12, pace: 1.1 }],
   },

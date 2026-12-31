@@ -29,7 +29,7 @@ export interface FoeAct {
   /** 1撃の威力 */ dmg: number;
   /** 1つ目は振りかぶりから当たるまで、2つ目からは前の1撃からの間（秒）。長短を混ぜると読みにくくなる */ beats: number[];
   /** 1撃ごとの動き。足りなければ最後のものを繰り返す */ poses?: SwingRef[];
-  /** 受け流せない */ heavy?: boolean;
+  /** 大技。大きく跳び込み、強く押し込む */ heavy?: boolean;
   /** 当たると、次の番が遅れる */ root?: boolean;
   /** 当たると減る、やる気 */ drain?: number;
   /** 当たると減る、闘気の割合 */ cut?: number;

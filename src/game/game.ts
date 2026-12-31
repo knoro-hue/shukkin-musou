@@ -408,6 +408,17 @@ export class Game extends MenuFlow {
         this.ui.cutin(a, b, this.face(), sec * 1000 + 80, grand ? '最終奥義' : '奥義');
         this.still = sec;
       },
+      menace: (title, line, f) => {
+        const face = this.foeFaces.get(f) ?? '',
+          sec = title ? 1.15 : 1.25,
+          hue = `#${(f.kit?.el.a ?? 0xff3a20).toString(16).padStart(6, '0')}`;
+        audio.cutin();
+        audio.sfx('shout');
+        this.ui.toast('', 0.01);
+        if (title) this.ui.cutin(title, line, face, sec * 1000 + 80, '奥の手', hue);
+        else this.ui.finale(line, face, sec * 1000 + 90, false, hue);
+        this.still = sec;
+      },
       finale: (text, key, grand) => {
         // 言い終わりの余韻に、最後の一撃が重なる
         const sec = clamp(audio.say(this.player.hero, key) * 0.85, FINALE[0], FINALE[1]);
@@ -1121,7 +1132,7 @@ export class Game extends MenuFlow {
         d = Math.hypot(f.x - c.x, f.z - c.z) || 1;
       f.model.rim(MENACE.a, 0.75);
       // 打ち合いの近い構図では、背中の光が画面を覆うので出さない
-      if (w.fight?.phase === 'attack') break;
+      if (w.fight?.phase === 'attack' || w.fx.blaze.dim > 0.1) break;
       w.fx.blaze.halo(f.x + ((f.x - c.x) / d) * 0.6, h * 0.66, f.z + ((f.z - c.z) / d) * 0.6, h * 0.78, MENACE);
       break;
     }

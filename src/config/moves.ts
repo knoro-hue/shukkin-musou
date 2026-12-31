@@ -72,7 +72,6 @@ export interface Style {
   /** 振りの速さの倍率 */ quick: number;
   /** 命令の「攻撃」。1撃だけ */ attack: MoveDef;
   /** 弱い順 */ techs: MoveDef[];
-  /** 敵の攻撃を受け流した後の反撃。必ず、持っている武器で打つ */ counter: SwingRef;
 }
 /** 連撃になった通常攻撃で、締めの前に入れる振り。魔導書は振らず、気弾を続けて撃つ */
 const FLURRY: Record<StyleId, SwingRef[]> = {
@@ -186,7 +185,6 @@ export const STYLES: Record<StyleId, Style> = {
         stage: 'zetsu',
       }),
     ]),
-    counter: 'straight',
   },
   rulers: {
     name: '月影双刀',
@@ -233,7 +231,6 @@ export const STYLES: Record<StyleId, Style> = {
         stage: 'fusatsu',
       }),
     ]),
-    counter: 'xcut',
   },
   harisen: {
     name: '黒曜の太刀',
@@ -272,7 +269,6 @@ export const STYLES: Record<StyleId, Style> = {
         stage: 'koori',
       }),
     ]),
-    counter: 'flat',
   },
   stapler: {
     name: '雷鳴魔銃',
@@ -320,7 +316,6 @@ export const STYLES: Record<StyleId, Style> = {
         stage: 'setsuna',
       }),
     ]),
-    counter: 'fire',
   },
   // 術の動きは1つだけ。右を向いて本を読み、左手だけで放つ。両手で放つのは、奥義と最終奥義（specials.ts、artes.ts）
   psy: {
@@ -371,7 +366,6 @@ export const STYLES: Record<StyleId, Style> = {
         stage: 'hankyo',
       }),
     ]),
-    counter: 'invoke',
   },
 };
 // 締めの光は、定義書の Slot の並び（config/finish.ts）から付ける

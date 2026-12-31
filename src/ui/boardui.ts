@@ -5,7 +5,6 @@ import {
   DARK_SHARDS,
   giftText,
   NODES,
-  RING_WEEK,
   WEB,
   PATHS,
   TRAITS,
@@ -120,7 +119,7 @@ export abstract class BoardUi extends CommandUi {
           return `<i class="area" style="--x:${(Math.sin(a) * 3).toFixed(2)};--y:${(-Math.cos(a) * 3).toFixed(2)};--c:${PATHS[p].color}">${PATHS[p].name}<b>${count(p)}</b></i>`;
         },
       ).join('')}</div></div>
-      <div class="plate path"><b>結晶盤<small>${l.web.length} / ${NODES.length}　${open < WEB.rings ? `輪${open}まで・次は${RING_WEEK[open]}週` : '全ての輪が開いた'}</small></b><button class="wide" data-a="all">全体</button></div>
+      <div class="plate path"><b>結晶盤<small>${l.web.length} / ${NODES.length}　${open < WEB.rings ? `輪${open}まで・次は${open}章の後` : '全ての輪が開いた'}</small></b><button class="wide" data-a="all">全体</button></div>
       <div class="to-side node-info" style="--c:${colour(q)}"><b>${q.ability ? '<small>能力</small>' : ''}${q.name}</b><em>${on ? '灯っている' : no || '灯せる'}</em><p class="does">${q.ability || q.also ? giftText(q) : `${PATHS[q.path].name}の方向`}</p>${diff.length ? `<div class="diff">${diff.slice(0, 6).join('')}</div>` : ''}${on ? '' : `<p>${this.price(l, q.price, true)}</p>`}</div>
       <div class="to-side tabs paths">${AROUND.map((p) => `<button class="btn tab" style="--c:${PATHS[p].color}" data-a="path-${p}" aria-label="${PATHS[p].name}">${PATHS[p].mark}<small>${count(p)}</small></button>`).join('')}</div>
       ${bar.html}

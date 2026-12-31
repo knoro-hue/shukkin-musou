@@ -10,7 +10,7 @@ import { TEXT } from '../config/dialogue';
 import { STANCES } from '../config/stance';
 import { bladeOf, timeOf } from '../config/swings';
 import { SEAL_TURNS } from '../config/bossarts';
-import { AILMENT, BOOST, BREAK, CROWD, FURY, GUARD, REACT, WEIGHT, ZEAL } from '../config/turns';
+import { AILMENT, BOOST, BREAK, CROWD, FURY, GUARD, WEIGHT, ZEAL } from '../config/turns';
 import { dirTo } from '../core/math';
 import type { Finisher, Player } from '../player/player';
 import { pawRest } from '../life/cats';
@@ -37,8 +37,8 @@ export type Command =
   | { kind: 'watch' };
 /** command 主人公の命令待ち、cat 猫の命令待ち、attack 主人公が攻撃中、defend 敵が攻撃中、watch その間 */
 export type Phase = 'command' | 'cat' | 'attack' | 'defend' | 'watch';
-/** 敵の1撃への反応 */
-export type React = 'parry' | 'dodge' | 'hurt';
+/** 敵の1撃を、防御で受けたか */
+export type React = 'guard' | 'hurt';
 
 /** 初戦の手ほどきの段。brace と hold は敵の番 */
 export type Lesson = 'attack' | 'brace' | 'guard' | 'hold' | 'tech' | 'special';
@@ -62,7 +62,7 @@ export class Fight {
   /** 手番の相手 */ actor: Foe | null = null;
   /** 主人公が打っている相手。この間、相手は元の位置へ戻らない */ private engaged = new Set<Foe>();
   /** 防御を選んだ */ guarding = false;
-  /** 見切り・受け流しの後で、次の攻撃が必ず会心になる */ opened = false;
+  /** 防御で攻撃を受けた後で、次の攻撃が必ず会心になる */ opened = false;
   /** まだ1度も攻撃していない */ fresh = true;
   /** 疾風で続けて動けるまでに、数えた番 */ private beat = 0;
   /** 道具を1つ減らす。無ければ false */ onItem: (id: ItemId) => boolean = () => false;
@@ -123,7 +123,7 @@ export class Fight {
     for (const f of this.w.foes)
       if (!this.who.has(f)) {
         this.who.set(f, this.keys);
-        this.turns.push({ key: this.keys, pace: 1, wait: 0.55 + this.keys * 0.13 + Math.random() * 0.2 });
+        this.turns.push({ key: this.keys, pace: 1, wait: 0.34 + this.keys * 0.14 + Math.random() * 0.2 });
         this.keys++;
       }
   }
@@ -554,15 +554,6 @@ export class Fight {
     this.w.events.act(f.name, a.name, !!a.heavy);
   }
 
-  /** 敵の1撃に、自動でどう反応するか。大技は受け流せない */
-  react(a: FoeAct): React {
-    // 手ほどきでは、1度打たれてから、防御で受け流す
-    if (this.lesson) return this.guarding && !a.heavy ? 'parry' : 'hurt';
-    const of = (q: { base: number; guard: number }) => q.base * this.p.nimble + (this.guarding ? q.guard : 0),
-      r = Math.random(),
-      parry = a.heavy ? 0 : of(REACT.parry);
-    return r < parry ? 'parry' : r < parry + of(REACT.dodge) ? 'dodge' : 'hurt';
-  }
   /** カメラが体の中へ入ってしまう相手だけを隠す。それ以外は、手前にいても消さない（1人を狙う幻影の連打の間だけは、前をふさぐ人も隠す） */
   clearView(x: number, z: number) {
     const far = (f: Foe) => Math.hypot(f.x - x, f.z - z),

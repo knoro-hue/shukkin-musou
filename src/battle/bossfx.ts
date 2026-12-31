@@ -14,7 +14,7 @@ export function unleash(w: World, f: At, p: At, el: Element) {
   B.circle(f.x, 0.02, f.z, 3.2, el, 1.6, 2);
   B.circle(p.x, 0.02, p.z, 1.8, el, 1.5, -2);
   B.converge(f.x, 1.4, f.z, 46, 4, el);
-  B.sign({ x: f.x, y: 1.9, z: f.z }, 1.9, 6, dirTo(f.x, f.z, p.x, p.z), el, 1.3);
+  B.sign({ x: f.x, y: 1.9, z: f.z }, 1.9, 6, dirTo(f.x, f.z, p.x, p.z), el, 0.4);
   B.light(f.x, f.z, 8, el.a, 2);
   w.fx.punch(0.5);
 }

@@ -168,10 +168,12 @@ export class Foe {
     this.arts = k.arts.map(force);
     if (k.ult) this.arte = force(k.ult.act);
   }
+  /** 名のある相手の id */ key = '';
   /** 固有技の一式。名のある相手だけが持つ（config/bossarts.ts） */ kit: BossKit | null = null;
   private arts: FoeAct[] = [];
   /** 次の番に大技を放つ構え */ charged = false;
   /** いまの段階。0 が始め */ stage = 0;
+  /** 段階が変わった直後の、顔の帯で見せるひと言 */ vow = '';
   private rages = 0;
   /** 体力が区切りまで減っていれば、次の段階へ移る */
   private ascend() {
@@ -183,9 +185,9 @@ export class Foe {
     this.hp = Math.min(this.maxHp, this.hp + this.maxHp * (q.heal ?? 0));
     this.guard = this.maxGuard;
     this.turns = -1;
-    const { fx, events } = this.w,
+    const { fx } = this.w,
       { el } = this.kit!;
-    events.toast(`「${q.line}」`, 2.4);
+    this.vow = q.line;
     fx.blaze.slam(this.x, this.z, 2.8, el);
     fx.blaze.pillar(this.x, this.z, 1.2, 7, el, 0.9);
     fx.blaze.dome(this.x, 0.2, this.z, 3, el, 0.6);
@@ -259,8 +261,8 @@ export class Foe {
   acted(a: FoeAct) {
     if (a.kind === 'charge' || a.kind === 'buff') this.brace(a);
   }
-  /** 技を完璧にかわされた。true なら、その場で体勢を崩す */
-  whiffed(_a: FoeAct) {
+  /** 技を防御で受け止められた。true なら、その場で体勢を崩す */
+  blunted(_a: FoeAct) {
     return false;
   }
   /** これより下へは減らない */
@@ -723,7 +725,8 @@ export class Mob extends Foe {
     this.pace = d.pace;
     this.radius = d.radius;
     this.steady(BREAK.mob);
-    this.kit = KITS[civil?.who ?? ''] ?? null;
+    this.key = civil?.who ?? '';
+    this.kit = KITS[this.key] ?? null;
     if (!civil?.bare) this.wield(ARM_OF[civil?.who ?? ''] ?? d.arm, d.might);
   }
 }

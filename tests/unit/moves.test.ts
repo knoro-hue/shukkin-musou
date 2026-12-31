@@ -73,13 +73,6 @@ describe('武器ごとの技', () => {
     expect([m.name, m.hits, m.hold, m.still]).toEqual(['天翔兜割', ['down'], 0.15, true]);
     expect(m.high).toBeGreaterThan(2);
   });
-  it('反撃は、蹴りや宙返りを使わず、その武器の振りで打つ', () => {
-    for (const [id, s] of all) {
-      const b = bladeOf(s.counter).s;
-      expect([!!b.foot, !!b.air], `${id} ${s.counter}`).toEqual([false, false]);
-      expect(!!b.shot, id).toBe(s.far);
-    }
-  });
   it('攻撃は、どの武器も1撃だけ', () => {
     for (const [id, s] of all) {
       expect(s.attack.hits.length, id).toBe(1);

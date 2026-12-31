@@ -11,7 +11,7 @@ const I = (n: string) => BONES.indexOf(n),
   TRUNK = ['spine', 'torso', 'neck', 'head'];
 const refs = (id: StyleId) => {
   const s = STYLES[id];
-  return [...new Set<SwingRef>([s.attack, ...s.techs].flatMap((m) => m.hits).concat(s.counter))];
+  return [...new Set<SwingRef>([s.attack, ...s.techs].flatMap((m) => m.hits))];
 };
 
 describe('姿勢の上限', () => {

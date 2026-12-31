@@ -12,6 +12,7 @@ import {
   type AbilityId,
 } from '../../src/config/crystal';
 import { oldPrice } from '../../src/config/oldboard';
+import { SAGA } from '../../src/story/saga';
 import { blockOf, buyShard, fillBoard, isNext, light, ringsOf, traitsOf } from '../../src/life/crystal';
 import { newLife, reviveLife } from '../../src/life/life';
 import { bodyOf, totalOf } from '../../src/life/total';
@@ -56,15 +57,14 @@ describe('結晶盤', () => {
     const L = NODES.flatMap((q) => (q.ability ? [q.ability] : []));
     expect([...L].sort()).toEqual((Object.keys(ABILITIES) as AbilityId[]).sort());
   });
-  it('内側から順に、1つずつしか灯せない。外の輪は、週がたつと開く', () => {
+  it('内側から順に、1つずつしか灯せない。外の輪は、メインストーリーを1章終えるごとに開く', () => {
     const l = rich(),
       line = NODES.filter((q) => q.spoke === NODES.find((o) => o.ability === 'ignite')!.spoke).sort(
         (a, b) => a.ring - b.ring,
       );
-    l.day = 1;
     expect(ringsOf(l)).toBe(1);
-    expect(light(l, line[1])).toContain('第3週');
-    l.day = 7 * 39 + 1;
+    expect(light(l, line[1])).toContain('第1章');
+    l.saga.at = SAGA.length;
     expect(ringsOf(l)).toBe(WEB.rings);
     expect(light(l, line[1])).toContain('内側');
     for (const q of line) {
@@ -75,13 +75,10 @@ describe('結晶盤', () => {
     }
     expect(light(l, line[0])).not.toBe('');
     expect(bodyOf(l, KIT).abilities.has('ignite')).toBe(true);
-    // いつでも、開いている輪の数だけ。だんだん増える
-    let was = 0;
-    for (let w = 1; w <= 52; w++) {
-      l.day = (w - 1) * 7 + 1;
-      expect(ringsOf(l)).toBeGreaterThanOrEqual(was);
-      was = ringsOf(l);
-    }
+    // 章を終えるごとに、1つずつ開く
+    const seen = new Set<number>();
+    for (l.saga.at = 0; l.saga.at <= SAGA.length; l.saga.at++) seen.add(ringsOf(l));
+    expect([...seen]).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
   it('お金やカケラが足りなければ、1つも灯さない', () => {
     const l = newLife(1);
@@ -118,7 +115,7 @@ describe('結晶盤', () => {
   });
   it('灯す前に見せた値のとおりに変わる', () => {
     const l = rich();
-    l.day = 7 * 45;
+    l.saga.at = SAGA.length;
     for (const q of [...NODES].sort((a, b) => a.ring - b.ring)) {
       if (l.web.includes(q.id)) continue;
       const was = totalOf(l, KIT),

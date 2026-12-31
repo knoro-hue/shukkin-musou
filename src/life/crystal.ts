@@ -4,7 +4,6 @@ import {
   NO_TRAITS,
   NODE,
   NODES,
-  RING_WEEK,
   START,
   TRAIT_IDS,
   TRAIT_MAX,
@@ -15,11 +14,12 @@ import {
 } from '../config/crystal';
 import { OLD_LEN, OLD_LEVEL, OLD_RIM, OLD_ORBS, OLD_PATHS, oldPrice } from '../config/oldboard';
 import { lacking, pay, repay } from './arms';
-import { weekOf, type Life } from './life';
+import { chaptersOf } from '../story/saga';
+import type { Life } from './life';
 
 export const isLit = (l: Life, id: string) => id === CORE || l.web.includes(id);
-/** いま開いている輪の数。強くてニューゲームでは、始めから全部 */
-export const ringsOf = (l: Life) => (l.plus ? WEB.rings : RING_WEEK.filter((w) => weekOf(l.day) >= w).length);
+/** いま開いている輪の数。メインストーリーを1章終えるごとに1つ増える。強くてニューゲームでは、始めから全部 */
+export const ringsOf = (l: Life) => (l.plus ? WEB.rings : Math.min(WEB.rings, 1 + chaptersOf(l)));
 /** 同じ放射線の、1つ内側の結晶 */
 const innerOf = (q: Node) => (q.ring === 1 ? CORE : INNER.get(q.id)!);
 const INNER = new Map(
@@ -33,7 +33,7 @@ export const isNext = (l: Life, q: Node) => !isLit(l, q.id) && q.ring <= ringsOf
 /** 灯せない理由。灯せるなら空文字 */
 export function blockOf(l: Life, q: Node): string {
   if (isLit(l, q.id)) return 'もう灯っている';
-  if (q.ring > ringsOf(l)) return `この輪は第${RING_WEEK[q.ring - 1]}週に開く`;
+  if (q.ring > ringsOf(l)) return `メインストーリー第${q.ring - 1}章を終えると開く`;
   if (!isLit(l, innerOf(q))) return '1つ内側の結晶が先';
   const no = lacking(l, q.price);
   return no ? `${no}が足りない` : '';

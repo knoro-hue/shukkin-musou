@@ -1451,6 +1451,35 @@ button {
   font-size: min(11cqw, calc(60cqw / var(--n)));
   text-shadow: 0 0 12px #4aa8ff;
 }
+/* 敵の帯。色は、その相手の技の色（--foe）を画面の側が渡す */
+#cut.menacing .band {
+  --a: color-mix(in srgb, var(--foe) 45%, var(--void));
+  --b: var(--foe);
+}
+#cut.menacing .plate {
+  background: linear-gradient(
+    100deg,
+    var(--void) 0 30%,
+    color-mix(in srgb, var(--foe) 40%, var(--void)) 70%,
+    var(--foe)
+  );
+}
+#cut.menacing.finale .plate {
+  background: none;
+}
+#cut.menacing .plate b,
+#cut.menacing.finale .plate b {
+  text-shadow:
+    0 0 20px var(--foe),
+    0 6px 0 var(--void);
+}
+#cut.menacing .arc .glow {
+  stroke: var(--foe);
+  stroke-opacity: 0.5;
+}
+#cut.menacing .arc .fork {
+  stroke: var(--foe);
+}
 #intro {
   position: absolute;
   inset: 0;

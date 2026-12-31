@@ -14,7 +14,7 @@ export const TOUGH = {
   crowd: { hp: 3, power: 2 },
   elite: { hp: 3, power: 1.9 },
   strong: { hp: 1.9, power: 1.15 },
-  boss: { hp: 2, power: 1.15 },
+  boss: { hp: 1.45, power: 1 },
 };
 /** 本筋の戦いは避けられないので、負けるたびに相手の威力を下げる。1回ごとの割合と、下限 */
 export const MERCY = { step: 0.12, min: 0.5 };

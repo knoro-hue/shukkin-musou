@@ -1245,6 +1245,40 @@ export const SHOTS = {
     shift: 0.06,
     sec: 1.4,
   }),
+  /** 名のある相手の大技。wide は真横からの引き、up は床からの見上げ、hit は打たれた瞬間 */
+  boss: {
+    wide: s({
+      see: ['hero', 'foe'],
+      yaw: [1.5, 1.15],
+      dist: [5, 4.4],
+      height: [1.1, 0.9],
+      fov: [58, 52],
+      roll: [0.07, -0.04],
+      sec: 1.2,
+      hand: 1.4,
+    }),
+    up: s({
+      see: ['foe'],
+      yaw: [2.6, 2.9],
+      dist: [3.4, 4],
+      height: [0.35, 0.35],
+      on: [1, 1],
+      look: [1.5, 1.9],
+      fov: [62, 66],
+      low: true,
+      rise: 1,
+      sec: 0.8,
+    }),
+    hit: s({
+      see: ['hero', 'foe'],
+      yaw: [0.9, 1.5],
+      dist: [4.6, 5.6],
+      height: [1.6, 1.9],
+      fov: [54, 58],
+      sec: 0.7,
+      hand: 1.6,
+    }),
+  },
   /** 敵が大技をためる */
   menace: s({
     see: ['foe'],

@@ -40,6 +40,7 @@ export class Boss extends Foe {
     this.radius = d.radius;
     this.pace = d.pace;
     this.poise = 1;
+    this.key = who;
     this.kit = KITS[who] ?? null;
     if (ARM_OF[who]) this.wield(ARM_OF[who], d.might);
     this.steady(BREAK.boss);
@@ -106,9 +107,9 @@ export class Boss extends Foe {
   }
 }
 
-/** 松浦。疾走斬りを完璧にかわすと、体勢を崩す */
+/** 松浦。突進を防御で受け止めると、体勢を崩す */
 class MeetingBoss extends Boss {
-  whiffed(a: FoeAct) {
+  blunted(a: FoeAct) {
     return a.kind === 'rush';
   }
 }
@@ -156,6 +157,7 @@ class HankoBoss extends Boss {
   }
   private rage() {
     this.phase = 2;
+    this.vow = 'マダ……オワラナイ……';
     this.pace *= 1.12;
     audio.sfx('shout');
     audio.play('rage');

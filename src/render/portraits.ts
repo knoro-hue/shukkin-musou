@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { BOSSES, BOSS_ORDER, type BossId } from '../config/bosses';
 import type { Element } from '../config/look';
 import { bossModel, heroModel } from './models';
+import type { CharModel } from './rig';
 import { makeCanvas } from './textures';
 import { AVATAR } from './vrm';
 
@@ -112,6 +113,64 @@ function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: 
   sun.dispose();
   back.dispose();
   return { rt, W, H };
+}
+/**
+ * 名のある相手の、カットインの顔。戦いに立っているその人を借りて、幕の裏で1枚だけ描く。
+ * 下からの光で影を濃くし、見下ろす角度で写す
+ */
+export function renderMenace(r: THREE.WebGLRenderer, m: CharModel, el: Element): string {
+  const W = 1180,
+    H = 560,
+    rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }),
+    home = m.group.parent,
+    was = { p: m.group.position.clone(), r: m.group.rotation.clone() };
+  rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene(),
+    cam = new THREE.PerspectiveCamera(24, W / H, 0.05, 60),
+    sun = new THREE.DirectionalLight(0xffffff, 2),
+    under = new THREE.DirectionalLight(el.a, 2.4),
+    back = new THREE.DirectionalLight(el.b, 2);
+  sun.position.set(2.4, 2.6, 2.4);
+  under.position.set(-2, -2.4, 2);
+  back.position.set(-2.4, 2, -2.4);
+  scene.add(sun, under, back, new THREE.HemisphereLight(0xc0c8e0, 0x402030, 0.9));
+  const old = r.getRenderTarget(),
+    clear = r.getClearColor(new THREE.Color()),
+    alpha = r.getClearAlpha(),
+    big = !!m.bone.armA1;
+  scene.add(m.group);
+  m.group.position.set(0, 0, 0);
+  m.group.rotation.set(0, 0.5, 0);
+  m.pose(big ? 'robot' : 'stand', 0.2, 999);
+  m.update(1);
+  if (!big) {
+    m.bone.head.rotateY(-0.2);
+    m.bone.head.rotateX(0.14);
+    m.bone.head.rotateZ(0.09);
+  }
+  m.group.updateMatrixWorld(true);
+  const head = m.bone.head.getWorldPosition(new THREE.Vector3()),
+    k = m.height / 1.75,
+    high = big ? m.height * 0.62 : 0.27 * k,
+    d = high / 2 / Math.tan((cam.fov * Math.PI) / 360),
+    y = big ? m.height * 0.66 : head.y + 0.066 * k,
+    x = (big ? 0 : head.x) + high * 0.45;
+  cam.position.set(x, y - 0.2 * d, (big ? 0 : head.z) + d);
+  cam.lookAt(x, y, big ? 0 : head.z);
+  cam.rotateZ(0.08);
+  r.setRenderTarget(rt);
+  r.setClearColor(0x000000, 0);
+  r.clear();
+  r.render(scene, cam);
+  const out = grab(r, rt, W, H);
+  rt.dispose();
+  r.setRenderTarget(old);
+  r.setClearColor(clear, alpha);
+  home?.add(m.group);
+  m.group.position.copy(was.p);
+  m.group.rotation.copy(was.r);
+  for (const l of [sun, under, back]) l.dispose();
+  return out;
 }
 /** その場で描いて、出来上がるまで待つ。先に用意できていないときだけ使う */
 export function renderCutin(

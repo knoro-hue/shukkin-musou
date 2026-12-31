@@ -38,7 +38,7 @@ export const BOSSES: Record<BossId, BossDef> = {
     track: 'boss',
     openLine: 'では、会議のための会議を始める',
     defeat: 'この件は……持ち帰ります……',
-    hint: '疾走斬りをかわせば、体勢が崩れる！防御が有効だ',
+    hint: '突進は、防御で受け止めろ！体勢が崩れる',
     accent: '#ff5a3c',
   },
   C: {
@@ -67,12 +67,12 @@ export const BOSSES: Record<BossId, BossDef> = {
     hp: 910,
     pace: 1.04,
     radius: 0.46,
-    might: 22,
+    might: 18,
     light: { sky: 0xff7a48, ground: 0x6a1c08, key: 0xffb880, bg: 0x461004 },
     track: 'boss',
     openLine: '朝礼だァ！声が小さい！',
     defeat: '定時で……帰って……よし……',
-    hint: '大斧の薪割りは受け流せない。防御で耐えろ！',
+    hint: '気合をためるほど強くなる。長引かせるな！',
     accent: '#ff8a1e',
   },
   H: {
@@ -98,14 +98,14 @@ export const BOSS_ORDER: BossId[] = ['M', 'C', 'G', 'H'];
 /** ハンコリオンの技。どれも1回だけ当たる。使い分けの決まりは battle/bosses.ts。ほかの幹部は、武器の技（foearms.ts）を使う */
 export const BOSS_ACTS = {
   H: {
-    slam: { name: '承認印', kind: 'slam', dmg: 18, beats: [1.1], heavy: true },
-    slam2: { name: '二重承認', kind: 'slam', dmg: 22, beats: [1.2], heavy: true },
-    barrage: { name: '書類の嵐', kind: 'shot', dmg: 20, beats: [1], drain: 30 },
-    slam2x: { name: '朱印・天墜', kind: 'slam', dmg: 34, beats: [1.35], heavy: true, cut: 0.5 },
-    cage: { name: '朱肉の檻', kind: 'quake', dmg: 0, beats: [1.05], share: 0.4, seal: 'tech' },
-    zone: { name: '差し戻し', kind: 'quake', dmg: 18, beats: [1.05], root: true, heavy: true },
+    slam: { name: '承認印', kind: 'slam', dmg: 18, beats: [0.5], heavy: true },
+    slam2: { name: '二重承認', kind: 'slam', dmg: 22, beats: [0.45], heavy: true },
+    barrage: { name: '書類の嵐', kind: 'shot', dmg: 20, beats: [0.5], drain: 30 },
+    slam2x: { name: '朱印・天墜', kind: 'slam', dmg: 34, beats: [0.7], heavy: true, cut: 0.5 },
+    cage: { name: '朱肉の檻', kind: 'quake', dmg: 0, beats: [0.5], share: 0.4, seal: 'tech' },
+    zone: { name: '差し戻し', kind: 'quake', dmg: 18, beats: [0.5], root: true, heavy: true },
     count: { name: '最終承認まで', kind: 'count', dmg: 0, beats: [0.7] },
-    final: { name: '最終承認', kind: 'final', dmg: 80, beats: [1.6], heavy: true, pierce: true, cut: 1 },
+    final: { name: '最終承認', kind: 'final', dmg: 80, beats: [1.1], heavy: true, pierce: true, cut: 1 },
   },
 } satisfies Record<'H', Record<string, FoeAct>>;
 export const BOSS_RULE = {

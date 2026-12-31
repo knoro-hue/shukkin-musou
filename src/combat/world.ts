@@ -37,6 +37,8 @@ export interface WorldEvents {
   /** 奥義の最後の一撃の前。顔と決め台詞を大きく出す。key は声の鍵 */
   finale(text: string, key: string, grand: boolean): void;
   cutin(title: string, line: string, el: Element, sec?: number): void;
+  /** 敵の顔の帯。title が空なら、ひと言だけを大きく叩きつける */
+  menace(title: string, line: string, f: Foe): void;
   /** 詠唱と決め台詞の字幕。hit は決め台詞 */
   verse(text: string, hit: boolean): void;
   /** 技名を、画面の上に大きく出す */ headline(name: string, sec: number): void;
