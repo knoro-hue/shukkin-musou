@@ -5,7 +5,7 @@
       "chant": "[cool, calm, low intonation]{}",
       "release": "[cold, sharp, commanding]<forceful>{}</forceful>",
       "cry": "[cold, fierce, commanding shout]<forceful>{}</forceful>",
-      "win": "[cool, composed]{}",
+      "win": "[cold, majestic, low intonation]{}",
       "shout": "[cool, sharp shout]<forceful>{}</forceful>",
       "hurt": "[suppressed pain, short]{}",
       "atk": [
@@ -32,7 +32,7 @@
       "chant": "[playful, mysterious]{}",
       "release": "[confident, commanding]<forceful>{}</forceful>",
       "cry": "[fierce, shouting]<forceful>{}</forceful>",
-      "win": "[amused, satisfied]{}",
+      "win": "[seductive, dark, whispering]{}",
       "shout": "[sharp, forceful shout]<forceful>{}</forceful>",
       "hurt": "[pained, breathy]{}",
       "atk": [
@@ -57,7 +57,7 @@
       "chant": "[cold, menacing]{}",
       "release": "[angry, sharp shout]<forceful>{}</forceful>",
       "cry": "[furious, shouting]<forceful>{}</forceful>",
-      "win": "[relaxed, satisfied]{}",
+      "win": "[arrogant, menacing, low]{}",
       "shout": "[furious, shouting]<forceful>{}</forceful>",
       "hurt": "[pained grunt]{}",
       "atk": [

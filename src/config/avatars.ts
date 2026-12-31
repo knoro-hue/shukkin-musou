@@ -7,6 +7,7 @@ import type { HeroId } from './heroes';
  */
 export interface AvatarDef {
   name: string;
+  /** 名前の読み */ read: string;
   en: string;
   job: string;
   note: string;
@@ -19,7 +20,8 @@ export interface AvatarDef {
 }
 export const AVATARS = {
   shino: {
-    name: 'シノ',
+    name: '志乃',
+    read: 'シノ',
     en: 'Accounting',
     job: '経理・四年目',
     note: '足が速い',
@@ -31,7 +33,8 @@ export const AVATARS = {
     power: 1,
   },
   shibu: {
-    name: 'シブ',
+    name: '紅音',
+    read: 'アカネ',
     en: 'Design',
     job: '設計・二年目',
     note: '一撃が重く、足はゆっくり',
@@ -43,7 +46,8 @@ export const AVATARS = {
     power: 1.05,
   },
   fumiriya: {
-    name: 'フミリヤ',
+    name: '遊助',
+    read: 'ユウスケ',
     en: 'General affairs',
     job: '総務・五年目',
     note: '打たれ強い',

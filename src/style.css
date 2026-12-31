@@ -1198,7 +1198,8 @@ button {
 /* 勝った後の決め台詞。顔の横に縦書き */
 #boast {
   position: absolute;
-  z-index: 19;
+  /* 戦績の幕より手前。長い台詞の終わりが暗く沈まない */
+  z-index: 31;
   top: calc(var(--st) + 28px);
   right: calc(var(--sr) + 20px);
   pointer-events: none;
@@ -1213,7 +1214,7 @@ button {
   margin: 0;
 }
 #boast p + p {
-  padding-top: 1.4em;
+  padding-top: 1em;
 }
 #boast i {
   display: inline-block;
@@ -2550,6 +2551,12 @@ button {
   display: block;
   font: 700 30px/1.25 var(--mincho);
   letter-spacing: 0.12em;
+}
+.plate b small {
+  margin-left: 10px;
+  font: 500 16px var(--gothic);
+  letter-spacing: 0.06em;
+  color: var(--mid);
 }
 .plate span {
   margin-left: 12px;

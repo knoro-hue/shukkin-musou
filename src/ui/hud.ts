@@ -745,8 +745,9 @@ export abstract class Hud {
   /** 勝った後の決め台詞。顔の横に、縦書きで残す。null で消す */
   boast(text: string | null) {
     const e = this.el.boast;
-    // 読点と句点で行を替え、2行目からは少し下げる
+    // 読点と句点で行を替え、2行目からは少し下げる。2文字だけの行は、次の行につなぐ
     e.innerHTML = (text ?? '')
+      .replace(/([、。]..)、/g, '$1')
       .split(/[、。]/)
       .filter(Boolean)
       .map((q) => `<p>${[...q].map((t) => `<i>${t}</i>`).join('')}</p>`)
