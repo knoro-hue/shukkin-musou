@@ -1,11 +1,11 @@
 {
   "voices": {
     "shino": {
-      "caption": "やや高めの、凛々しくて冷たい女性の声。感情を抑えた、低い抑揚の、かっこいい話し方。アニメの女騎士。",
-      "chant": "[cool, calm, low intonation]{}",
+      "caption": "やや高めの、凛々しくて冷たい女性の声。芯が強く、鋭く、かっこいい話し方。アニメの女騎士。",
+      "chant": "[cool, confident, dramatic]{}",
       "release": "[cold, sharp, commanding]<forceful>{}</forceful>",
-      "cry": "[cold, fierce, commanding shout]<forceful>{}</forceful>",
-      "win": "[cold, majestic, low intonation]{}",
+      "cry": "[fierce, passionate, commanding shout]<forceful>{}</forceful>",
+      "win": "[cool, dramatic, triumphant]{}",
       "shout": "[cool, sharp shout]<forceful>{}</forceful>",
       "hurt": "[suppressed pain, short]{}",
       "atk": [
@@ -32,7 +32,7 @@
       "chant": "[playful, mysterious]{}",
       "release": "[confident, commanding]<forceful>{}</forceful>",
       "cry": "[fierce, shouting]<forceful>{}</forceful>",
-      "win": "[seductive, dark, whispering]{}",
+      "win": "[seductive, dramatic, amused]{}",
       "shout": "[sharp, forceful shout]<forceful>{}</forceful>",
       "hurt": "[pained, breathy]{}",
       "atk": [
@@ -57,7 +57,7 @@
       "chant": "[cold, menacing]{}",
       "release": "[angry, sharp shout]<forceful>{}</forceful>",
       "cry": "[furious, shouting]<forceful>{}</forceful>",
-      "win": "[arrogant, menacing, low]{}",
+      "win": "[arrogant, dramatic, menacing]{}",
       "shout": "[furious, shouting]<forceful>{}</forceful>",
       "hurt": "[pained grunt]{}",
       "atk": [
