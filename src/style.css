@@ -4613,8 +4613,3 @@ button {
 .board .paths .tab {
   color: var(--c);
 }
-/* 外している能力 */
-.lattice .tags .mute {
-  text-decoration: line-through;
-  opacity: 0.7;
-}

@@ -1,4 +1,3 @@
-import { ABILITY } from '../config/crystal';
 import { restShapes } from '../render/smooth';
 import { signed, yen } from '../life/life';
 import { tire } from '../life/fatigue';
@@ -658,10 +657,6 @@ export abstract class BattleFlow extends HomeFlow {
       const hp = p.maxHp;
       this.grown();
       p.heal(p.maxHp - hp);
-      if (p.can('victory')) {
-        p.heal(p.maxHp * ABILITY.victory);
-        p.gauge = Math.max(p.gauge, Math.min(p.gaugeTop, p.gauge + p.gaugeTop * ABILITY.victory));
-      }
     }
   }
   /** 勝った後の段と、その進み具合 */

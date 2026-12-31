@@ -2,7 +2,7 @@ import { reviveTired } from './fatigue';
 import { WEAPONS } from '../config/weapons';
 import { elementOf, type ElementId } from '../config/elements';
 import { BILLS, DEBT, WORK_UP } from '../config/grow';
-import { START, type AbilityId, type PathId } from '../config/crystal';
+import { START, type PathId } from '../config/crystal';
 import { freshBody, reviveBody } from './training';
 import { freshCloset, type Closet } from '../config/wear';
 import { reviveCloset } from './closet';
@@ -77,8 +77,7 @@ export interface Life {
   shards: Partial<Record<ShardId, number>>;
   /** 鑑定の点数。引く・倒す・打ち直すたびに増え、武器に良い効果が付きやすくなる */ craft: number;
   felled: Partial<Record<string, number>>;
-  /** 結晶盤の、灯した結晶と、外している能力 */ web: string[];
-  mute: AbilityId[];
+  /** 結晶盤の、灯した結晶 */ web: string[];
   /** 盤の作り替えで返した分を、まだ知らせていない */ rebuilt?: boolean;
   /** 持っている道具 */ bag: Bag;
   /** 迎えた猫、連れて行く猫、最後に食べた日・なでた日・身代わりになった日 */
@@ -142,7 +141,6 @@ export const newLife = (
     craft: 0,
     felled: {},
     web: [...START],
-    mute: [],
     bag: { ...STARTER_BAG },
     cats: { [CAT_IDS[0]]: freshCat(CAT_IDS[0]) },
     cat: CAT_IDS[0],

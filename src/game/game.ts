@@ -18,7 +18,7 @@ import { lockPiece, recast, sellPiece, undoCast, usePiece } from '../life/affix'
 import { rankUp, unlock } from '../life/arms';
 import { ITEMS } from '../config/items';
 import { held, itemNote } from '../life/items';
-import { buyShard, light, toggle } from '../life/crystal';
+import { buyShard, light } from '../life/crystal';
 import { audio, setVibrate, vibrate } from '../audio/audio';
 import type { BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
@@ -283,12 +283,7 @@ export class Game extends MenuFlow {
         undo: (g, i, fx) => this.forged(() => undoCast(this.life, g, i, fx)),
         sell: (g, i) => this.forged(() => sellPiece(this.life, g, i)),
         lock: (g, i) => this.forged(() => lockPiece(this.life, g, i)),
-        light: (q, turn) =>
-          this.forged(() => {
-            if (!turn) return light(this.life, q);
-            toggle(this.life, q.ability!);
-            return '';
-          }),
+        light: (q) => this.forged(() => light(this.life, q)),
         buyShard: (i) => this.forged(() => buyShard(this.life, i)),
         perfect: (g) => this.forged(() => perfect(this.life, g)),
       },
