@@ -67,6 +67,7 @@ export class World {
   stats!: RunStats;
   time = 0;
   /** 練習中：双方ダメージなし。calm の間は、敵が攻めない */
+  /** 初戦。主人公は倒れない */ gentle = false;
   /** calm は操作の練習。free は木人道場で、奥義も最終奥義も使い放題 */ practice: null | 'calm' | 'free' = null;
   /** ターン制の戦い。戦っていない間は null */ fight: Fight | null = null;
   /** 姿見。周りは隠しても、明かりは落とさない */ lamp = false;

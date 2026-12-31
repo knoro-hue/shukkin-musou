@@ -235,7 +235,11 @@ export class Game extends MenuFlow {
       if (k === 'bag') this.openBag(back);
       else this.ui.shortcut(k, this.actions, back);
     };
-    this.ui.onSkip = () => this.tutorial.stop(true);
+    this.ui.onSkip = () => {
+      const F = this.world.fight;
+      if (F?.lesson) F.lesson = null;
+      else this.tutorial.stop(true);
+    };
     this.ui.portraits = () => (this.portraits ??= renderPortraits(this.renderer));
     this.ui.rosterTimes = () => store.data.roster;
   }
@@ -1009,6 +1013,7 @@ export class Game extends MenuFlow {
         furyTop: p.furyTop,
         solo: p.furyCost('solo'),
       },
+      lesson: F.lesson,
       phase: F.phase,
       style: p.styleId,
       target: F.target.name,
@@ -1022,7 +1027,10 @@ export class Game extends MenuFlow {
       })),
       items: held(this.life).map(({ id, n }) => ({ id, n, name: ITEMS[id].name, note: itemNote(id) })),
       specials: (['solo', 'unit', 'arte'] as Finisher[])
-        .filter((k) => (k !== 'arte' || p.furyTop >= FURY.arte) && (k !== 'unit' || w.cat.joins))
+        .filter(
+          (k) =>
+            (k !== 'arte' || p.furyTop >= FURY.arte) && (k !== 'unit' || w.cat.joins) && (k === 'solo' || !F.lesson),
+        )
         .map((want) => {
           const no = F.blocked({ kind: 'special', want });
           return {

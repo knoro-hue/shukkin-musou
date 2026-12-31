@@ -55,6 +55,7 @@ export interface Battle {
   /** 自由に始めた喧嘩だけ、途中で逃げられる */ flee: boolean;
   /** 道をふさぐ集団 */ crowd: boolean;
   practice: boolean;
+  /** 初戦の手ほどき */ lesson: boolean;
   /** この相手に負けた回数 */ lost: number;
   /** 物語や仕事の相手 */ lead: { who?: string; foe: SpoilId };
   field: Stage;
@@ -120,7 +121,10 @@ export abstract class BattleFlow extends HomeFlow {
       for (let i = 0; i < n; i++)
         team.push({ id: 'thug', name, model: [LOOKS.oda, LOOKS.student, LOOKS.guard][i % 3] });
     };
+    // 最初の戦いは、1対1で、攻撃・防御・技・奥義をひととおり教える
+    const lesson = !this.life.taught && !this.testing && !this.sagaFight;
     if (this.sagaFight && d.id.startsWith('hiruma')) helpers(d.id === 'hiruma' ? 1 : 2, '蛭間の用心棒');
+    else if (lesson) team.length = 1;
     else if (d.id === COLLECTOR) {
       const n = this.life.repelled;
       team[0].hp = 1 + Math.min(10, n) * DEBT.tougher;
@@ -132,7 +136,8 @@ export abstract class BattleFlow extends HomeFlow {
         arena: office ? 'office' : 'street',
         team,
         crowd: d.foe === 'tourist' || d.foe === 'pack',
-        flee: !office && !this.sagaFight && d.foe !== 'collector',
+        lesson,
+        flee: !lesson && !office && !this.sagaFight && d.foe !== 'collector',
         lead: { who: d.id, foe: d.foe },
       },
       a,
@@ -200,6 +205,7 @@ export abstract class BattleFlow extends HomeFlow {
       flee: false,
       crowd: false,
       practice: false,
+      lesson: false,
       lost: 0,
       field: this.world.stage,
       back: { x: p.x, z: p.z, dir: p.dir, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge, fury: p.fury },
@@ -566,6 +572,8 @@ export abstract class BattleFlow extends HomeFlow {
     this.felled = null;
     const f = this.world.startFight();
     f.canFlee = b.flee;
+    this.world.gentle = b.lesson;
+    if (b.lesson) f.teach();
     f.onFlee = () => this.flee();
     f.onItem = (id) => !!b.practice || spendItem(this.life, id);
     this.world.fx.ring(this.player.x, this.player.z, 3, 0xffffff, 0.4);
@@ -702,6 +710,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.world.endFight();
     p.y = 0;
     this.tutorial.stop(false);
+    if (b.lesson) l.taught = true;
     if (!b.practice) {
       b.spoils = collect(l, b.fallen, b.crowd && b.fallen.length === b.team.length);
       const hp = p.maxHp;
@@ -820,6 +829,7 @@ export abstract class BattleFlow extends HomeFlow {
     w.loot.clear();
     w.stage.group.visible = this.story.group.visible = true;
     w.practice = null;
+    w.gentle = false;
     w.cam.battle = false;
     w.cam.shot = w.cam.focus = null;
     this.player.model.closeup = false;
@@ -883,11 +893,12 @@ export abstract class BattleFlow extends HomeFlow {
     this.grown();
     for (const a of this.story.actors) if (l.absent.includes(a.def.id)) a.out = true;
     this.story.refresh();
-    // 朝に戦いすぎると遅刻する
-    this.clock = Math.max(
-      this.clock,
-      Math.min(this.clockCap + (l.phase === 'commute' ? 50 : 0), this.clock + FIGHT_MIN),
-    );
+    // 朝に戦いすぎると遅刻する。初戦の分は数えない
+    if (!b.lesson)
+      this.clock = Math.max(
+        this.clock,
+        Math.min(this.clockCap + (l.phase === 'commute' ? 50 : 0), this.clock + FIGHT_MIN),
+      );
     if (this.sagaFight) {
       this.sagaFight = false;
       this.sagaWon();

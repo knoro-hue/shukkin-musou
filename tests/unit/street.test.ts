@@ -5,7 +5,7 @@ import { ROUTE } from '../../src/config/stages';
 import { railBoxes, PARTY, SPOTS } from '../../src/config/street';
 import { newLife } from '../../src/life/life';
 import { Ground } from '../../src/stage/city';
-import { isPest, NPCS, streetOf } from '../../src/story/script';
+import { FIRST, isPest, NPCS, streetOf } from '../../src/story/script';
 
 const ground = new Ground(HALL.rooms, [...HALL.rails, ...HALL.stands]),
   boxes = railBoxes(),
@@ -64,7 +64,13 @@ describe('通勤路', () => {
     expect(where.size).toBe(SPOTS.length);
     expect(n + crowd).toBeLessThan(400 * 1.3);
     expect(crowd).toBeGreaterThan(40);
-    // はじめての朝は、だれも絡んでこない
-    expect(streetOf(7, 1, false).jerks).toHaveLength(0);
+    // はじめての朝は、初戦の相手と、道の先にもう1人。夕方も必ずいる
+    for (let seed = 1; seed < 60; seed++) {
+      const first = streetOf(seed, 1, false);
+      expect(first.jerks[0]).toEqual({ id: FIRST, at: 0 });
+      expect(new Set(first.jerks.map((j) => j.id)).size).toBe(2);
+      expect(new Set(first.jerks.map((j) => j.at)).size).toBe(2);
+      expect(streetOf(seed, 1, true).jerks.length).toBeGreaterThan(0);
+    }
   });
 });

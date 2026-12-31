@@ -1,3 +1,4 @@
+import type { Lesson } from '../battle/fight';
 import { sparks } from './sparks';
 import { canDraw, railHtml, type RailKey } from './rail';
 import { FATIGUE } from '../config/fatigue';
@@ -701,8 +702,22 @@ export abstract class Hud {
     this.show('skip', !!step && step !== 'done');
     if (!step) return;
     this.toast('', 0.01);
+    this.el.skip.textContent = '練習をスキップ';
     this.el.tut.querySelector('b')!.textContent = TEXT.tutorial[step];
     this.el.tut.querySelector('em')!.textContent = step === 'done' ? '' : `練習 ${n}/3　時計は止まっています`;
+  }
+  /** 初戦の手ほどき。null で消す */
+  protected lesson(step: Lesson | null) {
+    this.show('tut', !!step);
+    this.show('skip', !!step);
+    this.el.tut.classList.toggle('lesson', !!step);
+    if (!step) return;
+    const [say, note] = TEXT.lesson[step],
+      n = { attack: 1, brace: 1, guard: 2, hold: 2, tech: 3, special: 4 }[step];
+    this.toast('', 0.01);
+    this.el.tut.querySelector('b')!.textContent = say;
+    this.el.tut.querySelector('em')!.textContent = `初戦の手ほどき ${n}/4\n${note}`;
+    this.el.skip.textContent = '手ほどきをとばす';
   }
   /** 詠唱と決め台詞の字幕。詠唱は1文字ずつ浮かび、決め台詞は一度に大きく出る */
   verse(text: string, hit: boolean) {

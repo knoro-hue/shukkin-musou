@@ -309,11 +309,12 @@ export abstract class MenuFlow extends BattleFlow {
     if (l.day === 1 && l.phase === 'commute' && !run.pos && !old) {
       this.world.cam.focus = { ...STATION_SHOT, y: 1.25, dist: 3.9, height: 1.7, z: this.player.z };
       this.world.cam.snap();
-      this.say(opening, null, (a) => {
+      this.say(opening, null, () => {
         this.save();
-        if (a.practice) this.practice();
+        this.firstFight();
       });
-    } else this.ui.toast(`${dateOf(l.day).text}　${this.def.name}`, 2);
+    } else if (!l.taught && l.phase === 'commute') this.firstFight();
+    else this.ui.toast(`${dateOf(l.day).text}　${this.def.name}`, 2);
   }
 
   protected retry() {

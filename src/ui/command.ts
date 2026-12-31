@@ -1,5 +1,5 @@
 import { putName } from './named';
-import type { Command, Phase } from '../battle/fight';
+import type { Command, Lesson, Phase } from '../battle/fight';
 import type { MoveDef, StyleId } from '../config/moves';
 import type { ItemId } from '../config/items';
 import { CAT, type PawId } from '../config/cats';
@@ -22,6 +22,7 @@ export interface Vital {
 }
 export interface FightView {
   vital: Vital;
+  /** 初戦の手ほどきの段 */ lesson: Lesson | null;
   phase: Phase;
   style: StyleId;
   /** 狙っている相手と、替えられるか */ target: string;
@@ -92,6 +93,11 @@ export abstract class CommandUi extends BattleUi {
     this.show('cmd', mine);
     this.show('order', mine || v?.phase === 'watch');
     this.show('vital', !!v);
+    const step = v?.lesson ?? null;
+    this.set('lesson', step ?? '', () => {
+      this.lesson(step);
+      this.el.cmd.dataset.lesson = step ?? '';
+    });
     if (!v) {
       this.page = 'main';
       this.act(null);
@@ -151,6 +157,7 @@ export abstract class CommandUi extends BattleUi {
   private commands(v: FightView) {
     const key = [
       this.page,
+      v.lesson,
       v.phase,
       v.style,
       v.target,
@@ -233,6 +240,8 @@ export abstract class CommandUi extends BattleUi {
     }
     A.aim = () => this.onTarget();
     A.menu = () => this.onPause();
+    if (v.lesson && this.page === 'main')
+      html = html.replace(/data-k="(\w+)" class="/g, (q, k) => `${q}${k === v.lesson ? 'hint ' : 'off '}`);
     this.el.cmd.classList.toggle('wide', this.page !== 'main');
     this.el.cmd.innerHTML = `<div class="aimrow"><button data-k="aim" class="aim${v.many ? '' : ' one'}"><small>狙い</small><b></b>${v.many ? '<em>替える</em>' : ''}</button><button data-k="menu" class="menu">メニュー</button></div>${html}`;
     putName(this.el.cmd.querySelector('.aim b')!, v.target);

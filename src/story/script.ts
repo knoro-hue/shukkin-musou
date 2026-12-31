@@ -34,12 +34,10 @@ const chat = (name: string, salt: number, lines: string[]) =>
   };
 
 /** 初日の駅前 */
-export function* opening(c: Ctx): Talk {
+export function* opening(): Talk {
   yield say(ME, `${WORLD.station}、${WORLD.exit}。今日から新しい年度だ。`);
   yield say(ME, `会社は${WORLD.building}の18階。中央通りを渡って、歩いてすぐ。`);
   yield say(ME, '来年の3月31日まで、週の頭に働いて、週末は休む。気に入らないことがあれば……その時だ。');
-  if ((yield ask('始業は9時。どうする？', ['このまま出勤する', '体を動かしておく（操作の練習）'])) === 1)
-    c.after.practice = true;
 }
 
 /** 相棒の猫。大事な場面でだけ、小声で口をはさむ */
@@ -151,6 +149,8 @@ export const PESTS: Pest[] = [
     rage: '会社員に勝てるか、やってみた！ はい、スタート！',
   },
 ];
+/** 初戦の相手。初日の駅前で、必ず絡んでくる */
+export const FIRST = 'tout';
 interface Meeting {
   id: string;
   /** SPOTS の番号 */ at: number;
@@ -166,13 +166,21 @@ export function streetOf(seed: number, day: number, evening: boolean) {
   (['tour', 'pack'] as const).forEach((id, i) => {
     if (r(20 + i) < PARTY.chance[id]) party[id] = free.pop()!;
   });
-  const n = JERK.count.find(([p]) => r(22) < p)?.[1] ?? 1,
+  // 初日の夕方は、必ずだれかいる
+  const n = Math.max(day === 1 ? 1 : 0, JERK.count.find(([p]) => r(22) < p)?.[1] ?? 1),
     jerks: Meeting[] = PESTS.map((p, i) => ({ id: p.id, r: r(24 + i) }))
       .sort((a, b) => a.r - b.r)
       .slice(0, n)
       .map(({ id }) => ({ id, at: free.pop()! }));
-  // はじめての朝は、いきなり戦いにしない
-  if (day === 1 && !evening) return { party: { tour: -1, pack: -1 }, jerks: [] };
+  // はじめての朝は、駅前の初戦の相手（FIRST）と、道の先に1人。集団は出ない
+  if (day === 1 && !evening)
+    return {
+      party: { tour: -1, pack: -1 },
+      jerks: [
+        { id: FIRST, at: 0 },
+        { id: jerks.find((q) => q.id !== FIRST)?.id ?? 'bump', at: 3 + Math.floor(r(60) * (STANDS.length - 3)) },
+      ],
+    };
   return { party, jerks };
 }
 const pestNow = (l: Life, e: boolean, id: string) => streetOf(l.seed, l.day, e).jerks.find((q) => q.id === id);

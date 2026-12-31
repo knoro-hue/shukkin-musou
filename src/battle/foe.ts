@@ -184,6 +184,9 @@ export class Foe {
   }
   /** これより下へは減らない */
   protected get floor() {
+    // 初戦の手ほどきでは、奥義を見せるまで倒れない
+    const { lesson } = this.w.fight ?? {};
+    if (lesson && lesson !== 'special') return Math.ceil(this.maxHp * 0.3);
     return 0;
   }
 
@@ -299,7 +302,8 @@ export class Foe {
     this.hush = h.hush ?? 0;
     this.taken = h.dmg * (this.broken ? BREAK.mul : 1);
     if (!this.w.practice) this.hp = Math.max(h.spare ? Math.min(1, this.hp) : this.floor, this.hp - this.taken);
-    if (this.hp > 0 && !this.broken && !this.w.practice && (this.guard -= h.crush) <= 0) this.crumble();
+    if (this.hp > 0 && !this.broken && !this.w.practice && !this.w.fight?.lesson && (this.guard -= h.crush) <= 0)
+      this.crumble();
     // 前の一撃の反応がまだなら、いまの一撃とまとめて1回だけ反応する
     if (this.late) h = { ...h, down: h.down || this.late.h.down, knock: Math.max(h.knock, this.late.h.knock) };
     this.late = null;

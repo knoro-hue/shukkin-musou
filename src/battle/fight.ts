@@ -39,6 +39,9 @@ export type Phase = 'command' | 'cat' | 'attack' | 'defend' | 'watch';
 /** 敵の1撃への反応 */
 export type React = 'parry' | 'dodge' | 'hurt';
 
+/** 初戦の手ほどきの段。brace と hold は敵の番 */
+export type Lesson = 'attack' | 'brace' | 'guard' | 'hold' | 'tech' | 'special';
+const LESSONS: Lesson[] = ['attack', 'brace', 'guard', 'hold', 'tech', 'special'];
 /** カメラがこれより近い相手は、体の内側が写るので描かない（m） */
 const SIGHT = 0.9;
 /** 大人数のとき、細かい形で描く人数 */
@@ -65,6 +68,28 @@ export class Fight {
   /** 経過した主人公の手番 */ rounds = 0;
   /** 背後へ回っている。相手はまだ気づかず、振り向かない */ lurking = false;
   /** 逃げられる戦いか */ canFlee = false;
+  /** 初戦の手ほどき。決まった順に進み、終わるか、とばすと null */ lesson: Lesson | null = null;
+  /** 手ほどきを始める。猫は見守る */
+  teach() {
+    this.lesson = 'attack';
+    this.turns = this.turns.filter((t) => t.key !== PAL);
+    this.queue();
+  }
+  /** 次の段へ。使う分のやる気と闘気は、ここで満たす */
+  private advance() {
+    if (!this.lesson) return;
+    const next = LESSONS[LESSONS.indexOf(this.lesson) + 1];
+    // 奥義で倒し切れなかったら、もう一度奥義
+    if (next) this.lesson = next;
+    if (this.lesson === 'tech') this.p.gauge = this.p.gaugeTop;
+    if (this.lesson === 'special') this.p.fury = Math.max(this.p.fury, this.p.furyCost('solo'));
+    this.queue();
+  }
+  /** 手ほどきの段に合わせて、次に動く者を決める */
+  private queue() {
+    const foe = this.lesson === 'brace' || this.lesson === 'hold';
+    for (const t of this.turns) t.wait = !!t.key === foe ? 0 : 0.5;
+  }
   private turns: Turn[] = [];
   private who = new Map<Foe, number>();
   private keys = 1;
@@ -160,6 +185,8 @@ export class Fight {
   }
   blocked(c: Command): string {
     const p = this.p;
+    if (this.lesson && (c.kind !== this.lesson || (c.kind === 'special' && c.want && c.want !== 'solo')))
+      return TEXT.lesson.wrong;
     if (c.kind === 'tech' && !this.w.practice && p.gauge < this.cost(c.m)) return 'やる気が足りない';
     if (c.kind === 'special') {
       if (p.fury < p.furyCost('solo') || this.w.practice === 'calm') return `闘気が${p.furyCost('solo')}たまると使える`;
@@ -306,6 +333,7 @@ export class Fight {
       yield* foeTurn(this, f);
       spend(t);
     }
+    if (this.lesson === 'brace' || this.lesson === 'hold') this.advance();
     this.phase = 'watch';
     this.actor = this.move = null;
   }
@@ -454,6 +482,7 @@ export class Fight {
       w.events.popup(TEXT.again, p.x, 2.7, p.z, 'perfect');
     }
     spend(turn, weight);
+    if (this.lesson && w.living.length) this.advance();
   }
   /** 戦いの最初の番に、結晶盤の能力で気力を起こす */
   private rouse() {
@@ -519,6 +548,8 @@ export class Fight {
 
   /** 敵の1撃に、自動でどう反応するか。大技は受け流せない */
   react(a: FoeAct): React {
+    // 手ほどきでは、1度打たれてから、防御で受け流す
+    if (this.lesson) return this.guarding && !a.heavy ? 'parry' : 'hurt';
     const of = (q: { base: number; guard: number }) => q.base * this.p.nimble + (this.guarding ? q.guard : 0),
       r = Math.random(),
       parry = a.heavy ? 0 : of(REACT.parry);

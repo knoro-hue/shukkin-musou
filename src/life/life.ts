@@ -28,6 +28,7 @@ export interface LogRow {
   rating: number;
 }
 export interface Life {
+  /** 初戦の手ほどきを済ませた */ taught: boolean;
   day: number;
   seed: number;
   phase: Phase;
@@ -110,6 +111,7 @@ export const newLife = (
   element: ElementId = elementOf(WEAPONS[weapon].style),
 ): Life => {
   const l: Life = {
+    taught: false,
     day: 1,
     seed,
     phase: 'commute',
@@ -165,6 +167,8 @@ export const newLife = (
 export function reviveLife(old: Partial<Life>): Life {
   const hero = old.hero && old.hero in HEROES ? old.hero : 'shino',
     l = { ...newLife(1, hero), ...old, hero };
+  // 手ほどきができる前の保存は、済ませたものとする
+  l.taught = old.taught ?? true;
   l.owned = [
     ...new Set<GearId>(['fists', ...(old.owned ?? []), ...(old.hero && old.owned ? [] : [HEROES[hero].weapon])]),
   ];

@@ -351,6 +351,8 @@ export class Player {
       return;
     }
     dmg *= PLAYER.damageTakenMul * this.taken * (guarding ? GUARD.taken * (this.gift('aegis') ? GIFT.aegis : 1) : 1);
+    // 初戦では倒れない
+    if (w.gentle) dmg = Math.min(dmg, Math.max(1, this.hp - this.maxHp * 0.4));
     if (this.can('sturdy')) dmg = Math.min(dmg, this.maxHp * ABILITY.sturdy);
     this.hp = Math.max(0, this.hp - dmg);
     this.model.flash(0xff3030, 0.14);

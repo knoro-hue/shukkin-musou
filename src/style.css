@@ -1108,6 +1108,40 @@ button {
     0 0 4px #000,
     0 1px 0 #000;
 }
+/* 初戦の手ほどき */
+#tut.lesson {
+  top: calc(var(--st) + 52px);
+}
+#tut.lesson b {
+  font-size: 19px;
+  padding: 9px 26px;
+}
+#tut.lesson em {
+  font-style: normal;
+  white-space: pre-line;
+  margin-top: 6px;
+}
+/* 敵の顔と名前に重ならない側へ */
+#tut.lesson ~ #skip {
+  right: auto;
+  left: calc(var(--sl) + 14px);
+  top: calc(var(--st) + 164px);
+}
+#cmd button.hint {
+  z-index: 1;
+  border-color: #fff;
+  animation: hint 0.5s infinite alternate;
+}
+@keyframes hint {
+  from {
+    box-shadow: 0 0 0 1px #fff;
+  }
+  to {
+    box-shadow:
+      0 0 0 4px #ffffffd0,
+      0 0 22px 6px #bfe6ff;
+  }
+}
 #skip {
   position: absolute;
   z-index: 10;

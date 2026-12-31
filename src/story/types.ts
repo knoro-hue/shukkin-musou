@@ -18,7 +18,6 @@ export interface After {
   /** 仕事を引き受けた・断った */ take?: boolean;
   /** 受け答えの出来（0〜2） */ score?: number;
   /** 集団が道をあける */ clear?: boolean;
-  practice?: boolean;
   /** 帰り方 */ home?: boolean;
   /** メインストーリーの結末 */ end?: boolean;
   /** 店の売り場を開く */ store?: StoreId;

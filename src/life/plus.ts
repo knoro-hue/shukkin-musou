@@ -14,7 +14,7 @@ import type { Life } from './life';
 
 /** 強くてニューゲームの持ち物にする。武器は全系統・全種類、結晶盤は全部灯っている */
 export function empower(l: Life): Life {
-  l.plus = true;
+  l.plus = l.taught = true;
   l.craft = FORGE.need * FORGE.max ** 2;
   l.owned = [...new Set<GearId>([...l.owned, ...(Object.keys(KINDS) as GearId[])])];
   for (const g of l.owned) {

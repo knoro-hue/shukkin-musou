@@ -7,7 +7,7 @@ import { JERK } from '../config/street';
 import { dirTo } from '../core/math';
 import { dunning, repay, yen } from '../life/life';
 import { DEBT } from '../config/grow';
-import { CAT, COLLECTOR, deliver, isPest } from '../story/script';
+import { CAT, COLLECTOR, deliver, FIRST, isPest } from '../story/script';
 import { type Actor } from '../story/story';
 import type { After, Ctx, Talk } from '../story/types';
 import { CHAPTERS, opens, REWARD, SAGA } from '../story/saga';
@@ -99,8 +99,19 @@ export abstract class TalkFlow extends Flow {
     void audio.voice.load(v);
     if (far(a) >= JERK.near) return;
     this.met.add(key(a));
+    this.accost(a);
+  }
+  /** 初日の駅前。初戦の相手が、必ず絡んでくる */
+  protected firstFight() {
+    const a = this.life.taught ? null : this.story.actor(FIRST);
+    if (a?.shown) this.accost(a);
+  }
+  /** 絡んできて、台詞の後に戦いになる */
+  private accost(a: Actor) {
+    const p = this.player,
+      v = voiceKind(a.def.id, a.def.foe);
     // 一人の相手は、目の前まで詰め寄ってくる
-    const d = far(a) || 1,
+    const d = Math.hypot(a.x - p.x, a.z - p.z) || 1,
       k = Math.min(1, 1.4 / d);
     if (!a.def.party)
       this.story.place(a, p.x + (a.x - p.x) * k, p.z + (a.z - p.z) * k, dirTo(a.x, a.z, p.x, p.z), a.def.pose);
