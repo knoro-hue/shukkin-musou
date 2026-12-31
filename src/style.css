@@ -1301,6 +1301,9 @@ button {
   font: 700 15px var(--gothic);
   color: #fff;
 }
+#cut span:empty {
+  display: none;
+}
 /* 奥義の帯。ふちに電撃、下に技名の帯 */
 #cut .arc,
 #cut .plate {

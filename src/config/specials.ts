@@ -50,7 +50,7 @@ export interface SpecialDef {
   /** 名前の読み */ read?: string;
   line: string;
   /** 狙った1人だけか、全員か。省くと全員 */ area?: 'one' | 'all';
-  /** 放つ瞬間の決め台詞。省くと技名を叫ぶ。声の鍵は、技の鍵に -cry を付けたもの */ cry?: string;
+  /** 放つ瞬間の決め台詞。省くと技名を叫ぶ。全角の空きは、帯の行の切れ目。声の鍵は、技の鍵に -cry を付けたもの */ cry?: string;
   time: number;
   /** 決めの擬音 */ word: string;
   /** 術の属性と、魔導書の紫のまま見せるか */ element?: import('./elements').ElementId;
@@ -96,10 +96,11 @@ export const still = (ref: SwingRef, at: number, post = 0.2): SpecialDef['pose']
 /** 奥義（それぞれの武器の9番目の技） */
 export const SPECIALS: Record<StyleId, SpecialDef> = {
   fists: {
-    name: '天狼・覇光掌',
-    read: 'てんろう・はこうしょう',
-    line: '吠えろ、狼よ',
+    name: '覇光掌',
+    read: 'はこうしょう',
+    line: '奥義・覇光掌',
     area: 'one',
+    cry: '天狼の咆哮を　喰らえ！',
     time: 2.9,
     word: 'ドゴォォッ',
     stage: 'tenro',
@@ -128,8 +129,9 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   harisen: {
     name: '一閃',
     read: 'いっせん',
-    line: '刃よ、凍れ',
+    line: '奥義、一閃',
     area: 'one',
+    cry: '氷に散れ',
     time: 3.3,
     word: 'ズバァンッ',
     stage: 'issen',
@@ -161,8 +163,9 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   rulers: {
     name: '双影十字斬',
     read: 'そうえいじゅうじざん',
-    line: 'これが奥義だ',
+    line: '奥義・双影十字斬',
     area: 'one',
+    cry: '我が刃　避けれるか',
     time: 3,
     word: 'ザシュゥッ',
     stage: 'soei',
@@ -198,7 +201,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   stapler: {
     name: '零距離処刑弾',
     read: 'ぜろきょりしょけいだん',
-    line: '遊びは終わりだ',
+    line: '奥義・零距離処刑弾',
     area: 'one',
     cry: '死ね',
     time: 3.1,
@@ -238,7 +241,8 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   psy: {
     name: 'クリムゾンフレア',
     read: 'くりむぞんふれあ',
-    line: '落ちろ、紅き太陽',
+    line: '奥義・クリムゾンフレア',
+    cry: '堕ちろ！紅き太陽',
     time: 3.5,
     word: 'ドゴォォォン',
     element: 'fire',

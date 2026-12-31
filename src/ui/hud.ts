@@ -794,8 +794,9 @@ export abstract class Hud {
     c.classList.toggle('last', grand);
     q('.arc').innerHTML = sparks();
     q('.plate em').textContent = q('span').textContent = q('.band b').innerHTML = '';
-    // 長い言葉は「・」で2行に分ける
-    const rows = L.length > 8 && text.includes('・') ? text.split('・') : [text];
+    // 長い言葉は、読点や「！」の切れ目で行を分ける
+    const rows =
+      L.length > 7 ? (text.match(/[^、！。　]+[、！。　]*/g) ?? [text]).map((t) => t.replace(/[、。　]$/, '')) : [text];
     c.style.setProperty('--n', String(Math.max(4, ...rows.map((t) => [...t].length))));
     let n = 0;
     q('.plate b').innerHTML = rows
@@ -852,7 +853,8 @@ export abstract class Hud {
     q(rank ? '.plate b' : '.band b').innerHTML = parts
       .map((q) => `<s>${[...q].map((t) => `<i style="--i:${n++}">${t}</i>`).join('')}</s>`)
       .join('');
-    q('span').textContent = line;
+    // 技名を名乗るだけの一言は、下の大きな技名と重ねて出さない
+    q('span').textContent = rank && line.includes(title) ? '' : line;
     c.classList.remove('hide');
     const o = { duration: long, easing: 'cubic-bezier(.15,.9,.25,1)', fill: 'both' as const };
     c.animate([{ opacity: 1 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], {
