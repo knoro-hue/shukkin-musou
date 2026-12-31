@@ -556,11 +556,12 @@ export function trim(
     t.line(
       'cloth',
       [
-        [0, top + (st.front === 'none' ? 0.004 : -0.004)],
+        [0, top + (st.front === 'none' ? 0.004 : st.front === 'half' ? -0.08 : -0.004)],
         [0, hem + 0.009],
       ],
       0.056,
-      0.0016,
+      // 前に何も重ねない服では、合わせ目の輪郭線より外へ出して隠す
+      st.front === 'none' || st.front === 'half' ? 0.0072 : 0.0016,
     );
   if (st.front === 'none') {
     // かぶって着る服は、前に何も付けない
