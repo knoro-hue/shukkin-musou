@@ -276,6 +276,7 @@ type StageShot =
   | 'skeet'
   | 'orbit'
   | 'heavenly'
+  | 'cascade'
   | 'crown'
   | 'rays'
   /** 主人公の右後ろ / 全体攻撃に共通の引き */
@@ -906,16 +907,16 @@ export const STAGES = {
     stay: true,
     path: [
       { t: 0, z: -3.1, x: 0, y: 0, face: 0 },
-      { t: 6.26, z: -3.1 },
-      { t: 6.72, z: -4.0, y: 6.4, e: -2 },
-      { t: 8.06, z: -4.1, y: 6.7 },
-      { t: 8.2, z: -4.0, y: 6.6 },
-      { t: 8.9, z: -4.4, y: 5.4, e: 1.4 },
-      { t: 9.3, z: -5.0, y: 0, e: 1.8 },
-      { t: 10.8, z: -5.0 },
+      { t: 4.26, z: -3.1 },
+      { t: 4.72, z: -4.0, y: 6.4, e: -2 },
+      { t: 6.06, z: -4.1, y: 6.7 },
+      { t: 6.2, z: -4.0, y: 6.6 },
+      { t: 6.9, z: -4.4, y: 5.4, e: 1.4 },
+      { t: 7.3, z: -5.0, y: 0, e: 1.8 },
+      { t: 8.8, z: -5.0 },
     ],
     hits: [
-      ...Array.from({ length: 62 }, (_, i) => ({
+      ...Array.from({ length: 35 }, (_, i) => ({
         at: +(1.12 + i * 0.075).toFixed(3),
         whip: 0.05,
         stop: i % 8 === 7 ? 0.04 : 0.006,
@@ -923,37 +924,36 @@ export const STAGES = {
         show: i % 2 ? ('cut' as const) : ('cut~' as const),
         art: i % 4 === 3 ? ('dent' as const) : ('jab' as const),
       })),
-      { at: 5.94, whip: 0.1, stop: 0.2, shot: true, show: 'chin', art: 'pierce' },
-      { at: 8.56, whip: 0.1, stop: 0.24, shot: true, show: 'chin', fling: [6, 9] },
+      { at: 3.94, whip: 0.1, stop: 0.2, shot: true, show: 'chin', art: 'pierce' },
+      { at: 6.56, whip: 0.1, stop: 0.24, shot: true, show: 'chin', fling: [6, 9] },
     ],
     cuts: [
       { t: 0, shot: 'idol' },
       { t: 0.96, shot: 'titan', blend: 0.14 },
-      { t: 2.3, shot: 'titanB' },
+      { t: 1.9, shot: 'titanB' },
+      { t: 2.7, shot: 'titanC' },
       { t: 3.4, shot: 'titan' },
-      { t: 4.2, shot: 'titanC' },
-      { t: 5.4, shot: 'titan' },
-      { t: 6.22, shot: 'crown', blend: 0.2 },
-      { t: 8.2, shot: 'heavenly', blend: 0.2 },
+      { t: 4.22, shot: 'crown', blend: 0.2 },
+      { t: 6.2, shot: 'heavenly', blend: 0.2 },
     ],
     cues: [
       [0.1, 'gather'],
       [0.3, 'kiai', 1.7],
-      [0.44, 'guard', 7.4],
+      [0.44, 'guard', 5.4],
       [0.6, 'line'],
-      [1.04, 'maul', 5],
-      [5.95, 'speed'],
-      [5.95, 'boom', 1.2],
-      [6.24, 'leap'],
-      [6.3, 'flame', 0.4],
-      [6.7, 'wish', 1.44],
-      [8.16, 'hurl', 0.4],
-      [8.56, 'doom', 1.5],
-      [9.3, 'dust'],
+      [1.04, 'maul', 3],
+      [3.95, 'speed'],
+      [3.95, 'boom', 1.2],
+      [4.24, 'leap'],
+      [4.3, 'flame', 0.4],
+      [4.7, 'wish', 1.44],
+      [6.16, 'hurl', 0.4],
+      [6.56, 'doom', 1.5],
+      [7.3, 'dust'],
     ],
-    end: 10.8,
+    end: 8.8,
   }),
-  tenro: {
+  tenro: timed(PACE.tenro, {
     keys: 'tenro',
     gap: 3.6,
     ref: 'straight',
@@ -988,7 +988,12 @@ export const STAGES = {
     ],
     hits: [
       { at: 1.86, whip: 0.12, stop: 0.3, by: 'footR', show: 'cut', art: 'hook' },
-      ...[3.68, 3.8, 3.92, 4.04, 4.16, 4.28].map((at) => ({ at, whip: 0.05, stop: 0.012, shot: true })),
+      ...Array.from({ length: 12 }, (_, i) => ({
+        at: +(3.68 + i * 0.06).toFixed(2),
+        whip: 0.05,
+        stop: 0.012,
+        shot: true,
+      })),
       { at: 4.46, whip: 0.1, stop: 0.2, shot: true, lie: true, fling: [0, 0] },
     ],
     cuts: [
@@ -998,6 +1003,8 @@ export const STAGES = {
       { t: 2.0, shot: 'takeoff', blend: 0.14 },
       { t: 2.44, shot: 'cradle' },
       { t: 3.5, shot: 'heavenly', blend: 0.2 },
+      // 光が太り始めたら、横へ回って、空から床までの全長を見せる
+      { t: 3.86, shot: 'cascade', blend: 0.24 },
     ],
     cues: [
       [0.1, 'kiai', 1.4],
@@ -1005,15 +1012,15 @@ export const STAGES = {
       [1.58, 'dash', 0.1],
       [1.87, 'crush'],
       [1.9, 'launch', 0.5],
-      [2.2, 'cup', 3],
-      [2.5, 'ball', 0.98],
-      [3.2, 'line'],
-      [3.54, 'skybeam', 1.1],
+      [2.2, 'cup', 4.3],
+      [2.5, 'ball', 1.6],
+      [3.1, 'line'],
+      [3.54, 'skybeam', 2.3],
       [4.46, 'boom', 2],
       [5.31, 'dust'],
     ],
     end: 6.3,
-  },
+  }),
   // --- 太刀 ---
   bassen: timed(PACE.bassen, {
     keys: 'bassen',

@@ -223,13 +223,13 @@ describe('舞台の技', () => {
     const s: Stage = STAGES.senjin;
     expect(Math.max(...s.foe!.map((m) => m.y ?? 0))).toBeGreaterThanOrEqual(20);
   });
-  it('終焉掌は、主人公が動かずに幻影が5秒近く殴り続け、それから空へ跳んで投げ落とす', () => {
+  it('終焉掌は、主人公が動かずに幻影が2.5秒殴り続け、それから空へ跳んで投げ落とす', () => {
     const S: Stage = STAGES.mumyo,
       blows = S.hits.slice(0, -1);
     expect(blows.every((h) => h.shot && !h.by)).toBe(true);
     expect(track(S.path, blows.at(-1)!.at, 'z')).toBe(S.path[0].z);
-    expect(blows.length).toBeGreaterThan(50);
-    expect(blows.at(-1)!.at - blows[0].at).toBeGreaterThan(4.5);
+    expect(blows.length).toBeGreaterThan(30);
+    expect(blows.at(-1)!.at - blows[0].at).toBeCloseTo(2.82, 1);
     expect(Math.max(...S.path.map((m) => m.y ?? 0))).toBeGreaterThan(6);
   });
   it('その場で撃つ技は、立ち位置を動かさない。扇面・掃射は宙に浮かない', () => {

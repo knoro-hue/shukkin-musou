@@ -10,7 +10,7 @@ import { BLEND, END, NOISE, type P3 } from './blaze';
  * 殴る時は、肘を背中より後ろまで引き、脇を締めたまま、胴のひねりで左右交互にまっすぐ突く。腕の残像（GHOSTS）も同じ突きをなぞる
  */
 
-/** uLow：足元の溶け際を避ける高さ。uTwist：胴のひねり。腰は少し、肩は大きく回り、顔と光の輪は相手を向いたまま。uLean：腰から上の前傾。顔だけは起こし、脚は前後に開く。飛ぶ拳は、aRun（現れ具合・後ろへ引く長さ・ゆらぎの種）で後ろへ流れる。長さが負の二の腕は、肩の側が炎に溶ける */
+/** uLow：足元の溶け際を避ける高さ。uTwist：胴のひねり。腰は少し、肩は大きく回り、顔と光の輪は相手を向いたまま。uLean：腰から上の前傾。顔は顎を引いて上目に、脚は前後に開く。飛ぶ拳は、aRun（現れ具合・後ろへ引く長さ・ゆらぎの種）で後ろへ流れる。長さが負の二の腕は、肩の側が炎に溶ける */
 const VS = `attribute float aC, aG; uniform float uLow, uTwist, uLean; varying vec3 vN, vE, vP; varying vec4 vG;
 #ifdef USE_INSTANCING
 attribute vec3 aRun;
@@ -22,7 +22,7 @@ void main(){ vG = vec4(aC, aG, 1., 0.); vP = position; vec3 p = position, no = n
 #else
   float hd = max(smoothstep(1.1, 1.34, p.y), step(.5, aG) * step(p.z, -.2)), up = smoothstep(-.2, .3, p.y), w = mix(.3, 1., smoothstep(-.1, .7, p.y)) * (1. - .8 * hd), cs = cos(w * uTwist), sn = sin(w * uTwist);
   mat2 tw = mat2(cs, -sn, sn, cs); p.xz = tw * p.xz; no.xz = tw * no.xz;
-  p.z += max(0., -.12 - p.y) * sign(position.x) * uLean * .9; tip(p, no, 1.15, -.75 * uLean * hd); tip(p, no, -.1, uLean * up);
+  p.z += max(0., -.12 - p.y) * sign(position.x) * uLean * .9; tip(p, no, 1.15, -.2 * uLean * hd); tip(p, no, -.1, uLean * up);
 #endif
   vN = normalize(R * no); vP.y += uLow; vec4 m = M * vec4(p, 1.); vE = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`,
   CUT = `uniform float uT, uK; varying vec3 vN, vE, vP; varying vec4 vG; ${NOISE}

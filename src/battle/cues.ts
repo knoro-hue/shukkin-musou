@@ -484,8 +484,15 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         y: h.y - Math.sin(down) * d,
         z: h.z + Math.cos(a) * Math.cos(down) * d,
       });
-    B.beam(h.x, h.y, h.z, a, len, 1.0, p.hue, v, 0.7, down);
-    B.beam(h.x, h.y, h.z, a, len, 0.45, HEART, v * 0.9, 0.7, down);
+    const outer = B.beam(h.x, h.y, h.z, a, len, 0.4, p.hue, v * 1.6, 0.4, down),
+      core = B.beam(h.x, h.y, h.z, a, len, 0.16, HEART, v * 1.6, 0.4, down),
+      /** 太くなる時刻（0〜1）と、その太さ */ STEP = [
+        [0, 0.5],
+        [0.36, 0.95],
+        [0.7, 1.7],
+      ];
+    let stage = 0,
+      size = 0.3;
     w.fx.release(h.x, h.y, h.z, 1, 1);
     w.fx.shock(h.x, h.y, h.z);
     w.fx.flash = Math.max(w.fx.flash, 0.5);
@@ -494,28 +501,59 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.sfx('special');
     audio.cue('boom', 1, 0.8);
     B.crack(f.x, f.z, 3, p.hue, v + 1.4);
-    often(F, Math.round(v / 0.045), 0.045, (i) => {
-      const d = 0.8 + (i % 6) * (len / 6.5),
-        q = at(d),
-        c = rand(0, 6.283);
-      B.ring(q.x, q.y, q.z, a, 0.7 + d * 0.09, p.hue, 0.26);
-      B.flare(h.x, h.y, h.z, 0.9, p.hue, 0.08);
-      // 着弾した床で、火が輪になって吹き上がる
-      for (let k = 0; k < 5; k++) {
-        const e = c + k * 1.257;
+    const n = Math.round(v / 0.03);
+    // 撃ち終わりは、細く絞れて消える
+    often(F, n + 8, 0.03, (i) => {
+      const k = i / n;
+      if (i >= n) {
+        size = i < n + 7 ? size * 0.55 : 0;
+        outer(size, 0.4);
+        return core(size * 0.4, 0.4);
+      }
+      if (stage < 2 && k >= STEP[stage + 1][0]) {
+        // 一段上がるたびに、手元と着弾の両方で衝撃が走る
+        stage++;
+        // 白黒の反転は、撃ち始めの1回だけ
+        w.fx.release(h.x, h.y, h.z, 1 + stage * 0.4, 0.5);
+        w.fx.shock(f.x, 0.6, f.z);
+        w.fx.flash = Math.max(w.fx.flash, 0.25 + stage * 0.15);
+        w.fx.punch(0.5 + stage * 0.3);
+        B.dome(f.x, 0.3, f.z, 1.2 + stage * 0.9, p.hue, 0.34);
+        B.crack(f.x, f.z, 3 + stage * 1.2, p.hue, 2);
+        w.fx.debris(f.x, f.z, 0.4, 6 + stage * 5, RUBBLE.a);
+        audio.sfx('special');
+        audio.cue('boom', 0.8 + stage * 0.2, 1.1 - stage * 0.25);
+        audio.say(p.hero, 'atk');
+        vibrate(30 + stage * 30);
+      }
+      // 段ごとに一気に太り、その後も脈打ちながら、じわじわ増す
+      size += (STEP[stage][1] * (1 + k * 0.12) - size) * 0.3;
+      const beat = size * (1 + Math.sin(i * 1.3) * 0.06);
+      outer(beat, 0.35 + k * 0.6);
+      core(beat * (0.34 + stage * 0.04), 0.35 + k * 0.6);
+      B.flare(h.x, h.y, h.z, 0.5 + size * 0.6, p.hue, 0.06);
+      B.flare(f.x, 0.6, f.z, 0.7 + size, p.hue, 0.06);
+      w.fx.addShake(0.12 + k * 0.32);
+      if (i % 3 === 0) {
+        const d = 0.8 + ((i / 3) % 6) * (len / 6.5),
+          q = at(d);
+        B.ring(q.x, q.y, q.z, a, size * (0.8 + d * 0.09), p.hue, 0.26);
+      }
+      // 着弾した床で、火が輪になって吹き上がる。段が上がるほど、広く高く
+      const c = rand(0, 6.283);
+      for (let g = 0; g < 2 + stage; g++) {
+        const e = c + (g * 6.283) / (2 + stage);
         w.fx.fire.lick({
           x: f.x + Math.cos(e) * 0.7,
           y: 0.15,
           z: f.z + Math.sin(e) * 0.7,
-          v: [Math.cos(e) * rand(3, 7), rand(2, 6), Math.sin(e) * rand(3, 7)],
-          life: rand(0.3, 0.6),
-          size: rand(0.3, 0.7),
+          v: [Math.cos(e) * rand(2, 4) * (1 + k), rand(1, 3) * (1 + k * 1.4), Math.sin(e) * rand(2, 4) * (1 + k)],
+          life: rand(0.3, 0.55),
+          size: rand(0.22, 0.44) * (1 + k * 0.8),
           rise: 3,
         });
       }
-      B.flare(f.x, 0.6, f.z, 1.5, p.hue, 0.08);
-      if (i % 3 === 0) w.fx.debris(f.x, f.z, 0.3, 4, RUBBLE.a);
-      w.fx.addShake(0.38);
+      if (i % 6 === 0) w.fx.debris(f.x, f.z, 0.3, 2 + stage, RUBBLE.a);
     });
   },
   /** 宙の相手を、細かい斬撃が刻み続ける。v は秒数 */
