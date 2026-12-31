@@ -1,6 +1,7 @@
 import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
 import { BOSS_ACTS, BOSS_RULE, BOSSES, type BossDef, type BossId } from '../config/bosses';
+import { KITS } from '../config/bossarts';
 import { TEXT } from '../config/dialogue';
 import { WEAK_BOSS } from '../config/elements';
 import type { FoeAct } from '../config/enemies';
@@ -39,6 +40,7 @@ export class Boss extends Foe {
     this.radius = d.radius;
     this.pace = d.pace;
     this.poise = 1;
+    this.kit = KITS[who] ?? null;
     if (ARM_OF[who]) this.wield(ARM_OF[who], d.might);
     this.steady(BREAK.boss);
     this.starsY = this.model.height + 0.35;
@@ -111,21 +113,6 @@ class MeetingBoss extends Boss {
   }
 }
 
-/** 尾崎。体力が多い。半分を切ると、守りを捨てて手数を増やす */
-class CostCutBoss extends Boss {
-  private hot = false;
-  takeHit(h: Hit): HitResult {
-    const r = super.takeHit(h);
-    if (this.hot || !this.alive || this.w.practice || this.hp > this.maxHp * R.spree.at) return r;
-    this.hot = true;
-    this.pace *= R.spree.pace;
-    this.w.events.toast('尾崎が、守りを捨てた！', 1.6);
-    this.w.fx.debris(this.x, this.z, 1.4, 14, 0xa0b0c0);
-    audio.sfx('break');
-    return r;
-  }
-}
-
 /** ラスボス H「ハンコリオン」。半分で第2段階、15%で最終承認の数え上げを始める */
 class HankoBoss extends Boss {
   phase: 1 | 2 | 3 = 1;
@@ -159,7 +146,9 @@ class HankoBoss extends Boss {
     }
     if (this.count === 0) return H.final;
     if (this.count > 0) return { ...H.count, name: `${H.count.name}　あと${this.count}` };
-    return this.other(this.phase === 1 ? [H.slam, H.barrage, H.zone] : [H.slam2, H.barrage, H.zone]);
+    return this.other(
+      this.phase === 1 ? [H.slam, H.barrage, H.zone, H.cage] : [H.slam2, H.slam2x, H.barrage, H.zone, H.cage],
+    );
   }
   acted(a: FoeAct) {
     if (a.kind === 'count') this.count--;
@@ -201,12 +190,11 @@ class HankoBoss extends Boss {
 }
 export function summonBoss(w: World, id: BossId, z: number): Boss {
   if (id === 'H') return new HankoBoss(w, 0, z);
-  return new { M: MeetingBoss, C: CostCutBoss, G: Boss }[id](w, id, 0, z);
+  return new { M: MeetingBoss, C: Boss, G: Boss }[id](w, id, 0, z);
 }
 
 /** 隠し強敵。札の名の技を使い分け、体力が半分を切ると切り札を出す */
 export class Joker extends Mob {
-  private second = false;
   private n = 0;
   constructor(w: World, x: number, z: number, civil: Civil) {
     super(w, 'joker', x, z, 0, civil);
@@ -216,22 +204,8 @@ export class Joker extends Mob {
     if (++this.n % 4 === 2) this.say(pick(J.lines));
     return super.choose();
   }
-  takeHit(h: Hit): HitResult {
-    const r = super.takeHit(h);
-    if (this.second || !this.alive || this.hp > this.maxHp * J.phase2At) return r;
-    this.second = true;
-    this.n = 0;
-    this.pace *= 1.15;
-    this.say(J.phase2);
-    const { fx } = this.w;
-    fx.blaze.slam(this.x, this.z, 2.8, SHADOW);
-    fx.punch(0.9);
-    fx.addShake(0.6);
-    audio.sfx('shout');
-    return r;
-  }
   update(dt: number) {
-    if (this.alive && dt > 0) this.w.fx.blaze.aura(this.x, 0, this.z, SHADOW, 0.6, this.second ? 2 : 1);
+    if (this.alive && dt > 0) this.w.fx.blaze.aura(this.x, 0, this.z, SHADOW, 0.6, this.stage ? 2 : 1);
     super.update(dt);
   }
 }

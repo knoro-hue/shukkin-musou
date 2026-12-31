@@ -20,9 +20,9 @@ export type EnemyId =
 /**
  * 敵の技の種類。swing は近づいて斬る、rush は走り抜けざまに斬る、chain は鎖の分銅を飛ばす、
  * quake は足元から広がる衝撃、arte は役職者の最終奥義。shot（書類）と slam（叩きつけ）と final はハンコリオンだけ。
- * count は攻撃ではなく、最終承認の数え上げ
+ * count は攻撃ではなく、最終承認の数え上げ。charge は大技の構え、buff は自分を強める技で、どちらも攻撃しない
  */
-type ActKind = 'swing' | 'rush' | 'chain' | 'quake' | 'arte' | 'shot' | 'slam' | 'count' | 'final';
+type ActKind = 'swing' | 'rush' | 'chain' | 'quake' | 'arte' | 'shot' | 'slam' | 'count' | 'final' | 'charge' | 'buff';
 export interface FoeAct {
   name: string;
   kind: ActKind;
@@ -32,6 +32,12 @@ export interface FoeAct {
   /** 受け流せない */ heavy?: boolean;
   /** 当たると、次の番が遅れる */ root?: boolean;
   /** 当たると減る、やる気 */ drain?: number;
+  /** 当たると減る、闘気の割合 */ cut?: number;
+  /** 当たると、しばらく使えなくなるもの */ seal?: 'tech' | 'special';
+  /** 威力の代わりに、残りの体力をこの割合だけ削る。これでは倒れない */ share?: number;
+  /** 敵の体力が、最大のこの割合だけ戻る（当てたとき、または buff） */ heal?: number;
+  /** 敵の威力が上がる割合（buff） */ rage?: number;
+  /** 「金剛の極み」の上限を破る大技 */ pierce?: boolean;
 }
 export interface EnemyDef {
   name: string;

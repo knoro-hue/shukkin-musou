@@ -10,12 +10,13 @@ import { clamp, dirTo, lerp, rand } from '../core/math';
 import { ABILITY } from '../config/crystal';
 import { ARM_REACH } from '../render/foearm';
 import { SHOTS } from '../render/director';
+import { signature, unleash } from './bossfx';
 import type { Fight, React, Script } from './fight';
 import type { Foe } from './foe';
 
 const LOVE: Element = { kind: 'light', a: 0xff5fae, b: 0xffc4e2 },
   /** 敵の衝撃や光線の色 */ glow = (f: Foe): Element =>
-    f.id === 'maid' ? LOVE : f.id === 'joker' ? SHADOW : ELEMENTS.fists,
+    f.kit?.el ?? (f.id === 'maid' ? LOVE : f.id === 'joker' ? SHADOW : ELEMENTS.fists),
   ease = (k: number) => k * k * (3 - 2 * k);
 
 /** 主人公の守りの動き */
@@ -103,7 +104,7 @@ export function* foeTurn(F: Fight, f: Foe): Script {
   if (!f.enter('act')) return;
   F.phase = 'watch';
   F.announce(a, f);
-  if (a.kind === 'count') {
+  if (a.kind === 'count' || a.kind === 'charge' || a.kind === 'buff') {
     yield* prelude(F, f);
     f.acted(a);
     f.enter('idle');
@@ -118,7 +119,7 @@ export function* foeTurn(F: Fight, f: Foe): Script {
     f.dir = f.dirToPlayer;
     D.step();
   });
-  if (a.kind === 'arte') yield* gather(F, f, D);
+  if (a.kind === 'arte') yield* gather(F, f, D, a);
   F.director.play(SHOTS.foe, p, f, side);
 
   // 近づく
@@ -194,6 +195,8 @@ export function* foeTurn(F: Fight, f: Foe): Script {
     }
     if (a.kind === 'chain') reel(f, 0, p);
     strikeFx(F, f, a, el);
+    if (f.kit && (a.kind === 'arte' || f.kit.arts.some((o) => o.name === a.name)))
+      signature(w, f, p, el, f.kit.look, a.kind === 'arte');
     const r = settle(F, f, a, c.react);
     if (r === 'parry') parried++;
     if (r === 'hurt') D.hurt();
@@ -365,7 +368,8 @@ function settle(F: Fight, f: Foe, a: FoeAct, r: React): React {
     return r;
   }
   const was = p.hp;
-  p.receive(a.dmg * f.power * GUARD.might, f.x, f.z, F.guarding);
+  if (a.share) p.scrape(a.share * (F.guarding ? GUARD.taken : 1));
+  else p.receive(a.dmg * f.power * GUARD.might, f.x, f.z, F.guarding, a.pierce);
   p.addFury((Math.max(0, was - p.hp) / p.maxHp) * FURY.hurt);
   // 茨：減らされた体力の何倍かを返す
   if (p.fx('thorns') && was > p.hp && !p.isDown) {
@@ -377,6 +381,15 @@ function settle(F: Fight, f: Foe, a: FoeAct, r: React): React {
   if (a.root && !p.isDown) {
     F.delay(AILMENT.root);
     w.events.toast(TEXT.rootedTip, 1.4);
+  }
+  if (a.heal && f.alive) f.mend(a.heal);
+  if (a.seal && !p.isDown) {
+    F.seal(a.seal);
+    w.events.toast(`${TEXT.sealed[a.seal]}！`, 1.6);
+  }
+  if (a.cut && p.fury >= 1) {
+    p.fury *= 1 - a.cut;
+    w.events.popup(TEXT.cutFury, p.x, 3.2, p.z, 'bad');
   }
   if (a.drain) {
     p.gauge = Math.max(0, p.gauge - a.drain);
@@ -485,22 +498,31 @@ function* prelude(F: Fight, f: Foe): Script {
   const { p, w } = F;
   F.director.play(SHOTS.menace, f, p);
   audio.sfx('warn');
-  yield* F.wait(0.75, () => {
-    f.act(f.idlePose, f.t, 14);
+  if (f.kit) {
+    w.fx.blaze.circle(f.x, 0.02, f.z, 2.2, glow(f), 1.2, 1.6);
+    w.fx.blaze.converge(f.x, 1.2, f.z, 24, 2.6, glow(f));
+  }
+  yield* F.wait(f.kit ? 0.95 : 0.75, () => {
+    f.act(f.kit ? 'charge' : f.idlePose, f.t, 14);
     w.fx.blaze.aura(f.x, 0, f.z, glow(f), 0.8, 2);
     w.fx.addShake(0.12);
     p.model.pose(p.stance, w.time, 14);
   });
 }
 /** 最終奥義の前の溜め。気をまとい、床が鳴る */
-function* gather(F: Fight, f: Foe, D: Defence): Script {
+function* gather(F: Fight, f: Foe, D: Defence, a: FoeAct): Script {
   const { p, w } = F,
     el = glow(f);
   F.director.play(SHOTS.menace, f, p);
   audio.sfx('shout');
   w.fx.blaze.pillar(f.x, f.z, 0.9, 5, el, 0.8);
   w.fx.ring(f.x, f.z, 5, el.b, 0.6);
-  yield* F.wait(0.85, () => {
+  // 固有の大技は、技名を大きく出し、足もとに陣を敷く
+  if (f.kit?.ult) {
+    w.events.headline(a.name.replace(/^.*・(?=...)/, ''), 1.7);
+    unleash(w, f, p, el);
+  }
+  yield* F.wait(f.kit?.ult ? 1.25 : 0.85, () => {
     f.act('charge', f.t, 14);
     f.dir = f.dirToPlayer;
     w.fx.blaze.aura(f.x, 0, f.z, el, 1, 3);

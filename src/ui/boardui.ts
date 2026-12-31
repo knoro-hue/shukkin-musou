@@ -5,6 +5,8 @@ import {
   DARK_SHARDS,
   giftText,
   NODES,
+  RING_WEEK,
+  WEB,
   PATHS,
   TRAITS,
   amount,
@@ -12,7 +14,7 @@ import {
   type TraitId,
 } from '../config/crystal';
 import { STORES } from '../config/items';
-import { blockOf, isLit, isNext, routeTo, sumOf } from '../life/crystal';
+import { blockOf, isLit, isNext, ringsOf } from '../life/crystal';
 import { yen, type Life } from '../life/life';
 import type { Row } from '../life/total';
 import { ZOOM, type Cosmos } from '../render/cosmos';
@@ -33,7 +35,7 @@ export const MARK: Record<ShardId, string> = {
   lr: '覇',
 };
 
-/** 結晶盤：蜘蛛の巣の交わる所に並ぶ結晶を、隣から隣へ灯していく画面 */
+/** 結晶盤：蜘蛛の巣の交わる所に並ぶ結晶を、内側から順に灯していく画面 */
 export abstract class BoardUi extends CommandUi {
   private spot: Node | null = null;
   /** 背後に描く宇宙。ゲームの側が渡す */ cosmos: Cosmos | null = null;
@@ -68,7 +70,7 @@ export abstract class BoardUi extends CommandUi {
     const again = () => this.refresh(() => this.crystal(l, light, bar, back)),
       q = (this.spot ??= NODES.find((o) => isNext(l, o)) ?? NODES[0]),
       on = isLit(l, q.id),
-      route = routeTo(l, q),
+      open = ringsOf(l),
       no = blockOf(l, q),
       c = this.cosmos,
       acts: Record<string, () => void> = {
@@ -82,7 +84,9 @@ export abstract class BoardUi extends CommandUi {
             this.toast(bad, 1.4);
             return;
           }
-          route.forEach((o, i) => window.setTimeout(() => c?.spark(o), i * 90));
+          c?.spark(q);
+          // 続けて灯せるように、1つ外側へ移る
+          this.spot = NODES.find((o) => o.spoke === q.spoke && o.ring === q.ring + 1 && isNext(l, o)) ?? q;
           audio.sfx(q.size ? 'clear' : 'pickup');
           if (q.ability) this.toast(`能力「${q.name}」を身につけた`, 2);
           again();
@@ -96,7 +100,7 @@ export abstract class BoardUi extends CommandUi {
       };
     // 灯すと変わる能力。前と後を並べる
     const now = this.total(l),
-      next = route.length ? this.total(l, route) : now,
+      next = on ? now : this.total(l, [q]),
       f = (r: Row) => r.v.toLocaleString('ja-JP'),
       diff = now.flatMap((r, i) =>
         next[i].v === r.v
@@ -110,17 +114,17 @@ export abstract class BoardUi extends CommandUi {
       },
       count = (p: string) => l.web.filter((id) => id.startsWith(p)).length;
     const el = this.open(
-      `<div class="lattice"><div class="tags">${NODES.map((o) => `<i class="t${o.size}${o.ability ? ' tip' : ''}${isLit(l, o.id) ? ' on' : isNext(l, o) ? ' next' : ''}${o === q ? ' pick' : ''}" style="--x:${o.x.toFixed(2)};--y:${(-o.y).toFixed(2)};--c:${colour(o)}">${tag(o)}</i>`).join('')}${AROUND.map(
+      `<div class="lattice"><div class="tags">${NODES.map((o) => `<i class="t${o.size}${o.ability ? ' tip' : ''}${isLit(l, o.id) ? ' on' : isNext(l, o) ? ' next' : o.ring > open ? ' shut' : ''}${o === q ? ' pick' : ''}" style="--x:${o.x.toFixed(2)};--y:${(-o.y).toFixed(2)};--c:${colour(o)}">${tag(o)}</i>`).join('')}${AROUND.map(
         (p, i) => {
           const a = (i / AROUND.length) * Math.PI * 2;
           return `<i class="area" style="--x:${(Math.sin(a) * 3).toFixed(2)};--y:${(-Math.cos(a) * 3).toFixed(2)};--c:${PATHS[p].color}">${PATHS[p].name}<b>${count(p)}</b></i>`;
         },
       ).join('')}</div></div>
-      <div class="plate path"><b>結晶盤<small>${l.web.length} / ${NODES.length}</small></b><button class="wide" data-a="all">全体</button></div>
-      <div class="to-side node-info" style="--c:${colour(q)}"><b>${q.ability ? '<small>能力</small>' : ''}${q.name}</b><em>${on ? '灯っている' : no || (route.length > 1 ? `ここまで${route.length}個` : '灯せる')}</em><p class="does">${q.ability || q.also ? giftText(q) : `${PATHS[q.path].name}の方向`}</p>${diff.length ? `<div class="diff">${diff.slice(0, 6).join('')}</div>` : ''}${on ? '' : `<p>${this.price(l, sumOf(route), true)}</p>`}</div>
+      <div class="plate path"><b>結晶盤<small>${l.web.length} / ${NODES.length}　${open < WEB.rings ? `輪${open}まで・次は${RING_WEEK[open]}週` : '全ての輪が開いた'}</small></b><button class="wide" data-a="all">全体</button></div>
+      <div class="to-side node-info" style="--c:${colour(q)}"><b>${q.ability ? '<small>能力</small>' : ''}${q.name}</b><em>${on ? '灯っている' : no || '灯せる'}</em><p class="does">${q.ability || q.also ? giftText(q) : `${PATHS[q.path].name}の方向`}</p>${diff.length ? `<div class="diff">${diff.slice(0, 6).join('')}</div>` : ''}${on ? '' : `<p>${this.price(l, q.price, true)}</p>`}</div>
       <div class="to-side tabs paths">${AROUND.map((p) => `<button class="btn tab" style="--c:${PATHS[p].color}" data-a="path-${p}" aria-label="${PATHS[p].name}">${PATHS[p].mark}<small>${count(p)}</small></button>`).join('')}</div>
       ${bar.html}
-      <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main${no ? ' off' : ''}" data-a="light">${on ? '灯っている' : route.length > 1 ? `ここまで灯す<small>${route.length}個</small>` : '灯す'}</button></div>`,
+      <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main${no ? ' off' : ''}" data-a="light">${on ? '灯っている' : '灯す'}</button></div>`,
       'dark board',
       acts,
     );
@@ -139,7 +143,7 @@ export abstract class BoardUi extends CommandUi {
       // 引いたときは、文字を減らして全体の形を見せる
       tags.className = `tags${unit < 26 ? ' mid' : ''}${unit < 18 ? ' far' : ''}`;
     };
-    c.open(l, q, route);
+    c.open(l, q, on || no ? [] : [q]);
     c.update(0, this.screen.w, this.screen.h);
     this.roam(el.querySelector('.lattice')!, again);
   }

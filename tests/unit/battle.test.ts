@@ -6,7 +6,8 @@ import { COMMON_SHARDS, FRIENDS, RARES, RARE_IDS, REWARD, type SpoilId } from '.
 import { ENEMIES, type EnemyId } from '../../src/config/enemies';
 import { MAX_FOES } from '../../src/config/tuning';
 import { fillBoard } from '../../src/life/crystal';
-import { foeLevel, foeScale, rollRare, tideOf } from '../../src/life/level';
+import { growthOf } from '../../src/life/might';
+import { foeForce, foeLevel, foeScale, rollRare, tideOf } from '../../src/life/level';
 import { newLife } from '../../src/life/life';
 import { collect, type Fallen } from '../../src/life/spoils';
 
@@ -29,11 +30,18 @@ describe('敵のレベル', () => {
       expect(ENEMIES.maid.hp, id).toBeGreaterThan(ENEMIES[id].hp);
     }
   });
-  it('主人公を育てても、敵は強くならない', () => {
+  it('結晶盤を灯すほど、敵も同じくらい強くなる。灯した方が、少しだけ得', () => {
     const l = newLife(1),
-      was = foeLevel(l, 'walker');
+      was = foeForce(l, 'walker');
     fillBoard(l);
-    expect(foeLevel(l, 'walker')).toBe(was);
+    const now = foeForce(l, 'walker'),
+      g = growthOf(l);
+    expect(now.lv).toBeGreaterThan(was.lv);
+    expect(now.hp / was.hp).toBeGreaterThan(g.atk * 0.6);
+    expect(now.power / was.power).toBeGreaterThan(g.def * 0.6);
+    // 同じ育ち具合なら、週が後ほど強い
+    l.day = 7 * 40;
+    expect(foeForce(l, 'walker').hp).toBeGreaterThan(now.hp);
   });
 });
 describe('レア敵', () => {

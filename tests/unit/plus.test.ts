@@ -60,7 +60,7 @@ describe('強くてニューゲーム', () => {
   it('敵は初めから強めで、保存しても印が残る', () => {
     const l = reviveLife(JSON.parse(JSON.stringify(empower(newLife(1)))));
     expect(l.plus).toBe(true);
-    expect(foeLevel(l, 'boss')).toBe(foeLevel(newLife(1), 'boss') + PLUS.foe);
+    expect(foeLevel(l, 'boss')).toBeGreaterThanOrEqual(foeLevel(newLife(1), 'boss') + PLUS.foe);
   });
   it('ふつうの始め方では、何も増えず、一気に鍛えることもできない', () => {
     const l = newLife(1),

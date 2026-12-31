@@ -6,6 +6,8 @@ import type { KeyId } from '../config/keys';
 import { CRASH } from '../config/battle';
 import { WEAK, WEAK_RIVAL, type ElementId } from '../config/elements';
 import { ENEMIES, type EnemyDef, type EnemyId, type FoeAct } from '../config/enemies';
+import { KITS, RAGE_MAX, TOUGHEN, type BossKit } from '../config/bossarts';
+import { TEXT } from '../config/dialogue';
 import { AILMENT, BREAK, FLING } from '../config/turns';
 import { angDiff, damp, dirTo, pick, turnTo } from '../core/math';
 import { ARM_OF, ARTE_AT, actsOf, arteOf, titled, type FoeArmId } from '../config/foearms';
@@ -160,23 +162,102 @@ export class Foe {
     this.arm = new FoeArm(id, this.model, this.w.scene);
     this.acts = actsOf(id, might);
     this.arte = titled(this.name) ? arteOf(id, might) : null;
+    const k = this.kit;
+    if (!k) return;
+    const force = (a: FoeAct): FoeAct => ({ ...a, dmg: Math.round(a.dmg * might * 10) / 10 });
+    this.arts = k.arts.map(force);
+    if (k.ult) this.arte = force(k.ult.act);
+  }
+  /** 固有技の一式。名のある相手だけが持つ（config/bossarts.ts） */ kit: BossKit | null = null;
+  private arts: FoeAct[] = [];
+  /** 次の番に大技を放つ構え */ charged = false;
+  /** いまの段階。0 が始め */ stage = 0;
+  private rages = 0;
+  /** 体力が区切りまで減っていれば、次の段階へ移る */
+  private ascend() {
+    const q = this.kit?.phases[this.stage];
+    if (!q || this.hp > this.maxHp * q.at) return;
+    this.stage++;
+    this.power *= q.power;
+    this.pace *= q.pace;
+    this.hp = Math.min(this.maxHp, this.hp + this.maxHp * (q.heal ?? 0));
+    this.guard = this.maxGuard;
+    this.turns = -1;
+    const { fx, events } = this.w,
+      { el } = this.kit!;
+    events.toast(`「${q.line}」`, 2.4);
+    fx.blaze.slam(this.x, this.z, 2.8, el);
+    fx.blaze.pillar(this.x, this.z, 1.2, 7, el, 0.9);
+    fx.blaze.dome(this.x, 0.2, this.z, 3, el, 0.6);
+    fx.punch(0.8);
+    fx.addShake(0.5);
+    audio.sfx('shout');
+  }
+  /** 固有技を持つ相手の手番。構え → 大技。それ以外は、ふつうの技と固有技を交互に */
+  private plot(k: BossKit): FoeAct | null {
+    this.ascend();
+    if (this.charged) {
+      this.charged = false;
+      this.turns = 0;
+      return this.arte;
+    }
+    const n = ++this.turns,
+      last = this.stage > 0 && this.stage === k.phases.length;
+    if (k.ult && (n === 0 || n >= k.every - +last))
+      return { name: `${k.ult.act.name}の構え`, kind: 'charge', dmg: 0, beats: [0.7], heavy: true };
+    if (!k.ult && this.arte && this.stage && n % k.every === 0) return this.arte;
+    if (n % 2 === 0) return null;
+    const L = this.arts.filter((a) => a.name !== this.lastAct && !(a.rage && this.rages >= RAGE_MAX)),
+      a = L.length ? pick(L) : null;
+    if (a) this.lastAct = a.name;
+    return a;
+  }
+  /** 攻撃しない手番の効き目 */
+  protected brace(a: FoeAct) {
+    if (a.kind === 'charge') {
+      this.charged = true;
+      this.w.events.toast(`「${this.kit!.ult!.line}」　${TEXT.charge}`, 2.8);
+      return;
+    }
+    if (a.rage) {
+      this.rages++;
+      this.power *= 1 + a.rage;
+      this.w.events.popup(`威力 ${this.rages}段上昇`, this.x, this.model.height + 0.6, this.z, 'bad');
+    }
+    if (a.heal) this.mend(a.heal);
+    this.guard = this.maxGuard;
+  }
+  /** 体力が、最大の k 割合だけ戻る。前の段階へは戻らない */
+  mend(k: number) {
+    const v = Math.min(this.maxHp * k, this.maxHp - this.hp);
+    if (v < 1) return;
+    this.hp += v;
+    this.w.events.popup(`+${Math.round(v)}`, this.x, this.model.height + 0.3, this.z, 'item');
   }
   /** 手番に出す技。同じ技は続けない。最終奥義は、体力が減ったときに1度、その後は決まった間隔で使う */
   choose(): FoeAct {
+    if (this.kit) {
+      const a = this.plot(this.kit);
+      if (a) return a;
+      return this.common();
+    }
     this.turns++;
     if (this.arte && (this.woke ? this.turns % ARTE_AT.every === 0 : this.hp <= this.maxHp * ARTE_AT.hp)) {
       if (!this.woke) this.turns = 0;
       this.woke = true;
       return this.arte;
     }
+    return this.common();
+  }
+  private common(): FoeAct {
     const L = this.acts,
       a = pick(L.length > 1 ? L.filter((q) => q.name !== this.lastAct) : L);
     this.lastAct = a.name;
     return a;
   }
   /** 手番が終わった */
-  acted(_a: FoeAct) {
-    /* 幹部で使う */
+  acted(a: FoeAct) {
+    if (a.kind === 'charge' || a.kind === 'buff') this.brace(a);
   }
   /** 技を完璧にかわされた。true なら、その場で体勢を崩す */
   whiffed(_a: FoeAct) {
@@ -187,7 +268,9 @@ export class Foe {
     // 初戦の手ほどきでは、奥義を見せるまで倒れない
     const { lesson } = this.w.fight ?? {};
     if (lesson && lesson !== 'special') return Math.ceil(this.maxHp * 0.3);
-    return 0;
+    // 段階を飛ばして倒されないよう、区切りごとに踏みとどまる
+    const q = this.w.practice ? null : this.kit?.phases[this.stage];
+    return q ? this.maxHp * (q.at - 0.002) : 0;
   }
 
   ignite(dmg: number) {
@@ -251,6 +334,7 @@ export class Foe {
   recover() {
     this.broken = false;
     this.guard = this.maxGuard;
+    this.ascend();
   }
   /** 状態を替える、ただ1つの入り口。移れない先なら何もせず false */
   enter(s: FoeState): boolean {
@@ -335,6 +419,13 @@ export class Foe {
   crumble() {
     this.guard = 0;
     this.broken = true;
+    if (this.charged) {
+      this.charged = false;
+      this.turns = 0;
+      this.w.events.toast(TEXT.halted, 2);
+    }
+    // 名のある相手は、崩されるたびに硬くなる。崩し続けて何もさせずに勝つことはできない
+    if (this.kit || this.isBoss) this.maxGuard *= TOUGHEN;
     this.w.fight?.onBreak(this);
   }
   /** 台本に動かされている間の、場所と姿勢 */ puppet: Puppet | null = null;
@@ -632,6 +723,7 @@ export class Mob extends Foe {
     this.pace = d.pace;
     this.radius = d.radius;
     this.steady(BREAK.mob);
+    this.kit = KITS[civil?.who ?? ''] ?? null;
     if (!civil?.bare) this.wield(ARM_OF[civil?.who ?? ''] ?? d.arm, d.might);
   }
 }

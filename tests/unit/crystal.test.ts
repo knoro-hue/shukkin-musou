@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { SHARD_IDS } from '../../src/config/arms';
 import {
   ABILITIES,
-  AROUND,
   CORE,
   NODE,
   NODES,
@@ -13,7 +12,7 @@ import {
   type AbilityId,
 } from '../../src/config/crystal';
 import { oldPrice } from '../../src/config/oldboard';
-import { blockOf, buyShard, fillBoard, isNext, light, routeTo, sumOf, traitsOf } from '../../src/life/crystal';
+import { blockOf, buyShard, fillBoard, isNext, light, ringsOf, traitsOf } from '../../src/life/crystal';
 import { newLife, reviveLife } from '../../src/life/life';
 import { bodyOf, totalOf } from '../../src/life/total';
 
@@ -52,30 +51,37 @@ describe('結晶盤', () => {
       const o = NODES.find((p) => p.spoke === q.spoke && p.ring === q.ring + 1);
       if (o) expect(o.tier, `${q.id} ${o.id}`).toBeGreaterThanOrEqual(q.tier);
     }
-    // 隣の方向へは、中心を通らずに1歩で渡れる
-    AROUND.forEach((p, i) => {
-      const l = rich(),
-        to = NODE.get(`${AROUND[(i + 1) % 5]}-a2`)!;
-      l.web = NODES.filter((q) => q.path === p && !q.also).map((q) => q.id);
-      expect(routeTo(l, to).length).toBeLessThanOrEqual(2);
-    });
   });
   it('全部の能力が、盤のどこかに1つずつある', () => {
     const L = NODES.flatMap((q) => (q.ability ? [q.ability] : []));
     expect([...L].sort()).toEqual((Object.keys(ABILITIES) as AbilityId[]).sort());
   });
-  it('選んだ所まで、間の結晶もまとめて灯す。払うのは合計だけ', () => {
+  it('内側から順に、1つずつしか灯せない。外の輪は、週がたつと開く', () => {
     const l = rich(),
-      q = NODES.find((o) => o.ability === 'ignite')!,
-      L = routeTo(l, q),
-      { money } = l;
-    expect(L.length).toBeGreaterThan(3);
-    expect(isNext(l, L[0])).toBe(true);
-    expect(light(l, q)).toBe('');
-    expect(l.money).toBe(money - sumOf(L).money!);
-    expect(l.web).toEqual([...START, ...L.map((o) => o.id)]);
-    expect(light(l, q)).not.toBe('');
+      line = NODES.filter((q) => q.spoke === NODES.find((o) => o.ability === 'ignite')!.spoke).sort(
+        (a, b) => a.ring - b.ring,
+      );
+    l.day = 1;
+    expect(ringsOf(l)).toBe(1);
+    expect(light(l, line[1])).toContain('第3週');
+    l.day = 7 * 39 + 1;
+    expect(ringsOf(l)).toBe(WEB.rings);
+    expect(light(l, line[1])).toContain('内側');
+    for (const q of line) {
+      const { money } = l;
+      expect(isNext(l, q), q.id).toBe(true);
+      expect(light(l, q)).toBe('');
+      expect(l.money).toBe(money - q.price.money!);
+    }
+    expect(light(l, line[0])).not.toBe('');
     expect(bodyOf(l, KIT).abilities.has('ignite')).toBe(true);
+    // いつでも、開いている輪の数だけ。だんだん増える
+    let was = 0;
+    for (let w = 1; w <= 52; w++) {
+      l.day = (w - 1) * 7 + 1;
+      expect(ringsOf(l)).toBeGreaterThanOrEqual(was);
+      was = ringsOf(l);
+    }
   });
   it('お金やカケラが足りなければ、1つも灯さない', () => {
     const l = newLife(1);
@@ -83,7 +89,7 @@ describe('結晶盤', () => {
     expect(
       light(
         l,
-        NODES.find((o) => o.ability)!,
+        NODES.find((o) => isNext(l, o))!,
       ),
     ).toContain('お金');
     expect(l.web).toEqual(START);
@@ -112,11 +118,11 @@ describe('結晶盤', () => {
   });
   it('灯す前に見せた値のとおりに変わる', () => {
     const l = rich();
-    for (const q of NODES) {
-      const L = routeTo(l, q);
-      if (!L.length) continue;
+    l.day = 7 * 45;
+    for (const q of [...NODES].sort((a, b) => a.ring - b.ring)) {
+      if (l.web.includes(q.id)) continue;
       const was = totalOf(l, KIT),
-        said = totalOf(l, KIT, L);
+        said = totalOf(l, KIT, [q]);
       expect(light(l, q)).toBe('');
       expect(totalOf(l, KIT)).toEqual(said);
       if (!q.ability) expect(said, q.id).not.toEqual(was);

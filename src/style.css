@@ -4994,6 +4994,10 @@ button {
 .lattice .tags .next {
   color: #e2eef8;
 }
+/* まだ開いていない輪 */
+.lattice .tags .shut {
+  opacity: 0.35;
+}
 .lattice .tags .on {
   color: var(--c);
 }

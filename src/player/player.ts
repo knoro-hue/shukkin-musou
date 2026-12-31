@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { UNIT_FINISH, WEAPON_FINISH, type FinishVfx } from '../config/finish';
 import { Timeline, WINDOWS } from '../battle/timeline';
+import { PIERCE } from '../config/bossarts';
 import type { HeroId } from '../config/heroes';
 import { topOf } from '../config/wear';
 import { STYLES, type MoveDef, type Style, type StyleId } from '../config/moves';
@@ -342,7 +343,21 @@ export class Player {
   }
 
   // --- 被弾 ---
-  receive(dmg: number, sx: number, sz: number, guarding: boolean) {
+  /** 残りの体力を、割合で削られる。これでは倒れない */
+  scrape(k: number) {
+    if (this.state !== 'fight' || this.w.practice) return;
+    const v = Math.min(this.hp * k, this.hp - 1);
+    if (v < 1) return;
+    this.hp -= v;
+    this.model.flash(0xff3030, 0.14);
+    audio.sfx('hurt');
+    audio.say(this.hero, 'hurt');
+    vibrate(50);
+    this.w.breakCombo();
+    this.w.events.popup(`-${Math.round(v)}`, this.x, 2.2, this.z, 'ouch');
+    this.w.fx.addShake(0.28);
+  }
+  receive(dmg: number, sx: number, sz: number, guarding: boolean, pierce = false) {
     if (this.state !== 'fight') return;
     const { w } = this;
     if (w.practice) {
@@ -353,7 +368,7 @@ export class Player {
     dmg *= PLAYER.damageTakenMul * this.taken * (guarding ? GUARD.taken * (this.gift('aegis') ? GIFT.aegis : 1) : 1);
     // 初戦では倒れない
     if (w.gentle) dmg = Math.min(dmg, Math.max(1, this.hp - this.maxHp * 0.4));
-    if (this.can('sturdy')) dmg = Math.min(dmg, this.maxHp * ABILITY.sturdy);
+    if (this.can('sturdy')) dmg = Math.min(dmg, this.maxHp * ABILITY.sturdy * (pierce ? PIERCE : 1));
     this.hp = Math.max(0, this.hp - dmg);
     this.model.flash(0xff3030, 0.14);
     audio.sfx('hurt');
@@ -642,7 +657,7 @@ export class Player {
       crit = !!o.sure || (!o.quiet && Math.random() < arm.crit),
       live = !o.quiet && !w.practice,
       // 冥府：幹部のほかは一撃で沈める
-      reap = live && !f.isBoss && Math.random() < this.fx('exec'),
+      reap = live && !f.isBoss && !f.kit && Math.random() < this.fx('exec'),
       // 強奪：残り体力の割合で奪う
       rob = live ? Math.max(0, f.hp) * this.fx('steal') * (f.isBoss || f.poise > 0 ? 0.2 : 1) : 0,
       before = f.hp,

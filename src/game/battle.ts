@@ -25,7 +25,7 @@ import { VICTORY, victoryAt } from '../config/stance';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
 import { SHOTS } from '../render/director';
 import { spendItem } from '../life/items';
-import { foeLevel, foeScale, rollRare } from '../life/level';
+import { foeForce, rollRare } from '../life/level';
 import { collect, type Fallen, type Spoils } from '../life/spoils';
 import { figure } from '../render/figure';
 import { dummyModel, enemyModel } from '../render/models';
@@ -487,8 +487,8 @@ export abstract class BattleFlow extends HomeFlow {
       m = f.id === 'joker' ? new Joker(w, x, z, c) : new Mob(w, f.id, x, z, i, c),
       rv = [...RIVALS, ...VILLAINS].find((q) => q.id === f.who),
       rare = f.rare ? RARES[f.rare] : null;
-    m.lv = b.practice ? 1 : foeLevel(this.life, f.id, f.who);
-    const k = foeScale(m.lv);
+    const k = b.practice ? { lv: 1, hp: 1, power: 1, guard: 1, pace: 1 } : foeForce(this.life, f.id, f.who);
+    m.lv = k.lv;
     if (rv) {
       m.power = rv.power;
       m.pace *= rv.speed;
@@ -496,6 +496,8 @@ export abstract class BattleFlow extends HomeFlow {
     } else if (f.id === 'maid') m.poise = 3;
     if (f.id === 'joker') m.power = JOKER.power;
     else m.steady(BREAK.mob + m.poise * BREAK.poise);
+    m.steady(m.maxGuard * k.guard);
+    m.pace *= k.pace;
     const T = b.practice
       ? { hp: 1, power: 1 }
       : TOUGH[
@@ -599,6 +601,8 @@ export abstract class BattleFlow extends HomeFlow {
             f.escape();
           }
     }
+    // 大技を構えている間は、光をまとい続ける
+    for (const f of w.living) if (f.charged) w.fx.blaze.aura(f.x, 0, f.z, f.kit!.el, 0.9, 2);
     for (const f of w.living)
       if (f instanceof Mob && f.shine && Math.random() < real * 14)
         w.fx.blaze.sparks(f.x, 0.6 + Math.random(), f.z, 1, { kind: 'light', a: f.shine, b: 0xffffff }, 1.5);
@@ -971,9 +975,10 @@ export abstract class BattleFlow extends HomeFlow {
       z = id === 'H' ? -3.4 : -3,
       b = summonBoss(w, id, z);
     this.boss = b;
-    const lv = foeLevel(this.life, 'boss', id),
-      k = foeScale(lv);
-    b.toughen(lv, k.hp * TOUGH.boss.hp, k.power * TOUGH.boss.power);
+    const k = foeForce(this.life, 'boss', id);
+    b.steady(b.maxGuard * k.guard);
+    b.pace *= k.pace;
+    b.toughen(k.lv, k.hp * TOUGH.boss.hp, k.power * TOUGH.boss.power);
     w.foes.push(b);
     b.model.closeup = true;
     b.sync(1);

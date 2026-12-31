@@ -1112,7 +1112,7 @@ export class Game extends MenuFlow {
     const w = this.world,
       p = this.player,
       c = w.cam.cam.position;
-    p.model.rim(0xe6ecf4, (this.fighting ? 0.5 : 0) + (p.special ? 0.6 : 0));
+    p.model.rim(0xe6ecf4, this.mode === 'victory' ? 0 : (this.fighting ? 0.5 : 0) + (p.special ? 0.6 : 0));
     if (this.mode !== 'play') return;
     for (const f of w.living) {
       const big = f.isBoss || (f instanceof Mob && f.poise > 0);

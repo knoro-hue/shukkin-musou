@@ -1,73 +1,49 @@
-import { SHARD_IDS, type Price, type ShardId } from '../config/arms';
 import {
   CORE,
   DARK_SHARDS,
   NO_TRAITS,
   NODE,
   NODES,
+  RING_WEEK,
   START,
   TRAIT_IDS,
   TRAIT_MAX,
+  WEB,
   type AbilityId,
   type Node,
   type Traits,
 } from '../config/crystal';
 import { OLD_LEN, OLD_LEVEL, OLD_RIM, OLD_ORBS, OLD_PATHS, oldPrice } from '../config/oldboard';
 import { lacking, pay, repay } from './arms';
-import type { Life } from './life';
+import { weekOf, type Life } from './life';
 
 export const isLit = (l: Life, id: string) => id === CORE || l.web.includes(id);
-/** 灯した結晶の隣で、すぐに灯せる所か */
-export const isNext = (l: Life, q: Node) => !isLit(l, q.id) && q.links.some((id) => isLit(l, id));
-/** そこまで灯すのに通る結晶。いちばん安い道を、手前から順に */
-export function routeTo(l: Life, goal: Node): Node[] {
-  if (isLit(l, goal.id)) return [];
-  const cost = new Map<string, number>([[goal.id, goal.price.money!]]),
-    next = new Map<string, string>(),
-    open = new Set([goal.id]);
-  while (open.size) {
-    const id = [...open].reduce((a, b) => (cost.get(b)! < cost.get(a)! ? b : a)),
-      q = NODE.get(id)!;
-    open.delete(id);
-    if (isNext(l, q)) {
-      const out: Node[] = [];
-      for (let k: string | undefined = id; k; k = next.get(k)) out.push(NODE.get(k)!);
-      return out;
-    }
-    for (const k of q.links) {
-      const o = NODE.get(k);
-      if (!o) continue;
-      const c = cost.get(id)! + o.price.money!;
-      if (c >= (cost.get(k) ?? Infinity)) continue;
-      cost.set(k, c);
-      next.set(k, id);
-      open.add(k);
-    }
-  }
-  return [];
-}
-/** まとめた値段 */
-export function sumOf(L: Node[]): Price {
-  const out: Price = {};
-  for (const k of ['money', ...SHARD_IDS] as ('money' | ShardId)[]) {
-    const n = L.reduce((v, q) => v + (q.price[k] ?? 0), 0);
-    if (n) out[k] = n;
-  }
-  return out;
-}
+/** いま開いている輪の数。強くてニューゲームでは、始めから全部 */
+export const ringsOf = (l: Life) => (l.plus ? WEB.rings : RING_WEEK.filter((w) => weekOf(l.day) >= w).length);
+/** 同じ放射線の、1つ内側の結晶 */
+const innerOf = (q: Node) => (q.ring === 1 ? CORE : INNER.get(q.id)!);
+const INNER = new Map(
+  NODES.flatMap((q) => {
+    const o = NODES.find((n) => n.spoke === q.spoke && n.ring === q.ring - 1);
+    return o ? [[q.id, o.id] as const] : [];
+  }),
+);
+/** 1つ内側が灯っていて、輪も開いている。次に灯せる所か */
+export const isNext = (l: Life, q: Node) => !isLit(l, q.id) && q.ring <= ringsOf(l) && isLit(l, innerOf(q));
 /** 灯せない理由。灯せるなら空文字 */
 export function blockOf(l: Life, q: Node): string {
   if (isLit(l, q.id)) return 'もう灯っている';
-  const no = lacking(l, sumOf(routeTo(l, q)));
+  if (q.ring > ringsOf(l)) return `この輪は第${RING_WEEK[q.ring - 1]}週に開く`;
+  if (!isLit(l, innerOf(q))) return '1つ内側の結晶が先';
+  const no = lacking(l, q.price);
   return no ? `${no}が足りない` : '';
 }
-/** そこまでの道を、まとめて灯す */
+/** 1つ灯す */
 export function light(l: Life, q: Node): string {
   const no = blockOf(l, q);
   if (no) return no;
-  const L = routeTo(l, q);
-  pay(l, sumOf(L));
-  l.web.push(...L.map((o) => o.id));
+  pay(l, q.price);
+  l.web.push(q.id);
   return '';
 }
 /** 鍛錬と、灯した結晶の効き目の合計。plus は、これから灯したつもりの分 */

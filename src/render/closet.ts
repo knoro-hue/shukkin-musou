@@ -1244,7 +1244,8 @@ function print(g: G, r: number[], kind: Print, thread: string, across = false) {
       fill(q as unknown as string, x, y, w, h);
     }
   } else if (kind === 'leather')
-    for (let i = 0; i < 42; i++) {
+    // そでは無地のまま。淡いむらを重ねると、段々の線になって木目のように見える
+    for (let i = across ? 42 : 0; i < 42; i++) {
       const a = x + rand() * w,
         b = y + rand() * h,
         q = g.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -1329,7 +1330,7 @@ function canvasOf(g: G, t: Garment) {
       g.fillRect(...(r.map(f) as [number, number, number, number]));
     },
     /** 引きつれたしわ。影の脇に、光る筋を添える */
-    fold = (x0: number, y0: number, x1: number, y1: number, bend: number, w: number, k = 1) => {
+    fold = (x0: number, y0: number, x1: number, y1: number, bend: number, w: number, k = 1, shine = true) => {
       const [mx, my] = [(x0 + x1) / 2 - (y1 - y0) * bend, (y0 + y1) / 2 + (x1 - x0) * bend],
         l = Math.hypot(x1 - x0, y1 - y0),
         [nx, ny] = [-(y1 - y0) / l, (x1 - x0) / l],
@@ -1348,7 +1349,8 @@ function canvasOf(g: G, t: Garment) {
         [0.6, 0.42],
       ]) {
         leaf(`rgba(6,6,18,${(0.3 * k * c).toFixed(3)})`, 0, w * q);
-        leaf(`rgba(255,255,255,${((skin ? 0.3 : 0.13) * k * c).toFixed(3)})`, w * 1.15, w * (skin ? 0.75 : 0.6) * q);
+        if (shine)
+          leaf(`rgba(255,255,255,${((skin ? 0.16 : 0.13) * k * c).toFixed(3)})`, w * 1.15, w * (skin ? 0.75 : 0.6) * q);
       }
     };
   fill(TOPS, t.dye);
@@ -1391,23 +1393,20 @@ function canvasOf(g: G, t: Garment) {
           ],
           0.0009,
         );
-  // そで。ひじの内側と、袖口の上にたまるしわ
+  // そで。ひじの内側と、袖口の上にたまるしわ。腕を一周させたり光る筋を添えたりすると、曲げたときに継ぎ目に見えるので、短い影だけを散らす
   g.save();
   g.beginPath();
   g.rect(...(SLEEVE.map(f) as [number, number, number, number]));
   g.clip();
-  for (const [a, k] of [
-    [0.09, 0.7],
-    [0.195, 1],
-    [0.214, 1],
-    [0.236, 0.9],
-    [0.3, 0.7],
-    [0.322, 0.9],
-    [0.338, 0.8],
-  ]) {
-    fold(a, 0.31, a + 0.004, 0.392, -0.07, 0.0026, k);
-    fold(a + 0.006, 0.382, a + 0.002, 0.455, 0.06, 0.0022, k * 0.8);
-  }
+  for (const [a, y, l, k] of [
+    [0.092, 0.335, 0.05, 0.4],
+    [0.198, 0.345, 0.06, 0.55],
+    [0.216, 0.37, 0.055, 0.5],
+    [0.232, 0.335, 0.04, 0.4],
+    [0.318, 0.35, 0.045, 0.4],
+    [0.336, 0.375, 0.04, 0.4],
+  ])
+    fold(a, y, a + 0.01, y + l, -0.1, 0.0042, k, false);
   g.restore();
   if (!t.rib && !t.loose) {
     // 裾の帯と、袖口の帯

@@ -9,6 +9,7 @@ import { CHECK } from '../config/check';
 import { TEXT } from '../config/dialogue';
 import { STANCES } from '../config/stance';
 import { bladeOf, timeOf } from '../config/swings';
+import { SEAL_TURNS } from '../config/bossarts';
 import { AILMENT, BOOST, BREAK, CROWD, FURY, GUARD, REACT, WEIGHT, ZEAL } from '../config/turns';
 import { dirTo } from '../core/math';
 import type { Finisher, Player } from '../player/player';
@@ -98,6 +99,10 @@ export class Fight {
   private jobs: { at: number; run: () => void }[] = [];
   private cmd: Command | null = null;
   onFlee = () => {};
+  /** 敵に封じられている、残りの手番 */ readonly sealed = { tech: 0, special: 0 };
+  seal(k: 'tech' | 'special') {
+    this.sealed[k] = SEAL_TURNS;
+  }
 
   constructor(readonly w: World) {
     this.p = w.player;
@@ -187,6 +192,8 @@ export class Fight {
     const p = this.p;
     if (this.lesson && (c.kind !== this.lesson || (c.kind === 'special' && c.want && c.want !== 'solo')))
       return TEXT.lesson.wrong;
+    if ((c.kind === 'tech' || c.kind === 'special') && this.sealed[c.kind])
+      return `${TEXT.sealed[c.kind]}。あと${this.sealed[c.kind]}番`;
     if (c.kind === 'tech' && !this.w.practice && p.gauge < this.cost(c.m)) return 'やる気が足りない';
     if (c.kind === 'special') {
       if (p.fury < p.furyCost('solo') || this.w.practice === 'calm') return `闘気が${p.furyCost('solo')}たまると使える`;
@@ -473,6 +480,7 @@ export class Fight {
     this.phase = 'watch';
     this.engage([]);
     if (p.cheerN) p.cheerN--;
+    for (const k of ['tech', 'special'] as const) if (this.sealed[k]) this.sealed[k]--;
     if (c.kind === 'attack' || c.kind === 'tech' || c.kind === 'special') this.fresh = false;
     // 疾風：間を空けずに、もう一度動く
     const gale = p.can('gale') && ++this.beat >= ABILITY.gale;

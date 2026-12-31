@@ -37,7 +37,7 @@ export const REACT = {
   /** 攻撃が当たる何秒前に動き出すか */ lead: 0.14,
 };
 /** 体勢：満ちると1手番休み、その間のダメージが増える */
-export const BREAK = { mob: 8, poise: 2.5, boss: 20, joker: 26, mul: 1.35, wait: 1.15 };
+export const BREAK = { mob: 8, poise: 2.5, boss: 34, joker: 36, mul: 1.35, wait: 1.15 };
 /** 炎は手番の始めに減り、氷は次の番が遅れる。どちらも続く手番の数 */
 export const AILMENT = { burn: 2, chill: 2, slow: 1.45, root: 0.45 };
 /** 相手が多いほど、1人あたりの番は減る */

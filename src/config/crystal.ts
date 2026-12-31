@@ -1,8 +1,8 @@
 import type { Price, ShardId } from './arms';
 
 /**
- * 結晶盤。中心から5つの方向へ枝分かれして広がる網。灯した結晶の隣なら、どこへでも伸ばせる。
- * 隣り合う方向どうしも、横の結晶でつながる。枝の先には、戦い方を変える「能力」がある
+ * 結晶盤。中心から5つの方向へ広がる蜘蛛の巣。どの放射線も、内側から順に1つずつ灯す。
+ * 外の輪は、週がたつと開く（RING_WEEK）。枝の先には、戦い方を変える「能力」がある
  */
 export type PathId = 'str' | 'dex' | 'vit' | 'int' | 'luck';
 export type TraitId =
@@ -272,6 +272,8 @@ function priceOf(tier: number, size: number, a: ShardId, b?: ShardId): Price {
   if (tier === 7) Object.assign(out, { top: 5, trump: 2 });
   return out;
 }
+/** 輪が開く週。内から1つ目〜7つ目。日がたつほど、外の輪まで灯せるようになる */
+export const RING_WEEK = [1, 3, 7, 13, 20, 29, 40];
 export const CORE = 'core';
 /** 始めから灯っている結晶 */
 export const START = ['str-r', 'vit-r'];

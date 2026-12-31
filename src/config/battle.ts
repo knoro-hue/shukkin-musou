@@ -10,16 +10,26 @@ import type { EnemyId } from './enemies';
  * strong は上司・名前のある強敵、boss は幹部
  */
 export const TOUGH = {
-  mob: { hp: 2, power: 2.6 },
-  crowd: { hp: 1.7, power: 2 },
-  elite: { hp: 2.2, power: 1.9 },
-  strong: { hp: 1.35, power: 1.25 },
-  boss: { hp: 1.25, power: 1.25 },
+  mob: { hp: 3.6, power: 2.6 },
+  crowd: { hp: 3, power: 2 },
+  elite: { hp: 3, power: 1.9 },
+  strong: { hp: 1.9, power: 1.15 },
+  boss: { hp: 2, power: 1.15 },
 };
 /** 本筋の戦いは避けられないので、負けるたびに相手の威力を下げる。1回ごとの割合と、下限 */
 export const MERCY = { step: 0.12, min: 0.5 };
-/** 敵のレベルが1週間で上がる量と、1レベルごとの伸び */
-export const FOE_GROW = { week: 1, hp: 0.13, power: 0.038, yen: 0.05 };
+/**
+ * 敵のレベルが1週間で上がる量、結晶盤をいくつ灯すごとに1つ上がるか、1レベルごとの伸び。
+ * match は、主人公の育ち具合に合わせる分。keep は追いつく度合い（1で全く楽にならない）、pace は番の早さの追いつき、hp と power はレベルごとの上乗せ
+ */
+export const FOE_GROW = {
+  week: 1,
+  web: 5,
+  hp: 0.13,
+  power: 0.038,
+  yen: 0.05,
+  match: { keep: 0.9, hp: 0.014, power: 0.01, pace: 0.7 },
+};
 
 /** 倒したときの戦利品。lv はその週のふつうの敵との差、yen は [下限, 上限]、shard はカケラを落とす確率、n はその個数（1個ずつ種類が決まる）、lump はカケラのかたまりを落とす確率 */
 export interface Reward {

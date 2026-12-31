@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TIERS } from '../../src/config/moves';
 import { FURY } from '../../src/config/turns';
+import { KITS } from '../../src/config/bossarts';
 import { BOSS_ACTS } from '../../src/config/bosses';
 import { ARM_ACTS, actsOf, arteOf } from '../../src/config/foearms';
 import { ENEMIES, type FoeAct } from '../../src/config/enemies';
@@ -18,6 +19,9 @@ describe('公平さの決まり', () => {
     ...Object.values(BOSS_ACTS)
       .flatMap((q): FoeAct[] => Object.values(q))
       .map((a): [string, FoeAct] => [a.name, a]),
+    ...Object.entries(KITS).flatMap(([k, q]) =>
+      [...q.arts, ...(q.ult ? [q.ult.act] : [])].map((a): [string, FoeAct] => [`${k} ${a.name}`, a]),
+    ),
   ];
   it('どの攻撃も、振りかぶりが0.6秒以上あり、続く1撃との間は押し直せる長さがある', () => {
     for (const [n, a] of acts) {
