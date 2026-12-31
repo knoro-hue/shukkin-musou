@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Grade } from '../config/look';
-import type { Level } from './tier';
+import { FIELD, type Level } from './tier';
 import { CELFX } from '../config/celfx';
 import { HAIR_MARK } from './materials';
 import { SPARE, SPARE_GLSL, spare } from './glare';
@@ -36,6 +36,9 @@ export class Post {
   /** ゆらぎを進める時刻 */ heatT = 0;
   /** 空気のゆがみの元（air.ts）。描くものがある間だけ使う */ air: Air | null = null;
   private bend: THREE.WebGLRenderTarget | null = null;
+  /** 人物と分けて描く背景（街や部屋）と、地面・建物それぞれの細かさ（画面に対する割合）。null なら分けない */
+  back: { group: THREE.Object3D; ground: THREE.Object3D[]; field: number; town: number } | null = null;
+  private backs: (THREE.WebGLRenderTarget | null)[] = [null, null];
   grade!: Grade;
   /** 武器を握っている手の骨。この周りだけ光を弱める */ hands: THREE.Object3D[] = [];
   private size = new THREE.Vector2();
@@ -76,6 +79,13 @@ export class Post {
       for (int i = 0; i < 10; i++) { float f = (float(i) + .6) / 10., g = q + float(i) * 2.4; vec3 d = at(v + vec2(cos(g), sin(g)) * s * f) - p; float l = length(d); o += max(0., dot(d, n) / (l + .02) - .12) * smoothstep(r * 1.6, r * .3, l); }
       gl_FragColor = vec4(mix(clamp(1. - o * .24, 0., 1.), 1., smoothstep(35., 60., p.z))); }`,
     { t: null, px: new THREE.Vector2(), clip: new THREE.Vector2(), tan2: new THREE.Vector2() },
+  );
+  /** 粗く描いた背景を、奥行きごと画面へ写す。奥行きは面に沿ってまっすぐ変わるので、間を補っても段が出ない */
+  private lay = quad(
+    `varying vec2 v; uniform sampler2D a, b; uniform highp sampler2D da, db; uniform vec2 sa, sb; uniform float two;
+    float deep(highp sampler2D t, vec2 s){ vec2 p = v * s - .5, f = fract(p), q = (floor(p) + .5) / s, e = 1. / s; return mix(mix(texture2D(t, q).r, texture2D(t, q + vec2(e.x, 0.)).r, f.x), mix(texture2D(t, q + vec2(0., e.y)).r, texture2D(t, q + e).r, f.x), f.y); }
+    void main(){ float z = deep(da, sa); gl_FragColor = texture2D(a, v); if (two > .5) { float y = deep(db, sb); if (y < z) { z = y; gl_FragColor = texture2D(b, v); } } gl_FragDepth = z; }`,
+    { a: null, b: null, da: null, db: null, sa: new THREE.Vector2(), sb: new THREE.Vector2(), two: 0 },
   );
   private mix = quad(
     `${SPARE_GLSL}varying vec2 v; uniform sampler2D t, b, ao, soft; uniform highp sampler2D deep; uniform vec2 clip, apx, dpx; uniform float ink, nook; uniform vec4 dof; uniform float bloom, expo, contrast, sat, vig, blur, split, flash, drama, neg, lines; uniform vec3 low, high; uniform vec2 mid; uniform vec4 wave, heat; uniform float aspect, heatT, airOn; uniform sampler2D air;
@@ -163,6 +173,7 @@ export class Post {
     Object.assign(this.mix.uniforms, SPARE);
     this.up.blending = THREE.AdditiveBlending;
     this.up.transparent = true;
+    Object.assign(this.lay, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mix);
     this.mesh.frustumCulled = false;
     this.scene.add(this.mesh);
@@ -175,6 +186,11 @@ export class Post {
     this.last = null;
     this.bend?.dispose();
     this.bend = null;
+    for (const t of this.backs) {
+      t?.depthTexture?.dispose();
+      t?.dispose();
+    }
+    this.backs = [null, null];
     for (const c of [...this.chain, ...this.shade, ...this.soft]) c.dispose();
     this.chain = [];
     this.shade = [];
@@ -226,7 +242,7 @@ export class Post {
   /** 後処理のプログラムを先に作っておく */
   warm() {
     this.target(() => {
-      for (const m of [this.down, this.up, this.ao, this.mix, this.fxaa]) {
+      for (const m of [this.down, this.up, this.ao, this.lay, this.mix, this.fxaa]) {
         this.mesh.material = m;
         this.r.compile(this.scene, this.cam);
       }
@@ -306,6 +322,71 @@ export class Post {
     r.setClearColor(old, a);
     u.air.value = bend.texture;
   }
+  private backTo(i: number, k: number) {
+    const w = Math.max(2, Math.round(this.main!.width * k)),
+      h = Math.max(2, Math.round(this.main!.height * k)),
+      was = this.backs[i];
+    if (was?.width === w && was.height === h) return was;
+    was?.depthTexture?.dispose();
+    was?.dispose();
+    const d = new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type);
+    d.format = THREE.DepthStencilFormat;
+    return (this.backs[i] = new THREE.WebGLRenderTarget(w, h, {
+      ...this.color!,
+      stencilBuffer: true,
+      depthTexture: d,
+      samples: this.level === 'lite' ? 0 : 2,
+    }));
+  }
+  /** 背景を粗く描いて画面へ写し、その上に人物と技を画面の細かさで描く */
+  private apart(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
+    const r = this.r,
+      B = this.back!,
+      u = this.lay.uniforms,
+      two = B.field !== B.town && B.ground.length > 0,
+      front = scene.children.filter((o) => o !== B.group && o.visible && !(o as THREE.Light).isLight),
+      auto = r.autoClear;
+    // 背景。人物と技は隠しておく
+    for (const o of front) o.visible = false;
+    const shown = two ? B.ground.filter((o) => o.visible) : [];
+    for (const o of shown) o.visible = false;
+    const a = this.backTo(0, B.town);
+    r.setRenderTarget(a);
+    r.render(scene, cam);
+    scene.matrixWorldAutoUpdate = false;
+    for (const o of shown) o.visible = true;
+    if (two) {
+      const b = this.backTo(1, B.field),
+        mask = cam.layers.mask;
+      cam.layers.set(FIELD);
+      r.setRenderTarget(b);
+      r.render(scene, cam);
+      cam.layers.mask = mask;
+      u.b.value = b.texture;
+      u.db.value = b.depthTexture;
+      u.sb.value.set(b.width, b.height);
+    }
+    u.two.value = two ? 1 : 0;
+    u.a.value = a.texture;
+    u.da.value = a.depthTexture;
+    u.sa.value.set(a.width, a.height);
+    for (const o of front) o.visible = true;
+    // 画面へ写し、人物と技を重ねる
+    r.setRenderTarget(this.main);
+    r.clear();
+    r.autoClear = false;
+    this.mesh.material = this.lay;
+    r.render(this.scene, this.cam);
+    // 背景の色が残っていると、写した街ごと塗りつぶされる
+    const sky = scene.background;
+    scene.background = null;
+    B.group.visible = false;
+    r.render(scene, cam);
+    B.group.visible = true;
+    scene.background = sky;
+    scene.matrixWorldAutoUpdate = true;
+    r.autoClear = auto;
+  }
   private ink = new THREE.Color();
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
     const r = this.r;
@@ -321,7 +402,10 @@ export class Post {
     if (!this.main) this.make();
     r.setRenderTarget(this.main);
     HAIR_MARK.value = 1;
-    r.render(scene, cam);
+    const B = this.back;
+    // 街の影を写し直すコマは、全部そろえて描く
+    if (B?.group.visible && Math.min(B.field, B.town) < 0.99 && !r.shadowMap.needsUpdate) this.apart(scene, cam);
+    else r.render(scene, cam);
     HAIR_MARK.value = 0;
     this.breathe(cam);
     const auto = r.autoClear,
@@ -343,7 +427,7 @@ export class Post {
       a.clip.value.set(cam.near, cam.far);
       q.clip.value.set(cam.near, cam.far);
       a.tan2.value.set(th * cam.aspect, th);
-      this.pass(this.ao, null, this.shade[0]);
+      if (this.nook > 0) this.pass(this.ao, null, this.shade[0]);
       q.ao.value = this.shade[0].texture;
       q.apx.value.set(1 / this.shade[0].width, 1 / this.shade[0].height);
       this.down.uniforms.cut.value = 0;

@@ -25,7 +25,7 @@ import { TEXT } from '../config/dialogue';
 import { carry, floorName, inHall } from '../config/hall';
 import { STARTERS } from '../config/heroes';
 import { LIFE } from '../config/life';
-import { CINEMA_GRADE, MENACE, SPRAY } from '../config/look';
+import { CINEMA_GRADE, MENACE } from '../config/look';
 import { JOKER } from '../config/rivals';
 import type { Theme } from '../config/stages';
 import { GLOSS_STEPS, QUALITY } from '../config/tuning';
@@ -96,6 +96,11 @@ export class Game extends MenuFlow {
         leave: () => this.toTitle(),
         settle: () => this.decide(),
         vrm: () => this.actions.vrm,
+        tuned: () => {
+          this.applySettings();
+          store.flush();
+          journal.note(`画質の設定 ${Object.values(store.data.settings.parts).join('')} ${this.display.state}`);
+        },
       },
       root,
       this.screen,
@@ -438,6 +443,7 @@ export class Game extends MenuFlow {
     this.ui.mirror(s.leftHand, s.fold);
     this.world.cam.hand = s.leftHand ? -1 : 1;
     this.display.setQuality(s.quality);
+    this.display.setParts(s.parts);
     this.post.smooth = s.fxaa;
     GLOSS.value.set(...(s.gloss.map((k) => GLOSS_STEPS[k] ?? 1) as [number, number, number]));
   }
@@ -570,7 +576,7 @@ export class Game extends MenuFlow {
         this.world.fx.ice.spray =
         this.world.fx.fire.spray =
         this.world.fx.magic.spray =
-          SPRAY[this.post.level];
+          this.display.spray;
       this.advanceTime(CHECK.now === 'slow' ? real * 0.5 : real);
       this.ui.update(real);
     }
@@ -609,7 +615,7 @@ export class Game extends MenuFlow {
       P.blur = C.flash * 0.6;
       P.split = C.flash * 0.5;
       P.drama = P.negative = P.lines = P.haze = 0;
-      P.air = null;
+      P.air = P.back = null;
       P.flash = C.flash * (store.data.settings.shake ? 0.8 : 0.3);
       P.center.set(0.5, 0.5);
       // 絵なので、ぼかさない
@@ -652,7 +658,13 @@ export class Game extends MenuFlow {
       P.heatT = (P.heatT + 1 / 60) % 1000;
     } else P.heat.w = 0;
     w.cast(this.display.shade);
-    P.air = f.air;
+    P.air = this.display.warp ? f.air : null;
+    P.back = {
+      group: w.stage.group,
+      ground: w.stage.land,
+      field: this.display.back('field', this.def.theme !== 'akiba'),
+      town: this.display.back('town', this.def.theme !== 'akiba'),
+    };
     w.stage.shadow?.shoot(this.display.renderer, w.scene, this.player.model.group, w.cam.cam);
     P.render(w.scene, w.cam.cam);
     this.display.shade.off();

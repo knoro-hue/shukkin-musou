@@ -150,6 +150,7 @@ export class CharModel {
   private near: THREE.BufferGeometry;
   private flashT = 0;
   private flashColor = new THREE.Color(0xffffff);
+  /** 顔だけを映す人物。服は描かない */ bare = false;
   poseName = 'idle';
   poseT = 0;
   private rate = 20;
@@ -297,7 +298,7 @@ export class CharModel {
       const sk = new THREE.Skeleton(this.fit, mesh.skeleton.boneInverses);
       for (const m of [mesh, edge, cast]) m.bind(sk, m.bindMatrix);
     }
-    const on = !shell || !!b?.suit;
+    const on = !shell || (!!b?.suit && !this.bare);
     this.toon.visible = this.line.visible = on;
     // 影だけに写す形は材質を全員で共有しているので、層で切り替える
     this.group.children[2].layers.set(on ? CASTER : 31);

@@ -1,3 +1,4 @@
+import { store } from '../save/save';
 import { journal } from '../core/journal';
 import type { Screen } from '../ui/screen';
 import type { World } from '../combat/world';
@@ -36,6 +37,7 @@ interface Host {
   /** 持ち物の変化を体に反映する */ grown(): void;
   /** 奥義の前の映像を打ち切る */ cut(): void;
   leave(): void;
+  /** 画質の設定を変えた */ tuned(): void;
   /** いまの姿に決める */ settle(): void;
   vrm(): MenuActions['vrm'];
 }
@@ -116,6 +118,10 @@ export class Dojo {
       spin: () => this.look.toggleSpin(),
       rotate: (k) => this.look.rotate(k),
       settle: () => this.h.settle(),
+      grade: (k, v) => {
+        store.data.settings.parts[k] = v;
+        this.h.tuned();
+      },
       colors: () => this.h.vrm().colors(),
       paint: (part, hex) => this.h.vrm().paint(part, hex),
     });
@@ -287,6 +293,7 @@ export class Dojo {
       t: this.t,
       phase: this.scene()?.phase ?? '',
       total: notes.list.length,
+      parts: { ...store.data.settings.parts },
     };
   }
 }

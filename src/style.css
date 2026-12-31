@@ -3085,6 +3085,20 @@ button {
   gap: 5px;
   pointer-events: auto;
 }
+#dojo .opts.tune {
+  grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr));
+  align-items: center;
+}
+#dojo .opts.tune b {
+  font-size: 14px;
+  line-height: 2.2;
+  padding-left: 8px;
+  color: #eaf2ff;
+  background: rgba(12, 22, 44, 0.82);
+}
+#dojo .opts.tune .wide {
+  grid-column: 1 / -1;
+}
 #dojo .opts:empty,
 #dojo.dress .opts {
   display: none;

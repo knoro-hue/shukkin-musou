@@ -6,7 +6,21 @@ import { Pace } from '../core/clock';
 import { journal } from '../core/journal';
 import { Post } from '../render/post';
 import { Shade } from '../render/shade';
-import { FINE, NEAR, planOf, TIER, type Level, type Quality } from '../render/tier';
+import { SPRAY } from '../config/look';
+import {
+  ART,
+  AUTO_BACK,
+  AUTO_PARTS,
+  BACK,
+  FINE,
+  HUMAN,
+  NEAR,
+  planOf,
+  TIER,
+  type Level,
+  type Parts,
+  type Quality,
+} from '../render/tier';
 
 interface Step {
   level: Level;
@@ -69,6 +83,30 @@ export class Display {
     this.post.reset();
   }
 
+  private parts: Parts = { ...AUTO_PARTS };
+  /** 人・技・地面・建物それぞれの画質にする。0 は自動 */
+  setParts(p: Parts) {
+    if ((Object.keys(p) as (keyof Parts)[]).every((k) => p[k] === this.parts[k])) return;
+    this.parts = { ...p };
+    this.places.clear();
+    this.halves.clear();
+    this.pace.reset();
+    this.pace.beat = this.base;
+    this.calm = this.climbs = this.trial = this.rest = 0;
+    if (this.quality !== null) this.apply();
+  }
+  /** 技の粒の量 */
+  get spray() {
+    return this.parts.art ? ART[this.parts.art] : SPRAY[this.post.level];
+  }
+  /** 空気のゆがみを出すか */
+  get warp() {
+    return this.parts.art !== 1;
+  }
+  /** 地面・建物を描く細かさ（画面に対する割合）。部屋の中は軽く、家具も近いので、自動では落とさない */
+  back(k: 'field' | 'town', indoor = false) {
+    return this.parts[k] ? BACK[this.parts[k]] : indoor ? 1 : AUTO_BACK[this.post.level];
+  }
   /** 設定と端末に合わせた画質にする */
   setQuality(quality: Quality) {
     if (this.quality === quality) return;
@@ -90,6 +128,7 @@ export class Display {
       if (!first) for (const s of this.scenes) s.traverse((o) => materials(o).forEach((m) => (m.needsUpdate = true)));
     }
     if (!first) this.resize();
+    if (this.parts.human) this.apply();
   }
 
   /** 描く先・影・材質を全部作り直す。画質を変えたあとや、表示が崩れたときに使う */
@@ -109,6 +148,7 @@ export class Display {
     NEAR.on = this.post.level === 'full';
     this.shade.size = this.post.level === 'lite' ? 1024 : 2048;
     this.resize();
+    if (this.parts.human) this.apply();
     this.post.warm();
   }
   /** 残りのコマ数。この間は描かずに、端末そのものの画面更新の間隔を測る */
@@ -146,6 +186,11 @@ export class Display {
    */
   watch(ms: number, place = '') {
     if (this.fixedRatio !== null) return;
+    // 人物の画質を自分で決めたときは、勝手に変えない
+    if (this.parts.human && !this.probing) {
+      if (place !== this.place) this.enter(place);
+      return;
+    }
     if (this.probing) {
       this.beats.push(ms);
       if (--this.probing) return;
@@ -245,7 +290,9 @@ export class Display {
   private get now(): Step {
     const s = this.steps;
     const { level } = planOf(this.quality ?? 'auto'),
-      dpr = window.devicePixelRatio || 1;
+      dpr = window.devicePixelRatio || 1,
+      own = this.parts.human ? HUMAN[this.parts.human] : null;
+    if (own) return { level: own.level, ratio: Math.min(own.ratio, dpr), fine: own.level === 'full' };
     if (s.length) return s[s.length - 1];
     // 画面の細かい端末で、街や職場が重くなかったなら、戦いは画面そのままの細かさで描く
     if (this.place === 'fight' && level === 'full' && dpr > 2 && [...this.places.values()].every((q) => !q.length))

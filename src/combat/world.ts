@@ -9,6 +9,7 @@ import { TEXT } from '../config/dialogue';
 import type { Site } from '../config/arenas';
 import { LIGHT, type Element, type ElementKind } from '../config/look';
 import { CASTER, type Shade } from '../render/shade';
+import { FIELD } from '../render/tier';
 import { audio, vibrate } from '../audio/audio';
 import type { Foe } from '../battle/foe';
 import type { Player } from '../player/player';
@@ -82,8 +83,7 @@ export class World {
   constructor() {
     this.sun.position.set(4, 9, 6);
     // 影を描くときも同じ明かりを数えさせ、材質の作り直しを防ぐ
-    this.sun.layers.enable(CASTER);
-    this.hemi.layers.enable(CASTER);
+    for (const l of [this.sun, this.hemi]) for (const n of [CASTER, FIELD]) l.layers.enable(n);
     this.scene.add(this.hemi, this.sun, this.fx.group, this.loot.group, this.room.group);
     this.fx.blaze.light = (x, z, r, c, k) => this.stage?.lit.add(x, z, r, c, k);
     this.scene.background = new THREE.Color(0x88c8f0);

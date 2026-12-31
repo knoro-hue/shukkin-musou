@@ -14,3 +14,31 @@ const PLANS: Record<'high' | 'phone' | 'smooth', { level: Level; ratio: number; 
   smooth: { level: 'lite', ratio: 1.1, low: true },
 };
 export const planOf = (q: Quality) => PLANS[q === 'auto' ? (isTouch() ? 'phone' : 'high') : q];
+
+/** 種類ごとの画質。0 自動、1 低、2 中、3 高 */
+export type Grade3 = 0 | 1 | 2 | 3;
+export interface Parts {
+  /** 人物（画面そのものの細かさと、陰・輪郭の仕上げ） */ human: Grade3;
+  /** 技の光と粒 */ art: Grade3;
+  /** 地面 */ field: Grade3;
+  /** 建物・木・通行人・車 */ town: Grade3;
+}
+export type PartKey = keyof Parts;
+export const PARTS: Record<PartKey, string> = { human: '人', art: '技', field: 'フィールド', town: '建物' };
+export const GRADE3 = ['自動', '低', '中', '高'];
+export const AUTO_PARTS: Parts = { human: 0, art: 0, field: 0, town: 0 };
+/** 人物の段ごとの、画面の細かさと仕上げ（0番は使わない） */
+export const HUMAN: { level: Level; ratio: number }[] = [
+  { level: 'full', ratio: 2 },
+  { level: 'lite', ratio: 1.25 },
+  { level: 'mid', ratio: 1.75 },
+  { level: 'full', ratio: 2.5 },
+];
+/** 技の粒の量 */
+export const ART = [1, 0.4, 0.7, 1];
+/** 背景の、画面に対する細かさ。人物より粗く描いて重ねる */
+export const BACK = [0, 0.42, 0.65, 1];
+/** 自動のときの、背景の細かさ */
+export const AUTO_BACK: Record<Level, number> = { full: 0.62, mid: 0.6, lite: 0.6, off: 1 };
+/** 地面だけを描くときの層 */
+export const FIELD = 7;

@@ -91,7 +91,7 @@ export class Cinema {
   private model: CharModel | null = null;
   private who = '';
   private board: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  private mask = new THREE.WebGLRenderTarget(8, 8, { samples: 4 });
+  private mask = new THREE.WebGLRenderTarget(8, 8);
   private word = document.createElement('canvas');
   private wordTex = new THREE.CanvasTexture(this.word);
   private bits: THREE.InstancedMesh;
@@ -112,7 +112,6 @@ export class Cinema {
       new THREE.PlaneGeometry(2, 2),
       new THREE.ShaderMaterial({
         depthWrite: false,
-        depthTest: false,
         uniforms: {
           uMask: { value: this.mask.texture },
           uWord: { value: this.wordTex },
@@ -130,7 +129,8 @@ export class Cinema {
       }),
     );
     this.board.frustumCulled = false;
-    this.board.renderOrder = -9;
+    // 顔より後に描く。顔で隠れる所は塗らずに済む
+    this.board.renderOrder = 9;
     // 立ち絵の後ろを舞う、角張った光の粒。顔には掛けない
     this.bits = new THREE.InstancedMesh(
       new THREE.OctahedronGeometry(0.012, 0).scale(1, 2.2, 1),
@@ -205,6 +205,7 @@ export class Cinema {
       this.model.paint(AVATAR.colors);
       this.who = who;
       this.model.group.children[2].visible = false;
+      this.model.bare = true;
       this.scene.add(this.model.group);
     }
   }
@@ -213,13 +214,9 @@ export class Cinema {
     const m = this.model;
     if (!m) return;
     AVATAR.body?.wear(m);
-    const old = r.getRenderTarget(),
-      jobs = [screen(() => r.compileAsync(this.scene, this.cam))];
-    r.setRenderTarget(this.mask);
-    jobs.push(r.compileAsync(this.scene, this.cam));
-    r.setRenderTarget(old);
+    const done = screen(() => r.compileAsync(this.scene, this.cam));
     AVATAR.body?.goHome();
-    await Promise.all(jobs);
+    await done;
   }
   /** 本番と同じ絵を1コマだけ用意する。この後に draw を呼び、すぐ stop する */
   rehearse(cut: 'f' | 'm', outfit: string, weapon: WeaponId | null, el: Element, aspect: number) {
@@ -240,7 +237,7 @@ export class Cinema {
   /** 立ち絵の形だけを、先に別の絵へ描く。背景が、その周りに縁取りと影を付ける */
   mould(r: THREE.WebGLRenderer) {
     r.getDrawingBufferSize(SIZE);
-    const k = Math.min(1, 900 / SIZE.y),
+    const k = Math.min(1, 640 / SIZE.y),
       w = Math.round(SIZE.x * k),
       h = Math.round(SIZE.y * k);
     if (this.mask.width !== w || this.mask.height !== h) this.mask.setSize(w, h);
@@ -249,10 +246,13 @@ export class Cinema {
     AVATAR.body?.beauty.begin(r, this.scene, this.cam, this.el.b);
     const was = r.getClearAlpha();
     r.setClearAlpha(0);
+    // 要るのは形だけなので、塗りの計算はしない
+    this.scene.overrideMaterial = SHAPE;
     r.setRenderTarget(this.mask);
     r.clear();
     r.render(this.scene, this.cam);
     r.setRenderTarget(null);
+    this.scene.overrideMaterial = null;
     r.setClearAlpha(was);
     this.board.visible = this.bits.visible = true;
   }
@@ -307,8 +307,9 @@ export class Cinema {
       slide = ease(k * 5),
       drift = k,
       // 画面の縦に入れる高さ（m）と、頭の骨を置く高さ（0〜1、上が1）
-      high = (close ? 0.36 - k * 0.03 : lerp3(0.48, 0.36, 0.33, slide, drift) * (1 - out * 0.3)) * s,
-      line = close ? 0.52 : 0.6,
+      high = (close ? 0.36 - k * 0.03 : lerp3(0.35, 0.29, 0.27, slide, drift) * (1 - out * 0.3)) * s,
+      // 目の高さ。あごの下が画面の外へ出るよう、低めに置く
+      line = close ? 0.52 : 0.44,
       eye = head.y + 0.06 * s,
       y = eye - (line - 0.5) * high,
       d = high / 2 / th;
@@ -354,6 +355,7 @@ export class Cinema {
   }
 }
 const SIZE = new THREE.Vector2(),
+  SHAPE = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
   AIR = new THREE.Vector3();
 /** 入ってくる間は a から b へ、その後は b から c へゆっくり */
 const lerp3 = (a: number, b: number, c: number, k: number, j: number) =>

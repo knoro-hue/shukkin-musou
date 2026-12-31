@@ -6,6 +6,7 @@ import { WEAPONS, type GearId } from '../config/weapons';
 import { notes, pack, TAGS, VERDICTS, type MoveKey, type Note, type Tag, type Verdict } from '../save/notes';
 import { PAGES, SHOTS, type LookView, type PageId, type ShotId } from '../game/look';
 import type { Colors, DyeId } from '../config/avatars';
+import { GRADE3, PARTS, type Grade3, type PartKey, type Parts } from '../render/tier';
 import { Palette } from './palette';
 import { glyph } from './glyphs';
 
@@ -24,6 +25,7 @@ export interface DojoView {
   t: number;
   phase: string;
   total: number;
+  /** 種類ごとの画質 */ parts: Parts;
 }
 type Written = Pick<Note, 'verdict' | 'tags' | 'text'>;
 type Scene = Omit<Note, 'id' | 'at' | keyof Written>;
@@ -47,6 +49,7 @@ export interface DojoActs {
   spin(): void;
   rotate(k: number): void;
   settle(): void;
+  /** 種類ごとの画質を変える */ grade(k: PartKey, v: Grade3): void;
   colors(): Colors;
   paint(part: DyeId, hex: string): void;
 }
@@ -71,6 +74,7 @@ export class DojoUi {
   private key = '';
   private pinned = false;
   /** 操作の一覧を開いている */ private opt = false;
+  /** その中の、画質の表を開いている */ private tune = false;
   private clock: HTMLElement;
 
   constructor(
@@ -101,7 +105,11 @@ export class DojoUi {
     const a = this.a;
     // 別の画面へ移る操作と技を選ぶ操作で、操作の一覧を閉じる
     if (['look', 'book', 'write', 'log', 'play', 'menu'].includes(k)) this.opt = false;
-    if (k === 'opt') this.opt = !this.opt;
+    if (k === 'opt') {
+      this.opt = !this.opt;
+      this.tune = false;
+    } else if (k === 'tune') this.tune = !this.tune;
+    else if (k.startsWith('g-')) a.grade(k.slice(2) as PartKey, Number(v) as Grade3);
     else if (k === 'play') a.play(v as MoveKey);
     else if (k === 'gear') a.gear(v as GearId);
     else if (k === 'menu') this.pinned = !this.pinned;
@@ -214,6 +222,8 @@ export class DojoUi {
       v.total,
       this.pinned,
       this.opt,
+      this.tune,
+      v.parts,
     ]);
     if (key === this.key) return;
     this.key = key;
@@ -242,19 +252,29 @@ export class DojoUi {
       b('write', '感想を書く', `main ${off}`),
       b('opt', this.opt ? '閉じる' : 'オプション', this.opt ? 'on' : ''),
     ].join('');
-    this.el.querySelector('.opts')!.innerHTML = this.opt
-      ? [
-          b('step', '1コマ', off),
-          b('rate', `速さ ${v.rate === 1 ? '1' : v.rate === 0.5 ? '1/2' : '1/4'}`, v.rate < 1 ? 'on' : ''),
-          b('loop', 'くり返す', v.loop ? 'on' : ''),
-          b('foes', `木人 ${v.crowd}`),
-          b('menu', '一覧を固定', this.pinned ? 'on' : ''),
-          b('look', '見た目'),
-          b('book', `感想を渡す${v.total ? ` ${v.total}` : ''}`),
-          b('log', '重さの記録'),
-          b('leave', '終わる'),
-        ].join('')
-      : '';
+    const opts = this.el.querySelector('.opts')!;
+    opts.classList.toggle('tune', this.opt && this.tune);
+    opts.innerHTML = !this.opt
+      ? ''
+      : this.tune
+        ? (Object.keys(PARTS) as PartKey[])
+            .map(
+              (p) =>
+                `<b>${PARTS[p]}</b>${[0, 3, 2, 1].map((n) => b(`g-${p}:${n}`, GRADE3[n], v.parts[p] === n ? 'on' : '')).join('')}`,
+            )
+            .join('') + b('tune', 'もどる', 'wide')
+        : [
+            b('step', '1コマ', off),
+            b('rate', `速さ ${v.rate === 1 ? '1' : v.rate === 0.5 ? '1/2' : '1/4'}`, v.rate < 1 ? 'on' : ''),
+            b('loop', 'くり返す', v.loop ? 'on' : ''),
+            b('foes', `木人 ${v.crowd}`),
+            b('menu', '一覧を固定', this.pinned ? 'on' : ''),
+            b('look', '見た目'),
+            b('book', `感想を渡す${v.total ? ` ${v.total}` : ''}`),
+            b('tune', '画質', Object.values(v.parts).some((n) => n) ? 'on' : ''),
+            b('log', '重さの記録'),
+            b('leave', '終わる'),
+          ].join('');
   }
 
   // --- 感想の紙。文字を打つので、画面の回転に合わせず、端末の向きのまま出す ---

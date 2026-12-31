@@ -5,6 +5,7 @@ import type { PropKind, StageDef } from '../config/stages';
 import { outlineMaterial, toonMaterial } from '../render/materials';
 import { monoGeometry } from '../render/mono';
 import { caster } from '../render/shade';
+import { FIELD } from '../render/tier';
 import { resolve, type Box, type Point } from './collision';
 import { vendingModel } from './models';
 import { PROPS, type PropSpec } from './props';
@@ -327,6 +328,29 @@ export class Stage {
     }
   }
 
+  private lands: THREE.Object3D[] | null = null;
+  /** 地面にあたる、平らで広い形。建物と別の細かさで描くために分ける */
+  get land(): THREE.Object3D[] {
+    if (this.lands) return this.lands;
+    const L: THREE.Object3D[] = [],
+      b = new THREE.Box3(),
+      s = new THREE.Vector3();
+    this.group.updateMatrixWorld(true);
+    this.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) return;
+      if (!m.layers.isEnabled(0)) return;
+      // 地面に重ねる光や影は、広さによらず地面と一緒に描く
+      const over = (m.material as THREE.Material).transparent;
+      if (!m.geometry.attributes.position?.count) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      b.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld).getSize(s);
+      if (s.y > 0.8 || (!over && s.x * s.z < 60) || b.min.y > (over ? 0.6 : 1)) return;
+      m.layers.enable(FIELD);
+      L.push(m);
+    });
+    return (this.lands = L);
+  }
   dispose() {
     this.group.removeFromParent();
     this.scenery.dispose();
