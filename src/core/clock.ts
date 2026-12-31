@@ -26,16 +26,20 @@ export class Pace {
   /** 端末の更新の間隔（ms） */ beat: number = QUALITY.beat;
   /** この区切りの大半が、毎秒120回の速さで回っていた */ fast = false;
   private quick = 0;
+  /** 直前の区切りの、1コマの平均（ms） */ mean = 0;
+  private sum = 0;
   private n = 0;
   private late = 0;
   private was = 0;
   reset() {
-    this.n = this.late = this.was = this.quick = 0;
+    this.n = this.late = this.was = this.quick = this.sum = 0;
   }
   add(ms: number): 'late' | 'even' | 'fine' | null {
     // 読み込みなどの一瞬の引っかかりは数えない
     if (ms > 120) return null;
     this.n++;
+    this.sum += ms;
+    this.mean = this.sum / this.n;
     if (ms > this.beat * QUALITY.late) this.late++;
     if (ms < QUALITY.quick) this.quick++;
     const { late, was } = this;
@@ -45,7 +49,7 @@ export class Pace {
     }
     if (this.n < QUALITY.frames) return null;
     this.fast = this.quick > QUALITY.frames * 0.6;
-    this.n = this.late = this.quick = 0;
+    this.n = this.late = this.quick = this.sum = 0;
     this.was = late;
     if (late >= QUALITY.some && was >= QUALITY.some) {
       this.was = 0;
@@ -60,15 +64,28 @@ export class Meter {
   private n = 0;
   private sum = 0;
   private worst = 0;
+  private calc = 0;
+  private draw = 0;
+  /** このコマの、計算と描画の命令にかかった時間（ms） */
+  spent(calc: number, draw: number) {
+    this.calc += calc;
+    this.draw += draw;
+  }
   /** 新しい値が出たときだけ返す */
-  add(ms: number): { fps: number; low: number } | null {
+  add(ms: number): { fps: number; low: number; calc: number; draw: number } | null {
     if (ms <= 0) return null;
     this.n++;
     this.sum += ms;
     this.worst = Math.max(this.worst, ms);
     if (this.sum < 500) return null;
-    const out = { fps: Math.round((this.n * 1000) / this.sum), low: Math.round(1000 / this.worst) };
-    this.n = this.sum = this.worst = 0;
+    const each = (v: number) => Math.round((v / this.n) * 10) / 10,
+      out = {
+        fps: Math.round((this.n * 1000) / this.sum),
+        low: Math.round(1000 / this.worst),
+        calc: each(this.calc),
+        draw: each(this.draw),
+      };
+    this.n = this.sum = this.worst = this.calc = this.draw = 0;
     return out;
   }
 }

@@ -4622,6 +4622,7 @@ button {
   padding: 2px 8px;
   font: 500 14px/1.4 var(--gothic);
   color: #fff;
+  white-space: pre;
   background: #060b14b0;
   pointer-events: none;
 }

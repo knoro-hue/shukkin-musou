@@ -47,6 +47,7 @@ import { jokerOut } from '../story/script';
 import { Story, type Actor } from '../story/story';
 import { CHECK, CHECKS, type Check } from '../config/check';
 import { Meter, steady, steps } from '../core/clock';
+import { journal } from '../core/journal';
 import { CATEGORY } from '../config/posture';
 import { clipName } from '../render/motion';
 import { Dojo } from './dojo';
@@ -538,7 +539,12 @@ export class Game extends MenuFlow {
     if (document.hidden) return;
     const m = this.meter.add(ms),
       seen = store.data.settings.fps || this.dojo.on;
-    if (m || !seen) this.ui.fps(seen && m ? `${m.fps}fps　最低${m.low}　${this.display.state}` : null);
+    if (m) journal.note(`${m.fps}fps 最低${m.low} 計算${m.calc} 描画${m.draw} ${this.display.state} ${this.where()}`);
+    if (m || !seen)
+      this.ui.fps(
+        seen && m ? `${m.fps}fps　最低${m.low}　${this.display.state}\n計算${m.calc}　描画${m.draw} ms` : null,
+      );
+    const t0 = performance.now();
     const real = steady(ms);
     this.dtMax = Math.max(real, this.dtMax * 0.98);
     this.inspect();
@@ -564,8 +570,14 @@ export class Game extends MenuFlow {
       this.advanceTime(CHECK.now === 'slow' ? real * 0.5 : real);
       this.ui.update(real);
     }
+    const t1 = performance.now();
     if (!this.display.probing && !this.veiled) this.draw();
+    this.meter.spent(t1 - t0, performance.now() - t1);
   };
+  /** 記録に付ける、いまの場面 */
+  private where() {
+    return this.cinema.on ? '映像' : this.dojo.on ? this.player.model.posed : this.battle ? '戦い' : this.mode;
+  }
 
   /** 時間を進める。木人道場では、止める・1コマずつ・ゆっくりができる */
   private advanceTime(real: number) {

@@ -1,3 +1,4 @@
+import { journal } from '../core/journal';
 import type { Screen } from '../ui/screen';
 import type { World } from '../combat/world';
 import type { Command } from '../battle/fight';
@@ -139,6 +140,7 @@ export class Dojo {
     this.freeze(false);
     this.reset();
     this.want = this.last = k;
+    journal.note(`技 ${this.h.life().gear}:${k}`);
   }
   /** 立ち位置・姿勢・光を、全て初めに戻す */
   private reset() {
@@ -166,6 +168,7 @@ export class Dojo {
     const l = this.h.life();
     if (l.gear === g) return;
     l.gear = g;
+    journal.note(`持ち替え ${g}`);
     if (!l.owned.includes(g)) l.owned.push(g);
     this.dress();
   }

@@ -37,6 +37,6 @@ describe('コマ落ちの見張り', () => {
     const m = new Meter();
     let out = null;
     for (let i = 0; i < 30; i++) out = m.add(i === 5 ? 1000 / 30 : 1000 / 60) ?? out;
-    expect(out).toEqual({ fps: 58, low: 30 });
+    expect(out).toEqual({ fps: 58, low: 30, calc: 0, draw: 0 });
   });
 });

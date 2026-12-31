@@ -3,6 +3,7 @@ import { GRADES } from '../config/look';
 import { QUALITY } from '../config/tuning';
 import { cheapShadows } from '../render/materials';
 import { Pace } from '../core/clock';
+import { journal } from '../core/journal';
 import { Post } from '../render/post';
 import { Shade } from '../render/shade';
 import { FINE, NEAR, planOf, TIER, type Level, type Quality } from '../render/tier';
@@ -127,6 +128,18 @@ export class Display {
   private places = new Map<string, Step[]>();
   private calm = 0;
   private climbs = 0;
+  /** 1段軽くする前の、1コマの長さ。効いたかを確かめている間だけ持つ */ private trial = 0;
+  /** そこから軽くした段の数 */ private tries = 0;
+  /** 軽くしても効かなかったので、この時刻までは軽くしない */ private rest = 0;
+  /** 今の場所の段を、全部戻す */
+  private restore() {
+    this.steps.length = 0;
+    this.trial = 0;
+    this.calm = this.climbs = 0;
+    this.rest = performance.now() + QUALITY.rest;
+    this.apply();
+    journal.note(`画質を戻す（下げても効かない） ${this.state}`);
+  }
   /**
    * 重い状態が続いたら1段ずつ軽くし、落ち着いたら1段ずつ戻す。段は場所ごとに覚える。
    * 省電力や埋め込み表示で毎秒30回に抑えられた端末では、重いのではなく更新が遅いだけなので、先に見分ける
@@ -156,17 +169,27 @@ export class Display {
       return;
     }
     if (mark === 'fine') {
-      if (steps.length && this.climbs < 2 && ++this.calm > QUALITY.calm) {
+      this.trial = 0;
+      if (steps.length && this.climbs < 6 && ++this.calm > QUALITY.calm * 2 ** this.climbs) {
         steps.pop();
         this.calm = 0;
         this.climbs++;
         this.apply();
+        journal.note(`画質を上げる ${this.state}`);
       }
       return;
     }
     this.calm = 0;
-    if (mark === 'even') return;
+    if (mark === 'even' || performance.now() < this.rest) return;
+    const { mean } = this.pace;
+    // 何段か軽くしても1コマが縮まない。絵を粗くするだけ損なので、元へ戻す。画面の更新に合わせて待つ分があるので、1段だけでは分からない
+    if (this.trial && mean <= this.trial * QUALITY.worth) this.trial = 0;
+    if (this.trial && this.tries >= QUALITY.tries && mean > this.trial * QUALITY.worth) {
+      this.restore();
+      return;
+    }
     if (performance.now() - this.probed > QUALITY.again) {
+      journal.note('更新の間隔を測る');
       this.probing = 11;
       this.beats = [];
       return;
@@ -193,16 +216,25 @@ export class Display {
               : ratio > QUALITY.minPixelRatio
                 ? { level, ratio: QUALITY.minPixelRatio }
                 : null;
-    if (!next) return;
+    if (!next) {
+      this.restore();
+      return;
+    }
+    if (!this.trial) {
+      this.trial = mean;
+      this.tries = 0;
+    }
+    this.tries++;
     steps.push(next);
     this.apply();
+    journal.note(`画質を下げる ${this.state}`);
   }
   /** 場所が替わった。その場所で前に決めた段にする */
   enter(place: string) {
     this.place = place;
     this.pace.reset();
     this.pace.beat = this.half ? Math.max(QUALITY.beat, this.base) : this.base;
-    this.calm = this.climbs = 0;
+    this.calm = this.climbs = this.trial = 0;
     if (this.fixedRatio === null) this.apply();
   }
   private get steps() {

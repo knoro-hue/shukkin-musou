@@ -1,3 +1,4 @@
+import { journal } from '../core/journal';
 import type { Screen } from './screen';
 import { audio } from '../audio/audio';
 import type { StyleId } from '../config/moves';
@@ -99,7 +100,7 @@ export class DojoUi {
   private press(k: string, v: string) {
     const a = this.a;
     // 別の画面へ移る操作と技を選ぶ操作で、操作の一覧を閉じる
-    if (['look', 'book', 'write', 'play', 'menu'].includes(k)) this.opt = false;
+    if (['look', 'book', 'write', 'log', 'play', 'menu'].includes(k)) this.opt = false;
     if (k === 'opt') this.opt = !this.opt;
     else if (k === 'play') a.play(v as MoveKey);
     else if (k === 'gear') a.gear(v as GearId);
@@ -109,6 +110,7 @@ export class DojoUi {
     else if (k === 'shot') a.shot(v as ShotId);
     else if (k === 'write') this.write();
     else if (k === 'book') this.book();
+    else if (k === 'log') this.log();
     else
       (
         a[
@@ -249,6 +251,7 @@ export class DojoUi {
           b('menu', '一覧を固定', this.pinned ? 'on' : ''),
           b('look', '見た目'),
           b('book', `感想を渡す${v.total ? ` ${v.total}` : ''}`),
+          b('log', '重さの記録'),
           b('leave', '終わる'),
         ].join('')
       : '';
@@ -276,6 +279,27 @@ export class DojoUi {
     for (const n of ['keydown', 'keyup'] as const) el.addEventListener(n, (e) => e.stopPropagation());
     document.body.append(el);
     return el;
+  }
+  /** 重さの記録を渡す */
+  private log() {
+    const text = journal.text(),
+      say = (s: string) => {
+        el.querySelector('.said')!.textContent = s;
+      },
+      el = this.open(
+        `<h2>重さの記録</h2><p>直近の3分の、枚数と裏の仕事。Claude の会話に貼り付けるか、ファイルで送る</p>
+        <div class="ends"><button data-n="share">ファイルで渡す</button><button data-n="copy" class="main">コピー</button></div><p class="said"></p>
+        <textarea class="raw" readonly rows="8">${esc(text)}</textarea><div class="ends"><button data-n="cancel">閉じる</button></div>`,
+        {
+          copy: () => {
+            void copy(text).then((ok) => say(ok ? 'コピーした' : 'コピーできなかった。下の文を選んで写す'));
+          },
+          share: () => {
+            void share(text, 'omosa.txt').then(say);
+          },
+          cancel: () => this.shut(),
+        },
+      );
   }
   private write() {
     this.a.hold();
@@ -383,8 +407,8 @@ async function copy(s: string): Promise<boolean> {
     return document.execCommand('copy');
   }
 }
-async function share(s: string): Promise<string> {
-  const f = new File([s], 'waza-kansou.txt', { type: 'text/plain' });
+async function share(s: string, name = 'waza-kansou.txt'): Promise<string> {
+  const f = new File([s], name, { type: 'text/plain' });
   try {
     if (navigator.canShare?.({ files: [f] })) {
       await navigator.share({ files: [f] });

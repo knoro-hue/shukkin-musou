@@ -1,3 +1,4 @@
+import { journal } from '../core/journal';
 import FILES, { type Pack } from 'virtual:voices';
 import { castOf, CROWD, FEELS, lineOf, NAMED, REVERB, RING, SLOTS, SWAY, type Bus, type Slot } from '../config/voice';
 
@@ -124,15 +125,16 @@ export class VoiceController {
         const r = await fetch(`${import.meta.env.BASE_URL}voice/${pack.file}`);
         if (!r.ok) throw new Error(`voice: ${r.status}`);
         const all = await r.arrayBuffer();
-        await Promise.all(
-          Object.entries(pack.clips).map(async ([key, [at, n]]) => {
+        // 1つずつほどく。数十本を同時にほどくと、その間、絵の処理が後回しになる
+        await journal.span(`声 ${id}`, async () => {
+          const c = new OfflineAudioContext(1, 1, RATE);
+          for (const [key, [at, n]] of Object.entries(pack.clips))
             try {
-              m.set(key, trim(await new OfflineAudioContext(1, 1, RATE).decodeAudioData(all.slice(at, at + n))));
+              m.set(key, trim(await c.decodeAudioData(all.slice(at, at + n))));
             } catch {
               /* 壊れた音源は飛ばす */
             }
-          }),
-        );
+        });
       } catch {
         lost = true;
       }

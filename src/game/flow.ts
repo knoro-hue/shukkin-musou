@@ -1,3 +1,4 @@
+import { journal } from '../core/journal';
 import { rest } from '../render/thrift';
 import { peopleMaps } from '../render/people';
 import { streetPhotos } from '../render/photo';
@@ -130,11 +131,13 @@ export abstract class Flow {
       };
     if (!go()) return;
     cinema.prepare(p.cut, p.outfit);
-    await Promise.all([
-      cinema.warm(display.renderer, (run) => display.post.target(run)),
-      display.post.warmAir(this.world.fx.air, this.world.cam.cam),
-    ]);
-    if (!go() || !(await display.meet(go))) return;
+    await journal.span('映像の命令の組み立て', () =>
+      Promise.all([
+        cinema.warm(display.renderer, (run) => display.post.target(run)),
+        display.post.warmAir(this.world.fx.air, this.world.cam.cam),
+      ]),
+    );
+    if (!go() || !(await journal.span('命令の確かめ', () => display.meet(go)))) return;
     // 1コマだけ本番どおりに描き、すぐに元の画面で上書きする
     cinema.rehearse(p.cut, p.outfit, p.own, p.element, this.world.cam.cam.aspect);
     this.draw();
@@ -153,7 +156,7 @@ export abstract class Flow {
       // 1枚ずつ、間を空けて描く
       await new Promise((done) => setTimeout(done, 60));
       if (!go()) return;
-      const im = await renderCutinLater(display.renderer, p.cut, p.outfit, el);
+      const im = await journal.span('顔の絵', () => renderCutinLater(display.renderer, p.cut, p.outfit, el));
       if (this.warmT !== turn || this.faces[key]) {
         URL.revokeObjectURL(im.src);
         if (this.warmT !== turn) return;
