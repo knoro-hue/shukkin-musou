@@ -1,3 +1,4 @@
+import { Fluff } from './fluff';
 import type { Mien } from './mien';
 import * as THREE from 'three';
 import { clampPosture } from './posture';
@@ -222,6 +223,13 @@ export class CharModel {
   private fine = false;
   /** 残像に使う粗い形 */ get shape() {
     return this.far ?? this.near;
+  }
+  /** 起毛の部屋着の、毛の層 */ private fluff: Fluff | null = null;
+  /** 服に毛を生やす */
+  grow() {
+    if (this.fluff || !this.toon.map) return;
+    this.fluff = new Fluff(this.group.children[0] as THREE.SkinnedMesh, this.near, this.toon.map, this.sway);
+    this.group.add(...this.fluff.layers);
   }
   /** 本体の不透明度 */
   get opacity() {
@@ -454,6 +462,7 @@ export class CharModel {
 
   update(dt: number) {
     this.refine();
+    this.fluff?.follow(this.group.children[0] as THREE.SkinnedMesh, this.near, this.toon.visible);
     this.face(dt);
     const root = this.bones[0];
     if (this.human) this.play(dt);
@@ -1245,5 +1254,6 @@ export class CharModel {
     m.skeleton.dispose();
     this.toon.dispose();
     this.line.dispose();
+    this.fluff?.dispose();
   }
 }

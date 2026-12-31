@@ -69,6 +69,15 @@ export type Colors = Record<DyeId, string>;
 export interface Style {
   who: AvatarId;
   own: boolean;
-  colors: Colors;
+  /** 髪と目の色。coat と pants は使わない（服の色は dyed に、服ごとに覚える） */ colors: Colors;
+  /** 染めた服の色。鍵は dyeKey */ dyed: Record<string, string>;
 }
-export const PLAIN_STYLE: Style = { who: 'shino', own: false, colors: { hair: '', eye: '', coat: '', pants: '' } };
+export const PLAIN_STYLE: Style = {
+  who: 'shino',
+  own: false,
+  colors: { hair: '', eye: '', coat: '', pants: '' },
+  dyed: {},
+};
+/** 服の色を覚える鍵。重ねた服ならその服、一式ならその一式の上か下、モデルの服ならそのモデル */
+export const dyeKey = (part: 'coat' | 'pants', wear: { item?: string; outfit: string; own?: string }) =>
+  wear.own ? `${part}:own-${wear.own}` : wear.item ? `${part}:${wear.item}` : `${part}:set-${wear.outfit}`;

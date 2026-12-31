@@ -413,7 +413,9 @@ export abstract class HomeFlow extends WorkFlow {
       return;
     }
     // 浴びている間に、パジャマの素材を届けておく
-    void loadLook(suitName(this.kit.cut, lookCode(PAJAMA.outfit, PAJAMA.on))).catch(() => {});
+    void loadLook(suitName(this.kit.cut, lookCode(PAJAMA[this.kit.cut].outfit, PAJAMA[this.kit.cut].on))).catch(
+      () => {},
+    );
     this.act('shower', 'シャワー', 'さっぱりしている……', TRAIN.sec, () => {
       wash(l);
       this.grown();

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PartOpt } from './geo';
-import { baseOf } from './closet';
+import { baseOf, isHome } from './closet';
 import { forget, JACKET, farShape, lineShape, lowShape, person, personBones, type Mark } from './people';
 import { characterMaterial } from './materials';
 import { still } from './spring';
@@ -191,7 +191,7 @@ export function figure(o: FigureOpt): CharModel {
         (hip - (hip - p.bones.legR2[1]) * (JACKET.test(baseOf(o.key)) ? 0.45 : p.long ? 0.85 : 0.62)),
     p.bones.torso[1] + 0.12,
   );
-  return new CharModel(
+  const m = new CharModel(
     g.near,
     b.bones,
     b.names,
@@ -202,6 +202,8 @@ export function figure(o: FigureOpt): CharModel {
     g.far,
     sway,
   );
+  if (isHome(o.key)) m.grow();
+  return m;
 }
 
 /** 大勢用。骨の行列を1枚の画像にしておき、大勢をなめらかに動かす。low はいちばん遠くで使う粗い面 */

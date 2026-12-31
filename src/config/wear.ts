@@ -106,8 +106,10 @@ const WEAR = W({
   vicuna: { part: 'top', genre: '高級', name: '最高級の毛織りコート', cloth: '幻の獣毛。羽のように軽い砂金色', price: 620_000, dye: '#cfae7c', from: 'coat', shirt: '#fdfbf4', hp: 80, guard: 0.14, shard: 0.12 },
   emperor: { part: 'top', genre: '高級', name: '覇王の外套', cloth: '黒地に金の唐草。プレジデントも道を空ける', price: 980_000, dye: '#131318', dye2: '#d8ab48', print: 'brocade', from: 'coat', shirt: '#1e1e26', hp: 60, power: 0.2, guard: 0.12, keen: 0.06, start: 20 },
   aurora: { part: 'top', genre: '高級', name: '極光のシェル', cloth: '宇宙服の布。白銀に青い肩。フード付き', price: 340_000, dye: '#dfe6ee', yoke: '#2f6fc0', from: 'knit', zip: '#2f6fc0', hood: true, shirt: '#22304a', short: -0.045, closed: true, collar: '#2f6fc0', speed: 0.14, guard: 0.1 },
-  pajama: { part: 'top', genre: '部屋着', name: 'パジャマの上', cloth: '空色の縞。やわらかい綿', price: 0, dye: '#e4edf8', print: 'sleep', from: 'knit', shirt: '#f7f8fa', closed: true, collar: '#e9f0f8', rib: '#e9f0f8', short: -0.03, home: true },
-  pajamapants: { part: 'bottom', genre: '部屋着', name: 'パジャマの下', cloth: '空色の縞。ゆったりした形', price: 0, dye: '#e4edf8', print: 'sleep2', from: 'tweed', width: 1.16, home: true },
+  pajama: { part: 'top', genre: '部屋着', name: 'もこもこの上着', cloth: '生成りに桜色の太い縞。毛足の長い起毛', price: 0, dye: '#f8f3ea', dye2: '#f0b9c6', print: 'sleep', from: 'knit', shirt: '#fbf8f2', closed: true, collar: '#f8f3ea', short: -0.03, home: true },
+  pajamapants: { part: 'bottom', genre: '部屋着', name: 'もこもこのズボン', cloth: '生成りに桜色の太い縞。ゆったりした形', price: 0, dye: '#f8f3ea', dye2: '#f0b9c6', print: 'sleep2', from: 'tweed', width: 1.16, home: true },
+  pajamaM: { part: 'top', genre: '部屋着', name: 'もこもこの上着', cloth: '生成りに青灰の太い縞。毛足の長い起毛', price: 0, dye: '#f8f3ea', dye2: '#a9bdd6', print: 'sleep', from: 'knit', shirt: '#fbf8f2', closed: true, collar: '#f8f3ea', short: -0.03, home: true },
+  pajamapantsM: { part: 'bottom', genre: '部屋着', name: 'もこもこのズボン', cloth: '生成りに青灰の太い縞。ゆったりした形', price: 0, dye: '#f8f3ea', dye2: '#a9bdd6', print: 'sleep2', from: 'tweed', width: 1.16, home: true },
   // --- パンツ ---
   jeans: { part: 'bottom', genre: 'デニム', name: 'ジーンズ', cloth: '藍の綾織り。まっすぐな形', price: 6_800, dye: '#3d5f8e', print: 'denim', from: 'blazer', hp: 8 },
   blackjeans: { part: 'bottom', genre: 'デニム', name: 'ブラックジーンズ', cloth: '黒の綾織り。細身', price: 7_800, dye: '#2a2b32', print: 'denim', from: 'coat', speed: 0.02 },
@@ -218,10 +220,10 @@ export const freshCloset = (outfit: OutfitId): Closet => ({
   items: [],
   on: {},
 });
-/** 家でのパジャマ姿 */
-export const PAJAMA: { outfit: OutfitId; on: Closet['on'] } = {
-  outfit: 'knit',
-  on: { top: 'pajama', bottom: 'pajamapants' },
+/** 家での部屋着姿。体の型紙（f / m）ごとに、色違いを着る */
+export const PAJAMA: Record<'f' | 'm', { outfit: OutfitId; on: Closet['on'] }> = {
+  f: { outfit: 'knit', on: { top: 'pajama', bottom: 'pajamapants' } },
+  m: { outfit: 'knit', on: { top: 'pajamaM', bottom: 'pajamapantsM' } },
 };
 /** 着ている物の並びを、1つの文字にする。形と貼り絵の鍵になる */
 export const lookCode = (outfit: OutfitId, on: Closet['on'] = {}) =>

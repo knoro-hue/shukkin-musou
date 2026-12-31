@@ -23,7 +23,7 @@ import { Avatar, AVATAR, isVrm, parseVrm } from '../render/vrm';
 import { dropAvatar, keepAvatar, keptAvatar } from '../save/avatar';
 import { elementOf, imbued, type ElementDef } from '../config/elements';
 import { STYLES } from '../config/moves';
-import { AVATAR_IDS, AVATARS, type AvatarId, type DyeId } from '../config/avatars';
+import { AVATAR_IDS, AVATARS, dyeKey, type AvatarId, type Colors, type DyeId } from '../config/avatars';
 import { suitName } from '../render/models';
 import { stockAll, stocked } from '../save/stock';
 import { OUTFIT_IDS, OUTFITS, type OutfitId } from '../config/heroes';
@@ -208,14 +208,31 @@ export abstract class Flow {
   private inked = 0;
   /** 色を替える。空なら元の色 */
   protected tint(part: DyeId, hex: string) {
-    this.style.colors[part] = hex;
+    if (part === 'coat' || part === 'pants') {
+      const k = this.dyeOf(part);
+      if (hex) this.style.dyed[k] = hex;
+      else delete this.style.dyed[k];
+    } else this.style.colors[part] = hex;
     this.paint();
     // なぞっている間は何度も呼ばれるので、指が止まってから保存する
     window.clearTimeout(this.inked);
     this.inked = window.setTimeout(() => store.flush(), 400);
   }
+  private dyeOf(part: 'coat' | 'pants') {
+    const { outfit, on } = this.worn;
+    return dyeKey(part, {
+      outfit,
+      item: part === 'coat' ? on.top : on.bottom,
+      own: this.whole && !this.file ? this.style.who : undefined,
+    });
+  }
+  /** いま着ている物の色。服の色は、その服を染めたときだけ付く */
+  protected get tints(): Colors {
+    const { colors, dyed } = this.style;
+    return { ...colors, coat: dyed[this.dyeOf('coat')] ?? '', pants: dyed[this.dyeOf('pants')] ?? '' };
+  }
   private paint() {
-    AVATAR.colors = this.style.colors;
+    AVATAR.colors = this.tints;
     AVATAR.body?.paint(AVATAR.colors);
     this.player.model.paint(AVATAR.colors);
     this.faces = {};
@@ -307,7 +324,7 @@ export abstract class Flow {
   /** 試着している服。null なら、着ている服のまま */ protected trial: { outfit: OutfitId; on: Closet['on'] } | null =
     null;
   protected get worn() {
-    if (this.cozy && !this.trial) return PAJAMA;
+    if (this.cozy && !this.trial) return PAJAMA[this.kit.cut];
     return this.trial ?? { outfit: this.life.outfit, on: this.life.closet.on };
   }
   /** 選んだ服装にする。素材がまだ無ければ、届くまで標準の服で待つ */
@@ -321,12 +338,19 @@ export abstract class Flow {
       look = suitName(cut, outfit),
       ready = hasLook(look);
     // 着替えの途中では、届くまで今の服のまま待つ
+    // 色は服ごとに違う。着替えると同時に、その服の色へ替える
+    if (ready) AVATAR.colors = this.tints;
     this.player.become(hero, cut, ready ? outfit : this.player.cut === cut ? this.player.outfit : 'suit');
-    if (ready) return;
+    if (ready) {
+      AVATAR.body?.paint(AVATAR.colors);
+      return;
+    }
     loadLook(look).then(
       () => {
         if (code() !== outfit || this.kit.cut !== cut) return;
+        AVATAR.colors = this.tints;
         this.player.become(hero, cut, outfit);
+        AVATAR.body?.paint(AVATAR.colors);
         this.dressed();
       },
       () => code() === outfit && this.ui.toast('服を読み込めませんでした。通信を確かめてください', 2.4),

@@ -1,4 +1,4 @@
-import { AVATARS, PLAIN_STYLE, type Style } from '../config/avatars';
+import { AVATARS, dyeKey, PLAIN_STYLE, type Style } from '../config/avatars';
 import type { Choice } from '../config/heroes';
 import type { BossId } from '../config/bosses';
 import { CAPS, type Cap } from '../core/cap';
@@ -100,7 +100,18 @@ class SaveStore {
         if (!CAPS.includes(s.cap) || (d.settings?.tuned ?? 0) < 2) s.cap = 60;
         s.tuned = 2;
         if (!(this.data.style?.who in AVATARS)) this.data.style = structuredClone(PLAIN_STYLE);
-        this.data.style.colors = { ...PLAIN_STYLE.colors, ...this.data.style.colors };
+        const y = this.data.style,
+          life = this.data.run?.life;
+        y.colors = { ...PLAIN_STYLE.colors, ...y.colors };
+        // 服の色をキャラに1つだけ覚えていた頃の保存は、いま着ている服の色として引き継ぐ
+        if (!d.style?.dyed) {
+          y.dyed = {};
+          const on = life?.closet?.on ?? {},
+            wear = { outfit: life?.outfit ?? 'suit', own: y.own ? y.who : undefined };
+          if (y.colors.coat) y.dyed[dyeKey('coat', { ...wear, item: on.top })] = y.colors.coat;
+          if (y.colors.pants) y.dyed[dyeKey('pants', { ...wear, item: on.bottom })] = y.colors.pants;
+          y.colors.coat = y.colors.pants = '';
+        }
         // 365日勤務になる前の保存は続きから遊べない
         if (this.data.run && !this.data.run.life) this.data.run = null;
       }

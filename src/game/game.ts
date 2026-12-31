@@ -345,7 +345,7 @@ export class Game extends MenuFlow {
         own: (on) => this.takeBody(on),
         isOwn: () => this.style.own,
         paint: (part, hex) => this.tint(part, hex),
-        colors: () => this.style.colors,
+        colors: () => this.tints,
         pick: () => this.pickVrm(),
         id: () => (this.file ? '' : this.style.who),
         kit: () => this.kit,

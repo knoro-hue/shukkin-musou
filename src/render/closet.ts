@@ -27,6 +27,12 @@ const BARE = ['vest'];
 const PLAIN = ['高級', 'カジュアル', '革', 'アウトドア', 'ミリタリー', 'スポーツ', 'ニット'];
 
 export const isLook = (name: string) => name.includes('+');
+/** 起毛の部屋着か */
+export const isHome = (name: string) => {
+  if (!isLook(name)) return false;
+  const { top } = readCode(name.slice(2)).on;
+  return !!top && !!garment(top).home;
+};
 const parts = (name: string) => ({ cut: name[0], code: name.slice(2), ...readCode(name.slice(2)) });
 /** 形と揺れ方の元になる名前（上着の一式） */
 export const baseOf = (name: string) => (isLook(name) ? `${name[0]}-${topOf(name.slice(2))}` : name);
@@ -518,9 +524,9 @@ function print(g: G, r: number[], kind: Print, thread: string, across = false) {
   g.clip();
   if (kind === 'pin') lines('rgba(230,236,248,.42)', 13, 1.6, true, 4);
   else if (kind === 'stripe') lines('rgba(255,255,255,.5)', 22, 9, true);
-  // パジャマの縞。上下の型紙は目の細かさが違うので、下は細く塗ってそろえる
-  else if (kind === 'sleep') lines('rgba(96,140,204,.62)', 22, 7, true);
-  else if (kind === 'sleep2') lines('rgba(96,140,204,.62)', 11, 3.5, true);
+  // 部屋着の太い横縞。上下の型紙は目の細かさが違うので、下は細く塗ってそろえる
+  else if (kind === 'sleep') lines(thread, S * 0.084, S * 0.036, false, S * 0.03);
+  else if (kind === 'sleep2') lines(thread, S * 0.05, S * 0.0215, false, S * 0.014);
   else if (kind === 'side')
     // 脚の外側の2本線。型紙の端が、体の横に当たる
     for (const f of [0, 0.5])
