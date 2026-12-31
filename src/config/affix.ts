@@ -65,7 +65,7 @@ export const FX: Record<FxId, FxDef> = {
     name: '二連撃',
     title: '双撃の',
     v: [0.4, 0.65, 1],
-    note: (v) => `「攻撃」が2ヒットになる。2発目は威力${p(v)}`,
+    note: (v) => `「攻撃」の手数が1回増える。増えた分は威力${p(v)}`,
     special: true,
     max: 1,
   },

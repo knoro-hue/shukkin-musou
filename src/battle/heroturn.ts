@@ -3,7 +3,7 @@ import type { FinishPlan } from '../render/finishvfx';
 import { Vector3 } from 'three';
 import { audio } from '../audio/audio';
 import { GIFT } from '../config/arms';
-import { STYLES, type MoveDef } from '../config/moves';
+import { flurry, STYLES, type MoveDef } from '../config/moves';
 import { CASTS, PUNCH, type CastCue, type CastKey, type CastLine } from '../config/esper';
 import { STAGES, type Stage } from '../config/acts';
 import { canStage, settle, staged, stagedSpecial } from './stage';
@@ -174,6 +174,13 @@ function* slipBehind(F: Fight, f: Foe, gap: number, ref: SwingRef, tech = false)
 }
 /** 攻撃（1撃）と技。振りの並びに沿って動く。光と当たりは、段階に入った合図（p.line）だけで出す */
 export function* performMove(F: Fight, m: MoveDef, f: Foe, tech: boolean): Script {
+  // 二連撃・連撃の極みで増えた分は、1振りにまとめず、その数だけ素早く打つ。武器の効果と結晶盤の能力は、別々に数える
+  if (!tech)
+    m = flurry(
+      F.p.styleId,
+      m,
+      [F.p.fx('twin'), +F.p.can('double'), +F.p.can('triple')].filter((k) => k > 0),
+    );
   const { p, w } = F,
     S = STYLES[p.styleId],
     { way } = m,
@@ -472,18 +479,22 @@ function* swings(
   let from = F.clock;
   m.hits.forEach((ref, i) => {
     const b = bladeOf(ref),
-      t = timeOf(b, quick),
       close = i === m.hits.length - 1,
+      t = m.combo ? rapid(b, quick, i ? (close ? COMBO.last : COMBO.quick) : COMBO.first) : timeOf(b, quick),
       jump = close ? (m.high ?? 0) : 0,
       // 締めは、ためて打つ
       hold = !close
         ? 0
-        : (m.hold ?? (behind ? GRAND.slip.hold : far ? GRAND.hold.far : tech ? GRAND.hold.tech : GRAND.hold.attack)),
+        : m.combo
+          ? COMBO.hold
+          : (m.hold ?? (behind ? GRAND.slip.hold : far ? GRAND.hold.far : tech ? GRAND.hold.tech : GRAND.hold.attack)),
       // 跳ぶ技は、上がり切るだけの時間を取る
       lead = jump ? Math.max(t.lead, t.whip + GRAND.rise) : t.lead,
       at = from + lead + hold;
-    beats.push({ m, ref, b, at, ...t, lead, close, hold, jump });
-    from = at + t.tail;
+    // 連撃の途中は、構え直さずに次の振りへつなぐ
+    const tail = m.combo && !close ? COMBO.link : t.tail;
+    beats.push({ m, ref, b, at, ...t, tail, lead, close, hold, jump });
+    from = at + tail;
   });
   const first = F.clock,
     lastAt = beats[beats.length - 1].at,
@@ -506,7 +517,7 @@ function* swings(
     const { s } = q.b,
       final = q.close;
     // 打つ途中で倒れたら、残った相手へ向き直る
-    if (!f.alive && !f.reactIn) {
+    if (!m.combo && !f.alive && !f.reactIn) {
       const next = w.living[0];
       if (!next) break;
       F.target = f = next;
@@ -530,7 +541,7 @@ function* swings(
       STRIKE: () => {
         // 技の決め台詞は、締めの光の STRIKE が言わせる
         if (final && !tech) audio.say(p.hero, 'atk');
-        if (!s.shot) audio.sfx(q.hold || m.crush >= 3 ? 'swingHeavy' : 'swing');
+        if (!s.shot) audio.sfx(q.hold || (m.crush >= 3 && !m.combo) ? 'swingHeavy' : 'swing');
         if (!q.hold) return;
         if (all) F.director.play(SHOTS.wide, p, foe, -side);
         w.fx.punch(0.45);
@@ -590,7 +601,7 @@ function* swings(
           [x1, z1] = [p.x, p.z];
           dx = dirTo(x1, z1, f.x, f.z);
           // すれ違い：当たった勢いのまま、相手の向こう側へ抜ける
-          pass = way === 'cross' ? Math.hypot(f.x - x1, f.z - z1) * 2 + 0.3 : 0;
+          pass = way === 'cross' && final ? Math.hypot(f.x - x1, f.z - z1) * 2 + 0.3 : 0;
           p.model.brace.low = p.model.brace.tuck = 0;
         }
         // 着地した所で、振り下ろした形のまま止まる
@@ -639,7 +650,9 @@ function aimCamera(F: Fight, m: MoveDef, q: Beat, i: number, f: Foe, side: numbe
   if (m.way === 'behind') {
     // 1撃目は低い構図のまま、締めは背中ごしに寄る
     if (q.close && i) D.play(SHOTS.stab, p, f, side);
-  } else if (m.way === 'cross') D.play(SHOTS.iai, p, f, side);
+  } else if (m.way === 'cross') {
+    if (!i) D.play(SHOTS.iai, p, f, side);
+  } else if (m.combo && i && !q.close) return;
   else if (m.area === 'all' && i === 0) D.play(SHOTS.wide, p, f, side);
   else if (m.float && !stay && !q.jump) D.play(SHOTS.sky, p, f, i % 2 ? -side : side);
   else if (q.jump) D.play(SHOTS.hang, p, f, 1);
@@ -671,13 +684,14 @@ function* castMove(F: Fight, m: MoveDef, f: Foe, tech: boolean, side: number): S
     release: () => {
       blow(F, q, 0, f, tech, span);
       // 放った手元から弾を追い、届く直前に着弾の側へ切り替える
-      F.later(fist.fly - 0.05, () => {
+      F.later((m.combo ? (m.combo.length - 1) * COMBO.gap : 0) + fist.fly - 0.05, () => {
         if (m.float) f.juggle(false);
         F.director.play(all ? SHOTS.wide : m.launch ? SHOTS.sky : SHOTS.last, p, f, -side);
       });
     },
   });
-  yield* F.wait(fist.fly + (tech ? GRAND.keep.tech + span : GRAND.keep.attack), () =>
+  const volleys = m.combo ? (m.combo.length - 1) * COMBO.gap : 0;
+  yield* F.wait(volleys + fist.fly + (tech ? GRAND.keep.tech + span : GRAND.keep.attack), () =>
     p.model.pose('release', w.time, 14),
   );
 }
@@ -875,7 +889,18 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
   // 術と銃の光は、手元から出て相手へ走る。斬撃は、当たる時刻に出す
   // 技の締めの光は、FinishVFXRunner だけが出す
   if (look && !(tech && final)) F.later(fist || shoot ? 0 : fly, () => art(F, look, f, i, fist ? fly : 0));
-  if (shoot && !tech) volley(F, m, f, fly);
+  // 魔導書の連撃：気弾を続けて撃つ。左右へわずかに散らし、相手の胸で集まる
+  const shots = fist && m.combo ? m.combo.length : 0,
+    late = shots ? (shots - 1) * COMBO.gap : 0;
+  for (let k = 0; k < shots; k++)
+    F.later(k * COMBO.gap, () => {
+      const [x, y, z] = handOf(F, 'handL');
+      volley(F, m, f, fly, (k - (shots - 1) / 2) * 0.34);
+      w.fx.blaze.flare(x, y, z, 0.42, p.hue, 0.08);
+      w.fx.addShake(0.08);
+    });
+  if (shots) audio.sfx('shoot');
+  else if (shoot && !tech) volley(F, m, f, fly);
   else if (shoot) {
     w.fx.addShake(m.shot!.kind === 'slug' ? 0.22 : 0.06);
     if (m.shot!.kind !== 'slug' || !audio.cue('stapler.cannon')) audio.sfx('shoot');
@@ -895,31 +920,43 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
         audio.sfx('heavy');
       } else p.graze(o, { x: p.x, z: p.z }, behind ? 0.2 : undefined, behind ? 0.035 : undefined, behind);
   };
-  const strike = () => {
+  /** k は連撃の何発目か。数字は1発ごとに出す */
+  const strike = (k = i) => {
     if (tech && final) w.fx.finish.land();
-    const sum = m.hits.length * POWER.dmg * (split ? 1 + GIFT.split / n : 1);
+    const combo = m.combo,
+      last = final && (!combo || k === combo.length - 1),
+      hits = combo ? 1 : m.hits.length,
+      part = combo ? combo[k] : 1,
+      sum = hits * part * POWER.dmg * (split && last ? 1 + GIFT.split / n : 1);
     for (const o of targets) {
-      if (!o.alive) continue;
+      const dmg = m.dmg * sum * gift * (1 + (tech ? p.traits.tech : p.traits.hit));
+      if (!o.alive) {
+        // 途中の1発で倒れても、残りの手数の数字は見せる
+        if (combo) p.tally(o, dmg, shots ? k - (shots - 1) / 2 : undefined);
+        continue;
+      }
       const hit = p.land(o, o, {
-        dmg: m.dmg * sum * gift * (1 + (tech ? p.traits.tech : p.traits.hit)),
-        count: m.hits.length * n,
+        dmg,
+        count: hits * n,
         sx: q.craft?.way === undefined ? p.x : o.x - Math.sin(q.craft.way),
         sz: q.craft?.way === undefined ? p.z : o.z - Math.cos(q.craft.way),
         lie: q.craft?.lie,
-        knock: q.craft?.fling ? q.craft.fling[0] : way ? way.knock : big ? 5.5 : 3.2,
-        lift: q.craft?.fling?.[1] ?? way?.lift,
-        crush: m.crush * m.hits.length * POWER.crush,
+        knock: q.craft?.fling ? q.craft.fling[0] : !last ? 0.5 : way ? way.knock : big ? 5.5 : 3.2,
+        lift: last ? (q.craft?.fling?.[1] ?? way?.lift) : undefined,
+        crush: m.crush * hits * part * (last ? POWER.crush : 1),
         // 離れて撃つ通常攻撃は毎回見るので、着弾の光を抑える
-        heavy: big && (tech || !fist),
-        down: final,
+        heavy: last && big && (tech || !fist),
+        down: last,
         close: true,
-        word: o === f ? m.word : undefined,
+        word: o === f && last ? m.word : undefined,
         sure: behind || (F.opened && p.gift('opener')) || (F.fresh && p.can('opening')) || (!tech && p.can('sure')),
         behind: q.craft ? !!q.craft.back : behind,
         flat: o === f ? q.craft?.flat : undefined,
         // 相手の反応が始まる時刻。省いた技は、当たったその歩から動き始める
         delay: m.way === 'cross' || q.craft ? undefined : m.late,
-        stop: q.craft?.stop ?? (tech && final ? m.finishVfxPreset!.hitStopMs / 1000 : undefined),
+        mute: !last,
+        slot: shots ? k - (shots - 1) / 2 : undefined,
+        stop: !last ? 0.02 : (q.craft?.stop ?? (tech && final ? m.finishVfxPreset!.hitStopMs / 1000 : undefined)),
         show: o === f ? q.craft?.show : undefined,
         at: o === f && q.craft ? (q.craft.by ? source(F, b) : { x: o.x, y: o.y + 1.1, z: o.z }) : undefined,
         hush: q.craft ? CRAFT.hush : undefined,
@@ -944,41 +981,32 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
     if (q.craft) w.fx.slow(CRAFT.slow.rate, CRAFT.slow.sec);
     else if (final && tech && !behind) w.fx.slow(0.22, 0.42);
   };
-  for (let i = 0; i < n + split; i++)
-    F.later(fly + (span && n > 1 ? (i / (n - 1)) * span : i * 0.07), () => {
-      if (final && i === n + split - 1) strike();
+  for (let k = 0; k < n + split; k++)
+    F.later(fly + late + (span && n > 1 ? (k / (n - 1)) * span : k * 0.07), () => {
+      if (final && k === n + split - 1) {
+        // 気弾は、最後の1発が届いた瞬間に、全部の数字をまとめて出す
+        if (shots) for (let s = 0; s < shots; s++) strike(s);
+        else strike();
+      } else if (m.combo && !final && k === n + split - 1) strike();
       else graze();
     });
-  // 二連撃：同じ相手に、間を置かずもう1発。武器の効果と結晶盤の能力は、別々に数える
-  const twins = [p.fx('twin'), +p.can('double'), +p.can('triple')].filter((k) => k > 0);
-  for (const [i, twin] of (!tech && final ? twins : []).entries())
-    F.later(fly + (n + split - 1) * 0.07 + TWIN * (i + 1), () => {
-      if (!f.alive) return;
-      const [sx, sz] = [p.x, p.z];
-      p.land(f, f, {
-        dmg: m.dmg * m.hits.length * POWER.dmg * twin * (1 + p.traits.hit),
-        sure: p.can('sure'),
-        sx,
-        sz,
-        knock: 2.4,
-        crush: m.crush * twin,
-        close: true,
-      });
-    });
-  if (!tech) {
+  for (let k = 0; k < shots - 1; k++) F.later(fly + k * COMBO.gap, graze);
+  if (!tech && final) {
     p.addGauge(ZEAL.attack * p.arm.gauge);
     p.addFury(FURY.attack * (p.can('combo') ? 2 : 1));
   }
 }
-/** 二連撃の、1発目から2発目まで（秒） */
-const TWIN = 0.2;
+/** 通常攻撃の連撃（秒）。1発目・途中・締めの、引きつけから当たるまで。締めの前に止まる長さ。次の振りへつなぐまで。気弾を撃つ間隔 */
+const COMBO = { first: 0.2, quick: 0.1, last: 0.13, hold: 0.02, link: 0.04, gap: 0.085 };
+/** 引きつけが want 秒で終わる速さの振り。重い武器でも、連撃の間は同じ拍で打つ */
+const rapid = (b: Blade, quick: number, want: number) => timeOf(b, quick * Math.max(1, timeOf(b, quick).lead / want));
 /** 弾を、当たる時刻に届くように撃つ */
-function volley(F: Fight, m: MoveDef, f: Foe, fly: number) {
+function volley(F: Fight, m: MoveDef, f: Foe, fly: number, bow = 0) {
   const { p, w } = F,
     d = m.shot!,
     { x, y, z } = source(F, null);
   if (!p.line.open('shot')) return;
-  F.bolts.fire(d.kind, [x, y, z], () => [f.x, Math.min(1.9, f.model.height * 0.6) + f.y, f.z], fly, 0, 0);
+  F.bolts.fire(d.kind, [x, y, z], () => [f.x, Math.min(1.9, f.model.height * 0.6) + f.y, f.z], fly, bow, 0);
   if (d.kind === 'orb') {
     audio.sfx('swing');
     return;

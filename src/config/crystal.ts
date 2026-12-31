@@ -90,11 +90,11 @@ export const meritOf = (k: PathId, n: number): string[] =>
 /** 枝の先で身につく、戦い方の変わる能力 */
 export type AbilityId = keyof typeof ABILITIES;
 export const ABILITIES = {
-  double: ['二連撃', '通常攻撃の判定が2回になる'],
+  double: ['二連撃', '通常攻撃が、素早い2連撃になる'],
   rage: ['逆境', 'HPが半分以下の間、威力が50%上がる'],
   finisher: ['覇気', '奥義・最終奥義の威力が50%上がる'],
   breaker: ['粉砕', '体勢を崩した相手への威力が50%上がる'],
-  triple: ['連撃の極み', '通常攻撃の判定が、さらに1回増える'],
+  triple: ['連撃の極み', '通常攻撃の手数が、さらに1回増える'],
   opening: ['一番槍', '戦いの最初の攻撃が、必ず会心になる'],
   spirit: ['闘魂', '会心が出るたびに、闘気が5たまる'],
   probe: ['急所突き', '弱点を突くたびに、やる気が8たまる'],

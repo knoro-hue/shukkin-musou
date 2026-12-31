@@ -37,6 +37,7 @@ export interface MoveDef {
   hits: SwingRef[];
   /** 1撃の威力 */ dmg: number;
   /** 1撃の中で続けて当たる回数（手応えだけ。数字は締めに1回） */ multi?: number;
+  /** 通常攻撃の連撃。1発ごとの威力の割合（二連撃・連撃の極みで増えた分）。数字も1発ごとに出る */ combo?: readonly number[];
   area: Area;
   /** 使うやる気。0 は基本の攻撃 */ cost: number;
   /** 使えるようになる武器のランク */ rank: number;
@@ -72,6 +73,20 @@ export interface Style {
   /** 命令の「攻撃」。1撃だけ */ attack: MoveDef;
   /** 弱い順 */ techs: MoveDef[];
   /** 敵の攻撃を受け流した後の反撃。必ず、持っている武器で打つ */ counter: SwingRef;
+}
+/** 連撃になった通常攻撃で、締めの前に入れる振り。魔導書は振らず、気弾を続けて撃つ */
+const FLURRY: Record<StyleId, SwingRef[]> = {
+  fists: ['lead', 'straight', 'body'],
+  rulers: ['slashA', 'slashB', 'slashA'],
+  harisen: ['sweepA', 'sweepB', 'sweepA'],
+  stapler: ['fire', 'fire', 'fire'],
+  psy: [],
+};
+/** 増えた分の威力（more）を足して、通常攻撃を連撃にする。元の1撃を、締めに置く */
+export function flurry(id: StyleId, m: MoveDef, more: readonly number[]): MoveDef {
+  if (!more.length) return m;
+  const lead = FLURRY[id].slice(0, more.length);
+  return { ...m, hits: [...lead, ...m.hits], combo: [...more, 1], multi: undefined };
 }
 type Tier = { rank: number; cost: number; dmg: number };
 /** 技の段。上の段ほど、必要なランク・やる気・威力（合計）が大きい。最初から2つ以上使え、最後の1つはランク10か16で覚える */

@@ -39,6 +39,8 @@ export interface Blow extends Hit {
   /** 止め絵の長さ。省くと、強さに合わせる */ stop?: number;
   /** 数字と音だけの、おまけの一撃 */ quiet?: boolean;
   /** 必ず会心 */ sure?: boolean;
+  /** 同時に出す数字の、左右の並び（0 が真ん中） */ slot?: number;
+  /** 会心の文字を出さない。連撃では、締めの1回だけに出す */ mute?: boolean;
   /** まとめた斬撃の数。1撃ごとに働く能力が、数字を1回にしても弱くならないように */ count?: number;
 }
 /** 刃先までの長さ */
@@ -59,6 +61,8 @@ const touch = (x: number, z: number, p: { x: number; z: number }): [number, numb
   return [lerp(x, p.x, k), lerp(z, p.z, k)];
 };
 
+/** 数字の左右の位置。1つずつなら少しばらけさせ、同時に出すときは並べる */
+const aside = (slot?: number) => (slot === undefined ? rand(-0.25, 0.25) : slot * 0.95);
 const WAKE = new THREE.Vector3();
 /** 主人公の体：歩く、装備を持つ、威力を計算する */
 export class Player {
@@ -624,6 +628,12 @@ export class Player {
     const [x, z] = touch(from.x, from.z, f);
     this.w.impact(at?.x ?? x, at?.y ?? 1.25, at?.z ?? z, false, stop, FEEL.shakeLight * 0.6, at && 0.36);
   }
+  /** もう倒れた相手への、残りの手数。数字と火花だけを見せる */
+  tally(f: Foe, dmg: number, slot?: number) {
+    const n = Math.max(1, Math.round(dmg * this.might * this.bite(f)));
+    this.w.events.popup(String(n), f.x + aside(slot), f.isBoss ? 2.8 : 2.1, f.z, 'dmg');
+    this.w.fx.blaze.sparks(f.x, 1.2, f.z, 6, this.hue, 6);
+  }
   /** 1人に1回当てる。どの攻撃もここを通る。もう倒れていたら false */
   land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
     const { w, arm } = this,
@@ -668,7 +678,7 @@ export class Player {
     }
     if (reap) tell(TEXT.reap, p.x, tall + 0.8, p.z, 'word');
     if (crit) {
-      tell(TEXT.crit, p.x + 0.5, tall + 0.4, p.z, 'perfect');
+      if (!o.mute) tell(TEXT.crit, p.x + 0.5, tall + 0.4, p.z, 'perfect');
       w.fx.blaze.sparks(p.x, 1.3, p.z, 10, this.hue, 8);
       if (this.can('spirit')) this.addFury(ABILITY.spirit);
       if (this.gift('thirst')) {
@@ -679,7 +689,13 @@ export class Player {
     }
     w.addCombo();
     const big = !!o.heavy || crit;
-    tell(n, p.x + rand(-0.25, 0.25), tall, p.z, (o.count ?? 1) > 2 ? 'dmg big sum' : big ? 'dmg big' : 'dmg');
+    tell(
+      n,
+      p.x + aside(o.slot),
+      tall - (o.slot === undefined ? 0 : 0.38 * Math.max(0, 1 - Math.abs(o.slot))),
+      p.z,
+      (o.count ?? 1) > 2 ? 'dmg big sum' : big ? 'dmg big' : 'dmg',
+    );
     w.impact(
       o.at?.x ?? ix,
       o.at?.y ?? 1.25,
