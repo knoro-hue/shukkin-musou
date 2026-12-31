@@ -6,6 +6,7 @@ import { vowelsOf } from '../config/lips';
 import type { Element } from '../config/look';
 import type { WeaponId } from '../config/weapons';
 import { clamp, damp, rand } from '../core/math';
+import { HAIR_LAYER } from './beauty';
 import { heroModel, suitName } from './models';
 import type { CharModel } from './rig';
 import { Springs } from './spring';
@@ -146,6 +147,8 @@ export class Cinema {
       rand(0.5, 1.5),
     ]);
     this.scene.add(this.board, this.bits, this.key, this.back, this.hemi);
+    // 髪の奥行きを描くときも同じ光を数える。数が変わると、毎コマ全ての材質が命令を選び直す
+    for (const l of [this.key, this.back, this.hemi]) l.layers.enable(HAIR_LAYER);
   }
   get on() {
     return this.t >= 0;

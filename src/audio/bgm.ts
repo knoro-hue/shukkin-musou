@@ -1,3 +1,4 @@
+import { tidy } from './tidy';
 import { LEAD, TRACK_IDS, TRACKS, type TrackId } from './tracks';
 
 /** 切り替えの長さ（秒） */
@@ -123,7 +124,7 @@ export class Bgm {
     p.gain.gain.cancelScheduledValues(at);
     p.gain.gain.setTargetAtTime(0, at, FADE_OUT / 4);
     p.source.stop(at + FADE_OUT);
-    p.source.onended = () => p.gain.disconnect();
+    tidy(p.source, p.gain);
   }
 }
 

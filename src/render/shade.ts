@@ -32,9 +32,14 @@ export const castUniforms = (u: Record<string, THREE.IUniform>) => {
 };
 
 /** 影だけに写す形。画面には出ない */
-let ink: THREE.MeshBasicMaterial | null = null;
+const inks = new Map<string, THREE.MeshBasicMaterial>();
 export const caster = <T extends THREE.Mesh>(m: T): T => {
-  m.material = ink ??= new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
+  // 骨・群れ・表情の有無が違う形で材質を共有すると、描くたびに命令を選び直すことになる。種類ごとに分ける
+  const q = m as unknown as THREE.SkinnedMesh & THREE.InstancedMesh,
+    kind = `${!!q.isSkinnedMesh}/${!!q.isInstancedMesh}/${m.geometry.morphAttributes.position?.length ?? 0}`;
+  let ink = inks.get(kind);
+  if (!ink) inks.set(kind, (ink = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false })));
+  m.material = ink;
   m.layers.set(CASTER);
   return m;
 };

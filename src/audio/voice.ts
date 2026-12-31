@@ -1,3 +1,4 @@
+import { tidy } from './tidy';
 import { journal } from '../core/journal';
 import FILES, { type Pack } from 'virtual:voices';
 import { castOf, CROWD, FEELS, lineOf, NAMED, REVERB, RING, SLOTS, SWAY, type Bus, type Slot } from '../config/voice';
@@ -228,8 +229,8 @@ export class VoiceController {
         w.gain.linearRampToValueAtTime(d.reverb * RING.throw, t + sec);
       }
       g.connect(w).connect(this.hall);
-      s.onended = () => w.disconnect();
     }
+    tidy(s, g, ...(send ? [send] : []));
     s.start(t, list[n].at);
     g.gain.setTargetAtTime(0, t + sec - fall, fall / 3);
     if (sec < full) s.stop(t + sec + 0.05);

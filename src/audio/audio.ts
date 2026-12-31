@@ -1,3 +1,4 @@
+import { tidy } from './tidy';
 import type { StyleId } from '../config/moves';
 import { Bgm } from './bgm';
 import type { CueId } from './cues';
@@ -167,6 +168,7 @@ class AudioEngine {
     a.gain.exponentialRampToValueAtTime(0.001, at + len);
     o.connect(a);
     a.connect(out);
+    tidy(o, a);
     o.start(at);
     o.stop(at + len + 0.02);
   }
@@ -194,6 +196,7 @@ class AudioEngine {
     s.connect(f);
     f.connect(a);
     a.connect(out);
+    tidy(s, f, a);
     s.start(at, Math.random() * 0.5);
     s.stop(at + len + 0.02);
   }

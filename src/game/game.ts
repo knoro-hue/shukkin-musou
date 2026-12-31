@@ -47,6 +47,7 @@ import { jokerOut } from '../story/script';
 import { Story, type Actor } from '../story/story';
 import { CHECK, CHECKS, type Check } from '../config/check';
 import { Meter, steady, steps } from '../core/clock';
+import { sounding } from '../audio/tidy';
 import { journal } from '../core/journal';
 import { CATEGORY } from '../config/posture';
 import { clipName } from '../render/motion';
@@ -539,7 +540,10 @@ export class Game extends MenuFlow {
     if (document.hidden) return;
     const m = this.meter.add(ms),
       seen = store.data.settings.fps || this.dojo.on;
-    if (m) journal.note(`${m.fps}fps 最低${m.low} 計算${m.calc} 描画${m.draw} ${this.display.state} ${this.where()}`);
+    if (m)
+      journal.note(
+        `${m.fps}fps 最低${m.low} 計算${m.calc} 描画${m.draw} ${this.display.state} 音${sounding.n} ${this.where()}`,
+      );
     if (m || !seen)
       this.ui.fps(
         seen && m ? `${m.fps}fps　最低${m.low}　${this.display.state}\n計算${m.calc}　描画${m.draw} ms` : null,

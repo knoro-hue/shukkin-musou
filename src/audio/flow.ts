@@ -1,3 +1,4 @@
+import { tidy } from './tidy';
 /** 流れ続ける音。録音を、継ぎ目なく繰り返す（tools/sfx/flow.py） */
 export type FlowId = 'shower' | 'sizzle';
 const GAIN: Record<FlowId, number> = { shower: 0.55, sizzle: 0.4 },
@@ -48,6 +49,7 @@ export class Flow {
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(GAIN[id], t + 0.25);
     s.connect(g).connect(out);
+    tidy(s, g);
     s.start(t, FROM);
     this.now = { id, s, g };
   }

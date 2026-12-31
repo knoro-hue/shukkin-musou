@@ -16,7 +16,7 @@ const ART = {
   uProj: { value: new THREE.Vector2(1, 1) },
 };
 /** 髪だけを描くための層 */
-const HAIR_LAYER = 5;
+export const HAIR_LAYER = 5;
 
 const ART_VERT = {
   head: 'varying vec3 vArt, vArtN; uniform float uArt, uFront; uniform vec4 uEyeM;\n',

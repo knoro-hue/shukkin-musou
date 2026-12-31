@@ -539,7 +539,8 @@ export function buildHall(group: THREE.Group, boxes: Box[], out: GeoBag) {
     pics = pn.mesh(tex);
   pics.renderOrder = 1.5;
   const gm = glass.mesh(tex, true);
-  (gm.material as THREE.MeshBasicMaterial).side = THREE.DoubleSide;
+  // 表裏を分けて2度描くと、そのたびに材質を作り直す扱いになる。1度で描く
+  Object.assign(gm.material, { side: THREE.DoubleSide, forceSinglePass: true });
   gm.renderOrder = 4.5;
   group.add(pics, gm);
 

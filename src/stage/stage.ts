@@ -47,6 +47,7 @@ export class Stage {
   private litCount = 0;
   doorState: 'none' | 'closed' | 'opening' | 'open' = 'none';
   private toon = toonMaterial();
+  /** 1つだけ置く物の塗り。群れと分けて、描くたびの命令の選び直しを防ぐ */ private solo = toonMaterial();
   private line = outlineMaterial(0.012);
   private o = new THREE.Object3D();
   /** 技の光を受ける床 */ readonly lit = new FloorGlow();
@@ -112,7 +113,7 @@ export class Stage {
         glow = new THREE.MeshBasicMaterial({ color: 0x80ffd0, transparent: true, opacity: 0.35, depthWrite: false });
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 24).rotateX(-Math.PI / 2), glow);
       ring.position.set(0, 0.03, 0.7);
-      mesh.add(new THREE.Mesh(geo, this.toon), new THREE.Mesh(geo, this.line), caster(new THREE.Mesh(geo)), ring);
+      mesh.add(new THREE.Mesh(geo, this.solo), new THREE.Mesh(geo, this.line), caster(new THREE.Mesh(geo)), ring);
       mesh.position.set(v.x, this.level(v.x, v.z), v.z);
       mesh.rotation.y = s;
       this.group.add(mesh);
@@ -333,7 +334,7 @@ export class Stage {
       const m = o as THREE.Mesh;
       if (m.isMesh) {
         m.geometry.dispose();
-        if (m.material !== this.toon && m.material !== this.line) {
+        if (m.material !== this.toon && m.material !== this.solo && m.material !== this.line) {
           const mat = m.material as THREE.MeshBasicMaterial;
           mat.map?.dispose();
           mat.dispose();
@@ -342,6 +343,7 @@ export class Stage {
       if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
     });
     this.toon.dispose();
+    this.solo.dispose();
     this.line.dispose();
   }
 }

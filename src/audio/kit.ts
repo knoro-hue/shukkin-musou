@@ -1,3 +1,4 @@
+import { tidy } from './tidy';
 import { CUES, type CueId } from './cues';
 import { openPack } from './pack';
 
@@ -46,6 +47,7 @@ export class Kit {
     s.playbackRate.value = rate * (0.965 + Math.random() * 0.07);
     g.gain.value = gain;
     s.connect(g).connect(out);
+    tidy(s, g);
     s.start(ctx.currentTime + delay, this.zero + L[n][0], L[n][1] + 0.02);
   }
 }
