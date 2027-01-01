@@ -40,7 +40,7 @@ const chips = (L: string[]) =>
 
 /** 服の画面：姿見を見ながら着替える。店では、試着して買う */
 export abstract class WearUi extends GachaUi {
-  /** 開いている分類。null は全部閉じている */ private shelf: ShelfId | null = 'set';
+  /** 開いている分類。null は全部閉じている */ protected shelf: ShelfId | null = 'set';
   private want: AnyWear | null = null;
 
   /** 装備の札 */

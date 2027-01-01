@@ -56,7 +56,7 @@ describe('服', () => {
   });
   it('説明の数字は、実際の性能と同じ', () => {
     const { value } = OUTFITS.vest;
-    expect(suitText('vest')).toEqual(['足の速さ+12%', '「技」で使うやる気が3割減る']);
+    expect(suitText('vest')).toEqual(['体力+10', '足の速さ+25%', '威力+8%', '「技」で使うやる気が3割減る']);
     expect(Math.round((1 - value) * 10)).toBe(3);
     // 文の中の割合と、効き目の値
     const said: Partial<Record<(typeof OUTFIT_IDS)[number], number>> = {
@@ -73,9 +73,10 @@ describe('服', () => {
   });
   it('効果は、着ている物の合計', () => {
     const g = gainsOf('suit', { top: 'rider', bottom: 'slimslacks' });
-    expect(g.power).toBeCloseTo(0.06);
-    expect(g.guard).toBeCloseTo(0.04);
-    expect(g.speed).toBeCloseTo(0.04);
+    expect(g.power).toBeCloseTo(0.18);
+    expect(g.keen).toBeCloseTo(0.2);
+    expect(g.guard).toBeCloseTo(0.1);
+    expect(g.speed).toBeCloseTo(0.1);
     expect(g.hp).toBe(10);
   });
   it('買うとお金が減って持ち物になり、もう一度選ぶと脱ぐ', () => {

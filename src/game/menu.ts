@@ -6,6 +6,8 @@ import { audio } from '../audio/audio';
 import { LIFE } from '../config/life';
 import { STAGES } from '../config/stages';
 import { RETRY_MIN_HP } from '../config/tuning';
+import { COACH, COACH_NAME, coachOf, DONE, prepare } from '../life/coach';
+import { dirTo } from '../core/math';
 import { dateOf, newLife, reviveLife, weekOf, yen, type Life } from '../life/life';
 import { OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
 import { elementOf } from '../config/elements';
@@ -345,6 +347,85 @@ export abstract class MenuFlow extends BattleFlow {
     this.ui.pauseMenu(this.actions, store.data.settings, !!this.battle, !!this.battle?.flee && this.mode === 'play');
   }
 
+  /** 週の始めの案内。話す → 画面を開いて1回試す → 次へ、を順に進める */
+  protected coach(step = 0) {
+    const l = this.life,
+      n = coachOf(l),
+      id = COACH[n]?.[step],
+      say = (L: string[], then: () => void) =>
+        this.say(
+          function* () {
+            for (const text of L) yield { k: 'say', who: COACH_NAME, text };
+          },
+          null,
+          then,
+        );
+    this.coaching = true;
+    if (!id) {
+      l.coached = n + 1;
+      this.save();
+      say([DONE[n]], () => {
+        this.coaching = false;
+        this.save();
+      });
+      return;
+    }
+    const open = () => {
+      const lines = prepare(l, id);
+      say(lines, () => {
+        const back = () => {
+          this.ui.coach(false);
+          this.grown();
+          this.resume();
+          this.ui.hud(true);
+          this.coach(step + 1);
+        };
+        this.pause();
+        if (!this.paused) {
+          this.coach(step + 1);
+          return;
+        }
+        // 売り場は自分で街の時間を止めるので、そのまま渡す
+        if (id === 'gacha') this.ui.gacha(l, this.actions.gacha, back);
+        else if (id === 'forge') this.ui.forge(l, this.actions.forge, back);
+        else if (id === 'wear') this.ui.dress(l, this.wardrobe, null, back);
+        else {
+          l.coached = n + 1;
+          this.ui.shortcut('board', this.actions, () => {
+            l.coached = n;
+            back();
+          });
+        }
+        this.ui.coach(true);
+      });
+    };
+    const a = id === 'wear' ? this.story.actor('shop-wear') : null;
+    if (!a) {
+      open();
+      return;
+    }
+    // 洋装店の前まで、連れて行く
+    this.input.release();
+    this.setMode('lift');
+    this.input.setEnabled(false);
+    this.ui.hud(false);
+    this.ui.fade(true, '洋装店へ');
+    const tk = ++this.token;
+    window.setTimeout(() => {
+      if (tk !== this.token) return;
+      const p = this.player,
+        [x, z] = this.facing(a);
+      p.seat(x, z, dirTo(x, z, a.x, a.z));
+      this.world.stage.rise(x, z);
+      this.world.cat.come();
+      this.world.cam.snap(p.dir + Math.PI);
+    }, 900);
+    window.setTimeout(() => {
+      if (tk !== this.token) return;
+      this.ui.fade(false);
+      open();
+    }, 1500);
+  }
   /** 店の売り場。買い終わるまで、街の時間は止まる */
   protected shopping(id: StoreId) {
     this.paused = true;

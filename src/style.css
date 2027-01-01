@@ -5156,3 +5156,8 @@ button {
 #fps:empty {
   display: none;
 }
+
+/* 案内の間、押す所を光らせる */
+.coached .sheet .btn.main {
+  animation: hint 0.5s infinite alternate;
+}

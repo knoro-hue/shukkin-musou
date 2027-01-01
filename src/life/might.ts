@@ -42,8 +42,10 @@ export interface Growth {
   /** 番の早さ */ pace: number;
 }
 export function growthOf(l: Life): Growth {
-  // 疲れで落ちた分は、敵を弱くしない
+  // 疲れで落ちた分は、敵を弱くしない。服で強くなった分は、半分だけ数えて、買ったかいを残す
   const b = bodyOf({ ...l, tired: 0 }, PLAIN),
+    bare = bodyOf({ ...l, tired: 0, outfit: 'suit', closet: { ...l.closet, on: {} } }, PLAIN),
+    mid = (f: (q: Body) => number) => Math.sqrt(f(b) * f(bare)),
     kind = l.gear;
   let o = base.get(kind);
   if (!o) {
@@ -53,9 +55,9 @@ export function growthOf(l: Life): Growth {
     base.set(kind, (o = [offence(q), defence(q), q.arm.stagger, haste(q)]));
   }
   return {
-    atk: Math.max(1, offence(b) / o[0]),
-    def: Math.max(1, defence(b) / o[1]),
+    atk: Math.max(1, mid(offence) / o[0]),
+    def: Math.max(1, mid(defence) / o[1]),
     crush: Math.max(1, b.arm.stagger / o[2]),
-    pace: Math.max(1, haste(b) / o[3]),
+    pace: Math.max(1, mid(haste) / o[3]),
   };
 }

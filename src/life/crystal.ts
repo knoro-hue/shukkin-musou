@@ -59,6 +59,7 @@ export const abilitiesOf = (l: Life, plus: Node[] = []): Set<AbilityId> =>
 /** 全部を灯す（強くてニューゲーム・木人道場） */
 export const fillBoard = (l: Life) => {
   l.web = NODES.map((q) => q.id);
+  l.coached = 2;
 };
 /** 闇商人からカケラを買う */
 export function buyShard(l: Life, i: number): string {

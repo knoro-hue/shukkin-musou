@@ -305,6 +305,7 @@ export class VrmBody {
     uTurned: { value: 1 },
     uWave: { value: 0.6 },
     uTuft: { value: 0 },
+    uRush: { value: 0 },
   };
   /** 髪の揺れの骨と、元の重力、風の受け方 */
   private locks: {
@@ -315,6 +316,7 @@ export class VrmBody {
   }[] = [];
   /** 揺れを数える基準の場所。体の移動の一部だけ付いて動かし、走っても髪と服が暴れないようにする。[髪, 服] */
   private bases = [new THREE.Object3D(), new THREE.Object3D()];
+  /** 走る速さ（0〜1）。髪をあおる風の強さ */ private rush = 0;
   private pending = 0;
   private last = new THREE.Vector3(NaN);
   private busy = false;
@@ -719,7 +721,17 @@ export class VrmBody {
       }
       sk.needsUpdate = wt.needsUpdate = true;
     };
-    for (const { m, ids, at, hi, lo } of locks) {
+    let turn = 0;
+    for (const { m, ids, at, hi: crown, lo } of locks) {
+      // 揺れ始める高さと硬さを、束ごとに変える。頭の上からうなじまで、ばらばらの高さでなびき、1枚の板にならない。
+      // 前髪は、顔をふさがないよう元のまま
+      const r = (turn += 0.61803) % 1,
+        r2 = (turn * 3.7) % 1,
+        face = ids.reduce((q, i) => q + at[i * 3 + 2], 0) / ids.length - base.z,
+        ahead = this.old ? -face : face,
+        loose = ahead < 0.03 && crown - lo > 0.08,
+        hi = loose ? crown - (crown - lo) * 0.52 * r ** 1.4 : crown,
+        firm = loose ? 0.6 + 1.5 * r2 : 1;
       const n = hi - lo > 0.26 ? 4 : hi - lo > 0.12 ? 3 : 2,
         mid = Array.from({ length: n + 1 }, () => new THREE.Vector3()),
         sum = new Array<number>(n + 1).fill(0);
@@ -790,7 +802,8 @@ export class VrmBody {
             stiffness:
               Math.max(0.6, like.settings.stiffness) *
               THREE.MathUtils.lerp(4.2, 1, THREE.MathUtils.smoothstep(hi - lo, 0.06, 0.34)) *
-              (k ? 1 : 1.9),
+              (k ? 1 : 1.9) *
+              firm,
             dragForce: Math.max(
               like.settings.dragForce,
               THREE.MathUtils.lerp(0.62, 0.4, THREE.MathUtils.smoothstep(hi - lo, 0.06, 0.34)),
@@ -881,12 +894,25 @@ export class VrmBody {
       V.set(a.x * gust + 0.006 * Math.sin(t * 1.7), a.y * gust, a.z * gust + 0.006 * Math.cos(t * 1.3));
       if (up)
         V.add(U.set(0.05 * Math.sin(t * 5), 0.09 + 0.03 * Math.sin(t * 6), 0.05 * Math.cos(t * 4)).multiplyScalar(up));
+      // 走る風。束ごとに、上へ・横へ・下へと、ばらばらの拍子であおられる
+      if (this.rush > 0.01) {
+        const q = this.rush * (0.35 + 0.65 * depth),
+          w = time * (7 + 6 * ((seed * 7.3) % 1));
+        V.add(
+          U.set(
+            Math.sin(w + seed * 40) * 0.05 + (((seed * 11.7) % 1) - 0.5) * 0.05,
+            Math.sin(w * 1.37 + seed * 71) * 0.055 + (((seed * 5.9) % 1) - 0.72) * 0.11,
+            Math.cos(w * 0.83 + seed * 23) * 0.04,
+          ).multiplyScalar(Math.min(q, 1.4)),
+        );
+      }
       V.multiplyScalar(BREEZE.wind).add(pull);
       set.gravityPower = V.length();
       if (set.gravityPower > 1e-6) set.gravityDir.copy(V).divideScalar(set.gravityPower);
     }
   }
-  /** 髪の面を1束ずつに分け、根元からの割合と個体差を書き込む（aHair）。髪でない頂点は 0 */
+  /** 番号を付けた毛束の数。束ごとに別の部品になっているので、部品をまたいで数える */ private strand = 0;
+  /** 髪の面を1束ずつに分け、根元からの割合と個体差を書き込む（aHair）。頭に沿う上のほうは負の値、髪でない頂点は 0 */
   private comb(m: THREE.SkinnedMesh) {
     const g = m.geometry,
       pos = g.getAttribute('position'),
@@ -915,7 +941,6 @@ export class VrmBody {
     head.getWorldPosition(A);
     // 形は、骨を付けたときの座標。頭の位置も同じ座標へ直す
     A.applyMatrix4(U2.copy(m.matrixWorld).invert()).applyMatrix4(m.bindMatrix);
-    let id = 0;
     for (const s of bundles(at, g.index.array, hair)) {
       const ys = s.map((i) => at[i * 3 + 1]),
         hi = Math.max(...ys.slice(0, 4000)),
@@ -924,10 +949,19 @@ export class VrmBody {
         free = Math.min(hi, A.y + 0.1),
         len = free - lo,
         tip = s[ys.indexOf(lo)] ?? s[0],
-        seed = (++id * 0.61803) % 1;
+        seed = (++this.strand * 0.61803) % 1;
       if (s.length < 5 || len < 0.02) continue;
       const turn = (Math.atan2(at[tip * 3] - A.x, at[tip * 3 + 2] - A.z) / (Math.PI * 2) + (this.old ? 1.5 : 1)) % 1;
-      for (const i of s) out.set([Math.max(0, free - at[i * 3 + 1]) / len, Math.min(len, 0.45), seed, turn], i * 4);
+      for (const i of s)
+        out.set(
+          [
+            free >= at[i * 3 + 1] ? (free - at[i * 3 + 1]) / len : (free - at[i * 3 + 1]) / 0.13,
+            Math.min(len, 0.45),
+            seed,
+            turn,
+          ],
+          i * 4,
+        );
     }
     g.setAttribute('aHair', new THREE.BufferAttribute(out, 4));
   }
@@ -1005,7 +1039,7 @@ export class VrmBody {
       }
       Object.assign(s.uniforms, this.sway);
       s.vertexShader =
-        `attribute vec4 aHair; uniform float uBreath, uTurned, uWave, uTuft;\n${HAIR_FLOW}` +
+        `attribute vec4 aHair; uniform float uBreath, uTurned, uWave, uTuft, uRush;\n${HAIR_FLOW}` +
         s.vertexShader.replace(
           '#include <morphtarget_vertex>',
           `#include <morphtarget_vertex>
@@ -1013,7 +1047,14 @@ export class VrmBody {
           if (uTuft > 0.) { float a = fract(aHair.z * 7.31 + .17), b = fract(aHair.z * 13.7 + .53), e = s * s * uTuft * min(aHair.y / .16, 1.); vec2 way = vec2(sin(aHair.w * 6.28319), cos(aHair.w * 6.28319));
             // 毛先の長さと向きを、束ごとに散らす。顔の前だけは控えめ
             e *= mix(1., .35, smoothstep(.45, .8, way.y)); d.xz += (way * (a - .2) * .03 + vec2(way.y, -way.x) * (b - .5) * .034) * e; d.y += (b * 1.1 - .25) * .03 * e; }
-          transformed += d * vec3(uTurned, 1., uTurned); }`,
+          if (uRush > .01) { // 走る風。束ごとに、ばらばらの高さと向きへあおられる
+            float a = fract(aHair.z * 17.3 + .31), b = fract(aHair.z * 29.9 + .11), c = fract(aHair.z * 41.7 + .73), w = uBreath * (7. + 6. * b) - s * 3.; vec2 way = vec2(sin(aHair.w * 6.28319), cos(aHair.w * 6.28319));
+            float e = uRush * s * min(aHair.y / .12, 1.2) * .034 * mix(1., .3, smoothstep(.2, .8, way.y));
+            d.xz += way * (a * 1.5 - .25 + .5 * sin(w + a * 40.)) * e + vec2(way.y, -way.x) * ((b - .5) * 1.5 + .7 * sin(w * .8 + b * 50.)) * e; d.y += ((c - .62) * 2.2 + .6 * sin(w * 1.3 + c * 30.)) * e; }
+          transformed += d * vec3(uTurned, 1., uTurned); }
+          else if (aHair.x < 0. && uRush > .01) { // 頭の上の毛も、ところどころ浮いてさざめく
+            float a = fract(aHair.z * 17.3 + .31), b = fract(aHair.z * 29.9 + .11), k = sin(3.14159 * min(-aHair.x, 1.)), w = uBreath * (6. + 5. * b) + aHair.x * 4.; vec2 way = vec2(sin(aHair.w * 6.28319), cos(aHair.w * 6.28319));
+            float e = uRush * k * max(a - .35, 0.) * (.75 + .5 * sin(w + a * 40.)) * .03 * (1. - smoothstep(.3, .9, way.y)); transformed += vec3(way.x * e * uTurned, e * .7, way.y * e * uTurned); }`,
         );
       embellish(s);
       s.needsUpdate = true;
@@ -1226,7 +1267,9 @@ export class VrmBody {
     const dt = this.pending;
     this.pending = 0;
     this.group.getWorldPosition(A);
-    const far = !(A.distanceTo(this.last) < JUMP);
+    const gone = A.distanceTo(this.last),
+      far = !(gone < JUMP);
+    if (dt) this.rush += ((far ? 0 : Math.min(1, gone / dt / 6)) - this.rush) * Math.min(1, dt * 6);
     this.last.copy(A);
     this.bases.forEach((b, i) => {
       b.position.copy(A).multiplyScalar(CARRY[i]);
@@ -1234,6 +1277,7 @@ export class VrmBody {
     });
     if (far) this.vrm.springBoneManager?.reset();
     this.sway.uBreath.value = this.wind?.bust.value.w ?? 0;
+    this.sway.uRush.value = this.rush;
     if (dt) this.blow(this.sway.uBreath.value);
     this.vrm.update(far ? 0 : dt);
     if (this.gaze) {

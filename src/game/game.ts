@@ -18,6 +18,7 @@ import { lockPiece, recast, sellPiece, undoCast, usePiece } from '../life/affix'
 import { rankUp, unlock } from '../life/arms';
 import { ITEMS } from '../config/items';
 import { held, itemNote } from '../life/items';
+import { coachOf } from '../life/coach';
 import { buyShard, light } from '../life/crystal';
 import { audio, setVibrate, vibrate } from '../audio/audio';
 import type { BossId } from '../config/bosses';
@@ -1192,6 +1193,15 @@ export class Game extends MenuFlow {
       this.ui.toast('帰り道に、ただならぬ気配がする……', 2.6);
     }
     if (d.theme === 'home') return;
+    if (this.coaching) return;
+    if (!this.testing && p.state === 'free' && this.talkCd <= 0) {
+      const n = coachOf(this.life);
+      // 洋装店へ行く日は、朝の街で。結晶盤は、どこでもよい
+      if (n > 0 || (n === 0 && d.theme === 'akiba' && !this.evening && !this.tutorial.active)) {
+        this.coach();
+        return;
+      }
+    }
     this.checkDun();
     if (this.mode !== 'play') return;
     this.checkPest();

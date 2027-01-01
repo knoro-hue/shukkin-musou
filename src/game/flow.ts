@@ -79,6 +79,7 @@ export abstract class Flow {
   protected token = 0;
   /** 本筋の戦いの最中か。勝つと次へ進む */
   protected sagaFight = false;
+  /** もちゃが新しい遊びを案内している間。街の人は絡んでこない */ protected coaching = false;
 
   /** いまの仕事と、今日すでに出た仕事 */
   job: Job | null = null;

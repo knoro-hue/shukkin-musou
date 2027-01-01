@@ -15,6 +15,7 @@ import { STARTER_BAG } from '../config/items';
 import { reviveBoard } from './crystal';
 import { CAT_IDS, type CatId } from '../config/cats';
 import { freshCat, growCat, myCat, reviveCats, type CatState } from './cats';
+import { reviveCoach } from './coach';
 import { freshSaga, reviveSaga, type Saga } from '../story/saga';
 import { GACHA } from '../config/gacha';
 import { catComfort, freshOwned, freshRoom, reviveRoom, type Owned, type Room } from './room';
@@ -29,6 +30,7 @@ export interface LogRow {
 }
 export interface Life {
   /** 初戦の手ほどきを済ませた */ taught: boolean;
+  /** 週の始めの案内を、いくつ済ませたか（coach.ts） */ coached: number;
   day: number;
   seed: number;
   phase: Phase;
@@ -112,6 +114,7 @@ export const newLife = (
 ): Life => {
   const l: Life = {
     taught: false,
+    coached: 0,
     day: 1,
     seed,
     phase: 'commute',
@@ -169,6 +172,7 @@ export function reviveLife(old: Partial<Life>): Life {
     l = { ...newLife(1, hero), ...old, hero };
   // 手ほどきができる前の保存は、済ませたものとする
   l.taught = old.taught ?? true;
+  reviveCoach(l, old);
   l.owned = [
     ...new Set<GearId>(['fists', ...(old.owned ?? []), ...(old.hero && old.owned ? [] : [HEROES[hero].weapon])]),
   ];

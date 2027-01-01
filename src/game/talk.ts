@@ -171,7 +171,7 @@ export abstract class TalkFlow extends Flow {
     }, 1500);
   }
   /** 相手の正面から順に、机や壁に当たらない立ち位置を探す */
-  private facing(a: Actor): [number, number] {
+  protected facing(a: Actor): [number, number] {
     for (const d of [1.6, 1.3, 2])
       // 席にいる人は、画面の陰にならないよう横から
       for (const t of a.pose === 'sitWork' || a.pose === 'sit'

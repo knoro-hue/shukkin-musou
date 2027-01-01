@@ -13,6 +13,7 @@ import { armOf, armState, pieceOf } from '../life/arms';
 import { AVATAR_IDS, AVATARS, type AvatarDef, type AvatarId, type Colors, type DyeId } from '../config/avatars';
 import { CHECK, CHECKS, nextCheck } from '../config/check';
 import { NODES } from '../config/crystal';
+import { boardOpen } from '../life/coach';
 import { BOSSES, BOSS_ORDER, type BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
 import { WORLD } from '../config/world';
@@ -244,20 +245,34 @@ export class Ui extends TestUi {
   /** 右の縦の札から、その画面を直に開く */
   shortcut(k: RailKey, a: MenuActions, back: () => void) {
     if (k === 'gacha') this.gacha(this.today().life, a.gacha, back);
-    else this.gear(a, back, k);
+    else this.gear(a, back, k, true);
+  }
+  /** 案内で洋装店を開く。買いやすい上着の棚から見せる */
+  dress(...a: Parameters<Ui['closet']>) {
+    this.shelf = 'top';
+    this.closet(...a);
+  }
+  /** 案内の間、押す所を光らせる */
+  coach(on: boolean) {
+    document.getElementById('app')!.classList.toggle('coached', on);
   }
   /** 装備：武器・服装・結晶盤を、下の札で行き来する */
-  gear(a: MenuActions, back: () => void, tab: GearTab = 'arms') {
-    const l = this.today().life,
-      bar = {
-        html: this.gearBar(tab),
-        acts: Object.fromEntries(
-          (['arms', 'wear', 'board', 'body'] as const).map((k) => [
-            `gear-${k}`,
-            () => k !== tab && this.gear(a, back, k),
-          ]),
-        ) as Record<string, () => void>,
-      };
+  gear(a: MenuActions, back: () => void, tab: GearTab = 'arms', direct = false) {
+    const l = this.today().life;
+    if (tab === 'board' && !boardOpen(l)) {
+      this.toast('結晶盤は、まだ眠っている。3週目の朝に目を覚ます', 2.2);
+      if (direct) back();
+      return;
+    }
+    const bar = {
+      html: this.gearBar(tab),
+      acts: Object.fromEntries(
+        (['arms', 'wear', 'board', 'body'] as const).map((k) => [
+          `gear-${k}`,
+          () => k !== tab && this.gear(a, back, k),
+        ]),
+      ) as Record<string, () => void>,
+    };
     if (tab === 'wear') return this.closet(l, a.wear, bar, back);
     if (tab === 'body') return this.ability(l, bar, back);
     if (tab === 'board') return this.crystal(l, a.forge.light, bar, back);

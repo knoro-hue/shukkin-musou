@@ -93,6 +93,8 @@ export interface Garment extends Gain {
   gem?: 'plain' | 'wide' | 'stone' | 'drop' | 'plate' | 'bar' | 'pearls' | 'hoop';
   /** 部屋着。売り場と衣装棚には出さない */ home?: boolean;
 }
+/** 効き目の並び */
+const GAIN_IDS = ['hp', 'speed', 'power', 'guard', 'keen', 'start', 'yen', 'shard'] as const;
 const W = <T extends Record<string, Garment>>(t: T) => t;
 // prettier-ignore
 const WEAR = W({
@@ -263,7 +265,33 @@ const WEAR = W({
   sling: { part: 'hand', genre: 'かばん', name: 'ななめ掛けかばん', cloth: '茶色の革。小ぶり', price: 9_800, dye: '#7a4c2c', dye2: '#d0a85c', hp: 6, yen: 0.03 },
 });
 export type WearId = keyof typeof WEAR;
-export const garment = (id: WearId): Garment => WEAR[id];
+/** 表に書いた値に掛ける倍率。服だけでも、武器や結晶盤と並ぶ伸びになる。高級品は元の値が大きいので控えめ */
+const LIFT: Required<Gain> = { hp: 3, speed: 2.5, power: 3, guard: 2.5, keen: 5, start: 2.5, yen: 3, shard: 3 };
+const LIFT_LUX: Required<Gain> = { hp: 3, speed: 2, power: 2.5, guard: 2, keen: 4, start: 2, yen: 2, shard: 2.5 };
+/** 会心も上がる服。会心率をそのまま書く */
+// prettier-ignore
+const KEEN: Partial<Record<WearId, number>> = {
+  leather: 0.1, rider: 0.12, brownrider: 0.1, tux: 0.1, wine: 0.08, redvest: 0.08, bomber: 0.08, denim: 0.05, coach: 0.05,
+  leatherpants: 0.1, slimslacks: 0.08, blackjeans: 0.05, track: 0.05, pleats: 0.06, mini: 0.06, leatherskirt: 0.1,
+  shades: 0.1, phones: 0.05, redtie: 0.06, runner: 0.08, engineer: 0.08, canvas: 0.05, blackcanvas: 0.05, oxford: 0.06,
+  widering: 0.08, goldring: 0.06, onyx: 0.08, plainchain: 0.06, goldbar: 0.06, hoops: 0.06, bardrops: 0.06,
+  watch: 0.1, goldwatch: 0.1, bangle: 0.08,
+  dragonrider: 0.25, brocade: 0.15, aurora: 0.2, goldpants: 0.18, goldskirt: 0.15, masterpiece: 0.15, tourbillon: 0.2,
+};
+const lifted = new Map<WearId, Garment>(
+  (Object.keys(WEAR) as WearId[]).map((id) => {
+    const g: Garment = { ...WEAR[id] },
+      k = g.genre === '高級' ? LIFT_LUX : LIFT;
+    for (const q of GAIN_IDS)
+      if (g[q])
+        g[q] =
+          Math.round(g[q] * k[q] * (q === 'hp' || q === 'start' ? 1 : 100)) / (q === 'hp' || q === 'start' ? 1 : 100);
+    const more = KEEN[id];
+    if (more) g.keen = Math.max(g.keen ?? 0, more);
+    return [id, g];
+  }),
+);
+export const garment = (id: WearId): Garment => lifted.get(id)!;
 /** 店と衣装棚に並ぶ服 */
 export const WEAR_IDS = (Object.keys(WEAR) as WearId[]).filter((id) => !garment(id).home);
 export const isWear = (id: string): id is WearId => id in WEAR;
@@ -350,7 +378,6 @@ export function gainsOf(outfit: OutfitId, on: Closet['on']): Required<Gain> {
   }
   return t;
 }
-const GAIN_IDS = ['hp', 'speed', 'power', 'guard', 'keen', 'start', 'yen', 'shard'] as const;
 const LABEL: Record<(typeof GAIN_IDS)[number], [string, boolean]> = {
   hp: ['体力', false],
   speed: ['足の速さ', true],

@@ -33,6 +33,7 @@ import { store } from '../save/save';
 import { sagaNow } from '../story/saga';
 import { COLLECTOR, leaving, MONTHLY } from '../story/script';
 import { hm } from './common';
+import { coachOf } from '../life/coach';
 import { WorkFlow } from './work';
 import { easeGauge, screenOf, type Room } from '../life/room';
 import { BONES } from '../render/motion';
@@ -797,8 +798,8 @@ export abstract class HomeFlow extends WorkFlow {
       this.yearEnd();
       return;
     }
-    // 取り立てが来ている日は、会社の前で待ち伏せされる
-    const seat = direct && !dunning(l),
+    // 取り立てが来ている日は、会社の前で待ち伏せされる。洋装店へ案内する日も、街から始める
+    const seat = direct && !dunning(l) && coachOf(l) !== 0,
       near = direct && !seat;
     this.stroll = !direct;
     this.token++;
