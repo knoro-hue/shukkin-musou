@@ -8,8 +8,7 @@ import { caresLeft, myCat, type CatState } from '../life/cats';
 import { actsLeft, restsLeft } from '../life/training';
 import { screenOf } from '../life/room';
 import { TRAIN } from '../config/training';
-import { titleOfPiece } from '../life/affix';
-import { armOf, armState, pieceOf } from '../life/arms';
+import { armName, armOf, armState, slotsOf } from '../life/arms';
 import { AVATAR_IDS, AVATARS, type AvatarDef, type AvatarId, type Colors, type DyeId } from '../config/avatars';
 import { CHECK, CHECKS, nextCheck } from '../config/check';
 import { NODES } from '../config/crystal';
@@ -29,7 +28,6 @@ import { dateOf, nextOf, signed, titleOf, WEEKS, weekOf, yen, type Life } from '
 import { glyph } from './glyphs';
 import { Palette } from './palette';
 import type { CatActions } from './catui';
-import type { GachaActions } from './gachaui';
 import type { GearTab, WearActions } from './wearui';
 import { TestUi } from './testui';
 import { suitText } from '../config/wear';
@@ -47,7 +45,6 @@ export interface MenuActions {
   /** 武器を鍛える */ forge: ForgeActions;
   /** 猫の世話 */ cat: CatActions;
   /** 部屋の模様替え */ room: RoomActions;
-  /** 福引 */ gacha: GachaActions;
   /** 持ち物を開く */ bag(back: () => void): void;
   /** 主人公選びへ / 選んで始める / 武器を持ち替える */ start(plus?: boolean): void;
   go(c: Choice): void;
@@ -235,7 +232,7 @@ export class Ui extends TestUi {
       )
         .map(
           ([k, n, note, need, read]) =>
-            `<span>${k}</span><b class="${need > rank ? 'yet' : ''}">${n}<small>${need > rank ? `ランク${need}で覚える` : `${read ? `${read}<br>` : ''}${note}`}</small></b>`,
+            `<span>${k}</span><b class="${need > rank ? 'yet' : ''}">${n}<small>${need > rank ? `レベル${need}で覚える` : `${read ? `${read}<br>` : ''}${note}`}</small></b>`,
         )
         .join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
@@ -244,7 +241,7 @@ export class Ui extends TestUi {
   }
   /** 右の縦の札から、その画面を直に開く */
   shortcut(k: RailKey, a: MenuActions, back: () => void) {
-    if (k === 'gacha') this.gacha(this.today().life, a.gacha, back);
+    if (k === 'brew') this.brew(this.today().life, a.forge, back);
     else this.gear(a, back, k, true);
   }
   /** 案内で洋装店を開く。買いやすい上着の棚から見せる */
@@ -273,6 +270,13 @@ export class Ui extends TestUi {
         ]),
       ) as Record<string, () => void>,
     };
+    if (tab === 'arms' && l.merged) {
+      delete l.merged;
+      window.setTimeout(
+        () => this.toast('武器を5つにまとめ、良い能力を引き継いだ。残りとジェムはお金で返した', 5),
+        300,
+      );
+    }
     if (tab === 'wear') return this.closet(l, a.wear, bar, back);
     if (tab === 'body') return this.ability(l, bar, back);
     if (tab === 'board') return this.crystal(l, a.forge.light, bar, back);
@@ -288,15 +292,24 @@ export class Ui extends TestUi {
         this.gear(a, back);
       };
     this.open(
-      `<h2>武器</h2><p>押すと持ち替える。武器は福引で手に入り、お金で強くなる</p><div class="grid one">${l.owned.map((id) => `<button class="btn item pic${l.gear === id ? ' now' : ''}" data-a="${id}">${this.held(l, id)}<em>${l.gear === id ? '装備中　' : ''}ランク${l.arms[id]?.rank ?? 1}</em><small>${this.effects(pieceOf(armState(l, id))) || STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div>${bar.html}<button class="btn main" data-a="forge">${WEAPONS[l.gear].name}を鍛える<small>ランク・派生・持ち物と打ち直し</small></button><button class="btn" data-a="back">もどる</button>`,
+      `<h2>武器</h2><p>押すと持ち替える。お金でレベルを上げ、猫錬金で能力を付ける</p><div class="grid one">${[l.gear, ...l.owned.filter((q) => q !== l.gear)].map((id) => `<button class="btn item pic${l.gear === id ? ' now' : ''}" data-a="${id}">${this.held(l, id)}<em>${l.gear === id ? '装備中　' : ''}Lv${armState(l, id).rank}</em>${this.chips(l, id)}</button>`).join('')}</div>${bar.html}<button class="btn main" data-a="forge">${armName(l, l.gear)}を鍛える<small>レベル・派生・能力</small></button><button class="btn" data-a="back">もどる</button>`,
       'dark',
       acts,
     );
   }
-  /** いま使っている1本の絵と名前 */
+  /** 武器の絵と名前 */
   private held(l: Life, id: GearId) {
-    const q = pieceOf(armState(l, id));
-    return `${this.art(id, q.kind, armOf(armState(l, id), id).tier)}<b>${titleOfPiece(id, q)}</b>`;
+    const q = armOf(armState(l, id), id);
+    return `${this.art(id, q.kind, q.tier)}<b>${armName(l, id)}</b>`;
+  }
+  /** 付いている能力と、空いている枠。装備中の武器は、効き目の文まで出す */
+  private chips(l: Life, id: GearId) {
+    const s = armState(l, id),
+      free = slotsOf(s) - s.fx.length,
+      none = free > 0 ? `<i class="fx none">空き枠${free > 1 ? `×${free}` : ''}</i>` : '';
+    return l.gear === id && s.fx.length
+      ? `<small class="fxs">${this.effects(s.fx, true)}${none ? `<span>${none}</span>` : ''}</small>`
+      : `<small>${this.effects(s.fx)}${none}</small>`;
   }
   /** 戦いの途中の持ち替え。服と結晶盤は、終わってから */
   private swap(a: MenuActions, back: () => void) {
@@ -309,7 +322,7 @@ export class Ui extends TestUi {
         this.swap(a, back);
       };
     this.open(
-      `<h2>武器</h2><p>服と結晶盤は、喧嘩のあとで</p><div class="grid one">${l.owned.map((id) => `<button class="btn item pic${l.gear === id ? ' now' : ''}" data-a="${id}">${this.held(l, id)}<em>${l.gear === id ? '装備中' : `ランク${l.arms[id]?.rank ?? 1}`}</em><small>${this.effects(pieceOf(armState(l, id))) || STYLES[WEAPONS[id].style].note}</small></button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>武器</h2><p>服と結晶盤は、喧嘩のあとで</p><div class="grid one">${[l.gear, ...l.owned.filter((q) => q !== l.gear)].map((id) => `<button class="btn item pic${l.gear === id ? ' now' : ''}" data-a="${id}">${this.held(l, id)}<em>${l.gear === id ? '装備中' : `Lv${armState(l, id).rank}`}</em>${this.chips(l, id)}</button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark',
       acts,
     );
@@ -356,7 +369,7 @@ export class Ui extends TestUi {
   pauseMenu(a: MenuActions, s: Settings, fight = false, flee = false) {
     const again = () => this.pauseMenu(a, s, fight, flee);
     this.open(
-      `<h2>${fight ? '小休憩' : 'メニュー'}</h2><div class="row"><button class="btn" data-a="q">状況</button><button class="btn" data-a="set">設定</button></div>${fight ? '<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器を替える</button></div>' : '<div class="row"><button class="btn" data-a="saga">物語</button><button class="btn" data-a="gacha">福引</button><button class="btn" data-a="cat">猫</button></div><div class="row big"><button class="btn" data-a="bag">持ち物</button><button class="btn" data-a="mv">技表</button></div><div class="row big"><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="orb">結晶盤</button></div>'}${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}<button class="btn main" data-a="res">${fight ? '戦いに戻る' : 'もどる'}</button>`,
+      `<h2>${fight ? '小休憩' : 'メニュー'}</h2><div class="row"><button class="btn" data-a="q">状況</button><button class="btn" data-a="set">設定</button></div>${fight ? '<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器を替える</button></div>' : '<div class="row"><button class="btn" data-a="saga">物語</button><button class="btn" data-a="brew">猫錬金</button><button class="btn" data-a="cat">猫</button></div><div class="row big"><button class="btn" data-a="bag">持ち物</button><button class="btn" data-a="mv">技表</button></div><div class="row big"><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="orb">結晶盤</button></div>'}${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}<button class="btn main" data-a="res">${fight ? '戦いに戻る' : 'もどる'}</button>`,
       'dim menu',
       {
         res: () => a.resume(),
@@ -367,7 +380,7 @@ export class Ui extends TestUi {
         wear: () => this.gear(a, again, 'wear'),
         orb: () => this.gear(a, again, 'board'),
         cat: () => this.cats(this.today().life, a.cat, false, again),
-        gacha: () => this.gacha(this.today().life, a.gacha, again),
+        brew: () => this.brew(this.today().life, a.forge, again),
         saga: () => this.tale(again),
         q: () => this.report1(again),
         set: () => this.settings(a, s, again, true),
@@ -410,7 +423,7 @@ export class Ui extends TestUi {
         .map((q) => `${q.name}${q.v}`)
         .join(
           ' ',
-        )}</b><span>武器・属性</span><b class="sk">${WEAPONS[l.gear].name}・${ELEMENT[l.element].name}</b><span>服装</span><b class="sk">${OUTFITS[l.outfit].name}「${OUTFITS[l.outfit].skill}」</b></div><h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div><button class="btn main" data-a="back">もどる</button>`,
+        )}</b><span>武器・属性</span><b class="sk">${armName(l, l.gear)}・${ELEMENT[l.element].name}</b><span>服装</span><b class="sk">${OUTFITS[l.outfit].name}「${OUTFITS[l.outfit].skill}」</b></div><h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark',
       { back },
     );

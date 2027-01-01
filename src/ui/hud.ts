@@ -1,6 +1,7 @@
 import type { Lesson } from '../battle/fight';
 import { sparks } from './sparks';
-import { canDraw, railHtml, type RailKey } from './rail';
+import { railHtml, type RailKey } from './rail';
+import { canBrew } from '../life/alchemy';
 import { FATIGUE } from '../config/fatigue';
 import { putName } from './named';
 import { audio } from '../audio/audio';
@@ -305,8 +306,8 @@ export abstract class Hud {
   }
   status(l: Life) {
     const d = dateOf(l.day);
-    this.set('life', `${l.day}/${l.pay}/${l.rating}/${l.debt}/${l.web.length}/${l.tired}/${l.money}/${l.gems}`, () => {
-      this.el.rail.querySelector('[data-k=gacha]')!.classList.toggle('lit', canDraw(l));
+    this.set('life', `${l.day}/${l.pay}/${l.rating}/${l.debt}/${l.web.length}/${l.tired}/${l.money}/${l.gear}`, () => {
+      this.el.rail.querySelector('[data-k=brew]')!.classList.toggle('lit', canBrew(l));
       const e = this.el.hud.querySelector('#life')!;
       e.querySelector('b')!.textContent = d.text;
       const m = e.querySelector('span')!;

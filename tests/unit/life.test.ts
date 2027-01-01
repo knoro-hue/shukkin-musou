@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DELTA, FOCUS, LIFE } from '../../src/config/life';
-import { rankPrice } from '../../src/config/arms';
+import { BONUS } from '../../src/config/battle';
+import { GEAR_IDS, rankPrice } from '../../src/config/arms';
 import { BILLS, DEBT } from '../../src/config/grow';
 import { PATH_IDS } from '../../src/config/crystal';
 import { TRAIN } from '../../src/config/training';
@@ -89,7 +90,7 @@ describe('暦', () => {
     do n += payday(l);
     while (nextDay(l));
     expect(n).toBe(53 * 59_500);
-    expect(l.money).toBe(LIFE.startMoney + n);
+    expect(l.money).toBe(LIFE.startMoney + n + 53 * BONUS.weekly);
     expect(l.sum.earned).toBe(n);
   });
 });
@@ -234,21 +235,19 @@ describe('成長と買い物', () => {
     };
     const l = reviveLife(JSON.parse(JSON.stringify(old)));
     expect(l.gear).toBe('psy');
-    expect(l.owned).toEqual(['fists', 'psy']);
+    expect(l.owned).toEqual(GEAR_IDS);
     // 弓と手裏剣の買値、ランク2回分、派生1つ
     expect(l.money).toBe(1_000 + 54_000 + 24_000 + rankPrice(1).money! + rankPrice(2).money! + 4_000);
     expect(Object.keys(l.arms)).not.toContain('bow');
     expect(reviveLife(JSON.parse(JSON.stringify(l))).money).toBe(l.money);
   });
-  it('持っている武器にだけ、持ち替えられる', () => {
+  it('どの武器にも、はじめから持ち替えられる', () => {
     const l = newLife(1);
-    expect(equip(l, 'stapler')).toBe(false);
-    l.owned.push('stapler');
     expect(equip(l, 'stapler')).toBe(true);
     expect(l.gear).toBe('stapler');
-    expect(newLife(1, 'fumiriya').owned).toEqual(['fists', 'psy']);
+    expect(newLife(1, 'fumiriya').owned).toEqual(GEAR_IDS);
     const l2 = reviveLife(newLife(1, 'fumiriya', 'harisen', 'hoodie' as never));
-    expect([l2.owned, l2.gear, l2.outfit]).toEqual([['fists', 'harisen'], 'harisen', 'tweed']);
+    expect([l2.owned, l2.gear, l2.outfit]).toEqual([GEAR_IDS, 'harisen', 'tweed']);
     expect(reviveLife({ ...newLife(1), outfit: 'x' } as never).outfit).toBe('suit');
   });
   it('武器を選べなかった頃の保存も読み込める', () => {
@@ -256,7 +255,7 @@ describe('成長と買い物', () => {
     const l = reviveLife({ ...old, day: 40, owned: ['harisen'], gear: null } as never);
     expect(l.hero).toBe('shino');
     expect(l.day).toBe(40);
-    expect(l.owned.sort()).toEqual(['fists', 'harisen', 'psy']);
+    expect(l.owned).toEqual(GEAR_IDS);
     expect(l.gear).toBe('psy');
   });
   it('急な出費は最初の週と最終日には来ず、年に二十回ほど。文面が収まる', () => {

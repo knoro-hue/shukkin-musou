@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { KINDS } from '../config/arms';
+import { FORMS } from '../config/arms';
 import type { GearId } from '../config/weapons';
 import { gloveGeometry, tomeGeometry, weaponGeometry } from './arsenal';
 import { metalMaterial, outlineMaterial } from './materials';
@@ -87,7 +87,7 @@ export function weaponIcon(r: THREE.WebGLRenderer, g: GearId, kind = 0, tier = 0
   const key = `${g}-${kind}-${tier}`,
     had = icons.get(key);
   if (had) return had;
-  if (!KINDS[g][kind]) return '';
+  if (!FORMS[g]) return '';
   const S = 224,
     rt = new THREE.WebGLRenderTarget(S, S, { samples: 4 }),
     scene = new THREE.Scene(),

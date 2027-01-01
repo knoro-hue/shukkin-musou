@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GACHA } from '../../src/config/gacha';
+import { alchemyYen } from '../../src/life/alchemy';
 import { armState } from '../../src/life/arms';
 import { rankPrice } from '../../src/config/arms';
 import { NODES } from '../../src/config/crystal';
@@ -8,11 +8,11 @@ import { boardOpen, COACH, coachOf, prepare } from '../../src/life/coach';
 import { newLife, reviveLife } from '../../src/life/life';
 
 describe('週の始めの案内', () => {
-  it('2週目に福引・強化・防具、3週目に結晶盤', () => {
+  it('2週目に強化・猫錬金・防具、3週目に結晶盤', () => {
     const l = newLife(1);
     expect(coachOf(l)).toBe(-1);
     l.day = 8;
-    expect(COACH[coachOf(l)]).toEqual(['gacha', 'forge', 'wear']);
+    expect(COACH[coachOf(l)]).toEqual(['forge', 'brew', 'wear']);
     l.coached = 1;
     expect(coachOf(l)).toBe(-1);
     expect(boardOpen(l)).toBe(false);
@@ -24,9 +24,10 @@ describe('週の始めの案内', () => {
   });
   it('案内では、その場で1回試せるだけの元手を渡す', () => {
     const l = newLife(1);
-    l.money = l.gems = 0;
-    prepare(l, 'gacha');
-    expect(l.gems).toBe(GACHA.ten);
+    l.money = 0;
+    prepare(l, 'brew');
+    expect(l.money).toBeGreaterThanOrEqual(alchemyYen(l, l.gear));
+    l.money = 0;
     prepare(l, 'forge');
     expect(l.money).toBeGreaterThanOrEqual(rankPrice(armState(l, l.gear).rank).money!);
     prepare(l, 'board');

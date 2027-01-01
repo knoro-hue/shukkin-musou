@@ -1,19 +1,19 @@
 import { BOOST } from './turns';
 import type { GearId } from './weapons';
 
-/** 武器の成長。種類・ランク・能力値・派生の数値は、全てここで決める。カケラは結晶盤（crystal.ts）だけに使う */
+/** 武器の成長。レベル・名前・能力値・派生の数値は、全てここで決める。武器は1系統に1つだけで、育つと名前が変わる。カケラは結晶盤（crystal.ts）だけに使う */
 export type StatId = 'atk' | 'speed' | 'reach' | 'crit' | 'burst' | 'stagger' | 'knock' | 'elem' | 'gauge' | 'skill';
 export type Stats = Record<StatId, number>;
 /** ふつうに鍛えられる上限。この先は、覇晶で伝説の武器に進化させると LR_MAX まで上がる */
-export const RANK_MAX = 30;
+export const RANK_MAX = 29;
 export const LR_MAX = 50;
-/** LRの強さ：進化した瞬間に足す値と、31からの伸びの倍率 */
+/** LRの強さ：進化した瞬間に足す値と、その先の伸びの倍率 */
 export const LR: { add: Partial<Stats>; boost: number } = {
   add: { atk: 0.3, burst: 0.3, stagger: 0.2, gauge: 0.2 },
   boost: 1.6,
 };
 
-/** 名前、説明、ランク1の値、1ランクごとの伸び、画面に出す形 */
+/** 名前、説明、レベル1の値、1レベルごとの伸び、画面に出す形 */
 export const STATS: Record<StatId, { name: string; note: string; base: number; grow: number; unit: '' | '%' | 'cm' }> =
   {
     atk: { name: '攻撃力', note: '全ての技の威力', base: 1, grow: 0.024, unit: '' },
@@ -73,10 +73,10 @@ export const EXTRA: Record<string, Partial<Record<ShardId, number>>> = {
 /** 強敵は倒されるたびにレベルが1つ上がって戻る。その上限と、カケラが bonus 割増しになる間隔 */
 export const REMATCH = { max: 20, bonusEvery: 3, bonusMax: 4, bonus: 0.25 };
 
-/** 次のランクへの費用。お金だけで上がる。30からは伝説の武器で、30・35・40・45・50の前に覇晶が要る */
+/** 次のレベルへの費用。お金だけで上がる。30からは伝説の武器で、30・35・40・45・50になるときに覇晶が要る */
 export function rankPrice(rank: number): Price {
   if (rank < RANK_MAX) return { money: Math.round((2_000 + rank * 1_000 + rank ** 2 * 60) / 500) * 500 };
-  const lr = { 30: 3, 34: 2, 39: 3, 44: 4, 49: 5 }[rank];
+  const lr = { 29: 3, 34: 2, 39: 3, 44: 4, 49: 5 }[rank];
   return { money: 100_000 + (rank - RANK_MAX) * 25_000, ...(lr ? { lr } : {}) };
 }
 
@@ -145,49 +145,35 @@ export const LR_GIFTS: Record<GearId, { id: GiftId; name: string; note: string }
   psy: gift('flow', '全知の書'),
 };
 
-/** 種類。能力値への足し引き。どれも福引で手に入る。1つ目が基本の品（★3）、次の2つが★4 */
-export interface Kind {
-  name: string;
-  note: string;
-  /** ★5の名品 */ prize?: boolean;
-  mod: Partial<Stats>;
-}
-const k = (name: string, note: string, mod: Kind['mod']): Kind => ({ name, note, mod });
-const base = (name: string): Kind => k(name, 'くせのない基本の品', {});
-const prize = (name: string, note: string, mod: Kind['mod']): Kind => ({ ...k(name, note, mod), prize: true });
-export const KINDS: Record<GearId, Kind[]> = {
-  fists: [
-    base('闘神の革拳'),
-    k('玄武の重革拳', '重い一撃。少し遅い', { atk: 0.16, stagger: 0.25, speed: -0.06 }),
-    k('白虎の爪甲', '速くて会心が出やすい', { speed: 0.12, crit: 0.1, knock: -0.2 }),
-    prize('天帝の革拳', '威力・速さ・やる気がそろって高い', { atk: 0.14, speed: 0.08, gauge: 0.3 }),
-  ],
-  rulers: [
-    base('月影双刀'),
-    k('風切の忍者刀', '軽くて速い。やる気もたまる', { speed: 0.12, gauge: 0.25, atk: -0.05 }),
-    k('朧夜の忍者刀', '会心の威力が高い', { burst: 0.45, crit: 0.06, skill: -0.1 }),
-    prize('名刀・双月', '会心の率も威力も高い', { crit: 0.14, burst: 0.4, atk: 0.06 }),
-  ],
-  harisen: [
-    base('黒曜の太刀'),
-    k('断罪の大太刀', '重い。相手がよく飛ぶ', { atk: 0.17, knock: 0.4, speed: -0.08 }),
-    k('金象嵌の大太刀', '会心とやる気に優れる', { gauge: 0.35, crit: 0.1 }),
-    prize('妖刀・冥王', '軽々と振れて、辺りごと薙ぎ払う', { atk: 0.14, knock: 0.5, speed: 0.06 }),
-  ],
-  stapler: [
-    base('雷鳴魔銃'),
-    k('翠晶の魔銃', '属性の力が強い', { elem: 0.5, speed: 0.06, atk: -0.05 }),
-    k('蒼雷の長銃', '射程と会心に優れる', { reach: 0.3, crit: 0.12, gauge: -0.1 }),
-    prize('神銃・天狼', '射程・会心・属性の三拍子', { reach: 0.25, crit: 0.1, elem: 0.35 }),
-  ],
-  psy: [
-    base('虚空の魔導書'),
-    k('重圧の黒書', '威力と崩しに優れる', { atk: 0.14, stagger: 0.35, gauge: -0.1 }),
-    k('蒼氷の秘本', '「技」が早く戻り、属性も強い', { skill: 0.3, elem: 0.35 }),
-    prize('神典・原初', '威力・間合い・属性の三拍子', { atk: 0.13, reach: 0.2, elem: 0.35 }),
-  ],
+/** 名前が変わるレベル。ここで見た目が育ち、能力の枠が1つ増える */
+export const FORM_AT = [1, 10, 20, 30, 40];
+/** 名前が変わるごとに付く、武器の持ち味の割合 */
+export const FORM_GAIN = [0, 0.33, 0.66, 1, 1.2];
+/** 育つと変わる名前と、少しずつ加わる持ち味 */
+export const FORMS: Record<GearId, { names: string[]; mod: Partial<Stats> }> = {
+  fists: {
+    names: ['闘神の革拳', '玄武の重革拳', '白虎の爪甲', '天帝の革拳', '龍帝の神拳'],
+    mod: { atk: 0.14, speed: 0.08, gauge: 0.3 },
+  },
+  rulers: {
+    names: ['月影双刀', '風切の忍者刀', '朧夜の忍者刀', '名刀・双月', '神刀・月蝕'],
+    mod: { crit: 0.14, burst: 0.4, atk: 0.06 },
+  },
+  harisen: {
+    names: ['黒曜の太刀', '断罪の大太刀', '金象嵌の大太刀', '妖刀・冥王', '冥刀・黄泉'],
+    mod: { atk: 0.14, knock: 0.5, speed: 0.06 },
+  },
+  stapler: {
+    names: ['雷鳴魔銃', '翠晶の魔銃', '蒼雷の長銃', '神銃・天狼', '神銃・雷霆'],
+    mod: { reach: 0.25, crit: 0.1, elem: 0.35 },
+  },
+  psy: {
+    names: ['虚空の魔導書', '蒼氷の秘本', '重圧の古書', '神典・原初', '神典・終焉'],
+    mod: { atk: 0.13, reach: 0.2, elem: 0.35 },
+  },
 };
-/** 系統ごとの得意な伸び（1ランクの伸びに掛ける） */
+export const GEAR_IDS = Object.keys(FORMS) as GearId[];
+/** 系統ごとの得意な伸び（1レベルの伸びに掛ける） */
 export const APTITUDE: Record<GearId, Partial<Stats>> = {
   fists: { speed: 1.5, gauge: 1.4 },
   rulers: { speed: 1.5, crit: 1.5 },

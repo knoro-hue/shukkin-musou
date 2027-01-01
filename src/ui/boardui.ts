@@ -18,7 +18,7 @@ import { yen, type Life } from '../life/life';
 import type { Row } from '../life/total';
 import { ZOOM, type Cosmos } from '../render/cosmos';
 import { FX, GRADES } from '../config/affix';
-import type { Piece } from '../life/arms';
+import type { Slot } from '../life/arms';
 import type { GearId } from '../config/weapons';
 import { CommandUi } from './command';
 
@@ -44,14 +44,12 @@ export abstract class BoardUi extends CommandUi {
   protected art(g: GearId, kind = 0, tier = 0) {
     return `<div class="art"><img src="${this.icon(g, kind, tier)}" alt=""></div>`;
   }
-  /** 武器の特殊効果。full なら、効き目の文まで出す */
-  protected effects(q: Piece, full = false) {
-    return q.fx
-      .map(([id, k]) => {
-        const name = `<i class="fx g${k}">${GRADES[k] ? `<u>${GRADES[k]}</u>` : ''}${FX[id].name}</i>`;
-        return full ? `<span>${name}<small>${FX[id].note(FX[id].v[k])}</small></span>` : name;
-      })
-      .join('');
+  /** 武器の能力。full なら、効き目の文まで出す */
+  protected effects(L: Slot[], full = false) {
+    return L.map((q) => {
+      const name = `<i class="fx g${q.g}"><u>${GRADES[q.g]}</u>${FX[q.id].name}</i>`;
+      return full ? `<span>${name}<small>${FX[q.id].note(FX[q.id].v[q.g])}</small></span>` : name;
+    }).join('');
   }
   /** 値段。足りないものは薄くする。have なら、持っている数も並べる */
   protected price(l: Life, p: Price, have = false) {

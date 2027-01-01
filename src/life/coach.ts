@@ -1,19 +1,18 @@
 import { NODES, TRAITS } from '../config/crystal';
 import { rankPrice, SHARDS, type ShardId } from '../config/arms';
 import { CATS } from '../config/cats';
-import { WEAPONS } from '../config/weapons';
-import { GACHA } from '../config/gacha';
-import { armState } from './arms';
+import { alchemyYen } from './alchemy';
+import { armName, armState } from './arms';
 import { isNext } from './crystal';
 import { weekOf, yen, type Life } from './life';
 
 /**
  * 週の始めに、もちゃが新しい遊びを1つずつ案内する。
- * 2週目：福引 → 武器の強化 → 洋装店で防具を買う。3週目：結晶盤が開く。
+ * 2週目：武器の強化 → 猫錬金 → 洋装店で防具を買う。3週目：結晶盤が開く。
  * 案内のたびに、その場で1回試せるだけの元手を渡す
  */
-export type LessonId = 'gacha' | 'forge' | 'wear' | 'board';
-export const COACH: LessonId[][] = [['gacha', 'forge', 'wear'], ['board']];
+export type LessonId = 'forge' | 'brew' | 'wear' | 'board';
+export const COACH: LessonId[][] = [['forge', 'brew', 'wear'], ['board']];
 /** 服を1着買うための元手 */
 const DRESS = 15_000;
 
@@ -39,22 +38,22 @@ export function prepare(l: Life, id: LessonId): string[] {
     // もらった分は、その日の稼ぎに数えない
     l.start = { ...l.start, money: l.start.money + n };
   };
-  if (id === 'gacha') {
-    l.gems += GACHA.ten;
-    return [
-      '2週目だにゃ。そろそろ、手ぶらで喧嘩するのは卒業するにゃ。',
-      `オレのへそくり、ジェム${GACHA.ten.toLocaleString('ja-JP')}個をやるにゃ。武器は「福引」でしか手に入らないにゃ。`,
-      '「10回まわす」を押すにゃ。★4以上の武器が、必ず1つは出るにゃ！',
-    ];
-  }
   if (id === 'forge') {
     const s = armState(l, l.gear),
       cost = rankPrice(s.rank).money ?? 0;
     give(cost);
     return [
-      `次は、武器を鍛えるにゃ。いま持ってるのは「${WEAPONS[l.gear].name}」だにゃ。`,
-      `鍛冶代の${yen(cost)}は、オレが出すにゃ。「ランクを上げる」を押すにゃ。`,
-      'ランクが上がると、攻撃力が上がって、新しい技も覚えるにゃ。右の「武器」から、いつでもできるにゃ。',
+      `2週目だにゃ。そろそろ、武器を鍛えるにゃ。いま持ってるのは「${armName(l, l.gear)}」だにゃ。`,
+      `鍛冶代の${yen(cost)}は、オレが出すにゃ。「レベルを上げる」を押すにゃ。`,
+      'レベルが上がると攻撃力が上がって、新しい技も覚えるにゃ。10ごとに武器の名前が変わって、能力の枠も増えるにゃ！',
+    ];
+  }
+  if (id === 'brew') {
+    give(alchemyYen(l, l.gear) * 2);
+    return [
+      '次は、オレの出番だにゃ。猫の魔力で、武器に能力を付ける……その名も「猫錬金」だにゃ！',
+      '「錬金する」を押すにゃ。何が付くかは、オレにもわからないにゃ。能力にはランクがあって、Sがいちばん強いにゃ。',
+      '気に入った能力は、押すと「固定」できるにゃ。固定した数だけ、お代は高くなるにゃ。オレが育つほど、いいのが出るにゃ。',
     ];
   }
   if (id === 'wear') {

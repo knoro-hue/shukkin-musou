@@ -297,14 +297,13 @@ export abstract class TalkFlow extends Flow {
     if (s.clue) this.ui.report({ label: `証拠「${s.clue[0]}」を手に入れた`, pay: 0, rating: 0 });
     if (r.end) {
       l.money += REWARD.money;
-      l.gems += REWARD.gems;
       l.pay += REWARD.pay;
       l.rating = 100;
       l.shards.trump = (l.shards.trump ?? 0) + REWARD.trump;
       l.shards.lr = (l.shards.lr ?? 0) + REWARD.lr;
       l.log.push({ label: '御堂の不正を暴いた', pay: REWARD.pay, rating: 0 });
       this.ui.report({
-        label: `プレジデント賞 ${yen(REWARD.money)}・ジェム${REWARD.gems}・覇晶${REWARD.lr}`,
+        label: `プレジデント賞 ${yen(REWARD.money)}・覇晶${REWARD.lr}`,
         pay: REWARD.pay,
         rating: 0,
       });

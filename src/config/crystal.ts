@@ -58,7 +58,7 @@ export const TRAITS: Record<TraitId, { name: string; base: number; unit: '%' | '
   money: { name: 'お金', base: 0.06, unit: '%' },
   shard: { name: 'カケラ', base: 0.06, unit: '%' },
   rare: { name: '珍敵の出現', base: 0.1, unit: '%' },
-  gem: { name: 'ジェム', base: 0.08, unit: '%' },
+  gem: { name: '錬金の割引', base: 0.08, unit: '%' },
 };
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
 export const NO_TRAITS = Object.fromEntries(TRAIT_IDS.map((k) => [k, 0])) as Traits;
@@ -112,9 +112,9 @@ export const ABILITIES = {
   ember: ['闘気の極み', '奥義・最終奥義を使っても、闘気が50残る'],
   rich: ['黄金', '手に入るお金が50%増える'],
   lure: ['招き猫', '珍しい敵が、2倍現れやすくなる'],
-  jewel: ['宝石商', '手に入るジェムが2倍になる'],
+  jewel: ['錬金の極意', '猫錬金で、AとSの能力が2倍出やすくなる'],
   mine: ['採掘', '手に入るカケラが50%増える'],
-  jackpot: ['黄金の極み', 'お金・カケラ・ジェムが、さらに1.5倍になる'],
+  jackpot: ['黄金の極み', 'お金・カケラが、さらに1.5倍になる'],
   combo: ['闘心', '通常攻撃でたまる闘気が2倍になる'],
   insight: ['不動の構え', '防御で攻撃を受けるたびに、やる気が15たまる'],
   refund: ['余力', '技で倒すと、使ったやる気が全部戻る'],

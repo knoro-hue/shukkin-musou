@@ -1,11 +1,6 @@
-import { KINDS } from '../../src/config/arms';
 import { describe, expect, it } from 'vitest';
-import { STYLES } from '../../src/config/moves';
 import { CAT, CAT_IDS, CATS, PAWS } from '../../src/config/cats';
-import { RANK_MAX } from '../../src/config/arms';
-import { GACHA } from '../../src/config/gacha';
 import { FURNITURE, SLOT_IDS } from '../../src/config/room';
-import { armState } from '../../src/life/arms';
 import {
   feed,
   freshCat,
@@ -21,7 +16,6 @@ import {
   caresLeft,
   tend,
 } from '../../src/life/cats';
-import { armsOf, draw, giveArm } from '../../src/life/gacha';
 import { newLife, nextDay, reviveLife } from '../../src/life/life';
 import { comfort, easeHp, furnish } from '../../src/life/room';
 
@@ -97,64 +91,6 @@ describe('部屋', () => {
     const l = reviveLife({ day: 3, cat: 'nobody' as never, room: { sofa: 9 } as never });
     expect(l.room.sofa).toBe(0);
     expect(comfort(l.room)).toBe(0);
-    expect(l.gems).toBe(GACHA.gift);
     expect(myCat(l).lv).toBe(1);
-  });
-});
-describe('福引', () => {
-  const lcg = (s: number) => () => (s = (s * 48271) % 2147483647) / 2147483647;
-  it('画面に出している確率のとおりに当たる', () => {
-    const l = newLife(1),
-      r = lcg(77),
-      n = { 3: 0, 4: 0, 5: 0 };
-    l.gems = 1e9;
-    for (let i = 0; i < 60_000; i++) {
-      l.pity = 0;
-      n[draw(l, 1, r)![0].star]++;
-    }
-    expect(n[5] / 60_000).toBeCloseTo(GACHA.rate5, 2);
-    expect(n[4] / 60_000).toBeCloseTo(GACHA.rate4, 2);
-  });
-  it('10回なら★4以上が必ず入り、天井では★5が出る', () => {
-    const l = newLife(1),
-      dull = () => 0.999;
-    l.gems = 1e6;
-    expect(draw(l, 10, dull)!.some((q) => q.star >= 4)).toBe(true);
-    l.pity = GACHA.pity - 1;
-    expect(draw(l, 1, dull)![0].star).toBe(5);
-    expect(l.pity).toBe(0);
-  });
-  it('カケラは出ない。どの武器も、道具も当たる', () => {
-    const l = newLife(1),
-      r = lcg(5),
-      seen = new Set<string>();
-    l.gems = 1e9;
-    for (let i = 0; i < 400; i++) for (const q of draw(l, 10, r)!) seen.add(q.name);
-    for (const g of Object.values(KINDS))
-      for (const k of g)
-        expect(
-          [...seen].some((q) => q.endsWith(k.name)),
-          k.name,
-        ).toBe(true);
-    expect(Object.keys(l.shards).filter((k) => k !== 'lr')).toEqual([]);
-    expect(l.owned.length).toBe(Object.keys(KINDS).length);
-  });
-  it('ジェムが足りないと回せない', () => {
-    const l = newLife(1);
-    l.gems = GACHA.ten - 1;
-    expect(draw(l, 10)).toBeNull();
-    expect(l.gems).toBe(GACHA.ten - 1);
-  });
-  it('重なると、もう1本手に入り、系統のランクも上がる', () => {
-    const l = newLife(1);
-    expect(armsOf(5).length).toBe(Object.keys(STYLES).length);
-    expect(giveArm(l, 'harisen', 3, 5).fresh).toBe(true);
-    expect(l.owned).toContain('harisen');
-    giveArm(l, 'harisen', 3, 5);
-    expect(armState(l, 'harisen').rank).toBe(1 + GACHA.dupe5);
-    expect(armState(l, 'harisen').bag.map((q) => q.kind)).toEqual([3, 3]);
-    armState(l, 'harisen').rank = RANK_MAX;
-    giveArm(l, 'harisen', 3, 5);
-    expect(l.shards.lr).toBe(1);
   });
 });

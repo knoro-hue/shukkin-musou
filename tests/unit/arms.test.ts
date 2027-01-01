@@ -3,7 +3,7 @@ import {
   DROPS,
   EXTRA,
   GIFTS,
-  KINDS,
+  FORMS,
   LR_GIFTS,
   LR_MAX,
   NODE_IDS,
@@ -20,10 +20,9 @@ import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
 import type { GearId } from '../../src/config/weapons';
 import { armOf, armState, isLR, loot, PLAIN, rankUp, unlock } from '../../src/life/arms';
 import { foeLevel } from '../../src/life/level';
-import { giveArm } from '../../src/life/gacha';
 import { newLife, reviveLife } from '../../src/life/life';
 
-const GEARS = Object.keys(KINDS) as GearId[],
+const GEARS = Object.keys(FORMS) as GearId[],
   rich = () => {
     const l = newLife(1);
     l.money = 1e9;
@@ -32,26 +31,26 @@ const GEARS = Object.keys(KINDS) as GearId[],
     return l;
   };
 describe('武器の成長', () => {
-  it('ランク1・基本の品は、拾った物と同じ強さ', () => {
+  it('レベル1は、拾った物と同じ強さ', () => {
     for (const g of GEARS) {
       const a = armOf(armState(newLife(1), g), g);
       for (const id of STAT_IDS) expect(a[id]).toBe(PLAIN[id]);
     }
   });
-  it('30まで上がり、上がるほど全ての値が伸びる', () => {
+  it('お金だけで29まで上がり、上がるほど全ての値が伸びる', () => {
     for (const g of GEARS) {
       const l = rich(),
         a = armOf(armState(l, g), g);
       for (let i = 1; i < RANK_MAX; i++) expect(rankUp(l, g)).toBe('');
       const b = armOf(armState(l, g), g);
-      expect(b.rank).toBe(30);
-      expect(b.tier).toBe(3);
+      expect(b.rank).toBe(RANK_MAX);
+      expect(b.tier).toBe(2);
       for (const id of STAT_IDS) expect(b[id], `${g} ${id}`).toBeGreaterThan(a[id]);
       expect(b.atk).toBeLessThan(2);
       expect(b.crit).toBeLessThan(0.5);
     }
   });
-  it('30の先はLRに進化して50まで上がり、専用の能力が加わる。覇晶だけは節目に要る', () => {
+  it('30でLRに進化して50まで上がり、専用の能力が加わる。覇晶だけは節目に要る', () => {
     for (const g of GEARS) {
       const l = rich();
       armState(l, g).rank = RANK_MAX;
@@ -63,7 +62,7 @@ describe('武器の成長', () => {
       for (const s of SHARD_IDS) l.shards[s] = 9999;
       expect(rankUp(l, g)).toBe('');
       const b = armOf(armState(l, g), g);
-      expect(b.tier).toBe(4);
+      expect(b.tier).toBe(3);
       expect(b.gifts).toContain(LR_GIFTS[g].id);
       expect(GIFTS[g].map((q) => q.id)).not.toContain(LR_GIFTS[g].id);
       expect(b.atk).toBeGreaterThan(a.atk + 0.3);
@@ -73,11 +72,6 @@ describe('武器の成長', () => {
       for (const id of STAT_IDS) expect(c[id], `${g} ${id}`).toBeGreaterThan(b[id]);
       expect(c.atk).toBeLessThan(3);
       expect(c.crit).toBeLessThan(0.6);
-      // 重なった★5は、ランクを下げずに覇晶になる
-      const n = l.shards.lr!;
-      armState(l, g).bag.push({ uid: 9, kind: 3, fx: [] });
-      giveArm(l, g, 3, 5);
-      expect([armState(l, g).rank, l.shards.lr]).toEqual([LR_MAX, n + 1]);
       expect(reviveLife(JSON.parse(JSON.stringify(l))).arms[g]!.rank).toBe(LR_MAX);
     }
     const lr = Array.from({ length: LR_MAX - 1 }, (_, i) => rankPrice(i + 1).lr ?? 0);
@@ -98,20 +92,20 @@ describe('武器の成長', () => {
     for (let r = 1; r < LR_MAX; r++) expect(only(rankPrice(r)), `${r}`).toBe(true);
     for (const n of NODE_IDS) expect(Object.keys(NODES[n].price)).toEqual(['money']);
   });
-  it('費用はランクとともに上がる', () => {
+  it('費用はレベルとともに上がる', () => {
     for (let r = 2; r < LR_MAX; r++) expect(rankPrice(r).money!).toBeGreaterThan(rankPrice(r - 1).money!);
   });
-  it('派生はランクと順番を守って解放する', () => {
+  it('派生はレベルと順番を守って解放する', () => {
     const l = rich();
-    expect(unlock(l, 'fists', 'zeal1')).toContain('ランク2');
-    armState(l, 'fists').rank = 30;
+    expect(unlock(l, 'fists', 'zeal1')).toContain('レベル2');
+    armState(l, 'fists').rank = RANK_MAX;
     for (const n of NODE_IDS) expect(unlock(l, 'fists', n), n).toBe('');
     expect(unlock(l, 'fists', 'arte')).not.toBe('');
     expect(armOf(armState(l, 'fists'), 'fists').gifts).toEqual(GIFTS.fists.map((q) => q.id));
   });
-  it('どの武器にも種類が4つ（1つは福引限定）と、能力が3つあり、名前が重ならない', () => {
-    const names = GEARS.flatMap((g) => KINDS[g].map((k) => k.name));
-    expect(new Set(names).size).toBe(GEARS.length * 4);
+  it('どの武器にも名前が5つと、能力が3つあり、名前が重ならない', () => {
+    const names = GEARS.flatMap((g) => FORMS[g].names);
+    expect(new Set(names).size).toBe(GEARS.length * 5);
     for (const g of GEARS) expect(new Set(GIFTS[g].map((q) => q.id)).size).toBe(3);
   });
   it('連続技を増やしていた頃の保存は、やる気の強化に読み替える', () => {
@@ -139,10 +133,10 @@ describe('武器の成長', () => {
       hero: 'shino',
       arms: { fists: { rank: 99, kind: 8, kinds: [7], nodes: ['x'] } } as never,
     });
-    expect(l.arms.fists).toEqual({ rank: LR_MAX, use: 1, bag: [{ uid: 1, kind: 0, fx: [] }], nodes: [] });
+    expect(l.arms.fists).toEqual({ rank: LR_MAX, nodes: [], fx: [] });
     expect(l.shards).toEqual({});
   });
-  it('派生に必要なランクは上限以内', () => {
+  it('派生に必要なレベルは上限以内', () => {
     for (const n of NODE_IDS) expect(NODES[n].rank).toBeLessThanOrEqual(RANK_MAX);
   });
 });

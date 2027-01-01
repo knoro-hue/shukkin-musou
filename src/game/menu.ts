@@ -152,13 +152,13 @@ export abstract class MenuFlow extends BattleFlow {
       null,
     );
   }
-  /** 自宅を試す。お金とジェムは使い放題で、鍛錬も世話も何度でもできる */
+  /** 自宅を試す。お金は使い放題で、鍛錬も世話も何度でもできる */
   private openRoom() {
     this.token++;
     this.endCinematic();
     const l = (this.life = this.body());
     this.testing = 'home';
-    Object.assign(l, { phase: 'home', day: 6, bill: null, debt: 0, tired: 50, money: 9_999_999, gems: 99_999 });
+    Object.assign(l, { phase: 'home', day: 6, bill: null, debt: 0, tired: 50, money: 9_999_999 });
     for (const id of SHARD_IDS) l.shards[id] = 9_999;
     this.grown();
     this.player.reset(0, 0, this.player.maxHp, 0);
@@ -386,7 +386,7 @@ export abstract class MenuFlow extends BattleFlow {
           return;
         }
         // 売り場は自分で街の時間を止めるので、そのまま渡す
-        if (id === 'gacha') this.ui.gacha(l, this.actions.gacha, back);
+        if (id === 'brew') this.ui.brew(l, this.actions.forge, back);
         else if (id === 'forge') this.ui.forge(l, this.actions.forge, back);
         else if (id === 'wear') this.ui.dress(l, this.wardrobe, null, back);
         else {

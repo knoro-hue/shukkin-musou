@@ -42,7 +42,7 @@ const STEEL = 0xb4bec8,
   /** 銃の、つやのある鋼・木の握り・照星の赤 */ NICKEL = 0xc2cbd4,
   WOOD = 0x6b3a20,
   RED = 0xc23a2a;
-/** 種類ごとの色。どれも落ち着いた色だけを使い、柄糸と金具で見分ける。[基本, 2, 3, 福引の名品] */
+/** 種類ごとの色。どれも落ち着いた色だけを使い、柄糸と金具で見分ける。[基本, 2, 3, 4段目から] */
 const TINTS: Record<number, number>[] = [
   {},
   { [WRAP]: 0x26365a, [BRASS]: 0x8b929c, [WOOD]: 0x1f4a3a },
@@ -255,7 +255,7 @@ const BAND: Partial<Record<WeaponId, [number, number, number]>> = {
   rulers: [-END - 0.012, GIRTH * 0.86, -0.008],
   harisen: [-END - H * GRIP.pair - 0.012, SLIM * 0.86, -0.008],
 };
-/** 手袋の革の色。[基本, 2, 3, 福引の名品] と、LR */
+/** 手袋の革の色。[基本, 2, 3, 4段目から] と、LR */
 const LEATHER = [0x4a2a1a, 0x1f2740, 0x5e4a34, 0x5c1a20];
 export const leatherOf = (kind: number, tier: number) => (tier > 3 ? 0x2c2440 : (LEATHER[kind] ?? LEATHER[0]));
 /**

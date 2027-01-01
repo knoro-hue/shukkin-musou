@@ -14,7 +14,7 @@ import {
 import { STORES } from '../config/items';
 import { isOn, nameOf, owns, priceOf, type AnyWear } from '../life/closet';
 import { yen, type Life } from '../life/life';
-import { GachaUi } from './gachaui';
+import { RoomUi } from './roomui';
 
 /** 姿見の見え方。full は、画面いっぱいの全身 */
 export type View = 'set' | 'top' | 'low' | 'neck' | 'head' | 'foot' | 'hand' | 'full';
@@ -39,7 +39,7 @@ const chips = (L: string[]) =>
   L.map((t) => `<i class="${/−/.test(t) && !/受けるダメージ/.test(t) ? 'down' : ''}">${t}</i>`).join('');
 
 /** 服の画面：姿見を見ながら着替える。店では、試着して買う */
-export abstract class WearUi extends GachaUi {
+export abstract class WearUi extends RoomUi {
   /** 開いている分類。null は全部閉じている */ protected shelf: ShelfId | null = 'set';
   private want: AnyWear | null = null;
 

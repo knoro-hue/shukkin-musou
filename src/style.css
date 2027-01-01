@@ -2445,7 +2445,7 @@ button {
   color: var(--void);
 }
 
-/* 部屋と福引 */
+/* 部屋 */
 .slots {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2483,18 +2483,6 @@ button {
 .room .down {
   color: var(--line);
   font-style: normal;
-}
-.gem {
-  display: inline-block;
-  width: 11px;
-  height: 11px;
-  margin: 0 7px 1px 4px;
-  background: linear-gradient(135deg, #fff 40%, #7fb0cc 50%, #3f7899);
-  transform: rotate(45deg);
-}
-.trial {
-  padding: 8px 12px;
-  border: 1px dashed var(--line);
 }
 @keyframes pop {
   from {
@@ -4265,10 +4253,10 @@ button {
   }
 }
 
-/* --- 福引：背後の星の門は render/oracle.ts が描く --- */
+/* --- 猫錬金：背後の魔法陣は render/oracle.ts が描く --- */
 .sheet.sky {
   isolation: isolate;
-  background: linear-gradient(#050b1690, transparent 16%, transparent 52%, #050b16b0 72%, #050b16e0);
+  background: linear-gradient(#050b1690, transparent 16%, transparent 30%, #050b16c0 46%, #050b16f0);
 }
 .sheet.sky::before {
   display: none;
@@ -4276,37 +4264,110 @@ button {
 #app:has(.sheet.sky) :is(#hud, #quest, #way, #mocha, .act, #dock, #rail, #tag, #pause) {
   display: none;
 }
-.gacha > .main > :first-child {
+.brew > .main > :first-child {
   margin-top: 0;
 }
-.gacha > .main > :last-child {
+.brew > .main > :last-child {
   margin-bottom: 8px;
 }
-.gacha .lure {
+.brew .vat {
   margin-top: auto;
+  padding-top: 25cqh;
   text-align: center;
   text-shadow: 0 0 8px #050b16;
 }
-.lure em,
-.won em {
-  display: block;
-  font: 700 20px/1.2 var(--gothic);
-  font-style: normal;
-  letter-spacing: 0.12em;
-  color: #fff;
-}
-.lure b,
+.vat b,
 .won b {
-  font: 700 28px/1.3 var(--mincho);
-  letter-spacing: 0.1em;
+  display: block;
+  font: 700 25px/1.25 var(--mincho);
+  letter-spacing: 0.08em;
 }
-.lure i {
+.vat i {
   font: 700 14px var(--gothic);
   font-style: normal;
   color: var(--ice);
 }
-.gacha .odds {
+.brew .odds {
+  margin: 2px 0 0;
+  font: 500 14px/1.4 var(--gothic);
   text-align: center;
+}
+.charms {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+}
+.charm {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+  min-height: 45px;
+  padding: 3px 10px 3px 7px;
+  text-align: left;
+  color: #fff;
+  background: #0a1524d8;
+  border: 1px solid var(--hair);
+  touch-action: manipulation;
+}
+.charm u {
+  grid-row: 1 / span 2;
+  font: 700 24px/34px var(--latin);
+  text-align: center;
+  text-decoration: none;
+  color: var(--ice);
+  background: #0a1524;
+  border: 1px solid var(--hair);
+}
+.charm b {
+  font: 700 16px/1.2 var(--gothic);
+}
+.charm small {
+  grid-column: 2;
+  font: 500 14px/1.25 var(--gothic);
+  color: var(--ice);
+}
+.charm em {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  padding: 0 8px;
+  font: 700 14px/26px var(--gothic);
+  font-style: normal;
+  color: var(--ice);
+  border: 1px solid var(--line);
+}
+.charm.none {
+  grid-template-columns: 1fr;
+  border-style: dashed;
+}
+.charm.none small {
+  grid-column: 1;
+}
+.charm.g1 u {
+  color: #fff;
+  background: #24506e;
+}
+.charm.g2 u {
+  color: #fff;
+  background: #4a8db3;
+  border-color: var(--ice);
+}
+.charm.g3 {
+  border-color: var(--ice);
+}
+.charm.g3 u {
+  color: var(--void);
+  background: linear-gradient(120deg, #8fc3e4, #fff 45%, #bfe6ff);
+  border-color: #fff;
+}
+.charm.held {
+  background: #1d4059;
+  border-color: #fff;
+}
+.charm.held em {
+  color: var(--void);
+  background: #fff;
+  border-color: #fff;
 }
 .show .main {
   position: static;
@@ -4315,59 +4376,24 @@ button {
   position: absolute;
   inset: 0;
 }
-.show .side {
-  position: relative;
+.rose > .main {
+  display: flex;
+  flex-direction: column;
 }
 .won {
-  position: absolute;
-  inset: auto 0 calc(var(--sb) + 92px);
+  margin-top: auto;
   padding: 14px 16px 12px;
   text-align: center;
   background: linear-gradient(90deg, transparent, #050b16d0 18% 82%, transparent);
-  border-block: 1px solid var(--hair);
-  pointer-events: none;
+  border-block: 1px solid #fff;
   animation: won 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
-.won.s5 {
-  border-color: #fff;
-}
-.won.s5 em {
-  font-size: 30px;
-  text-shadow:
-    0 0 10px #fff,
-    0 0 26px #9fd0ff;
-}
-.won.s5 b {
-  font-size: 34px;
-}
-.won strong,
-.prizes strong {
-  margin-right: 8px;
-  padding: 0 7px;
-  font: 700 14px/19px var(--latin);
-  color: var(--void);
-  background: #fff;
-}
 .won small {
-  display: block;
-  margin-top: 5px;
   font: 500 14px var(--gothic);
-  color: var(--mid);
+  color: var(--ice);
 }
-.won .thing {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 15cqh);
-  width: 170px;
-  height: 170px;
-  margin-left: -85px;
-  filter: drop-shadow(0 0 16px #7fb0cc);
-  animation: pop 0.45s backwards cubic-bezier(0.2, 1.6, 0.5, 1);
-}
-.won .thing svg {
-  width: 100%;
-  height: 100%;
-  --cut: var(--deep);
+.won b {
+  font-size: 32px;
 }
 @keyframes won {
   from {
@@ -4375,81 +4401,8 @@ button {
     transform: translateY(24px);
   }
 }
-/* ★5の前ぶれ：上下を暗く閉じ、光の線を走らせる */
-.show::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  background: linear-gradient(#000 13%, transparent 13.2% 86.8%, #000 87%);
-  transition: opacity 0.3s;
-}
-.show.five::after {
-  opacity: 1;
-}
-.result .main {
-  align-content: start;
-}
-.prizes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
-}
-.prizes.n1 {
-  grid-template-columns: 200px;
-  justify-content: center;
-}
-.prizes span {
-  position: relative;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: 1px;
-  padding: 4px 4px 6px;
-  border: 1px solid var(--hair);
-  background: #0a1524e0;
-  text-align: center;
-  animation: pop 0.3s backwards cubic-bezier(0.2, 1.6, 0.5, 1);
-}
-.prizes strong {
-  position: absolute;
-  z-index: 1;
-  left: 4px;
-  top: 4px;
-}
-.prizes .art {
-  aspect-ratio: 2.2;
-}
-.prizes .s4 {
-  border-color: var(--ice);
-  background: linear-gradient(#3f7899, #1b3f5a);
-}
-.prizes .s4 .art {
-  background: radial-gradient(circle at 50% 42%, #8fc3e4, #24506e 74%);
-}
-.prizes .s5 {
-  border-color: #fff;
-  background: linear-gradient(#fff, #a9cfe4);
-  color: var(--void);
-  box-shadow: 0 0 20px #bfe6ff;
-}
-.prizes .s5 .art {
-  background: radial-gradient(circle at 50% 42%, #fff, #6ea8cc 78%);
-}
-.prizes em {
-  font: 700 14px/1.1 var(--gothic);
-  font-style: normal;
-}
-.prizes b {
-  font: 700 14px/1.2 var(--mincho);
-}
-.prizes small {
-  font: 500 14px/1.2 var(--gothic);
-}
 
-/* --- 武器の特殊効果。等級は、明るさと「上・極」の字で見分ける --- */
+/* --- 武器の能力。ランクは、明るさとC・B・A・Sの字で見分ける --- */
 .fx {
   display: inline-block;
   margin: 1px 5px 1px 0;
@@ -4462,15 +4415,23 @@ button {
   white-space: nowrap;
 }
 .fx u {
-  margin-right: 4px;
+  margin-right: 5px;
+  font-family: var(--latin);
   text-decoration: none;
 }
+.fx.none {
+  border-style: dashed;
+}
 .fx.g1 {
+  color: #fff;
+  background: #1b3f5a;
+}
+.fx.g2 {
   color: #fff;
   background: #2d5f7e;
   border-color: var(--ice);
 }
-.fx.g2 {
+.fx.g3 {
   color: var(--void);
   background: linear-gradient(120deg, #8fc3e4, #fff 45%, #bfe6ff);
   border-color: #fff;
@@ -4491,42 +4452,10 @@ button {
   margin: 0;
   text-align: center;
 }
-.fxs small,
-.won .fxs small {
+.fxs small {
   margin: 0;
   font: 500 14px/1.3 var(--gothic);
   color: #fff;
-}
-.craft {
-  font: 500 14px/1.4 var(--gothic);
-}
-.piece {
-  text-align: center;
-}
-.piece .art {
-  width: 150px;
-  margin: 0 auto 6px;
-}
-.piece.s5 .art {
-  background: radial-gradient(circle at 50% 42%, #fff, #6ea8cc 78%);
-}
-.piece em {
-  display: block;
-  font: 700 16px/1.2 var(--gothic);
-  font-style: normal;
-}
-.piece b {
-  font: 700 24px/1.3 var(--mincho);
-}
-.prizes .fx {
-  max-width: 100%;
-  margin: 1px 0 0;
-  padding: 0 3px;
-  line-height: 18px;
-}
-.prizes p {
-  display: grid;
-  justify-items: center;
 }
 
 /* --- 自宅：上に部屋、下に選ぶ札 --- */
@@ -4885,7 +4814,7 @@ button {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* --- 武器・服装・結晶盤・福引：右下に縦に並べる札。左利きでは左下 --- */
+/* --- 武器・服装・結晶盤・錬金：右下に縦に並べる札。左利きでは左下 --- */
 /* 武器・服装などは画面の上、案内の帯は下。どちらも親指の側に寄せる */
 #rail,
 .sheet.hub .rail {
@@ -4936,7 +4865,7 @@ button {
   background: var(--ice);
   color: var(--void);
 }
-/* 福引を引けるときは、ぼんやり光る */
+/* 武器の枠が空いていて錬金できるときは、ぼんやり光る */
 :is(#rail, .rail) .lit {
   border-color: #e4f3ff;
   animation: lure 2.4s ease-in-out infinite alternate;

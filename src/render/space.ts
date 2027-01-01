@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { makeCanvas } from './textures';
 
-/** 宇宙の部品：星雲・星・銀河・光の点。結晶盤（cosmos.ts）と福引（oracle.ts）が使う */
+/** 宇宙の部品：星雲・星・銀河・光の点。結晶盤（cosmos.ts）と猫錬金（oracle.ts）が使う */
 const TAU = Math.PI * 2;
 export const rand = (() => {
   let s = 20261230;

@@ -90,7 +90,7 @@ export interface Rare {
   yen: number;
   /** 必ず落とすカケラの追加と、カケラのかたまりを落とす確率 */ shard: number;
   lump: number;
-  /** 覇晶とジェムも落とすか */ legend?: boolean;
+  /** 覇晶と報奨金も落とすか */ legend?: boolean;
   /** 主人公の番がこの回数を過ぎると逃げる。0 は逃げない */ limit: number;
   /** まとう光 */ color: number;
   line: string;
@@ -167,3 +167,5 @@ export const ENCOUNTER = {
 };
 /** 吹き飛んだ敵が場の端に当たったときの、追加の威力（最大体力に対する割合）と上限、必要な勢い */
 export const CRASH = { rate: 0.08, max: 60, speed: 5.5 };
+/** 決まってもらえるお金：1週間の勤めの手当、強敵、伝説の敵 */
+export const BONUS = { weekly: 10_000, rival: 5_000, legend: 15_000 };

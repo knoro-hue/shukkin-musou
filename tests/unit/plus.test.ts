@@ -4,7 +4,7 @@ import { caresLeft, feed, tend } from '../../src/life/cats';
 import { tire } from '../../src/life/fatigue';
 import { actsLeft, cook, drill, wash } from '../../src/life/training';
 import { describe, expect, it } from 'vitest';
-import { KINDS, NODE_IDS, RANK_MAX, SHARD_IDS } from '../../src/config/arms';
+import { GEAR_IDS, NODE_IDS, RANK_MAX, SHARD_IDS } from '../../src/config/arms';
 import { REWARD } from '../../src/config/battle';
 import { DELTA, LIFE } from '../../src/config/life';
 import { NODES } from '../../src/config/crystal';
@@ -12,18 +12,18 @@ import { PLUS } from '../../src/config/plus';
 import type { Step, Talk } from '../../src/story/types';
 import { JOBS } from '../../src/life/jobs';
 import { deliver, meeting, offer, overtime } from '../../src/story/script';
-import { armState, rankUp } from '../../src/life/arms';
-import { draw } from '../../src/life/gacha';
+import { armState, rankUp, slotsOf } from '../../src/life/arms';
+import { transmute } from '../../src/life/alchemy';
 import { foeLevel } from '../../src/life/level';
 import { newLife, reviveLife } from '../../src/life/life';
 import { empower, perfect, refill } from '../../src/life/plus';
 
 describe('強くてニューゲーム', () => {
-  it('武器は全系統・全種類、結晶盤は全部灯っている', () => {
+  it('武器は5つとも枠が埋まり、結晶盤は全部灯っている', () => {
     const l = empower(newLife(1));
-    for (const id of Object.keys(KINDS) as (keyof typeof KINDS)[]) {
+    for (const id of GEAR_IDS) {
       expect(l.owned).toContain(id);
-      expect(armState(l, id).bag.length).toBe(KINDS[id].length);
+      expect(armState(l, id).fx.length).toBe(slotsOf(armState(l, id)));
     }
     expect(l.web).toHaveLength(NODES.length);
   });
@@ -34,10 +34,10 @@ describe('強くてニューゲーム', () => {
       refill(l);
     }
     for (let i = 0; i < 5; i++) {
-      expect(draw(l, 10)).toHaveLength(10);
+      expect(transmute(l, l.gear)).toBe('');
       refill(l);
     }
-    expect([l.money, l.gems]).toEqual([PLUS.money, PLUS.gems]);
+    expect(l.money).toBe(PLUS.money);
     for (const id of SHARD_IDS) expect(l.shards[id]).toBeGreaterThanOrEqual(PLUS.shards);
     expect(perfect(l, 'fists')).toBe('');
     expect(armState(l, 'fists').nodes).toEqual(NODE_IDS);

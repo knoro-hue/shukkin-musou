@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DROPS, SHARD_IDS } from '../../src/config/arms';
 import { ARENAS, ARENA_R } from '../../src/config/arenas';
 import { STAGES, stageIndex } from '../../src/config/stages';
-import { COMMON_SHARDS, FRIENDS, RARES, RARE_IDS, REWARD, type SpoilId } from '../../src/config/battle';
+import { BONUS, COMMON_SHARDS, FRIENDS, RARES, RARE_IDS, REWARD, type SpoilId } from '../../src/config/battle';
 import { ENEMIES, type EnemyId } from '../../src/config/enemies';
 import { MAX_FOES } from '../../src/config/tuning';
 import { fillBoard } from '../../src/life/crystal';
@@ -69,14 +69,14 @@ describe('戦利品', () => {
         expect(l.money - was).toBe(s.yen);
       }
   });
-  it('強敵は決まったカケラとジェムを落とし、次はレベルが1つ上がる', () => {
+  it('強敵は決まったカケラと報奨金を落とし、次はレベルが1つ上がる', () => {
     for (const who of Object.keys(DROPS)) {
       const l = newLife(1),
         lv = foeLevel(l, 'chief', who),
         s = collect(l, [{ id: 'chief', who, lv: 1 }], false, () => 0.99);
       expect(s.shards[DROPS[who][0]]).toBeGreaterThanOrEqual(DROPS[who][1]);
       expect(l.shards).toEqual(s.shards);
-      expect(s.gems).toBeGreaterThan(0);
+      expect(s.yen).toBeGreaterThan(BONUS.rival);
       expect(foeLevel(l, 'chief', who)).toBe(lv + 1);
     }
   });
@@ -84,7 +84,7 @@ describe('戦利品', () => {
     const get = (list: Fallen[], crowd = false) => collect(newLife(1), list, crowd, () => 0.5),
       one = get([{ id: 'walker', lv: 1 }]);
     expect(get([{ id: 'walker', lv: 1, rare: 'gold' }]).yen).toBeGreaterThan(one.yen * 5);
-    expect(get([{ id: 'walker', lv: 1, rare: 'legend' }]).gems).toBeGreaterThan(0);
+    expect(get([{ id: 'walker', lv: 1, rare: 'legend' }]).yen).toBeGreaterThan(BONUS.legend);
     expect(get([{ id: 'walker', lv: 1 }], true).yen).toBeGreaterThan(one.yen);
   });
   it('雑魚でも必ずカケラを落とし、役職者は一桁多い。覇晶は絞る', () => {

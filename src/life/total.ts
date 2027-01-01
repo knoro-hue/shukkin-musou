@@ -138,7 +138,7 @@ export function totalOf(l: Life, h: Build, plus?: Node[]): Row[] {
     row('int', 'calm', '闘気消費', 1 - t.calm, '%'),
     row('luck', 'money', 'お金', (1 + t.money) * (1 + (a.fx.wealth ?? 0)), '%'),
     row('luck', 'shard', 'カケラ', (1 + t.shard) * (1 + (a.fx.hunt ?? 0)), '%'),
-    row('luck', 'gem', 'ジェム', 1 + t.gem, '%'),
+    row('luck', 'gem', '錬金費用', 1 / (1 + t.gem), '%'),
     row('luck', 'rare', '珍敵の出現', (1 + t.rare) * (b.abilities.has('lure') ? 2 : 1), '%'),
   ];
 }

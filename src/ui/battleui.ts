@@ -247,7 +247,6 @@ export abstract class BattleUi extends SheetUi {
     const row = (k: string, v: string) => `<span>${k}</span><b>${v}</b>`,
       items = [
         ...(s.yen ? [row('お金', yen(s.yen, true))] : []),
-        ...(s.gems ? [row('ジェム', `+${s.gems}`)] : []),
         ...SHARD_IDS.filter((id) => s.shards[id]).map((id) => row(SHARDS[id].name, `+${s.shards[id]}`)),
         ...(s.cat ? [row('猫', `Lv${s.cat} に育った`)] : []),
       ],

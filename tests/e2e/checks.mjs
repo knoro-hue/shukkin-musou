@@ -1978,23 +1978,13 @@ for (const [w, h] of [[390, 664]])
       await get(() => __game.life.room.bed === 1 && __game.life.room.corner === 1 && __game.player.maxHp > 110),
     );
     await tap('back');
-    await tap('gacha');
-    await look('福引');
-    await tap('ten');
+    await tap('brew');
+    await look('猫錬金');
+    await tap('go');
     await sleep(2600);
-    await look('福引-結果');
-    ok(
-      `${n} 10回まわせる`,
-      await get(() => __game.life.gems === 0 && document.querySelectorAll('.prizes span').length === 10),
-    );
+    await look('猫錬金-結果');
+    ok(`${n} 能力が付く`, await get(() => __game.life.arms[__game.life.gear].fx.length === 1));
     await tap('back');
-    await tap('rate');
-    await look('福引-確率');
-    await tap('back');
-    await tap('buy');
-    await look('福引-ジェム');
-    await tap('p0');
-    ok(`${n} 仮の売り場でジェムが増える`, await get(() => __game.life.gems === 500));
     await get(() => (__game.life.phase = 'desk') && __game.loadStage('office'));
     await get(() => {
       __game.enter([0, -3, 0], 100, 0);

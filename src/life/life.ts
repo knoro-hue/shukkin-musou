@@ -17,7 +17,8 @@ import { CAT_IDS, type CatId } from '../config/cats';
 import { freshCat, growCat, myCat, reviveCats, type CatState } from './cats';
 import { reviveCoach } from './coach';
 import { freshSaga, reviveSaga, type Saga } from '../story/saga';
-import { GACHA } from '../config/gacha';
+import { BONUS } from '../config/battle';
+import { GEAR_IDS } from '../config/arms';
 import { catComfort, freshOwned, freshRoom, reviveRoom, type Owned, type Room } from './room';
 import { DELTA, FOCUS, LIFE, TITLES, type Outcome } from '../config/life';
 
@@ -78,7 +79,6 @@ export interface Life {
   /** 武器の育ち具合、集めたカケラ、強敵を倒した回数 */
   arms: Partial<Record<GearId, ArmState>>;
   shards: Partial<Record<ShardId, number>>;
-  /** 鑑定の点数。引く・倒す・打ち直すたびに増え、武器に良い効果が付きやすくなる */ craft: number;
   felled: Partial<Record<string, number>>;
   /** 結晶盤の、灯した結晶 */ web: string[];
   /** 盤の作り替えで返した分を、まだ知らせていない */ rebuilt?: boolean;
@@ -93,9 +93,8 @@ export interface Life {
   /** 置いた家具と、持っている家具 */
   room: Room;
   furniture: Owned;
-  /** 福引のジェムと、最後の★5からの回数 */
-  gems: number;
-  pity: number;
+  /** 武器を1系統1つにまとめる前の、武器とジェムの控え */ relic?: { arms: unknown; gems: number };
+  /** まとめたことを、まだ知らせていない */ merged?: boolean;
   /** メインストーリーの進み具合 */ saga: Saga;
   /** まだ払っていない急な出費、借金、次に取り立てが来る日、追い払った回数 */
   bill: { label: string; text: string; cost: number } | null;
@@ -139,11 +138,10 @@ export const newLife = (
     outfit,
     closet: freshCloset(outfit),
     element,
-    owned: ['fists', weapon],
+    owned: [...GEAR_IDS],
     gear: weapon,
     arms: {},
     shards: {},
-    craft: 0,
     felled: {},
     web: [...START],
     bag: { ...STARTER_BAG },
@@ -155,8 +153,6 @@ export const newLife = (
     saved: 0,
     room: freshRoom(),
     furniture: freshOwned(),
-    gems: GACHA.gift,
-    pity: 0,
     saga: freshSaga(),
     bill: null,
     debt: 0,
@@ -166,6 +162,8 @@ export const newLife = (
   return l;
 };
 
+/** 福引のジェム1つを、いくらで引き取るか */
+export const GEM_YEN = 50;
 /** 保存した一日を読み込む。古い保存に無い項目は補う */
 export function reviveLife(old: Partial<Life>): Life {
   const hero = old.hero && old.hero in HEROES ? old.hero : 'shino',
@@ -173,17 +171,21 @@ export function reviveLife(old: Partial<Life>): Life {
   // 手ほどきができる前の保存は、済ませたものとする
   l.taught = old.taught ?? true;
   reviveCoach(l, old);
-  l.owned = [
-    ...new Set<GearId>(['fists', ...(old.owned ?? []), ...(old.hero && old.owned ? [] : [HEROES[hero].weapon])]),
-  ];
+  l.owned = [...(old.owned ?? [])];
   l.arms = { ...old.arms };
   l.shards = { ...old.shards };
-  l.craft = Math.max(0, Math.floor(Number(old.craft)) || 0);
+  // 福引があった頃の保存。元の武器とジェムは控えを残し、ジェムはお金に替える
+  const was = old as { gems?: number; craft?: number; pity?: number };
+  if (was.gems !== undefined) {
+    const gems = Math.max(0, Math.floor(Number(was.gems)) || 0);
+    l.relic = { arms: JSON.parse(JSON.stringify(old.arms ?? {})), gems };
+    l.merged = true;
+    if (!l.plus) l.money += gems * GEM_YEN;
+    for (const k of ['gems', 'craft', 'pity']) delete (l as unknown as Record<string, unknown>)[k];
+  }
   // 使っていた武器がなくなっていたら、主人公の最初の武器を渡す
-  if (!(l.gear in WEAPONS)) l.owned.push((l.gear = HEROES[hero].weapon));
+  if (!(l.gear in WEAPONS)) l.gear = HEROES[hero].weapon;
   reviveArms(l);
-  l.owned = [...new Set(l.owned)];
-  if (!l.owned.includes(l.gear)) l.gear = l.owned.at(-1)!;
   // 前の服装（夏服・パーカー・黒服）は、能力の近いものに替える
   l.outfit = ({ shirt: 'vest', hoodie: 'tweed', black: 'three' } as Record<string, OutfitId>)[l.outfit] ?? l.outfit;
   if (!(l.outfit in OUTFITS)) l.outfit = 'suit';
@@ -258,7 +260,6 @@ export function apply(l: Life, kind: Outcome, r: () => number = Math.random): Lo
   const s = l.sum;
   if (kind === 'great') {
     s.great++;
-    l.gems += GACHA.great;
   }
   if (kind === 'great' || kind === 'ok') s.jobs++;
   if (kind === 'fail') s.fail++;
@@ -279,8 +280,8 @@ export function payday(l: Life): number {
   const n = Math.round((l.pay / LIFE.payDays) * (LIFE.workDays / 100)) * 100;
   l.money += n;
   l.sum.earned += n;
-  l.gems += GACHA.weekly;
-  l.log.push({ label: `週給 ${yen(n)}とジェム${GACHA.weekly}を受け取った`, pay: 0, rating: 0 });
+  l.money += BONUS.weekly;
+  l.log.push({ label: `週給 ${yen(n)}と手当${yen(BONUS.weekly)}を受け取った`, pay: 0, rating: 0 });
   if (l.debt > 0) l.debt = Math.ceil((l.debt * (1 + DEBT.interest)) / 100) * 100;
   if (l.day >= DEBT.from && l.day < LIFE.days && roll(l.seed, l.day, 60) < DEBT.rate) {
     const b = BILLS[Math.floor(roll(l.seed, l.day, 61) * BILLS.length)];

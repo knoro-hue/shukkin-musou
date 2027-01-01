@@ -699,7 +699,7 @@ export const SAGA: SagaStep[] = [
   },
 ];
 /** 結末のごほうび */
-export const REWARD = { money: 300_000, gems: 2_000, pay: 50_000, trump: 3, lr: 3 };
+export const REWARD = { money: 400_000, pay: 50_000, trump: 3, lr: 3 };
 
 /** いま進められる場面。日があいていなければ null */
 export const sagaNow = (l: Life): SagaStep | null => {

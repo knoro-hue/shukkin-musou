@@ -5,14 +5,13 @@ import {
   LEGEND_LR,
   PARTY_BONUS,
   RARES,
+  BONUS,
   REWARD,
   type RareId,
   type Reward,
   type SpoilId,
 } from '../config/battle';
-import { FORGE } from '../config/affix';
 import { CAT } from '../config/cats';
-import { GACHA } from '../config/gacha';
 import { extra, loot } from './arms';
 import { growCat, myCat } from './cats';
 import { foeScale, tideOf } from './level';
@@ -30,7 +29,6 @@ export interface Fallen {
 /** 戦利品のまとめ。受け取った後の値なので、画面はこれを並べるだけでよい */
 export interface Spoils {
   yen: number;
-  gems: number;
   shards: Partial<Record<ShardId, number>>;
   /** 育った猫のレベル */ cat: number;
 }
@@ -39,7 +37,7 @@ export interface Spoils {
 const LUMP = 50;
 /** 倒した相手の分をまとめて受け取る。crowd は、道をふさぐ集団を全員どかしたとき */
 export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.random): Spoils {
-  const s: Spoils = { yen: 0, gems: 0, shards: {}, cat: 0 },
+  const s: Spoils = { yen: 0, shards: {}, cat: 0 },
     shard = (id: ShardId, n: number) => {
       s.shards[id] = (s.shards[id] ?? 0) + n;
     },
@@ -51,7 +49,7 @@ export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.ra
       if (rare?.legend) shard('lr', LEGEND_LR);
       // カケラのかたまり
       if (r() < q.lump + (rare?.lump ?? 0)) shard(any(SHARD_ODDS), LUMP);
-      if (rare?.legend) s.gems += GACHA.legend;
+      if (rare?.legend) s.yen += BONUS.legend;
     };
   let cat = 0;
   for (const f of list) {
@@ -63,26 +61,23 @@ export function collect(l: Life, list: Fallen[], crowd = false, r: Rnd = Math.ra
     cat += growCat(myCat(l), big ? CAT.rival : CAT.kill);
     for (const [id, n] of extra(f.who, r)) shard(id, n);
     if (!got) continue;
-    // 強敵は、決まったカケラとジェムも落とす
+    // 強敵は、決まったカケラと報奨金も落とす
     shard(got.id, got.n);
-    s.gems += GACHA.rival;
+    s.yen += BONUS.rival;
   }
   if (crowd) take(PARTY_BONUS, foeScale(1), null);
   // 服の能力
   const w = gainsOf(l.outfit, l.closet.on);
   s.yen = Math.round((s.yen * (1 + w.yen)) / 100) * 100;
-  l.craft += FORGE.kill * list.length;
-  // 結晶盤と、武器の特殊効果
+  // 結晶盤と、武器の能力
   const { traits: t, abilities: a, arm } = bodyOf(l, { hp: 0, power: 1, speed: 1 }),
     { fx } = arm,
     more = a.has('jackpot') ? 1.5 : 1;
   s.yen = Math.round((s.yen * (1 + t.money) * (1 + (fx.wealth ?? 0)) * more) / 100) * 100;
-  s.gems = Math.round(s.gems * (1 + t.gem) * (a.has('jewel') ? 2 : 1) * more);
   // 覇晶は武器の素材なので、カケラの割り増しは乗らない
   for (const [id, n] of Object.entries(s.shards) as [ShardId, number][])
     if (id !== 'lr') s.shards[id] = Math.round(n * (1 + t.shard + w.shard) * (1 + (fx.hunt ?? 0)) * more);
   l.money += s.yen;
-  l.gems += s.gems;
   for (const [id, n] of Object.entries(s.shards) as [ShardId, number][]) l.shards[id] = (l.shards[id] ?? 0) + n;
   if (cat) s.cat = myCat(l).lv;
   return s;

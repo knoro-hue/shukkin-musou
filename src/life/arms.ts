@@ -3,7 +3,10 @@ import {
   DROPS,
   EXTRA,
   GIFTS,
-  KINDS,
+  FORM_AT,
+  FORM_GAIN,
+  FORMS,
+  GEAR_IDS,
   LR,
   LR_GIFTS,
   LR_MAX,
@@ -27,60 +30,64 @@ import { RETIRED_GEAR } from '../config/grow';
 import type { GearId } from '../config/weapons';
 import type { Life } from './life';
 
-/** 1本の武器。同じ種類でも、付いている特殊効果が違う */
-export interface Piece {
-  uid: number;
-  kind: number;
-  /** 特殊効果と等級。良い物が先頭 */ fx: [FxId, Grade][];
-  /** 手放さない印 */ lock?: boolean;
+/** 武器の能力の枠に入っている1つ。g はランク、lock は錬金で変えない印 */
+export interface Slot {
+  id: FxId;
+  g: Grade;
+  lock?: boolean;
 }
 /** 1系統の武器の育ち具合 */
 export interface ArmState {
-  rank: number;
-  /** 使っている1本と、持っている全部 */ use: number;
-  bag: Piece[];
+  /** 武器のレベル */ rank: number;
   nodes: NodeId[];
+  fx: Slot[];
+  /** 1系統に1つへまとめる前に付いていた能力。枠が増えたとき、先に入る */ spare?: Slot[];
 }
 /** 戦いで使う形にまとめたもの */
 export interface Arm extends Stats {
   rank: number;
   kind: number;
-  /** 見た目の段階（10・20・30と、LRで上がる） */ tier: number;
+  /** 見た目の段階（名前が変わるごとに上がる） */ tier: number;
   nodes: NodeId[];
   gifts: GiftId[];
   /** 特殊効果の合計 */ fx: Partial<Record<FxId, number>>;
 }
-const freshArm = (): ArmState => ({ rank: 1, use: 1, bag: [{ uid: 1, kind: 0, fx: [] }], nodes: [] });
+const freshArm = (): ArmState => ({ rank: 1, nodes: [], fx: [] });
 export const armState = (l: Life, g: GearId): ArmState => (l.arms[g] ??= freshArm());
-
-/** いま使っている1本 */
-export const pieceOf = (s: ArmState): Piece => s.bag.find((q) => q.uid === s.use) ?? s.bag[0];
+/** 名前の段（0〜4） */
+export const formOf = (s: { rank: number }) => FORM_AT.filter((n) => s.rank >= n).length - 1;
+/** 能力の枠の数 */
+export const slotsOf = (s: { rank: number }) => formOf(s) + 1;
+/** いまの武器の名前 */
+export const armName = (l: Life, g: GearId) => FORMS[g].names[formOf(armState(l, g))];
+/** 能力の値打ち。並べ替えに使う */
+export const worth = (q: Slot) => (q.g * 2 + 1) * (FX[q.id].special ? 1.6 : 1);
 
 /** LRに進化した武器か */
 export const isLR = (s: { rank: number }) => s.rank > RANK_MAX;
 
-/** 能力値：基本の値 ＋ ランクの伸び × 得意 ＋ 種類の増減 */
+/** 能力値：基本の値 ＋ レベルの伸び × 得意 ＋ 名前の段ごとの持ち味 */
 export function armOf(s: ArmState, g: GearId): Arm {
   const out = {} as Stats,
-    piece = pieceOf(s),
-    mod = KINDS[g][piece.kind].mod,
+    form = formOf(s),
+    { mod } = FORMS[g],
     fx: Arm['fx'] = {};
-  for (const [id, k] of piece.fx) fx[id] = Math.min(FX[id].max ?? Infinity, (fx[id] ?? 0) + FX[id].v[k]);
+  for (const { id, g: k } of s.fx) fx[id] = Math.min(FX[id].max ?? Infinity, (fx[id] ?? 0) + FX[id].v[k]);
   for (const id of STAT_IDS)
     out[id] =
       STATS[id].base +
       STATS[id].grow *
         (APTITUDE[g][id] ?? 1) *
         (Math.min(s.rank, RANK_MAX) - 1 + Math.max(0, s.rank - RANK_MAX) * LR.boost) +
-      (mod[id] ?? 0) +
+      (mod[id] ?? 0) * FORM_GAIN[form] +
       (isLR(s) ? (LR.add[id] ?? 0) : 0) +
       (fx[id as FxId] ?? 0);
   return {
     ...out,
     rank: s.rank,
-    kind: piece.kind,
+    kind: Math.min(3, form),
     fx,
-    tier: isLR(s) ? 4 : Math.floor(s.rank / 10),
+    tier: form,
     nodes: s.nodes,
     gifts: [
       ...GIFTS[g].filter((_, i) => s.nodes.includes(`gift${i + 1}` as NodeId)),
@@ -113,7 +120,7 @@ export function pay(l: Life, p: Price) {
 export function rankUp(l: Life, g: GearId): string {
   const s = armState(l, g);
   if (!l.owned.includes(g)) return 'まだ持っていない';
-  if (s.rank >= LR_MAX) return 'もう最高ランクだ';
+  if (s.rank >= LR_MAX) return 'もう最高レベルだ';
   const price = rankPrice(s.rank),
     no = lacking(l, price);
   if (no) return `${no}が足りない`;
@@ -125,7 +132,7 @@ export function unlock(l: Life, g: GearId, n: NodeId): string {
   const s = armState(l, g),
     d = NODES[n];
   if (s.nodes.includes(n)) return 'もう解放してある';
-  if (s.rank < d.rank) return `ランク${d.rank}から`;
+  if (s.rank < d.rank) return `レベル${d.rank}から`;
   const no = lacking(l, d.price);
   if (no) return `${no}が足りない`;
   pay(l, d.price);
@@ -151,7 +158,7 @@ export const repay = (l: Life, p: Price) => {
   l.money += p.money ?? 0;
   for (const id of SHARD_IDS) if (p[id]) l.shards[id] = (l.shards[id] ?? 0) + p[id]!;
 };
-/** なくした武器を引き取る。買値と、ランク・派生に使った分を返す。強くてニューゲームは、もともと全て持っている */
+/** なくした武器を引き取る。買値と、レベル・派生に使った分を返す。強くてニューゲームは、もともと全て持っている */
 function retire(l: Life) {
   const owned = l.owned as string[],
     arms = l.arms as Record<string, Partial<ArmState> | undefined>;
@@ -164,7 +171,33 @@ function retire(l: Life) {
     }
     delete arms[g];
   }
-  l.owned = l.owned.filter((g) => g in KINDS);
+  // 武器は、はじめから5系統すべてを持っている
+  l.owned = [...GEAR_IDS];
+}
+/** 種類ごとに何本も持てた頃の武器 */
+interface OldPiece {
+  uid: number;
+  kind: number;
+  fx?: [FxId, number][];
+}
+/** 手放した武器の値段（種類ごと） */
+const OLD_YEN = [4_000, 15_000, 15_000, 60_000];
+const slot = (q: Partial<Slot> | undefined): q is Slot => !!q && !!FX[q.id!]?.v[q.g!];
+const unique = (L: Slot[]) => L.filter((q, i) => L.findIndex((o) => o.id === q.id) === i);
+/** 持っていた武器を1つにまとめる。能力は良い順に残し、まとめた分はお金で返す */
+function merge(l: Life, s: ArmState, bag: OldPiece[], use = 0) {
+  const all = bag.flatMap((q) =>
+    (q.fx ?? [])
+      // 前の「無印・上・極」は、C・B・S にあたる
+      .map(([id, g]) => ({ id, g: (g === 2 ? 3 : g) as Grade, on: q.uid === use }))
+      .filter(slot)
+      .map((o) => ({ ...o, on: q.uid === use })),
+  );
+  all.sort((a, b) => b.g - a.g || Number(b.on) - Number(a.on) || worth(b) - worth(a));
+  const L = unique(all.map(({ id, g }) => ({ id, g })));
+  s.fx = L.slice(0, slotsOf(s));
+  if (L.length > s.fx.length) s.spare = L.slice(s.fx.length);
+  if (!l.plus) for (const q of bag) if (q.uid !== use) l.money += OLD_YEN[q.kind] ?? 0;
 }
 /** 古い保存に無い項目を補い、壊れた値を直す */
 export function reviveArms(l: Life) {
@@ -173,27 +206,19 @@ export function reviveArms(l: Life) {
   l.felled ??= {};
   retire(l);
   for (const g of Object.keys(l.arms) as GearId[]) {
-    const was = l.arms[g] as Partial<ArmState> & { kind?: number; kinds?: number[] },
-      s: ArmState = { ...freshArm(), rank: was.rank ?? 1, nodes: was.nodes ?? [] };
-    if (!KINDS[g]) delete l.arms[g];
-    else {
-      s.rank = Math.max(1, Math.min(LR_MAX, Math.floor(s.rank) || 1));
-      if (Array.isArray(was.bag)) {
-        const seen = new Set<number>();
-        s.bag = was.bag
-          .filter((q) => KINDS[g][q?.kind] && Number.isInteger(q.uid) && !seen.has(q.uid) && !!seen.add(q.uid))
-          .map((q) => ({ ...q, fx: (q.fx ?? []).filter(([id, k]) => FX[id]?.v[k] !== undefined) }));
-        s.use = was.use ?? 0;
-      } else {
-        // 種類ごとに1つだった頃の保存は、それぞれを効果なしの1本にする
-        const kinds = [...new Set([0, ...(was.kinds ?? []).filter((i) => KINDS[g][i])])];
-        s.bag = kinds.map((kind, i) => ({ uid: i + 1, kind, fx: [] }));
-        s.use = Math.max(0, kinds.indexOf(was.kind ?? 0)) + 1;
-      }
-      if (!s.bag.length) s.bag = freshArm().bag;
-      if (!s.bag.some((q) => q.uid === s.use)) s.use = s.bag[0].uid;
-      s.nodes = [...new Set(s.nodes.map((n) => OLD_NODES[n] ?? n))].filter((n) => n in NODES);
-      l.arms[g] = s;
+    if (!FORMS[g]) {
+      delete l.arms[g];
+      continue;
     }
+    const was = l.arms[g] as Partial<ArmState> & { bag?: OldPiece[]; use?: number },
+      s: ArmState = { ...freshArm(), rank: Math.max(1, Math.min(LR_MAX, Math.floor(was.rank!) || 1)) };
+    s.nodes = [...new Set((was.nodes ?? []).map((n) => OLD_NODES[n] ?? n))].filter((n) => n in NODES);
+    if (Array.isArray(was.bag)) merge(l, s, was.bag, was.use);
+    else {
+      s.fx = unique((Array.isArray(was.fx) ? was.fx : []).filter(slot)).slice(0, slotsOf(s));
+      const rest = unique((Array.isArray(was.spare) ? was.spare : []).filter(slot));
+      if (rest.length) s.spare = rest;
+    }
+    l.arms[g] = s;
   }
 }

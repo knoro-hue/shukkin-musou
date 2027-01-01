@@ -2,7 +2,7 @@ import { ARTES } from '../../src/config/artes';
 import { SPECIALS } from '../../src/config/specials';
 import { ARTS } from '../../src/render/arts';
 import { describe, expect, it } from 'vitest';
-import { KINDS, RANK_MAX } from '../../src/config/arms';
+import { FORMS, RANK_MAX } from '../../src/config/arms';
 import { moveList, STYLES, techsOf, TIERS, type MoveDef, type StyleId } from '../../src/config/moves';
 import { bladeOf, SWINGS, timeOf } from '../../src/config/swings';
 import { GAP } from '../../src/config/turns';
@@ -123,6 +123,6 @@ describe('武器ごとの技', () => {
   });
   it('間合いと種類が全ての武器にある', () => {
     expect(Object.keys(GAP).sort()).toEqual(Object.keys(STYLES).sort());
-    expect(Object.keys(KINDS).length).toBeGreaterThanOrEqual(all.length);
+    expect(Object.keys(FORMS).length).toBeGreaterThanOrEqual(all.length);
   });
 });

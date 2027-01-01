@@ -1,27 +1,21 @@
 import * as THREE from 'three';
-import { KINDS } from '../config/arms';
 import type { GearId } from '../config/weapons';
-import type { Prize } from '../life/gacha';
+import { CatModel } from './cat';
 import { crystalShape, dial } from './cosmos';
 import { disposeModel, weaponModel } from './showcase';
 import { GLOW, heavens, rand, UV } from './space';
 
 /**
- * 福引の演出。星の門に力が集まり、★の色へ染まって割れ、当たりの数だけ流星が飛ぶ。
- * そのあと1つずつ、封じた結晶が砕けて中の武器が現れる。★5だけは、間を取ってから金の光で割る
+ * 猫錬金の演出。魔法陣の前に武器が浮かび、猫が魔力を送ると光が集まり、付いた能力のランクの色で弾ける
  */
-const STAR_HUE: Record<3 | 4 | 5, string> = { 3: '#58a8ff', 4: '#b67cff', 5: '#ffc23c' };
-/** 場面の長さ（秒）：力を集める、飛ぶ、封印（★3・★4・★5） */
-const CHARGE = 2.3,
-  WARP = 1.5,
-  SEAL: Record<3 | 4 | 5, number> = { 3: 0.42, 4: 0.75, 5: 1.9 },
-  /** 集めている途中で、色が1段上がる時刻 */ RISE = [1, 1.6],
+const HUE = ['#58a8ff', '#58a8ff', '#b67cff', '#ffc23c'];
+/** 力を集める長さ（秒）と、途中で色が1段上がる時刻 */
+const CHARGE = 1.5,
+  RISE = [0.6, 1],
   TAU = Math.PI * 2,
-  SHARDS = 90,
-  STREAKS = 160;
-type Scene = 'idle' | 'charge' | 'warp' | 'seal' | 'shown' | 'end';
+  SHARDS = 90;
 /** 画面と音に伝える合図 */
-export type Cue = 'start' | 'rise' | 'burst' | 'seal' | 'crack' | 'show' | 'end';
+export type Cue = 'rise' | 'burst';
 
 const smooth = (a: number, b: number, x: number) => {
   const k = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -33,16 +27,17 @@ export class Oracle {
   readonly scene = new THREE.Scene();
   readonly cam = new THREE.PerspectiveCamera(46, 0.5, 0.1, 260);
   private time = { value: 0 };
-  private hue = { value: new THREE.Color(STAR_HUE[3]) };
-  private hueTo = new THREE.Color(STAR_HUE[3]);
+  private hue = { value: new THREE.Color(HUE[0]) };
+  private hueTo = new THREE.Color(HUE[0]);
   private px = { value: 800 };
   private size = new THREE.Vector2(1, 1);
-  private state: Scene = 'idle';
+  private busy = false;
   private t = 0;
-  private prizes: Prize[] = [];
-  private i = 0;
+  private best = 0;
   private step = 0;
-  private cue: (c: Cue, i: number) => void = () => undefined;
+  private cue: (c: Cue) => void = () => undefined;
+  private cat: CatModel | null = null;
+  private glad = 0;
   private built = false;
   private sky!: THREE.Mesh;
   private galaxy!: THREE.Group;
@@ -58,14 +53,10 @@ export class Oracle {
   private shards!: THREE.InstancedMesh;
   private shardK = { value: 2 };
   private wave!: THREE.Mesh;
-  private streaks!: THREE.InstancedMesh;
-  private rush = { value: 0 };
-  private comets: THREE.Mesh[] = [];
   private flashK = { value: 0 };
   private white = { value: new THREE.Color(1, 1, 1) };
   private model: THREE.Group | null = null;
-  private lure = -1;
-  private lureT = 0;
+  private key = '';
   private shake = 0;
 
   private build() {
@@ -230,48 +221,12 @@ export class Oracle {
     );
     // 武器より奥に置き、形を白く飛ばさない
     this.wave.position.z = -2.2;
-    // --- 飛んでいるときの、流れる光の線
-    const line = new THREE.BoxGeometry(0.02, 0.02, 1);
-    this.streaks = add(
-      new THREE.InstancedMesh(
-        line,
-        new THREE.ShaderMaterial({
-          ...GLOW,
-          uniforms: { ...u, uK: this.rush },
-          vertexShader: `uniform float uT, uK; varying float a; void main() { vec4 o = instanceMatrix * vec4(0., 0., 0., 1.); float z = -60. + fract(o.z + uT * 1.7) * 72.; vec3 p = vec3(o.xy + position.xy, z + position.z * (2. + uK * 7.)); a = uK * smoothstep(-60., -25., z); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); if (uK < .01) gl_Position = vec4(9.); }`,
-          fragmentShader: `uniform vec3 uHue; varying float a; void main() { gl_FragColor = vec4((uHue * .8 + .3) * a, 1.);
-            #include <colorspace_fragment>
-          }`,
-        }),
-        STREAKS,
-      ),
-      4,
-    );
-    const M = new THREE.Matrix4();
-    for (let i = 0; i < STREAKS; i++) {
-      const a = rand() * TAU,
-        r = 1.6 + rand() * 7;
-      this.streaks.setMatrixAt(i, M.makeTranslation(Math.cos(a) * r, Math.sin(a) * r, rand()));
-    }
-    // --- 当たりの流星。★の色で飛ぶ
-    for (let i = 0; i < 10; i++) {
-      const m = add(
-        new THREE.Mesh(
-          new THREE.PlaneGeometry(1, 1),
-          new THREE.ShaderMaterial({
-            ...GLOW,
-            uniforms: { uC: { value: new THREE.Color() }, uK: { value: 0 }, uT: this.time },
-            vertexShader: UV,
-            fragmentShader: `uniform vec3 uC; uniform float uK, uT; varying vec2 v; void main() { vec2 p = v * 2. - 1.; float r = length(p); float k = exp(-r * r * 60.) * 1.2 + exp(-r * 7.) * .5 + exp(-abs(p.x) * 40.) * exp(-abs(p.y) * 5.) * .6 + exp(-abs(p.y) * 40.) * exp(-abs(p.x) * 5.) * .6;
-              gl_FragColor = vec4((uC * uC + exp(-r * r * 220.)) * k * uK * smoothstep(1., .6, r) * (.9 + .1 * sin(uT * 40.)), 1.);
-              #include <colorspace_fragment>
-            }`,
-          }),
-        ),
-        5,
-      );
-      this.comets.push(m);
-    }
+    // --- 魔力を送る猫
+    this.cat = new CatModel('kinako');
+    this.cat.group.scale.setScalar(2.5);
+    this.cat.group.position.set(-1.45, -1.25, 0.9);
+    this.cat.group.rotation.y = 0.55;
+    scene.add(this.cat.group);
     // --- 画面いっぱいの閃光
     add(
       new THREE.Mesh(
@@ -289,86 +244,32 @@ export class Oracle {
     );
   }
 
-  /** 回す前の画面：門の前に、★5の名品を順に浮かべる */
-  idle() {
+  /** 武器を魔法陣の前に浮かべる */
+  show(g: GearId, kind: number, tier: number) {
     if (!this.built) this.build();
     this.on = true;
-    if (this.state !== 'idle') this.clear();
-    this.state = 'idle';
-    this.hueTo.set(STAR_HUE[5]);
-    this.crack.value = 0;
+    const key = `${g}${kind}${tier}`;
+    if (key === this.key) return;
+    this.key = key;
+    if (this.model) disposeModel(this.model);
+    this.model = weaponModel(g, kind, tier, 2.3);
+    this.scene.add(this.model);
+    this.hueTo.set(HUE[0]);
   }
   hide() {
-    this.on = false;
+    this.on = this.busy = false;
   }
-  /** いま浮かべている名品 */ onLure: (g: GearId) => void = () => undefined;
-  get lured(): GearId | null {
-    return this.lure < 0 ? null : (Object.keys(KINDS) as GearId[])[this.lure];
-  }
-  /** 演出を始める */
-  start(prizes: Prize[], cue: (c: Cue, i: number) => void) {
-    if (!this.built) this.build();
-    this.clear();
-    this.on = true;
-    this.prizes = prizes;
+  /** 演出を始める。best は、付いた能力のいちばん良いランク */
+  brew(best: number, cue: (c: Cue) => void) {
+    this.on = this.busy = true;
+    this.best = best;
     this.cue = cue;
-    this.i = 0;
-    this.step = 0;
-    this.enter('charge');
-    this.hueTo.set(STAR_HUE[3]);
-    this.hue.value.set(STAR_HUE[3]);
-    this.comets.forEach((m, i) => {
-      const s = prizes[i]?.star;
-      if (s) (m.material as THREE.ShaderMaterial).uniforms.uC.value.set(STAR_HUE[s]);
-    });
-    cue('start', 0);
+    this.t = this.step = 0;
+    this.hueTo.set(HUE[0]);
   }
-  private clear() {
-    if (this.model) disposeModel(this.model);
-    this.model = null;
-    this.lure = -1;
-    this.shardK.value = 2;
-  }
-  private enter(s: Scene) {
-    this.state = s;
-    this.t = 0;
-  }
-  private get top() {
-    return Math.max(3, ...this.prizes.map((q) => q.star)) as 3 | 4 | 5;
-  }
-  /** 触れた。封印は割り、見終わった物は次へ進める */
+  /** 触れたら早送り */
   tap() {
-    if (this.state === 'charge' && this.t > 0.3) this.t = Math.max(this.t, CHARGE - 0.05);
-    else if (this.state === 'seal' && this.prizes[this.i].star < 5) this.t = Math.max(this.t, SEAL[4]);
-    else if (this.state === 'shown' && this.t > 0.25) this.next(this.i + 1);
-  }
-  /** とばす。まだ見ていない★5があれば、そこで止まる */
-  skip() {
-    if (this.state === 'end' || this.state === 'idle') return;
-    const from = this.state === 'charge' || this.state === 'warp' ? 0 : this.i + 1,
-      k = this.prizes.findIndex((q, i) => i >= from && q.star === 5);
-    this.rush.value = 0;
-    this.next(k < 0 ? this.prizes.length : k);
-  }
-  private next(i: number) {
-    this.clear();
-    if (i >= this.prizes.length) {
-      this.enter('end');
-      this.hueTo.set(STAR_HUE[this.top]);
-      this.cue('end', i);
-      return;
-    }
-    this.i = i;
-    this.step = 0;
-    this.enter('seal');
-    this.hueTo.set(STAR_HUE[this.prizes[i].star]);
-    this.hue.value.copy(this.hueTo);
-    this.cue('seal', i);
-  }
-  private burst(k = 1) {
-    this.shardK.value = 0;
-    this.shake = 0.5 * k;
-    this.flashK.value = 0.9 * k;
+    if (this.busy && this.t > 0.15) this.t = Math.max(this.t, CHARGE - 0.05);
   }
 
   update(real: number, width: number, height: number) {
@@ -380,143 +281,59 @@ export class Oracle {
     this.flashK.value = Math.max(0, this.flashK.value - dt * 3.4);
     this.shardK.value = Math.min(2, this.shardK.value + dt * 0.85);
     this.shake *= 1 - ease(5);
-    const s = this.state,
-      k = this.t,
-      { seal } = this;
-    let power = 0,
-      gate = 0.5,
-      rays = 0,
-      rush = 0,
-      pull = 0,
-      near = 8.4;
-    seal.visible = false;
-    if (s === 'idle') {
-      gate = 0.5;
-      rays = 0.4;
-      this.lureT -= dt;
-      if (this.lureT <= 0 || !this.model) {
-        const list = Object.keys(KINDS) as GearId[],
-          n = (this.lure + 1) % list.length;
-        if (this.model) disposeModel(this.model);
-        this.lure = n;
-        this.lureT = 4.2;
-        this.model = weaponModel(list[n], 3, 0, 2.5);
-        this.scene.add(this.model);
-        this.onLure(list[n]);
-      }
-      const a = 4.2 - this.lureT;
-      this.model.scale.setScalar(smooth(0, 0.5, a) * smooth(4.2, 3.9, a));
-      this.model.rotation.set(0.1, Math.sin(a * 0.75 - 1.4) * 0.65, 0);
-      this.model.position.y = 0.25 + Math.sin(t * 1.3) * 0.07;
-    } else if (s === 'charge') {
-      power = smooth(0, CHARGE, k);
-      gate = 0.4 + power * 1.3;
-      pull = smooth(0, 0.6, k) * 1.2;
-      near = 8.6 - power * 2.6;
-      rays = power * 0.7;
-      seal.visible = true;
-      seal.scale.setScalar(0.95 + power * 0.2 + Math.sin(t * 50) * 0.02 * power);
-      seal.rotation.y += dt * (0.8 + power * 14);
-      this.crack.value = smooth(CHARGE * 0.45, CHARGE, k);
-      this.shake = Math.max(this.shake, power * power * 0.1);
-      // 途中で、★の数だけ色が上がる
-      if (this.step < this.top - 3 && k > RISE[this.step]) {
+    this.glad = Math.max(0, this.glad - dt);
+    const k = this.t,
+      { seal, busy } = this,
+      power = busy ? smooth(0, CHARGE, k) : 0,
+      gate = 0.5 + power * 1.2 + this.glad * 0.3,
+      rays = 0.3 + power * 0.5 + this.glad * 0.5,
+      pull = busy ? smooth(0, 0.4, k) * 1.2 : 0,
+      near = 11.8 - power * 1.4;
+    // 集まった光が、武器を結晶で包んでいく
+    seal.visible = busy;
+    seal.scale.setScalar(smooth(0, 0.35, k) * (1.1 + power * 0.15 + Math.sin(t * 50) * 0.02 * power));
+    seal.rotation.y += dt * (0.8 + power * 14);
+    this.crack.value = power;
+    if (busy) {
+      this.shake = Math.max(this.shake, power * power * 0.08);
+      if (this.step < this.best - 1 && k > RISE[this.step]) {
         this.step++;
-        this.hueTo.set(STAR_HUE[(3 + this.step) as 4 | 5]);
-        this.shardK.value = 0.35;
-        this.flashK.value = 0.3;
-        this.shake = 0.3;
-        this.cue('rise', this.step);
+        this.hueTo.set(HUE[this.step + 1]);
+        this.flashK.value = 0.25;
+        this.shake = 0.25;
+        this.cue('rise');
       }
       if (k >= CHARGE) {
-        this.burst();
-        this.enter('warp');
-        this.cue('burst', 0);
+        this.busy = false;
+        this.hueTo.set(HUE[this.best]);
+        this.hue.value.copy(this.hueTo);
+        this.shardK.value = 0;
+        this.shake = 0.3 + this.best * 0.07;
+        this.flashK.value = 0.5 + this.best * 0.13;
+        this.glad = 1.6;
+        this.cue('burst');
       }
-    } else if (s === 'warp') {
-      rush = smooth(0, 0.35, k) * smooth(WARP, WARP - 0.3, k);
-      gate = 1.4 * smooth(0.5, 0.1, k);
-      near = 6;
-      if (k >= WARP) {
-        this.flashK.value = 0.7;
-        this.next(0);
-      }
-    } else if (s === 'seal') {
-      const { star } = this.prizes[this.i],
-        T = SEAL[star];
-      power = smooth(0, T, k);
-      gate = star === 5 ? 0.15 + power : 0.5;
-      pull = star === 5 ? power * 1.4 : 0;
-      near = 7.6 - power * (star === 5 ? 1.8 : 0.5);
-      rays = power * (star - 2) * 0.22;
-      seal.visible = true;
-      seal.scale.setScalar(smooth(-0.1, 0.22, k) * (1.05 + (star === 5 ? Math.sin(t * 60) * 0.025 * power : 0)));
-      seal.rotation.y += dt * (2 + power * 9);
-      this.crack.value = power;
-      if (star === 5) {
-        this.shake = Math.max(this.shake, power * 0.12);
-        if (this.step < 3 && k > 0.5 + this.step * 0.45) {
-          this.step++;
-          this.flashK.value = 0.22;
-          this.shake = 0.35;
-          this.cue('crack', this.step);
-        }
-      }
-      if (k >= T) {
-        const q = this.prizes[this.i];
-        this.burst(star === 5 ? 1.1 : star === 4 ? 0.75 : 0.45);
-        if (q.gear) {
-          this.model = weaponModel(q.gear, q.kind ?? 0, 0, 2.5);
-          this.scene.add(this.model);
-        }
-        this.enter('shown');
-        this.cue('show', this.i);
-      }
-    } else if (s === 'shown') {
-      const { star } = this.prizes[this.i];
-      gate = 0.55 + (star - 3) * 0.2;
-      rays = 0.45 + (star - 3) * 0.4;
-      near = 7.4 - smooth(0, 0.4, k) * 0.4;
-      if (this.model) {
-        const e = 1 - (1 - Math.min(1, k / 0.45)) ** 3;
-        this.model.scale.setScalar(0.35 + 0.65 * e + Math.sin(Math.min(1, k / 0.45) * Math.PI) * 0.12);
-        this.model.rotation.set(0.1, (1 - e) * -7 + Math.sin(k * 0.8) * 0.5, 0);
-        this.model.position.y = 0.25 + Math.sin(t * 1.4) * 0.06;
-      }
-    } else {
-      gate = 0.4;
-      rays = 0.12;
     }
+    if (this.model) {
+      this.model.scale.setScalar(this.busy ? 1 - 0.35 * power : 1 + 0.12 * smooth(1.2, 1.6, this.glad));
+      this.model.rotation.set(0.1, Math.sin(t * 0.7) * 0.45 + power * power * 9, 0);
+      this.model.position.y = 0.25 + Math.sin(t * 1.3) * 0.07;
+    }
+    // 猫は、ふだんは座り、魔力を送る間と終わった後は手を上げる
+    this.cat!.pose(this.busy || this.glad > 0 ? 'cheer' : 'sit', t);
+    this.cat!.update(dt);
     this.gateK.value += (gate - this.gateK.value) * ease(8);
     this.rayK.value += (rays - this.rayK.value) * ease(7);
-    this.rush.value += (rush - this.rush.value) * ease(12);
     this.pull.value += (pull - this.pull.value) * ease(6);
-    this.rich.value = this.hueTo.getHex() === new THREE.Color(STAR_HUE[5]).getHex() ? 1 : 0;
+    this.rich.value = this.best === 3 && this.glad > 0 ? 1 : 0;
     seal.position.y = 0.25;
     this.shards.position.y = this.wave.position.y = this.rays.position.y = 0.25;
-    // 飛び出すときは、環をくぐり抜ける
-    const pass = s === 'warp' ? smooth(0, 0.5, k) : 0;
     this.gate.forEach((m, i) => {
-      m.scale.setScalar((4.3 + i * 1.7) * (1 + pass * (5 - i)));
+      m.scale.setScalar(4.3 + i * 1.7);
       m.position.y = 0.25;
       m.rotation.z += dt * (i % 2 ? -1 : 1) * (0.12 + i * 0.05 + power * power * 6);
     });
     this.floor.rotation.y = t * 0.1;
-    this.floor.visible = s !== 'warp';
-    // 流星の隊列
-    const n = this.prizes.length;
-    this.comets.forEach((m, i) => {
-      const on = s === 'warp' && i < n,
-        a = (i / Math.max(1, n)) * TAU + t * 1.6,
-        r = n > 1 ? 1.9 + 0.3 * Math.sin(t * 3 + i) : 0.2,
-        far = smooth(0.05 + i * 0.03, 0.6 + i * 0.03, k);
-      m.visible = on;
-      if (!on) return;
-      const z = 5 - far * 13 + smooth(WARP - 0.45, WARP, k) * 10;
-      m.position.set(Math.cos(a) * r, 0.25 + Math.sin(a) * r, z);
-      m.scale.setScalar(2.4 + this.prizes[i].star * 0.35);
-      (m.material as THREE.ShaderMaterial).uniforms.uK.value = far;
-    });
     const c = this.cam,
       q = this.shake;
     c.aspect = width / height;
@@ -526,7 +343,7 @@ export class Oracle {
       near + (c.position.z ? (c.position.z - near) * (1 - ease(6)) : 0),
     );
     c.lookAt(0, 0.25, 0);
-    c.setViewOffset(width, height, 0, height * 0.09, width, height);
+    c.setViewOffset(width, height, 0, height * 0.285, width, height);
     c.updateMatrixWorld(true);
     this.px.value = this.size.y / 2 / Math.tan((c.fov * Math.PI) / 360);
     this.sky.position.copy(c.position);

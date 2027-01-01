@@ -21,10 +21,7 @@ const HEADS: Record<string, string> = {
   戦闘終了: 'Victory',
   エグゼクティブ名簿: 'Archive',
   覇晶の集め方: 'Material',
-  福引所: 'Lottery',
-  福引の確率: 'Odds',
-  福引の結果: 'Result',
-  ジェム: 'Gems',
+  猫錬金: 'Alchemy',
 };
 interface Sheet {
   el: HTMLElement;

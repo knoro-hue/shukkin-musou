@@ -9,12 +9,11 @@ import { readCode } from '../config/wear';
 import { OUTFIT_IDS } from '../config/heroes';
 import { CELFX } from '../config/celfx';
 import { elementOf } from '../config/elements';
-import { draw } from '../life/gacha';
 import { furnish } from '../life/room';
 import { PAWS } from '../config/cats';
 import { hasPerk, myCat, pawMenu, pickPaw } from '../life/cats';
 import { perfect } from '../life/plus';
-import { lockPiece, recast, sellPiece, undoCast, usePiece } from '../life/affix';
+import { fillNew, lockSlot, transmute } from '../life/alchemy';
 import { rankUp, unlock } from '../life/arms';
 import { ITEMS } from '../config/items';
 import { held, itemNote } from '../life/items';
@@ -293,28 +292,12 @@ export class Game extends MenuFlow {
           return '';
         },
       },
-      gacha: {
-        draw: (n) => {
-          const got = draw(this.life, n);
-          if (!got) return null;
-          audio.resume();
-          this.grown();
-          this.save();
-          return got;
-        },
-        gems: (n) => {
-          this.life.gems += n;
-          this.save();
-        },
-      },
       forge: {
         rank: (g) => this.forged(() => rankUp(this.life, g)),
         unlock: (g, n) => this.forged(() => unlock(this.life, g, n)),
-        use: (g, i) => this.forged(() => usePiece(this.life, g, i)),
-        recast: (g, i) => this.forged(() => recast(this.life, g, i)),
-        undo: (g, i, fx) => this.forged(() => undoCast(this.life, g, i, fx)),
-        sell: (g, i) => this.forged(() => sellPiece(this.life, g, i)),
-        lock: (g, i) => this.forged(() => lockPiece(this.life, g, i)),
+        fill: (g) => this.forged(() => (fillNew(this.life, g) ? '' : '空きが無い')),
+        brew: (g) => this.forged(() => transmute(this.life, g)),
+        lock: (g, i) => this.forged(() => lockSlot(this.life, g, i)),
         light: (q) => this.forged(() => light(this.life, q)),
         buyShard: (i) => this.forged(() => buyShard(this.life, i)),
         perfect: (g) => this.forged(() => perfect(this.life, g)),
@@ -573,7 +556,7 @@ export class Game extends MenuFlow {
     });
   }
 
-  /** 結晶盤の宇宙と、福引の星の門 */ private readonly cosmos = new Cosmos();
+  /** 結晶盤の宇宙と、猫錬金の魔法陣 */ private readonly cosmos = new Cosmos();
   private readonly oracle = new Oracle();
   private readonly meter = new Meter();
   // --- 毎フレーム ---
@@ -598,7 +581,7 @@ export class Game extends MenuFlow {
     this.inspect();
     const space = this.cosmos.on ? this.cosmos : this.oracle.on ? this.oracle : null;
     if (space) {
-      // 結晶盤と福引を開いている間は、宇宙だけを描く
+      // 結晶盤と猫錬金を開いている間は、宇宙だけを描く
       space.update(real, this.screen.w, this.screen.h);
       this.ui.update(real);
       if (!this.veiled) space.render(this.display.renderer);
