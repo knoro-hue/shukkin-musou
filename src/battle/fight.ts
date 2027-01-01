@@ -1,5 +1,5 @@
 import { FINISH_PHASES } from '../config/finish';
-import { audio } from '../audio/audio';
+import { audio, vibrate } from '../audio/audio';
 import type { World } from '../combat/world';
 import type { FoeAct } from '../config/enemies';
 import { ITEMS, type ItemId } from '../config/items';
@@ -244,6 +244,11 @@ export class Fight {
     if (!this.p.isDown && !this.over) this.script ??= this.run();
     if (this.script?.next().done) this.script = null;
     if (!this.script && !this.p.isDown) this.p.model.pose(this.p.stance, this.w.time, 12);
+    // 障壁は、次の自分の番まで主人公の前に張り続ける
+    const { ward } = this.w.fx,
+      p = this.p;
+    if (ward.on && (!this.guarding || p.isDown)) ward.drop();
+    ward.follow(p.x, p.y, p.z, p.dir);
   }
   /** 骨が動いた後に呼ぶ。段階に入った合図と、時刻の来た予定を出す */
   emit() {
@@ -365,7 +370,7 @@ export class Fight {
   private *catTurn(turn: Turn): Script {
     const { p, w, tired } = this,
       { cat } = w,
-      stand = () => p.model.pose(p.stance, w.time, 14);
+      stand = () => p.model.pose(this.guarding ? 'shieldUp' : p.stance, w.time, 14);
     for (const k of Object.keys(tired) as (keyof typeof tired)[]) if (--tired[k]! <= 0) delete tired[k];
     this.phase = 'cat';
     w.events.myTurn();
@@ -380,7 +385,7 @@ export class Fight {
       cat.use(c.id, f);
       this.engage([f]);
       const own = c.id === 'heal' || c.id === 'cheer';
-      this.director.play(own ? SHOTS.after : SHOTS.pounce, own ? p : cat.body, f);
+      this.director.play(own ? SHOTS.mend : SHOTS.pounce, own ? p : cat.body, f);
       while (cat.busy) {
         stand();
         yield;
@@ -391,7 +396,7 @@ export class Fight {
       const d = ITEMS[c.id];
       if (this.onItem(c.id)) {
         w.events.move(`${cat.name}の${d.name}`, true);
-        this.director.play(SHOTS.after, p, f);
+        this.director.play(SHOTS.mend, p, f);
         cat.give(f, () => p.restore(d.heal, d.zeal));
         while (cat.busy) {
           stand();
@@ -468,10 +473,15 @@ export class Fight {
       p.addGauge(ZEAL.guard * p.arm.gauge);
       p.addFury(FURY.guard);
       p.heal(p.maxHp * GUARD.heal);
+      w.fx.ward.raise(0x1f6cff, 0xa6e4ff);
+      w.fx.blaze.light(p.x + Math.sin(p.dir), p.z + Math.cos(p.dir), 3, 0x6ab8ff, 1.2);
       w.fx.ring(p.x, p.z, 2, 0x9ad0ff, 0.5);
+      this.director.play(SHOTS.parry, p, this.target);
       w.events.popup('守りを固めた', p.x, 2.5, p.z, 'word');
       audio.sfx('guard');
-      yield* this.wait(0.55, () => p.model.pose('parry', 0.2, 16));
+      audio.cue('el.light', 0.7);
+      vibrate(25);
+      yield* this.wait(0.95, () => p.model.pose('shieldUp', w.time, 16));
     } else {
       this.onFlee();
       yield* this.wait(9);

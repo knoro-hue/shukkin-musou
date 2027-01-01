@@ -29,7 +29,7 @@ const q = new URLSearchParams(location.search),
 GLOSS.value.setScalar(+(q.get('gloss') ?? 0.6));
 await loadPeople();
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-r.setSize(W * Math.max(views.length, (q.get("times") ?? "").split(",").length), H * ids.length);
+r.setSize(W * Math.max(views.length, (q.get('times') ?? '').split(',').length), H * ids.length);
 document.body.append(r.domElement);
 r.setScissorTest(true);
 const s = new THREE.Scene();

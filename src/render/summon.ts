@@ -4,12 +4,13 @@ import type { Effects } from './effects';
 
 /**
  * 武器の出現と消滅に、武器の属性をまとわせる。
- * 炎は刃から燃え上がり、氷は結晶が育って砕け、風は刃のまわりを巻き、雷は刃を走って空から落ち、
+ * 炎は刃から燃え上がり、氷は結晶が育って砕け、風は刃のまわりを巻き、雷は刃を走って短く弾け、
  * 魔導書は闇の玉と術式の輪が回る。形は、技で使うものと同じ部品で作る
  */
 export type Span = [THREE.Vector3, THREE.Vector3];
 const rand = (a: number, b: number) => a + Math.random() * (b - a),
   P = new THREE.Vector3(),
+  /** 氷の薄い青 */ PALE = { kind: 'water' as const, a: 0x6cc4ff, b: 0xe6f6ff },
   VOID = { kind: 'light' as const, a: 0x5a1ee0, b: 0xe6ccff };
 const at = ([a, b]: Span, k: number, out = P) => out.copy(a).lerp(b, k);
 /** 1コマに出す数を、端数も含めて決める */
@@ -27,7 +28,9 @@ export function gather(
 ) {
   const { blaze: B, fire: F, magic: M } = fx,
     r = 1.5 - k * 0.7;
-  for (const h of hands) if (Math.random() < dt * 30) B.converge(h.x, h.y, h.z, 9, 1.3, el);
+  for (const h of hands) if (Math.random() < dt * 30) B.converge(h.x, h.y, h.z, 9, el.kind === 'water' ? 0.5 : 1.3, el);
+  // 氷は、手元と刃だけに出す。床や体のまわりには出さない
+  if (el.kind === 'water') return;
   for (let i = count(70, dt); i > 0; i--) {
     // 床の上を、円を描きながら内へ巻き込む
     const a = rand(0, 6.283),
@@ -40,19 +43,7 @@ export function gather(
       ];
     if (el.kind === 'fire')
       F.lick({ x: px, y: 0.08, z: pz, v, life: rand(0.3, 0.55), size: rand(0.14, 0.26), rise: 2.5 });
-    else if (el.kind === 'water') {
-      F.smoke({
-        x: px,
-        y: 0.12,
-        z: pz,
-        v: [v[0], 0.2, v[2]],
-        life: rand(0.5, 0.9),
-        size: rand(0.25, 0.45),
-        rise: 0,
-        tint: 0xb4d8ee,
-      });
-      B.puff(px, rand(0.1, 1.6), pz, [v[0], 0.5, v[2]], 0.6, rand(0.02, 0.05), 0xffffff, 2, 0, 0, 0, 0.6);
-    } else if (el.kind === 'wind') {
+    else if (el.kind === 'wind') {
       B.puff(
         px,
         rand(0.1, 1.9),
@@ -68,16 +59,16 @@ export function gather(
         0.3,
       );
     } else if (el.kind === 'bolt') {
-      if (i % 4 === 0) {
-        const b = a + rand(0.5, 1.1);
+      // 手元へ寄る短い放電だけ。足元には走らせない
+      const h = hands[i % hands.length];
+      if (i % 5 === 0)
         M.bolt(
-          { x: px, y: 0.05, z: pz },
-          { x: x + Math.cos(b) * r * 0.8, y: rand(0.1, 0.5), z: z + Math.sin(b) * r * 0.8 },
+          { x: h.x + Math.cos(a) * 0.5, y: h.y + rand(-0.15, 0.5), z: h.z + Math.sin(a) * 0.5 },
+          { x: h.x, y: h.y, z: h.z },
           el,
-          0.14,
-          0.14,
+          0.08,
+          0.1,
         );
-      }
     } else F.lick({ x: px, y: 0.08, z: pz, v, life: rand(0.35, 0.6), size: rand(0.16, 0.28), rise: 2, tint: VOID.a });
   }
 }
@@ -125,36 +116,39 @@ export function wreathe(
         });
       }
     } else if (el.kind === 'water') {
-      // 冷気が刃から流れ落ち、氷の粒がきらめく
-      for (let i = count(13 * k * len * share, dt); i > 0; i--) {
-        const p = at(s, rand(0, to));
-        F.smoke({
+      // 薄い青の光が刃に沿って流れ、細かい氷の粒が刃の上だけできらめく
+      const axis = s[1].clone().sub(s[0]).normalize();
+      for (let i = count(120 * k * len * share, dt); i > 0; i--) {
+        const p = at(s, rand(0.12, 1) * to),
+          v = rand(0.3, 1.1),
+          j = () => rand(-0.035, 0.035);
+        B.puff(
+          p.x + j(),
+          p.y + j(),
+          p.z + j(),
+          [axis.x * v + j() * 3, axis.y * v + j() * 3, axis.z * v + j() * 3],
+          rand(0.18, 0.4),
+          rand(0.016, 0.042),
+          [PALE.a, PALE.b, 0x8fd0ff][i % 3],
+          2.6,
+          i % 5 ? 0 : 2,
+          0,
+          0,
+          1,
+        );
+      }
+      for (let i = count(9 * k * len * share, dt); i > 0; i--) {
+        const p = at(s, rand(0.15, 1) * to);
+        F.lick({
           x: p.x,
           y: p.y,
           z: p.z,
-          v: [rand(-0.3, 0.3), rand(-0.9, -0.2), rand(-0.3, 0.3)],
-          life: rand(0.5, 1),
-          size: rand(0.07, 0.15),
-          rise: -0.3,
-          tint: i % 2 ? 0xc4e4f6 : 0x8cc4ea,
+          v: [axis.x * 0.5, axis.y * 0.5, axis.z * 0.5],
+          life: rand(0.16, 0.3),
+          size: rand(0.07, 0.12),
+          rise: 0.2,
+          tint: PALE.a,
         });
-      }
-      for (let i = count(130 * k * len * share, dt); i > 0; i--) {
-        const p = at(s, rand(0, to));
-        B.puff(
-          p.x + rand(-0.07, 0.07),
-          p.y + rand(-0.07, 0.07),
-          p.z + rand(-0.07, 0.07),
-          [rand(-0.3, 0.3), rand(-0.6, 0.5), rand(-0.3, 0.3)],
-          rand(0.3, 0.7),
-          rand(0.02, 0.055),
-          i % 3 ? 0xdff4ff : el.a,
-          2.4,
-          i % 4 ? 0 : 2,
-          0,
-          0.6,
-          1,
-        );
       }
     } else if (el.kind === 'wind') {
       // 刃を軸に、らせんの風が握りから先へ走る
@@ -200,17 +194,13 @@ export function wreathe(
         );
       }
     } else if (el.kind === 'bolt') {
-      // 稲妻が刃を走り、ときどき床へ逃げる
+      // 稲妻が刃を走り、まわりへ短く弾ける
       if (Math.random() < dt * 34 * k) {
         const a = rand(0, 0.5) * to,
           b = rand(0.5, 1) * to;
         M.bolt(at(s, a).clone(), at(s, b).clone(), el, 0.09, 0.1);
       }
       if (Math.random() < dt * 12 * k) M.crackle(at(s, rand(0.2, 1) * to).clone(), 1, 0.3 + 0.16 * k, el, 0.1);
-      if (Math.random() < dt * 5 * k) {
-        const p = at(s, to).clone();
-        M.bolt(p, { x: p.x + rand(-0.7, 0.7), y: 0.03, z: p.z + rand(-0.7, 0.7) }, el, 0.24, 0.16);
-      }
       for (let i = count(30 * k * share, dt); i > 0; i--) {
         const p = at(s, rand(0, to));
         B.puff(
@@ -296,15 +286,15 @@ export function erupt(fx: Effects, x: number, z: number, dir: number, spans: rea
       });
     }
   } else if (el.kind === 'water') {
-    // 刃を包んだ氷が砕け、冷気が床を走る
-    for (const s of spans)
+    // 刃を包んだ薄い氷が、刃の上で砕ける
+    for (const s of spans) {
       for (let i = 0; i < 9; i++) {
-        const p = at(s, i / 8);
-        B.shards(p.x, p.y, p.z, Math.round(5 * k), { kind: 'water', a: 0xbfe6ff, b: 0xffffff }, 4.2);
+        const p = at(s, 0.1 + i * 0.1);
+        B.shards(p.x, p.y, p.z, Math.round(3 * k), PALE, 1.7);
+        B.sparks(p.x, p.y, p.z, Math.round(4 * k), PALE, 1.5, 0.5);
       }
-    fx.powder(mid.x, mid.y, mid.z, Math.round(60 * k), 5);
-    fx.chill(x, 0.15, z, Math.round(9 * k), 5.2, 0.5);
-    if (k >= 1) fx.ice.open(x, z, 2.6, 1);
+      B.trace(s[0], s[1], { kind: 'light', a: PALE.a, b: PALE.b }, 0.35, 0.07);
+    }
   } else if (el.kind === 'wind') {
     fx.gale(x, 0.9, z, Math.round(26 * k), 1.5);
     B.twister(bx, bz, 1.25 * k, 3.4 * k, el, 0.85);
@@ -323,24 +313,13 @@ export function erupt(fx: Effects, x: number, z: number, dir: number, spans: rea
       );
     B.dome(x, 0.9, z, 2.4 * k, el, 0.4);
   } else if (el.kind === 'bolt') {
-    // 空から武器へ落ちる雷
+    // 銃のまわりだけで短く弾ける。顔や体にはかけない
     for (const s of spans) {
-      const t = s[1];
-      for (let i = 0; i < 3 * k; i++)
-        M.bolt(
-          { x: t.x + rand(-0.8, 0.8), y: 7, z: t.z + rand(-0.8, 0.8) },
-          { x: t.x, y: t.y, z: t.z },
-          el,
-          0.26,
-          0.26,
-        );
-      M.crackle({ x: t.x, y: t.y, z: t.z }, Math.round(4 * k), 0.9, el, 0.2);
+      const t = s[1].clone();
+      for (let i = 0; i < 2 * k; i++)
+        M.bolt(s[0].clone(), { x: t.x, y: t.y + rand(0.05, 0.2), z: t.z }, el, 0.07, 0.16);
+      M.crackle({ x: t.x, y: t.y, z: t.z }, Math.round(3 * k), 0.4, el, 0.16);
     }
-    for (let i = 0; i < 6 * k; i++) {
-      const a = rand(0, 6.283);
-      M.bolt({ x, y: 0.06, z }, { x: x + Math.cos(a) * 2.1, y: 0.04, z: z + Math.sin(a) * 2.1 }, el, 0.3, 0.34);
-    }
-    if (k >= 1) B.bolt(bx, bz, 8, el, 1.3, 0.28);
   } else {
     // 背後に術式の輪が重なり、闇が吹き上がる
     const o = { x: bx, y: 1.25, z: bz };

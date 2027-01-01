@@ -45,7 +45,7 @@ export class Defence {
   }
   /** 武器を構えて受ける */
   brace() {
-    if (this.pose !== 'parry') this.take('parry', 0.6, 0.35);
+    if (this.pose !== 'shieldUp') this.take('shieldUp', 0.6, 0.22);
   }
   hurt(heavy: boolean) {
     this.take('hurt', heavy ? 0.55 : 0.4, heavy ? 1.3 : 0.7);
@@ -56,7 +56,8 @@ export class Defence {
       k = t / this.len;
     if (!this.pose || k >= 1) {
       this.pose = '';
-      p.model.pose(p.stance, w.time, 14);
+      // 守っている間は、両腕を上げて構え続ける
+      p.model.pose(this.F.guarding ? 'shieldUp' : p.stance, w.time, 14);
       p.x += (HOME.x - p.x) * Math.min(1, 6 * dt);
       p.z += (HOME.z - p.z) * Math.min(1, 6 * dt);
     } else {
@@ -136,7 +137,7 @@ export function* foeTurn(F: Fight, f: Foe): Script {
     el = glow(f);
   // まだ倒れているか起き上がる途中なら、立つまで待つ。途中の姿勢から手番の動きへ飛ばない
   for (let t = 0; !f.ready && f.alive && t < 1.6; t += F.dt) {
-    p.model.pose(p.stance, w.time, 14);
+    p.model.pose(F.guarding ? 'shieldUp' : p.stance, w.time, 14);
     yield;
   }
   if (!f.enter('act')) return;
@@ -380,6 +381,7 @@ function settle(F: Fight, f: Foe, a: FoeAct, el: Element, signed: boolean, D: De
       z = p.z + Math.cos(p.dir) * 0.6;
     w.fx.blaze.flare(x, 1.3, z, 1.8, p.hue, 0.25);
     w.fx.blaze.sparks(x, 1.3, z, 22, p.hue, 9);
+    w.fx.ward.struck();
     audio.sfx('guard');
     F.opened = true;
     if (p.can('insight')) p.addGauge(ABILITY.insight);

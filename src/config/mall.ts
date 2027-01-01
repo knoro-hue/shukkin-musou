@@ -4,7 +4,11 @@ import { WARDROBE } from './wear';
 /** 駅ビル。店はすべてこの中にあり、入ると館内へ移って、行きたい店を選ぶ */
 export const MALL = {
   name: 'アキバ駅ビル',
-  /** 街側の入口 [x, z, 正面の向き]。駅を出てすぐの所 */ gate: [6.4, 2.4, -Math.PI / 2] as [number, number, number],
+  /** 街側の入口 [x, z, 正面の向き]。駅を出てすぐの所。喧嘩の場に近いと、戦いのカメラに入り込む */ gate: [
+    7.2,
+    8.6,
+    -Math.PI / 2,
+  ] as [number, number, number],
   /** 館内の広さ：通路の半分の幅、店の奥行き、天井の高さ（m） */
   half: 6.2,
   deep: 3.6,

@@ -417,7 +417,7 @@ export abstract class BattleFlow extends HomeFlow {
     p.dir = Math.PI;
     w.cam.focus = this.morphCam(0);
     w.cam.cut();
-    w.fx.blaze.converge(p.x, 1.1, p.z, 60, 2.6, p.element);
+    if (p.element.kind !== 'water') w.fx.blaze.converge(p.x, 1.1, p.z, 60, 2.6, p.element);
     w.fx.blaze.circle(p.x, 0.02, p.z, 1.5, p.element, MORPH.burst + 0.5, 3);
     audio.sfx('warn');
     void audio.voice.load(p.hero);
@@ -481,14 +481,14 @@ export abstract class BattleFlow extends HomeFlow {
       S = SHOWS[p.styleId],
       q = t - MORPH.burst;
     w.cam.focus = this.morphCam(t);
-    if (q < 0.5) B.aura(p.x, 0, p.z, el, 0.55, 2);
+    if (q < 0.5 && el.kind !== 'water') B.aura(p.x, 0, p.z, el, 0.55, 2);
     if (this.swing === 0 && q >= 0) {
       // 光が弾け、スーツが散って、戦う姿になる
       this.swing = 1;
       // 先に姿だけ変わる。武器は、このあと手の中に現れる
       p.change('armed');
       w.cam.cut();
-      B.pillar(p.x, p.z, 0.75, 7, el, 0.55);
+      if (el.kind !== 'water') B.pillar(p.x, p.z, 0.75, 7, el, 0.55);
       B.dome(p.x, 0.9, p.z, 1.9, el, 0.5);
       B.circle(p.x, 0.02, p.z, 2.4, el, 1.6, 1.6);
       B.sparks(p.x, 1, p.z, 60, el, 9, 1.3);
@@ -933,6 +933,9 @@ export abstract class BattleFlow extends HomeFlow {
     if (!this.swept) {
       // 倒れた相手は光になって消え、勝った姿だけを映す
       this.swept = true;
+      // 奥義の氷や障壁が残っていると、決めの姿に突き刺さる
+      w.fx.ice.hide();
+      w.fx.ward.hide();
       for (const f of w.foes) {
         w.fx.blaze.sparks(f.x, 0.8, f.z, 18, p.element, 4, 1.2);
         f.gone = true;

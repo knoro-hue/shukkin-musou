@@ -373,6 +373,22 @@ export class Cat {
   give(f: Foe, run: () => void) {
     this.job = { f, paw: 'cheer', t: 0, x: this.x, z: this.z, done: false, again: false, run };
   }
+  /** 肉球が触れた所に、足あとの光を残す */
+  private touch(a: number) {
+    const { fx, player: p } = this.w,
+      x = p.x + Math.sin(a) * 0.24,
+      z = p.z + Math.cos(a) * 0.24,
+      y = p.model.height * 0.62;
+    fx.paw(x, y, z, 0.3, 0.12);
+    for (let i = 0; i < 4; i++)
+      fx.paw(
+        p.x + Math.sin(a + (i - 1.5) * 0.9) * 0.62,
+        0.55 + i * 0.36,
+        p.z + Math.cos(a + (i - 1.5) * 0.9) * 0.62,
+        0.11,
+        (i - 1.5) * 0.35,
+      );
+  }
   private help(dt: number) {
     const j = this.job!,
       m = this.model!,
@@ -380,18 +396,49 @@ export class Cat {
       own = j.paw === 'heal' || j.paw === 'cheer';
     j.t += dt;
     if (own) {
-      this.dir = turnTo(this.dir, dirTo(this.x, this.z, p.x, p.z), 12 * dt);
-      m.pose('cheer', this.t);
-      if (j.t > 0.35 && !j.done) {
-        j.done = true;
-        this.meow();
-        if (j.run) j.run();
-        else this.act(j.f, j.paw);
+      // 主人公の前へ跳んで、胸元に肉球を当てる。当てた所から魔法が広がる
+      const hop = 0.34,
+        back = j.again ? 0.95 : 1.05,
+        a = dirTo(p.x, p.z, j.x, j.z),
+        r = 0.52,
+        tx = p.x + Math.sin(a) * r,
+        tz = p.z + Math.cos(a) * r,
+        high = p.model.height * 0.42;
+      this.dir = turnTo(this.dir, a + Math.PI, 16 * dt);
+      if (j.t < hop) {
+        const k = j.t / hop,
+          e = k * k * (3 - 2 * k);
+        this.x = lerp(j.x, tx, e);
+        this.z = lerp(j.z, tz, e);
+        this.y = high * e + 4 * 0.28 * k * (1 - k);
+        m.pose('leap', this.t);
+        return;
       }
-      if (j.t > (j.again ? 0.8 : 1.1)) {
-        if (j.again) this.job = { ...j, t: 0.1, done: false, again: false };
-        else this.job = null;
+      if (j.t < back) {
+        this.x = tx;
+        this.z = tz;
+        this.y = high + Math.sin((j.t - hop) * 5) * 0.03;
+        m.pose('pat', this.t);
+        if (!j.done) {
+          j.done = true;
+          this.meow();
+          this.touch(a);
+          if (j.run) j.run();
+          else this.act(j.f, j.paw);
+        }
+        return;
       }
+      if (j.again) {
+        this.job = { ...j, t: hop, done: false, again: false };
+        return;
+      }
+      // とんぼ返りで、元の場所へ戻る
+      const k = Math.min(1, (j.t - back) / 0.34);
+      this.x = lerp(tx, j.x, k);
+      this.z = lerp(tz, j.z, k);
+      this.y = high * (1 - k * k) + 4 * 0.16 * k * (1 - k);
+      m.pose('leap', this.t);
+      if (k >= 1) this.job = null;
       return;
     }
     if (!j.f.alive && !j.done) {
@@ -460,7 +507,8 @@ export class Cat {
       case 'heal':
         p.heal(Math.round(v));
         w.events.popup(`+${Math.round(v)}`, p.x, 2.3, p.z, 'item');
-        w.fx.ring(p.x, p.z, 1.6, PAWS.heal.color, 0.5);
+        w.fx.mend(p.x, p.z, p.model.height);
+        audio.cue('el.light', 0.6, 1.25);
         audio.sfx('heal');
         break;
       case 'steal': {

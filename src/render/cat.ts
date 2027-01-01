@@ -64,7 +64,7 @@ function details() {
 }
 
 export type CatPose =
-  'stand' | 'walk' | 'run' | 'sit' | 'leap' | 'swipe' | 'cheer' | 'sleep' | 'groom' | 'stretch' | 'eat';
+  'stand' | 'walk' | 'run' | 'sit' | 'leap' | 'swipe' | 'pat' | 'cheer' | 'sleep' | 'groom' | 'stretch' | 'eat';
 const flip = ([x, y, z]: V3): V3 => [-x, y, z];
 const limb = (c: V3[], root: number, first: number, right: boolean): [number, V3][] =>
   c.map((q, i) => [i ? first + i - 1 : root, right ? flip(q) : q]);
@@ -353,6 +353,19 @@ export class CatModel {
       );
       tail(-0.55, 0.1, 5);
       free = false;
+    } else if (p === 'pat') {
+      // 立ち上がって、片方の前足の肉球をそっと押し当てる
+      const a = s(t * 9) * 3;
+      r.body(64, 60, 26, -6);
+      r.legs(
+        [
+          [84 + a, 104 + a, 62],
+          [14, 58, 96],
+        ],
+        [[58, -52, 52, 84]],
+      );
+      r.y[B.chest] = 0.14;
+      tail(-0.45, 0.22, 5);
     } else if (p === 'swipe') {
       const a = s(t * 24);
       r.body(48, 50, 26, 4);

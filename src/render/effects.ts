@@ -12,6 +12,7 @@ import { Dragon } from './dragon';
 import { BLACK, Fire } from './fire';
 import { Sorcery } from './sorcery';
 import { Ice } from './ice';
+import { Ward } from './ward';
 import { Guardian } from './guardian';
 import { Spirit } from './spirit';
 import { Petals } from './petals';
@@ -75,6 +76,7 @@ export class Effects {
   readonly spirit = new Spirit();
   /** 一緒に殴る、守り神の霊 */ readonly guard = new Guardian();
   readonly ice = new Ice();
+  /** 防御の障壁 */ readonly ward = new Ward();
   readonly fire = new Fire();
   readonly magic = new Sorcery();
   /** 空気のゆがみ */ readonly air = new Air();
@@ -106,6 +108,37 @@ export class Effects {
   private paws: { m: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; t: number; r: number; roll: number }[] = [];
   private pawI = 0;
   /** 画面を向いた、肉球の形の当たり。r は半径（m）、roll は傾き */
+  /** 回復の魔法。足元に陣が開き、光の粒と十字の輝きが、体を巻いて昇る */
+  mend(x: number, z: number, h: number, k = 1) {
+    const B = this.blaze,
+      el = { kind: 'light' as const, a: 0x3fe28a, b: 0xeafff0 };
+    B.circle(x, 0.02, z, 1.15, el, 1.5, 1.1);
+    B.wheel({ x, y: h * 0.5, z }, 0.72, 0, 0, el, 1.1, 2.2, [0.7, 1.15]);
+    B.pillar(x, z, 0.5, h * 1.3, el, 0.5);
+    B.light(x, z, 3.4, el.a, 1.3);
+    this.ring(x, z, 2.1, el.a, 0.6);
+    for (let i = 0; i < 64 * k; i++) {
+      // 2本のらせんで昇る
+      const q = Math.random(),
+        a = q * 9 + (i % 2) * Math.PI,
+        r = 0.55 + rand(-0.08, 0.08),
+        s = 1.3;
+      B.puff(
+        x + Math.cos(a) * r,
+        q * h * 0.85,
+        z + Math.sin(a) * r,
+        [-Math.sin(a) * s, rand(0.7, 1.7), Math.cos(a) * s],
+        rand(0.5, 1.15),
+        rand(0.025, 0.065),
+        i % 3 ? el.a : el.b,
+        3,
+        0,
+        0,
+        0,
+        1.1,
+      );
+    }
+  }
   paw(x: number, y: number, z: number, r: number, roll: number) {
     if (!this.paws.length)
       for (let i = 0; i < 14; i++) {
@@ -263,6 +296,7 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
       this.spirit.mesh,
       this.guard.group,
       this.ice.group,
+      this.ward.mesh,
       this.board.mesh,
       this.relief.group,
       this.wyrm.group,
@@ -825,6 +859,7 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
     this.spirit.update(game);
     this.guard.update(game);
     this.ice.update(game);
+    this.ward.update(game);
     this.board.update(dt);
     this.relief.update(dt);
     this.pawStep(game);
@@ -892,6 +927,7 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
     this.spirit.hide();
     this.guard.hide();
     this.ice.hide();
+    this.ward.hide();
     this.board.hide();
     this.relief.clear();
     this.wyrm.hide();
