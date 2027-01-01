@@ -1369,8 +1369,8 @@ button {
   position: absolute;
   left: 0;
   right: 0;
-  top: 27%;
-  height: 23%;
+  top: 12%;
+  height: 41%;
   background: linear-gradient(100deg, var(--void) 4%, var(--a) 50%, var(--b));
 }
 #cut u {
@@ -1396,15 +1396,15 @@ button {
 }
 #cut .tx {
   position: absolute;
-  left: 50%;
-  right: calc(var(--sr) + 4cqw);
-  top: 38%;
+  left: 57%;
+  right: calc(var(--sr) + 2cqw);
+  top: 40%;
   translate: 0 -50%;
   text-shadow: 0 0 14px var(--a);
 }
 #cut b {
   display: block;
-  font: 700 min(10.5cqw, calc(45cqw / var(--n))) / 1.12 var(--mincho);
+  font: 700 min(10cqw, calc(40cqw / var(--n))) / 1.12 var(--mincho);
   white-space: nowrap;
   color: #fff;
   -webkit-text-stroke: 2px var(--void);
@@ -1445,8 +1445,8 @@ button {
   right: 0;
 }
 #cut .arc {
-  top: 27%;
-  height: 23%;
+  top: 12%;
+  height: 41%;
 }
 #cut .arc svg {
   position: absolute;
@@ -1497,7 +1497,7 @@ button {
   padding: 6px 14px;
 }
 #cut .plate {
-  top: 48.6%;
+  top: 50.6%;
   height: 11cqh;
   background: linear-gradient(100deg, var(--void) 0 30%, #123a63 70%, #2f7fc0);
   clip-path: polygon(0 34%, 100% 0, 100% 66%, 0 100%);
@@ -1525,18 +1525,18 @@ button {
   padding: 2px 8px;
 }
 #cut.finale .band {
-  top: 13%;
-  height: 40%;
+  top: 10%;
+  height: 43%;
 }
 #cut.finale img {
   object-position: 10% 50%;
 }
 #cut.finale .arc {
-  top: 13%;
-  height: 40%;
+  top: 10%;
+  height: 43%;
 }
 #cut.finale .plate {
-  top: 47%;
+  top: 49%;
   height: auto;
   padding: 0;
   clip-path: none;

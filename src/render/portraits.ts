@@ -94,7 +94,7 @@ const sheet = (px: Uint8Array, W: number, H: number) => {
   return cv;
 };
 /** カットインの絵：描く大きさと、仕上げの大きさ。大きく描いて縮め、線をなめらかにする。仕上げは、いちばん細かい電話の画面に合わせる */
-const CUT = { w: 1770, h: 840, outW: 1392, outH: 660 };
+const CUT = { w: 1700, h: 1460, outW: 1392, outH: 1195 };
 /** 仕上げの大きさへ縮める */
 const fine = (from: HTMLCanvasElement) => {
   const [cv, g] = makeCanvas(CUT.outW, CUT.outH);
@@ -106,7 +106,7 @@ const fine = (from: HTMLCanvasElement) => {
 /** 通常技のカットインの顔。縦長の帯に合わせ、顔は上の真ん中、下は技名のために胸元で空ける */
 function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: Element, shot: BandShot) {
   const { mien } = shot;
-  // 細い帯に合わせた横長の絵。顔だけを大きく、斜めから写す
+  // 顔から胸元までを、斜めから写す。手と武器は入れない
   const { w: W, h: H } = CUT,
     rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
@@ -137,12 +137,12 @@ function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: 
   m.group.updateMatrixWorld(true);
   const head = m.bone.head.getWorldPosition(new THREE.Vector3()),
     k = m.height / 1.75,
-    high = 0.255 * k,
+    high = 0.462 * k,
     d = high / 2 / Math.tan((cam.fov * Math.PI) / 360),
-    y = head.y + 0.056 * k,
+    y = head.y - 0.045 * k,
     // 顔は左寄り。視線の先の右側を空ける
     x = head.x + 0.115 * k;
-  cam.position.set(x, y - 0.12 * d, head.z + d);
+  cam.position.set(x, y - 0.03 * d, head.z + d);
   cam.lookAt(x, y, head.z);
   cam.rotateZ(shot.roll);
   cam.updateMatrixWorld(true);
@@ -202,13 +202,19 @@ export async function renderMenace(r: THREE.WebGLRenderer, m: CharModel, el: Ele
     m.bone.head.rotateX(0.14);
     m.bone.head.rotateZ(0.09);
   }
+  // 手にした武器は、顔にかかるので写さない
+  const arms = big
+    ? []
+    : [m.bone.handL, m.bone.handR].flatMap((b) =>
+        b.children.filter((o) => !(o as THREE.Bone).isBone && o.visible && ((o.visible = false), true)),
+      );
   m.group.updateMatrixWorld(true);
   const head = m.bone.head.getWorldPosition(new THREE.Vector3()),
     k = m.height / 1.75,
-    high = big ? m.height * 0.62 : 0.27 * k,
+    high = big ? m.height * 0.82 : 0.48 * k,
     d = high / 2 / Math.tan((cam.fov * Math.PI) / 360),
-    y = big ? m.height * 0.66 : head.y + 0.066 * k,
-    x = (big ? 0 : head.x) + high * 0.45;
+    y = big ? m.height * 0.84 : head.y - 0.035 * k,
+    x = (big ? 0 : head.x) + high * 0.25;
   cam.position.set(x, y - 0.2 * d, (big ? 0 : head.z) + d);
   cam.lookAt(x, y, big ? 0 : head.z);
   cam.rotateZ(0.08);
@@ -216,6 +222,7 @@ export async function renderMenace(r: THREE.WebGLRenderer, m: CharModel, el: Ele
   r.setClearColor(0x000000, 0);
   r.clear();
   r.render(scene, cam);
+  for (const o of arms) o.visible = true;
   r.setRenderTarget(old);
   r.setClearColor(clear, alpha);
   home?.add(m.group);

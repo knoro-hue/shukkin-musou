@@ -875,8 +875,8 @@ export abstract class Hud {
     q('.band').animate(
       [
         { clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)' },
-        { clipPath: 'polygon(0 16%, 100% 0, 100% 84%, 0 100%)', offset: 0.14 },
-        { clipPath: 'polygon(0 16%, 100% 0, 100% 84%, 0 100%)', offset: 0.84 },
+        { clipPath: 'polygon(0 9%, 100% 0, 100% 91%, 0 100%)', offset: 0.14 },
+        { clipPath: 'polygon(0 9%, 100% 0, 100% 91%, 0 100%)', offset: 0.84 },
         { clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)' },
       ],
       { ...o, easing: 'linear' },

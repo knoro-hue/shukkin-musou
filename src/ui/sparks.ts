@@ -6,7 +6,7 @@ export function sparks(): string {
     let d = `M-20 ${y0}`,
       forks = '';
     for (let x = 20; x <= 1020; x += 22 + Math.random() * 34) {
-      const y = y0 + ((y1 - y0) * x) / 1000 + r(70);
+      const y = y0 + ((y1 - y0) * x) / 1000 + r(44);
       d += `L${n(x)} ${n(y)}`;
       if (Math.random() < 0.22)
         forks += `M${n(x)} ${n(y)}l${n(12 + Math.random() * 22)} ${n(r(150))}l${n(8 + Math.random() * 18)} ${n(r(110))}`;
@@ -15,8 +15,8 @@ export function sparks(): string {
   };
   // 帯の形（.band の clip-path）と同じ傾き
   const one = () => {
-    const [a, f] = bolt(160, 0),
-      [b, g] = bolt(1000, 840);
+    const [a, f] = bolt(90, 0),
+      [b, g] = bolt(1000, 910);
     return `<g><path class="glow" d="${a}${b}"/><path class="core" d="${a}${b}"/><path class="fork" d="${f}${g}"/></g>`;
   };
   return `<svg viewBox="0 0 1000 1000" preserveAspectRatio="none">${one()}${one()}${one()}</svg>`;

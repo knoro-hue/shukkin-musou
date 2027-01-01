@@ -46,17 +46,17 @@ vec3 paint(vec3 c, vec3 n0, vec3 v){
   vec3 p = artP(), n = normalize(vArtN), ball = normalize(vec3(p.x * .8, (p.y + .7) * .5, p.z + 2.1)); ball.z *= uFront;
   float face = smoothstep(-3.8, -3.2, p.y) * smoothstep(-3., -1.6, p.z) * (1. - smoothstep(-2.1, -2.7, p.y) * smoothstep(-.8, -1.3, p.z)), s = -sign(uKey.x + .0001), side = p.x * s;
   n = normalize(mix(n, ball, .62 * face));
-  float d = dot(n, uKey), lit = smoothstep(-.012, .03, d - .02);
+  float d = dot(n, uKey), lit = smoothstep(-.012, .03, d - .02), broad = smoothstep(-3.4, -4.6, p.y); lit = mix(lit, smoothstep(-.55, .5, d), broad);
   // 前髪の影
   vec3 at = -vViewPosition; float e = uEyeM.w, hair = 0.;
   for (int i = 0; i < 4; i++) { vec3 q = at + vec3(-.2 - .05 * float(i / 2), .4 + .09 * float(i), 0.) * e; float z = texture2D(uHairZ, q.xy * uProj / -q.z * .5 + .5).r; hair += step(.001, z) * step(z, -at.z - .002); }
   lit *= 1. - smoothstep(.2, .7, hair * .25) * face;
   // あごの下は、首へ影を落とす
-  lit *= 1. - (1. - face) * smoothstep(-5.6, -4.9, p.y - p.x * uKey.x * .3);
+  lit *= 1. - (1. - face) * smoothstep(-5.0, -3.9, p.y - p.x * uKey.x * .3);
   vec3 warm = c * vec3(1., .985, .96), dim = vivid(c * vec3(.64, .4, .43), 1.06);
   vec3 o = mix(dim, warm, lit);
   // 光と影の境目に、赤みのさした細い色
-  o = mix(o, c * vec3(1., .58, .50), (1. - abs(lit * 2. - 1.)) * .4);
+  o = mix(o, c * vec3(1., .58, .50), (1. - abs(lit * 2. - 1.)) * mix(.4, .12, broad));
   // 影の中の、下からの照り返し
   o += c * uAcc * (1. - lit) * smoothstep(.1, -.7, n.y) * .28;
   if (face > .01) {
@@ -200,7 +200,7 @@ export function embellish(s: THREE.ShaderMaterial) {
     )
     .replace(
       '#include <tonemapping_fragment>',
-      `#ifndef OUTLINE\n  if (uArt > 0.) gl_FragColor.rgb = paint(gBase, gNormal, normalize(vViewPosition));\n${
+      `#ifndef OUTLINE\n  if (uArt > 0.) { gl_FragColor.rgb = paint(gBase, gNormal, normalize(vViewPosition)); ${flesh && !face ? 'gl_FragColor.rgb = bosom(gl_FragColor.rgb);' : ''} }\n${
         flesh
           ? `else { if (uStage > 0.) { gl_FragColor.rgb = mix(gl_FragColor.rgb, gBase * vec3(.84, .80, .79), uStage * .6); ${face ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, visage(gl_FragColor.rgb), uStage);' : ''} } ${face ? '' : 'gl_FragColor.rgb = bosom(gl_FragColor.rgb);'} vec2 sh = sheenAt(normalize(gNormal), normalize(vViewPosition), vArt) * uGloss.x * ${face ? FLESH.face.toFixed(2) : '1.'} * (1. - uDark); gl_FragColor.rgb += (1. - gl_FragColor.rgb) * (sh.x * ${FLESH.core.toFixed(2)} + sh.y * ${FLESH.veil.toFixed(2)}) * .8; }`
           : ''
