@@ -89,7 +89,7 @@ const SIDES = [
     m: { waist: 0.86, hips: 0.87 },
   },
   /** 髪の骨に足す風の強さ、束ごとのやわらかさの幅 */ BREEZE = { wind: 5, soft: [0.85, 1.25], drag: [1.05, 1.5] },
-  /** 体の移動のうち、揺れに伝えない割合。[髪, 服] */ CARRY = [0.68, 0.92],
+  /** 体の移動のうち、揺れに伝えない割合。[髪, 服] */ CARRY = [0.8, 0.92],
   /** これより大きく離れたら、飛んだとみなして揺れを止める（m） */ JUMP = 0.8,
   A = new THREE.Vector3(),
   B = new THREE.Vector3(),
@@ -731,7 +731,10 @@ export class VrmBody {
         ahead = this.old ? -face : face,
         loose = ahead < 0.03 && crown - lo > 0.08,
         hi = loose ? crown - (crown - lo) * 0.52 * r ** 1.4 : crown,
-        firm = loose ? 0.6 + 1.5 * r2 : 1;
+        // 短い髪は、急に向きを変えても逆立たないよう硬めにする
+        firm =
+          (loose ? 1.15 + 1.5 * r2 : 1.2) *
+          THREE.MathUtils.lerp(2.3, 1, THREE.MathUtils.smoothstep(crown - lo, 0.14, 0.36));
       const n = hi - lo > 0.26 ? 4 : hi - lo > 0.12 ? 3 : 2,
         mid = Array.from({ length: n + 1 }, () => new THREE.Vector3()),
         sum = new Array<number>(n + 1).fill(0);
@@ -815,6 +818,11 @@ export class VrmBody {
         );
         j.setInitState();
         springs.addJoint(j);
+        // 合わせて何度まで曲がってよいか。短い髪ほど小さく、節の数で分ける
+        this.bends.push([
+          chain[k],
+          THREE.MathUtils.lerp(0.75, 1.5, THREE.MathUtils.smoothstep(hi - lo, 0.1, 0.34)) / n,
+        ]);
       }
       this.added += n;
       chains.push({ m, first, n, hi, lo, mid });
@@ -901,7 +909,7 @@ export class VrmBody {
         V.add(
           U.set(
             Math.sin(w + seed * 40) * 0.05 + (((seed * 11.7) % 1) - 0.5) * 0.05,
-            Math.sin(w * 1.37 + seed * 71) * 0.055 + (((seed * 5.9) % 1) - 0.72) * 0.11,
+            Math.sin(w * 1.37 + seed * 71) * 0.03 + (((seed * 5.9) % 1) - 0.85) * 0.09,
             Math.cos(w * 0.83 + seed * 23) * 0.04,
           ).multiplyScalar(Math.min(q, 1.4)),
         );
@@ -918,6 +926,7 @@ export class VrmBody {
       pos = g.getAttribute('position'),
       n = pos.count,
       out = new Float32Array(n * 4),
+      core = new Float32Array(n * 4),
       head = this.vrm.humanoid.getRawBoneNode('head'),
       sk = g.getAttribute('skinIndex'),
       wt = g.getAttribute('skinWeight'),
@@ -938,6 +947,7 @@ export class VrmBody {
       return void g.setAttribute('aHair', new THREE.BufferAttribute(out, 4));
     const at = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) at.set([pos.getX(i), pos.getY(i), pos.getZ(i)], i * 3);
+    for (let i = 0; i < n; i++) core.set(at.subarray(i * 3, i * 3 + 3), i * 4);
     head.getWorldPosition(A);
     // 形は、骨を付けたときの座標。頭の位置も同じ座標へ直す
     A.applyMatrix4(U2.copy(m.matrixWorld).invert()).applyMatrix4(m.bindMatrix);
@@ -952,6 +962,27 @@ export class VrmBody {
         seed = (++this.strand * 0.61803) % 1;
       if (s.length < 5 || len < 0.02) continue;
       const turn = (Math.atan2(at[tip * 3] - A.x, at[tip * 3 + 2] - A.z) / (Math.PI * 2) + (this.old ? 1.5 : 1)) % 1;
+      // 高さごとの束の芯。細い束に分けるときと、下地を内側へ寄せるときに使う
+      const N = 12,
+        at12 = (i: number) => Math.min(N, Math.max(0, ((hi - at[i * 3 + 1]) / Math.max(1e-4, hi - lo)) * N)),
+        mid = new Float32Array((N + 1) * 3);
+      for (const i of s) {
+        const k = Math.round(at12(i)) * 3;
+        mid[k] += at[i * 3];
+        mid[k + 1] += at[i * 3 + 2];
+        mid[k + 2]++;
+      }
+      for (const i of s) {
+        const u = at12(i),
+          a = Math.floor(u),
+          b = Math.min(N, a + 1),
+          p = mid[a * 3 + 2] ? 1 - (u - a) : 0,
+          q = mid[b * 3 + 2] ? u - a : 0,
+          sum = p + q || 1,
+          of = (k: number) =>
+            (p * (mid[a * 3 + k] / (mid[a * 3 + 2] || 1)) + q * (mid[b * 3 + k] / (mid[b * 3 + 2] || 1))) / sum;
+        core.set(p + q ? [of(0), at[i * 3 + 1], of(1)] : [at[i * 3], at[i * 3 + 1], at[i * 3 + 2]], i * 4);
+      }
       for (const i of s)
         out.set(
           [
@@ -964,6 +995,7 @@ export class VrmBody {
         );
     }
     g.setAttribute('aHair', new THREE.BufferAttribute(out, 4));
+    g.setAttribute('aCore', new THREE.BufferAttribute(core, 4));
   }
   /** 材質に、打たれた光・影絵・髪の印を足す。影だけに写す形も作る */
   private dress() {
@@ -1039,23 +1071,42 @@ export class VrmBody {
       }
       Object.assign(s.uniforms, this.sway);
       s.vertexShader =
-        `attribute vec4 aHair; uniform float uBreath, uTurned, uWave, uTuft, uRush;\n${HAIR_FLOW}` +
-        s.vertexShader.replace(
-          '#include <morphtarget_vertex>',
-          `#include <morphtarget_vertex>
-          if (aHair.x > 0.) { float s = aHair.x; vec3 d = hairFlow(aHair, uBreath, .25) * s * s * uWave;
-          if (uTuft > 0.) { float a = fract(aHair.z * 7.31 + .17), b = fract(aHair.z * 13.7 + .53), e = s * s * uTuft * min(aHair.y / .16, 1.); vec2 way = vec2(sin(aHair.w * 6.28319), cos(aHair.w * 6.28319));
+        `attribute vec4 aHair, aCore; uniform float uBreath, uTurned, uWave, uTuft, uRush; varying float vCut;\n${HAIR_FLOW}` +
+        s.vertexShader
+          .replace(
+            '#include <skinbase_vertex>',
+            `#include <skinbase_vertex>
+            // 1枚目は、頭に沿って動かない下地。束がなびいても、地肌や隙間を見せない
+            bool under = aCore.w > 0. && gl_InstanceID == 0; if (under) { boneMatX = getBoneMatrix(aCore.w - 1.); boneMatY = boneMatX; boneMatZ = boneMatX; boneMatW = boneMatX; }`,
+          )
+          .replace(
+            '#include <morphtarget_vertex>',
+            `#include <morphtarget_vertex>
+          vCut = 0.;
+          if (under) { // 先を細くとがらせて終わらせる。前髪は地肌が出ないので、下地を出さない
+            float end = .84 + .2 * fract(aHair.z * 23.1), x = max(aHair.x, 0.); transformed = mix(aCore.xyz, transformed, (1. - .12 * x) * (1. - smoothstep(end - .2, end, x))); vCut = max(x - end, cos(aHair.w * 6.28319) - .8); }
+          else if (aHair.x > 0.) { float s = aHair.x; vec4 hair = aHair;
+          if (aCore.w > 0.) { // 走る間は、1束を細い束に分けて、少しずつずらして重ねる
+            float n = float(gl_InstanceID), m = smoothstep(.0, .35, uRush) * smoothstep(0., .6, s) * (1. - smoothstep(.1, .5, cos(aHair.w * 6.28319))); hair.z = fract(aHair.z + .371 * (n - 1.));
+            vec3 wide = transformed - aCore.xyz; transformed = aCore.xyz + wide * (1. - .4 * m); vec2 w2 = vec2(sin(aHair.w * 6.28319), cos(aHair.w * 6.28319));
+            transformed.xz += vec2(w2.y, -w2.x) * (n - 1.5) * .016 * m * vec2(uTurned); }
+          vec3 d = hairFlow(hair, uBreath, .25) * s * s * uWave;
+          if (uTuft > 0.) { float a = fract(hair.z * 7.31 + .17), b = fract(hair.z * 13.7 + .53), e = s * s * uTuft * min(hair.y / .16, 1.); vec2 way = vec2(sin(hair.w * 6.28319), cos(hair.w * 6.28319));
             // 毛先の長さと向きを、束ごとに散らす。顔の前だけは控えめ
             e *= mix(1., .35, smoothstep(.45, .8, way.y)); d.xz += (way * (a - .2) * .03 + vec2(way.y, -way.x) * (b - .5) * .034) * e; d.y += (b * 1.1 - .25) * .03 * e; }
           if (uRush > .01) { // 走る風。束ごとに、ばらばらの高さと向きへあおられる
-            float a = fract(aHair.z * 17.3 + .31), b = fract(aHair.z * 29.9 + .11), c = fract(aHair.z * 41.7 + .73), w = uBreath * (7. + 6. * b) - s * 3.; vec2 way = vec2(sin(aHair.w * 6.28319), cos(aHair.w * 6.28319));
-            float e = uRush * s * min(aHair.y / .12, 1.2) * .034 * mix(1., .3, smoothstep(.2, .8, way.y));
-            d.xz += way * (a * 1.5 - .25 + .5 * sin(w + a * 40.)) * e + vec2(way.y, -way.x) * ((b - .5) * 1.5 + .7 * sin(w * .8 + b * 50.)) * e; d.y += ((c - .62) * 2.2 + .6 * sin(w * 1.3 + c * 30.)) * e; }
+            float a = fract(hair.z * 17.3 + .31), b = fract(hair.z * 29.9 + .11), c = fract(hair.z * 41.7 + .73), w = uBreath * (7. + 6. * b) - s * 3.; vec2 way = vec2(sin(hair.w * 6.28319), cos(hair.w * 6.28319));
+            float e = uRush * s * min(hair.y / .12, 1.2) * .028 * mix(1., .3, smoothstep(.2, .8, way.y));
+            d.xz += way * (a * 1.5 - .25 + .5 * sin(w + a * 40.)) * e + vec2(way.y, -way.x) * ((b - .5) * 1.5 + .7 * sin(w * .8 + b * 50.)) * e; d.y += ((c - .7) * 1.5 + .5 * sin(w * 1.3 + c * 30.)) * e; }
           transformed += d * vec3(uTurned, 1., uTurned); }
           else if (aHair.x < 0. && uRush > .01) { // 頭の上の毛も、ところどころ浮いてさざめく
             float a = fract(aHair.z * 17.3 + .31), b = fract(aHair.z * 29.9 + .11), k = sin(3.14159 * min(-aHair.x, 1.)), w = uBreath * (6. + 5. * b) + aHair.x * 4.; vec2 way = vec2(sin(aHair.w * 6.28319), cos(aHair.w * 6.28319));
             float e = uRush * k * max(a - .35, 0.) * (.75 + .5 * sin(w + a * 40.)) * .03 * (1. - smoothstep(.3, .9, way.y)); transformed += vec3(way.x * e * uTurned, e * .7, way.y * e * uTurned); }`,
-        );
+          );
+      s.fragmentShader = s.fragmentShader.replace(
+        /void main\(\)\s*\{/,
+        'varying float vCut;\nvoid main() {\n  if (vCut > 0.) discard;',
+      );
       embellish(s);
       s.needsUpdate = true;
     }
@@ -1067,7 +1118,36 @@ export class VrmBody {
       c.bind(m.skeleton, m.bindMatrix);
       c.frustumCulled = false;
       m.parent!.add(c);
+      this.layer(m);
     }
+  }
+  /** 足した髪の骨と、曲がってよい角度（rad） */ private bends: [THREE.Bone, number][] = [];
+  /** 急に向きを変えても、髪が逆立たないよう、曲がる角度をなめらかに抑える */
+  private tame() {
+    for (const [b, most] of this.bends) {
+      const a = 2 * Math.acos(Math.min(1, Math.abs(b.quaternion.w)));
+      if (a > most * 0.3) b.quaternion.slerp(END.identity(), 1 - (most * Math.tanh(a / most)) / a);
+    }
+  }
+  /** 重ねて描く髪。1枚目が下地、2枚目から後が動く束 */ private layers: THREE.InstancedBufferGeometry[] = [];
+  /** 髪を、下地と動く束に分けて重ねて描く。描く命令は1回のまま */
+  private layer(m: THREE.SkinnedMesh) {
+    const g = m.geometry,
+      core = g.getAttribute('aCore'),
+      head = this.vrm.humanoid.getRawBoneNode('head') as THREE.Bone | null,
+      // sow で足した、髪の根元を受け持つ頭の骨
+      at = head ? m.skeleton.bones.lastIndexOf(head) : -1;
+    if (!core || at < 0 || !isHairMesh(m)) return;
+    for (let i = 0; i < core.count; i++) core.setW(i, at + 1);
+    const q = new THREE.InstancedBufferGeometry();
+    q.index = g.index;
+    for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a);
+    for (const r of g.groups) q.addGroup(r.start, r.count, r.materialIndex);
+    q.morphAttributes = g.morphAttributes;
+    q.boundingSphere = g.boundingSphere;
+    q.instanceCount = 2;
+    m.geometry = q;
+    this.layers.push(q);
   }
 
   /** ゲームのモデルに重ねる。null なら外す */
@@ -1278,8 +1358,11 @@ export class VrmBody {
     if (far) this.vrm.springBoneManager?.reset();
     this.sway.uBreath.value = this.wind?.bust.value.w ?? 0;
     this.sway.uRush.value = this.rush;
+    // 止まっている間は、下地と束の2枚だけ。走る間だけ、束を増やす
+    for (const q of this.layers) q.instanceCount = this.rush > 0.02 ? 3 : 2;
     if (dt) this.blow(this.sway.uBreath.value);
     this.vrm.update(far ? 0 : dt);
+    this.tame();
     if (this.gaze) {
       const [yaw, up] = this.gaze,
         k = Math.PI / 180;

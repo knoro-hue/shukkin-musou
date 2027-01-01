@@ -8,6 +8,9 @@ interface Pt {
   x: number;
   z: number;
 }
+/** これより下がれないと、主人公が近すぎて画面から外れる（m） */
+const TIGHT = 1.9,
+  U = new THREE.Vector3();
 export interface Focus {
   x: number;
   y: number;
@@ -90,7 +93,9 @@ export class CameraRig {
   /** 街の壁までの距離 */ ground: { dist(x: number, z: number): number } | null = null;
   /** 主人公の床から見た、その場所の床の高さ */ lift: (x: number, z: number) => number = () => 0;
   private blocked(x: number, z: number) {
+    const r = this.room;
     return (
+      (!!r && (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ)) ||
       (!!this.ground && this.ground.dist(x, z) < 0.35) ||
       this.boxes.some(
         (b) => b.tall && !b.off && x > b.minX - 0.3 && x < b.maxX + 0.3 && z > b.minZ - 0.3 && z < b.maxZ + 0.3,
@@ -98,6 +103,14 @@ export class CameraRig {
     );
   }
 
+  /** 主人公からその向きへ、壁に当たるまで下がれる距離 */
+  private space(yaw: number): number {
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw);
+    let d = 0.35;
+    while (d < this.b && !this.blocked(this.fx + s * (d + 0.25), this.fz + c * (d + 0.25))) d += 0.25;
+    return Math.min(d, this.b);
+  }
   update(
     dt: number,
     p: Pt,
@@ -184,17 +197,27 @@ export class CameraRig {
         s = Math.sin(this.yaw),
         c = Math.cos(this.yaw);
       // 壁に入る手前まで寄せる
-      let d = this.b;
-      {
-        d = 0.8;
-        while (d < this.b && !this.blocked(this.fx + s * (d + 0.3), this.fz + c * (d + 0.3))) d += 0.3;
-        d = Math.min(d, this.b) * (1 - Math.max(this.near, this.rush * DASH.near));
+      const room = fight ? this.b : this.space(this.yaw);
+      // 壁を背にして近づきすぎるときは、主人公が画面から外れないよう、空いている側へ回り込む
+      if (!fight && !this.focus && room < TIGHT) {
+        let to = 0,
+          best = room;
+        for (const a of [0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.9, -1.9, 2.5, -2.5]) {
+          const q = this.space(this.yaw + a);
+          if (q > best + 0.35) [to, best] = [a, q];
+          if (best >= TIGHT) break;
+        }
+        this.yaw += to * (this.snapNext ? 1 : 1 - Math.exp(-7 * dt));
       }
+      const d =
+          Math.min(room, this.b) * (1 - Math.max(this.near, this.rush * DASH.near) * clamp((room - 0.8) / 1.6, 0, 1)),
+        // それでも近いときは、少し上から見下ろす
+        up = fight ? 0 : clamp((1.5 - d) / 1.2, 0, 1) * 0.55;
       // 戦いでは肩越しに構え、正面の敵が主人公に隠れないようにする
       this.over = damp(this.over, fight ? CAMERA.over * this.hand : 0, this.snapNext ? 999 : 5, dt);
       const ox = c * this.over,
         oz = -s * this.over;
-      this.v.set(this.fx + s * d + ox, this.h, this.fz + c * d + oz);
+      this.v.set(this.fx + s * d + ox, this.h + up, this.fz + c * d + oz);
       if (this.room) {
         this.v.x = clamp(this.v.x, this.room.minX, this.room.maxX);
         this.v.z = clamp(this.v.z, this.room.minZ, this.room.maxZ);
@@ -207,12 +230,26 @@ export class CameraRig {
         }
       }
       this.pos.lerp(this.v, e);
-      this.look.lerp(this.v.set(this.fx - s * this.a + ox * 0.6, this.ly, this.fz - c * this.a + oz * 0.6), e);
+      this.look.lerp(
+        this.v.set(
+          this.fx - s * this.a * (1 - up) + ox * 0.6,
+          this.ly - up * 0.5,
+          this.fz - c * this.a * (1 - up) + oz * 0.6,
+        ),
+        e,
+      );
     }
     this.pos.y = Math.max(this.pos.y, this.lift(this.pos.x, this.pos.z) + 1);
     this.snapNext = false;
     this.cam.position.copy(this.pos);
-    this.cam.lookAt(this.look);
+    this.v.copy(this.look);
+    // 回り込む途中で主人公の体を通り抜ける間は、頭の上へ逃げて、見下ろし続ける
+    if (!fight && !shot && !this.focus) {
+      const near = clamp((1.15 - Math.hypot(this.pos.x - p.x, this.pos.z - p.z)) / 0.8, 0, 1);
+      this.cam.position.y += near * 1.1;
+      this.v.lerp(U.set(p.x, this.ly - 0.3, p.z), near);
+    }
+    this.cam.lookAt(this.v);
     const own = (shot ?? this.focus)?.fov,
       fov = tallFov(
         wide +
