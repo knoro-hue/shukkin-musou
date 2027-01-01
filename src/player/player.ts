@@ -31,7 +31,7 @@ import { ELEMENT, imbued, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
 import type { P3 } from '../render/blaze';
 import { Trail } from '../render/trail';
-import { crossArms } from '../render/crossarm';
+import { placeArms } from '../render/placearm';
 import type { Form } from '../render/vrm';
 import { graspOf, Held } from '../render/held';
 import { heroModel, suitName } from '../render/models';
@@ -364,8 +364,8 @@ export class Player {
       m.pose(S.idle, this.w.time, 10);
       return;
     }
-    // 武器を魔力に戻して消し、素手で腕を組む。組み終えた後は、まばたきを入れない
-    const { mien, still, arms, curl, melt, cross } = VICTORY,
+    // 武器を魔力に戻して消し、素手で構える。決まった後は、まばたきを入れない
+    const { mien, arms, melt, cross } = VICTORY,
       go = ([a, b]: readonly [number, number]) => {
         const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
         return k * k * (3 - 2 * k);
@@ -387,8 +387,8 @@ export class Player {
     }
     m.speech = { vowels: [0, 0, 0, 0, 0], mien };
     m.nod = [mien.chin * k, -VICTORY.glance * k, mien.tilt * k];
-    m.pose('fold', still, k < 1 ? 9 : 999);
-    crossArms(m, arms, curl, k);
+    m.pose('stand', 0.4, k < 1 ? 9 : 999);
+    placeArms(m, arms, k);
     // 静かな息づかい。胸が上下し、腕と肩がそれに付いていく。顔の向きは動かさない
     const b = Math.sin(((t - cross[0]) / VICTORY.breath.sec) * Math.PI * 2) * VICTORY.breath.lift * k;
     // 胸を張る。顔の向きは変えない

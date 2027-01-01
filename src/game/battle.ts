@@ -1024,7 +1024,7 @@ export abstract class BattleFlow extends HomeFlow {
       this.ui.boast(L[this.boast]);
     }
     this.dissolve();
-    // 遠くから回り込みながら、決めた顔と腕組みの斜め前へ寄る。下の戦績に隠れないよう、顔は画面の上へ置く
+    // 遠くから回り込みながら、決めた顔と姿の斜め前へ寄る。下の戦績に隠れないよう、顔は画面の上へ置く
     const c = Math.min(1, (k * VICTORY.pose) / (VICTORY.pose - 0.5)),
       e = c * c * c * (c * (c * 6 - 15) + 10),
       h = p.model.height,

@@ -366,19 +366,19 @@ export class Game extends MenuFlow {
     this.world.events = {
       popup: (t, x, y, z, c) => this.ui.popup(t, x, y, z, c),
       toast: (t, s) => this.ui.toast(t, s),
-      cutin: (a, b, _, sec) => {
+      cutin: (a, b, _, sec = 1.15) => {
+        // 技の時間割（sec）の外で、同じ長さだけ場面を止める。顔と技名を2倍の長さで見せられる
         audio.cutin();
-        this.ui.cutin(a, b, this.face(), sec && sec * 1000);
+        this.ui.cutin(a, b, this.face(), sec * 2000);
+        this.still = sec;
+        this.calm = true;
       },
       verse: (t, hit) => this.ui.verse(t, hit),
       headline: (n, sec) => this.ui.headline(n, sec),
       arte: (a, b, _, grand, hold) => {
         // 声の長さに合わせて、通常技と同じ帯を見せる
-        const sec = clamp(
-          audio.say(this.player.hero, a) + 0.15,
-          hold && audio.voice.on ? HOLD[0] : STILL[0],
-          hold ? HOLD[1] : STILL[1],
-        );
+        const say = audio.say(this.player.hero, a) + 0.15,
+          sec = hold ? clamp(say, audio.voice.on ? HOLD[0] : STILL[0], HOLD[1]) : 2 * clamp(say, STILL[0], STILL[1]);
         audio.cutin();
         this.ui.cutin(a, b, this.face(), sec * 1000 + 80, grand ? '最終奥義' : undefined);
         this.still = sec;
@@ -740,11 +740,17 @@ export class Game extends MenuFlow {
     this.ui.screenFx(focused ? 0.5 : this.mode === 'intro' ? 0.25 : 0, w.fx.impact > 0);
   }
 
+  /** 止まっているのが、ふつうの技の帯か */ private calm = false;
   /** 奥義の前の帯。その間、戦いの時間は止まり、画面も描き直さない */
   private rest(real: number) {
     this.ui.cinema(true);
     this.still -= real;
     if (this.still > 0) return;
+    // ふつうの技は、帯を出したまま続きが動き出す。光らせるのは奥義だけ
+    if (this.calm) {
+      this.calm = false;
+      return;
+    }
     this.world.fx.flash = 0.5;
     this.world.fx.white = true;
     this.world.fx.slow(0.4, 0.3);

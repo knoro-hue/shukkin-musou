@@ -1,4 +1,4 @@
-import type { Limb } from '../render/crossarm';
+import type { Limb } from '../render/placearm';
 import { BAND_MIEN } from './cutkeys';
 import type { Mien } from '../render/mien';
 import type { OutfitId } from './heroes';
@@ -125,24 +125,28 @@ export const RECOIL = { spine: 0.16, torso: 0.18, neck: 0.12, head: 0.2 };
 
 /** 氷の刀が、先から雪に崩れ始める時点と、柄まで消え終わる時点（勝利の場面の秒） */
 export const SNOWMELT = [0.2, 1.1] as const;
-/** 勝った後の流れ（秒）。wait：とどめの余韻 → pose：武器を魔力に戻して消し、腕を組んで決める → 戦績の画面 */
+/** 勝った後の流れ（秒）。wait：とどめの余韻 → pose：武器を魔力に戻して消し、左手を腰に当てて決める → 戦績の画面 */
 export const VICTORY = {
   wait: 0.75,
   /** しまった武器が、鞘の位置へ落ち着くまで */ settle: 0.14,
   pose: 2.95,
   /** 武器が先から魔力に戻り始める時点と、消え終わる時点（秒） */ melt: [0.35, 0.95] as const,
-  /** 腕を組み始める時点と、組み終わる時点（秒） */ cross: [0.9, 1.6] as const,
-  /** 腕組みの姿を止める時点（素材の秒） */ still: 0.9,
-  /** 腕組み。左手を右の腕にそっと乗せ、右手は左のひじの内側へ入れる */ arms: {
-    L: { elbow: [0.02, -0.22, 0.02], wrist: [-0.02, -0.118, 0.06], point: [-0.9, -0.25, -0.5], roll: 0.3 },
-    R: { elbow: [0.02, -0.22, 0], wrist: [0.04, -0.158, 0.018], point: [-1, 0.1, -0.2], roll: 0 },
+  /** 構え始める時点と、決まる時点（秒） */ cross: [0.9, 1.6] as const,
+  /** 左手は腰に当て、右手は力を抜いて下ろす */ arms: {
+    L: {
+      elbow: [0.34, -0.12, -0.1],
+      wrist: [0.055, -0.275, -0.045],
+      point: [-0.35, -0.75, 0.35],
+      roll: 0.3,
+      curl: 0.35,
+    },
+    R: { elbow: [0.12, -0.25, -0.2], wrist: [0.11, -0.43, -0.03], point: [-0.05, -1, 0.2], roll: 0, curl: 0.3 },
   } as Record<'L' | 'R', Limb>,
-  /** 添えた手の、指の曲げ（rad） */ curl: 0.4,
   /** 胸を張る傾き（rad） */ arch: 0.17,
-  /** 横向きの体から、カメラへ振り返る首の向き（rad） */ glance: 0.42,
+  /** 横向きの体から、カメラへ振り返る首の向き（rad） */ glance: 0.4,
   /** 息づかい。1回の長さ（秒）と、胸の傾き（rad） */ breath: { sec: 3.8, lift: 0.02 },
   /** カメラ。斜めの遠くから回り込み、顔と胸の厚みが見える斜め前で止まる。[始まり, 終わり] */ cam: {
-    yaw: [-1.6, -1.08] as const,
+    yaw: [-1.6, -1.0] as const,
     dist: [4.6, 1.78] as const,
     rise: [0.35, -0.38] as const,
   },

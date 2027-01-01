@@ -21,12 +21,12 @@ const ART = {
 export const HAIR_LAYER = 5;
 
 /**
- * 決めの場面だけの、胸のふくらみ。腕を組むと胸元が平らに見えるので、肌も服も同じ量だけ前へ出し、面の向きもそれに合わせて影を付ける。
+ * 決めの場面だけの、胸のふくらみ。衣装の帯に負けて胸元が平らに見えるので、肌も服も同じ量だけ前へ出し、面の向きもそれに合わせて影を付ける。
  * 数は立ち姿での場所（m）。[左右, 高さ, 広がり, 高さの広がり, 前へ出す量]
  */
-const SWELL = [0.064, 1.122, 0.046, 0.05, 0.05].map((v) => v.toFixed(4)),
+const SWELL = [0.06, 1.122, 0.064, 0.062, 0.03].map((v) => v.toFixed(4)),
   SWELL_GLSL = `
-float swell(vec3 p){ vec2 q = vec2((abs(p.x) - ${SWELL[0]}) / ${SWELL[2]}, (p.y - ${SWELL[1]}) / ${SWELL[3]}); if (q.y < 0.) q.y *= 1.5; return exp(-dot(q, q)) * smoothstep(.0, .05, p.z * uFront) * ${SWELL[4]} * uStage; }
+float swell(vec3 p){ vec2 q = vec2((abs(p.x) - ${SWELL[0]}) / ${SWELL[2]}, (p.y - ${SWELL[1]}) / ${SWELL[3]}); float r = dot(q, q); return exp(-r * r) * smoothstep(.0, .05, p.z * uFront) * ${SWELL[4]} * uStage; }
 /** 帯とコルセットは胸と同じくらい前へ出ていて、胸が平らに見える元になる。決めの場面だけ、胴を細く絞る */
 float tuck(vec3 p){ float k = (p.y - 1.) / .05; return exp(-k * k) * smoothstep(.16, .12, abs(p.x)) * uStage; }
 `;
