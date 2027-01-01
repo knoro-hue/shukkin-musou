@@ -8,8 +8,8 @@ import { plant } from './tufts';
  * 主人公たちと同じセル画の絵柄：小さな毛束（tufts.ts）、くっきりした塗り分け、描いた瞳。色は元の形での場所から決める
  */
 /** 右目の中心（左右対称）と、鼻 */
-export const EYE: V3 = [0.044, 0.374, 0.265];
-export const NOSE: V3 = [0, 0.343, 0.29];
+export const EYE: V3 = [0.0485, 0.378, 0.268];
+export const NOSE: V3 = [0, 0.344, 0.292];
 export const SPINE: V3[] = [
   [0, 0.282, -0.159],
   [0, 0.276, -0.038],
@@ -23,137 +23,195 @@ export const TAIL: V3[] = [
   [0, 0.5, -0.345],
 ];
 const rgb = (hex: number) => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4))})`;
-/** p は元の形での場所、z は (頭, 尻尾, 耳の内側, くぼみ) */
+/** p は元の形での場所、z は (頭, 尻尾, 耳の内側, くぼみ)。境目はぼかし、絵の具を引いたように毛の流れで波打たせる */
 export const DYE = `
 float cutAt(float e, float x){ float w = fwidth(x) * .7 + 1e-5; return smoothstep(e - w, e + w, x); }
-float jag(float x){ return abs(fract(x) - .5) * 2.; }
+float soft(float e, float w, float x){ return smoothstep(e - w, e + w, x); }
+float wave(float x){ return sin(x) * .6 + sin(x * 2.3 + 1.7) * .4; }
+float stripe(float x, float w){ float a = abs(fract(x) - .5) * 2.; return 1. - smoothstep(w * .55, w, a); }
 vec3 dyeAt(vec3 p, vec4 z){
-  const vec3 INK = ${rgb(0x4a3128)}, BARK = ${rgb(0x7d5a42)}, DUST = ${rgb(0xa98563)}, GOLD = ${rgb(0xc99a63)}, SNOW = ${rgb(0xe0d8ce)}, ROSE = ${rgb(0xd99c90)};
+  const vec3 INK = ${rgb(0x5b3a33)}, BARK = ${rgb(0x94644a)}, DUST = ${rgb(0xc08f66)}, GOLD = ${rgb(0xe5ab69)}, SNOW = ${rgb(0xf6ede4)}, ROSE = ${rgb(0xf0b0a6)};
   float s = abs(p.x); vec3 c;
   if (z.y > .5) { // 尻尾：太い輪の縞と、濃い先
-    float a = p.y + p.z * -.35; c = mix(DUST, BARK, cutAt(.35, jag(a * 9.) + (jag(p.x * 34. + p.z * 21.) - .5) * .3)); return mix(c, INK, cutAt(.55, a * .8 + (jag(p.x * 40.) - .5) * .03)); }
-  if (z.z > .5) return ROSE;
-  if (z.x > .5) { // 頭：額の縦縞、右目のまわりの濃い毛、白い鼻筋と左の頬
-    float up = p.y - ${EYE[1].toFixed(3)}, w = (jag(p.x * 46. + p.y * 20.) - .5) * .007;
-    c = mix(DUST, BARK, cutAt(-.012 + w, up - s * .25)); c = mix(c, GOLD, cutAt(.088, s + w) * (1. - cutAt(.05, up)));
-    float mark = max(cutAt(-.0042, -abs(s - .021 - max(0., up - .04) * .3) - max(0., up - .055) * .16), cutAt(-.0036, -abs(s - .04 - up * .25) - max(0., up - .05) * .16)); c = mix(c, INK, mark * cutAt(.032, up));
-    c = mix(c, INK, cutAt(.055, up) * cutAt(.52, z.x) * cutAt(.503, p.y + s * .1));
-    float front = cutAt(.15, p.z), blaze = cutAt(-.0165 * smoothstep(.068, -.03, up), -abs(p.x - .001)) * (1. - cutAt(.056, up)), mouth = 1. - cutAt(.034, length(vec2(s, up + .04)) + w * .5), cheek = cutAt(0., p.x) * (1. - cutAt(-.012, up - s * .16 + w)), chin = 1. - cutAt(-.058, up - max(0., -p.x - .02) * -1.1);
+    float a = p.y + p.z * -.35 + wave(p.x * 40. + p.z * 30.) * .006; c = mix(GOLD, DUST, soft(.42, .08, a));
+    c = mix(c, BARK, stripe(a * 9.5, .62) * .85); return mix(c, INK, soft(.72, .05, a)); }
+  if (z.z > .5) return mix(ROSE, SNOW, soft(.452, .012, .9 - p.y) * .0);
+  if (z.x > .5) { // 頭：額の縦縞、白い鼻筋と口元、左の頬は白、右は金茶
+    float up = p.y - ${EYE[1].toFixed(3)}, w = wave(p.x * 60. + p.y * 25.) * .003;
+    c = mix(DUST, BARK, soft(.0, .035, up - s * .2 + w)); c = mix(c, GOLD, soft(.082, .012, s + w) * (1. - soft(.045, .02, up)));
+    float lane = s - .5 * max(0., up - .03) * .35, thin = smoothstep(.024, .05, up) * (1. - smoothstep(.085, .115, up) * .5);
+    float mark = max(1. - smoothstep(.0028, .0062, abs(lane - .021)), 1. - smoothstep(.0024, .0056, abs(lane - .045 - up * .1))) * thin;
+    c = mix(c, INK, mark * .85); c = mix(c, INK, soft(.505, .012, p.y) * .8);
+    float front = soft(.14, .02, p.z), half_ = .0175 * smoothstep(.07, -.035, up) + .0008, blaze = (1. - smoothstep(half_ * .75, half_ * 1.15, abs(p.x - .001))) * (1. - soft(.052, .012, up));
+    float mouth = 1. - soft(.040, .006, length(vec2(s * .92, up + .046)) + w), cheek = soft(.006, .008, p.x) * (1. - soft(-.018, .008, up - s * .12 + w)), chin = 1. - soft(-.062, .007, up + max(0., -p.x - .02) * .9);
     return mix(c, SNOW, max(front * max(blaze, mouth), max(cheek, chin))); }
-  float w = (jag(p.z * 26. + p.y * 9.) - .5) * .022; // 胴：背は濃く、脇は金茶、胸・腹・足先は白
-  c = mix(GOLD, DUST, cutAt(.235 + w, p.y)); c = mix(c, BARK, cutAt(.305 + w, p.y));
-  c = mix(c, INK, cutAt(.62, jag(p.z * 13.5 + .1 + p.y * 1.6)) * cutAt(.265 + w, p.y) * (1. - cutAt(.12, p.z)));
-  float leg = p.z > 0. ? .19 : .085, bib = cutAt(.105, p.z + (.27 - p.y) * .4 - s * .45 + w * .6), low = 1. - cutAt(leg + w * .6, p.y), belly = (1. - cutAt(.178 + w * .5, p.y)) * cutAt(-.1, p.z);
-  return mix(c, SNOW, max(bib * (1. - cutAt(.325, p.y)), max(low, belly))); }
+  float w = wave(p.z * 52. + p.y * 30.) * .008; // 胴：背は濃く、脇は金茶、胸・腹・足先は白
+  c = mix(GOLD, DUST, soft(.245, .03, p.y + w)); c = mix(c, BARK, soft(.318, .025, p.y + w));
+  c = mix(c, INK, stripe(p.z * 11. + .1 + p.y * 1.4 + w * 6., .42) * soft(.255, .03, p.y + w) * (1. - soft(.1, .02, p.z)) * .8);
+  float leg = p.z > 0. ? .19 : .075, bib = soft(.100, .014, p.z + (.27 - p.y) * .4 - s * .42 + w * .8), low = 1. - soft(leg, .01, p.y + w * .8), belly = (1. - soft(.165, .012, p.y + w * .6)) * soft(-.1, .02, p.z);
+  return mix(c, SNOW, max(bib * (1. - soft(.335, .012, p.y)), max(low, belly))); }
 `;
 
 /** 目と口の絵。左上=開いた目、右上=閉じた目、左下=鼻と口。目は左側が目がしら */
 let sheet: THREE.CanvasTexture | null = null;
 export function faceSheet(): THREE.CanvasTexture {
   if (sheet) return sheet;
-  const S = 256,
+  const S = 512,
     c = document.createElement('canvas'),
     g = c.getContext('2d')!;
   c.width = c.height = S * 2;
-  const LINE = '#2a1a18',
-    /** 目の輪郭 */ rim = () => {
+  // 絵は256四方の目盛りで描き、2倍に引き伸ばす
+  g.scale(2, 2);
+  const LINE = '#35201f',
+    oval = (x: number, y: number, a: number, b: number, fill: string | CanvasGradient, turn = 0) => {
+      g.fillStyle = fill;
       g.beginPath();
-      g.moveTo(26, 158);
-      g.bezierCurveTo(44, 76, 108, 34, 168, 44);
-      g.bezierCurveTo(212, 54, 232, 92, 232, 118);
-      g.bezierCurveTo(222, 186, 174, 222, 122, 218);
-      g.bezierCurveTo(74, 212, 44, 190, 26, 158);
+      g.ellipse(x, y, a, b, turn, 0, 7);
+      g.fill();
+    },
+    /** 目の形。丸く大きく、目じりだけ少し上がる */ rim = () => {
+      g.beginPath();
+      g.moveTo(34, 142);
+      g.bezierCurveTo(44, 74, 92, 42, 140, 44);
+      g.bezierCurveTo(196, 46, 226, 84, 224, 124);
+      g.bezierCurveTo(222, 182, 178, 216, 130, 214);
+      g.bezierCurveTo(80, 212, 46, 184, 34, 142);
       g.closePath();
-    };
+    },
+    at: [number, number] = [131, 128];
   g.lineJoin = g.lineCap = 'round';
   g.save();
   rim();
   g.clip();
-  const iris = g.createLinearGradient(0, 40, 0, 220);
-  iris.addColorStop(0, '#4c5a1c');
-  iris.addColorStop(0.42, '#93a02f');
-  iris.addColorStop(0.8, '#c4b84a');
-  iris.addColorStop(1, '#ddd184');
+  // 瞳：上は深い緑、下へ行くほど明るい金
+  const iris = g.createLinearGradient(0, 44, 0, 216);
+  iris.addColorStop(0, '#3a4a2c');
+  iris.addColorStop(0.34, '#7d8a34');
+  iris.addColorStop(0.68, '#cfc04c');
+  iris.addColorStop(1, '#fbf0a2');
   g.fillStyle = iris;
-  g.fillRect(0, 0, S, S);
-  // 瞳のまわりの、こはく色の輪
-  g.fillStyle = 'rgba(214,150,52,.55)';
-  g.beginPath();
-  g.ellipse(130, 136, 58, 76, 0, 0, 7);
-  g.fill();
-  g.fillStyle = '#17100f';
-  g.beginPath();
-  g.ellipse(130, 132, 37, 68, 0, 0, 7);
-  g.fill();
-  // まぶたの落とす影
-  g.fillStyle = 'rgba(30,22,16,.42)';
-  g.beginPath();
-  g.ellipse(128, 34, 130, 56, 0.05, 0, 7);
-  g.fill();
-  // 照り返しと、光
-  g.fillStyle = 'rgba(240,232,170,.55)';
-  g.beginPath();
-  g.ellipse(134, 206, 52, 15, 0, 0, 7);
-  g.fill();
-  g.fillStyle = '#fff';
-  g.beginPath();
-  g.ellipse(94, 96, 25, 30, 0.3, 0, 7);
-  g.fill();
-  g.beginPath();
-  g.ellipse(170, 170, 11, 13, 0, 0, 7);
-  g.fill();
-  g.restore();
-  g.strokeStyle = LINE;
-  g.lineWidth = 9;
+  g.fillRect(0, 0, 256, 256);
+  // 瞳の中の、放射状の筋
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2,
+      r = 46 + ((i * 37) % 17);
+    g.strokeStyle = i % 3 ? 'rgba(255,250,180,.20)' : 'rgba(40,70,40,.26)';
+    g.lineWidth = 1.6 + (i % 4) * 0.7;
+    g.beginPath();
+    g.moveTo(at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r);
+    g.lineTo(at[0] + Math.cos(a) * 92, at[1] + Math.sin(a) * 92);
+    g.stroke();
+  }
+  // 下にたまる光
+  const pool = g.createRadialGradient(at[0], 204, 4, at[0], 200, 66);
+  pool.addColorStop(0, 'rgba(255,252,206,.95)');
+  pool.addColorStop(1, 'rgba(255,246,160,0)');
+  g.fillStyle = pool;
+  g.fillRect(0, 120, 256, 136);
+  // 瞳の芯
+  oval(at[0], at[1] - 2, 36, 58, '#1c1a22');
+  const deep = g.createLinearGradient(0, 70, 0, 184);
+  deep.addColorStop(0.4, 'rgba(70,90,80,0)');
+  deep.addColorStop(1, 'rgba(110,140,90,.75)');
+  oval(at[0], at[1] - 2, 31, 53, deep);
+  // ふちの濃い輪と、まぶたの影
+  g.strokeStyle = 'rgba(32,44,34,.55)';
+  g.lineWidth = 16;
   rim();
   g.stroke();
-  // 上のまつげの線。目じりで跳ね上げる
+  const lid = g.createLinearGradient(0, 40, 0, 122);
+  lid.addColorStop(0, 'rgba(28,24,40,.72)');
+  lid.addColorStop(1, 'rgba(28,24,40,0)');
+  g.fillStyle = lid;
+  g.fillRect(0, 30, 256, 100);
+  // 光。大きな楕円と、反対の下に小さな丸
+  oval(98, 92, 23, 28, '#fff', 0.35);
+  oval(168, 172, 11, 13, 'rgba(255,255,255,.95)');
+  oval(150, 78, 7, 8, 'rgba(255,255,255,.8)');
+  g.restore();
+  g.strokeStyle = LINE;
+  g.lineWidth = 5;
+  rim();
+  g.stroke();
+  // 上まぶたの線。真ん中が太く、目じりで短く跳ねる
   g.fillStyle = LINE;
   g.beginPath();
-  g.moveTo(16, 172);
-  g.bezierCurveTo(38, 62, 108, 18, 172, 30);
-  g.bezierCurveTo(212, 38, 234, 56, 250, 50);
-  g.bezierCurveTo(248, 80, 240, 104, 234, 124);
-  g.bezierCurveTo(226, 88, 200, 62, 164, 56);
-  g.bezierCurveTo(108, 50, 54, 90, 28, 164);
+  g.moveTo(26, 150);
+  g.bezierCurveTo(36, 62, 92, 28, 144, 30);
+  g.bezierCurveTo(192, 32, 220, 56, 244, 58);
+  g.bezierCurveTo(240, 78, 234, 92, 230, 112);
+  g.bezierCurveTo(218, 72, 186, 52, 142, 52);
+  g.bezierCurveTo(92, 52, 54, 82, 38, 146);
   g.closePath();
   g.fill();
   // 閉じた目
-  g.lineWidth = 15;
+  g.lineWidth = 11;
   g.beginPath();
-  g.moveTo(S + 28, 142);
-  g.bezierCurveTo(S + 76, 196, S + 172, 196, S + 232, 118);
+  g.moveTo(256 + 34, 140);
+  g.bezierCurveTo(256 + 76, 190, 256 + 172, 190, 256 + 224, 126);
   g.stroke();
   // 鼻と口
-  const y = S;
-  g.fillStyle = '#e08a88';
-  g.strokeStyle = '#8a4a48';
-  g.lineWidth = 6;
+  const y = 256,
+    nose = g.createLinearGradient(0, y + 48, 0, y + 100);
+  nose.addColorStop(0, '#f4b3ac');
+  nose.addColorStop(1, '#d97f80');
+  g.fillStyle = nose;
   g.beginPath();
-  g.moveTo(92, y + 62);
-  g.quadraticCurveTo(128, y + 48, 164, y + 62);
-  g.quadraticCurveTo(160, y + 88, 128, y + 104);
-  g.quadraticCurveTo(96, y + 88, 92, y + 62);
+  g.moveTo(96, y + 62);
+  g.quadraticCurveTo(128, y + 50, 160, y + 62);
+  g.quadraticCurveTo(158, y + 84, 128, y + 100);
+  g.quadraticCurveTo(98, y + 84, 96, y + 62);
   g.fill();
-  g.stroke();
-  g.fillStyle = 'rgba(255,255,255,.7)';
+  oval(114, y + 66, 9, 4, 'rgba(255,255,255,.85)', -0.2);
+  g.strokeStyle = '#8a5450';
+  g.lineWidth = 5;
   g.beginPath();
-  g.ellipse(112, y + 68, 11, 5, -0.2, 0, 7);
-  g.fill();
-  g.strokeStyle = '#5a3432';
-  g.lineWidth = 7;
-  g.beginPath();
-  g.moveTo(128, y + 104);
-  g.lineTo(128, y + 124);
-  g.moveTo(66, y + 122);
-  g.quadraticCurveTo(98, y + 156, 128, y + 124);
-  g.quadraticCurveTo(158, y + 156, 190, y + 122);
+  g.moveTo(128, y + 100);
+  g.lineTo(128, y + 118);
+  g.moveTo(74, y + 120);
+  g.quadraticCurveTo(102, y + 148, 128, y + 118);
+  g.quadraticCurveTo(154, y + 148, 182, y + 120);
   g.stroke();
   sheet = new THREE.CanvasTexture(c);
   sheet.colorSpace = THREE.SRGBColorSpace;
   sheet.anisotropy = 4;
   sheet.userData.keep = true;
   return sheet;
+}
+
+/**
+ * 光を受ける向きを、大きな丸みへ寄せる。彫った形の細かな凸凹で影がまだらにならず、主人公の顔や髪と同じ、なめらかな陰になる
+ */
+function round(pos: Float32Array, nor: Int8Array, zone: Uint8Array) {
+  const p = new THREE.Vector3(),
+    a = new THREE.Vector3(),
+    n = new THREE.Vector3(),
+    spine = new THREE.Line3(new THREE.Vector3(0, 0.235, -0.15), new THREE.Vector3(0, 0.25, 0.1)),
+    bones = TAIL.map((v) => new THREE.Vector3(...v));
+  for (let i = 0; i < pos.length / 3; i++) {
+    p.fromArray(pos, i * 3);
+    n.fromArray(nor, i * 3).normalize();
+    let k = 0.6;
+    if (zone[i * 4 + 2] > 90) k = 0;
+    else if (zone[i * 4 + 1] > 127) {
+      let near = 9;
+      for (let j = 0; j < 3; j++) {
+        const q = new THREE.Line3(bones[j], bones[j + 1]).closestPointToPoint(p, true, new THREE.Vector3()),
+          d = q.distanceTo(p);
+        if (d < near) [near] = [d, a.copy(q)];
+      }
+    } else if (zone[i * 4] > 127) {
+      a.set(0, 0.372, 0.17);
+      // 耳は、彫ったままの向き
+      k = p.y > 0.47 && Math.abs(p.x) > 0.04 ? 0.2 : 0.72;
+    } else {
+      spine.closestPointToPoint(p, true, a);
+      k = THREE.MathUtils.smoothstep(p.y, 0.09, 0.17) * 0.66;
+    }
+    if (!k) continue;
+    n.lerp(p.sub(a).normalize(), k).normalize();
+    for (let e = 0; e < 3; e++) nor[i * 3 + e] = Math.round(n.getComponent(e) * 127);
+  }
 }
 
 type Coat = Record<'body' | 'fur' | 'edge' | 'cast' | 'eyes' | 'mouth', THREE.BufferGeometry>;
@@ -189,6 +247,7 @@ export function coatOf() {
     wt = new Uint8Array(bytes(n * 4)),
     zone = new Uint8Array(bytes(n * 4)),
     fn = new Int8Array(bytes(m * 3));
+  round(pos, nor.array as Int8Array, zone);
   const body = new THREE.BufferGeometry(),
     wide = new Float32Array(n * 4);
   // 重みの合計を、きっちり1にする
@@ -241,8 +300,6 @@ export function coatOf() {
     ),
   );
   const fur = plant(body),
-    edge = fur.clone();
-  // 輪郭線は半分の束で足りる
-  edge.setIndex(new THREE.BufferAttribute(fur.index!.array.slice(0, Math.floor(fur.index!.count / 18) * 9), 1));
+    edge = fur;
   return (made = { body, fur, edge, cast, eyes: part(0, 2, 0.5), mouth: part(2, 3, 0) });
 }

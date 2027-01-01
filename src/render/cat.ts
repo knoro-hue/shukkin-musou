@@ -3,7 +3,7 @@ import GAIT from '../motion/gait.json';
 import type { CatId } from '../config/cats';
 import { coatOf, EYE, faceSheet, NOSE, SPINE, TAIL } from './coat';
 import { GeoBag, type V3 } from './geo';
-import { coatMaterial, decalMaterial, outlineMaterial, toonMaterial } from './materials';
+import { coatLine, coatMaterial, decalMaterial, toonMaterial } from './materials';
 import { caster } from './shade';
 
 /**
@@ -233,7 +233,7 @@ export class CatModel {
       },
       m = toonMaterial();
     const extra = details(),
-      line = outlineMaterial(0.0036);
+      line = coatLine(0.0022);
     this.lids = faceSheet().clone();
     add(body, coatMaterial());
     add(extra, m);
@@ -241,8 +241,7 @@ export class CatModel {
     add(mouth, decalMaterial(faceSheet()));
     add(fur, coatMaterial(true));
     // 毛束の輪郭線は奥へずらし、体の外側の縁だけに出す
-    const rim = outlineMaterial(0.0022);
-    rim.side = THREE.DoubleSide;
+    const rim = coatLine(0.0009, true);
     rim.polygonOffset = true;
     rim.polygonOffsetFactor = 14;
     rim.polygonOffsetUnits = 6000;

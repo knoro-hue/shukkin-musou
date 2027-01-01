@@ -311,32 +311,51 @@ export function toonMaterial(side: THREE.Side = THREE.FrontSide): THREE.MeshToon
   m.userData.key = 'cel';
   return painted(m, 0.5, { flat: true, cel: true });
 }
+/** 影の側を、黒くせずに少し紫へ寄せる。主人公の肌と髪の影と同じ考え方 */
+const DUSK = `
+#if NUM_DIR_LIGHTS > 0
+  { float lk = smoothstep(-.35, .4, dot(normal, directionalLights[0].direction)); diffuseColor.rgb *= mix(vec3(.80, .70, .80), vec3(1.), lk); }
+#endif
+`;
 /**
- * 猫の体と毛束。人物と同じ2色の塗り。模様は、元の形での場所から塗り分ける。
- * fur：毛束。色も影も生え際のもので塗り、裏返っていても同じ明るさにする
+ * 猫の体と毛束。主人公の髪と同じ、なめらかな濃淡とつや。模様は、元の形での場所から塗り分ける。
+ * fur：毛束。模様は生え際のもので塗り、根元を沈め、先を明るくし、束の中に細い筋と輪のつやを入れる
  */
 export function coatMaterial(fur = false): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ side: fur ? THREE.DoubleSide : THREE.FrontSide });
   m.onBeforeCompile = (sh) => {
-    celled(sh, 0.0, 0.035, 0.5);
+    celled(sh, -0.3, 0.35, 0.72);
     sh.vertexShader =
-      `attribute vec4 aZone; ${fur ? 'attribute vec3 aRest; ' : ''}varying vec4 vZone; varying vec3 vRest;\n` +
+      `attribute vec4 aZone; ${fur ? 'attribute vec3 aRest, aLock; varying vec3 vLock; ' : ''}varying vec4 vZone; varying vec3 vRest;\n` +
       sh.vertexShader.replace(
         '#include <begin_vertex>',
-        `#include <begin_vertex>\nvZone = aZone; vRest = ${fur ? 'aRest' : 'position'};`,
+        `#include <begin_vertex>\nvZone = aZone; vRest = ${fur ? 'aRest' : 'position'};${fur ? ' vLock = aLock;' : ''}`,
       );
     sh.fragmentShader =
-      `varying vec4 vZone; varying vec3 vRest;\n${DYE}` +
+      `${fur ? 'varying vec3 vLock; ' : ''}varying vec4 vZone; varying vec3 vRest;\n${DYE}` +
       sh.fragmentShader
         .replace(
           '#include <color_fragment>',
-          'diffuseColor.rgb = dyeAt(vRest, vZone); diffuseColor.rgb *= mix(vec3(1.), vec3(.8, .73, .74), cutAt(.62, vZone.w));',
+          fur
+            ? `diffuseColor.rgb = dyeAt(vRest, vZone); float h = vLock.x, fx = vLock.y;
+  diffuseColor.rgb *= mix(mix(vec3(.84, .76, .78), vec3(.97), vZone.x), vec3(1.07, 1.06, 1.05), smoothstep(0., .6, h)) * (.94 + .12 * vLock.z);
+  float fine = sin(fx * 7. + vLock.z * 40.) * .5 + sin(fx * 15. + vLock.z * 90.) * .5; diffuseColor.rgb *= 1. + fine * .045 * smoothstep(.1, .5, h);
+  diffuseColor.rgb *= 1. - .16 * smoothstep(.55, 1., abs(fx));`
+            : 'diffuseColor.rgb = dyeAt(vRest, vZone); diffuseColor.rgb *= mix(vec3(1.), vec3(.86, .76, .78), smoothstep(.5, .8, vZone.w));',
         )
         .replace(
           '#include <normal_fragment_begin>',
-          fur
+          (fur
             ? 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'
-            : '#include <normal_fragment_begin>',
+            : '#include <normal_fragment_begin>') + DUSK,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          fur
+            ? `{ float up = normalize(normal).y, y = h + (vLock.z - .5) * .22 + fx * fx * .1, ring = smoothstep(.30, .40, y) * (1. - smoothstep(.46, .6, y)) * smoothstep(.15, .7, up) * (1. - fx * fx);
+    outgoingLight += (diffuseColor.rgb * .5 + .05) * ring * .34; }
+#include <opaque_fragment>`
+            : '#include <opaque_fragment>',
         );
   };
   if (fur) {
@@ -354,6 +373,26 @@ export function coatMaterial(fur = false): THREE.MeshToonMaterial {
     };
   }
   m.customProgramCacheKey = () => (fur ? 'coat-fur' : 'coat');
+  return m;
+}
+/** 猫の輪郭線。黒ではなく、その場所の毛を濃くした色で細く引く */
+export function coatLine(width: number, fur = false): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ side: fur ? THREE.DoubleSide : THREE.BackSide });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader =
+      `attribute vec3 aOut; attribute vec4 aZone; ${fur ? 'attribute vec3 aRest; ' : ''}varying vec4 vZone; varying vec3 vRest;\n` +
+      sh.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>\nvZone = aZone; vRest = ${fur ? 'aRest' : 'position'};\ntransformed += aOut * ${width.toFixed(5)} * clamp(length((modelViewMatrix * vec4(position, 1.)).xyz) * .28, .5, 3.);`,
+      );
+    sh.fragmentShader =
+      `varying vec4 vZone; varying vec3 vRest;\n${DYE}` +
+      sh.fragmentShader.replace(
+        '#include <color_fragment>',
+        'vec3 k = dyeAt(vRest, vZone); diffuseColor.rgb = k * k * vec3(.34, .22, .26) + vec3(.02, .01, .018);',
+      );
+  };
+  m.customProgramCacheKey = () => `coat-line-${fur}-${width}`;
   return m;
 }
 /** 猫の目と口。顔の表面に貼る絵。影の側でも暗く沈ませない */
