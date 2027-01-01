@@ -20,8 +20,16 @@ const ART = {
 /** 髪だけを描くための層 */
 export const HAIR_LAYER = 5;
 
+/**
+ * 決めの場面だけの、胸のふくらみ。腕を組むと胸元が平らに見えるので、肌も服も同じ量だけ前へ出し、面の向きもそれに合わせて影を付ける。
+ * 数は立ち姿での場所（m）。[左右, 高さ, 広がり, 高さの広がり, 前へ出す量]
+ */
+const SWELL = [0.064, 1.122, 0.046, 0.05, 0.034].map((v) => v.toFixed(4)),
+  SWELL_GLSL = `
+float swell(vec3 p){ vec2 q = vec2((abs(p.x) - ${SWELL[0]}) / ${SWELL[2]}, (p.y - ${SWELL[1]}) / ${SWELL[3]}); if (q.y < 0.) q.y *= 1.35; return exp(-dot(q, q)) * smoothstep(.0, .05, p.z * uFront) * ${SWELL[4]} * uStage; }
+`;
 const ART_VERT = {
-  head: 'varying vec3 vArt, vArtN; uniform float uArt, uFront; uniform vec4 uEyeM;\n',
+  head: `varying vec3 vArt, vArtN; uniform float uArt, uFront, uStage; uniform vec4 uEyeM;${SWELL_GLSL}`,
   /** あごを細く、目を少しだけ大きくする */
   body: (face: boolean) => `
   if (uArt > 0.) { ${
@@ -30,6 +38,7 @@ const ART_VERT = {
     q.x *= 1. - jaw * .075; vec2 o = vec2(abs(q.x) - 1., q.y - .02); float g = exp(-dot(o * vec2(.95, 1.15), o * vec2(.95, 1.15)) * 1.5) * smoothstep(-1.2, -.5, q.z * uFront); q.y += o.y * g * .085; q.x += sign(q.x) * o.x * g * .05; transformed = uEyeM.xyz + q * uEyeM.w;`
       : ''
   } }
+  ${face ? '' : 'transformed.z += swell(position) * uFront; transformed.y += swell(position) * .18;'}
   vArt = transformed; vArtN = normal;`,
 };
 const PARS = `varying vec3 vArt, vArtN; uniform float uArt, uFront; uniform vec4 uEyeM, uIris; uniform vec3 uKey, uAcc; uniform sampler2D uHairZ; uniform vec2 uProj;
@@ -184,7 +193,15 @@ export function embellish(s: THREE.ShaderMaterial) {
     face = k ? k[1] : /face|eye/i.test(s.name);
   s.vertexShader =
     ART_VERT.head +
-    s.vertexShader.replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>${ART_VERT.body(face)}`);
+    s.vertexShader
+      .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>${ART_VERT.body(face)}`)
+      .replace(
+        '#include <beginnormal_vertex>',
+        face
+          ? '#include <beginnormal_vertex>'
+          : `#include <beginnormal_vertex>
+  if (uStage > 0. && position.z * uFront > 0.) { const float h = .004; float c = swell(position); vec2 g = vec2(swell(position + vec3(h, 0., 0.)) - c, swell(position + vec3(0., h, 0.)) - c) / h; objectNormal = normalize(objectNormal - vec3(g, 0.) * 1.3); }`,
+      );
   if (!k) return;
   // 首と顔の肌にも、体と同じツヤをのせる
   const flesh = k?.[0] === SKIN;

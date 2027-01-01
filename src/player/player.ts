@@ -391,8 +391,10 @@ export class Player {
     crossArms(m, arms, curl, k);
     // 静かな息づかい。胸が上下し、腕と肩がそれに付いていく。顔の向きは動かさない
     const b = Math.sin(((t - cross[0]) / VICTORY.breath.sec) * Math.PI * 2) * VICTORY.breath.lift * k;
-    m.bone.torso.rotateX(-b);
-    m.bone.neck.rotateX(b);
+    // 胸を張る。顔の向きは変えない
+    const up = b + VICTORY.arch * k;
+    m.bone.torso.rotateX(-up);
+    m.bone.neck.rotateX(up);
   }
   /** 向きを変える。max はこのコマで回れる角度 */
   face(dir: number, max: number) {
