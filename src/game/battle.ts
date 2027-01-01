@@ -26,6 +26,7 @@ import { BREAK, RANKS } from '../config/turns';
 import { dirTo, pick } from '../core/math';
 import { AVATAR } from '../render/vrm';
 import { HEROES } from '../config/heroes';
+import { erupt, gather, wreathe, type Span } from '../render/summon';
 import { MORPH, SHOWS } from '../config/flourish';
 import { VICTORY, victoryAt } from '../config/stance';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
@@ -90,6 +91,15 @@ export interface EncounterLog {
 /** 敵を紹介する、最初の構図 */
 const OPENING = { x: 0, y: 1.25, z: -2.6, dist: 3, height: 0.75, yaw: 0.95 };
 
+/** 属性の音 */
+const VOICE_OF = {
+  fire: 'el.fire',
+  water: 'el.ice',
+  bolt: 'el.bolt',
+  wind: 'el.wind',
+  earth: 'el.earth',
+  light: 'el.light',
+} as const;
 /** エンカウント戦：元の場所を隠して戦いの場へ移り、終わると結果を反映して戻る */
 export abstract class BattleFlow extends HomeFlow {
   protected dojo!: Dojo;
@@ -423,7 +433,7 @@ export abstract class BattleFlow extends HomeFlow {
     }
     const q = t - MORPH.burst,
       a = 1 - (1 - Math.min(1, q / 0.9)) ** 3,
-      c = Math.min(1, Math.max(0, (q - 0.75) / 1.1)),
+      c = Math.min(1, Math.max(0, (q - 1.3) / 1.1)),
       e = c * c * (3 - 2 * c);
     return {
       ...at,
@@ -444,6 +454,14 @@ export abstract class BattleFlow extends HomeFlow {
       if (p.weapon) p.weapon.held.strict = false;
       p.model.pose(p.stance, this.world.time, 9);
     }
+  }
+  /** 消える直前の、武器の線 */ private melted: Span[] = [];
+  /** 前に光を出した時刻 */ private beatT = 0;
+  /** 前のコマからの秒。場面が替わって時刻が戻ったら、1コマぶんにする */
+  private passed(t: number) {
+    const d = t - this.beatT;
+    this.beatT = t;
+    return d > 0 && d < 0.1 ? d : 1 / 60;
   }
   /** 変身の言葉を言ったか */ private spoke = false;
   /** 武器が現れる手。片手の武器は右手だけ */
@@ -484,36 +502,43 @@ export abstract class BattleFlow extends HomeFlow {
       audio.sfx('break');
       vibrate([30, 20, 80]);
     }
-    const held = p.weapon?.held;
+    const held = p.weapon?.held,
+      dt = this.passed(t),
+      F = w.fx;
+    // 弾けた直後から、武器の属性の力が手元へ渦を巻く
+    if (held && q >= 0 && t < MORPH.grown - 0.2)
+      gather(F, p.x, p.z, this.palms(), el, Math.min(1, q / (MORPH.grown - MORPH.burst)), dt);
     if (this.swing === 1 && t >= MORPH.arms && held) {
-      // 手のまわりに陣が浮かび、魔力が集まる
       this.swing = 2;
       held.grow(0.01);
       held.show(true);
       p.model.grasp = graspOf(held.id);
-      for (const h of this.palms()) {
-        B.converge(h.x, h.y, h.z, 26, 0.9, el);
-        B.ring(h.x, h.y, h.z, p.dir, 0.3, el, 0.8, true);
-      }
-      audio.sfx('warn');
+      for (const h of this.palms()) B.ring(h.x, h.y, h.z, p.dir, 0.42, el, 0.8, true);
+      audio.sfx('charge');
+      audio.cue(VOICE_OF[el.kind], 0.7, 0.8);
     }
-    if (this.swing === 2 && held) {
+    if (this.swing >= 2 && held) {
+      // 握りから先へ、属性をまといながら形になる
       const k = Math.min(1, (t - MORPH.arms) / (MORPH.grown - MORPH.arms)),
         e = k * k * (3 - 2 * k);
-      held.grow(Math.max(0.01, e));
-      for (const m of held.muzzles) B.sparks(m.x, m.y, m.z, 2, el, 1.6, 0.5);
-      if (k >= 1) {
+      if (this.swing === 2) held.grow(Math.max(0.01, e));
+      if (this.swing === 2 && k >= 1) {
         this.swing = 3;
         held.grow(1);
-        for (const m of held.muzzles) {
-          B.flare(m.x, m.y, m.z, 0.5, el, 0.3);
-          B.sparks(m.x, m.y, m.z, 12, el, 4, 0.8);
-        }
-        B.light(p.x, p.z, 4, el.a, 1.4);
-        w.fx.addShake(0.1);
+        erupt(F, p.x, p.z, p.dir, held.spans, el, 1);
+        F.ring(p.x, p.z, 4, el.b, 0.45);
+        F.shock(p.x, 1, p.z);
+        F.flash = 0.3;
+        F.addShake(0.45);
+        F.punch(0.7);
+        audio.cue(VOICE_OF[el.kind], 1);
         audio.cue('draw', 0.8);
-        vibrate(20);
+        audio.cue('boom', 0.5);
+        vibrate([30, 20, 90]);
       }
+      // 現れた後も、構えている間はまとい続ける
+      const calm = Math.max(0, 1 - Math.max(0, t - MORPH.grown) / 1.1);
+      wreathe(F, held.spans, el, this.swing === 2 ? 0.5 + 0.5 * k : 0.3 + 0.7 * calm, Math.max(0.05, e), t, dt);
     }
     if (!this.spoke && t >= MORPH.line) {
       this.spoke = true;
@@ -528,16 +553,21 @@ export abstract class BattleFlow extends HomeFlow {
       B = this.world.fx.blaze,
       el = this.player.element,
       t = this.modeT - VICTORY.wait;
-    if (!held || this.waved || t < VICTORY.melt[0]) return;
+    if (!held || this.waved) return;
+    const dt = this.passed(this.modeT),
+      [from, till] = VICTORY.melt;
     if (held.shown) {
-      for (const m of held.muzzles) B.sparks(m.x, m.y, m.z, 3, el, 1.3, 1.1);
+      // 属性が燃え立ってから、先の方からほどけていく
+      const k = Math.min(1, Math.max(0, (t - from) / (till - from)));
+      if (t >= 0) wreathe(this.world.fx, held.spans, el, Math.min(1, 0.3 + t * 2), Math.max(0.05, 1 - k), t, dt);
+      if (k < 0.9) this.melted = held.spans;
       return;
     }
     this.waved = true;
-    for (const h of this.palms()) {
-      B.flare(h.x, h.y, h.z, 0.4, el, 0.3);
-      B.sparks(h.x, h.y, h.z, 16, el, 2.2, 1.3);
-    }
+    const p = this.player;
+    erupt(this.world.fx, p.x, p.z, p.dir, this.melted, el, 0.55);
+    for (const h of this.palms()) B.flare(h.x, h.y, h.z, 0.4, el, 0.3);
+    audio.cue(VOICE_OF[el.kind], 0.8);
     audio.cue('draw', 0.5);
     vibrate(15);
   }

@@ -148,6 +148,17 @@ export class Held {
     this.model.group.updateMatrixWorld(true);
     return this.parts.filter((q) => q.visible).map((q) => q.localToWorld(new THREE.Vector3(0, this.tip, this.bore)));
   }
+  /** いま持っている全ての武器の、握りから先までの線（世界の座標）。属性の光をまとわせるのに使う */
+  get spans(): [THREE.Vector3, THREE.Vector3][] {
+    this.model.group.updateMatrixWorld(true);
+    const wide = this.halves.length ? 0.16 : 0;
+    return this.parts
+      .filter((q) => q.visible)
+      .map((q) => [
+        q.localToWorld(new THREE.Vector3(-wide, 0, 0)),
+        q.localToWorld(new THREE.Vector3(wide, this.fixed ? 0.1 : this.tip, 0)),
+      ]);
+  }
   /** 手付けの技の間、刃を台本どおりに向ける */ strict = false;
   /** 逆手に持ち替える。手の中で、くるりと回す */
   reverse(on: boolean) {

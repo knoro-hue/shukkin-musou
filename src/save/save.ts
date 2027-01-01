@@ -68,7 +68,7 @@ const defaults = (): SaveData => ({
     leftHand: false,
     fold: false,
     parts: { ...FIRST_PARTS },
-    tuned: 2,
+    tuned: 3,
     cap: 60,
     fxaa: true,
     fps: false,
@@ -92,13 +92,13 @@ class SaveStore {
         if (d.version === 1)
           this.data = { ...defaults(), ...d, settings: { ...defaults().settings, ...d.settings } } as SaveData;
         // 始めの画質を決め直した版。前の保存も、1度だけこの設定から始める
-        this.data.settings.parts = { ...FIRST_PARTS, ...(d.settings?.tuned && this.data.settings.parts) };
+        this.data.settings.parts = { ...FIRST_PARTS, ...((d.settings?.tuned ?? 0) >= 3 && this.data.settings.parts) };
         // 「自動」をなくす前の保存は、始めの設定に置き換える
         const { settings: s } = this.data;
         for (const k of Object.keys(FIRST_PARTS) as (keyof Parts)[]) s.parts[k] ||= FIRST_PARTS[k];
         // 端末を熱くしないよう、枚数の上限も1度だけ60へそろえる
         if (!CAPS.includes(s.cap) || (d.settings?.tuned ?? 0) < 2) s.cap = 60;
-        s.tuned = 2;
+        s.tuned = 3;
         if (!(this.data.style?.who in AVATARS)) this.data.style = structuredClone(PLAIN_STYLE);
         const y = this.data.style,
           life = this.data.run?.life;

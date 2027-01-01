@@ -15,8 +15,8 @@ export interface Parts {
 export type PartKey = keyof Parts;
 export const PARTS: Record<PartKey, string> = { human: '人', art: '技', field: 'フィールド', town: '建物' };
 export const GRADE3: Record<Grade3, string> = { 1: '低', 2: '中', 3: '高' };
-/** 始めの設定。人物と技をきれいに、地面と建物を軽く */
-export const FIRST_PARTS: Parts = { human: 3, art: 3, field: 1, town: 1 };
+/** 始めの設定。全部を高にする */
+export const FIRST_PARTS: Parts = { human: 3, art: 3, field: 3, town: 3 };
 /** 部屋の中では家具が目の前に来るので、背景をこれより粗くしない */
 export const ROOM_BACK = 0.65;
 /** 人物の段ごとの、画面の細かさと仕上げ */

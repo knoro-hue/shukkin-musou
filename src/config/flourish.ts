@@ -68,4 +68,4 @@ export const SHOWS: Record<StyleId, Show> = {
  * 変身の流れ（秒）。burst で光が弾けて姿が変わり、arms から grown の間に、魔力が手の中で武器の形になる。
  * 構えは、戦いの構えそのもの。言葉を言い終えたら end で戦いが始まる
  */
-export const MORPH = { burst: 0.74, arms: 1.12, grown: 1.55, line: 1.5, end: 3, skip: 0.35 };
+export const MORPH = { burst: 0.74, arms: 1.15, grown: 1.85, line: 1.95, end: 3.5, skip: 0.35 };
