@@ -3,7 +3,7 @@ import { GRADES } from '../config/look';
 import { cheapShadows } from '../render/materials';
 import { Post } from '../render/post';
 import { Shade } from '../render/shade';
-import { ART, FIRST_PARTS, BACK, GLOW, HUMAN, ROOM_BACK, STILL_RATIO, NEAR, TIER, type Parts } from '../render/tier';
+import { ART, FIRST_PARTS, BACK, GLOW, HUMAN, ROOM_BACK, NEAR, TIER, type Parts } from '../render/tier';
 
 /** 練習で描く物だけを写す層 */
 const DRILL = 30;
@@ -88,16 +88,8 @@ export class Display {
   back(k: 'field' | 'town', indoor = false) {
     return Math.max(BACK[this.parts[k]], indoor ? ROOM_BACK : 0);
   }
-  /** 止め絵の寄りか。動きの無い間だけ、画面いっぱいの細かさで描く */
-  set still(on: boolean) {
-    if (on === this.calm) return;
-    this.calm = on;
-    this.apply();
-  }
-  private calm = false;
   private get grade() {
-    const { level, ratio: usual } = HUMAN[this.parts.human],
-      ratio = this.calm ? Math.max(usual, STILL_RATIO[this.parts.human]) : usual;
+    const { level, ratio } = HUMAN[this.parts.human];
     return { level, ratio: Math.min(ratio, window.devicePixelRatio || 1) };
   }
   private apply() {

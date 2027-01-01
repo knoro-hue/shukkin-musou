@@ -425,7 +425,6 @@ export abstract class Flow {
   protected setMode(m: Mode) {
     if (m !== 'victory') {
       this.ui.boast(null);
-      this.display.still = false;
     }
     if (m !== 'play') {
       this.player.stopSpecial();
@@ -481,7 +480,10 @@ export abstract class Flow {
     w.fx.clear();
     w.loot.clear();
     this.story.clear();
-    if (w.stage) w.stage.dispose();
+    const was = w.stage as Stage | undefined,
+      // 題名の後ろに見えている街から、そのまま始める。作り直すと、画面が1秒近く止まる
+      keep = !!was && id !== 'home' && was.def === STAGES[stageIndex(id)] && was.evening === this.evening && was.fresh;
+    if (was && !keep) was.dispose();
     this.stageI = stageIndex(id);
     this.jokerTold = false;
     this.crestT = this.crestN = 0;
@@ -489,8 +491,10 @@ export abstract class Flow {
     this.sagaFight = false;
     const d = this.def,
       out = d.theme === 'akiba';
-    w.stage = new Stage(d, this.evening, this.life.room);
-    w.scene.add(w.stage.group);
+    if (!keep) {
+      w.stage = new Stage(d, this.evening, this.life.room);
+      w.scene.add(w.stage.group);
+    }
     w.outdoor(out);
     Springs.air.set(...AIR[id]);
     this.inside = out && inHall(this.player.x, this.player.z);
@@ -502,8 +506,8 @@ export abstract class Flow {
     w.cam.room = out ? null : { minX: -d.half + 0.35, maxX: d.half - 0.35, minZ: d.zMin + 0.4, maxZ: d.zMax + 1 };
     this.story.load(d.id);
     this.stageLight();
-    if (out) w.bake(this.display.renderer);
-    else w.dropShadow();
+    if (!out) w.dropShadow();
+    else if (!keep) w.bake(this.display.renderer);
     rest(w.scene, [...peopleMaps(), ...streetPhotos(out)]);
     void this.display.prepare(w.scene, w.cam.cam);
     this.display.upload(w.scene, w.cam.cam);

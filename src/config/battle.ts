@@ -144,8 +144,8 @@ export const FIGHT_MIN = 3;
 export const LUNGE = { step: 0.85, back: 0.6, quick: 1.12 };
 /** 戦いへの突入。どの武器を持っていても、刀の一閃で画面を切り裂く。武器ごとの違いは、戦いの場で構える所から出す */
 export const ENCOUNTER = {
-  /** 使う刀と振り */ arm: 'harisen' as GearId,
-  swing: 'cross' as SwingRef,
+  /** 素手の一撃。武器は、変身してから魔力で出す */ arm: 'fists' as GearId,
+  swing: 'straight' as SwingRef,
   /** 振りかぶって止まる / 当たった瞬間に止まる / 止まってから画面が切れるまで（秒） */ hold: 0.12,
   stop: 0.1,
   keep: 0.5,

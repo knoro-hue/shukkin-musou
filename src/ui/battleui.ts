@@ -222,7 +222,14 @@ export abstract class BattleUi extends SheetUi {
       e.style.transform = `translate(${Math.max(edge, Math.min(W - edge, p.x * W))}px, ${Math.max(0.17, p.y) * H}px) translate(-50%, -100%)`;
       this.set(`foeN${i}`, p.name + p.weak, () => {
         const b = e.firstElementChild!;
-        putName(b, p.name);
+        // レベルは小さく、名前を主役に
+        const [, lv, name] = /^(Lv\d+) (.*)$/.exec(p.name) ?? [];
+        putName(b, name ?? p.name);
+        if (lv) {
+          const small = document.createElement('small');
+          small.textContent = lv;
+          b.prepend(small);
+        }
         if (!p.weak) return;
         const tag = document.createElement('em');
         tag.textContent = `弱点 ${ELEMENT[p.weak].mark}`;

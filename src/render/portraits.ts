@@ -114,6 +114,9 @@ function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: 
     m = heroModel(cut, outfit);
   m.paint(AVATAR.colors);
   AVATAR.body?.wear(m);
+  // 技のカットインは、戦う姿の顔。会話の決め台詞は、いまの姿のまま
+  const form = AVATAR.body?.form;
+  if (shot === BAND_SHOT) AVATAR.body?.turn('armed');
   m.speech = { vowels: [0, 0, 0, 0, 0], mien };
   m.group.rotation.y = shot.turn;
   scene.add(m.group);
@@ -141,6 +144,7 @@ function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: 
   r.clear();
   r.render(scene, cam);
   beauty?.end();
+  if (form) AVATAR.body?.turn(form);
   AVATAR.body?.goHome();
   m.dispose();
   r.setRenderTarget(old);

@@ -50,6 +50,7 @@ export class Stage {
   private toon = toonMaterial();
   /** 1つだけ置く物の塗り。群れと分けて、描くたびの命令の選び直しを防ぐ */ private solo = toonMaterial();
   private o = new THREE.Object3D();
+  /** まだ何も壊れておらず、作ったときのままか。同じ場所から始めるなら、作り直さずに使い回せる */ fresh = true;
   /** 街を動かすコマか、動かしていない時間（秒） */ private beat = false;
   private late = 0;
   /** 技の光を受ける床 */ readonly lit = new FloorGlow();
@@ -57,7 +58,7 @@ export class Stage {
 
   constructor(
     readonly def: StageDef,
-    evening = false,
+    readonly evening = false,
     room?: Room,
   ) {
     this.bounds = { minX: def.minX ?? -def.half, maxX: def.half, minZ: def.zMin, maxZ: def.zMax };
@@ -207,6 +208,7 @@ export class Stage {
 
   /** 壊れたら true */
   damageProp(p: Prop, dmg: number): boolean {
+    this.fresh = false;
     if (!p.alive) return false;
     p.hp -= dmg;
     p.wobble = 0.3;
@@ -307,6 +309,7 @@ export class Stage {
     return this.scenery.ground;
   }
   takeWalker(x: number, z: number, r: number, peek = false) {
+    if (!peek) this.fresh = false;
     return this.scenery.takeWalker?.(x, z, r, peek) ?? null;
   }
 
@@ -320,12 +323,14 @@ export class Stage {
 
   /** 紋章を灯して扉を開ける */
   lightCrests(n: number): number {
+    if (n) this.fresh = false;
     const c = this.scenery.crests ?? [];
     for (; this.litCount < Math.min(n, c.length); this.litCount++)
       c[this.litCount].color.copy(c[this.litCount].userData.lit as THREE.Color);
     return this.litCount;
   }
   openDoor(instant = false) {
+    this.fresh = false;
     if (this.doorState === 'none') return;
     if (instant) {
       this.lightCrests(3);

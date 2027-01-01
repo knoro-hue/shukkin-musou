@@ -176,6 +176,12 @@ export class Held {
   private get fixed() {
     return this.id in WORN;
   }
+  /** 魔力が武器の形になる度合い（0〜1）。握りから先へ伸びる */
+  grow(k: number) {
+    this.form = k;
+    if (this.fixed) for (const q of this.parts) q.scale.setScalar(Math.max(0.01, k));
+  }
+  private form = 1;
   /** 武器ごと隠す、出す。変身の前は、武器を持っていない姿を見せる */
   show(on: boolean) {
     if (this.fixed) this.knuckles(on);
@@ -350,7 +356,9 @@ export class Held {
         part.quaternion.slerp(this.mounts[0].q, w);
       }
       // しまう場所では小さく見せる物も、手では元の大きさ
-      part.scale.setScalar(1);
+      if (this.form >= 1) part.scale.setScalar(1);
+      else if (this.halves.length) part.scale.setScalar(Math.max(0.01, this.form));
+      else part.scale.set(0.5 + this.form * 0.5, Math.max(0.01, this.form), 0.5 + this.form * 0.5);
     }
     if (this.takeT >= 0 && (this.takeT += dt) > VICTORY.settle) this.takeT = -1;
   }

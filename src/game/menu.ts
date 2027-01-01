@@ -208,7 +208,8 @@ export abstract class MenuFlow extends BattleFlow {
     this.demo = null;
     if (this.ui.onColor) p.dropWeapon();
     else {
-      p.draw();
+      // 技は、戦う姿で見せる
+      p.reveal();
       this.demo = { t: 0 };
     }
     this.world.salon(true, 0, 6.5);

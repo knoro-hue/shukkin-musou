@@ -25,8 +25,6 @@ export const HUMAN: Record<Grade3, { level: Level; ratio: number }> = {
   2: { level: 'mid', ratio: 1.4 },
   3: { level: 'full', ratio: 1.75 },
 };
-/** 勝利の止め絵の細かさ。顔と服が大きく写り、敵も技も無いので上げられる。上げすぎると、端末の記憶が足りずに落ちる */
-export const STILL_RATIO: Record<Grade3, number> = { 1: 1.4, 2: 2, 3: 2.5 };
 /** 技の粒の量 */
 export const ART: Record<Grade3, number> = { 1: 0.4, 2: 0.7, 3: 1 };
 /** 背景の、画面に対する細かさ。人物より粗く描いて重ねる */

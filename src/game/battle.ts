@@ -18,6 +18,7 @@ import type { EnemyId } from '../config/enemies';
 import { DEBT } from '../config/grow';
 import { LIFE } from '../config/life';
 import { SHADOW } from '../config/look';
+import { graspOf } from '../render/held';
 import { renderCat, renderMenace } from '../render/portraits';
 import { JOKER, RIVALS, VILLAINS } from '../config/rivals';
 import { MAX_FOES } from '../config/tuning';
@@ -231,12 +232,10 @@ export abstract class BattleFlow extends HomeFlow {
       this.world.cam.focus = this.behind(q);
       this.world.cam.cut();
       p.dropWeapon();
-      p.draw(true, ENCOUNTER.arm);
-      audio.cue('draw', 0.9);
       const ref = ENCOUNTER.swing,
         blade = bladeOf(ref),
         pace = timeOf(blade, p.style.quick * LUNGE.quick),
-        go = Math.hypot(q.x - p.x, q.z - p.z) - p.reachOf(ref, 0.45);
+        go = Math.hypot(q.x - p.x, q.z - p.z) - p.reachOf(ref, 0.45, true);
       p.vivid = false;
       this.lunge = { ref, blade, pace, x: p.x, z: p.z, go: Math.max(0, go), at: pace.lead + ENCOUNTER.hold };
     } else this.battle.step = 'shut';
@@ -286,7 +285,7 @@ export abstract class BattleFlow extends HomeFlow {
     }
     return { x, y: up + V.look, z, height: up + V.up, ...best };
   }
-  /** 街で斬りかかる一撃：動き、始まりの場所、進む距離、当たる時刻 */
+  /** 街で殴りかかる一撃：動き、始まりの場所、進む距離、当たる時刻 */
   private lunge: {
     ref: SwingRef;
     blade: Blade;
@@ -296,7 +295,7 @@ export abstract class BattleFlow extends HomeFlow {
     go: number;
     at: number;
   } | null = null;
-  /** 斬りかかる姿勢。溜めで後ろ足に乗り、全身で踏み込んで振り抜く */
+  /** 殴りかかる姿勢。溜めで後ろ足に乗り、全身で踏み込んで振り抜く */
   protected lungePose() {
     const p = this.player,
       L = this.lunge;
@@ -342,7 +341,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.ui.slash(true, this.display.canvas);
   }
 
-  /** 出会いの場面：刀で斬りかかる → 画面が切り裂かれる → 敵の紹介 */
+  /** 出会いの場面：素手で殴りかかる → 画面が切り裂かれる → 敵の紹介 */
   protected updateEncounter() {
     const b = this.battle!,
       w = this.world,
@@ -357,7 +356,6 @@ export abstract class BattleFlow extends HomeFlow {
       }
       if (this.modeT >= at && this.swing === 1) {
         this.swing = 2;
-        p.arc(this.lunge!.blade, true);
         const x = p.x + (q.x - p.x) * 0.75,
           z = p.z + (q.z - p.z) * 0.75;
         w.fx.blaze.streak(x, 1.3, z, 7, 0.34, p.hue, 0.3);
@@ -402,6 +400,7 @@ export abstract class BattleFlow extends HomeFlow {
     this.setMode('encounter');
     this.battle!.step = 'morph';
     this.swing = 0;
+    this.spoke = false;
     this.input.setEnabled(true);
     this.ui.versus(null);
     p.conceal();
@@ -436,12 +435,24 @@ export abstract class BattleFlow extends HomeFlow {
       fov: 40,
     };
   }
-  /** 変身の体の動き */
+  /** 変身の体の動き。弾けた後は、戦いの構えにそのまま入る */
   protected morphPose() {
     const p = this.player,
       t = this.modeT;
-    if (t < MORPH.burst) p.keyed('key:veil', t);
-    else p.keyed(`key:${SHOWS[p.styleId].draw}`, t - MORPH.burst);
+    if (t < MORPH.arms) p.keyed('key:veil', t);
+    else {
+      if (p.weapon) p.weapon.held.strict = false;
+      p.model.pose(p.stance, this.world.time, 9);
+    }
+  }
+  /** 変身の言葉を言ったか */ private spoke = false;
+  /** 武器が現れる手。片手の武器は右手だけ */
+  private palms() {
+    const { id } = this.player.weapon!,
+      { bone } = this.player.model;
+    return (id === 'rulers' || id === 'fists' ? [bone.handR, bone.handL] : [bone.handR]).map((b) =>
+      b.getWorldPosition(new THREE.Vector3()),
+    );
   }
   private updateMorph() {
     const w = this.world,
@@ -456,7 +467,8 @@ export abstract class BattleFlow extends HomeFlow {
     if (this.swing === 0 && q >= 0) {
       // 光が弾け、スーツが散って、戦う姿になる
       this.swing = 1;
-      p.reveal();
+      // 先に姿だけ変わる。武器は、このあと手の中に現れる
+      p.change('armed');
       w.cam.cut();
       B.pillar(p.x, p.z, 0.75, 7, el, 0.55);
       B.dome(p.x, 0.9, p.z, 1.9, el, 0.5);
@@ -472,19 +484,45 @@ export abstract class BattleFlow extends HomeFlow {
       audio.sfx('break');
       vibrate([30, 20, 80]);
     }
-    if (this.swing === 1 && q >= S.arc.draw - 0.06) {
+    const held = p.weapon?.held;
+    if (this.swing === 1 && t >= MORPH.arms && held) {
+      // 手のまわりに陣が浮かび、魔力が集まる
       this.swing = 2;
-      this.sweep(S.arc.draw);
-      audio.cue('draw', 0.9);
+      held.grow(0.01);
+      held.show(true);
+      p.model.grasp = graspOf(held.id);
+      for (const h of this.palms()) {
+        B.converge(h.x, h.y, h.z, 26, 0.9, el);
+        B.ring(h.x, h.y, h.z, p.dir, 0.3, el, 0.8, true);
+      }
+      audio.sfx('warn');
     }
-    if (this.swing === 2 && t >= MORPH.line) {
-      this.swing = 3;
+    if (this.swing === 2 && held) {
+      const k = Math.min(1, (t - MORPH.arms) / (MORPH.grown - MORPH.arms)),
+        e = k * k * (3 - 2 * k);
+      held.grow(Math.max(0.01, e));
+      for (const m of held.muzzles) B.sparks(m.x, m.y, m.z, 2, el, 1.6, 0.5);
+      if (k >= 1) {
+        this.swing = 3;
+        held.grow(1);
+        for (const m of held.muzzles) {
+          B.flare(m.x, m.y, m.z, 0.5, el, 0.3);
+          B.sparks(m.x, m.y, m.z, 12, el, 4, 0.8);
+        }
+        B.light(p.x, p.z, 4, el.a, 1.4);
+        w.fx.addShake(0.1);
+        audio.cue('draw', 0.8);
+        vibrate(20);
+      }
+    }
+    if (!this.spoke && t >= MORPH.line) {
+      this.spoke = true;
       this.ui.boast(S.line);
       audio.say(p.hero, S.say);
     }
     if (t >= MORPH.end) this.engage();
   }
-  /** 構えや決めで武器を振った瞬間の、光と音 */
+  /** 決めで武器を振った瞬間の、光と音 */
   private sweep(power: number) {
     const w = this.world,
       p = this.player,
@@ -865,7 +903,6 @@ export abstract class BattleFlow extends HomeFlow {
       w.cam.shot = null;
       w.cam.cut();
       AVATAR.body?.calm();
-      this.display.still = true;
       audio.play('result');
       // 決め台詞。同じ言葉を続けない
       const L = HEROES[p.hero].win;
@@ -873,7 +910,7 @@ export abstract class BattleFlow extends HomeFlow {
       audio.say(p.hero, `win-${this.boast + 1}`);
       this.ui.boast(L[this.boast]);
     }
-    if (!this.waved && this.modeT - VICTORY.wait >= SHOWS[p.styleId].arc.win - 0.05) {
+    if (!this.waved && this.modeT - VICTORY.wait >= SHOWS[p.styleId].arc - 0.05) {
       this.waved = true;
       this.sweep(0.6);
     }

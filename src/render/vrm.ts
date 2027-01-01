@@ -106,13 +106,14 @@ const SIDES = [
     [/Hair_Ahoge/, 0.16],
     [/Hair_Side/, 0.16],
     [/Hair_Back/, 0.3],
-    [/SleeveFrill/, 0.3],
+    [/SleeveFrill/, 0.14],
     [/Sleeve/, 0.14],
     [/Bust/, 0.1],
-    [/Skirt_\d_1/, 0.26],
-    [/Skirt/, 0.16],
-    [/Boots/, 0.3],
+    [/Skirt_\d_1/, 0.6],
+    [/Skirt/, 0.4],
+    [/Boots/, 0.08],
   ],
+  /** 太ももを後ろへ送る量と、裾のあたりでなじませる高さ（素材の座標、m） */ TUCK = { back: 0.09, hem: [0.47, 0.58] },
   /** これより大きく離れたら、飛んだとみなして揺れを止める（m） */ JUMP = 0.8,
   A = new THREE.Vector3(),
   B = new THREE.Vector3(),
@@ -399,11 +400,40 @@ export class VrmBody {
     // 描く直前の行列の更新に合わせて、骨を写す。元の骨は先に更新済み（rig.ts で前に入れてある）
     this.group.updateMatrixWorld = (force?: boolean) => {
       THREE.Group.prototype.updateMatrixWorld.call(this.group, force);
-      if (this.busy || !this.host) return;
+      if (this.busy || !this.host || this.settled(this.host)) return;
       this.busy = true;
       this.follow(this.host);
       this.busy = false;
     };
+  }
+
+  /** 前に写したときの、ゲームの骨と立ち位置 */ private seen = new Float32Array(128);
+  /** 時間も姿勢も、前に写したときから変わっていないか。1コマに何度も描くうちの、2回目からを省く */
+  private settled(m: CharModel) {
+    const S = this.seen;
+    let n = 0,
+      same = this.pending === 0 && this.calmN === 0;
+    const put = (v: number) => {
+      const f = Math.fround(v);
+      if (S[n] !== f) {
+        S[n] = f;
+        same = false;
+      }
+      n++;
+    };
+    for (const b of m.bones) {
+      const { x, y, z, w } = b.quaternion;
+      put(x);
+      put(y);
+      put(z);
+      put(w);
+    }
+    const p = m.bones[0].position;
+    put(p.x);
+    put(p.y);
+    put(p.z);
+    for (const v of this.group.matrixWorld.elements) put(v);
+    return same;
   }
 
   /** 体つきの倍率。自分のVRMは女性用の値 */
@@ -837,6 +867,14 @@ export class VrmBody {
           // 全部の束がそろって、毛先だけわずかに揺れる
           if (aHair.x > 0.) transformed += hairFlow(vec4(aHair.xy, .618, aHair.w), uBreath, .25) * aHair.x * aHair.x * uWave * vec3(uTurned, 1., uTurned);`,
         );
+      // スカートに隠れる太ももは、奥行きだけを少し後ろへ送る。踏み込んでも、脚が布を突き抜けて見えない
+      if (this.part === 'all' && /Body_\d+_SKIN/.test(s.name)) {
+        const end = s.vertexShader.lastIndexOf('}');
+        s.vertexShader = `${s.vertexShader.slice(0, end)}
+          float tucked = ${TUCK.back.toFixed(3)} * smoothstep(${TUCK.hem[0].toFixed(3)}, ${TUCK.hem[1].toFixed(3)}, position.y) * (1. - smoothstep(.9, 1., position.y));
+          if (tucked > 0.) { vec4 deep = projectionMatrix * (mvPosition - vec4(0., 0., tucked, 0.)); gl_Position.z = deep.z / deep.w * gl_Position.w; }
+        ${s.vertexShader.slice(end)}`;
+      }
       embellish(s);
       s.needsUpdate = true;
     }
@@ -850,6 +888,11 @@ export class VrmBody {
       m.parent!.add(c);
       for (const L of Object.values(this.forms)) if (L.includes(m)) L.push(c);
     }
+    // 描く順を決めるだけの大きさ。任せると、全部の頂点を骨で動かして測り、初めて見せる瞬間に止まる
+    this.vrm.scene.traverse((o) => {
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh)
+        (o as THREE.SkinnedMesh).boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2);
+    });
     this.turn(this.form);
   }
   /** 揺れの骨と、元の向き、そこから曲がってよい角度（rad） */
@@ -865,6 +908,8 @@ export class VrmBody {
     for (const [b, rest, most] of this.bends) {
       const a = b.quaternion.angleTo(rest);
       if (a > most * 0.4) b.quaternion.slerp(rest, 1 - (most * Math.tanh(a / most)) / a);
+      // 揺れの骨は、自分では行列を作り直さない（matrixAutoUpdate が切ってある）。ここで作らないと、次に描くときまで効かない
+      b.updateMatrix();
     }
   }
   /** ゲームのモデルに重ねる。null なら外す */
@@ -1140,7 +1185,8 @@ export class VrmBody {
       this.vrm.springBoneManager?.reset();
       for (let i = 0; i < 30; i++) this.vrm.update(1 / 60);
     } else this.vrm.update(far ? 0 : dt);
-    this.tame();
+    // 1コマに影・輪郭・本番と何度も呼ばれる。時間が進んだ1回だけ抑える。呼ばれるたびに抑えると、コマごとに形が変わる
+    if (dt || far) this.tame();
     if (this.gaze) {
       const [yaw, up] = this.gaze,
         k = Math.PI / 180;

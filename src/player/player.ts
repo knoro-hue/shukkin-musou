@@ -252,6 +252,7 @@ export class Player {
     if (!this.weapon) this.draw(true);
     const { held, id } = this.weapon!;
     held.equip();
+    held.grow(1);
     held.show(true);
     this.model.grasp = graspOf(id);
   }
@@ -285,9 +286,9 @@ export class Player {
     for (const c of m.carry) c.k = 0;
   }
   /** その振りで届く、相手の中心までの距離。素手は腕の長さ、武器は武器の長さで決まる */
-  reachOf(ref: SwingRef, radius: number) {
+  reachOf(ref: SwingRef, radius: number, bare = false) {
     const body = Math.min(1.1, radius);
-    if (this.styleId === 'fists' || bladeOf(ref).s.foot)
+    if (bare || this.styleId === 'fists' || bladeOf(ref).s.foot)
       return Math.max(BARE.min, this.model.ahead(`swing:${ref}`) + BARE.skin) + Math.max(0, body - BARE.body);
     return Math.min(1.5, GAP[this.styleId]) * (STYLES[this.styleId].far ? 0.7 : 1) + body;
   }
