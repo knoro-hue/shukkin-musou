@@ -51,10 +51,10 @@ export const TRAITS: Record<TraitId, { name: string; base: number; unit: '%' | '
   guard: { name: '被ダメージ', base: 0.015, unit: '%', cut: true },
   regen: { name: '毎番の回復', base: 0.004, unit: '%' },
   leech: { name: '体力吸収', base: 0.004, unit: '%' },
-  zeal: { name: '闘気の上限', base: 0.06, unit: '%' },
-  fury: { name: '闘気のたまり', base: 0.06, unit: '%' },
+  zeal: { name: 'リミット最大', base: 0.06, unit: '%' },
+  fury: { name: 'リミット増加', base: 0.06, unit: '%' },
   haste: { name: '技の待ち', base: 0.02, unit: '%', cut: true },
-  calm: { name: '最終奥義の闘気', base: 0.02, unit: '%', cut: true },
+  calm: { name: '奥義の必要量', base: 0.02, unit: '%', cut: true },
   tech: { name: '技の威力', base: 0.05, unit: '%' },
   elem: { name: '属性の力', base: 0.08, unit: '%' },
   money: { name: 'お金', base: 0.06, unit: '%' },
@@ -74,7 +74,7 @@ export const POINT: Record<PathId, Partial<Traits>> = {
   int: { tech: 0.01, grand: 0.01, elem: 0.006, fury: 0.003, haste: 0.002, calm: 0.0015 },
   luck: { money: 0.005, shard: 0.005, rare: 0.01 },
 };
-/** 体力1あたりの最大HPの割合と、知力1あたりの闘気の上限 */
+/** 体力1あたりの最大HPの割合と、知力1あたりのリミットの上限 */
 export const VIT_HP = 0.01;
 export const INT_CAP = 0.5;
 /** 量を文字にする */
@@ -98,8 +98,8 @@ export const ABILITIES = {
   breaker: ['粉砕', '体勢を崩した相手への威力が50%上がる'],
   triple: ['連撃の極み', '通常攻撃の手数が、さらに1回増える'],
   opening: ['一番槍', '戦いの最初の攻撃が、必ず会心になる'],
-  spirit: ['闘魂', '会心が出るたびに、闘気が5たまる'],
-  probe: ['急所突き', '弱点を突くたびに、闘気が4たまる'],
+  spirit: ['闘魂', '会心が出るたびに、リミットが5たまる'],
+  probe: ['急所突き', '弱点を突くたびに、リミットが4たまる'],
   gale: ['疾風', '自分の番が3回来るたびに、続けてもう1度動ける'],
   sure: ['心眼の極み', '通常攻撃が、必ず会心になる'],
   phoenix: ['不死鳥', '1戦に1度、倒れてもHP50%で立ち上がる'],
@@ -110,28 +110,28 @@ export const ABILITIES = {
   brim: ['満ちる意欲', '戦いの最初に使う技は、待ちなしでもう一度使える'],
   arts: ['奥伝', '技の威力が40%上がる'],
   prism: ['精霊の加護', '属性の力が2倍になる'],
-  ignite: ['闘気開放', '戦いが始まると、闘気が50回復する'],
-  ember: ['闘気の極み', '最終奥義を使っても、闘気が50は残る'],
+  ignite: ['リミット開放', '戦いが始まると、リミットが50回復する'],
+  ember: ['リミットの極み', '最終奥義を使っても、リミットが50は残る'],
   rich: ['黄金', '手に入るお金が50%増える'],
   lure: ['招き猫', '珍しい敵が、2倍現れやすくなる'],
   jewel: ['錬金の極意', '猫錬金で、AとSの能力が2倍出やすくなる'],
   mine: ['採掘', '手に入るカケラが50%増える'],
   jackpot: ['黄金の極み', 'お金・カケラが、さらに1.5倍になる'],
-  combo: ['闘心', '通常攻撃でたまる闘気が2倍になる'],
-  insight: ['不動の構え', '防御で攻撃を受けるたびに、闘気が8たまる'],
+  combo: ['闘心', '通常攻撃でたまるリミットが2倍になる'],
+  insight: ['不動の構え', '防御で攻撃を受けるたびに、リミットが8たまる'],
   refund: ['余力', '技で倒すと、その技を待ちなしでもう一度使える'],
-  spring: ['闘気の泉', '自分の番のたびに、闘気が5たまる'],
+  spring: ['リミットの泉', '自分の番のたびに、リミットが5たまる'],
   feast: ['狩人', '敵を倒すたびに、HPが10%回復する'],
 } satisfies Record<string, [string, string]>;
 
-/** 能力値といっしょに身につく、おまけの力。zeal は闘気と技の待ちの後押し、cut は技ごとの待ちの短縮、gift は武器ごとに違う能力（arms.ts の GIFTS） */
+/** 能力値といっしょに身につく、おまけの力。zeal はリミットと技の待ちの後押し、cut は技ごとの待ちの短縮、gift は武器ごとに違う能力（arms.ts の GIFTS） */
 export type BoonId = 'zeal1' | 'zeal2' | 'zeal3' | 'zeal4' | 'zeal5' | 'gift1' | 'gift2' | 'gift3' | Cut;
 /** 技1〜技6の待ちを1ターン縮める */
 export type Cut = 'cut1' | 'cut2' | 'cut3' | 'cut4' | 'cut5' | 'cut6';
 const ZEALS: Record<string, [string, string]> = {
-  zeal1: ['闘気の火種', `戦いが始まるたびに、闘気が${BOOST.start}たまる`],
-  zeal2: ['闘気循環', `闘気が、${Math.round((BOOST.gain - 1) * 100)}%多くたまる`],
-  zeal3: ['限界突破', `闘気の上限が${BOOST.cap}増える`],
+  zeal1: ['リミットの火種', `戦いが始まるたびに、リミットが${BOOST.start}たまる`],
+  zeal2: ['リミット循環', `リミットが、${Math.round((BOOST.gain - 1) * 100)}%多くたまる`],
+  zeal3: ['限界突破', `リミットの最大値が${BOOST.cap}増える`],
   zeal4: ['無駄なき太刀筋', `「技」の待ちが${Math.round((1 - BOOST.thrift) * 100)}%短くなる`],
   zeal5: ['勝鬨', '「技」で倒すと、その技の待ちが半分になる'],
 };

@@ -48,7 +48,7 @@ export abstract class RoomUi extends CatUi {
     a.view(s);
     const gain = (v: number) => (v ? `<i class="${v < 0 ? 'down' : 'up'}">${v < 0 ? '−' : '+'}${Math.abs(v)}</i>` : '');
     this.open(
-      `<div class="to-side purse"><b>${yen(l.money)}</b><p>快適さ ${comfort(now)}${gain(comfort(now) - comfort(l.room))}　体力+${easeHp(now)}　闘気+${easeFury(now)}${catComfort(now) ? `　猫+${catComfort(now)}` : ''}</p></div>
+      `<div class="to-side purse"><b>${yen(l.money)}</b><p>快適さ ${comfort(now)}${gain(comfort(now) - comfort(l.room))}　体力+${easeHp(now)}　リミット+${easeFury(now)}${catComfort(now) ? `　猫+${catComfort(now)}` : ''}</p></div>
       <div class="to-side slots">${SLOT_IDS.map((q) => `<button class="btn tab${q === s ? ' on' : ''}" data-a="slot-${q}">${SLOTS[q]}</button>`).join('')}</div>
       <div class="to-side grid goods">${list.map((q, i) => `<button class="btn item${i === at ? ' on' : ''}" data-a="item${i}"><b>${q.name}</b><small>${l.room[s] === i ? '使用中' : l.furniture[s].includes(i) ? '持っている' : yen(q.price)}</small></button>`).join('')}</div>
       <p class="to-side">${d.note}（快適さ+${d.ease}）</p>

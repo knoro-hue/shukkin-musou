@@ -53,7 +53,7 @@ export const OUTFITS: Record<OutfitId, OutfitDef> = {
     power: 1.3,
     taken: 1,
     skill: '勝負の日',
-    note: '喧嘩の始めに、闘気が40たまる',
+    note: '喧嘩の始めに、リミットが40たまる',
     value: 40,
   },
   double: {

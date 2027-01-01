@@ -1,5 +1,5 @@
 /** モデルと服の素材を、端末に入れておく。中身を替えたら番号を上げると、次に開いたときに入れ直す */
-const SHELF = 'shukkin-assets-3';
+const SHELF = 'shukkin-assets-4';
 /** 名前に中身の印が入る素材（kit.ts）の置き場 */
 export const KIT = 'shukkin-kit';
 const going = new Map<string, Promise<ArrayBuffer>>();

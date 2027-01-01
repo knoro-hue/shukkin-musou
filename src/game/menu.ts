@@ -364,7 +364,7 @@ export abstract class MenuFlow extends BattleFlow {
     const p = this.player;
     this.ui.bag(
       this.life,
-      () => `体力 ${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}　闘気 ${Math.floor(p.fury)}`,
+      () => `体力 ${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}　リミット ${Math.floor(p.fury)}`,
       (id) => {
         const d = ITEMS[id];
         if (p.hp >= p.maxHp && (!d.fury || p.fury >= p.furyTop)) return 'いまは使わなくてよい';

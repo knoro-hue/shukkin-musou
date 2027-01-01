@@ -79,7 +79,7 @@ export class Player {
   dir = Math.PI;
   radius = PLAYER.radius;
   hp = PLAYER.hp;
-  /** 闘気。奥義と最終奥義に使う。戦いの後も残る */ fury = 0;
+  /** リミット。奥義と最終奥義に使う。戦いの後も残る */ fury = 0;
   /** 成長で変わる最大体力と威力 */
   maxHp = PLAYER.hp;
   power = 1;
@@ -162,11 +162,11 @@ export class Player {
       (this.hp <= this.maxHp / 2 ? 1 + this.fx('rage') : 1)
     );
   }
-  /** 最終奥義に使う闘気。結晶盤で軽くなる */
+  /** 最終奥義に使うリミット。結晶盤で軽くなる */
   get furyCost() {
     return Math.round(FURY.arte * (1 - this.traits.calm));
   }
-  /** 闘気の上限。はじめは最終奥義の2回分で、知力と結晶盤で増える */
+  /** リミットの上限。はじめは最終奥義の2回分で、知力と結晶盤で増える */
   get furyTop() {
     return Math.round(
       (FURY.top + (this.mine.boons.includes('zeal3') ? BOOST.cap : 0) + this.traits.int * INT_CAP) *
@@ -180,7 +180,7 @@ export class Player {
       this.arm.gauge *
       (1 + this.traits.fury) *
       (1 + this.fx('fury')) *
-      // 風の属性は、闘気がたまりやすい
+      // 風の属性は、リミットがたまりやすい
       (this.element.kind === 'wind' ? INFUSE.fury : 1) *
       (this.has('zeal2') ? BOOST.gain : 1);
     this.fury = Math.min(Math.max(this.fury, this.furyTop), this.fury + add);
@@ -475,7 +475,7 @@ export class Player {
     this.fury = Math.max(this.fury, Math.min(this.furyTop, this.fury + fury));
     w.fx.mend(this.x, this.z, this.model.height, 0.8);
     if (hp >= 1) w.events.popup(`+${Math.round(hp)}`, this.x, 1.75, this.z, 'heal');
-    if (fury) w.events.popup(`闘気+${fury}`, this.x, 2.75, this.z, 'word');
+    if (fury) w.events.popup(`リミット+${fury}`, this.x, 2.75, this.z, 'word');
     audio.sfx('heal');
   }
   heal(v: number) {

@@ -31,8 +31,8 @@ def put(x, like, **kw):
     if kw.get('target') == 34962 and a['type'] == 'VEC3' and a['componentType'] == 5126: accs[-1].update(min=x.min(0).tolist(), max=x.max(0).tolist())
     return len(accs) - 1
 
-# 耳飾りと、服に隠れる下着は使わない
-GONE = {'Headparts', 'Underwear_Bustier', 'Underwear_Panty'}
+# 耳飾りと、腰に下げた単眼鏡とその紐、服に隠れる下着は使わない
+GONE = {'Headparts', 'Scope', 'Scope_String', 'Underwear_Bustier', 'Underwear_Panty'}
 mats, props = [], []
 def material(i, name):
     """元の材質を、新しい名前で写す。ゲームは名前で塗り方を決める"""

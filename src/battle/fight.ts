@@ -72,7 +72,7 @@ export class Fight {
     this.turns = this.turns.filter((t) => t.key !== PAL);
     this.queue();
   }
-  /** 次の段へ。技の待ちと闘気は、ここで整える */
+  /** 次の段へ。技の待ちとリミットは、ここで整える */
   private advance() {
     if (!this.lesson) return;
     const next = LESSONS[LESSONS.indexOf(this.lesson) + 1];
@@ -195,7 +195,7 @@ export class Fight {
       return `${TEXT.sealed[c.kind]}。あと${this.sealed[c.kind]}番`;
     if (c.kind === 'tech' && this.left(c.m)) return `あと${this.left(c.m)}ターンで使える`;
     if (c.kind === 'special') {
-      if (!p.arteReady || this.w.practice === 'calm') return `闘気が${p.furyCost}たまると使える`;
+      if (!p.arteReady || this.w.practice === 'calm') return `リミットが${p.furyCost}たまると使える`;
     }
     if (c.kind === 'flee' && !this.canFlee) return 'この相手からは逃げられない';
     return '';
@@ -407,7 +407,7 @@ export class Fight {
       this.engage([]);
     } else {
       p.addFury(CAT.watch);
-      w.events.popup(`見守っている　闘気+${CAT.watch}`, cat.x, 1.3, cat.z, 'say');
+      w.events.popup(`見守っている　リミット+${CAT.watch}`, cat.x, 1.3, cat.z, 'say');
       yield* this.wait(0.45, stand);
     }
     this.petting = false;
@@ -515,7 +515,7 @@ export class Fight {
       said: string[] = [];
     if (p.can('ignite')) {
       p.fury = Math.max(p.fury, Math.min(p.furyTop, p.fury + ABILITY.ignite));
-      said.push(`闘気+${ABILITY.ignite}`);
+      said.push(`リミット+${ABILITY.ignite}`);
     }
     if (p.can('breath') && p.hp < p.maxHp) {
       p.heal(p.maxHp * ABILITY.breath);

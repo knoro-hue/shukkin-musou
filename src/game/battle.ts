@@ -1199,7 +1199,7 @@ export abstract class BattleFlow extends HomeFlow {
     } else if (street) {
       l.sum.street += b.fallen.length;
       this.player.addFury(foe === 'jerk' ? 25 : 10);
-      if (foe === 'jerk') this.ui.report({ label: 'スッキリした！ 闘気アップ', pay: 0, rating: 0 });
+      if (foe === 'jerk') this.ui.report({ label: 'スッキリした！ リミットアップ', pay: 0, rating: 0 });
       else if (b.crowd) this.ui.toast('集団をどかした！ 道があいた', 1.8);
     } else {
       this.atWork(who, foe);

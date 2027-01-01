@@ -156,13 +156,13 @@ describe('壁', () => {
   });
 });
 
-describe('技の待ちと闘気', () => {
+describe('技の待ちとリミット', () => {
   it('強い技ほど、威力も、次に使えるまでの待ちも大きい', () => {
     TIERS.forEach((t, i) => {
       expect(t.wait).toBe(i + 1);
       if (i) expect(t.dmg).toBeGreaterThan(TIERS[i - 1].dmg);
     });
-    // 最終奥義は闘気100。2回分までためられる
+    // 最終奥義はリミット100。2回分までためられる
     expect([FURY.arte, FURY.top]).toEqual([100, 200]);
   });
 });

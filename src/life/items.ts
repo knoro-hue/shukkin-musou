@@ -27,7 +27,7 @@ export const held = (l: Life) => ITEM_IDS.filter((id) => l.bag[id]).map((id) => 
 export const itemNote = (id: ItemId) =>
   [
     ITEMS[id].heal && (ITEMS[id].heal >= 1 ? '体力が全て戻る' : `体力${Math.round(ITEMS[id].heal * 100)}%`),
-    ITEMS[id].fury && `闘気+${ITEMS[id].fury}`,
+    ITEMS[id].fury && `リミット+${ITEMS[id].fury}`,
     ITEMS[id].ease && `疲労-${ITEMS[id].ease}`,
   ]
     .filter(Boolean)

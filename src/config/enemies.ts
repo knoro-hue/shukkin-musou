@@ -35,7 +35,7 @@ export interface FoeAct {
   /** 大技。大きく跳び込み、強く押し込む */ heavy?: boolean;
   /** 当たると、次の番が遅れる */ root?: boolean;
   /** 当たると、待っている技の待ちが延びる */ drain?: boolean;
-  /** 当たると減る、闘気の割合 */ cut?: number;
+  /** 当たると減る、リミットの割合 */ cut?: number;
   /** 当たると、しばらく使えなくなるもの */ seal?: 'tech' | 'special';
   /** 威力の代わりに、残りの体力をこの割合だけ削る。これでは倒れない */ share?: number;
   /** 敵の体力が、最大のこの割合だけ戻る（当てたとき、または buff） */ heal?: number;

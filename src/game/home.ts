@@ -38,6 +38,7 @@ import { coachOf } from '../life/coach';
 import { WorkFlow } from './work';
 import { easeFury, screenOf, type Room } from '../life/room';
 import { BONES } from '../render/motion';
+import { MIRROR } from '../stage/glass';
 import { BED, BED_X, perch } from '../stage/furniture';
 import type { NightActions } from '../ui/ui';
 import { Stage } from '../stage/stage';
@@ -45,7 +46,7 @@ import { Stage } from '../stage/stage';
 /** 自宅で見せる動き */
 /** 腕立て伏せで床に着く所：かかとの真下からつま先まで、手首から手のひらの面まで（m） */
 const PLANK = { toe: 0.17, palm: 0.035 };
-type Deed = PathId | 'sleep' | 'shower' | 'cook' | 'tv' | 'cuddle' | CareId;
+type Deed = PathId | 'sleep' | 'shower' | 'cook' | 'tv' | 'cuddle' | 'groom' | CareId;
 /** 座るとき：座面の縁から膝の真ん中まで、ももの骨から座面まで */
 const SIT = { knee: 0.07, thigh: 0.085 };
 /** ソファの、座る所と、座面の高さ・縁 */
@@ -85,7 +86,7 @@ export abstract class HomeFlow extends WorkFlow {
   }
   /** 着替えるのは、浴室を出てから */
   protected get cozy() {
-    return this.move?.k !== 'shower' && super.cozy;
+    return this.move?.k !== 'shower' && this.move?.k !== 'groom' && super.cozy;
   }
   /** ソファに落ち着く。下半分は画面の札なので、部屋は上へ寄せて見せる */
   protected lounge() {
@@ -107,6 +108,7 @@ export abstract class HomeFlow extends WorkFlow {
     if (this.world.stage.shadow) this.world.stage.shadow.on = false;
     if (this.world.stage.tv) this.world.stage.tv.on = false;
     if (this.world.stage.book) this.world.stage.book.visible = false;
+    if (this.world.stage.glass) this.world.stage.glass.visible = false;
     for (const m of Object.values(this.world.stage.cares ?? {})) m.visible = false;
     this.tidyUp();
     this.world.cam.focus = { x: x - 0.55, y: 0.95, z: z - 0.3, dist: 4.4, height: 1.55, yaw: -0.36, shift: 0.13 };
@@ -400,7 +402,7 @@ export abstract class HomeFlow extends WorkFlow {
     const was = `${this.life.tired}%`;
     return () => ({ name: '疲労度', was, now: `${this.life.tired}%` });
   }
-  /** 体力と闘気の、いまの数 */
+  /** 体力とリミットの、いまの数 */
   private vigor() {
     const p = this.player;
     return [`${Math.ceil(p.hp)}`, `${Math.floor(p.fury)}`];
@@ -437,7 +439,7 @@ export abstract class HomeFlow extends WorkFlow {
         'さっぱりした',
         `<b class="rk">今晩の鍛錬は、1回ごとに${TRAIN.shower.gain}多く上がる</b>`,
         was,
-        [{ name: '闘気', was: a[1], now: this.vigor()[1] }, toil()],
+        [{ name: 'リミット', was: a[1], now: this.vigor()[1] }, toil()],
         [{ text: 'もどる', go: () => this.night() }],
       );
     });
@@ -493,7 +495,7 @@ export abstract class HomeFlow extends WorkFlow {
           music ? 'いい曲だった' : '面白かった',
           '頭が、からっぽになった',
           was,
-          [{ name: '闘気', was: a[1], now: this.vigor()[1] }, toil()],
+          [{ name: 'リミット', was: a[1], now: this.vigor()[1] }, toil()],
           [{ text: 'もどる', go: () => this.night() }],
         );
       },
@@ -546,6 +548,27 @@ export abstract class HomeFlow extends WorkFlow {
     });
     return '';
   }
+  /** 朝の身支度。スーツに着替えて、姿見の前に立つ。会社への行き方は、ここで選ぶ */
+  private groom() {
+    const p = this.player,
+      w = this.world,
+      [x, z, dir] = MIRROR.stand;
+    // 窓の外を、朝の空に替える
+    this.evening = false;
+    this.look(this.life.room);
+    this.move = { k: 'groom', t: 0, sec: 1, over: true, end: () => {}, show: () => {} };
+    p.model.group.rotation.x = 0;
+    p.model.shut = false;
+    p.seat(x, z, dir);
+    p.y = 0;
+    this.homePose = 'stand';
+    this.dress();
+    p.sync(0);
+    if (w.stage.glass) w.stage.glass.visible = true;
+    w.cat.stay(x + 1.1, z - 0.55, 0.5);
+    w.cam.focus = { x: -0.2, y: 0.98, z: 0.18, dist: 3.2, height: 1.4, yaw: 0.47 };
+    w.cam.snap();
+  }
   private sleep() {
     const l = this.life,
       toil = this.toilOf(),
@@ -559,9 +582,10 @@ export abstract class HomeFlow extends WorkFlow {
       p.heal(1e6);
       p.addFury(TRAIN.sleepFury + easeFury(l.room));
       this.save();
+      this.groom();
       this.ui.fade(false);
       const b = this.vigor(),
-        // 起き上がってから、次の日へ
+        // 姿見をしまってから、次の日へ
         leave = (near: boolean) => {
           this.lounge();
           this.morning(near);
@@ -577,7 +601,7 @@ export abstract class HomeFlow extends WorkFlow {
             ? '週末が過ぎた。体が軽い'
             : '週末が過ぎた。鍛錬を全部こなしてから寝ると、体力も上がる',
         was,
-        [{ name: 'いまのHP', was: a[0], now: b[0] }, { name: '闘気', was: a[1], now: b[1] }, toil()],
+        [{ name: 'いまのHP', was: a[0], now: b[0] }, { name: 'リミット', was: a[1], now: b[1] }, toil()],
         this.testing
           ? [{ text: '次の夜へ', go: () => leave(false) }]
           : [

@@ -2,7 +2,7 @@ import { PALMS, still, wind, type Beat, type SpecialDef } from './specials';
 import type { GearId } from './weapons';
 
 /**
- * 最終奥義（それぞれの武器の10番目の技）。武器を鍛えて解放し、闘気を200ためると出せる。
+ * 最終奥義（それぞれの武器の10番目の技）。武器を鍛えて解放し、リミットを200ためると出せる。
  * 書き方は specials.ts の台本と同じ。奥義の2倍を超える威力と、長い見せ場を持つ
  */
 /** 相手の周りを飛び交う斬り。i 回目は、そのつど大きく離れた角度から入る */

@@ -5,6 +5,7 @@ import { GYM_AT, type StageDef } from '../config/stages';
 import { GeoBag } from '../render/geo';
 import { painted } from '../render/paint';
 import { Atlas, fitText, repeatTexture } from '../render/textures';
+import { Glass } from './glass';
 import { disposeGroup, Panels } from './panels';
 import type { Scenery } from './scenery';
 import { BED, BED_X, quilt, SHAPES } from './furniture';
@@ -302,6 +303,8 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
   group.add(tools.pan, tools.food, tools.spatula, tools.part);
   const cares = catThings();
   group.add(cares.bowl, cares.rod, cares.tip, cares.brush);
+  const glass = new Glass();
+  group.add(glass.group);
   const steam = new Steam();
   group.add(steam.mesh);
   // 床までの窓。黒い細枠に、白い薄手のカーテン
@@ -410,6 +413,7 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
     shadow,
     tv: show,
     book: novel,
+    glass: glass.group,
     cares,
     tools,
     tuck(on, thick = 1) {
@@ -426,6 +430,7 @@ export function home(def: StageDef, night: boolean, room: Room = freshRoom()): S
     },
     dispose() {
       shadow.dispose();
+      glass.dispose();
       disposeGroup(group);
     },
   };

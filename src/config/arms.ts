@@ -23,7 +23,7 @@ export const STATS: Record<StatId, { name: string; note: string; base: number; g
     stagger: { name: '崩し', note: '相手の体勢を崩す力', base: 1, grow: 0.01, unit: '' },
     knock: { name: '吹き飛ばし', note: '相手が飛ぶ距離', base: 1, grow: 0.006, unit: '' },
     elem: { name: '属性の力', note: '炎や雷などの効き目', base: 1, grow: 0.016, unit: '' },
-    gauge: { name: '闘気', note: '闘気のたまりやすさ', base: 1, grow: 0.008, unit: '' },
+    gauge: { name: 'リミット', note: 'リミットのたまりやすさ', base: 1, grow: 0.008, unit: '' },
     skill: { name: '技の冴え', note: '「技」の再使用までの待ちが短くなる', base: 1, grow: 0.009, unit: '' },
   };
 export const STAT_IDS = Object.keys(STATS) as StatId[];
@@ -81,8 +81,8 @@ export function rankPrice(rank: number): Price {
 
 export type GiftId = 'flow' | 'opener' | 'thirst' | 'wave' | 'after' | 'execute' | 'aegis' | 'split';
 export const GIFT = {
-  /** 闘気がこれ以上あると、速さと威力が上がる */ flow: { fury: 100, atk: 1.12, speed: 1.12 },
-  /** 会心で戻る体力と、たまる闘気 */ thirst: { hp: 1.5, fury: 2, /** 何回分までまとめるか */ most: 3 },
+  /** リミットがこれ以上あると、速さと威力が上がる */ flow: { fury: 100, atk: 1.12, speed: 1.12 },
+  /** 会心で戻る体力と、たまるリミット */ thirst: { hp: 1.5, fury: 2, /** 何回分までまとめるか */ most: 3 },
   /** 「技」の威力の上乗せ */ wave: 0.15,
   after: 0.25,
   /** 体力がこの割合より低い相手への威力 */ execute: { at: 0.3, mul: 1.3 },
@@ -90,9 +90,9 @@ export const GIFT = {
   /** 増えた1発の威力 */ split: 0.7,
 };
 const NOTE: Record<GiftId, string> = {
-  flow: '闘気が100以上あると、番の早さと威力が12%上がる',
+  flow: 'リミットが100以上あると、番の早さと威力が12%上がる',
   opener: '防御で攻撃を受けた後の攻撃が、必ず会心になる',
-  thirst: '会心のたびに、体力と闘気が戻る',
+  thirst: '会心のたびに、体力とリミットが戻る',
   wave: '「技」の威力が15%上がる',
   after: '「技」の威力が25%上がる',
   execute: '体力が3割を切った相手に、威力3割増し',

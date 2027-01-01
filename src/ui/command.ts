@@ -9,7 +9,7 @@ import { elementGlyph, glyph, itemGlyph } from './glyphs';
 import type { Screen } from './screen';
 
 /** 画面に出す、戦いの今の状態 */
-/** 戦いの間、命令の上に出す自分の状態。solo は最終奥義に要る闘気 */
+/** 戦いの間、命令の上に出す自分の状態。solo は最終奥義に要るリミット */
 export interface Vital {
   fury: number;
   furyTop: number;
@@ -63,7 +63,7 @@ export abstract class CommandUi extends BattleUi {
     add('<div id="order" class="hide"></div>');
     const g = (k: string, name: string) =>
       `<div class="v ${k}"><b>${name}</b><span><strong></strong></span><div class="tube"><i class="lag"></i><i class="main"></i></div></div>`;
-    add(`<div id="vital" class="hide">${g('fy', '闘気')}</div>`);
+    add(`<div id="vital" class="hide">${g('fy', 'リミットゲージ')}</div>`);
     add('<div id="act" class="hide"><small></small><b></b><em></em></div>');
     let held: { id: number; x: number; y: number; k: string; t: number } | null = null;
     add('<div id="tip" class="hide"></div>');
@@ -146,7 +146,7 @@ export abstract class CommandUi extends BattleUi {
     this.vitals(v.vital);
   }
   /** 命令の一覧の丈 */ private tall = 0;
-  /** 自分の闘気。体力は頭の上に出す */
+  /** 自分のリミット。体力は頭の上に出す */
   private vitals(q: Vital) {
     const e = this.el.vital,
       put = (k: string, now: number, top: number) =>

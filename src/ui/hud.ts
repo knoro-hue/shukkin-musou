@@ -91,7 +91,7 @@ export abstract class Hud {
     add('<div id="flash"></div>');
     this.layer = add('<div id="layer"></div>');
     add(
-      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">闘気<b class="rage"></b></div><div class="bar gauge fury"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><b></b><em></em><span></span><small class="pay"></small><small class="owe"></small><i></i></div></div>`,
+      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">リミット<b class="rage"></b></div><div class="bar gauge fury"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><b></b><em></em><span></span><small class="pay"></small><small class="owe"></small><i></i></div></div>`,
     );
     add(
       '<div id="focus" class="hide"><div class="ti"></div><div class="track"><u></u><s></s><i></i></div><div class="msg"></div></div>',
@@ -257,7 +257,7 @@ export abstract class Hud {
       this.action(null);
     }
   }
-  /** fury は闘気の数、mark は最終奥義が使える量の目印の位置（0〜1、0 なら出さない）、solo は最終奥義に要る量 */
+  /** fury はリミットの数、mark は最終奥義が使える量の目印の位置（0〜1、0 なら出さない）、solo は最終奥義に要る量 */
   bars(
     hp: number,
     fury: number,

@@ -466,7 +466,7 @@ export class Cat {
         this.scratch(f, 0.6);
         p.addFury(v);
         this.earn(yen);
-        w.events.popup(`${yen}円と闘気を頂戴`, this.x, 1.5, this.z, 'item');
+        w.events.popup(`${yen}円とリミットを頂戴`, this.x, 1.5, this.z, 'item');
         audio.sfx('pickup');
         break;
       }

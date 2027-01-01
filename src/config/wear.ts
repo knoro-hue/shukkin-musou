@@ -41,7 +41,7 @@ export interface Gain {
   power?: number;
   /** 受けるダメージを減らす割合 */ guard?: number;
   /** 会心の出やすさ */ keen?: number;
-  /** 喧嘩の始めにたまる闘気 */ start?: number;
+  /** 喧嘩の始めにたまるリミット */ start?: number;
   /** 喧嘩でもらえるお金とカケラ */ yen?: number;
   shard?: number;
 }
@@ -483,7 +483,7 @@ const LABEL: Record<(typeof GAIN_IDS)[number], [string, boolean]> = {
   power: ['威力', true],
   guard: ['受けるダメージ', true],
   keen: ['会心', true],
-  start: ['開始時の闘気', false],
+  start: ['開始時のリミット', false],
   yen: ['喧嘩のお金', true],
   shard: ['カケラ', true],
 };

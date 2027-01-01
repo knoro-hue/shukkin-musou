@@ -298,6 +298,9 @@ export class Stage {
   get tools() {
     return this.scenery.tools;
   }
+  get glass() {
+    return this.scenery.glass;
+  }
   get book() {
     return this.scenery.book;
   }
