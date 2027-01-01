@@ -1,21 +1,21 @@
 import { PLAYER } from '../config/tuning';
-import { TIERS } from '../config/moves';
+import { GRAND_TIER, TIERS } from '../config/moves';
 import { newLife, type Life } from './life';
 import { bodyOf, type Body, type Build } from './total';
 
 /** 主人公の育ち具合。始めたばかりの体を1とした、攻めと守りの強さ。敵の強さを合わせるのに使う */
 const PLAIN: Build = { hp: 0, power: 1, speed: 1 };
-/** 1手番の攻めの強さ。通常攻撃・技・奥義を、ふだん使う割合で混ぜる */
+/** 1手番の攻めの強さ。通常攻撃・技・最終奥義を、ふだん使う割合で混ぜる */
 function offence(b: Body): number {
   const { arm: a, traits: t, abilities: has } = b,
     crit = Math.min(1, a.crit),
     hit = (1 + t.hit) * (1 + (+has.has('double') + +has.has('triple'))) * (has.has('sure') ? a.burst : 1),
     // 上の段の技と最終奥義は、武器のランクで解放される
-    top = Math.max(...TIERS[5].filter((q) => a.rank >= q.rank).map((q) => q.dmg)),
+    top = Math.max(...[...TIERS[5], GRAND_TIER[5]].filter((q) => a.rank >= q.rank).map((q) => q.dmg)),
     tech = (1 + t.tech) * (top / TIERS[5][1].dmg) ** 0.6,
-    // 闘気がたまりやすいほど、奥義の回数が増える
+    // 闘気がたまりやすいほど、最終奥義の回数が増える
     fury = Math.min(2.5, ((1 + t.fury) * (1 + (a.fx.fury ?? 0))) / (1 - t.calm)),
-    // 奥義は必ず会心になる
+    // 最終奥義は必ず会心になる
     grand = (1 + t.grand) * fury * a.burst * (has.has('ember') ? 1.3 : 1) * (a.nodes.includes('arte') ? 1.5 : 1);
   return (
     b.power *

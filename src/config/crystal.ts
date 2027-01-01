@@ -39,7 +39,7 @@ export const TRAITS: Record<TraitId, { name: string; base: number; unit: '%' | '
   luck: { name: '運', base: 8, unit: '' },
   power: { name: '攻撃力', base: 0.05, unit: '%' },
   hit: { name: '通常攻撃', base: 0.06, unit: '%' },
-  grand: { name: '奥義の威力', base: 0.06, unit: '%' },
+  grand: { name: '最終奥義の威力', base: 0.06, unit: '%' },
   crush: { name: '崩し', base: 0.08, unit: '%' },
   keen: { name: '会心率', base: 0.02, unit: '%' },
   burst: { name: '会心ダメージ', base: 0.08, unit: '%' },
@@ -49,9 +49,9 @@ export const TRAITS: Record<TraitId, { name: string; base: number; unit: '%' | '
   guard: { name: '被ダメージ', base: 0.015, unit: '%', cut: true },
   regen: { name: '毎番の回復', base: 0.004, unit: '%' },
   leech: { name: '体力吸収', base: 0.004, unit: '%' },
-  zeal: { name: 'やる気', base: 0.06, unit: '%' },
+  zeal: { name: '気力', base: 0.06, unit: '%' },
   fury: { name: '闘気', base: 0.06, unit: '%' },
-  haste: { name: 'やる気消費', base: 0.02, unit: '%', cut: true },
+  haste: { name: '気力消費', base: 0.02, unit: '%', cut: true },
   calm: { name: '闘気消費', base: 0.02, unit: '%', cut: true },
   tech: { name: '技の威力', base: 0.05, unit: '%' },
   elem: { name: '属性の力', base: 0.08, unit: '%' },
@@ -72,7 +72,7 @@ export const POINT: Record<PathId, Partial<Traits>> = {
   int: { tech: 0.01, grand: 0.01, elem: 0.006, fury: 0.003, haste: 0.002, calm: 0.0015 },
   luck: { money: 0.005, shard: 0.005, rare: 0.01 },
 };
-/** 体力1あたりの最大HPの割合と、知力1あたりのやる気の上限 */
+/** 体力1あたりの最大HPの割合と、知力1あたりの気力の上限 */
 export const VIT_HP = 0.01;
 export const INT_CAP = 0.5;
 /** 量を文字にする */
@@ -92,12 +92,12 @@ export type AbilityId = keyof typeof ABILITIES;
 export const ABILITIES = {
   double: ['二連撃', '通常攻撃が、素早い2連撃になる'],
   rage: ['逆境', 'HPが半分以下の間、威力が50%上がる'],
-  finisher: ['覇気', '奥義・最終奥義の威力が50%上がる'],
+  finisher: ['覇気', '最終奥義の威力が50%上がる'],
   breaker: ['粉砕', '体勢を崩した相手への威力が50%上がる'],
   triple: ['連撃の極み', '通常攻撃の手数が、さらに1回増える'],
   opening: ['一番槍', '戦いの最初の攻撃が、必ず会心になる'],
   spirit: ['闘魂', '会心が出るたびに、闘気が5たまる'],
-  probe: ['急所突き', '弱点を突くたびに、やる気が8たまる'],
+  probe: ['急所突き', '弱点を突くたびに、気力が8たまる'],
   gale: ['疾風', '自分の番が3回来るたびに、続けてもう1度動ける'],
   sure: ['心眼の極み', '通常攻撃が、必ず会心になる'],
   phoenix: ['不死鳥', '1戦に1度、倒れてもHP50%で立ち上がる'],
@@ -105,19 +105,19 @@ export const ABILITIES = {
   drain: ['吸命', '与えたダメージの5%だけ、HPが回復する'],
   thorns: ['茨', '受けたダメージと同じだけ、相手に返す'],
   sturdy: ['金剛の極み', '1回に受けるダメージが、最大HPの25%を超えない'],
-  brim: ['満ちる意欲', '戦いが始まると、やる気が満タンになる'],
+  brim: ['満ちる意欲', '戦いが始まると、気力が満タンになる'],
   arts: ['奥伝', '技の威力が40%上がる'],
   prism: ['精霊の加護', '属性の力が2倍になる'],
   ignite: ['闘気開放', '戦いが始まると、闘気が50回復する'],
-  ember: ['闘気の極み', '奥義・最終奥義を使っても、闘気が50残る'],
+  ember: ['闘気の極み', '最終奥義を使っても、闘気が50は残る'],
   rich: ['黄金', '手に入るお金が50%増える'],
   lure: ['招き猫', '珍しい敵が、2倍現れやすくなる'],
   jewel: ['錬金の極意', '猫錬金で、AとSの能力が2倍出やすくなる'],
   mine: ['採掘', '手に入るカケラが50%増える'],
   jackpot: ['黄金の極み', 'お金・カケラが、さらに1.5倍になる'],
   combo: ['闘心', '通常攻撃でたまる闘気が2倍になる'],
-  insight: ['不動の構え', '防御で攻撃を受けるたびに、やる気が15たまる'],
-  refund: ['余力', '技で倒すと、使ったやる気が全部戻る'],
+  insight: ['不動の構え', '防御で攻撃を受けるたびに、気力が15たまる'],
+  refund: ['余力', '技で倒すと、使った気力が全部戻る'],
   spring: ['闘気の泉', '自分の番のたびに、闘気が5たまる'],
   feast: ['狩人', '敵を倒すたびに、HPが10%回復する'],
 } satisfies Record<string, [string, string]>;

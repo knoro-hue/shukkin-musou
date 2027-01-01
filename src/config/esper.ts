@@ -69,11 +69,9 @@ export const PUNCH = {
   tech: {
     /** 放った瞬間に止まる / 着弾で止まる（秒） */ stop: 0.06,
     hit: 0.14,
-    /** 放った瞬間 / 着弾の画面の揺れ */ shake: 0.22,
-    quake: 0.6,
     /** 画角を外へ広げる勢い（0〜1） */ kick: 1,
     /** 明暗を強め、中心から光を差す強さ（0〜1） */ drama: 1,
     /** 弾が届くまで（秒） */ fly: 0.36,
   },
-  attack: { stop: 0.02, hit: 0.05, shake: 0.06, quake: 0.2, kick: 0.35, drama: 0.3, fly: 0.24 },
+  attack: { stop: 0.02, hit: 0.05, kick: 0.35, drama: 0.3, fly: 0.24 },
 };

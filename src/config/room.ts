@@ -1,4 +1,4 @@
-/** 自宅の家具。置く場所ごとに1つ選ぶ。快適さの合計が、最大体力と朝のやる気になる */
+/** 自宅の家具。置く場所ごとに1つ選ぶ。快適さの合計が、最大体力と朝の気力になる */
 export type SlotId = 'wall' | 'floor' | 'rug' | 'sofa' | 'bed' | 'media' | 'corner' | 'decor';
 export const SLOTS: Record<SlotId, string> = {
   sofa: 'ソファ',
@@ -70,5 +70,5 @@ export const FURNITURE: Record<SlotId, Furniture[]> = {
     f('白黒の市松', '足元だけ、喫茶店', 26_000, 4),
   ],
 };
-/** 快適さ1につき、最大体力と、朝のやる気が増える量 */
+/** 快適さ1につき、最大体力と、朝の気力が増える量 */
 export const EASE = { hp: 0.8, gauge: 0.7 };

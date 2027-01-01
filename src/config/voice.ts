@@ -2,7 +2,6 @@ import MANIFEST from '../../voice/manifest.json';
 import { ARTES } from './artes';
 import { SPECIALS } from './specials';
 import type { EnemyId } from './enemies';
-import { UNITS } from './units';
 
 /**
  * 声の設定。音源は voice/<人物の id>/<鍵>.mp3（または .wav .ogg）に置く。
@@ -166,12 +165,11 @@ export const LINES: Record<string, LineDef> = {
     'cutin',
   ),
   arte: line(3, 0.3, 'cutin'),
-  /** ユニット奥義。unit-<武器> */ unit: line(3, 0.3, 'cutin'),
   /** 技の前の詠唱。chant-<武器>-<番号> */ chant: line(2, 0.26, 'chant'),
   /** 技の決め台詞。release-<武器>-<番号> */ release: line(3, 0.26, 'cutin', 'end'),
 };
 /** 奥義の始めの一言は、溜め。放つ瞬間の声より弱い詠唱として扱う */
-const OPENING = new Set(['special', 'arte', 'unit']);
+const OPENING = new Set(['special', 'arte']);
 export const lineOf = (key: string): LineDef => {
   const kind = key.split('-')[0],
     d = LINES[kind] ?? LINES.win;
@@ -182,5 +180,4 @@ export const lineOf = (key: string): LineDef => {
 export const NAMED = new Map<string, string>([
   ...Object.entries(SPECIALS).map(([id, d]) => [d.name, `special-${id}`] as [string, string]),
   ...Object.entries(ARTES).map(([id, d]) => [d.name, `arte-${id}`] as [string, string]),
-  ...Object.entries(UNITS).map(([id, d]) => [d.name, `unit-${id}`] as [string, string]),
 ]);

@@ -440,7 +440,6 @@ const LIST = {
           B.sparks(s.to.x, s.to.y, s.to.z, 12, s.el, 14);
           s.fx.dust(e.x, e.z, s.dir + rand(-1, 1));
         }
-        s.fx.addShake((grand ? 0.6 : 0.34) * k + 0.1);
       });
     s.fx.debris(s.hand.x, s.hand.z, s.hand.y, 3, SHELL);
   },

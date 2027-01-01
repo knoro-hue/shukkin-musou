@@ -73,7 +73,7 @@ export const FOCUS = {
   speed: [0.85, 1.1, 1.4],
   good: 0.24,
   perfect: 0.075,
-  /** やる気が満タンのとき広がる幅 */ spirit: 0.14,
+  /** 気力が満タンのとき広がる幅 */ spirit: 0.14,
   greatAt: 5,
   okAt: 3,
 };

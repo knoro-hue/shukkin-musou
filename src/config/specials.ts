@@ -1,4 +1,3 @@
-import type { CatRole } from '../player/cat';
 import type { ArtId } from '../render/arts';
 import type { Finale } from './finales';
 import type { StyleId } from './moves';
@@ -6,7 +5,7 @@ import type { SwingRef } from './swings';
 
 /**
  * 奥義の台本。武器ごとに1つあり、時刻は秒、高さと距離は m。
- * 最終奥義（artes.ts）とユニット奥義（units.ts）も同じ書き方で、進めるのは player/special.ts
+ * 最終奥義（artes.ts）も同じ書き方で、進めるのは player/special.ts
  */
 export type RealmKind = 'moon' | 'earth' | 'star' | 'sun' | 'sky' | 'void';
 export type Beat =
@@ -45,7 +44,6 @@ export type Beat =
   /** 周りの世界を塗り替える */
   | { t: number; do: 'realm'; kind: RealmKind; sec: number };
 export interface SpecialDef {
-  /** ユニット奥義が持つ、猫の動き */ cat?: CatRole;
   name: string;
   /** 名前の読み */ read?: string;
   line: string;
@@ -94,12 +92,12 @@ export const still = (ref: SwingRef, at: number, post = 0.2): SpecialDef['pose']
   0.02,
 ];
 
-/** 奥義（それぞれの武器の9番目の技） */
+/** 奥義。それぞれの武器の最後の技として、気力で出す */
 export const SPECIALS: Record<StyleId, SpecialDef> = {
   fists: {
     name: '覇光掌',
     read: 'はこうしょう',
-    line: '奥義・覇光掌',
+    line: '覇光掌',
     area: 'one',
     cry: '天狼の咆哮を　喰らえ！',
     time: 2.9,
@@ -130,7 +128,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   harisen: {
     name: '一閃',
     read: 'いっせん',
-    line: '奥義、一閃',
+    line: '一閃',
     area: 'one',
     cry: '氷に散れ',
     time: 3.3,
@@ -164,7 +162,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   rulers: {
     name: '双影十字斬',
     read: 'そうえいじゅうじざん',
-    line: '奥義・双影十字斬',
+    line: '双影十字斬',
     area: 'one',
     cry: '我が刃　避けれるか',
     time: 3,
@@ -202,7 +200,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   stapler: {
     name: '零距離処刑弾',
     read: 'ぜろきょりしょけいだん',
-    line: '奥義・零距離処刑弾',
+    line: '零距離処刑弾',
     area: 'one',
     cry: '死ね',
     hold: true,
@@ -243,7 +241,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
   psy: {
     name: 'クリムゾンフレア',
     read: 'くりむぞんふれあ',
-    line: '奥義・クリムゾンフレア',
+    line: 'クリムゾンフレア',
     cry: '堕ちろ！紅き太陽',
     time: 3.5,
     word: 'ドゴォォォン',

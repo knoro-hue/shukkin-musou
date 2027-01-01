@@ -2,7 +2,7 @@ import type { Element } from './look';
 import type { StyleId } from './moves';
 
 /**
- * 技の締めの光。全ての技・奥義・最終奥義・ユニット奥義が、ここの6つの型と色の組から1つを選ぶ。
+ * 技の締めの光。全ての技・奥義・最終奥義が、ここの6つの型と色の組から1つを選ぶ。
  * 描くのは render/finishvfx.ts の FinishVFXRunner だけ。進み具合（0〜1）が、形・粒・カメラ・声の親になる
  */
 export type FinishPhase = 'ANTICIPATION' | 'HOLD' | 'STRIKE' | 'IMPACT' | 'RECOVERY';
@@ -140,14 +140,6 @@ export const WEAPON_FINISH: Record<StyleId, readonly FinishVfx[]> = {
     wave('gold', 280, 12, { flat: true, crack: true, size: 2 }),
     dragon('black_flame', 240, 12, { size: 1.15, strike: 1.5 }),
   ],
-};
-/** 猫と組む5つ。同じ型を使う */
-export const UNIT_FINISH: Record<StyleId, FinishVfx> = {
-  fists: wave('self', 170, 10, { n: 5, size: 1.5, crack: true }),
-  harisen: slash('ice', 170, 10, { n: 3, tilt: 1.3, fan: 0.6, size: 1.9 }),
-  rulers: slash('self', 160, 10, { n: 5, tilt: 0.75, fan: 0.5, size: 1.8 }),
-  stapler: wave('self', 160, 10, { n: 5, size: 1.4, crack: true }),
-  psy: hole('void', 180, 11, { size: 1.6 }),
 };
 /** 型に共通の決まり */
 export const FINISH_FEEL = {

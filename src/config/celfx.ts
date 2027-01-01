@@ -11,9 +11,9 @@ export const CELFX = {
   /** 画面を白く飛ばす量の上限 */ white: 0.2,
   /**
    * 全部の技にかかる、盛り方の加減（1 で控えめにする前の量）。
-   * flame=炎、grain=火花や粒、smoke=煙と土ぼこり、rock=飛び散る欠片、air=空気のゆがみ、fringe=画面のぶれと色ずれ、shake=揺れの上限
+   * flame=炎、grain=火花や粒、smoke=煙と土ぼこり、rock=飛び散る欠片、air=空気のゆがみ、fringe=画面のぶれと色ずれ
    */
-  dose: { flame: 1, grain: 1, smoke: 0.5, rock: 1, air: 1, fringe: 0.8, shake: 0.7 },
+  dose: { flame: 1, grain: 1, smoke: 0.5, rock: 1, air: 1, fringe: 0.8 },
 };
 /** 時刻を、決めたコマ数で刻む */
 export const onTwos = (t: number, fps: number) => (fps > 0 ? Math.floor(t * fps + 1e-6) / fps : t);

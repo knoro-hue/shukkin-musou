@@ -6,7 +6,6 @@ import { STYLES, type StyleId } from '../../src/config/moves';
 import { VERSES } from '../../src/config/verses';
 import { HERO_IDS } from '../../src/config/heroes';
 import { MOBS, PESTS } from '../../src/story/script';
-import { UNITS } from '../../src/config/units';
 import { SPECIALS } from '../../src/config/specials';
 import {
   CAST,
@@ -138,7 +137,7 @@ describe('声', () => {
     }
   });
   it('奥義・最終奥義の名前は、1つずつ別の鍵になり、始めの一言は詠唱、放つ瞬間の技名は決め台詞として鳴る', () => {
-    expect(NAMED.size).toBe(Object.keys(SPECIALS).length + Object.keys(ARTES).length + Object.keys(UNITS).length);
+    expect(NAMED.size).toBe(Object.keys(SPECIALS).length + Object.keys(ARTES).length);
     expect(new Set(NAMED.values()).size).toBe(NAMED.size);
     for (const k of NAMED.values()) expect([lineOf(k).slot, lineOf(`${k}-cry`).slot], k).toEqual(['chant', 'cutin']);
   });

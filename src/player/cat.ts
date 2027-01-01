@@ -8,9 +8,6 @@ import { HOME } from '../config/turns';
 import { hasPerk, pawPower, type CatState } from '../life/cats';
 import { STRIDE, CatModel, type CatPose } from '../render/cat';
 
-/** ユニット奥義での動き：box は挟んで殴る、cross は交差して裂く、shot は弾になって飛ぶ、star は星になって落ちる */
-export type CatRole = 'box' | 'cross' | 'shot' | 'star';
-
 /** 主人公についてくる猫。戦いでは自分の番に、選ばれた手を使う */
 export class Cat {
   model: CatModel | null = null;
@@ -36,7 +33,6 @@ export class Cat {
   private pose = 0;
   private phase = 0;
   private fast = false;
-  private stage: { role: CatRole; f: Foe; last: number; end: number } | null = null;
   private spin = 0;
   /** 吹き出しで話している（game/guide.ts） */ talking = false;
   /** 盗んだ小銭を財布へ入れる */ earn: (yen: number) => void = () => {};
@@ -79,8 +75,6 @@ export class Cat {
     this.y = this.stray = 0;
     this.perched = up;
     this.job = null;
-    this.stage = null;
-    this.held = null;
     this.sync(0);
   }
   /** 会話の間だけ、肩や台に乗っている高さ */ private perched = 0;
@@ -89,37 +83,7 @@ export class Cat {
     this.settle(p.x + Math.sin(p.dir + 0.75) * 1.2, p.z + Math.cos(p.dir + 0.75) * 1.2, p.dir);
   }
 
-  /** 舞台（battle/stage.ts）が、毎コマ動かす。null で手を離し、主人公のそばへ戻る */
-  puppet(
-    q: {
-      x: number;
-      y: number;
-      z: number;
-      dir: number;
-      size: number;
-      roll: number;
-      pose: CatPose;
-    } | null,
-  ) {
-    if (!q && this.held) this.come();
-    this.held = q;
-  }
-  private held: Parameters<Cat['puppet']>[0] = null;
-  get size() {
-    return this.held?.size ?? 1;
-  }
-  /** 最終奥義に加わる */
-  join(role: CatRole, f: Foe, last: number, end: number) {
-    this.job = null;
-    this.stage = { role, f, last, end };
-    this.meow();
-  }
-  leave() {
-    if (!this.stage) return;
-    this.stage = null;
-    this.come();
-  }
-  /** 合わせ技：奥義の最後に、全員へ飛びかかる */
+  /** 合わせ技：技の奥義と最終奥義の最後に、全員へ飛びかかる */
   finish() {
     if (!hasPerk(this.s, 'join')) return;
     const w = this.w;
@@ -140,19 +104,7 @@ export class Cat {
   update(dt: number, fighting: boolean) {
     if (!this.model || dt <= 0) return;
     this.t += dt;
-    if (this.held) {
-      const q = this.held;
-      this.x = q.x;
-      this.y = q.y;
-      this.z = q.z;
-      this.dir = q.dir;
-      this.job = null;
-      this.model.pose(q.pose, this.t);
-      this.sync(dt);
-      return;
-    }
-    if (this.stage) this.perform(dt);
-    else if (this.job) this.help(dt);
+    if (this.job) this.help(dt);
     else this.follow(dt, fighting);
     this.sync(dt);
   }
@@ -160,7 +112,6 @@ export class Cat {
   rest(dt: number) {
     if (!this.model) return;
     this.t += dt;
-    if (this.stage) this.leave();
     this.job = null;
     this.y = this.perched;
     this.model.pose('sit', this.t);
@@ -489,7 +440,6 @@ export class Cat {
     w.fx.blaze.hit(f.x, 1.1, f.z, big, el);
     audio.sfx(big ? 'heavy' : 'hit', 'rulers');
     w.fx.hitStop(big ? 0.05 : 0.015);
-    w.fx.addShake(big ? 0.25 : 0.06);
   }
   private act(f: Foe, paw: PawId) {
     const w = this.w,
@@ -516,7 +466,7 @@ export class Cat {
         this.scratch(f, 0.6);
         p.addGauge(v);
         this.earn(yen);
-        w.events.popup(`${yen}円とやる気を頂戴`, this.x, 1.5, this.z, 'item');
+        w.events.popup(`${yen}円と気力を頂戴`, this.x, 1.5, this.z, 'item');
         audio.sfx('pickup');
         break;
       }
@@ -533,146 +483,11 @@ export class Cat {
     }
   }
 
-  // --- ユニット奥義：主人公と一緒に動く ---
-  /** 主人公と息を合わせて打つ。奥義が終わったら、いつもの場所へ戻る */
-  private perform(dt: number) {
-    const { role, f: T, last, end } = this.stage!,
-      { w } = this,
-      p = w.player,
-      { t } = p,
-      m = this.model!,
-      B = w.fx.blaze,
-      a = dirTo(T.x, T.z, p.x, p.z),
-      /** 主人公が動き出す時刻 */ go = 0.55,
-      beat = (n: number) => Math.floor(t * n) !== Math.floor((t - dt) * n),
-      at = (x: number, y: number, z: number) => {
-        this.x = x;
-        this.y = y;
-        this.z = z;
-      },
-      claw = (y: number, tilt: number) => {
-        B.slash(T.x, y, T.z, a + Math.PI / 2, 1.7, 1.2, tilt, p.element, 0.2, 0.7);
-        audio.sfx('swing', 'rulers');
-      };
-    if (!p.special) {
-      this.leave();
-      return;
-    }
-    let size = 1;
-    this.roll = 0;
-    if (t < go) {
-      // 主人公の足元で、体を低くして合図を待つ
-      at(p.x + Math.cos(p.dir) * 0.7 + Math.sin(p.dir) * 0.3, 0, p.z - Math.sin(p.dir) * 0.7 + Math.cos(p.dir) * 0.3);
-      this.dir = p.dir;
-      m.pose('cheer', this.t);
-    } else if (t >= last) {
-      // 決めの後は、相手の脇へ着地して、しっぽを立てる
-      const k = clamp((t - last) / Math.max(0.2, (end - last) * 0.7), 0, 1),
-        q = a + 1.1,
-        r = lerp(T.radius, T.radius + 1.7, 1 - (1 - k) ** 2);
-      if (t - dt < last) {
-        this.meow();
-        if (role === 'star') B.crack(T.x, T.z, 2.6, p.element, 1.2);
-        w.fx.addShake(0.4);
-      }
-      at(T.x + Math.sin(q) * r, 4 * 1.2 * k * (1 - k), T.z + Math.cos(q) * r);
-      this.dir = dirTo(this.x, this.z, T.x, T.z);
-      m.pose(k < 1 ? 'leap' : 'cheer', this.t);
-      size = role === 'star' ? lerp(3.4, 1, k) : lerp(1.35, 1, k);
-    } else if (role === 'box') {
-      // 相手をはさんで主人公の反対側から、交互に殴る。最後は頭上へ跳ぶ
-      const up = clamp((t - (last - 0.42)) / 0.42, 0, 1),
-        k = clamp((t - go) / 0.22, 0, 1),
-        r = T.radius + 0.5;
-      size = 1.35;
-      at(
-        lerp(this.x, T.x - Math.sin(a) * r * (1 - up), k),
-        lerp(
-          0.55 + Math.abs(Math.sin(t * 15.7)) * 0.45,
-          up < 0.6 ? 2.9 : lerp(2.9, 1.1, (up - 0.6) / 0.4),
-          up ? Math.min(1, up * 3) : 0,
-        ),
-        lerp(this.z, T.z - Math.cos(a) * r * (1 - up), k),
-      );
-      this.dir = up ? p.dir : a;
-      m.pose(up ? 'leap' : 'swipe', this.t);
-      if (!up && k >= 1 && beat(5)) claw(rand(0.8, 1.5), rand(-0.9, 0.9));
-    } else if (role === 'cross') {
-      // 主人公とすれ違うように、左右から何度も駆け抜ける
-      const n = (t - go) / 0.24,
-        i = Math.floor(n),
-        k = n - i,
-        q = a + Math.PI / 2 + i * 0.7,
-        L = lerp(-2.5, 2.5, k) * (i % 2 ? -1 : 1);
-      size = 1.35;
-      at(T.x + Math.sin(q) * L, 0.35 + 4 * 0.75 * k * (1 - k), T.z + Math.cos(q) * L);
-      this.dir = q + (i % 2 ? Math.PI : 0);
-      m.pose('leap', this.t);
-      if (beat(18)) B.aura(this.x, this.y, this.z, p.element, 0.15, 1);
-      if (k >= 0.5 && n - dt / 0.24 - i < 0.5) claw(rand(0.7, 1.5), i % 2 ? 0.8 : -0.8);
-    } else if (role === 'shot') {
-      const fire = last - 0.95,
-        hit = fire + 0.2,
-        hx = p.x + Math.sin(p.dir) * 0.85,
-        hz = p.z + Math.cos(p.dir) * 0.85;
-      size = 1.2;
-      this.dir = p.dir;
-      if (t < hit) {
-        // 丸まって手元に浮き、合図で一直線に飛ぶ
-        const k = clamp((t - fire) / (hit - fire), 0, 1);
-        at(lerp(hx, T.x, k), lerp(Math.min(1.05, (t - go) * 3), 1.2, k), lerp(hz, T.z, k));
-        this.roll = k ? t * 34 : Math.max(0, t - fire + 0.6) * 9;
-        m.pose('sleep', this.t);
-        if (t - dt < fire && t >= fire) {
-          B.flare(hx, 1.05, hz, 1.6, p.element, 0.18);
-          B.streak(T.x, 1.2, T.z, 5, 0.05, p.element, 0.22);
-          w.fx.punch(0.6);
-          w.fx.addShake(0.3);
-          audio.sfx('swingHeavy');
-          audio.sfx('meow');
-        }
-      } else {
-        // 当たった勢いで跳ね返り、相手の周りで弾む
-        const n = (t - hit) / 0.19,
-          i = Math.floor(n),
-          k = n - i,
-          q = a + i * 2.3,
-          L = Math.sin(k * Math.PI) * 1.5;
-        at(T.x + Math.sin(q) * L, 1.2 + Math.sin(k * Math.PI) * (0.5 + i * 0.35), T.z + Math.cos(q) * L);
-        this.roll = t * 30;
-        m.pose('sleep', this.t);
-      }
-    } else {
-      // 空へ昇って大きくなり、星になって落ちる
-      const fall = clamp((t - (last - 0.34)) / 0.34, 0, 1),
-        k = clamp((t - go) / 0.9, 0, 1),
-        e = 1 - (1 - k) ** 2;
-      size = lerp(1, 3.4, e);
-      at(
-        lerp(p.x + Math.sin(p.dir) * 0.5, T.x, e),
-        fall ? lerp(3.5, 0.9, fall * fall) : e * 3.5 + Math.sin(t * 5) * 0.08,
-        lerp(p.z + Math.cos(p.dir) * 0.5, T.z, e),
-      );
-      this.dir = (w.cam.shot?.yaw ?? 0) + (fall ? 0 : t * 1.3);
-      this.roll = fall * 0.7;
-      m.pose(fall ? 'leap' : 'sit', this.t);
-      B.aura(this.x + rand(-0.6, 0.6), this.y, this.z + rand(-0.6, 0.6), p.element, 0.7, 1);
-      if (fall && t - dt < last - 0.34) {
-        audio.sfx('meow');
-        B.circle(T.x, 0.02, T.z, 3, p.element, 0.4, 2);
-      }
-    }
-    m.group.scale.setScalar(size);
-  }
-  /** 前へ転がる角度 */ private roll = 0;
-
   sync(dt: number) {
     const m = this.model;
     if (!m) return;
-    const own = !!this.stage || !!this.held;
-    if (!this.stage) m.group.scale.setScalar(this.size);
-    m.group.position.set(this.x, this.y + (own ? 0 : this.w.stage.lift(this.x, this.z)), this.z);
-    m.group.rotation.set(this.held?.roll ?? (this.stage ? this.roll : 0), this.dir, 0, 'YXZ');
-    m.update(dt, this.job || own ? 26 : 13);
+    m.group.position.set(this.x, this.y + this.w.stage.lift(this.x, this.z), this.z);
+    m.group.rotation.set(0, this.dir, 0, 'YXZ');
+    m.update(dt, this.job ? 26 : 13);
   }
 }

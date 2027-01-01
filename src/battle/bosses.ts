@@ -163,7 +163,6 @@ class HankoBoss extends Boss {
     audio.play('rage');
     this.w.events.toast(TEXT.phase2, 2);
     this.w.fx.ring(this.x, this.z, 8, 0xff3020, 0.8);
-    this.w.fx.addShake(0.6);
     this.w.fx.papers(this.x, 2.5, this.z, 20, 0xffffff, 8);
   }
   crumble() {

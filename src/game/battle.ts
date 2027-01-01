@@ -140,7 +140,7 @@ export abstract class BattleFlow extends HomeFlow {
       for (let i = 0; i < n; i++)
         team.push({ id: 'thug', name, model: [LOOKS.oda, LOOKS.student, LOOKS.guard][i % 3] });
     };
-    // 最初の戦いは、1対1で、攻撃・防御・技・奥義をひととおり教える
+    // 最初の戦いは、1対1で、攻撃・防御・技をひととおり教える
     const lesson = !this.life.taught && !this.testing && !this.sagaFight;
     if (this.sagaFight && d.id.startsWith('hiruma')) helpers(d.id === 'hiruma' ? 1 : 2, '蛭間の用心棒');
     else if (lesson) team.length = 1;
@@ -374,7 +374,6 @@ export abstract class BattleFlow extends HomeFlow {
         w.fx.blaze.streak(x, 1.3, z, 7, 0.34, p.hue, 0.3);
         w.fx.blaze.sparks(x, 1.3, z, 18, p.hue, 11, 1);
         w.fx.flash = 0.3;
-        w.fx.addShake(0.3);
         this.story.struck = q.a;
         audio.sfx('heavy', T.arm);
         vibrate([30, 20, 60]);
@@ -561,7 +560,6 @@ export abstract class BattleFlow extends HomeFlow {
         F.ring(p.x, p.z, 4, el.b, 0.45);
         F.shock(p.x, 1, p.z);
         F.flash = 0.3;
-        F.addShake(0.45);
         F.punch(0.7);
         audio.cue(VOICE_OF[el.kind], 1);
         audio.cue('draw', 0.8);
@@ -901,7 +899,6 @@ export abstract class BattleFlow extends HomeFlow {
     w.stats.bossTimes[f.who] = f.fightTime;
     if (!this.life.plus && !this.testing) store.recordBoss(f.who, f.fightTime);
     w.fx.slow(0.2, 0.7);
-    w.fx.addShake(0.7);
     w.fx.impact = 0.15;
     w.fx.papers(f.x, 2, f.z, 24, 0xffffff, 9);
     vibrate([60, 40, 120]);
@@ -1175,7 +1172,7 @@ export abstract class BattleFlow extends HomeFlow {
     } else if (street) {
       l.sum.street += b.fallen.length;
       this.player.addGauge(foe === 'jerk' ? 25 : 10);
-      if (foe === 'jerk') this.ui.report({ label: 'スッキリした！ やる気アップ', pay: 0, rating: 0 });
+      if (foe === 'jerk') this.ui.report({ label: 'スッキリした！ 気力アップ', pay: 0, rating: 0 });
       else if (b.crowd) this.ui.toast('集団をどかした！ 道があいた', 1.8);
     } else {
       this.atWork(who, foe);
@@ -1292,7 +1289,6 @@ export abstract class BattleFlow extends HomeFlow {
       if (k * 3 > this.tread) {
         this.tread++;
         audio.sfx('heavy');
-        w.fx.addShake(0.14);
         w.fx.dust(f.x, f.z, 0);
         B.light(f.x, f.z, 4, el.a, 1.2);
         vibrate(14);
@@ -1342,7 +1338,6 @@ export abstract class BattleFlow extends HomeFlow {
         w.fx.ring(x, y, 7, el.b, 0.5);
         w.fx.shock(x, 1, y);
         w.fx.flash = 0.5;
-        w.fx.addShake(0.7);
         w.fx.punch(0.8);
         audio.sfx('break');
         audio.sfx('shout');
@@ -1455,7 +1450,6 @@ export abstract class BattleFlow extends HomeFlow {
       this.finRate *= FINISHER.easierPerFail;
       this.fin = FINISHER.start;
       audio.sfx('heavy');
-      this.world.fx.addShake(0.6);
       vibrate(80);
       this.player.hp = Math.max(1, this.player.hp - FINISHER.failDmg);
       this.ui.toast(TEXT.finisherFail, 1.4);
@@ -1468,7 +1462,6 @@ export abstract class BattleFlow extends HomeFlow {
     this.fin += FINISHER.perTap;
     audio.sfx('push');
     vibrate(10);
-    this.world.fx.addShake(0.12);
     this.ui.finisher(Math.min(1, this.fin), true);
     if (this.fin >= 1) {
       this.ui.finisher(null);

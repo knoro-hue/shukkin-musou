@@ -476,7 +476,7 @@ export class Ui extends TestUi {
                 name: 'シャワー',
                 note: washed
                   ? '今日はもう浴びた'
-                  : `疲労-${FATIGUE.rest.shower}　やる気+${TRAIN.shower.zeal}<br>鍛錬1回の伸び+${TRAIN.shower.gain}`,
+                  : `疲労-${FATIGUE.rest.shower}　気力+${TRAIN.shower.zeal}<br>鍛錬1回の伸び+${TRAIN.shower.gain}`,
                 done: washed || !baths,
                 go: () => n.shower(),
               },
@@ -494,7 +494,7 @@ export class Ui extends TestUi {
                   ? music
                     ? '今日はもう聴いた'
                     : '今日はもう見た'
-                  : `疲労-${FATIGUE.rest.tv}　やる気+${TRAIN.tv.zeal}`,
+                  : `疲労-${FATIGUE.rest.tv}　気力+${TRAIN.tv.zeal}`,
                 done: seen || !baths,
                 go: () => n.watch(),
               },
@@ -712,7 +712,7 @@ export class Ui extends TestUi {
         draw();
       };
     this.open(
-      `<h2>設定</h2>${sw('leftHand', '利き手（画面を左右反転）', '左利き', '右利き')}<div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div>${sw('voice', '声')}${KINDS.map((k) => `<div class="set">画質：${PARTS[k]}<button class="btn sw on" data-a="q-${k}">${GRADE3[s.parts[k]]}</button></div>`).join('')}<div class="set">上限fps<button class="btn sw on" data-a="cap">${s.cap}</button></div>${sw('fxaa', '輪郭をなめらかに（FXAA）')}${sw('fps', 'fpsの表示')}${sw('shake', '画面揺れ')}${sw('vibrate', '振動（対応端末のみ）')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${GLOSS.map((t, i) => `<div class="set">ツヤ：${t}<button class="btn sw ${s.gloss[i] ? 'on' : ''}" data-a="g${i}">${['なし', '控えめ', '標準', '強め'][s.gloss[i]]}</button></div>`).join('')}<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div>${`<div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>`}<div class="row"><button class="btn" data-a="again">画面を再読み込み</button><button class="btn" data-a="cred">素材の出典</button></div>${play ? '<div class="row"><button class="btn" data-a="help">操作</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="hair">姿</button></div><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>' : ''}<button class="btn main" data-a="back">もどる</button>`,
+      `<h2>設定</h2>${sw('leftHand', '利き手（画面を左右反転）', '左利き', '右利き')}<div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div>${sw('voice', '声')}${KINDS.map((k) => `<div class="set">画質：${PARTS[k]}<button class="btn sw on" data-a="q-${k}">${GRADE3[s.parts[k]]}</button></div>`).join('')}<div class="set">上限fps<button class="btn sw on" data-a="cap">${s.cap}</button></div>${sw('fxaa', '輪郭をなめらかに（FXAA）')}${sw('fps', 'fpsの表示')}${sw('shake', '強い光と反転')}${sw('vibrate', '振動（対応端末のみ）')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${GLOSS.map((t, i) => `<div class="set">ツヤ：${t}<button class="btn sw ${s.gloss[i] ? 'on' : ''}" data-a="g${i}">${['なし', '控えめ', '標準', '強め'][s.gloss[i]]}</button></div>`).join('')}<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div>${`<div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>`}<div class="row"><button class="btn" data-a="again">画面を再読み込み</button><button class="btn" data-a="cred">素材の出典</button></div>${play ? '<div class="row"><button class="btn" data-a="help">操作</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="hair">姿</button></div><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>' : ''}<button class="btn main" data-a="back">もどる</button>`,
       'dark',
       acts,
     );

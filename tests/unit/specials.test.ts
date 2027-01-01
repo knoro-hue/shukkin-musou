@@ -1,6 +1,5 @@
 import { KEYS } from '../../src/config/keys';
 import { describe, expect, it } from 'vitest';
-import { UNITS } from '../../src/config/units';
 import { SWINGS } from '../../src/config/swings';
 import { ARTES } from '../../src/config/artes';
 import { ELEMENTS } from '../../src/config/look';
@@ -102,7 +101,7 @@ describe('魔導書の術', () => {
       const kinds = new Set<string>(m.hits);
       expect([...kinds], m.name).toEqual(['invoke']);
     }
-    for (const d of [SPECIALS.psy, ARTES.psy, UNITS.psy])
+    for (const d of [SPECIALS.psy, ARTES.psy])
       expect(new Set(d.pose.map(([, n]) => n)), d.name).toEqual(new Set(['seal', 'pray', 'well', 'unleash']));
   });
   it('ふつうの術は、右を向いて読み、体だけを20〜35度回して、左手だけを伸ばす', () => {

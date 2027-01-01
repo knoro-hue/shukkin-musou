@@ -31,7 +31,7 @@ export interface FoeAct {
   /** 1撃ごとの動き。足りなければ最後のものを繰り返す */ poses?: SwingRef[];
   /** 大技。大きく跳び込み、強く押し込む */ heavy?: boolean;
   /** 当たると、次の番が遅れる */ root?: boolean;
-  /** 当たると減る、やる気 */ drain?: number;
+  /** 当たると減る、気力 */ drain?: number;
   /** 当たると減る、闘気の割合 */ cut?: number;
   /** 当たると、しばらく使えなくなるもの */ seal?: 'tech' | 'special';
   /** 威力の代わりに、残りの体力をこの割合だけ削る。これでは倒れない */ share?: number;

@@ -100,7 +100,7 @@ export class FinishVFXRunner {
     this.fresh = true;
     paint(this.pal);
   }
-  /** 締めの当たりが入った。数字と同じ歩で、反転・止め・揺れを出す */
+  /** 締めの当たりが入った。数字と同じ歩で、反転と止めを出す */
   land() {
     if (!this.plan || this.hit) return;
     this.t = 0;
@@ -168,13 +168,11 @@ export class FinishVFXRunner {
   /** 当たる瞬間。反転・止め・揺れを、同じ歩に重ねる */
   private burst() {
     const { fx } = this,
-      P = this.plan!,
-      big = P.spec.hitStopMs / 280;
+      P = this.plan!;
     this.hit = true;
     this.due = false;
     fx.invert(FINISH_FEEL.invert);
     fx.hitStop(P.spec.hitStopMs / 1000);
-    fx.addShake(0.3 + big * 0.4);
     audio.land();
     if (P.spec.preset === 'light_arrows' && !P.bare)
       for (const f of this.scene.foes()) {

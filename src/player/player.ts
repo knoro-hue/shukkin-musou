@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { UNIT_FINISH, WEAPON_FINISH, type FinishVfx } from '../config/finish';
+import { WEAPON_FINISH, type FinishVfx } from '../config/finish';
 import { Timeline, WINDOWS } from '../battle/timeline';
 import { PIERCE } from '../config/bossarts';
 import type { HeroId } from '../config/heroes';
 import { topOf } from '../config/wear';
-import { STYLES, type MoveDef, type Style, type StyleId } from '../config/moves';
+import { GRAND_TECH, STYLES, type MoveDef, type Style, type StyleId } from '../config/moves';
 import { TEXT } from '../config/dialogue';
 import { DASH, FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
-import { BARE, BOOST, FURY, GAP, GUARD } from '../config/turns';
+import { BARE, BOOST, FINISH_ARTE, FURY, GAP, GUARD, POWER } from '../config/turns';
 import { bladeOf, PHASES, timeOf, type Blade, type Phase5, type SwingRef } from '../config/swings';
 import { postureOf } from '../config/posture';
 import { BULKY, STANCES, VICTORY, type VictoryStep } from '../config/stance';
@@ -17,9 +17,8 @@ import type { World } from '../combat/world';
 import { angDiff, damp, dirTo, lerp, rand, turnTo } from '../core/math';
 import type { Foe, Hit } from '../battle/foe';
 import { ARTES } from '../config/artes';
-import { UNITS } from '../config/units';
 import { GIFT, type GiftId, type NodeId } from '../config/arms';
-import { lastHit, SPECIALS, type SpecialDef } from '../config/specials';
+import { SPECIALS, totalDamage, type SpecialDef } from '../config/specials';
 import type { KeyId } from '../config/keys';
 import { PLAIN, type Arm } from '../life/arms';
 import { PLAIN_LIGHT, type Element } from '../config/look';
@@ -54,9 +53,9 @@ const CHEER = 1.2;
 /** 吸命と強奪で戻る体力の、1撃あたりの上限（最大体力に対する割合） */
 const LEECH_MAX = 0.3;
 /** 奥義の選び方 */
-export type Finisher = 'solo' | 'unit' | 'arte';
+export type Finisher = 'solo' | 'arte';
 /** 声の鍵の始まり */
-const KEYS: Record<Finisher, string> = { solo: 'special', unit: 'unit', arte: 'arte' };
+const KEYS: Record<Finisher, string> = { solo: 'special', arte: 'arte' };
 /** free は街や会社を歩ける、fight は戦い（動きは battle/ が付ける） */
 type State = 'free' | 'fight' | 'special' | 'down';
 
@@ -82,7 +81,7 @@ export class Player {
   /** 成長で変わる最大体力と威力 */
   maxHp = PLAYER.hp;
   power = 1;
-  /** 受けるダメージの倍率、技に使うやる気の倍率、番の回る速さの倍率 */ taken = 1;
+  /** 受けるダメージの倍率、技に使う気力の倍率、番の回る速さの倍率 */ taken = 1;
   thrift = 1;
   nimble = 1;
   /** 結晶盤の効き目と、身につけた能力 */ traits: Traits = NO_TRAITS;
@@ -154,20 +153,18 @@ export class Player {
       this.power * this.arm.atk * (this.cheerN > 0 ? CHEER : 1) * (this.hp <= this.maxHp / 2 ? 1 + this.fx('rage') : 1)
     );
   }
-  /** やる気の上限。限界突破で増える */
+  /** 気力の上限。限界突破で増える */
   get gaugeTop() {
     return (
       PLAYER.gaugeMax + (this.mine.nodes.includes('zeal3') ? BOOST.cap : 0) + Math.round(this.traits.int * INT_CAP)
     );
   }
-  /** 奥義と最終奥義に使う闘気。結晶盤で軽くなる */
-  furyCost(want: Finisher) {
-    return Math.round((want === 'arte' ? FURY.arte : FURY.solo) * (1 - this.traits.calm));
+  /** 最終奥義に使う闘気。結晶盤で軽くなる */
+  get furyCost() {
+    return Math.round(FURY.arte * (1 - this.traits.calm));
   }
-  /** 闘気の上限。最終奥義を解放すると、最終奥義の分までためられる */
-  get furyTop() {
-    return this.mine.nodes.includes('arte') ? FURY.arte : FURY.solo;
-  }
+  /** 闘気の上限。最終奥義の2回分 */
+  readonly furyTop = FURY.top;
   addFury(v: number) {
     if (!this.w.practice)
       this.fury = Math.min(
@@ -175,9 +172,13 @@ export class Player {
         this.fury + v * (1 + this.traits.fury) * (1 + this.fx('fury')),
       );
   }
+  /** 最終奥義を、武器の派生で解放しているか */
+  get arteKnown() {
+    return this.arm.nodes.includes('arte');
+  }
   /** 最終奥義を出せるか */
   get arteReady() {
-    return this.fury >= this.furyCost('arte') && this.arm.nodes.includes('arte');
+    return this.fury >= this.furyCost && this.arteKnown;
   }
   /** 武器の特殊効果の強さ。付いていなければ 0 */
   fx(id: FxId) {
@@ -400,14 +401,12 @@ export class Player {
     vibrate(50);
     this.w.breakCombo();
     this.w.events.popup(`-${Math.round(v)}`, this.x, 2.2, this.z, 'ouch');
-    this.w.fx.addShake(0.28);
   }
   receive(dmg: number, sx: number, sz: number, guarding: boolean, pierce = false) {
     if (this.state !== 'fight') return;
     const { w } = this;
     if (w.practice) {
       this.model.flash(0xff8080);
-      w.fx.addShake(0.15);
       return;
     }
     dmg *= PLAYER.damageTakenMul * this.taken * (guarding ? GUARD.taken * (this.gift('aegis') ? GIFT.aegis : 1) : 1);
@@ -421,7 +420,6 @@ export class Player {
     vibrate(50);
     w.breakCombo();
     w.events.popup(`-${Math.max(1, Math.round(dmg))}`, this.x, 2.2, this.z, 'ouch');
-    w.fx.addShake(0.28);
     w.fx.hitStop(0.045);
     w.fx.spark(this.x, 1.2, this.z, 6, 0xff4030);
     if (this.hp > 0) return;
@@ -451,7 +449,7 @@ export class Player {
   }
   addGauge(v: number) {
     if (this.w.practice) return;
-    // 風の属性は、やる気がたまりやすい
+    // 風の属性は、気力がたまりやすい
     const add = v * (this.element.kind === 'wind' ? INFUSE.gauge : 1) * (this.has('zeal2') ? BOOST.gain : 1);
     this.gauge = Math.min(Math.max(this.gauge, this.gaugeTop), this.gauge + add);
   }
@@ -463,7 +461,7 @@ export class Player {
     this.gauge = Math.max(this.gauge, Math.min(this.gaugeTop, this.gauge + zeal));
     w.fx.mend(this.x, this.z, this.model.height, 0.8);
     if (hp >= 1) w.events.popup(`+${Math.round(hp)}`, this.x, 1.75, this.z, 'heal');
-    if (zeal) w.events.popup(`やる気+${zeal}`, this.x, 2.75, this.z, 'word');
+    if (zeal) w.events.popup(`気力+${zeal}`, this.x, 2.75, this.z, 'word');
     audio.sfx('heal');
   }
   heal(v: number) {
@@ -472,20 +470,20 @@ export class Player {
 
   // --- 奥義 ---
   /** 進行中の奥義 */ special: Special | null = null;
-  startSpecial(f: Foe, want: Finisher = this.arteReady ? 'arte' : 'solo'): boolean {
-    if (this.fury < this.furyCost('solo')) return false;
+  startSpecial(f: Foe, want: Finisher): boolean {
     const { w } = this,
       arte = want === 'arte';
     if (arte && !this.arteReady) return false;
-    this.fury -= this.furyCost(want);
-    if (this.can('ember')) this.fury = Math.max(this.fury, ABILITY.ember);
+    // 技として出す奥義は、命令の側で気力を使っている
+    if (arte) {
+      this.fury -= this.furyCost;
+      if (this.can('ember')) this.fury = Math.max(this.fury, ABILITY.ember);
+    }
     this.dir = dirTo(this.x, this.z, f.x, f.z);
     this.state = 'special';
     this.t = 0;
     if (this.styleId === 'psy') this.imbue(this.finisher(want));
     this.special = new Special(this, w, this.finisher(want), f, this.vfxOf(want), `${KEYS[want]}-${this.own}`);
-    const { cat, time } = this.special.d;
-    if (cat && !this.special.staged) w.cat.join(cat, f, lastHit(this.special.d), time);
     // 始めの一言は、カットインの口の動きに合わせて、映像の側が言わせる
     w.events.arte(this.special.d.name, this.special.d.line, this.special.el, arte, this.special.d.hold);
     audio.sfx('special');
@@ -501,13 +499,13 @@ export class Player {
     this.y = 0;
     this.state = 'fight';
   }
-  /** 奥義・最終奥義・ユニット奥義の締めの光。定義書の Slot 9・10 */
+  /** 奥義・最終奥義の締めの光。定義書の Slot 9・10 */
   vfxOf(want: Finisher): FinishVfx {
-    return want === 'unit' ? UNIT_FINISH[this.styleId] : WEAPON_FINISH[this.styleId].at(want === 'arte' ? -1 : -2)!;
+    return WEAPON_FINISH[this.styleId].at(want === 'arte' ? -1 : -2)!;
   }
-  /** 奥義の台本。solo は1人で、unit は猫と、arte は最終奥義 */
+  /** 奥義の台本。solo は技の最後の1つ、arte は最終奥義 */
   finisher(want: Finisher): SpecialDef {
-    return want === 'solo' ? SPECIALS[this.styleId] : (want === 'arte' ? ARTES : UNITS)[this.own];
+    return want === 'solo' ? SPECIALS[this.styleId] : ARTES[this.own];
   }
 
   // --- 武器 ---
@@ -687,7 +685,7 @@ export class Player {
     const r = f.takeHit({ dmg: 0, sx: from.x, sz: from.z, knock, crush: 0, behind, show });
     if (r === 'none') return;
     const [x, z] = touch(from.x, from.z, f);
-    this.w.impact(at?.x ?? x, at?.y ?? 1.25, at?.z ?? z, false, stop, FEEL.shakeLight * 0.6, at && 0.36);
+    this.w.impact(at?.x ?? x, at?.y ?? 1.25, at?.z ?? z, false, stop, at && 0.36);
   }
   /** もう倒れた相手への、残りの手数。数字と火花だけを見せる */
   tally(f: Foe, dmg: number, slot?: number) {
@@ -695,7 +693,13 @@ export class Player {
     this.w.events.popup(String(n), f.x + aside(slot), f.isBoss ? 2.8 : 2.1, f.z, 'dmg');
     this.w.fx.blaze.sparks(f.x, 1.2, f.z, 6, this.hue, 6);
   }
-  /** 奥義・ユニット奥義・最終奥義は、必ず会心になる。威力の倍率を返し、tell で会心の印と、会心で働く能力を起こす */
+  /** 台本の威力（合計）に掛ける倍率。技として出す奥義は、技の段の威力に合わせる */
+  share(arte: boolean) {
+    return arte
+      ? FINISH_ARTE * (1 + this.traits.grand)
+      : (GRAND_TECH[this.styleId].dmg / totalDamage(SPECIALS[this.styleId])) * POWER.dmg * (1 + this.traits.tech);
+  }
+  /** 奥義・最終奥義は、必ず会心になる。威力の倍率を返し、tell で会心の印と、会心で働く能力を起こす */
   get fatal() {
     return this.arm.burst;
   }
@@ -775,7 +779,6 @@ export class Player {
       o.at?.z ?? iz,
       big,
       o.stop ?? (big ? FEEL.hitStopHeavy : FEEL.hitStopLight),
-      big ? FEEL.shakeHeavy : FEEL.shakeLight,
       // 閃光を小さくして、当たった拳を隠さない
       o.at && 0.5,
     );

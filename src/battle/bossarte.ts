@@ -38,7 +38,6 @@ function gash({ F, f, el }: Stage, tilt: number, len = 5) {
   B.slash(f.x, 1.2, f.z, f.dir, 2.4, 1.4, tilt, el, 0.32, 0.8);
   B.streak(p.x, rand(0.9, 1.6), p.z, len, tilt, el, 0.32, 0.05);
   B.sparks(p.x, 1.2, p.z, 12, el, 10);
-  w.fx.addShake(0.16);
   w.fx.hitStop(0.03);
   audio.sfx('swingHeavy', 'rulers');
   vibrate(12);
@@ -65,7 +64,6 @@ const SCENES: Record<string, Scene> = {
       const e = 1 - (1 - k) ** 3;
       R.put('seal', p.x, 6.4 - 2.7 * e, p.z, 0.5 + 1.05 * e, turn + (1 - e) * 2.4, el, e);
       B.sparks(p.x + rand(-1.4, 1.4), 3.4, p.z + rand(-1.4, 1.4), 2, el, 4);
-      w.fx.addShake(0.05 + 0.05 * k);
       f.act('swing:heavy', -0.24, 18);
       D.step();
     });
@@ -138,7 +136,6 @@ const SCENES: Record<string, Scene> = {
       if (k * 5 > beat) {
         beat++;
         audio.sfx('hit');
-        w.fx.addShake(0.1);
         B.sparks(p.x, 1.2, p.z, 10, el, 6);
       }
       f.act('charge', f.t, 14);
@@ -176,7 +173,6 @@ const SCENES: Record<string, Scene> = {
           B.crack(x, z, big ? 1 : 0.6, el, 1);
           B.light(x, z, 5, el.b, 1.4);
           B.sparks(x, 0.3, z, big ? 16 : 7, el, 8, 1.3);
-          w.fx.addShake(big ? 0.22 : 0.08);
           if (big) audio.sfx('hit');
         });
       }
@@ -226,7 +222,6 @@ const SCENES: Record<string, Scene> = {
         B.crack(a, b, 1, el, 1.4);
         B.pillar(a, b, 0.4, 3, el, 0.5);
         w.fx.debris(a, b, 0.3, 8, 0x8a7a60);
-        w.fx.addShake(0.16);
         audio.sfx(n % 2 ? 'hit' : 'heavy');
       }
       f.act('swing:heavy', -0.24, 18);
@@ -273,7 +268,6 @@ const SCENES: Record<string, Scene> = {
           8,
         );
         B.sparks(p.x, 1.2, p.z, 6, el, 7);
-        w.fx.addShake(0.12);
         audio.sfx('hit');
       }
       f.act('charge', f.t, 18);
@@ -332,7 +326,6 @@ const SCENES: Record<string, Scene> = {
         B.bolt(x, z, 10, el, 1.8, 0.35);
         B.crack(x, z, 1, el, 0.9);
         B.light(x, z, 6, el.b, 1.6);
-        w.fx.addShake(0.2);
         audio.sfx('hit');
       }
       f.y = 1.7;
@@ -427,7 +420,6 @@ export function* grandArte(F: Fight, f: Foe, a: FoeAct, D: Defence, el: Element)
     F.later(i * 0.09, () => {
       const B = w.fx.blaze;
       w.fx.ring(x, z, 3 + i * 2.6, el.b, 0.5);
-      w.fx.addShake(0.35);
       if (look === 'fire' || look === 'blade')
         for (let k = 0; k < 6; k++) {
           const t = (k / 6) * Math.PI * 2 + i;

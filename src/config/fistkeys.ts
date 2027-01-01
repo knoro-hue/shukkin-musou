@@ -17,15 +17,6 @@ const GUARD = {
     eL: UNDER,
     eR: UNDER,
   } satisfies Part,
-  /** 左の直突き */ JAB: Part = {
-    hip: [0, -0.15, 0.14],
-    turn: [-0.62, 0.14, 0],
-    chest: [-0.4, 0.06, 0],
-    L: [0.0, 1.42, 0.92],
-    R: [-0.13, 1.36, 0.26],
-    fL: [0.13, 0.48, 0],
-    fR: [-0.16, -0.24, 0.5],
-  },
   /** 右の直突き。後ろ足で押し、右肩まで入れる */ STRAIGHT: Part = {
     hip: [0.03, -0.19, 0.24],
     turn: [0.55, 0.2, 0],
@@ -171,22 +162,6 @@ const HEED: Part = {
   lift: [0, 0],
   toe: [0, 0],
 };
-/** 胸の高さで、まっすぐ前へ打つ連打。肩より上へは上げない */
-const punches = (from: number, gap: number, n: number) =>
-  Array.from({ length: n }, (_, i) => {
-    const y = [1.17, 1.13, 1.2, 1.15, 1.18][i % 5],
-      x = [0.03, -0.03, -0.01, 0.04, 0][i % 5];
-    return K(from + i * gap, i % 2 ? STRAIGHT : JAB, 1.6, {
-      ...(i % 2
-        ? { R: [x, y, 0.98] as const, L: [0.2, 1.1, 0.2] as const }
-        : { L: [x, y, 0.94] as const, R: [-0.2, 1.1, 0.2] as const }),
-      hip: [0, -0.2, 0.18],
-      fL: [0.15, 0.52, 0],
-      fR: [-0.17, -0.3, 0.6],
-      turn: [i % 2 ? 0.38 : -0.42, 0.2, 0],
-      chest: [i % 2 ? 0.4 : -0.34, 0.08, 0],
-    });
-  });
 
 export const FIST_KEYS = {
   /** 断罪の鉄槌：空へ飛び立ち、床を拳で打ち抜いて、大爆発で全員を吹き飛ばす */
@@ -415,30 +390,6 @@ export const FIST_KEYS = {
       K(6.3, CALM, 1.4),
     ),
   ),
-  /** 無明崩壊：守り神の霊を背負って殴り続け、空へ跳んで火の玉を育て、両手で投げ落とす */
-  sougaken: chain(
-    start(),
-    K(0.16, KI, -2),
-    K(0.44, KI, 1, { hip: [0, -0.36, 0], chest: [0, 0.1, 0] }),
-    K(0.54, LAND, 1, { fL: [0.14, 0.3, 0], fR: [-0.16, -0.3, 0.7] }),
-    ...punches(0.68, 0.062, 27),
-    // 腰を落とし、右拳を腰へ引いて、息を止める
-    K(2.46, LOAD, -2, { hip: [-0.02, -0.38, -0.04], L: [0.04, 1.2, 0.6], R: [-0.26, 0.92, -0.16] }),
-    K(2.86, {}, 1, { hip: [-0.02, -0.42, -0.06], turn: [-0.95, 0.16, 0.04] }),
-    // 正拳突き。体は真っ直ぐ前だけへ
-    K(2.95, STRAIGHT, 2.4, {
-      hip: [0, -0.32, 0.2],
-      turn: [0.3, 0.08, 0],
-      chest: [0.3, 0.02, 0],
-      L: [0.24, 0.98, -0.04],
-      R: [0, 1.24, 1.0],
-      eL: [0.6, 0, -1],
-      fL: [0.18, 0.5, 0],
-      fR: [-0.18, -0.4, 0.5],
-    }),
-    K(3.5, {}, 1, { R: [0, 1.24, 0.96] }),
-    K(4.0, CALM, 1.4),
-  ),
   mumyo: haste(
     PACE.mumyo,
     chain(
@@ -499,6 +450,5 @@ export const FIST_BEATS: Partial<Record<keyof typeof FIST_KEYS, readonly number[
   zero: [0, 1.16].map(PACE.zero),
   zetsu: [0, ...BARRAGE].map(PACE.zetsu),
   tenro: [0, 1.86, 3.54].map(PACE.tenro),
-  sougaken: [0, ...Array.from({ length: 27 }, (_, i) => 0.68 + i * 0.062), 2.95],
   mumyo: [0, ...Array.from({ length: 35 }, (_, i) => 1.12 + i * 0.075), 3.94, 6.2].map(PACE.mumyo),
 };

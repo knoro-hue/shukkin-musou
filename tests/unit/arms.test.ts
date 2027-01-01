@@ -14,7 +14,6 @@ import {
   SHARD_IDS,
   STAT_IDS,
 } from '../../src/config/arms';
-import { UNITS } from '../../src/config/units';
 import { ARTES } from '../../src/config/artes';
 import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
 import type { GearId } from '../../src/config/weapons';
@@ -108,7 +107,7 @@ describe('武器の成長', () => {
     expect(new Set(names).size).toBe(GEARS.length * 5);
     for (const g of GEARS) expect(new Set(GIFTS[g].map((q) => q.id)).size).toBe(3);
   });
-  it('連続技を増やしていた頃の保存は、やる気の強化に読み替える', () => {
+  it('連続技を増やしていた頃の保存は、気力の強化に読み替える', () => {
     const l = reviveLife({ arms: { fists: { rank: 20, nodes: ['combo1', 'combo3', 'gift1'] as never } } } as never);
     expect(l.arms.fists!.nodes).toEqual(['zeal1', 'zeal3', 'gift1']);
   });
@@ -141,17 +140,6 @@ describe('武器の成長', () => {
   });
 });
 describe('最終奥義', () => {
-  it('ユニット奥義は全ての武器にあり、普通の奥義より強く、最終奥義より弱い', () => {
-    expect(Object.keys(UNITS).sort()).toEqual([...GEARS].sort());
-    for (const id of GEARS) {
-      const u = UNITS[id],
-        solo = totalDamage(SPECIALS[id]);
-      expect(totalDamage(u), id).toBeGreaterThan(solo * 1.15);
-      expect(totalDamage(u), id).toBeLessThan(totalDamage(ARTES[id]) * 0.75);
-      expect(['box', 'cross', 'shot', 'star']).toContain(u.cat);
-      expect(u.time).toBeGreaterThan(lastHit(u) + 0.5);
-    }
-  });
   const normal = Math.max(...Object.values(SPECIALS).map(totalDamage));
   it('武器ごとに違い、奥義の2倍より強い', () => {
     expect(Object.keys(ARTES).sort()).toEqual([...GEARS].sort());

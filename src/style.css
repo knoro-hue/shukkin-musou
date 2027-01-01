@@ -3182,6 +3182,15 @@ button {
   font: 700 17px/1.2 var(--mincho);
   letter-spacing: 0.06em;
 }
+/* 4文字の名前も1行に収める */
+#cmd .grid2 [data-k='special'] {
+  gap: 4px;
+}
+#cmd .grid2 [data-k='special'] b {
+  font-size: 16px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
 #cmd small {
   font: 500 14px/1.25 var(--gothic);
   color: var(--mid);
@@ -3343,7 +3352,7 @@ button {
   top: calc(var(--st) + 52px);
 }
 
-/* 戦いの間の、自分のやる気・闘気。命令の一覧のすぐ上に乗せる */
+/* 戦いの間の、自分の気力・闘気。命令の一覧のすぐ上に乗せる */
 #vital {
   position: absolute;
   z-index: 9;

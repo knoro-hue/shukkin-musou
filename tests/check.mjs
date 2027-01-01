@@ -47,7 +47,7 @@ for (const f of files) {
     else all = true;
   } else if (
     /^src\/(battle|render|player|combat)\//.test(f) ||
-    /^(keys|key|moves|specials|artes|units|finish|crafts|swings)$/.test(key ?? '')
+    /^(keys|key|moves|specials|artes|finish|crafts|swings)$/.test(key ?? '')
   )
     all = true;
 }

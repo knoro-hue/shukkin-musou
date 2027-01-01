@@ -75,7 +75,6 @@ export function signature(w: World, f: At, p: At, el: Element, look: BossLook, g
   if (!grand) return;
   B.dome(p.x, 0.2, p.z, 4.6, el, 0.7);
   w.fx.shock(p.x, 1.2, p.z);
-  w.fx.addShake(0.8);
   w.fx.flash = 0.35;
   vibrate([60, 30, 120]);
 }

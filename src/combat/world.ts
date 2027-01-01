@@ -138,7 +138,7 @@ export class World {
       this.events.combo(0);
     }
   }
-  impact(x: number, y: number, z: number, heavy: boolean, stop: number, shake: number, flare?: number) {
+  impact(x: number, y: number, z: number, heavy: boolean, stop: number, flare?: number) {
     const p = this.player,
       el = p.hue;
     this.fx.blaze.hit(x, y, z, heavy, el, flare);
@@ -151,8 +151,6 @@ export class World {
       this.fx.focus(0.12);
     }
     this.fx.hitStop(stop);
-    this.fx.addShake(shake);
-    if (this.fx.shakeOn) this.cam.hit(heavy);
     if (heavy) {
       this.fx.ring(x, z, 2.6, el.b);
       vibrate(35);
@@ -170,7 +168,6 @@ export class World {
     this.fx.debris(x, z, 1.6, 16, 0x9aa8c8);
     this.fx.shock(x, 1.1, z);
     this.fx.hitStop(0.07);
-    this.fx.addShake(0.4);
     this.stage.lit.add(x, z, 4, el.b, 1.8);
     if (dmg >= 1) this.events.popup(String(Math.round(dmg)), x, 2.4, z, 'dmg big');
     this.events.popup(TEXT.crash, x, 3.1, z, 'perfect');

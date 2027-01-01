@@ -100,31 +100,28 @@ export abstract class Flow {
       )?.[1].src;
     return this.faces[key] ?? near ?? (this.faces[key] = renderCutin(this.display.renderer, cut, outfit, element));
   }
-  /** 会話の決め台詞に出す顔。技の決め顔では代用しない */
+  /** 会話の決め台詞に出す顔。まだ用意できていなければ技の顔で済ませ、会話の途中では決して描かない */
   protected talkFace(mood: Mood) {
-    const { cut, outfit, element } = this.player,
-      key = this.moodKey(mood);
-    return (this.faces[key] ??= renderCutin(this.display.renderer, cut, outfit, element, TALK_SHOTS[mood]));
+    return this.faces[this.moodKey(mood)] ?? this.face();
   }
   private moodKey(mood: Mood) {
     return `${this.faceKey(this.player.element)}-${mood}`;
   }
   private moodT = 0;
-  /** 本筋の会話が始まったら、決め台詞の顔を1枚ずつ裏で描いておく */
-  protected async warmMoods() {
+  /** 決め台詞の顔を、1枚ずつ描いておく。会話の前の暗転か、街を歩いている間に済ませる。gap は1枚ごとの間（ミリ秒） */
+  protected async warmMoods(gap: number, go = () => true) {
     const turn = ++this.moodT,
       { cut, outfit, element } = this.player,
-      // 会話が終わった・着替えたら、やめる
-      go = () => turn === this.moodT && this.mode === 'talk' && this.player.outfit === outfit && !!AVATAR.body;
+      // 会話が始まった・着替えたら、やめる
+      on = () => turn === this.moodT && this.mode !== 'talk' && this.player.outfit === outfit && !!AVATAR.body && go();
     for (const mood of Object.keys(TALK_SHOTS) as Mood[]) {
       const key = this.moodKey(mood);
       if (this.faces[key]) continue;
-      await new Promise((done) => setTimeout(done, 350));
-      if (!go()) return;
+      await new Promise((done) => setTimeout(done, gap));
+      if (!on()) return;
       const im = await renderCutinLater(this.display.renderer, cut, outfit, element, TALK_SHOTS[mood]);
-      if (!go() || this.faces[key]) {
+      if (this.player.outfit !== outfit || this.faces[key]) {
         URL.revokeObjectURL(im.src);
-        if (!go()) return;
         continue;
       }
       this.drawn.set(key, im);
@@ -208,6 +205,7 @@ export abstract class Flow {
       this.drawn.set(key, im);
       this.faces[key] = im.src;
     }
+    await this.warmMoods(400, () => go() && !this.fighting);
   }
 
   protected get style() {

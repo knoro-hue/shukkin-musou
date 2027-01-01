@@ -73,8 +73,6 @@ export const FEEL = {
   hitStopLight: 0.08,
   hitStopHeavy: 0.12,
   /** これより短い止めは、かけない */ stopMin: 0.045,
-  shakeLight: 0.16,
-  shakeHeavy: 0.46,
 };
 
 /** 再挑戦時に保証する最低体力 */

@@ -1111,7 +1111,7 @@ const groups = {
       say('bolt'),
     );
     ok(
-      `${n} 風は遠くへ飛ばし、やる気がたまる`,
+      `${n} 風は遠くへ飛ばし、気力がたまる`,
       r.wind.knock > r.fire.knock * 1.5 && r.wind.gauge > r.fire.gauge * 1.2,
       say('wind'),
     );
@@ -1851,7 +1851,7 @@ groups['狙いと道具'] = async (n) => {
     tap.join() + at.join() + ' 押した時間 ' + (await get(() => T.join())),
   );
   const M = await get(() => {
-    // 道具は、体力ややる気を戻して1つ減る。無くなると選べない
+    // 道具は、体力や気力を戻して1つ減る。無くなると選べない
     const g = __game,
       p = g.player,
       F = g.world.fight,
@@ -2238,7 +2238,7 @@ groups['エンカウントの同期'] = async (n) => {
   ok(`${n} エラーなし`, d.errors.length === 0, d.errors.join('|'));
   await d.browser.close();
 };
-groups['猫の番とユニット奥義'] = async (n) => {
+groups['猫の番と、奥義の技・最終奥義'] = async (n) => {
   for (const gear of ['fists', 'psy']) {
     const d = await open(runAt(0, [-6, -40, 0], { hero: 'shino', gear, owned: [gear] }), {}),
       get = (f, a) => d.page.evaluate(f, a);
@@ -2259,14 +2259,13 @@ groups['猫の番とユニット奥義'] = async (n) => {
       pal();
       g.updateHud(null);
       g.ui.update(0.01);
-      out.rows = [...document.querySelectorAll('#cmd .row')].map((e) => e.dataset.k).join();
+      out.rows = [...document.querySelectorAll('#cmd [data-k]')].map((e) => e.dataset.k).join();
       out.wrong = F.choose({ kind: 'attack' });
       const hp = f.hp;
       out.punch = F.choose({ kind: 'paw', id: 'punch' });
       run(1);
       out.hurt = hp - f.hp;
       pal();
-      out.tired = F.blocked({ kind: 'paw', id: 'punch' });
       F.choose({ kind: 'watch' });
       AUTO = { react: 'dodge' };
       until('command');
@@ -2276,24 +2275,36 @@ groups['猫の番とユニット奥義'] = async (n) => {
         top = 0;
       const arte = w.events.arte;
       w.events.arte = (...a) => ((cut = a[0]), arte(...a));
-      out.unit = F.choose({ kind: 'special', want: 'unit' });
+      out.early = F.blocked({ kind: 'special' });
+      // 奥義と最終奥義を覚えた武器にする
+      const arm = { ...p.arm, rank: 20 };
+      Object.defineProperty(p, 'arm', { get: () => arm, configurable: true });
+      const m = F.techs.at(-1);
+      out.unit = F.choose({ kind: 'tech', m });
       run(20, () => ((top = Math.max(top, w.cat.model.group.scale.x)), F.phase === 'command' && F.rounds > 1));
-      Object.assign(out, { cut, name: p.finisher('unit').name, top, did: was - f.hp, gauge: p.fury });
+      Object.assign(out, { cut, name: m.grand && m.name, top, did: was - f.hp, gauge: p.gauge, kept: p.fury });
       p.gauge = p.fury = 100;
-      out.again = F.blocked({ kind: 'special', want: 'unit' });
-      out.solo = F.blocked({ kind: 'special', want: 'solo' });
+      arm.nodes = ['arte'];
+      p.fury = 200;
+      out.again = F.choose({ kind: 'special' });
+      run(20, () => F.phase === 'command' && F.rounds > 2);
+      out.left = p.fury;
       return out;
     });
     const t = `${n} ${gear}`;
+    ok(`${t} 猫の番に、手を選べる`, /punch/.test(o.rows) && /paw/.test(o.rows) && /watch/.test(o.rows), o.rows);
+    ok(`${t} 猫パンチが当たり、猫の番に自分の手は出せない`, !o.punch && o.hurt > 5 && !!o.wrong, JSON.stringify(o));
     ok(
-      `${t} 猫の番に、手を選べる`,
-      /paw-punch/.test(o.rows) && /paw-claw/.test(o.rows) && /watch/.test(o.rows),
-      o.rows,
-    );
-    ok(`${t} 猫パンチが当たり、次の番は休む`, !o.punch && o.hurt > 5 && !!o.wrong && !!o.tired, JSON.stringify(o));
-    ok(
-      `${t} ユニット奥義を猫と出せる。続けては出せない`,
-      !o.unit && o.cut === o.name && o.did > 100 && o.gauge < 60 && !!o.again && !o.solo && o.top < 4,
+      `${t} 奥義を最後の技として気力で出せる。最終奥義は解放後に、闘気100で出せる`,
+      !o.unit &&
+        o.cut === o.name &&
+        o.did > 100 &&
+        o.gauge < 60 &&
+        o.kept >= 100 &&
+        !!o.early &&
+        !o.again &&
+        o.left >= 100 &&
+        o.left < 200,
       JSON.stringify(o),
     );
     ok(`${t} エラーなし`, d.errors.length === 0, d.errors.join('|'));

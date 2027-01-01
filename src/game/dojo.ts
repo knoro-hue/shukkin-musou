@@ -5,7 +5,7 @@ import type { World } from '../combat/world';
 import type { Command } from '../battle/fight';
 import { Mob } from '../battle/foe';
 import { RANK_MAX } from '../config/arms';
-import { describe, STYLES } from '../config/moves';
+import { describe, GRAND_TECH, STYLES } from '../config/moves';
 import { BREAK, HOME, RANKS } from '../config/turns';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { armState } from '../life/arms';
@@ -243,23 +243,21 @@ export class Dojo {
   private command(k: MoveKey): Command {
     const F = this.h.world.fight!;
     if (k === 'attack') return { kind: 'attack' };
-    if (k === 'solo' || k === 'unit' || k === 'arte') return { kind: 'special', want: k };
+    if (k === 'arte') return { kind: 'special' };
+    if (k === 'solo') return { kind: 'tech', m: GRAND_TECH[this.h.world.player.styleId] };
     return { kind: 'tech', m: F.techs[Number(k.slice(1))] };
   }
   /** いまの武器の、全部の技 */
   moves(): { key: MoveKey; name: string; tag: string; note: string }[] {
     const p = this.h.world.player,
       st = STYLES[p.styleId],
-      big = (want: 'solo' | 'unit' | 'arte', tag: string) => {
-        const d = p.finisher(want);
-        return { key: want, name: d.name, tag, note: d.read ?? '' };
-      };
+      last = GRAND_TECH[p.styleId],
+      arte = p.finisher('arte');
     return [
       { key: 'attack', name: st.attack.name, tag: '攻撃', note: '' },
       ...st.techs.map((m, i) => ({ key: `t${i}` as const, name: m.name, tag: `技${i + 1}`, note: describe(m) })),
-      big('solo', '奥義'),
-      ...(this.h.world.cat.joins ? [big('unit', 'ユニット')] : []),
-      big('arte', '最終奥義'),
+      { key: 'solo', name: last.name, tag: `技${st.techs.length + 1}`, note: describe(last) },
+      { key: 'arte', name: arte.name, tag: '最終奥義', note: arte.read ?? '' },
     ];
   }
   /** 感想に添える、いまの場面 */

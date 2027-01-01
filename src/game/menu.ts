@@ -319,7 +319,7 @@ export abstract class MenuFlow extends BattleFlow {
       Math.max(run.hp, 1),
       Math.min(run.gauge, this.player.gaugeTop),
     );
-    // やる気と分ける前の保存では、たまっていたやる気を闘気に移す
+    // 気力と分ける前の保存では、たまっていた気力を闘気に移す
     this.player.fury = Math.min(run.fury ?? run.gauge, this.player.furyTop);
     if (l.ask) {
       this.begin();
@@ -554,8 +554,7 @@ export abstract class MenuFlow extends BattleFlow {
     const p = this.player;
     this.ui.bag(
       this.life,
-      () =>
-        `体力 ${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}　やる気 ${Math.floor(p.gauge)}　闘気 ${Math.floor(p.fury)}`,
+      () => `体力 ${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}　気力 ${Math.floor(p.gauge)}　闘気 ${Math.floor(p.fury)}`,
       (id) => {
         const d = ITEMS[id];
         if (p.hp >= p.maxHp && (!d.zeal || p.gauge >= p.gaugeTop)) return 'いまは使わなくてよい';

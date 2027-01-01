@@ -16,7 +16,7 @@ const A = new Vector3(),
   /** 向きの差。左右の符号つき */ off = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 /**
- * 会話の構図。back の人の斜め後ろから、話している star の顔と、そこにいる全員を1枚に収める。
+ * 会話の構図。2人の横から、向き合う star と back を1枚に収める。会話の間は、この構図のまま動かさない。
  * 机・仕切り・壁・ほかの人の体に隠れない所を、好みの順に探す。clear が false なら、だれかが少し隠れている
  */
 export function gather(
@@ -37,7 +37,7 @@ export function gather(
   let best: { focus: Focus; clear: boolean } | null = null,
     most = -1e9;
   for (const far of [2.5, 2, 3.1])
-    for (const turn of [0.5, 0.72, 0.34, 0.95, 1.25])
+    for (const turn of [1.35, 1.1, 1.57, 0.85, 0.6])
       for (const side of [1, -1])
         for (const up of [1.6, 2.05, 2.6]) {
           const d = wide + far - 0.4,
@@ -63,9 +63,10 @@ export function gather(
             low = Math.min(...seen.map((o) => (o.q.low - up) / o.dist)),
             // 下の3割は、セリフの枠に隠れる
             half = Math.max(Math.tan((hi - lo) / 2 + 0.03) / aspect, (top - low) / 1.12),
-            fov = (2 * Math.atan(half)) / RAD,
+            // 3人目や猫の入る分だけ、広く取る
+            fov = (2 * Math.atan(half * 1.12)) / RAD,
             mid = top - half * 0.74;
-          let score = -fov * 1.3 - Math.abs(turn - 0.5) * 12 - (up - 1.6) * 9 - Math.max(0, fov - 62) * 4,
+          let score = -fov * 1.3 - Math.abs(turn - 1.35) * 22 - (up - 1.6) * 9 - Math.max(0, fov - 62) * 4,
             clear = fov < 74;
           // 手下や通行人が、カメラの目の前や、話している人の手前に立たないこと
           for (const n of others) {
@@ -79,6 +80,8 @@ export function gather(
                 clear = false;
               }
           }
+          // 光線で調べるのは重い。もう勝てない向きは、ここで外す
+          if (score <= most) continue;
           A.set(x, lift + up, z);
           for (const o of seen) {
             // 家具に隠れないこと

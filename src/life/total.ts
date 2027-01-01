@@ -35,7 +35,7 @@ export interface Body {
   speed: number;
   /** 番の早さ */ nimble: number;
   /** 受けるダメージの倍率 */ taken: number;
-  /** 技に使うやる気の倍率 */ thrift: number;
+  /** 技に使う気力の倍率 */ thrift: number;
   arm: Arm;
   /** 能力値の効き目まで足した合計 */ traits: Traits;
   /** 結晶盤で身につけた能力 */ abilities: Set<AbilityId>;
@@ -115,7 +115,7 @@ export function totalOf(l: Life, h: Build, plus?: Node[]): Row[] {
     row('str', 'atk', '攻撃力', b.power * a.atk * 100),
     row('str', 'hit', '通常攻撃', 1 + t.hit, '%'),
     row('int', 'tech', '技の威力', 1 + t.tech, '%'),
-    row('int', 'grand', '奥義の威力', 1 + t.grand, '%'),
+    row('int', 'grand', '最終奥義の威力', 1 + t.grand, '%'),
     row('dex', 'keen', '会心率', Math.min(1, a.crit), '%'),
     row('dex', 'burst', '会心ダメージ', a.burst, '%'),
     row('str', 'crush', '崩し', a.stagger, '%'),
@@ -129,11 +129,11 @@ export function totalOf(l: Life, h: Build, plus?: Node[]): Row[] {
     row(
       'int',
       'cap',
-      'やる気上限',
+      '気力上限',
       PLAYER.gaugeMax + (a.nodes.includes('zeal3') ? BOOST.cap : 0) + Math.round(t.int * INT_CAP),
     ),
-    row('int', 'zeal', 'やる気', a.gauge, '%'),
-    row('int', 'haste', 'やる気消費', b.thrift, '%'),
+    row('int', 'zeal', '気力', a.gauge, '%'),
+    row('int', 'haste', '気力消費', b.thrift, '%'),
     row('int', 'fury', '闘気', (1 + t.fury) * (1 + (a.fx.fury ?? 0)), '%'),
     row('int', 'calm', '闘気消費', 1 - t.calm, '%'),
     row('luck', 'money', 'お金', (1 + t.money) * (1 + (a.fx.wealth ?? 0)), '%'),

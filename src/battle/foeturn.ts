@@ -222,7 +222,7 @@ export function* foeTurn(F: Fight, f: Foe): Script {
 }
 /** 跳び込まない技：足元の衝撃、鎖、突進、書類、機械の叩きつけ */
 function* cast(F: Fight, f: Foe, a: FoeAct, D: Defence, ref: SwingRef, sec: number, robot: boolean): Script {
-  const { p, w } = F,
+  const { p } = F,
     x0 = f.x,
     z0 = f.z,
     far = Math.hypot(p.x - x0, p.z - z0) - (f.radius + 2.1);
@@ -256,7 +256,6 @@ function* cast(F: Fight, f: Foe, a: FoeAct, D: Defence, ref: SwingRef, sec: numb
       throwPaper(F, f, -t);
     }
     if (F.guarding && t > -0.14) D.brace();
-    if (a.kind === 'final' || a.kind === 'slam') w.fx.addShake(0.03);
     D.step();
     yield;
   }
@@ -324,7 +323,6 @@ function strikeFx(F: Fight, f: Foe, a: FoeAct, el: Element) {
     B.slash(f.x, 1.2, f.z, f.dir, 2.3 * big, 1.4 * big, tilt, el, 0.3, 0.8);
     B.streak(p.x, 1.25, p.z, 4.2 * big, tilt, el, 0.26, 0.05);
     B.sparks(p.x, 1.25, p.z, a.heavy ? 26 : 14, el, 10);
-    w.fx.addShake(a.heavy ? 0.34 : 0.18);
     w.fx.hitStop(a.heavy ? 0.1 : 0.06);
     if (a.heavy) {
       B.crack(p.x, p.z, 1.5, el, 1);
@@ -334,7 +332,6 @@ function strikeFx(F: Fight, f: Foe, a: FoeAct, el: Element) {
   } else if (a.kind === 'chain') {
     audio.sfx('heavy', 'fists');
     B.sparks(p.x, 1.25, p.z, 14, el, 7);
-    w.fx.addShake(0.16);
   } else if (a.kind === 'arte') {
     // 最終奥義：大きな十字の斬り跡と、床を割る衝撃
     audio.sfx('special');
@@ -345,7 +342,6 @@ function strikeFx(F: Fight, f: Foe, a: FoeAct, el: Element) {
     B.crack(p.x, p.z, 2.4, el, 1.8);
     w.fx.ring(p.x, p.z, 6, el.b, 0.5);
     w.fx.shock(p.x, 1.2, p.z);
-    w.fx.addShake(0.6);
     w.fx.punch(0.7);
     w.fx.impact = 0.12;
   } else if (a.kind === 'quake' || a.kind === 'final') {
@@ -356,13 +352,11 @@ function strikeFx(F: Fight, f: Foe, a: FoeAct, el: Element) {
     w.fx.ring(f.x, f.z, big * 1.6, el.b, 0.5);
     B.crack(p.x, p.z, 1.6, el, 1.2);
     w.fx.shock(f.x, 1.2, f.z);
-    w.fx.addShake(a.kind === 'final' ? 0.7 : 0.35);
     if (a.kind === 'final') w.fx.impact = 0.12;
   } else if (a.kind === 'slam') {
     const x = lerp(f.x, p.x, 0.8),
       z = lerp(f.z, p.z, 0.8);
     audio.sfx('stamp');
-    w.fx.addShake(0.55);
     w.fx.ring(x, z, 3, 0xff4030, 0.45);
     w.fx.debris(x, z, 0.4, 10, 0xb06050);
     w.fx.papers(x, 0.4, z, 6);
@@ -464,7 +458,6 @@ function* prelude(F: Fight, f: Foe): Script {
   yield* F.wait(f.kit ? 0.6 : 0.5, () => {
     f.act(f.kit ? 'charge' : f.idlePose, f.t, 14);
     w.fx.blaze.aura(f.x, 0, f.z, glow(f), 0.8, 2);
-    w.fx.addShake(0.12);
     p.model.pose(p.stance, w.time, 14);
   });
 }
@@ -480,7 +473,6 @@ function* gather(F: Fight, f: Foe, D: Defence): Script {
     f.act('charge', f.t, 14);
     f.dir = f.dirToPlayer;
     w.fx.blaze.aura(f.x, 0, f.z, el, 1, 3);
-    w.fx.addShake(0.06);
     D.step();
   });
 }

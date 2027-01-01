@@ -3,7 +3,7 @@ import { SPECIALS } from '../../src/config/specials';
 import { ARTS } from '../../src/render/arts';
 import { describe, expect, it } from 'vitest';
 import { FORMS, RANK_MAX } from '../../src/config/arms';
-import { moveList, STYLES, techsOf, TIERS, type MoveDef, type StyleId } from '../../src/config/moves';
+import { GRAND_TECH, moveList, STYLES, techsOf, TIERS, type MoveDef, type StyleId } from '../../src/config/moves';
 import { bladeOf, SWINGS, timeOf } from '../../src/config/swings';
 import { GAP } from '../../src/config/turns';
 import { CLIP_INFO } from '../../src/render/motion';
@@ -79,16 +79,23 @@ describe('武器ごとの技', () => {
       expect(s.attack.cost, id).toBe(0);
     }
   });
-  it('技は武器ごとに5種類（魔導書は7種類）あり、ランクが上がるごとに順に使える', () => {
+  it('技は武器ごとに6種類（魔導書は8種類）あり、ランクが上がるごとに順に使える。最後は奥義', () => {
     for (const [id, s] of all) {
       const n = id === 'psy' ? 7 : 5;
       expect(s.techs.length, id).toBe(n);
       expect(techsOf(id, 1).length, id).toBe(n === 7 ? 3 : 2);
       for (const { rank } of TIERS[n]) expect(techsOf(id, rank).at(-1)!.rank, id).toBe(rank);
-      expect(techsOf(id, RANK_MAX), id).toEqual(s.techs);
+      expect(techsOf(id, RANK_MAX), id).toEqual([...s.techs, GRAND_TECH[id]]);
+      const g = GRAND_TECH[id],
+        was = s.techs.at(-1)!;
+      expect([g.name, g.grand], id).toEqual([SPECIALS[id].name, true]);
+      expect(techsOf(id, g.rank - 1), id).toEqual(s.techs);
+      expect(g.cost).toBeGreaterThan(was.cost);
+      expect(g.cost).toBeLessThanOrEqual(100);
+      expect(g.dmg, id).toBeGreaterThan(was.area === g.area ? total(was) : 0);
     }
   });
-  it('上の段の技ほど、やる気を多く使い、ランクが高く、強い', () => {
+  it('上の段の技ほど、気力を多く使い、ランクが高く、強い', () => {
     for (const [id, s] of all) {
       for (let i = 1; i < s.techs.length; i++) {
         expect(s.techs[i].cost, `${id} ${s.techs[i].name}`).toBeGreaterThan(s.techs[i - 1].cost);
@@ -99,7 +106,7 @@ describe('武器ごとの技', () => {
       for (let i = 1; i < solo.length; i++) expect(solo[i], id).toBeGreaterThan(solo[i - 1]);
     }
   });
-  it('やる気を使う技は、攻撃より強い。全員に届く技は、合計で強い', () => {
+  it('気力を使う技は、攻撃より強い。全員に届く技は、合計で強い', () => {
     for (const [id, s] of all)
       for (const m of s.techs)
         expect(total(m) * (m.area === 'all' ? 2 : 1), `${id} ${m.name}`).toBeGreaterThan(s.attack.dmg);

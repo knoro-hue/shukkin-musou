@@ -5,7 +5,6 @@ import { Cosmos } from '../render/cosmos';
 import { Oracle } from '../render/oracle';
 import { weaponIcon } from '../render/showcase';
 import { totalOf } from '../life/total';
-import { FURY } from '../config/turns';
 import { readCode } from '../config/wear';
 import { CELFX } from '../config/celfx';
 import { elementOf } from '../config/elements';
@@ -36,7 +35,7 @@ import { describe } from '../config/moves';
 import type { FightView } from '../ui/command';
 import { Input } from '../input/input';
 import { equip } from '../life/life';
-import { Player, type Finisher } from '../player/player';
+import { Player } from '../player/player';
 import { GLOSS, outlineMaterial, metalMaterial, toonMaterial } from '../render/materials';
 import { photoTexture } from '../render/photo';
 import { renderPortraits } from '../render/portraits';
@@ -390,7 +389,7 @@ export class Game extends MenuFlow {
           hold ? HOLD[1] : STILL[1],
         );
         audio.cutin();
-        this.ui.cutin(a, b, this.face(), sec * 1000 + 80, grand ? '最終奥義' : '奥義');
+        this.ui.cutin(a, b, this.face(), sec * 1000 + 80, grand ? '最終奥義' : undefined);
         this.still = sec;
       },
       menace: (title, line, f) => {
@@ -649,8 +648,8 @@ export class Game extends MenuFlow {
     P.far = near ? q.dist + 9 : this.fighting ? 30 : 130;
     P.hands = (this.fighting && this.player.weapon?.held.hands) || [];
     // 顔へ寄る場面では、突進や一撃の流れるぶれを残さない
-    P.blur = near ? 0 : Math.min(1, (f.kick * 0.9 + f.out * 0.8) * CELFX.dose.fringe + this.player.rush * 0.16);
-    P.split = Math.min(0.05, (f.kick * 0.25 + (f.slowing ? 0.1 : 0)) * CELFX.dose.fringe);
+    P.blur = near ? 0 : Math.min(1, (f.kick * 0.3 + f.out * 0.8) * CELFX.dose.fringe + this.player.rush * 0.16);
+    P.split = Math.min(0.05, (f.kick * 0.08 + (f.slowing ? 0.1 : 0)) * CELFX.dose.fringe);
     P.flash = Math.min(f.white ? 1 : CELFX.white, store.data.settings.shake ? f.flash : f.flash * 0.35);
     P.drama = f.drama;
     // 画面の揺れを切っているときは、明暗の反転も出さない
@@ -730,7 +729,7 @@ export class Game extends MenuFlow {
     if (w.fight && (!p.special || p.special.staged))
       w.cam.shot = this.mode === 'play' || this.mode === 'dead' ? w.fight.director.update(real) : null;
     w.cam.rush = p.rush;
-    w.cam.update(real, p, w.living, w.fx.shake, turn, w.fx.kick - w.fx.out * 1.7, w.fx.fov);
+    w.cam.update(real, p, w.living, turn, -w.fx.out, w.fx.fov);
     w.fight?.clearView(w.cam.cam.position.x, w.cam.cam.position.z);
     w.mood(real);
     this.menace();
@@ -824,6 +823,7 @@ export class Game extends MenuFlow {
 
   /** 場面ごとの時間切れと演出 */
   private updateMode(real: number) {
+    if (this.mode === 'talk') this.turnToTalk(real);
     if (this.mode === 'encounter') this.updateEncounter();
     if (this.mode === 'victory') this.updateVictory();
     if (this.mode === 'intro' && this.modeT >= INTRO.end) this.endIntro();
@@ -979,8 +979,8 @@ export class Game extends MenuFlow {
       Math.floor(p.gauge),
       Math.floor(p.fury),
       p.furyTop,
-      p.furyTop > FURY.solo ? p.furyCost('solo') / p.furyTop : 0,
-      p.furyCost('solo'),
+      p.furyCost / p.furyTop,
+      p.furyCost,
       this.clock,
       floor,
       beforeWork ? LIFE.workMin : 0,
@@ -1043,7 +1043,7 @@ export class Game extends MenuFlow {
         zealTop: p.gaugeTop,
         fury: p.fury,
         furyTop: p.furyTop,
-        solo: p.furyCost('solo'),
+        solo: p.furyCost,
       },
       lesson: F.lesson,
       phase: F.phase,
@@ -1058,25 +1058,11 @@ export class Game extends MenuFlow {
         ok: !F.blocked({ kind: 'tech', m }),
       })),
       items: held(this.life).map(({ id, n }) => ({ id, n, name: ITEMS[id].name, note: itemNote(id) })),
-      specials: (['solo', 'unit', 'arte'] as Finisher[])
-        .filter(
-          (k) =>
-            (k !== 'arte' || p.furyTop >= FURY.arte) && (k !== 'unit' || w.cat.joins) && (k === 'solo' || !F.lesson),
-        )
-        .map((want) => {
-          const no = F.blocked({ kind: 'special', want });
-          return {
-            want,
-            name: p.finisher(want).name,
-            note:
-              no ||
-              (want === 'unit'
-                ? `${w.cat.name}と2人で。威力大`
-                : `${p.finisher(want).read}。${p.finisher(want).area === 'one' ? '1人' : '全員'}${want === 'arte' ? `。闘気${p.furyCost('arte')}` : ''}`),
-            tag: want === 'unit' ? 'ユニット' : want === 'arte' ? '最終奥義' : '奥義',
-            ok: !no,
-          };
-        }),
+      arte: {
+        name: p.finisher('arte').name,
+        known: p.arteKnown,
+        ok: !F.blocked({ kind: 'special' }),
+      },
       paws: pawMenu(this.life.cat, w.cat.s).map((id) => {
         const no = F.blocked({ kind: 'paw', id });
         return { id, name: PAWS[id].name, note: no || PAWS[id].note, ok: !no };
@@ -1219,7 +1205,6 @@ export class Game extends MenuFlow {
         this.crestN = w.stage.lightCrests(n);
         if (this.crestN > before) {
           audio.sfx('crest');
-          w.fx.addShake(0.15);
           vibrate(20);
         }
         if (this.crestT > 2.1) {

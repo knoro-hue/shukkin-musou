@@ -3,14 +3,12 @@ import { FINISH_FEEL } from '../config/finish';
 import type { MoveDef } from '../config/moves';
 import { STYLES } from '../config/moves';
 import { totalDamage, type SpecialDef } from '../config/specials';
-import { catAt, STAGES, track, VOWS, type FoeMark, type Stage, type StageHit } from '../config/acts';
+import { STAGES, track, VOWS, type FoeMark, type Stage, type StageHit } from '../config/acts';
 import { bladeOf } from '../config/swings';
-import { FINISH, FINISH_ARTE, HOME } from '../config/turns';
+import { HOME } from '../config/turns';
 import { clamp, dirTo, lerp, rand } from '../core/math';
 import { ARTS, type ArtId } from '../render/arts';
-import type { P3 } from '../render/blaze';
 import { SHOTS } from '../render/director';
-import { Vector3 } from 'three';
 import type { Fight, Script } from './fight';
 import type { Finisher } from '../player/player';
 import type { Foe } from './foe';
@@ -18,20 +16,13 @@ import { avow, call, accent, arm, blow, dashTo, incant, recite, vow } from './he
 import { onStage } from '../player/special';
 import { CUES, mid, part, type Scene } from './cues';
 
-const V = new Vector3();
 /** 奥義の締め。体力は、ここで一度に減る */
 function burst({ F, f, a, grand }: Scene, h: StageHit) {
   const { p, w } = F,
     all = grand!.area === 'one' ? [f] : w.living;
   w.fx.finish.land();
   for (const o of all) {
-    const dmg =
-        totalDamage(grand!) *
-        (p.special?.arte ? FINISH_ARTE : FINISH) *
-        p.might *
-        p.bite(o) *
-        p.fatal *
-        (1 + p.traits.grand),
+    const dmg = totalDamage(grand!) * p.share(!!p.special?.arte) * p.might * p.bite(o) * p.fatal * 1,
       y = o.y;
     if (
       o.takeHit(
@@ -126,7 +117,7 @@ export function* staged(
       };
     },
     // 奥義と最終奥義は、最後の一撃の直前に、決め台詞の帯をはさむ
-    finale = !!grand && want !== 'unit',
+    finale = !!grand,
     scene: Scene = { F, f, a, name: grand?.name ?? m.name, grand, at, finale },
     // 走り込みで残ったずれは、始めの一歩で消す
     slip = { x: from.x - at(first.z ?? 0, first.x).x, z: from.z - at(first.z ?? 0, first.x).z },
@@ -214,12 +205,10 @@ export function* staged(
       for (const t of p.trails) t.echo(0.5, 0.26);
       // 連射や連打の1発ずつは、軽く
       const light = h.stop < 0.035;
-      w.fx.addShake(light ? 0.12 : 0.24);
       if (!light) w.fx.punch(0.25);
       audio.sfx(light ? 'hit' : 'heavy');
     };
   let i = -1,
-    turn = 0,
     cut = 0,
     cue = 0,
     rite = 0,
@@ -323,38 +312,6 @@ export function* staged(
         });
       });
     }
-    if (S.cat && w.cat.model) {
-      const { A, Z, k } = catAt(S.cat, t),
-        spot = (q: typeof A): P3 & { dir: number } => {
-          if (q.on === 'hero') {
-            const c = Math.cos(p.dir),
-              s = Math.sin(p.dir);
-            return { x: p.x + s * q.z + c * q.x, y: q.y, z: p.z + c * q.z - s * q.x, dir: p.dir + q.face };
-          }
-          if (q.on === 'head') {
-            const h = f.model.bone.head.getWorldPosition(V);
-            // ずらす向きは、攻める向きに合わせて回す
-            const c = Math.cos(a),
-              s = Math.sin(a);
-            return { x: h.x + s * q.z + c * q.x, y: h.y + q.y, z: h.z + c * q.z - s * q.x, dir: a + q.face };
-          }
-          return { ...at(q.z, q.x), y: q.y, dir: a + q.face };
-        },
-        u = spot(A),
-        v = spot(Z);
-      turn += A.spin * F.dt;
-      if (!A.spin) turn = 0;
-      w.cat.puppet({
-        x: lerp(u.x, v.x, k),
-        y: lerp(u.y, v.y, k),
-        z: lerp(u.z, v.z, k),
-        dir: lerp(u.dir, v.dir, k),
-        size: lerp(A.size, Z.size, k),
-        roll: turn,
-        pose: k >= 1 ? Z.pose : A.pose,
-      });
-      D.mark = { x: w.cat.x, y: w.cat.body.y + w.cat.size * 0.25, z: w.cat.z, r: 0.42 * w.cat.size };
-    }
     // 幻影の頭から腰までを、カメラが追う
     if (w.fx.guard.busy) {
       const g = w.fx.guard.group.position;
@@ -378,7 +335,6 @@ export function* staged(
   p.model.level = false;
   p.model.slant = 1;
   D.ride = D.mark = null;
-  if (S.cat) w.cat.puppet(null);
   if (p.weapon?.held.single) p.weapon.held.equip();
   w.fx.magic.wrap(null);
   w.fx.guard.hide();

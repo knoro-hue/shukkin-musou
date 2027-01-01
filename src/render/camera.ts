@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CAMERA, DASH } from '../config/tuning';
-import { clamp, damp, rand } from '../core/math';
+import { clamp, damp } from '../core/math';
 import type { Box } from '../stage/collision';
 import { tallFov } from './framing';
 
@@ -51,14 +51,6 @@ export class CameraRig {
   private look = new THREE.Vector3();
   private pos = new THREE.Vector3();
   private snapNext = true;
-  /** 一撃ごとの傾きと寄り。hit() で跳ね、すぐ戻る */ private roll = 0;
-  private near = 0;
-  private side = 1;
-  hit(heavy: boolean) {
-    this.side = -this.side;
-    this.roll = this.side * (heavy ? 0.075 : 0.018);
-    this.near = heavy ? 0.24 : 0.06;
-  }
   half = 5;
   /** 戦いの間、主人公を画面の端へ寄せる向き。ボタンの反対側 */ hand = 1;
   /** 戦いの場にいる */ battle = false;
@@ -115,15 +107,7 @@ export class CameraRig {
     while (d < this.b && !this.blocked(this.fx + s * (d + 0.25), this.fz + c * (d + 0.25))) d += 0.25;
     return Math.min(d, this.b);
   }
-  update(
-    dt: number,
-    p: Pt,
-    foes: (Pt & { isBoss: boolean; radius: number })[],
-    shake: number,
-    stickX = 0,
-    kick = 0,
-    wide = 0,
-  ) {
+  update(dt: number, p: Pt, foes: (Pt & { isBoss: boolean; radius: number })[], stickX = 0, kick = 0, wide = 0) {
     const shot = this.shot;
     this.wasShot = !!shot;
     const fight = this.battle,
@@ -183,7 +167,25 @@ export class CameraRig {
         y = f.yaw ?? 0,
         sd = f.side ?? 0;
       let d = f.dist;
-      if (!fight || shot) while (d > 1.2 && this.blocked(f.x + Math.sin(y) * d, f.z + Math.cos(y) * d)) d -= 0.2;
+      if (!fight || shot) {
+        const hit = (k: number) => this.blocked(f.x + Math.sin(y) * k, f.z + Math.cos(y) * k);
+        let low = d;
+        while (low > 1.2 && hit(low)) low -= 0.2;
+        if (low < d) {
+          // 刻みの分だけ前後に跳ばないよう、壁の手前の境目を細かく求める
+          let high = Math.min(d, low + 0.2);
+          for (let i = 0; i < 6; i++) {
+            const mid = (low + high) / 2;
+            if (hit(mid)) high = mid;
+            else low = mid;
+          }
+          d = low;
+        }
+        // 寄るのも離れるのも、なめらかに
+        this.pull =
+          this.snapNext || !shot ? f.dist - d : damp(this.pull, f.dist - d, f.dist - d > this.pull ? 9 : 2.5, dt);
+        d = f.dist - this.pull;
+      }
       this.v.set(f.x + Math.sin(y) * d + Math.cos(y) * sd, f.height, f.z + Math.cos(y) * d - Math.sin(y) * sd);
       if (fight) {
         // 戦いの場の壁の外へは出ない
@@ -213,8 +215,7 @@ export class CameraRig {
         }
         this.yaw += to * (this.snapNext ? 1 : 1 - Math.exp(-7 * dt));
       }
-      const d =
-          Math.min(room, this.b) * (1 - Math.max(this.near, this.rush * DASH.near) * clamp((room - 0.8) / 1.6, 0, 1)),
+      const d = Math.min(room, this.b) * (1 - this.rush * DASH.near * clamp((room - 0.8) / 1.6, 0, 1)),
         // それでも近いときは、少し上から見下ろす
         up = fight ? 0 : clamp((1.5 - d) / 1.2, 0, 1) * 0.55;
       // 戦いでは肩越しに構え、正面の敵が主人公に隠れないようにする
@@ -254,25 +255,22 @@ export class CameraRig {
       this.v.lerp(U.set(p.x, this.ly - 0.3, p.z), near);
     }
     this.cam.lookAt(this.v);
+    this.push = damp(this.push, clamp(-kick, 0, 1), 8, dt);
+    wide = this.gape = damp(this.gape, wide * 0.5, 10, dt);
     const own = (shot ?? this.focus)?.fov,
       fov = tallFov(
         wide +
-          (own ? own - kick * 7 : CAMERA.fov - kick * 7 + (this.wasShot ? 6 : this.focus ? 0 : this.rush * DASH.fov)),
+          (own
+            ? own + this.push * 3
+            : CAMERA.fov + this.push * 3 + (this.wasShot ? 6 : this.focus ? 0 : this.rush * DASH.fov)),
         this.cam.aspect,
       );
     if (Math.abs(fov - this.cam.fov) > 0.05) {
       this.cam.fov = fov;
       this.cam.updateProjectionMatrix();
     }
-    this.roll *= Math.exp(-5 * dt);
-    this.near *= Math.exp(-4.5 * dt);
-    const lean = this.roll + ((shot ?? this.focus)?.roll ?? 0);
+    const lean = (shot ?? this.focus)?.roll ?? 0;
     if (Math.abs(lean) > 0.001) this.cam.rotateZ(lean);
-    if (shake > 0) {
-      this.cam.position.x += rand(-1, 1) * shake * 0.55;
-      this.cam.position.y += rand(-1, 1) * shake * 0.55;
-      this.cam.rotation.z += rand(-1, 1) * shake * 0.03;
-    }
     // 主人公選びや命令を選ぶ間は、下の一覧に重ならないよう上へ寄せて写す
     const sh = (shot ?? this.focus)?.shift ?? 0,
       pan = (shot ?? this.focus)?.pan ?? 0;
@@ -287,6 +285,9 @@ export class CameraRig {
     this.cam.updateMatrixWorld();
   }
   private over = 0;
+  /** 壁を避けて寄っている量（m） */ private pull = 0;
+  /** 大技を放つ瞬間に、画角がひと息だけ広がる量 */ private push = 0;
+  private gape = 0;
   private shifted = 0;
   private panned = 0;
 

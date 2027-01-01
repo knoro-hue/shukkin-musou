@@ -5,7 +5,7 @@ export const VERDICTS = { good: '良い', fair: 'ふつう', fix: '直す' } as 
 export type Verdict = keyof typeof VERDICTS;
 export const TAGS = ['動き', 'カメラ', '速さ', '当たり', '光', '音・声', '相手の反応', '服・髪'] as const;
 export type Tag = (typeof TAGS)[number];
-/** 技の種類。t0〜t7 は技の1〜8番目 */
+/** 技の種類。t0〜t6 は技の1〜7番目、solo は技の最後の1つ。unit は昔の書き込みだけに残る */
 export type MoveKey = 'attack' | `t${number}` | 'solo' | 'unit' | 'arte';
 
 export interface Note {

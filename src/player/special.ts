@@ -4,7 +4,7 @@ import { PLAIN_LIGHT, type Element } from '../config/look';
 import { firstHit, lastHit, SEAL, type Beat, type SpecialDef } from '../config/specials';
 import { STAGES, type Stage } from '../config/acts';
 import { FINALES, type Finale } from '../config/finales';
-import { DIVE, FINISH, FINISH_ARTE } from '../config/turns';
+import { DIVE } from '../config/turns';
 import { clamp, dirTo, lerp, rand, turnTo } from '../core/math';
 import { ARTS, type ArtId } from '../render/arts';
 import type { World } from '../combat/world';
@@ -79,9 +79,7 @@ export class Special {
     this.sx = this.cx = p.x;
     this.sz = this.cz = p.z;
     // 相手が多いほど、1人あたりは軽くする
-    this.share = key.startsWith('arte') ? FINISH_ARTE : FINISH;
-    // 猫と一緒に出す技は、猫が育つほど強い
-    if (d.cat) this.share *= 1 + w.cat.s.lv * 0.02;
+    this.share = p.share(key.startsWith('arte'));
     w.fx.blaze.mood(true, this.fin.dark);
     this.arte = key.startsWith('arte');
     // 銃を顔から逃がす補正は、銃口へ寄るカメラでは筒先を下げてしまう
@@ -98,7 +96,7 @@ export class Special {
   }
   /** 締めの光を仕掛ける。台本と同じ時計で進み、声・細い光・止めまでを同じ進み具合から出す */
   private arm() {
-    const { d, w, p, vfx } = this,
+    const { d, w, vfx } = this,
       b = d.beats.find((q) => q.do === 'finish')!,
       far = vfx.strike ?? reachOf(vfx);
     w.fx.finish.arm(
@@ -112,8 +110,7 @@ export class Special {
         duck: FINISH_FEEL.duck.big,
         on: {
           STRIKE: () => {
-            if (this.key.startsWith('unit')) audio.say(p.hero, `${this.key}-cry`);
-            else w.events.finale(d.cry ?? `${d.name}！`, `${this.key}-cry`, this.arte);
+            w.events.finale(d.cry ?? `${d.name}！`, `${this.key}-cry`, this.arte);
           },
           BURST: () => b.id && this.art(b.id, 0, this.t),
         },
@@ -189,7 +186,7 @@ export class Special {
       // 真横へ飛ばすときは、押す側を横へずらす
       a = dirTo(p.x, p.z, T.x, T.z) - (F.side ? 1.35 : 0);
     for (const f of this.struck) {
-      const total = last ? this.owed * this.share * p.might * p.bite(f) * p.fatal * (1 + p.traits.grand) : 0;
+      const total = last ? this.owed * this.share * p.might * p.bite(f) * p.fatal : 0;
       if (
         f.takeHit(
           p.infuse({
@@ -222,7 +219,6 @@ export class Special {
       if (!last && !small) this.w.fx.hitStop(0.025);
       audio.sfx(last ? 'heavy' : 'hit');
     }
-    if (!last) this.w.fx.addShake(0.16);
   }
 
   /** 打ち上げた相手を、宙から床へ叩きつける */
@@ -233,7 +229,6 @@ export class Special {
       this.at(this.t + 0.08, () => {
         this.w.fx.blaze.crack(f.x, f.z, 1.6, this.el, 1.3);
         this.w.fx.blaze.smoke(f.x, 0.2, f.z, 8, this.el, 1, 1.2, 1);
-        this.w.fx.addShake(0.4);
         audio.cue('land');
       });
     });
@@ -359,7 +354,7 @@ export class Special {
     w.fx.shock(T.x, 1.2, T.z);
     this.ended = true;
     w.fx.slow(0.22, this.fin.slow);
-    if (!this.d.cat) this.at(t + 0.2, () => w.cat.finish());
+    this.at(t + 0.2, () => w.cat.finish());
     w.events.popup(this.d.word, T.x, 4, T.z, 'word');
     this.at(t + 0.32, () => w.fx.blaze.mood(false));
   }
@@ -511,7 +506,6 @@ export class Special {
           0,
         );
       }
-      w.fx.addShake(0.08 * k);
     }
     this.camera(t);
     if (t >= d.time) {
@@ -564,7 +558,6 @@ export class Special {
     this.closeRealm();
     this.w.fx.finish.cancel();
     this.w.fx.blaze.mood(false);
-    if (this.d.cat) this.w.cat.leave();
     this.w.cam.shot = null;
     if (this.w.living.length) this.p.weapon?.held.take();
     this.y = 0;

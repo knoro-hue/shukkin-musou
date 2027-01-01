@@ -91,7 +91,7 @@ export abstract class Hud {
     add('<div id="flash"></div>');
     this.layer = add('<div id="layer"></div>');
     add(
-      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">やる気<b class="zeal"></b></div><div class="bar gauge"><i class="main"></i></div><div class="lab">闘気<b class="rage"></b></div><div class="bar gauge fury"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><b></b><em></em><span></span><small class="pay"></small><small class="owe"></small><i></i></div></div>`,
+      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">気力<b class="zeal"></b></div><div class="bar gauge"><i class="main"></i></div><div class="lab">闘気<b class="rage"></b></div><div class="bar gauge fury"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><b></b><em></em><span></span><small class="pay"></small><small class="owe"></small><i></i></div></div>`,
     );
     add(
       '<div id="focus" class="hide"><div class="ti"></div><div class="track"><u></u><s></s><i></i></div><div class="msg"></div></div>',
@@ -252,7 +252,7 @@ export abstract class Hud {
       this.action(null);
     }
   }
-  /** zeal はやる気の数、fury は闘気の数、mark は奥義が使える量の目印の位置（0〜1、0 なら出さない）、solo は奥義に要る量 */
+  /** zeal は気力の数、fury は闘気の数、mark は最終奥義が使える量の目印の位置（0〜1、0 なら出さない）、solo は最終奥義に要る量 */
   bars(
     hp: number,
     gauge: number,
@@ -865,7 +865,7 @@ export abstract class Hud {
       .map((q) => `<s>${[...q].map((t) => `<i style="--i:${n++}">${t}</i>`).join('')}</s>`)
       .join('');
     // 技名を名乗るだけの一言は、下の大きな技名と重ねて出さない
-    q('span').textContent = rank && line.includes(title) ? '' : line;
+    q('span').textContent = line === title || (rank && line.includes(title)) ? '' : line;
     c.classList.remove('hide');
     const o = { duration: long, easing: 'cubic-bezier(.15,.9,.25,1)', fill: 'both' as const };
     c.animate([{ opacity: 1 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], {

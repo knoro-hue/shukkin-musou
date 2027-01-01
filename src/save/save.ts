@@ -20,7 +20,7 @@ export interface RunSave {
   evening: boolean;
   hp: number;
   gauge: number;
-  /** 闘気。やる気と分ける前の保存には無い */ fury?: number;
+  /** 闘気。気力と分ける前の保存には無い */ fury?: number;
   clock: number;
   stats: RunStats;
   /** 位置とカメラの向き [x, z, yaw] */

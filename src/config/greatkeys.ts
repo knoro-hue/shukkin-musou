@@ -178,23 +178,6 @@ export const GREAT_KEYS = {
       K(2.8, CALM, 1.4),
     ),
   ),
-  /** 嵐舞・三日月払：刃を引きずって走り、体を左へひねりながら斬り上げ、空の上で三日月の弧を描く */
-  kuroneko: chain(
-    start(),
-    K(0.3, IAI, -2),
-    K(0.84, IAI, 1, { hip: [0.02, -0.4, -0.02] }),
-    // 浮いた猫を、左から打ち抜く
-    K(0.96, DRAWN, 2.2),
-    K(1.08, DRAWN_END, -2),
-    K(1.5, DRAWN_END, 1),
-    K(1.66, OVER, 1, { hip: [0, -0.44, 0], fL: [0.14, 0.2, 0], fR: [-0.14, -0.2, 0.6], lift: [0, 0] }),
-    K(1.98, OVER, -2, { fL: [0.14, -0.3, 1], fR: [-0.14, 0.12, 0.6], lift: [0.36, 0.46], head: [0, 0.4, 0] }),
-    K(2.1, {}, 1, { chest: [0, -0.36, 0], ...both([-0.03, 1.8, -0.04], [0, 0.3, -0.95]) }),
-    K(2.24, CLEAVE, 2.2, { fL: [0.18, -0.3, 0.9], fR: [-0.16, 0.24, 0.3], lift: [0.2, 0.2] }),
-    K(2.3, CLEAVE_END, 1),
-    K(3.1, {}, 1, { hip: [0, -0.5, 0.05] }),
-    K(3.7, CALM, 1.4),
-  ),
   mikazuki: haste(
     PACE.mikazuki,
     chain(
@@ -380,7 +363,6 @@ export const GREAT_KEYS = {
 export const GREAT_BEATS: Partial<Record<keyof typeof GREAT_KEYS, readonly number[]>> = {
   bassen: [0, 0.3].map(PACE.bassen),
   kabuto: [0, 1.62].map(PACE.kabuto),
-  kuroneko: [0, 0.96, 2.24],
   mikazuki: [0, 0.72, 2.1].map(PACE.mikazuki),
   koori: [0, 2.2].map(PACE.koori),
   yuki: [0, 2.5].map(PACE.yuki),

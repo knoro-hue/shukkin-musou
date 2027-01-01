@@ -5,16 +5,15 @@ import {
   FINISH_PHASES,
   finishPhaseOf,
   progressAt,
-  UNIT_FINISH,
   WEAPON_FINISH,
 } from '../../src/config/finish';
 import { STYLES } from '../../src/config/moves';
 import { ARTES } from '../../src/config/artes';
 import { lastHit, SEAL } from '../../src/config/specials';
 
-const all = [...Object.values(WEAPON_FINISH).flat(), ...Object.values(UNIT_FINISH)];
+const all = Object.values(WEAPON_FINISH).flat();
 describe('技の締めの光', () => {
-  it('全ての技とユニット奥義の全てに型があり、6つの型を全て使う', () => {
+  it('全ての技と最終奥義に型があり、6つの型を全て使う', () => {
     for (const [id, L] of Object.entries(WEAPON_FINISH)) {
       expect(L, id).toHaveLength(STYLES[id as keyof typeof STYLES].techs.length + 2);
       STYLES[id as keyof typeof STYLES].techs.forEach((m, i) => expect(m.finishVfxPreset, m.name).toBe(L[i]));

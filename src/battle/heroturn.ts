@@ -348,7 +348,6 @@ function* crafted(F: Fight, m: MoveDef, f: Foe, c: Craft): Script {
             rise: 3,
           });
           w.fx.magic.gather(o.x, o.y, o.z, 2, 1.8, p.hue, 0.26);
-          w.fx.addShake(0.03 + g * 0.12);
         });
       }
       yield;
@@ -630,7 +629,6 @@ function topple(F: Fight, m: MoveDef, f: Foe) {
   f.takeHit({ dmg: 0, sx: p.x, sz: p.z, knock: 1.3, crush: 0, down: true, lift: 3.4, behind: true });
   for (const q of p.trails) q.echo(0.7, 0.32);
   w.fx.hitStop(0.09);
-  w.fx.addShake(0.3);
   w.fx.punch(0.35);
   audio.sfx('heavy');
 }
@@ -735,7 +733,6 @@ function* esperCast(
         if (!full) audio.say(p.hero, 'atk');
         w.fx.release(...handOf(F, 'handL'), fist.kick, fist.drama);
         w.fx.hitStop(fist.stop);
-        w.fx.addShake(fist.shake);
         if (full) {
           audio.cue('boom', 0.7, 1.25);
           w.fx.shock(...handOf(F, 'handL'));
@@ -897,12 +894,10 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
       const [x, y, z] = handOf(F, 'handL');
       volley(F, m, f, fly, (k - (shots - 1) / 2) * 0.34);
       w.fx.blaze.flare(x, y, z, 0.42, p.hue, 0.08);
-      w.fx.addShake(0.08);
     });
   if (shots) audio.sfx('shoot');
   else if (shoot && !tech) volley(F, m, f, fly);
   else if (shoot) {
-    w.fx.addShake(m.shot!.kind === 'slug' ? 0.22 : 0.06);
     if (m.shot!.kind !== 'slug' || !audio.cue('stapler.cannon')) audio.sfx('shoot');
   }
   // 当たる相手は、選んだ1人か、全員。距離は見ない
@@ -915,7 +910,6 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
     for (const o of targets)
       if (q.craft && o === f) {
         p.graze(o, { x: p.x, z: p.z }, q.craft.push ?? 0, q.craft.stop, false, q.craft.show, source(F, b));
-        w.fx.addShake(0.26);
         w.fx.punch(0.3);
         audio.sfx('heavy');
       } else p.graze(o, { x: p.x, z: p.z }, behind ? 0.2 : undefined, behind ? 0.035 : undefined, behind);
@@ -971,7 +965,6 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
     }
     if (fist && !tech) {
       w.fx.hitStop(fist.hit);
-      w.fx.addShake(fist.quake);
       w.fx.punch(fist.kick);
     }
     if (fist && tech) w.fx.shock(f.x, y, f.z);
@@ -1013,13 +1006,12 @@ function volley(F: Fight, m: MoveDef, f: Foe, fly: number, bow = 0) {
   }
   w.fx.blaze.flare(x, y, z, d.kind === 'slug' ? 1.3 : 0.7, p.hue, 0.12);
   w.fx.spark(x, y, z, 5, 0xfff0a0);
-  w.fx.addShake(0.22);
   if (d.kind !== 'slug' || !audio.cue('stapler.cannon')) audio.sfx('shoot');
 }
 /** 奥義・最終奥義。カメラは台本に任せる */
-export function* performSpecial(F: Fight, f: Foe, want?: Finisher): Script {
+export function* performSpecial(F: Fight, f: Foe, want: Finisher): Script {
   const { p, w } = F,
-    d = p.finisher(want ?? (p.arteReady ? 'arte' : 'solo'));
+    d = p.finisher(want);
   F.engage(d.area === 'one' ? [f] : w.living);
   const plan = STAGES[d.stage ?? ('' as keyof typeof STAGES)] as Stage | undefined;
   // 遠くから放つ術は、カットインの前に跳び下がって間を取る
@@ -1027,7 +1019,7 @@ export function* performSpecial(F: Fight, f: Foe, want?: Finisher): Script {
   F.director.stop();
   if (!p.startSpecial(f, want)) return;
   if (canStage(p.special!.d, f)) {
-    yield* stagedSpecial(F, f, p.special!.d, want ?? (p.special!.arte ? 'arte' : 'solo'));
+    yield* stagedSpecial(F, f, p.special!.d, want);
     p.stopSpecial();
     return;
   }

@@ -254,7 +254,6 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
   shock(x: number, y: number, z: number) {
     Object.assign(this.wave, { x, y, z, t: 0 });
   }
-  shake = 0;
   shakeOn = true;
   stop = 0;
   /** 止め絵の間に数える、画面のコマ */ beat = 0;
@@ -319,7 +318,6 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
   /** 実時間から、ヒットストップとスローを差し引いたゲーム内の経過を返す */
   tickTime(real: number): number {
     if (this.stop > 0) this.beat++;
-    this.shake = Math.max(0, this.shake - real * 1.6 - this.shake * real * 5);
     this.impact = Math.max(0, this.impact - real);
     const s = Math.min(this.stop, real);
     this.stop -= s;
@@ -350,9 +348,6 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
   }
   get slowing() {
     return this.slowT > 0;
-  }
-  addShake(v: number) {
-    if (this.shakeOn) this.shake = Math.min(CELFX.dose.shake, Math.max(this.shake, v));
   }
 
   private emit(
@@ -907,7 +902,6 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
     for (const p of this.parts) if (p.life > 0) p.life = 0.0001;
     this.stop =
       this.slowT =
-      this.shake =
       this.impact =
       this.flash =
       this.kick =

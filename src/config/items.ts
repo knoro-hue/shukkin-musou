@@ -1,5 +1,5 @@
 /**
- * 道具。体力とやる気を戻す。戦いでは「道具」、ふだんは一時停止の「持ち物」から使う。
+ * 道具。体力と気力を戻す。戦いでは「道具」、ふだんは一時停止の「持ち物」から使う。
  * 店は駅ビルの中の5軒（config/mall.ts・stage/mall.ts）と、路地の闇商人（売り物は config/crystal.ts、屋台は stage/storefronts.ts）
  */
 export type ItemId = 'bandage' | 'salve' | 'elixir' | 'drink' | 'burger' | 'meal' | 'coffee' | 'sandwich' | 'cake';
@@ -9,7 +9,7 @@ export interface ItemDef {
   store: StoreId;
   price: number;
   /** 戻る体力。最大体力に対する割合 */ heal: number;
-  /** 増えるやる気 */ zeal: number;
+  /** 増える気力 */ zeal: number;
   /** 減る疲労度 */ ease?: number;
 }
 export const ITEMS: Record<ItemId, ItemDef> = {
@@ -27,8 +27,8 @@ export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 /** at は売り場の場所と、正面の向き。闇商人のほかは、駅ビルの館内の座標 */
 export const STORES: Record<StoreId, { name: string; note: string; at: [number, number, number] }> = {
   drug: { name: 'カエル薬局', note: '薬は体力をよく戻す。戦いの前にそろえておこう', at: [7.6, -10.2, -Math.PI / 2] },
-  burger: { name: 'テイジバーガー', note: '食事は、体力とやる気の両方が戻る', at: [-7.6, -10.2, Math.PI / 2] },
-  cafe: { name: '喫茶 ひとやすみ', note: '飲み物と甘い物は、やる気がよく戻る', at: [7.6, -18.6, -Math.PI / 2] },
+  burger: { name: 'テイジバーガー', note: '食事は、体力と気力の両方が戻る', at: [-7.6, -10.2, Math.PI / 2] },
+  cafe: { name: '喫茶 ひとやすみ', note: '飲み物と甘い物は、気力がよく戻る', at: [7.6, -18.6, -Math.PI / 2] },
   wear: {
     name: '洋装店 いとぐち',
     note: '服は、体力や威力が上がる防具になる。試着は無料',

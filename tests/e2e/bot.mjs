@@ -48,18 +48,14 @@ function decide() {
     const s = g.tutorial.step,
       open = (q) => !!document.querySelector(`#cmd [data-k=${q}]`),
       cost = Math.min(...F.techs.map((m) => F.cost(m)));
-    // いまのやる気で出せる、いちばん強い技
+    // いまの気力で出せる、いちばん強い技
     const best = F.techs.findLastIndex((m) => F.cost(m) <= p.gauge);
     if (open('back'))
       return {
         ...base,
         tut: s,
         act: 'cmd',
-        k: open('t0')
-          ? `t${Math.max(0, best)}`
-          : open('xunit') && !F.blocked({ kind: 'special', want: 'unit' })
-            ? 'xunit'
-            : 'xsolo',
+        k: `t${Math.max(0, best)}`,
       };
     if (s === 'skill') return { ...base, tut: s, act: 'cmd', k: 'tech' };
     if (s) return { ...base, tut: s, act: 'cmd', k: s === 'guard' ? 'guard' : 'attack' };

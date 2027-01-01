@@ -54,7 +54,7 @@ export const OUTFITS: Record<OutfitId, OutfitDef> = {
     power: 1.3,
     taken: 1,
     skill: '勝負の日',
-    note: '喧嘩の始めに、やる気が40たまる',
+    note: '喧嘩の始めに、気力が40たまる',
     value: 40,
   },
   double: {
@@ -109,7 +109,7 @@ export const OUTFITS: Record<OutfitId, OutfitDef> = {
     power: 1.08,
     taken: 1,
     skill: '身軽',
-    note: '「技」で使うやる気が3割減る',
+    note: '「技」で使う気力が3割減る',
     value: 0.7,
   },
   coat: {

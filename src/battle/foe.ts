@@ -192,7 +192,6 @@ export class Foe {
     fx.blaze.pillar(this.x, this.z, 1.2, 7, el, 0.9);
     fx.blaze.dome(this.x, 0.2, this.z, 3, el, 0.6);
     fx.punch(0.8);
-    fx.addShake(0.5);
     audio.sfx('shout');
   }
   /** 固有技を持つ相手の手番。構え → 大技。それ以外は、ふつうの技と固有技を交互に */
@@ -269,7 +268,7 @@ export class Foe {
   protected get floor() {
     // 初戦の手ほどきでは、奥義を見せるまで倒れない
     const { lesson } = this.w.fight ?? {};
-    if (lesson && lesson !== 'special') return Math.ceil(this.maxHp * 0.3);
+    if (lesson && lesson !== 'tech') return Math.ceil(this.maxHp * 0.3);
     // 段階を飛ばして倒されないよう、区切りごとに踏みとどまる
     const q = this.w.practice ? null : this.kit?.phases[this.stage];
     return q ? this.maxHp * (q.at - 0.002) : 0;
@@ -522,7 +521,6 @@ export class Foe {
     this.vy = v * FLING.bounce;
     const a = Math.atan2(this.kx, this.kz);
     for (const d of [-0.7, 0, 0.7]) this.w.fx.dust(this.x, this.z, a + d);
-    this.w.fx.addShake(0.12);
     audio.cue('land', 0.7);
   }
   /** 倒される前に逃げ出す */

@@ -28,7 +28,7 @@ export class Tutorial {
   private show() {
     const s = STEPS[this.i];
     this.w.practice = 'calm';
-    // 技の番には、やる気を満たしておく
+    // 技の番には、気力を満たしておく
     if (s === 'skill') this.w.player.gauge = 100;
     this.ui.tutorial(s, this.i + 1);
   }

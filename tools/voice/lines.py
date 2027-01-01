@@ -13,8 +13,8 @@ def lines(root):
             # 空の決め台詞は、何も言わない技
             if m[2]:
                 out.append((f'release-{arm}-{i}', [m[2]], 'release'))
-    # 必殺技・奥義・ユニット必殺。始めの一言（溜め）と、放つ瞬間の技名（解放）を、必ず別の音源に分ける
-    for file, key in (('specials', 'special'), ('artes', 'arte'), ('units', 'unit')):
+    # 必殺技・奥義。始めの一言（溜め）と、放つ瞬間の技名（解放）を、必ず別の音源に分ける
+    for file, key in (('specials', 'special'), ('artes', 'arte')):
         arm = ''
         for m in re.finditer(
             r"^  (\w+): \{|^ +name: '([^']*)',\n(?: +read: '([^']*)',\n)? +line: '([^']*)',(?:\n +area: '\w+',)?(?:\n +cry: '([^']*)')?", read(file), re.M

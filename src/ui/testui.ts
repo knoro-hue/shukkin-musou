@@ -2,7 +2,7 @@ import { BOSS_ORDER, BOSSES, type BossId } from '../config/bosses';
 import { NPCS } from '../story/script';
 import { HomeUi } from './homeui';
 
-/** 試すときの、自分の体。best は全部を極めた体、lv は敵のレベル（0 なら、いまの週のまま）、full は始めから闘気とやる気が満タン */
+/** 試すときの、自分の体。best は全部を極めた体、lv は敵のレベル（0 なら、いまの週のまま）、full は始めから闘気と気力が満タン */
 export interface TestSetup {
   best: boolean;
   lv: number;

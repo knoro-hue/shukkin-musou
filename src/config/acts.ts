@@ -22,13 +22,6 @@ export interface FoeMark extends Mark {
   a?: number;
   /** この印からの姿勢 */ key?: KeyId;
 }
-/** ユニット奥義での、猫の印 */
-export interface CatMark extends Mark {
-  /** 場所の原点。省くと相手の元の位置。hero は主人公の前、head は倒れた相手の顔 */ on?: 'hero' | 'head';
-  /** この印からの姿勢と、前へ転がる速さ（rad/秒） */ pose?: import('../render/cat').CatPose;
-  spin?: number;
-  /** 体の大きさの倍率 */ size?: number;
-}
 export interface StageHit {
   at: number;
   whip: number;
@@ -145,11 +138,6 @@ export type CueId =
   | 'judge'
   | 'spears'
   | 'glacier'
-  | 'catpaw'
-  | 'catball'
-  | 'catorb'
-  | 'catgrow'
-  | 'catstomp'
   | 'claws'
   | 'chillblade'
   | 'siege'
@@ -250,8 +238,6 @@ type StageShot =
   | 'struck'
   | 'stormhead'
   | 'impale'
-  | 'catsky'
-  | 'catpress'
   | 'siegeA'
   | 'gulf'
   | 'sunup'
@@ -289,7 +275,6 @@ export interface Stage {
   /** 武器の振りの数と合わせる、軌跡の付け方 */ ref: SwingRef;
   path: readonly Mark[];
   foe?: readonly FoeMark[];
-  cat?: readonly CatMark[];
   /** 全員を1か所へ集める時刻と、元の並びへ散らす時刻 */ herd?: readonly [number, number];
   /** 倒れた相手の、いまいる場所を原点にし、起き上がらせない */ pin?: boolean;
   hits: readonly StageHit[];
@@ -342,7 +327,6 @@ const timed = (at: (t: number) => number, S: Stage): Stage => {
       glide: S.glide && [at(S.glide[0]), at(S.glide[1])],
       path: move(S.path),
       foe: S.foe && move(S.foe),
-      cat: S.cat && move(S.cat),
       hits: S.hits.map((q) => ({ ...q, at: at(q.at) })),
       cuts: move(S.cuts),
       cues: S.cues.map(([t, ...q]) => [at(t), ...q] as const),
@@ -1857,239 +1841,12 @@ export const STAGES = {
     ],
     end: 4.1,
   },
-  /** 双牙猫拳：猫と相手を挟んで乱打し、最後は正拳突きで吹き飛ばす */
-  sougaken: {
-    keys: 'sougaken',
-    gap: 2.2,
-    ref: 'straight',
-    any: true,
-    stay: true,
-    glide: [0.54, 0.62],
-    path: [
-      { t: 0, z: -2.2, x: 0, y: 0, face: 0 },
-      { t: 0.54, z: -2.2 },
-      { t: 0.62, z: -1.02, e: 1.4 },
-      { t: 2.3, z: -0.96 },
-      { t: 2.44, z: -1.24 },
-      { t: 2.86, z: -1.24 },
-      { t: 2.95, z: -0.98, e: 1.6 },
-    ],
-    cat: [
-      { t: 0, on: 'hero', x: -0.7, z: 0.2, y: 0, face: 0, size: 1.3, pose: 'cheer' },
-      { t: 0.5, on: 'hero' },
-      { t: 0.6, x: -0.9, z: 0, y: 1.3, pose: 'leap', size: 1.8, e: 1 },
-      { t: 0.7, x: 0, z: 0.92, y: 0.75, face: PI, pose: 'swipe', e: 1 },
-      ...Array.from({ length: 8 }, (_, i) => ({
-        t: +(0.9 + i * 0.19).toFixed(2),
-        x: i % 2 ? 0.26 : -0.26,
-        y: i % 2 ? 0.62 : 1.08,
-      })),
-      { t: 2.36, x: 0, y: 0.8 },
-      // 吹き飛ぶ先から、横へ飛びのく
-      { t: 2.6, x: 1.5, z: 0.5, y: 1.5, pose: 'leap', e: -1.6 },
-      { t: 2.84, x: 2.0, z: 0.1, y: 0, pose: 'cheer', size: 1.4, e: 1.6 },
-    ],
-    hits: [
-      ...Array.from({ length: 27 }, (_, i) => ({
-        at: +(0.68 + i * 0.062).toFixed(3),
-        whip: 0.045,
-        stop: i % 6 === 5 ? 0.03 : 0.006,
-        by: i % 2 ? ('handR' as const) : ('handL' as const),
-        show: i % 2 ? ('cut' as const) : ('cut~' as const),
-        art: i % 4 === 3 ? ('dent' as const) : ('flurry' as const),
-      })),
-      { at: 2.95, whip: 0.1, stop: 0.24, by: 'handR', show: 'gut', fling: [15, 3.6], art: 'pierce' },
-    ],
-    cuts: [
-      { t: 0, shot: 'charge' },
-      { t: 0.5, shot: 'side', blend: 0.1 },
-      { t: 1.5, shot: 'side', side: -1 },
-      { t: 2.36, shot: 'side', blend: 0.14 },
-      { t: 3.0, shot: 'pass', blend: 0.2 },
-    ],
-    cues: [
-      [0.04, 'kiai', 0.5],
-      [0.2, 'line'],
-      [0.54, 'dash', 0.1],
-      [0.7, 'catpaw', 1.64],
-      [2.44, 'fist', 0.42],
-      [2.86, 'hush'],
-      [2.96, 'speed'],
-      [2.97, 'boom', 1.3],
-    ],
-    end: 4.1,
-  },
-  /** 黒猫弾・天衝：猫を太刀で打ち出し、弾む間に跳んで縦一閃。背後から猫が裂く */
-  kuroneko: {
-    keys: 'kuroneko',
-    gap: 3.6,
-    ref: 'down',
-    any: true,
-    stay: true,
-    glide: [1.66, 1.98],
-    path: [
-      { t: 0, z: -3.6, x: 0, y: 0, face: 0 },
-      { t: 1.66, z: -3.6 },
-      { t: 1.98, z: -1.5, y: 2.1, e: -1.6 },
-      { t: 2.1, z: -1.34, y: 2.0 },
-      { t: 2.24, z: -1.16, y: 0.16, e: 1.8 },
-      { t: 2.3, z: -1.2, y: 0 },
-    ],
-    cat: [
-      { t: 0, on: 'hero', x: 0.1, z: 0.95, y: 0, face: 0, size: 1.3, pose: 'cheer' },
-      { t: 0.34, on: 'hero', y: 0.1, pose: 'sleep', spin: 14 },
-      { t: 0.62, on: 'hero', y: 1.1, e: -1.6 },
-      { t: 0.95, on: 'hero', y: 1.06 },
-      { t: 1.12, x: 0, z: -0.3, y: 1.2, spin: 40, e: 1 },
-      { t: 1.26, x: -0.9, z: -1.0, y: 1.9, e: -1.4 },
-      { t: 1.4, x: 0, z: -0.1, y: 1.3, e: 1.4 },
-      { t: 1.54, x: 1.0, z: -0.4, y: 2.0, e: -1.4 },
-      { t: 1.68, x: 0, z: 0.1, y: 1.4, e: 1.4 },
-      // 相手の背中へ回る
-      { t: 2.0, x: 0, z: 1.5, y: 2.1, pose: 'leap', spin: 0, face: PI, size: 1.7, e: -1.4 },
-      { t: 2.42, x: 0, z: 0.86, y: 0.8, pose: 'swipe', e: 1.4 },
-      { t: 3.1, z: 0.8, y: 0.74 },
-      { t: 3.36, z: 1.7, x: 0.9, y: 0, pose: 'cheer', size: 1.3 },
-    ],
-    hits: [
-      ...[1.12, 1.4, 1.68].map((at, i) => zap(at, 0.05, { show: i % 2 ? 'cut' : 'cut~' })),
-      { at: 2.24, whip: 0.12, stop: 0.2, show: 'gut', art: 'kabuto' },
-      ...Array.from({ length: 8 }, (_, i) => zap(+(2.48 + i * 0.07).toFixed(2), 0.012, { show: 'cut' })),
-      // その場に、真下へ崩れ落ちる
-      zap(3.1, 0.16, { show: 'gut', fling: [0, 0.6] }),
-    ],
-    cuts: [
-      { t: 0, shot: 'charge' },
-      { t: 0.9, shot: 'side', blend: 0.1 },
-      { t: 1.7, shot: 'plunge', blend: 0.12 },
-      { t: 2.4, shot: 'side', side: -1, blend: 0.12 },
-    ],
-    cues: [
-      [0.1, 'line'],
-      [0.36, 'catball', 1.4],
-      [0.96, 'speed'],
-      [1.68, 'leap'],
-      [1.74, 'ghost'],
-      [2.25, 'crash'],
-      [2.46, 'claws', 0.6],
-      [3.1, 'catstomp', 0.4],
-    ],
-    end: 4.0,
-  },
-  /** 雷轟猫弾：弾を込めて撃ち出すと、猫を乗せた雷の球が進んで爆ぜる。猫は空から顔へ降りて、引っかく */
-  nyandan: {
-    keys: 'nyandan',
-    gap: 5,
-    ref: 'fire',
-    any: true,
-    stay: true,
-    path: [{ t: 0, z: -5, x: 0, y: 0, face: 0 }],
-    cat: [
-      { t: 0, on: 'hero', x: 0.7, z: 0.5, y: 0, face: 0, size: 1.2, pose: 'cheer' },
-      { t: 1.2, on: 'hero' },
-      { t: 1.46, on: 'hero', x: 0, z: 1.35, y: 1.95, pose: 'sit', e: -1.4 },
-      { t: 2.3, x: 0, z: -0.75, y: 1.95, e: 1.5 },
-      // 当たる寸前に、空へ飛び上がる
-      { t: 2.74, z: -0.3, y: 5.6, pose: 'leap', size: 1.5, e: -2 },
-      { t: 3.24, y: 5.8 },
-      { t: 3.56, on: 'head', x: 0, z: -0.46, y: 0.06, face: 0, e: 2 },
-      { t: 3.6, on: 'head', pose: 'swipe' },
-      { t: 4.66, on: 'head', y: 0.12 },
-      { t: 4.96, x: 1.3, z: 0.2, y: 0, pose: 'cheer', size: 1.2 },
-    ],
-    foe: [
-      { t: 2.34, z: 0, x: 0, y: 0, face: 0, key: 'limp' },
-      { t: 2.62, z: 0.3, y: 1.0, e: -2 },
-      { t: 2.98, z: 0.5, y: 0, e: 1.8, key: 'fell' },
-      { t: 4.6, z: 0.5 },
-    ],
-    hits: [
-      zap(2.34, 0.2, { show: 'chin' }),
-      ...Array.from({ length: 12 }, (_, i) => zap(+(3.66 + i * 0.078).toFixed(3), 0.012)),
-      zap(4.66, 0.2, { lie: true }),
-    ],
-    cuts: [
-      { t: 0, shot: 'charge' },
-      { t: 1.3, shot: 'wide', blend: 0.16 },
-      { t: 2.44, shot: 'catsky', blend: 0.2 },
-      { t: 3.44, shot: 'catpress', blend: 0.12 },
-    ],
-    cues: [
-      [0.02, 'reload', 0.9],
-      [1.24, 'line'],
-      [1.44, 'catorb', 0.88],
-      [2.34, 'boom', 2],
-      [3.57, 'catstomp', 0.5],
-      [3.62, 'claws', 1.02],
-      [4.66, 'catstomp', 0.8],
-    ],
-    end: 5.4,
-  },
-  /** 重力猫星：猫が魔力をまとって大きくなり、相手にのしかかって、猫パンチを打ち込む */
-  nekoboshi: spell({
-    any: true,
-    bare: true,
-    sky: true,
-    cat: [
-      { t: 0, on: 'hero', x: 0.7, z: 0.6, y: 0, face: 0, size: 1, pose: 'cheer' },
-      { t: 0.3, on: 'hero' },
-      { t: 1.5, x: 0, z: 0.5, y: 3.6, face: 0, size: 5.2, pose: 'sit', e: -1.5 },
-      { t: 1.86, y: 3.8, face: PI },
-      { t: 2.06, z: 1.0, y: 0.1, pose: 'leap', e: 2.2 },
-      { t: 2.14, z: 1.0, y: 0, pose: 'swipe' },
-      { t: 3.3, z: 0.9 },
-      { t: 3.46, y: 1.1, pose: 'leap', e: -1.6 },
-      { t: 3.6, y: 0, e: 2 },
-      { t: 4.0, y: 0, pose: 'cheer' },
-      { t: 4.4, z: 1.2, size: 1.2 },
-    ],
-    foe: [
-      { t: 2.05, z: 0, x: 0, y: 0, face: 0, key: 'fell' },
-      { t: 3.6, z: 0 },
-    ],
-    hits: [
-      zap(2.06, 0.2),
-      ...Array.from({ length: 13 }, (_, i) => zap(+(2.24 + i * 0.082).toFixed(3), 0.014)),
-      zap(3.6, 0.26, { lie: true }),
-    ],
-    cuts: [
-      { t: 0, shot: 'charge' },
-      { t: 0.4, shot: 'catsky', blend: 0.3 },
-      { t: 2.0, shot: 'catpress', blend: 0.1 },
-    ],
-    cues: [
-      [0.1, 'line'],
-      [0.3, 'catgrow', 1.75],
-      [2.06, 'catstomp', 1.4],
-      [2.2, 'catpaw', 1.1],
-      [3.6, 'catstomp', 1.8],
-    ],
-    end: 4.7,
-  }),
 } as const satisfies Record<string, Stage>;
 export type StageId = keyof typeof STAGES;
 
 /** 印の間の進み方 */
 const pace = (k: number, e = 0) => (e === 0 ? k * k * (3 - 2 * k) : e < 0 ? 1 - (1 - k) ** -e : k ** e);
 /** その時刻の値。書いていない印は、前の値を引き継ぐ */
-/** 猫の印。いまの区間の両端と、進み具合、引き継いだ値 */
-export function catAt(L: readonly CatMark[], t: number) {
-  const full = L.reduce<Required<CatMark>[]>((o, m) => {
-    const was = o[o.length - 1];
-    o.push({
-      ...(was ?? { x: 0, y: 0, z: 0, face: 0, size: 1, pose: 'stand', spin: 0 }),
-      e: 0,
-      ...m,
-      on: m.on ?? '',
-    } as Required<CatMark>);
-    return o;
-  }, []);
-  let i = 0;
-  while (i < full.length - 1 && full[i + 1].t <= t) i++;
-  const A = full[i],
-    Z = full[Math.min(full.length - 1, i + 1)];
-  return { A, Z, k: Z === A ? 1 : pace(Math.max(0, Math.min(1, (t - A.t) / (Z.t - A.t))), Z.e) };
-}
 export function track(L: readonly FoeMark[], t: number, n: 'x' | 'y' | 'z' | 'face' | 'r' | 'a'): number {
   let v = 0,
     was = L[0].t;
