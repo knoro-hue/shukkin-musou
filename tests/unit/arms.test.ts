@@ -107,7 +107,22 @@ describe('武器の成長', () => {
       l.gear = g;
       const { arm } = bodyOf(l, KIT);
       expect(arm.gifts).toEqual(GIFTS[g].map((q) => q.id));
-      expect([...arm.boons].sort()).toEqual(['gift1', 'gift2', 'gift3', 'zeal1', 'zeal2', 'zeal3', 'zeal4', 'zeal5']);
+      expect([...arm.boons].sort()).toEqual([
+        'cut1',
+        'cut2',
+        'cut3',
+        'cut4',
+        'cut5',
+        'cut6',
+        'gift1',
+        'gift2',
+        'gift3',
+        'zeal1',
+        'zeal2',
+        'zeal3',
+        'zeal4',
+        'zeal5',
+      ]);
     }
   });
   it('派生に使ったお金は、1度だけ返す', () => {

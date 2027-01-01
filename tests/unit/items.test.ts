@@ -9,15 +9,16 @@ describe('道具', () => {
   it('はじめから少しだけ持ち、使うと減る', () => {
     const l = newLife(1);
     expect(l.bag).toEqual(STARTER_BAG);
-    expect(spendItem(l, 'coffee')).toBe(true);
+    for (let i = 0; i < STARTER_BAG.coffee!; i++) expect(spendItem(l, 'coffee')).toBe(true);
     expect(spendItem(l, 'coffee')).toBe(false);
-    expect(held(l)).toEqual([{ id: 'bandage', n: 2 }]);
+    expect(held(l).map((q) => q.id)).toEqual(Object.keys(STARTER_BAG).filter((k) => k !== 'coffee'));
   });
   it('お金と持てる数を守って買える', () => {
     const l = newLife(1);
     l.money = 0;
     expect(buyItem(l, 'salve')).toContain('お金');
     l.money = 1e6;
+    l.bag = {};
     for (let i = 0; i < BAG_MAX; i++) expect(buyItem(l, 'salve')).toBe('');
     expect(buyItem(l, 'salve')).not.toBe('');
     expect(l.money).toBe(1e6 - ITEMS.salve.price * BAG_MAX);
@@ -26,7 +27,7 @@ describe('道具', () => {
     for (const s of Object.keys(STORES) as StoreId[])
       expect(s === 'dark' || s === 'wear' || ITEM_IDS.some((i) => ITEMS[i].store === s), s).toBe(true);
     for (const i of ITEM_IDS) {
-      expect(ITEMS[i].heal + ITEMS[i].zeal, i).toBeGreaterThan(0);
+      expect(ITEMS[i].heal + ITEMS[i].fury, i).toBeGreaterThan(0);
       expect(itemNote(i), i).not.toBe('');
       expect(ITEM[i], i).toBeTruthy();
     }

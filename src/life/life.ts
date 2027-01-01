@@ -146,7 +146,7 @@ export const newLife = (
     felled: {},
     web: [...START],
     bag: { ...STARTER_BAG },
-    cats: { [CAT_IDS[0]]: freshCat(CAT_IDS[0]) },
+    cats: { [CAT_IDS[0]]: freshCat() },
     cat: CAT_IDS[0],
     fed: 0,
     patted: 0,

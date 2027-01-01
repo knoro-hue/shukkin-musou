@@ -3,23 +3,23 @@ import type { StyleId } from './moves';
 /** ターン制の戦いの数値。時間は全て秒 */
 /** 主人公の1撃：威力と体勢を崩す力の倍率 */
 export const POWER = { dmg: 1.8, crush: 1.6 };
-/** 攻撃、守りの成功ごとなどにたまる、気力。技は使うだけでたまらない */
-export const ZEAL = { attack: 18, turn: 5, guard: 16, start: 25 };
 /**
- * 闘気。最終奥義だけに使い、技の気力とは別にたまる。
- * 技は、使った気力が多いほど多くたまる。強い技を出すほど、最終奥義が近づく
+ * 闘気。最終奥義だけに使う。攻撃・技・防御・打たれることでたまり、次の戦いへ持ち越す。
+ * 待ちの長い技ほど多くたまる。強い技を出すほど、最終奥義が近づく
  */
 export const FURY = {
   /** 最終奥義に使う量 */ arte: 100,
   /** ためられる上限 */ top: 200,
   attack: 20,
-  tech: { base: 10, cost: 0.32 },
+  tech: { base: 10, wait: 4 },
   /** 最大体力ぶん打たれたときの量 */ hurt: 90,
-  guard: 10,
+  guard: 14,
   /** 倒した相手の値打ちに掛ける */ kill: 0.7,
 };
-/** 能力解放による気力の後押し：始めの値と上限に足す量、たまる量と消費の倍率、技で倒したときに戻る割合 */
-export const BOOST = { start: 25, cap: 50, gain: 1.35, thrift: 0.82, refund: 0.5 };
+/** 技の再使用。攻撃・防御・見守りは、全部の技の待ちを1ターン余分に縮める */
+export const WAIT = { attack: 1, guard: 1, /** 「勝鬨」で、倒した技の待ちに掛ける */ half: 0.5 };
+/** 結晶盤のおまけの力：闘気の始めの値・上限・たまる量と、技の待ちの倍率 */
+export const BOOST = { start: 20, cap: 50, gain: 1.2, thrift: 0.82 };
 /** 最終奥義の、台本の威力に掛ける倍率 */
 export const FINISH_ARTE = 15;
 export const GUARD = {

@@ -91,7 +91,7 @@ export abstract class Hud {
     add('<div id="flash"></div>');
     this.layer = add('<div id="layer"></div>');
     add(
-      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">気力<b class="zeal"></b></div><div class="bar gauge"><i class="main"></i></div><div class="lab">闘気<b class="rage"></b></div><div class="bar gauge fury"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><b></b><em></em><span></span><small class="pay"></small><small class="owe"></small><i></i></div></div>`,
+      `<div id="hud" class="hide"><div class="lab">体力</div><div class="bar hp"><i class="lag"></i><i class="main"></i></div><div class="lab">闘気<b class="rage"></b></div><div class="bar gauge fury"><i class="main"></i></div><div id="clock"><span></span><small></small></div><div id="life"><b></b><em></em><span></span><small class="pay"></small><small class="owe"></small><i></i></div></div>`,
     );
     add(
       '<div id="focus" class="hide"><div class="ti"></div><div class="track"><u></u><s></s><i></i></div><div class="msg"></div></div>',
@@ -113,7 +113,12 @@ export abstract class Hud {
     add(
       '<div id="talk" class="hide"><div class="panel"><div class="nm"></div><div class="tx"></div><div class="op"></div><div class="nx">▼</div></div></div>',
     );
-    add('<div id="tut" class="hide"><div class="who"><img alt=""><span></span></div><b></b><em></em></div>');
+    add(
+      '<div id="tut" class="hide"><div class="who"><img alt=""><span></span></div><b></b><em></em></div>',
+    ).addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (this.el.tut.classList.contains('lesson')) this.el.tut.classList.add('read');
+    });
     add('<div id="stick" class="hide"><i></i></div>');
     add('<div id="chain"></div>');
     add('<div id="fps"></div>');
@@ -252,11 +257,9 @@ export abstract class Hud {
       this.action(null);
     }
   }
-  /** zeal は気力の数、fury は闘気の数、mark は最終奥義が使える量の目印の位置（0〜1、0 なら出さない）、solo は最終奥義に要る量 */
+  /** fury は闘気の数、mark は最終奥義が使える量の目印の位置（0〜1、0 なら出さない）、solo は最終奥義に要る量 */
   bars(
     hp: number,
-    gauge: number,
-    zeal: number,
     fury: number,
     full: number,
     mark: number,
@@ -266,17 +269,12 @@ export abstract class Hud {
     start: number,
   ) {
     const h = Math.round(hp * 200) / 200,
-      g = Math.round(gauge * 100) / 100,
       t = clockText(clock);
     this.set('hp', h, () => {
       this.el.hud.querySelectorAll<HTMLElement>('.hp i').forEach((i) => {
         i.style.transform = `scaleX(${h})`;
       });
       this.el.hud.querySelector('.hp')!.classList.toggle('low', h < 0.3);
-    });
-    this.set('gauge', g, () => {
-      const b = this.el.hud.querySelector<HTMLElement>('.gauge')!;
-      (b.firstElementChild as HTMLElement).style.transform = `scaleX(${g})`;
     });
     this.set('fury', `${fury}/${full}`, () => {
       const b = this.el.hud.querySelector<HTMLElement>('.fury')!;
@@ -289,7 +287,6 @@ export abstract class Hud {
       b.classList.toggle('two', mark > 0);
       b.style.setProperty('--mark', `${mark * 100}%`);
     });
-    this.set('zeal', zeal, () => (this.el.hud.querySelector('.zeal')!.textContent = `${zeal}`));
     this.set('clock', `${t}${floor}`, () => {
       const c = this.el.hud.querySelector('#clock')!;
       c.querySelector('span')!.textContent = t;
@@ -724,7 +721,13 @@ export abstract class Hud {
     who.querySelector('img')!.src = this.catFace;
     who.querySelector('span')!.textContent = `${this.catName}　${n}/4`;
     this.el.skip.textContent = '手ほどきをとばす';
+    // 読む間だけ真ん中に出し、触れるか、読み終わるころに消える
+    const t = this.el.tut;
+    t.classList.remove('read');
+    window.clearTimeout(this.readT);
+    this.readT = window.setTimeout(() => t.classList.add('read'), 1600 + (say.length + note.length) * 95);
   }
+  private readT = 0;
   /** 詠唱と決め台詞の字幕。詠唱は1文字ずつ浮かび、決め台詞は一度に大きく出る */
   verse(text: string, hit: boolean) {
     const e = this.el.verse,

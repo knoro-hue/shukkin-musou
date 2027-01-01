@@ -15,7 +15,7 @@ import { OUTFITS } from '../config/heroes';
 import type { FxId } from '../config/affix';
 import { INFUSE } from '../config/elements';
 import { PLAYER } from '../config/tuning';
-import { BOOST } from '../config/turns';
+import { BOOST, FURY } from '../config/turns';
 import { gainsOf } from '../config/wear';
 import { armOf, armState, type Arm } from './arms';
 import { abilitiesOf, boonsOf, traitsOf } from './crystal';
@@ -35,7 +35,7 @@ export interface Body {
   speed: number;
   /** 番の早さ */ nimble: number;
   /** 受けるダメージの倍率 */ taken: number;
-  /** 技に使う気力の倍率 */ thrift: number;
+  /** 技の待ちの倍率 */ thrift: number;
   arm: Arm;
   /** 能力値の効き目まで足した合計 */ traits: Traits;
   /** 結晶盤で身につけた能力 */ abilities: Set<AbilityId>;
@@ -57,7 +57,6 @@ export function bodyOf(l: Life, h: Build, plus?: Node[]): Body {
   for (const k of TRAIT_IDS) t[k] = Math.min(t[k], TRAIT_MAX[k] ?? Infinity);
   arm.burst += t.burst;
   arm.crit += t.keen + w.keen;
-  arm.gauge += t.zeal;
   arm.elem = (arm.elem + t.elem) * (abilities.has('prism') ? 2 : 1);
   arm.stagger *= 1 + t.crush;
   if (l.outfit === 'double') arm.stagger *= o.value;
@@ -129,13 +128,12 @@ export function totalOf(l: Life, h: Build, plus?: Node[]): Row[] {
     row(
       'int',
       'cap',
-      '気力上限',
-      PLAYER.gaugeMax + (a.boons.includes('zeal3') ? BOOST.cap : 0) + Math.round(t.int * INT_CAP),
+      '闘気上限',
+      (FURY.top + (a.boons.includes('zeal3') ? BOOST.cap : 0) + t.int * INT_CAP) * (1 + t.zeal),
     ),
-    row('int', 'zeal', '気力', a.gauge, '%'),
-    row('int', 'haste', '気力消費', b.thrift, '%'),
-    row('int', 'fury', '闘気', (1 + t.fury) * (1 + (a.fx.fury ?? 0)), '%'),
-    row('int', 'calm', '闘気消費', 1 - t.calm, '%'),
+    row('int', 'haste', '技の待ち', b.thrift / a.skill, '%'),
+    row('int', 'fury', '闘気のたまり', a.gauge * (1 + t.fury) * (1 + (a.fx.fury ?? 0)), '%'),
+    row('int', 'calm', '最終奥義の闘気', 1 - t.calm, '%'),
     row('luck', 'money', 'お金', (1 + t.money) * (1 + (a.fx.wealth ?? 0)), '%'),
     row('luck', 'shard', 'カケラ', (1 + t.shard) * (1 + (a.fx.hunt ?? 0)), '%'),
     row('luck', 'gem', '錬金費用', 1 / (1 + t.gem), '%'),

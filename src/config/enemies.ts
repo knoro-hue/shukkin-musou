@@ -34,7 +34,7 @@ export interface FoeAct {
   /** 振り付け。省くと、種類で決まる */ flow?: FlowId;
   /** 大技。大きく跳び込み、強く押し込む */ heavy?: boolean;
   /** 当たると、次の番が遅れる */ root?: boolean;
-  /** 当たると減る、気力 */ drain?: number;
+  /** 当たると、待っている技の待ちが延びる */ drain?: boolean;
   /** 当たると減る、闘気の割合 */ cut?: number;
   /** 当たると、しばらく使えなくなるもの */ seal?: 'tech' | 'special';
   /** 威力の代わりに、残りの体力をこの割合だけ削る。これでは倒れない */ share?: number;
@@ -47,7 +47,7 @@ export interface EnemyDef {
   hp: number;
   /** 主人公を1としたときの、番の回る速さ */ pace: number;
   radius: number;
-  gauge: number;
+  fury: number;
   /** 持つ武器と、技の威力の元になる力（foearms.ts） */ arm: FoeArmId;
   might: number;
   lines: string[];
@@ -59,7 +59,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 74,
     pace: 0.72,
     radius: 0.42,
-    gauge: 8,
+    fury: 8,
     arm: 'sword',
     might: 9,
     lines: ['お兄さん、一杯どう？', '朝割だよ朝割！', '逃がさないよ〜'],
@@ -70,7 +70,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 64,
     pace: 0.62,
     radius: 0.42,
-    gauge: 8,
+    fury: 8,
     arm: 'sword',
     might: 8.5,
     lines: ['あと1連だけ…', '前？見てません', '充電が…2%…'],
@@ -81,7 +81,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 76,
     pace: 0.72,
     radius: 0.42,
-    gauge: 9,
+    fury: 9,
     arm: 'axe',
     might: 10.5,
     lines: ['まだ…帰れない…', 'あと5分だけ…', '終電…逃した…'],
@@ -92,7 +92,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 62,
     pace: 0.7,
     radius: 0.42,
-    gauge: 9,
+    fury: 9,
     arm: 'kusari',
     might: 9,
     lines: ['至急って書いて…', 'これも…今日中…', '印刷が…終わらない'],
@@ -104,7 +104,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 42,
     pace: 0.66,
     radius: 0.42,
-    gauge: 10,
+    fury: 10,
     arm: 'sword',
     might: 6,
     lines: ['な、なんですか！', '痛っ！ 急に何！', 'やめてください！'],
@@ -115,7 +115,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 84,
     pace: 0.74,
     radius: 0.42,
-    gauge: 14,
+    fury: 14,
     arm: 'axe',
     might: 10,
     lines: ['やんのか！', 'こっちは急いでんだよ！', '前見て歩け！'],
@@ -127,7 +127,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 56,
     pace: 0.68,
     radius: 0.42,
-    gauge: 9,
+    fury: 9,
     arm: 'sword',
     might: 8,
     lines: ['写真の邪魔です！', 'ここは撮影スポットだよ！', '急に何をするんだ！'],
@@ -138,7 +138,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 50,
     pace: 0.72,
     radius: 0.42,
-    gauge: 9,
+    fury: 9,
     arm: 'kusari',
     might: 7.5,
     lines: ['え、なに!?', 'ノリ悪いって！', '俺らの道なんだけど！'],
@@ -149,7 +149,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 70,
     pace: 0.7,
     radius: 0.42,
-    gauge: 9,
+    fury: 9,
     arm: 'sword',
     might: 8,
     lines: ['え、私!?', '労務に言いますよ！', '疲れてるんですか!?'],
@@ -161,7 +161,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 250,
     pace: 1.05,
     radius: 0.42,
-    gauge: 30,
+    fury: 30,
     arm: 'kusari',
     might: 20,
     lines: ['お仕置きの時間です、ご主人さま', 'お行儀が悪いですよ？', 'おいしくなる前に、痛くなりますよ'],
@@ -172,7 +172,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 200,
     pace: 0.84,
     radius: 0.46,
-    gauge: 25,
+    fury: 25,
     arm: 'axe',
     might: 17,
     lines: ['利息は待ってくれねえぞ！', '期限は昨日だ！', 'きっちり払ってもらう！'],
@@ -183,7 +183,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: JOKER.hp,
     pace: 1.15,
     radius: JOKER.radius,
-    gauge: 100,
+    fury: 100,
     arm: 'kusari',
     might: 30,
     lines: JOKER.lines,
@@ -194,7 +194,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 60,
     pace: 0.7,
     radius: 0.42,
-    gauge: 9,
+    fury: 9,
     arm: 'sword',
     might: 8.5,
     lines: ['アニキ、任せてください！', '払え払え〜！'],
@@ -205,7 +205,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 230,
     pace: 0.9,
     radius: 0.45,
-    gauge: 20,
+    fury: 20,
     arm: 'sword',
     might: 17,
     lines: ['上司に手を上げるのか！', '査定に響くぞ！', 'これは指導だ！'],

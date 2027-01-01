@@ -273,12 +273,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
   cry: ({ F: { p }, grand, finale }) => {
     if (grand && !finale) audio.say(p.hero, `${NAMED.get(grand.name)}-cry`);
   },
-  /** 技名を出さない、顔と一言だけのカットイン */
-  face: ({ F: { p, w }, grand }, v = 0.7) => {
-    audio.sfx('inhale');
-    audio.cue('draw', 0.7);
-    if (grand) w.events.cutin('', grand.line, p.hue, v);
-  },
   /** 気合い。足元から炎の気が噴き上がり、体を包んで揺れる。床の欠片が浮き、最後にひときわ強く弾ける。v は秒数 */
   kiai: ({ F }, v = 1.2) => {
     const { p, w } = F,

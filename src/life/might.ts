@@ -11,7 +11,7 @@ function offence(b: Body): number {
     hit = (1 + t.hit) * (1 + (+has.has('double') + +has.has('triple'))) * (has.has('sure') ? a.burst : 1),
     tech = 1 + t.tech,
     // 闘気がたまりやすいほど、最終奥義の回数が増える
-    fury = Math.min(2.5, ((1 + t.fury) * (1 + (a.fx.fury ?? 0))) / (1 - t.calm)),
+    fury = Math.min(2.5, (a.gauge * (1 + t.fury) * (1 + (a.fx.fury ?? 0))) / (1 - t.calm)),
     // 最終奥義は必ず会心になる
     grand = (1 + t.grand) * fury * a.burst * (has.has('ember') ? 1.3 : 1);
   return (

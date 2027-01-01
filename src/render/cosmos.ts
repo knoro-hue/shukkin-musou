@@ -228,7 +228,7 @@ export class Cosmos {
     for (let ring = 1; ring <= WEB.bare; ring++)
       for (let i = 0; i < WEB.spokes; i++) {
         const p = (k: number) => {
-          const a = ((k - 1.5) / WEB.spokes) * TAU,
+          const a = ((k - 0.5) / WEB.spokes) * TAU,
             r = radiusOf(ring - WEB.bare);
           return { x: Math.sin(a) * r, y: Math.cos(a) * r };
         };

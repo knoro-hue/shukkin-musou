@@ -57,10 +57,9 @@ const FEEL: Record<'root' | 'tip' | 'hem' | 'bust', Feel> = {
   bust: { k: 480, drag: 17, most: 0.012, droop: 0, inner: 0.004, sail: 0 },
 };
 /** 場所ごとの風（m）。髪の毛先が流される量。z の負が奥 */
-export const AIR: Record<'akiba' | 'office' | 'top' | 'home' | 'mall', [number, number, number]> = {
+export const AIR: Record<'akiba' | 'office' | 'top' | 'home', [number, number, number]> = {
   akiba: [0.036, 0.003, 0.022],
   office: [0.012, 0, 0.006],
-  mall: [0.008, 0, 0.004],
   top: [0.022, 0.004, 0.012],
   home: [0.007, 0, 0.004],
 };

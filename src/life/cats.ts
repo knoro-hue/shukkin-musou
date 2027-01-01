@@ -19,9 +19,8 @@ export interface CatState {
   lv: number;
   xp: number;
   /** なつき度 0〜100 */ bond: number;
-  paw: PawId;
 }
-export const freshCat = (id: CatId): CatState => ({ lv: 1, xp: 0, bond: 10, paw: CATS[id].best });
+export const freshCat = (): CatState => ({ lv: 1, xp: 0, bond: 10 });
 
 /** 使える手。得意な手、続いて覚えた順 */
 export function pawsOf(id: CatId, lv: number): PawId[] {
@@ -33,13 +32,26 @@ export const pawAt = (id: CatId, p: PawId) =>
   p === CATS[id].best ? 1 : CAT.learn[PAW_IDS.filter((q) => q !== CATS[id].best).indexOf(p)];
 export const hasPerk = (s: CatState, p: PerkId) => s.lv >= PERKS[p].lv;
 /** 手の効き目 */
-export const pawPower = (id: CatId, s: CatState, p: PawId = s.paw) =>
+export const pawPower = (id: CatId, s: CatState, p: PawId) =>
   PAWS[p].value * (1 + (s.lv - 1) * CAT.grow) * (p === CATS[id].best ? CAT.best : 1);
 /** 使った後に休む、猫の番の数 */
 export const pawRest = (s: CatState, p: PawId) => Math.max(0, PAWS[p].wait - (s.bond >= CAT.bond ? 1 : 0));
-/** 戦いで選べる手。お気に入りを先頭に出す。猫パンチは通常攻撃として、いつも別に出す */
-export const pawMenu = (id: CatId, s: CatState) =>
-  [s.paw, ...pawsOf(id, s.lv).filter((p) => p !== s.paw)].filter((p) => p !== 'punch');
+/**
+ * 猫が次に使う手。覚えていて休んでいない手から、くじで決める。
+ * hp は主人公の体力の割合。減っていなければ癒やしは出ず、危ないときは出やすい。使える手が無ければ null
+ */
+export function whim(id: CatId, s: CatState, hp: number, rested: (p: PawId) => boolean, r = Math.random()) {
+  const L = pawsOf(id, s.lv)
+    .filter(rested)
+    .map((p): [PawId, number] => [
+      p,
+      p === 'heal' ? (hp >= 0.95 ? 0 : PAWS.heal.odds * (hp < CAT.worry ? 4 : 1)) : PAWS[p].odds,
+    ])
+    .filter(([, w]) => w > 0);
+  let t = r * L.reduce((n, [, w]) => n + w, 0);
+  for (const [p, w] of L) if ((t -= w) < 0) return p;
+  return L.at(-1)?.[0] ?? null;
+}
 
 /** 経験を足す。上がった段階の数を返す */
 export function growCat(s: CatState, xp: number): number {
@@ -50,12 +62,6 @@ export function growCat(s: CatState, xp: number): number {
   return s.lv - was;
 }
 export const myCat = (l: Life) => l.cats[l.cat]!;
-export function pickPaw(l: Life, p: PawId): string {
-  const s = myCat(l);
-  if (!pawsOf(l.cat, s.lv).includes(p)) return `Lv${pawAt(l.cat, p)}で覚える`;
-  s.paw = p;
-  return '';
-}
 /** ごはん。上がった段階の数を返す。だめなら null */
 export function feed(l: Life, i: number): number | null {
   const f = FOODS[i],
@@ -95,12 +101,13 @@ export function reviveCats(l: Life) {
       delete l.cats[id];
       continue;
     }
-    const s = { ...freshCat(id), ...l.cats[id] };
+    const s = { ...freshCat(), ...l.cats[id] };
     s.lv = Math.max(1, Math.min(CAT.max, Math.floor(s.lv) || 1));
     s.bond = Math.max(0, Math.min(100, s.bond || 0));
     s.xp = Math.max(0, s.xp || 0);
-    if (!pawsOf(id, s.lv).includes(s.paw)) s.paw = CATS[id].best;
+    // お気に入りの手を選んでいた頃の記録は捨てる
+    delete (s as { paw?: string }).paw;
     l.cats[id] = s;
   }
-  l.cats[l.cat] ??= freshCat(l.cat);
+  l.cats[l.cat] ??= freshCat();
 }

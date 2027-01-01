@@ -44,7 +44,14 @@ export const EFFECTS = {
     self: true,
     note: '自分：3手番、与えたダメージの15%だけ回復する（1回に最大HPの20%まで）',
   },
-  reload: { name: '気力充填', chip: '充填', n: 3, k: 14, self: true, note: '自分：3手番、手番のたびに気力が14戻る' },
+  reload: {
+    name: '再装填',
+    chip: '装填',
+    n: 3,
+    k: 1,
+    self: true,
+    note: '自分：3手番、全部の技の待ちが、手番ごとに1ターン余分に縮む',
+  },
   focus: { name: '集中', chip: '集中', n: 9, k: 1.6, self: true, note: '自分：次に出す技の威力が60%上がる' },
 } as const satisfies Record<string, EffectDef>;
 export type EffectId = keyof typeof EFFECTS;

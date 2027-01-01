@@ -1,32 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { HALL } from '../../src/config/hall';
 import { ITEMS, STORES, type StoreId } from '../../src/config/items';
-import { MALL, SHOP_IDS, SHOP_KINDS } from '../../src/config/mall';
+import { inMall, MALL, MALL_ROOM, SHOP_IDS, SHOP_KINDS } from '../../src/config/mall';
 import { Ground } from '../../src/stage/city';
-import { WARDROBE } from '../../src/config/wear';
 import { NPCS } from '../../src/story/script';
 
 describe('駅ビル', () => {
-  it('闇商人のほかの店は、すべて館内にあり、店員がいる', () => {
-    const inside = (Object.keys(STORES) as StoreId[]).filter((id) => id !== 'dark' && (WARDROBE || id !== 'wear'));
-    expect([...SHOP_IDS].sort()).toEqual(inside.sort());
+  const ground = new Ground([...HALL.rooms, MALL_ROOM], [...HALL.rails, ...HALL.stands]);
+  it('闇商人のほかの店は、すべてビルの中にあり、店員がいる', () => {
+    const open = (Object.keys(STORES) as StoreId[]).filter((id) => id !== 'dark' && id !== 'wear');
+    expect([...SHOP_IDS].sort()).toEqual(open.sort());
     for (const id of SHOP_IDS) {
-      expect(NPCS.find((n) => n.id === `shop-${id}`)?.stage, id).toBe('mall');
+      const c = NPCS.find((n) => n.id === `shop-${id}`)!;
+      expect(c.stage, id).toBe('akiba');
+      expect(inMall(c.x!, c.z!), id).toBe(true);
       expect(SHOP_KINDS[id].length).toBeGreaterThan(1);
-      expect(Math.abs(STORES[id].at[0]), id).toBeGreaterThan(MALL.half);
+      // 店の前まで、歩いて行ける
+      expect(ground.dist(MALL.shop + 1.5, STORES[id].at[1]), id).toBeGreaterThan(0.6);
     }
     for (const d of Object.values(ITEMS)) expect(SHOP_IDS).toContain(d.store);
   });
-  it('店どうしは重ならない', () => {
-    for (const a of SHOP_IDS)
-      for (const b of SHOP_IDS)
-        if (a !== b && Math.sign(STORES[a].at[0]) === Math.sign(STORES[b].at[0]))
-          expect(Math.abs(STORES[a].at[1] - STORES[b].at[1]), `${a}-${b}`).toBeGreaterThanOrEqual(MALL.wide);
+  it('店どうしは重ならず、左右の壁の間に収まる', () => {
+    const z = SHOP_IDS.map((id) => STORES[id].at[1]).sort((a, b) => a - b);
+    for (let i = 1; i < z.length; i++) expect(z[i] - z[i - 1]).toBeGreaterThanOrEqual(MALL.wide);
+    expect(z[0] - MALL.wide / 2).toBeGreaterThanOrEqual(MALL.z0);
+    expect(z[2] + MALL.wide / 2).toBeLessThanOrEqual(MALL.z1);
   });
-  it('街の入口と案内係は、歩ける所にある', () => {
-    const g = new Ground(HALL.rooms, [...HALL.rails, ...HALL.stands]),
-      guide = NPCS.find((n) => n.id === 'mall-guide')!;
-    expect(g.dist(MALL.gate[0], MALL.gate[1])).toBeGreaterThan(2);
-    expect(g.dist(guide.x, guide.z)).toBeGreaterThan(1);
+  it('駅を出た所から、広場を横切って中まで、ひと続きで歩ける', () => {
+    for (let x = 0; x > MALL.shop + 1; x -= 0.5) expect(ground.dist(x, -0.5), `${x}`).toBeGreaterThan(0.4);
   });
 });

@@ -14,7 +14,7 @@ export const ELEMENT: Record<ElementId, ElementDef> = {
   fire: { ...ELEMENTS.fists, mark: '火', name: 'ファイア', note: '当てた相手が燃え、2手番のあいだ体力が減る' },
   water: { ...ELEMENTS.harisen, mark: '氷', name: 'ブリザード', note: '当てた相手の番が、2手番のあいだ遅くなる' },
   bolt: { ...ELEMENTS.stapler, mark: '雷', name: 'サンダー', note: '電気が走り、威力が2割上がる' },
-  wind: { ...ELEMENTS.rulers, mark: '風', name: 'エアロ', note: '遠くへ吹き飛ばし、気力が3割多くたまる' },
+  wind: { ...ELEMENTS.rulers, mark: '風', name: 'エアロ', note: '遠くへ吹き飛ばし、闘気が3割多くたまる' },
   light: { ...HOLY, mark: '光', name: 'ホーリー', note: '当てるたびに体力が少し戻る' },
   dark: { ...DARK, mark: '闇', name: 'ダーク', note: '威力が1割上がり、相手の体勢を崩しやすい' },
 };
@@ -26,7 +26,7 @@ export const INFUSE = {
   /** 燃えて減る合計の、当てた威力に対する割合 */ burn: 0.3,
   /** 雷で上がる威力の割合 */ shock: 0.2,
   knock: 1.6,
-  gauge: 1.3,
+  fury: 1.3,
   power: 1.1,
   stagger: 1.4,
   /** 戻る体力の割合と、1発あたりの上限 */ drain: 0.05,

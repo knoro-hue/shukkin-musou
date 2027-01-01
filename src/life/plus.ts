@@ -14,7 +14,7 @@ import type { Life } from './life';
 /** 強くてニューゲームの持ち物にする。武器は枠に能力が全て付き、結晶盤は全部灯っている */
 export function empower(l: Life): Life {
   l.plus = l.taught = true;
-  for (const id of CAT_IDS) l.cats[id] = { ...freshCat(id), lv: Math.min(CAT.max, PLUS.cat), bond: 100 };
+  for (const id of CAT_IDS) l.cats[id] = { ...freshCat(), lv: Math.min(CAT.max, PLUS.cat), bond: 100 };
   for (const g of GEAR_IDS) {
     const s = armState(l, g);
     s.rank = PLUS.rank;

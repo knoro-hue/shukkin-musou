@@ -32,7 +32,7 @@ export class Boss extends Foe {
     z: number,
   ) {
     const d = BOSSES[who];
-    super(w, bossModel(who), { lines: [d.openLine], leave: d.defeat, gauge: 30 }, x, z, 0, 'boss');
+    super(w, bossModel(who), { lines: [d.openLine], leave: d.defeat, fury: 30 }, x, z, 0, 'boss');
     this.boss = d;
     this.name = d.callName;
     this.weak = WEAK_BOSS[who];

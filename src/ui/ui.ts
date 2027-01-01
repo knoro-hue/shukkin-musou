@@ -432,7 +432,7 @@ export class Ui extends TestUi {
                 name: 'シャワー',
                 note: washed
                   ? '今日はもう浴びた'
-                  : `疲労-${FATIGUE.rest.shower}　気力+${TRAIN.shower.zeal}<br>鍛錬1回の伸び+${TRAIN.shower.gain}`,
+                  : `疲労-${FATIGUE.rest.shower}　闘気+${TRAIN.shower.fury}<br>鍛錬1回の伸び+${TRAIN.shower.gain}`,
                 done: washed || !baths,
                 go: () => n.shower(),
               },
@@ -450,7 +450,7 @@ export class Ui extends TestUi {
                   ? music
                     ? '今日はもう聴いた'
                     : '今日はもう見た'
-                  : `疲労-${FATIGUE.rest.tv}　気力+${TRAIN.tv.zeal}`,
+                  : `疲労-${FATIGUE.rest.tv}　闘気+${TRAIN.tv.fury}`,
                 done: seen || !baths,
                 go: () => n.watch(),
               },

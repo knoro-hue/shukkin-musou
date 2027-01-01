@@ -1,6 +1,4 @@
-import * as THREE from 'three';
 import { STORES } from '../config/items';
-import { MALL } from '../config/mall';
 import type { GeoBag } from '../render/geo';
 import { overlay } from '../render/paint';
 import { Atlas, fitText, verticalText, type UV } from '../render/textures';
@@ -396,10 +394,7 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
     pn = new Panels();
   // 1つの枠に、入口の奥の絵と、屋台の看板2枚を縦に並べる
   const CELL = 264,
-    STAND = [
-      ['dark', '闇', '#2a1e40', STORES.dark.name],
-      ['mall', '駅', '#2f5d50', `${MALL.name} 入口`],
-    ] as const;
+    STAND = [['dark', '闇', '#2a1e40', STORES.dark.name]] as const;
   let cell: UV | null = null;
   const part = (y: number, h: number): UV => {
     cell ??= at.add(620, CELL, (g, w) => {
@@ -470,7 +465,6 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
     lobby: part(0, 120),
     // 屋台の看板
     dark: part(124, 65),
-    mall: part(192, 65),
     stone: at.add(150, 420, (g, w, h) => {
       g.fillStyle = '#c2bfb8';
       g.fillRect(0, 0, w, h);
@@ -514,16 +508,12 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
     boxes.push({ minX: X - 1, maxX: X + 0.98, minZ: z - 1.5, maxZ: z + 1.5 });
   }
 
-  // --- 闇商人と、駅ビルの入口の受付：日よけの付いた屋台。看板は遠くからも読める大きさにする ---
-  for (const [id, [x, z, ry]] of [
-    ['dark', STORES.dark.at],
-    ['mall', MALL.gate],
-  ] as const) {
+  // --- 闇商人：日よけの付いた屋台。看板は遠くからも読める大きさにする ---
+  for (const [id, [x, z, ry]] of [['dark', STORES.dark.at]] as const) {
     const c = Math.cos(ry),
       s = Math.sin(ry),
       [main, pale] = {
         dark: [0x2a1e40, 0x5c4a78],
-        mall: [0x2f5d50, 0xf6f4ef],
       }[id],
       p = (u: number, y: number, o: number): [number, number, number] => [x + c * u + s * o, y, z - s * u + c * o],
       b = (u: number, y: number, o: number, w: number, h: number, d: number, col: number, tilt = 0) =>
@@ -540,7 +530,7 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
       pn.add(a, 3.25, d, 3.14, 0.96, U[id], ry + q);
     }
     // 棚と、台に並べた品物
-    for (let r = 0; r < (id === 'mall' ? 0 : 3); r++) {
+    for (let r = 0; r < 3; r++) {
       b(0, 1.45 + r * 0.42, -0.82, 2.9, 0.04, 0.26, 0x6a5a4c);
       for (let i = 0; i < 12; i++)
         b(
@@ -577,28 +567,12 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
         bag.box(w, h, d, c, { p: [x, y, z], r: [tilt, f.ry, 0] });
       };
     if (f.id === BAKERY && nx > 0.9) {
-      face(U.station, 0, 22);
-      for (let i = 0; i <= 11; i++) box(-f.w / 2 + (i * f.w) / 11, 13, 0.22, i < 3 ? 0.3 : 0.12, 17.6, 0.3, 0xe4eaee);
-      for (const y of [4.1, 22.1]) box(0, y, 0.2, f.w, 0.22, 0.34, 0x8a9498);
-      const [ax, az] = pt(f.w * 0.268, 0.75);
-      for (let i = 0; i < 18; i++) {
-        const u = f.w * 0.268 + (i - 8.5) * 0.48,
-          [x, z] = pt(u, 0.75);
-        void ax;
-        void az;
-        bag.add(new THREE.BoxGeometry(0.48, 0.07, 1.3).rotateX(0.42), i % 2 ? 0xc03848 : 0xf8f0e4, {
-          p: [x, 2.72, z],
-          r: [0, f.ry, 0],
-        });
-      }
-      for (const [u, w] of [
-        [-1.2, 1.8],
-        [7.6, 1.4],
-      ]) {
-        box(u, 0.45, 0.5, w, 0.9, 0.6, 0x8a5a38);
-        for (let i = 0; i < 6; i++)
-          box(u - w / 2 + 0.2 + i * (w / 6.4), 1.0, 0.5, 0.2, 0.18, 0.4, [0xd89848, 0xb8702c, 0xe8b868][i % 3]);
-      }
+      // 1階は駅ビルの売り場（arcade.ts）。その上だけを張る
+      const [u0, v0, u1, v1] = U.station,
+        y0 = 7.9;
+      face([u0, v0 + ((v1 - v0) * y0) / 22, u1, v1], y0, 22);
+      for (let i = 0; i <= 11; i++) box(-f.w / 2 + (i * f.w) / 11, 15, 0.22, i < 3 ? 0.3 : 0.12, 14.2, 0.3, 0xe4eaee);
+      box(0, 22.1, 0.2, f.w, 0.22, 0.34, 0x8a9498);
       return true;
     }
     if (f.id === DENKI) {

@@ -7,11 +7,10 @@ import {
   growCat,
   hasPerk,
   myCat,
-  pawMenu,
   pawPower,
   pawsOf,
   pawRest,
-  pickPaw,
+  whim,
   cared,
   caresLeft,
   tend,
@@ -39,28 +38,32 @@ describe('猫', () => {
     nextDay(l);
     expect(caresLeft(l)).toBe(1);
     expect([tend(l, 'play'), tend(l, 'brush'), feed(l, 0)].map((q) => q === null)).toEqual([false, true, true]);
-    const a = freshCat('kinako'),
-      b = freshCat('kinako');
+    const a = freshCat(),
+      b = freshCat();
     growCat(b, 1e6);
     b.bond = 100;
     expect(b.lv).toBe(CAT.max);
-    expect(pawPower('kinako', b)).toBeGreaterThan(pawPower('kinako', a));
+    expect(pawPower('kinako', b, 'heal')).toBeGreaterThan(pawPower('kinako', a, 'heal'));
     expect(pawRest(b, 'heal')).toBeLessThan(pawRest(a, 'heal'));
-    expect(pawRest(a, 'punch')).toBe(0);
-    expect(pawMenu('kinako', b)).not.toContain('punch');
-    expect(pawMenu('kinako', { ...b, paw: 'cheer' })[0]).toBe('cheer');
-    expect(new Set(pawMenu('kinako', b)).size).toBe(Object.keys(PAWS).length - 1);
     expect(hasPerk(b, 'save')).toBe(true);
   });
-  it('覚えていない手は選べない', () => {
-    expect(pickPaw(newLife(1), 'claw')).toBe('');
-    expect(pickPaw(newLife(1), 'cheer')).not.toBe('');
+  it('戦いの手はくじで決まる。回復と手助けが多く、体力が満タンなら癒やさない', () => {
+    const s = { ...freshCat(), lv: CAT.max },
+      draw = (hp: number, ok = (_: string) => true) =>
+        Array.from({ length: 200 }, (_, i) => whim('kinako', s, hp, ok, (i + 0.5) / 200)),
+      share = (L: unknown[], ...k: string[]) => L.filter((p) => k.includes(p as string)).length / L.length;
+    expect(draw(1)).not.toContain('heal');
+    expect(share(draw(0.7), 'heal', 'cheer', 'lure', 'steal')).toBeGreaterThan(0.8);
+    expect(share(draw(0.2), 'heal')).toBeGreaterThan(0.6);
+    expect(draw(0.2, (p) => p !== 'heal')).not.toContain('heal');
+    expect(whim('kinako', s, 0.2, () => false)).toBeNull();
+    for (const p of draw(0.7)) expect(pawsOf('kinako', CAT.max)).toContain(p);
   });
   it('ほかの猫を連れていた保存は、育ち具合を引き継ぐ', () => {
     const old = { ...newLife(1), cat: 'gin', cats: { gin: { lv: 9, xp: 4, bond: 80, paw: 'claw' }, mike: { lv: 3 } } },
       l = reviveLife(old as never);
     expect(l.cat).toBe('kinako');
-    expect(l.cats).toEqual({ kinako: { lv: 9, xp: 4, bond: 80, paw: 'claw' } });
+    expect(l.cats).toEqual({ kinako: { lv: 9, xp: 4, bond: 80 } });
   });
 });
 describe('部屋', () => {

@@ -314,7 +314,7 @@ export class Cat {
   get busy() {
     return !!this.job;
   }
-  /** 猫の番。選ばれた手を使う */
+  /** 猫の番。決まった手を使う */
   use(paw: PawId, f: Foe) {
     const own = paw === 'heal' || paw === 'cheer';
     this.job = { f, paw, t: 0, x: this.x, z: this.z, done: false, again: hasPerk(this.s, 'twice') };
@@ -464,9 +464,9 @@ export class Cat {
       case 'steal': {
         const yen = Math.round((200 + this.s.lv * 60) * rand(0.7, 1.4));
         this.scratch(f, 0.6);
-        p.addGauge(v);
+        p.addFury(v);
         this.earn(yen);
-        w.events.popup(`${yen}円と気力を頂戴`, this.x, 1.5, this.z, 'item');
+        w.events.popup(`${yen}円と闘気を頂戴`, this.x, 1.5, this.z, 'item');
         audio.sfx('pickup');
         break;
       }

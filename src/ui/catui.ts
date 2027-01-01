@@ -6,7 +6,6 @@ import { pawMark } from './glyphs';
 
 /** 猫の世話。返り値は画面に出す一言 */
 export interface CatActions {
-  paw(p: PawId): string;
   /** 世話を始める。始まれば空文字、できなければ理由。i はごはんの番号 */ care(k: CareId, i?: number): string;
 }
 type Tab = 'paw' | 'care';
@@ -39,11 +38,12 @@ export abstract class CatUi extends ForgeUi {
     const known = pawsOf(l.cat, s.lv),
       body = {
         paw: () =>
-          `<div class="grid">${PAW_IDS.map((p) => {
-            const has = known.includes(p);
-            act(p, () => a.paw(p));
-            return `<button class="btn item${has ? '' : ' off'}" data-a="${p}"><b>${pawMark()}${PAWS[p].name}</b><em>${s.paw === p ? 'お気に入り' : has ? (p === c.best ? '得意' : '') : `Lv${pawAt(l.cat, p)}`}</em><small>${PAWS[p].note}</small><small>${pawRest(s, p) ? `使うと${pawRest(s, p)}番休む` : '毎番使える'}</small></button>`;
-          }).join('')}</div>`,
+          `<p>戦いでは、覚えた手から${c.name}が気まぐれに1つ使う。回復と手助けが多め</p><div class="grid">${PAW_IDS.map(
+            (p) => {
+              const has = known.includes(p);
+              return `<div class="btn item still${has ? '' : ' off'}"><b>${pawMark()}${PAWS[p].name}</b><em>${has ? (p === c.best ? '得意' : '') : `Lv${pawAt(l.cat, p)}`}</em><small>${PAWS[p].note}</small><small>効き目 ${Math.round(pawPower(l.cat, s, p))}　使うと${pawRest(s, p)}番休む</small></div>`;
+            },
+          ).join('')}</div>`,
         care: () => {
           const spent = !caresLeft(l);
           return `${home ? '<p>世話をすると経験がたまり、レベルが上がる。1日に1つだけ</p>' : '<p>世話は、自宅でできる</p>'}<div class="grid">${FOODS.map(
@@ -68,15 +68,14 @@ export abstract class CatUi extends ForgeUi {
       }[this.leaf](),
       tab = (id: Tab, t: string) =>
         `<button class="btn tab${this.leaf === id ? ' on' : ''}" data-a="tab-${id}">${t}</button>`,
-      v = pawPower(l.cat, s),
       hearts = Math.round(s.bond / 20);
     this.open(
-      `<div class="arm-head">${pawMark()}<div><b>${c.name}</b><u><s style="width:${s.lv >= CAT.max ? 100 : (s.xp / CAT.need(s.lv)) * 100}%"></s></u></div><em>Lv<strong>${s.lv}</strong>/${CAT.max}</em></div>${body}<div class="to-side purse"><b>${yen(l.money)}</b><p>なつき度 <span class="hearts">${'♥'.repeat(hearts)}${'♡'.repeat(5 - hearts)}</span></p><p>${PAWS[s.paw].name}　効き目${Math.round(v)}</p><p>戦いでは、猫パンチ・特技・道具から選ぶ</p><p>ユニット奥義と最終奥義の威力 +${s.lv * 2}%</p></div><div class="to-side tabs">${tab('care', '世話')}${tab('paw', '戦いの手')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<div class="arm-head">${pawMark()}<div><b>${c.name}</b><u><s style="width:${s.lv >= CAT.max ? 100 : (s.xp / CAT.need(s.lv)) * 100}%"></s></u></div><em>Lv<strong>${s.lv}</strong>/${CAT.max}</em></div>${body}<div class="to-side purse"><b>${yen(l.money)}</b><p>なつき度 <span class="hearts">${'♥'.repeat(hearts)}${'♡'.repeat(5 - hearts)}</span></p><p>癒やしの手　効き目${Math.round(pawPower(l.cat, s, 'heal'))}</p><p>ユニット奥義と最終奥義の威力 +${s.lv * 2}%</p></div><div class="to-side tabs">${tab('care', '世話')}${tab('paw', '戦いの手')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark forge',
       acts,
     );
   }
-  /** 戦いの手を選ぶ画面を開く */
+  /** 戦いの手の一覧を開く */
   protected paws(l: Life, a: CatActions, back: () => void) {
     this.leaf = 'paw';
     this.cats(l, a, true, back);
@@ -106,7 +105,7 @@ export abstract class CatUi extends ForgeUi {
         go(k, () => a.care(k));
         return `<button class="btn${spent ? ' off' : ''}" data-a="${k}">${CARES[k].short}<small>${spent ? 'また明日' : '無料'}</small><small>経験+${CARES[k].xp}</small></button>`;
       })
-      .join('')}<button class="btn" data-a="paws">戦いの手<small>選ぶ</small></button></div>`;
+      .join('')}<button class="btn" data-a="paws">戦いの手<small>見る</small></button></div>`;
   }
   /** 世話の前後で変わった所 */
   protected catGains(l: Life, was: CatState) {

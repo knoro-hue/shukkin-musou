@@ -100,7 +100,7 @@ export const BOSS_ACTS = {
   H: {
     slam: { name: '承認印', kind: 'slam', dmg: 18, beats: [0.5], heavy: true },
     slam2: { name: '二重承認', kind: 'slam', dmg: 22, beats: [0.45], heavy: true },
-    barrage: { name: '書類の嵐', kind: 'shot', dmg: 20, beats: [0.5], drain: 30 },
+    barrage: { name: '書類の嵐', kind: 'shot', dmg: 20, beats: [0.5], drain: true },
     slam2x: { name: '朱印・天墜', kind: 'slam', dmg: 34, beats: [0.7], heavy: true, cut: 0.5 },
     cage: { name: '朱肉の檻', kind: 'quake', dmg: 0, beats: [0.5], share: 0.4, seal: 'tech' },
     zone: { name: '差し戻し', kind: 'quake', dmg: 18, beats: [0.5], root: true, heavy: true },

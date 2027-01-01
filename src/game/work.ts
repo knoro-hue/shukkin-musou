@@ -3,7 +3,6 @@ import { tire } from '../life/fatigue';
 import { DELTA, LIFE, type Outcome } from '../config/life';
 import { MEET } from '../config/office';
 import { MY_SEAT } from '../config/stages';
-import { PLAYER } from '../config/tuning';
 import { clamp, dirTo } from '../core/math';
 import { pickJob, type Job } from '../life/jobs';
 import { Focus, overtimeYen, roll, signed, yen } from '../life/life';
@@ -111,7 +110,7 @@ export abstract class WorkFlow extends TalkFlow {
   }
 
   protected startFocus() {
-    this.focus = new Focus(Math.min(1, this.player.gauge / PLAYER.gaugeMax), Math.random, this.life.body.int);
+    this.focus = new Focus(Math.min(1, this.player.fury / this.player.furyTop), Math.random, this.life.body.int);
     this.seated = true;
     this.player.seat(MY_SEAT.x, MY_SEAT.z, MY_SEAT.dir);
     this.setMode('focus');
@@ -133,7 +132,6 @@ export abstract class WorkFlow extends TalkFlow {
     const r = f.result;
     this.focus = null;
     this.ui.focus(null);
-    this.player.gauge *= 0.5;
     const j = this.job!,
       a = this.story.actor(j.by)!;
     this.come(a);

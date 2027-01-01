@@ -238,7 +238,7 @@ export interface Lift {
   z1: number;
   y: number;
 }
-export function cityMeshes(cut: Lift): { group: THREE.Group; dispose(): void } {
+export function cityMeshes(cuts: readonly Lift[]): { group: THREE.Group; dispose(): void } {
   const group = new THREE.Group(),
     V = HEAD.v,
     P = new Int16Array(PART[0]),
@@ -266,13 +266,14 @@ export function cityMeshes(cut: Lift): { group: THREE.Group; dispose(): void } {
   geo.setAttribute('aWall', new THREE.BufferAttribute(uv, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setIndex(new THREE.BufferAttribute(new Uint32Array(PART[3]), 1));
-  const inside = (i: number) =>
+  const inside = (i: number, cut: Lift) =>
     pos[i * 3] > cut.x0 && pos[i * 3] < cut.x1 && pos[i * 3 + 2] > cut.z0 && pos[i * 3 + 2] < cut.z1;
-  for (let i = 0; i < V; i++)
-    if (inside(i) && pos[i * 3 + 1] < cut.y) {
-      uv[i * 3 + 1] += (cut.y - pos[i * 3 + 1]) / 16;
-      pos[i * 3 + 1] = cut.y;
-    }
+  for (const cut of cuts)
+    for (let i = 0; i < V; i++)
+      if (inside(i, cut) && pos[i * 3 + 1] < cut.y) {
+        uv[i * 3 + 1] += (cut.y - pos[i * 3 + 1]) / 16;
+        pos[i * 3 + 1] = cut.y;
+      }
   const tex = wallTextures(),
     mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   mat.userData.key = 'city';

@@ -68,7 +68,7 @@ describe('服', () => {
   });
   it('説明の数字は、実際の性能と同じ', () => {
     const { value } = OUTFITS.vest;
-    expect(suitText('vest')).toEqual(['体力+10', '足の速さ+25%', '威力+8%', '「技」で使う気力が3割減る']);
+    expect(suitText('vest')).toEqual(['体力+10', '足の速さ+25%', '威力+8%', '「技」の待ちが3割短くなる']);
     expect(Math.round((1 - value) * 10)).toBe(3);
     // 文の中の割合と、効き目の値
     const said: Partial<Record<(typeof OUTFIT_IDS)[number], number>> = {

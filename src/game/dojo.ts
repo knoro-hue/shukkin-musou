@@ -224,7 +224,6 @@ export class Dojo {
         this.reset();
         this.want = this.last;
       } else if (this.want) {
-        p.gauge = p.gaugeTop;
         p.fury = p.furyTop;
         const no = F.choose(this.command(this.want));
         this.want = null;

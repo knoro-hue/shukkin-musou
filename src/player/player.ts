@@ -79,12 +79,11 @@ export class Player {
   dir = Math.PI;
   radius = PLAYER.radius;
   hp = PLAYER.hp;
-  gauge = 0;
   /** 闘気。奥義と最終奥義に使う。戦いの後も残る */ fury = 0;
   /** 成長で変わる最大体力と威力 */
   maxHp = PLAYER.hp;
   power = 1;
-  /** 受けるダメージの倍率、技に使う気力の倍率、番の回る速さの倍率 */ taken = 1;
+  /** 受けるダメージの倍率、技の待ちの倍率、番の回る速さの倍率 */ taken = 1;
   thrift = 1;
   nimble = 1;
   /** 結晶盤の効き目と、身につけた能力 */ traits: Traits = NO_TRAITS;
@@ -163,24 +162,28 @@ export class Player {
       (this.hp <= this.maxHp / 2 ? 1 + this.fx('rage') : 1)
     );
   }
-  /** 気力の上限。限界突破で増える */
-  get gaugeTop() {
-    return (
-      PLAYER.gaugeMax + (this.mine.boons.includes('zeal3') ? BOOST.cap : 0) + Math.round(this.traits.int * INT_CAP)
-    );
-  }
   /** 最終奥義に使う闘気。結晶盤で軽くなる */
   get furyCost() {
     return Math.round(FURY.arte * (1 - this.traits.calm));
   }
-  /** 闘気の上限。最終奥義の2回分 */
-  readonly furyTop = FURY.top;
+  /** 闘気の上限。はじめは最終奥義の2回分で、知力と結晶盤で増える */
+  get furyTop() {
+    return Math.round(
+      (FURY.top + (this.mine.boons.includes('zeal3') ? BOOST.cap : 0) + this.traits.int * INT_CAP) *
+        (1 + this.traits.zeal),
+    );
+  }
   addFury(v: number) {
-    if (!this.w.practice)
-      this.fury = Math.min(
-        Math.max(this.fury, this.furyTop),
-        this.fury + v * (1 + this.traits.fury) * (1 + this.fx('fury')),
-      );
+    if (this.w.practice) return;
+    const add =
+      v *
+      this.arm.gauge *
+      (1 + this.traits.fury) *
+      (1 + this.fx('fury')) *
+      // 風の属性は、闘気がたまりやすい
+      (this.element.kind === 'wind' ? INFUSE.fury : 1) *
+      (this.has('zeal2') ? BOOST.gain : 1);
+    this.fury = Math.min(Math.max(this.fury, this.furyTop), this.fury + add);
   }
   /** 最終奥義を出せるか */
   get arteReady() {
@@ -196,7 +199,7 @@ export class Player {
     return this.arm.gifts.includes(g);
   }
   get flowing() {
-    return this.gauge >= GIFT.flow.zeal && this.gift('flow');
+    return this.fury >= GIFT.flow.fury && this.gift('flow');
   }
   /** 声と服を替える */
   become(hero: HeroId, cut: 'f' | 'm', outfit: string, made?: CharModel) {
@@ -232,11 +235,10 @@ export class Player {
     return this.weapon?.id ?? null;
   }
 
-  reset(x: number, z: number, hp: number, gauge: number) {
+  reset(x: number, z: number, hp: number) {
     this.stopSpecial();
     this.seat(x, z, Math.PI);
     this.hp = hp;
-    this.gauge = gauge;
     this.cheerN = 0;
     this.rest();
     this.dropWeapon();
@@ -465,21 +467,15 @@ export class Player {
     this.dropWeapon();
     w.events.playerDown();
   }
-  addGauge(v: number) {
-    if (this.w.practice) return;
-    // 風の属性は、気力がたまりやすい
-    const add = v * (this.element.kind === 'wind' ? INFUSE.gauge : 1) * (this.has('zeal2') ? BOOST.gain : 1);
-    this.gauge = Math.min(Math.max(this.gauge, this.gaugeTop), this.gauge + add);
-  }
   /** 道具の効き目。heal は最大体力に対する割合 */
-  restore(heal: number, zeal: number) {
+  restore(heal: number, fury: number) {
     const { w } = this,
       hp = Math.min(this.maxHp - this.hp, this.maxHp * heal);
     this.heal(hp);
-    this.gauge = Math.max(this.gauge, Math.min(this.gaugeTop, this.gauge + zeal));
+    this.fury = Math.max(this.fury, Math.min(this.furyTop, this.fury + fury));
     w.fx.mend(this.x, this.z, this.model.height, 0.8);
     if (hp >= 1) w.events.popup(`+${Math.round(hp)}`, this.x, 1.75, this.z, 'heal');
-    if (zeal) w.events.popup(`気力+${zeal}`, this.x, 2.75, this.z, 'word');
+    if (fury) w.events.popup(`闘気+${fury}`, this.x, 2.75, this.z, 'word');
     audio.sfx('heal');
   }
   heal(v: number) {
@@ -492,7 +488,7 @@ export class Player {
     const { w } = this,
       arte = want === 'arte';
     if (arte && !this.arteReady) return false;
-    // 技として出す奥義は、命令の側で気力を使っている
+    // 技として出す奥義は、命令の側で待ちを付けている
     if (arte) {
       this.fury -= this.furyCost;
       if (this.can('ember')) this.fury = Math.max(this.fury, ABILITY.ember);
@@ -689,7 +685,7 @@ export class Player {
       el = this.element;
     if (w.practice) return;
     if (f.hp <= 0 && this.can('feast')) this.heal(this.maxHp * ABILITY.feast);
-    if (f.weak === el.kind && this.can('probe')) this.addGauge(ABILITY.probe);
+    if (f.weak === el.kind && this.can('probe')) this.addFury(ABILITY.probe);
     if (f.weak === el.kind && w.time - this.weakT > 0.7) {
       this.weakT = w.time;
       tell(TEXT.weak, f.x, f.isBoss ? 3.4 : 2.7, f.z, 'perfect');
@@ -727,7 +723,7 @@ export class Player {
     if (this.can('spirit')) this.addFury(ABILITY.spirit);
     if (this.gift('thirst')) {
       this.heal(GIFT.thirst.hp);
-      this.addGauge(GIFT.thirst.gauge);
+      this.addFury(GIFT.thirst.fury);
     }
   }
   /** 1人に1回当てる。どの攻撃もここを通る。もう倒れていたら false */
@@ -791,7 +787,7 @@ export class Player {
       if (this.gift('thirst')) {
         const n = Math.min(GIFT.thirst.most, o.count ?? 1);
         this.heal(GIFT.thirst.hp * n);
-        this.addGauge(GIFT.thirst.gauge * n);
+        this.addFury(GIFT.thirst.fury * n);
       }
     }
     w.addCombo();
@@ -814,8 +810,7 @@ export class Player {
     );
     if (o.word) tell(o.word, ix, 3.1, iz, 'word');
     if (f.hp <= 0) {
-      this.addGauge(f.gaugeOnKill * arm.gauge);
-      this.addFury(f.gaugeOnKill * FURY.kill);
+      this.addFury(f.furyOnKill * FURY.kill);
     }
     this.afterglow(f, total, o.count, tell);
     return true;

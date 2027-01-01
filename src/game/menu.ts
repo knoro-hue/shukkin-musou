@@ -10,8 +10,7 @@ import { COACH, COACH_NAME, coachOf, DONE, prepare } from '../life/coach';
 import {} from '../core/math';
 import { dateOf, newLife, reviveLife, weekOf, yen, type Life } from '../life/life';
 import { OUTFITS, type OutfitId } from '../config/heroes';
-import { ITEMS, STORES, type StoreId } from '../config/items';
-import { MALL, type ShopId } from '../config/mall';
+import { ITEMS, type StoreId } from '../config/items';
 import { buyItem, spendItem } from '../life/items';
 import { empower, refill } from '../life/plus';
 import { newStats, store, type RunSave } from '../save/save';
@@ -47,7 +46,6 @@ export abstract class MenuFlow extends BattleFlow {
   // --- メニュー操作 ---
   protected toTitle() {
     this.testing = null;
-    this.outside = null;
     this.ui.verdict(null);
     this.token++;
     this.world.salon(false);
@@ -64,7 +62,7 @@ export abstract class MenuFlow extends BattleFlow {
     this.ui.hud(false);
     this.input.setEnabled(false);
     audio.play('title');
-    this.player.reset(0, 6.5, this.player.maxHp, 0);
+    this.player.reset(0, 6.5, this.player.maxHp);
     this.world.cam.focus = STATION_SHOT;
     this.world.cam.snap();
     const note = (r: RunSave | null) =>
@@ -125,7 +123,7 @@ export abstract class MenuFlow extends BattleFlow {
     this.evening = false;
     this.loadStage('akiba');
     this.grown();
-    p.reset(0, 6.5, p.maxHp, full ? p.gaugeTop : 0);
+    p.reset(0, 6.5, p.maxHp);
     p.fury = full ? p.furyTop : 0;
     this.ui.closeSheet();
     if (boss) {
@@ -153,7 +151,7 @@ export abstract class MenuFlow extends BattleFlow {
     Object.assign(l, { phase: 'home', day: 6, bill: null, debt: 0, tired: 50, money: 9_999_999 });
     for (const id of SHARD_IDS) l.shards[id] = 9_999;
     this.grown();
-    this.player.reset(0, 0, this.player.maxHp, 0);
+    this.player.reset(0, 0, this.player.maxHp);
     this.ui.closeSheet();
     this.goHome();
   }
@@ -171,7 +169,7 @@ export abstract class MenuFlow extends BattleFlow {
     this.loadStage('akiba');
     this.dojo.on = true;
     this.grown();
-    this.player.reset(0, 6.5, this.player.maxHp, 0);
+    this.player.reset(0, 6.5, this.player.maxHp);
     this.ui.closeSheet();
     this.drill();
   }
@@ -185,7 +183,7 @@ export abstract class MenuFlow extends BattleFlow {
     if (plus) empower(this.life);
     store.shelve(plus);
     this.grown();
-    this.player.reset(0, 6.5, this.player.maxHp, 0);
+    this.player.reset(0, 6.5, this.player.maxHp);
     this.player.fury = 0;
     this.clock = LIFE.startMin;
     this.stageI = 0;
@@ -228,13 +226,8 @@ export abstract class MenuFlow extends BattleFlow {
     }
     const old = run.stage === 1;
     this.loadStage(STAGES[run.stage]?.id ?? 'akiba');
-    this.enter(
-      (!old && run.pos) || this.spawn(this.def.id),
-      Math.max(run.hp, 1),
-      Math.min(run.gauge, this.player.gaugeTop),
-    );
-    // 気力と分ける前の保存では、たまっていた気力を闘気に移す
-    this.player.fury = Math.min(run.fury ?? run.gauge, this.player.furyTop);
+    this.enter((!old && run.pos) || this.spawn(this.def.id), Math.max(run.hp, 1));
+    this.player.fury = Math.min(run.fury ?? 0, this.player.furyTop);
     if (l.ask) {
       this.begin();
       this.askOvertime(l.ask);
@@ -333,19 +326,11 @@ export abstract class MenuFlow extends BattleFlow {
     open();
   }
   /** 店の売り場。買い終わるまで、街の時間は止まる */
-  protected shopping(id: StoreId | 'mall') {
+  protected shopping(id: StoreId) {
     this.paused = true;
     this.input.setEnabled(false);
     this.ui.hud(false);
-    if (id === 'mall') {
-      this.enterMall();
-      return;
-    }
     const leave = () => {
-      if (this.outside) {
-        this.floorGuide(id as ShopId);
-        return;
-      }
       this.resume();
       this.ui.hud(true);
     };
@@ -375,105 +360,16 @@ export abstract class MenuFlow extends BattleFlow {
       );
     open();
   }
-  // --- 駅ビル ---
-  /** 街から館内へ移る。中にいる間、街の時間は止まる */
-  private enterMall() {
-    const p = this.player,
-      tk = ++this.token;
-    audio.sfx('elevator');
-    this.ui.fade(true, MALL.name);
-    window.setTimeout(() => {
-      if (tk !== this.token) return;
-      this.outside = { x: p.x, z: p.z, dir: p.dir, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge, fury: p.fury };
-      this.loadStage('mall');
-      p.dropWeapon();
-      this.floorGuide(null);
-      this.ui.fade(false);
-    }, 700);
-  }
-  private leaveMall() {
-    const p = this.player,
-      o = this.outside!,
-      tk = ++this.token;
-    this.ui.closeSheet();
-    this.ui.fade(true, '駅前へ');
-    window.setTimeout(() => {
-      if (tk !== this.token) return;
-      this.outside = null;
-      this.loadStage('akiba');
-      p.seat(o.x, o.z, o.dir);
-      p.sync(0);
-      this.world.cam.focus = null;
-      this.world.cat.come();
-      this.world.cam.snap(o.yaw);
-      this.talkCd = 1;
-      this.grown();
-      this.resume();
-      this.ui.hud(true);
-      this.save();
-      this.ui.fade(false);
-    }, 700);
-  }
-  /** 館内の案内。店を押すとその前へ行き、もう一度押すか「入る」で売り場が開く */
-  private floorGuide(at: ShopId | null) {
-    const p = this.player,
-      cam = this.world.cam;
-    this.browseT = 0;
-    if (at) {
-      const [x, z] = STORES[at].at,
-        s = Math.sign(x);
-      // 店員と反対の側に立ち、売り場のほうを見る
-      p.seat(s * 4.6, z - s * 1.5, (s * Math.PI) / 2 + 0.5);
-      cam.focus = {
-        x: s * 7,
-        y: 1.95,
-        z,
-        dist: 9.6,
-        height: 2.1,
-        yaw: -s * (Math.PI / 2 - 0.1),
-        shift: 0.2,
-        hard: true,
-      };
-    } else {
-      p.seat(...MALL.hall, Math.PI);
-      cam.focus = { x: 0, y: 1.7, z: -2.4, dist: 9.4, height: 2.5, yaw: 0, shift: 0.17, hard: true };
-    }
-    p.sync(0);
-    if (this.world.cat.model) this.world.cat.model.group.visible = false;
-    cam.snap();
-    this.ui.mall(this.life, at, this.story.actor(`shop-${at}`)?.def.name ?? '', {
-      go: (id) => this.floorGuide(id),
-      enter: (id) => this.shopping(id),
-      bag: () => this.openBag(() => this.floorGuide(at)),
-      leave: () => this.leaveMall(),
-    });
-  }
-  private browseT = 0;
-  /** 館内の1コマ。人だけが動く */
-  protected browse(real: number) {
-    const dt = Math.min(real, 0.05),
-      w = this.world;
-    this.browseT += dt;
-    this.player.model.pose('stand', this.browseT, 14);
-    this.player.sync(dt);
-    for (const a of this.story.actors) {
-      a.model.group.visible = a.shown;
-      a.model.pose(a.pose ?? 'stand', this.browseT + a.x, 8);
-      a.model.update(dt);
-    }
-    w.cam.update(dt || 1 / 60, this.player, [], 0);
-    w.mood(dt);
-  }
   protected openBag(back: () => void) {
     const p = this.player;
     this.ui.bag(
       this.life,
-      () => `体力 ${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}　気力 ${Math.floor(p.gauge)}　闘気 ${Math.floor(p.fury)}`,
+      () => `体力 ${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}　闘気 ${Math.floor(p.fury)}`,
       (id) => {
         const d = ITEMS[id];
-        if (p.hp >= p.maxHp && (!d.zeal || p.gauge >= p.gaugeTop)) return 'いまは使わなくてよい';
+        if (p.hp >= p.maxHp && (!d.fury || p.fury >= p.furyTop)) return 'いまは使わなくてよい';
         if (!spendItem(this.life, id)) return '持っていない';
-        p.restore(d.heal, d.zeal);
+        p.restore(d.heal, d.fury);
         this.save();
         return '';
       },

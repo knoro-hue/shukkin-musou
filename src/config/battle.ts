@@ -24,7 +24,8 @@ export const MERCY = { step: 0.12, min: 0.5 };
  */
 export const FOE_GROW = {
   week: 1,
-  web: 5,
+  web: 2.5,
+  /** 技を続けて打てる分の、体力の底上げ */ tough: 1.3,
   hp: 0.13,
   power: 0.038,
   yen: 0.05,

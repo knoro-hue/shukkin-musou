@@ -11,7 +11,7 @@ import { canStage, settle, staged, stagedSpecial } from './stage';
 import { CRAFT, CRAFTS, type Craft, type CraftHit } from '../config/crafts';
 import { VERSES } from '../config/verses';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
-import { FLING, FURY, GRAND, STANCE, HOME, POWER, STEP, ZEAL } from '../config/turns';
+import { FLING, FURY, GRAND, STANCE, HOME, POWER, STEP, WAIT } from '../config/turns';
 import { clamp, dirTo, lerp, rand, wrap } from '../core/math';
 import { SHOTS } from '../render/director';
 import { stride } from '../render/motion';
@@ -1007,7 +1007,7 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
     });
   for (let k = 0; k < shots - 1; k++) F.later(fly + k * COMBO.gap, graze);
   if (!tech && final) {
-    p.addGauge(ZEAL.attack * p.arm.gauge);
+    F.hasten(WAIT.attack);
     p.addFury(FURY.attack * (p.can('combo') ? 2 : 1));
   }
 }

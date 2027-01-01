@@ -156,10 +156,10 @@ describe('壁', () => {
   });
 });
 
-describe('気力と闘気', () => {
-  it('強い技ほど、威力も、たまる闘気も大きい。1気力あたりの威力は2を下回らない', () => {
+describe('技の待ちと闘気', () => {
+  it('強い技ほど、威力も、次に使えるまでの待ちも大きい', () => {
     TIERS.forEach((t, i) => {
-      expect(t.dmg / t.cost).toBeGreaterThan(2);
+      expect(t.wait).toBe(i + 1);
       if (i) expect(t.dmg).toBeGreaterThan(TIERS[i - 1].dmg);
     });
     // 最終奥義は闘気100。2回分までためられる

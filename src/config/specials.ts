@@ -92,7 +92,7 @@ export const still = (ref: SwingRef, at: number, post = 0.2): SpecialDef['pose']
   0.02,
 ];
 
-/** 奥義。それぞれの武器の最後の技として、気力で出す */
+/** 奥義。それぞれの武器の最後の技（技6） */
 export const SPECIALS: Record<StyleId, SpecialDef> = {
   fists: {
     name: '覇光掌',

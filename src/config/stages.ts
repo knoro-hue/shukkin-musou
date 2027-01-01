@@ -1,8 +1,7 @@
 import type { TrackId } from '../audio/tracks';
-import { MALL } from './mall';
 import { HALL, HALL_IN, HALL_OUT } from './hall';
 
-export type Theme = 'akiba' | 'office' | 'top' | 'home' | 'mall';
+export type Theme = 'akiba' | 'office' | 'top' | 'home';
 export type PropKind =
   'desk' | 'shelf' | 'monitor' | 'plant' | 'copier' | 'counter' | 'cone' | 'crate' | 'chair' | 'table';
 
@@ -171,20 +170,6 @@ export const STAGES: StageDef[] = [
     vending: [],
     posters: [],
     track: 'home',
-  },
-  {
-    id: 'mall',
-    theme: 'mall',
-    name: MALL.name,
-    floor: MALL.name,
-    half: MALL.half,
-    zMin: -23,
-    zMax: 5,
-    doors: [],
-    props: [],
-    vending: [],
-    posters: [],
-    track: 'town',
   },
 ];
 /** 自宅での居場所 [x, z, 向き]。ソファと、部屋の空いた所 */

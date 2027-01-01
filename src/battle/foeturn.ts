@@ -400,7 +400,7 @@ function settle(F: Fight, f: Foe, a: FoeAct, el: Element, signed: boolean, D: De
     w.fx.ward.struck();
     audio.sfx('guard');
     F.opened = true;
-    if (p.can('insight')) p.addGauge(ABILITY.insight);
+    if (p.can('insight')) p.addFury(ABILITY.insight);
     D.brace();
   } else D.hurt(!!a.heavy);
   const was = p.hp;
@@ -436,8 +436,7 @@ function settle(F: Fight, f: Foe, a: FoeAct, el: Element, signed: boolean, D: De
     w.events.popup(TEXT.cutFury, p.x, 3.2, p.z, 'bad');
   }
   if (a.drain) {
-    p.gauge = Math.max(0, p.gauge - a.drain);
-    w.events.popup(TEXT.gaugeCut, p.x, 2.9, p.z, 'bad');
+    if (F.stall(2)) w.events.popup(TEXT.delayed, p.x, 2.9, p.z, 'bad');
   }
   return guard ? 'guard' : 'hurt';
 }

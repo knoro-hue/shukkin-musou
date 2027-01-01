@@ -401,7 +401,7 @@ export abstract class Flow {
         this.player.heal(v);
         audio.sfx('heal');
       },
-      spirit: (v) => this.player.addGauge(v),
+      spirit: (v) => this.player.addFury(v),
     };
   }
 
@@ -539,8 +539,8 @@ export abstract class Flow {
     return id === 'office' ? [0, 10.4, 0] : [0, 2.5, 0];
   }
 
-  protected enter(at: [number, number, number], hp: number, gauge: number) {
-    this.player.reset(at[0], at[1], hp, gauge);
+  protected enter(at: [number, number, number], hp: number) {
+    this.player.reset(at[0], at[1], hp);
     this.player.dir = at[2] + Math.PI;
     this.world.cat.come();
     this.world.cam.snap(at[2]);
@@ -557,11 +557,11 @@ export abstract class Flow {
     audio.sfx('elevator');
     this.ui.elevator(true, title, sub);
     const tk = ++this.token,
-      { hp, gauge } = this.player;
+      { hp } = this.player;
     window.setTimeout(() => {
       if (tk !== this.token) return;
       this.loadStage(to);
-      this.enter(this.spawn(to), Math.min(this.player.maxHp, hp + 15), gauge);
+      this.enter(this.spawn(to), Math.min(this.player.maxHp, hp + 15));
       after?.();
       this.save();
     }, 700);
@@ -623,7 +623,7 @@ export abstract class Flow {
       { outfit } = this.life,
       o = OUTFITS[outfit];
     if (on) {
-      p.addGauge(gainsOf(outfit, this.life.closet.on).start);
+      p.addFury(gainsOf(outfit, this.life.closet.on).start);
     }
     if (on && outfit === 'three') void 0;
     else if (!on && outfit === 'tweed' && !p.isDown && p.hp < p.maxHp) p.heal(o.value);
@@ -632,30 +632,17 @@ export abstract class Flow {
   }
 
   /** テストモードで試しているもの。この間は、何も保存に残さない */ protected testing: 'home' | 'boss' | null = null;
-  /** 駅ビルへ入る前の、街の場所と体の具合 */
-  protected outside: {
-    x: number;
-    z: number;
-    dir: number;
-    yaw: number;
-    hp: number;
-    gauge: number;
-    fury: number;
-  } | null = null;
   protected save(fresh = false) {
     refill(this.life);
     if (this.testing) return;
     const p = this.player,
       // 戦いの途中なら、始める前の場所と体の具合を残す
-      // 駅ビルにいる間は、入る前の街の場所を残す
-      at = this.battle?.back ??
-        this.outside ?? { x: p.x, z: p.z, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge, fury: p.fury };
+      at = this.battle?.back ?? { x: p.x, z: p.z, yaw: this.world.cam.yaw, hp: p.hp, fury: p.fury };
     store.saveRun({
       life: { ...this.life, job: null },
-      stage: this.outside ? stageIndex('akiba') : this.stageI,
+      stage: this.stageI,
       evening: this.evening,
       hp: at.hp,
-      gauge: at.gauge,
       fury: at.fury,
       clock: this.clock,
       stats: this.world.stats,

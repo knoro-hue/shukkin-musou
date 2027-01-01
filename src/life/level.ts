@@ -27,14 +27,14 @@ export const foeScale = (lv: number) => ({
 export function foeForce(l: Life, id: SpoilId, who?: string) {
   const lv = foeLevel(l, id, who),
     a = foeScale(lv);
-  if (l.foeLv !== undefined) return { lv, hp: a.hp, power: a.power, guard: 1, pace: 1 };
+  if (l.foeLv !== undefined) return { lv, hp: a.hp * FOE_GROW.tough, power: a.power, guard: 1, pace: 1 };
   const g = growthOf(l),
     M = FOE_GROW.match,
     t = tideOf(l) - 1,
     own = foeScale(1 + Math.max(0, lv - 1 - t));
   return {
     lv,
-    hp: Math.max(a.hp, g.atk ** M.keep * (1 + t * M.hp) * own.hp),
+    hp: FOE_GROW.tough * Math.max(a.hp, g.atk ** M.keep * (1 + t * M.hp) * own.hp),
     power: Math.max(a.power, g.def ** M.keep * (1 + t * M.power) * own.power),
     guard: g.crush ** M.keep,
     pace: g.pace ** M.pace,

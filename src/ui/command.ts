@@ -1,19 +1,16 @@
 import type { Command, Lesson, Phase } from '../battle/fight';
 import type { MoveDef, StyleId } from '../config/moves';
 import type { ItemId } from '../config/items';
-import { CAT, type PawId } from '../config/cats';
 import type { CameraRig } from '../render/camera';
 import { BattleUi } from './battleui';
 import type { ElementId } from '../config/elements';
 import type { GearId } from '../config/weapons';
-import { elementGlyph, glyph, itemGlyph, pawMark } from './glyphs';
+import { elementGlyph, glyph, itemGlyph } from './glyphs';
 import type { Screen } from './screen';
 
 /** 画面に出す、戦いの今の状態 */
 /** 戦いの間、命令の上に出す自分の状態。solo は最終奥義に要る闘気 */
 export interface Vital {
-  zeal: number;
-  zealTop: number;
   fury: number;
   furyTop: number;
   solo: number;
@@ -26,16 +23,22 @@ export interface FightView {
   attack: string;
   /** 持っている武器と、持ち替えられる武器 */ gear: GearId;
   arms: { id: GearId; style: StyleId; name: string; lv: number }[];
-  techs: { m: MoveDef; el: ElementId; more: [string, string][]; cost: number; ok: boolean }[];
+  techs: {
+    m: MoveDef;
+    el: ElementId;
+    /** 威力と範囲、効果、使った後の待ち、いまの残り */ reach: string;
+    note: string;
+    cool: number;
+    left: number;
+    more: [string, string][];
+    ok: boolean;
+  }[];
   items: { id: ItemId; name: string; note: string; n: number }[];
   /** 最終奥義 */ arte: { name: string; ok: boolean };
-  /** 猫の番に選べる手 */ paws: { id: PawId; name: string; note: string; ok: boolean }[];
-  /** 猫の通常攻撃の説明 */ punch: string;
-  cat: string;
   flee: boolean;
   /** この先の順番 */ order: { name: string; me: boolean }[];
 }
-type Page = 'main' | 'tech' | 'item' | 'paw';
+type Page = 'main' | 'tech' | 'item';
 
 /** 押し続けてから、詳しい説明が出るまで（ミリ秒） */
 const TIP = 380;
@@ -60,7 +63,7 @@ export abstract class CommandUi extends BattleUi {
     add('<div id="order" class="hide"></div>');
     const g = (k: string, name: string) =>
       `<div class="v ${k}"><b>${name}</b><span><strong></strong></span><div class="tube"><i class="lag"></i><i class="main"></i></div></div>`;
-    add(`<div id="vital" class="hide">${g('zl', '気力')}${g('fy', '闘気')}</div>`);
+    add(`<div id="vital" class="hide">${g('fy', '闘気')}</div>`);
     add('<div id="act" class="hide"><small></small><b></b><em></em></div>');
     let held: { id: number; x: number; y: number; k: string; t: number } | null = null;
     add('<div id="tip" class="hide"></div>');
@@ -105,13 +108,13 @@ export abstract class CommandUi extends BattleUi {
     this.tipped = !!t;
     this.show('tip', !!t);
     if (!t) return;
-    this.el.tip.innerHTML = `<h3>${elementGlyph(t.el)}${t.m.name}<em>気力${t.cost}</em></h3>${t.more.map(([a, b]) => `<p><b>${a}</b>${b}</p>`).join('')}`;
+    this.el.tip.innerHTML = `<h3>${elementGlyph(t.el)}${t.m.name}<em>待ち ${t.cool}ターン</em></h3>${t.more.map(([a, b]) => `<p><b>${a}</b>${b}</p>`).join('')}`;
     this.el.tip.style.setProperty('--rise', `${this.tall + 6}px`);
   }
   /** 毎コマ呼ぶ。変わった所だけを書き直す */
   fight(v: FightView | null) {
     this.view = v;
-    const mine = v?.phase === 'command' || v?.phase === 'cat';
+    const mine = v?.phase === 'command';
     this.show('cmd', mine);
     this.show('order', mine || v?.phase === 'watch');
     this.show('vital', !!v);
@@ -143,7 +146,7 @@ export abstract class CommandUi extends BattleUi {
     this.vitals(v.vital);
   }
   /** 命令の一覧の丈 */ private tall = 0;
-  /** 自分の気力・闘気。体力は頭の上に出す */
+  /** 自分の闘気。体力は頭の上に出す */
   private vitals(q: Vital) {
     const e = this.el.vital,
       put = (k: string, now: number, top: number) =>
@@ -153,7 +156,6 @@ export abstract class CommandUi extends BattleUi {
           d.querySelector('strong')!.textContent = `${Math.ceil(now)}`;
           d.querySelectorAll<HTMLElement>('i').forEach((i) => (i.style.transform = `scaleX(${r})`));
         });
-    put('zl', Math.floor(q.zeal), q.zealTop);
     put('fy', Math.floor(q.fury), q.furyTop);
     this.set('v-lit', q.fury >= q.solo, () => e.querySelector('.fy')!.classList.toggle('lit', q.fury >= q.solo));
     this.set('v-mark', q.solo < q.furyTop ? q.solo / q.furyTop : 0, () => {
@@ -170,9 +172,8 @@ export abstract class CommandUi extends BattleUi {
       v.style,
       v.arms.map((q) => q.id + q.lv).join(),
       v.arte.name + v.arte.ok,
-      v.phase === 'cat' && v.paws.map((q) => q.id + q.note).join(),
       v.flee,
-      v.techs.map((t) => t.m.name + t.ok + t.cost).join(),
+      v.techs.map((t) => t.m.name + t.ok + t.cool + t.left).join(),
       v.items.map((s) => s.id + s.n).join(),
     ].join('/');
     this.set('cmdKey', key, () => this.draw(v));
@@ -202,19 +203,10 @@ export abstract class CommandUi extends BattleUi {
         itemGlyph('bag'),
         '道具',
         v.items.length ? `${v.items.reduce((n, q) => n + q.n, 0)}個` : 'なし',
-        v.items.length ? page('item') : () => this.toast('駅ビルの薬局や喫茶店で買える', 1.6),
+        v.items.length ? page('item') : () => this.toast('駅を出て左手の、駅ビルで買える', 1.6),
         v.items.length ? '' : 'off',
       );
-    if (v.phase === 'cat' && this.page === 'main') {
-      // 猫の番：通常攻撃、覚えている手、道具で助ける、見守る
-      const ready = v.paws.some((q) => q.ok);
-      html = `<div class="pal">${pawMark()}<b>${v.cat}の番</b></div><div class="grid2 two">${[
-        b('punch', pawMark(), '猫パンチ', v.punch, go({ kind: 'paw', id: 'punch' }), 'main'),
-        b('paw', glyph('fists', 'skill'), '特技', `${v.paws.length}種`, page('paw'), ready ? '' : 'off'),
-        bag(),
-        b('watch', glyph(v.style, 'guard'), '見守る', `気力+${CAT.watch}`, go({ kind: 'watch' })),
-      ].join('')}</div>`;
-    } else if (this.page === 'main') {
+    if (this.page === 'main') {
       html = `<div class="grid2">${[
         b('attack', glyph(v.style, 'light'), '攻撃', v.attack, go({ kind: 'attack' }), 'main'),
         b('tech', glyph(v.style, 'skill'), '技', `${v.techs.length}種`, page('tech')),
@@ -234,11 +226,16 @@ export abstract class CommandUi extends BattleUi {
       const rows =
         this.page === 'tech'
           ? v.techs.map((t, i) =>
-              row(`t${i}`, elementGlyph(t.el) + t.m.name, t.cost, '', t.ok, go({ kind: 'tech', m: t.m })),
+              row(
+                `t${i}`,
+                elementGlyph(t.el) + t.m.name,
+                t.left ? `あと${t.left}` : `${t.cool}T`,
+                `${t.reach}<br>${t.note}`,
+                t.ok,
+                go({ kind: 'tech', m: t.m }),
+              ),
             )
-          : this.page === 'paw'
-            ? v.paws.map((q) => row(`paw-${q.id}`, q.name, '', q.note, q.ok, go({ kind: 'paw', id: q.id })))
-            : v.items.map((t) => row(t.id, t.name, t.n, t.note, true, go({ kind: 'item', id: t.id })));
+          : v.items.map((t) => row(t.id, t.name, t.n, t.note, true, go({ kind: 'item', id: t.id })));
       A.back = page('main');
       html = `<div class="rows">${rows.join('')}</div>`;
     }
@@ -261,7 +258,7 @@ export abstract class CommandUi extends BattleUi {
 
   /** キーボードの 1〜6 で選ぶ */
   commandKey(n: number) {
-    if (this.view?.phase !== 'command' && this.view?.phase !== 'cat') return;
+    if (this.view?.phase !== 'command') return;
     const L = [...this.el.cmd.querySelectorAll<HTMLElement>('[data-k]:not(.menu):not(.back):not(.arm)')];
     this.acts[L[n]?.dataset.k ?? '']?.();
   }

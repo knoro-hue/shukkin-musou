@@ -26,7 +26,6 @@ export const INPUT = {
 
 export const PLAYER = {
   hp: 100,
-  gaugeMax: 100,
   speed: 6.8,
   accel: 60,
   radius: 0.42,

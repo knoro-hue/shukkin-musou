@@ -10,15 +10,14 @@ import { readCode } from '../config/wear';
 import { CELFX } from '../config/celfx';
 import { elementOf } from '../config/elements';
 import { furnish } from '../life/room';
-import { PAWS } from '../config/cats';
-import { hasPerk, myCat, pawMenu, pickPaw } from '../life/cats';
+import { hasPerk, myCat } from '../life/cats';
 import { perfect } from '../life/plus';
 import { fillNew, lockSlot, transmute } from '../life/alchemy';
 import { armState, rankUp } from '../life/arms';
 import { ITEMS } from '../config/items';
 import { held, itemNote } from '../life/items';
 import { coachOf } from '../life/coach';
-import { buyShard, light } from '../life/crystal';
+import { buyShard, light, lightAll } from '../life/crystal';
 import { audio } from '../audio/audio';
 import type { BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
@@ -31,7 +30,7 @@ import { STARTERS } from '../config/heroes';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { angDiff, clamp, turnTo } from '../core/math';
 import { Mob, type Foe } from '../battle/foe';
-import { detail } from '../config/moves';
+import { brief, detail, reach } from '../config/moves';
 import type { FightView } from '../ui/command';
 import { Input } from '../input/input';
 import { equip } from '../life/life';
@@ -268,12 +267,6 @@ export class Game extends MenuFlow {
         );
       },
       cat: {
-        paw: (p) => {
-          const no = pickPaw(this.life, p);
-          if (no) return no;
-          this.cared();
-          return `${PAWS[p].name}に替えた`;
-        },
         care: (k, i) => {
           if (!this.atHome) return '家に帰ってから';
           return this.tend(k, i);
@@ -297,7 +290,8 @@ export class Game extends MenuFlow {
         fill: (g) => this.forged(() => (fillNew(this.life, g) ? '' : '空きが無い')),
         brew: (g) => this.forged(() => transmute(this.life, g)),
         lock: (g, i) => this.forged(() => lockSlot(this.life, g, i)),
-        light: (q) => this.forged(() => light(this.life, q)),
+        light: (q) =>
+          this.forged(() => (q === 'all' ? (lightAll(this.life) ? '' : '灯せる結晶が無い') : light(this.life, q))),
         buyShard: (i) => this.forged(() => buyShard(this.life, i)),
         perfect: (g) => this.forged(() => perfect(this.life, g)),
       },
@@ -346,11 +340,6 @@ export class Game extends MenuFlow {
     };
   }
 
-  private cared() {
-    this.grown();
-    this.save();
-    audio.sfx('meow');
-  }
   /** 武器を鍛えた結果を体に反映して残す */
   private forged(run: () => string): string {
     if (this.fighting) return '喧嘩の最中は鍛えられない';
@@ -366,19 +355,16 @@ export class Game extends MenuFlow {
     this.world.events = {
       popup: (t, x, y, z, c) => this.ui.popup(t, x, y, z, c),
       toast: (t, s) => this.ui.toast(t, s),
-      cutin: (a, b, _, sec = 1.15) => {
-        // 技の時間割（sec）の外で、同じ長さだけ場面を止める。顔と技名を2倍の長さで見せられる
+      cutin: (a, b, _, sec) => {
         audio.cutin();
-        this.ui.cutin(a, b, this.face(), sec * 2000);
-        this.still = sec;
-        this.calm = true;
+        this.ui.cutin(a, b, this.face(), sec && sec * 1000);
       },
       verse: (t, hit) => this.ui.verse(t, hit),
       headline: (n, sec) => this.ui.headline(n, sec),
       arte: (a, b, _, grand, hold) => {
         // 声の長さに合わせて、通常技と同じ帯を見せる
         const say = audio.say(this.player.hero, a) + 0.15,
-          sec = hold ? clamp(say, audio.voice.on ? HOLD[0] : STILL[0], HOLD[1]) : 2 * clamp(say, STILL[0], STILL[1]);
+          sec = clamp(say, hold && audio.voice.on ? HOLD[0] : STILL[0], hold ? HOLD[1] : STILL[1]);
         audio.cutin();
         this.ui.cutin(a, b, this.face(), sec * 1000 + 80, grand ? '最終奥義' : undefined);
         this.still = sec;
@@ -596,8 +582,6 @@ export class Game extends MenuFlow {
     if (this.glass) {
       this.reflect(real);
       this.ui.update(real);
-    } else if (this.outside && this.paused) {
-      this.browse(real);
       this.ui.update(real);
     } else if (!this.paused) {
       this.world.fx.blaze.spray =
@@ -611,7 +595,7 @@ export class Game extends MenuFlow {
     }
     const t1 = performance.now();
     // 題名の絵の裏は描かない。止めている間は絵が変わらない。設定の反映のために、ときどきだけ描いて端末を休ませる
-    const idle = this.ui.covered || (this.paused && !this.glass && !this.outside && now - this.drawnAt < 400);
+    const idle = this.ui.covered || (this.paused && !this.glass && now - this.drawnAt < 400);
     if (!this.veiled && !idle) {
       this.drawnAt = now;
       this.draw();
@@ -744,17 +728,11 @@ export class Game extends MenuFlow {
     this.ui.screenFx(focused ? 0.5 : this.mode === 'intro' ? 0.25 : 0, w.fx.impact > 0);
   }
 
-  /** 止まっているのが、ふつうの技の帯か */ private calm = false;
   /** 奥義の前の帯。その間、戦いの時間は止まり、画面も描き直さない */
   private rest(real: number) {
     this.ui.cinema(true);
     this.still -= real;
     if (this.still > 0) return;
-    // ふつうの技は、帯を出したまま続きが動き出す。光らせるのは奥義だけ
-    if (this.calm) {
-      this.calm = false;
-      return;
-    }
     this.world.fx.flash = 0.5;
     this.world.fx.white = true;
     this.world.fx.slow(0.4, 0.3);
@@ -983,8 +961,6 @@ export class Game extends MenuFlow {
     const beforeWork = l.phase === 'commute' || l.phase === 'arrive' || (l.phase === 'desk' && l.slot === 0);
     ui.bars(
       p.hp / p.maxHp,
-      Math.min(1, p.gauge / p.gaugeTop),
-      Math.floor(p.gauge),
       Math.floor(p.fury),
       p.furyTop,
       p.furyCost / p.furyTop,
@@ -1061,8 +1037,6 @@ export class Game extends MenuFlow {
     if (!F || p.special) return null;
     return {
       vital: {
-        zeal: p.gauge,
-        zealTop: p.gaugeTop,
         fury: p.fury,
         furyTop: p.furyTop,
         solo: p.furyCost,
@@ -1084,7 +1058,10 @@ export class Game extends MenuFlow {
         m,
         el: m.element ?? elementOf(p.styleId),
         more: detail(p.styleId, m),
-        cost: F.cost(m),
+        cool: F.cool(m),
+        left: F.left(m),
+        reach: reach(m),
+        note: brief(m),
         ok: !F.blocked({ kind: 'tech', m }),
       })),
       items: held(this.life).map(({ id, n }) => ({ id, n, name: ITEMS[id].name, note: itemNote(id) })),
@@ -1092,12 +1069,6 @@ export class Game extends MenuFlow {
         name: p.finisher('arte').name,
         ok: !F.blocked({ kind: 'special' }),
       },
-      paws: pawMenu(this.life.cat, w.cat.s).map((id) => {
-        const no = F.blocked({ kind: 'paw', id });
-        return { id, name: PAWS[id].name, note: no || PAWS[id].note, ok: !no };
-      }),
-      punch: PAWS.punch.note,
-      cat: w.cat.name,
       flee: F.canFlee,
       order: F.order(5).map((f) => ({ name: f === 'cat' ? w.cat.name : f ? f.name : '自分', me: !f || f === 'cat' })),
     };

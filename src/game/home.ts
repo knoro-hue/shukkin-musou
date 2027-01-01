@@ -36,7 +36,7 @@ import { COLLECTOR, leaving, MONTHLY } from '../story/script';
 import { hm } from './common';
 import { coachOf } from '../life/coach';
 import { WorkFlow } from './work';
-import { easeGauge, screenOf, type Room } from '../life/room';
+import { easeFury, screenOf, type Room } from '../life/room';
 import { BONES } from '../render/motion';
 import { BED, BED_X, perch } from '../stage/furniture';
 import type { NightActions } from '../ui/ui';
@@ -73,14 +73,14 @@ export abstract class HomeFlow extends WorkFlow {
 
   /** 自宅の部屋。くつろいでいる所へ */
   protected room() {
-    const { hp, gauge } = this.player;
+    const { hp } = this.player;
     this.evening = true;
     this.endCinematic();
     this.setMode('home');
     this.ui.hud(false);
     this.input.setEnabled(false);
     this.loadStage('home');
-    this.player.reset(0, 0, hp, gauge);
+    this.player.reset(0, 0, hp);
     this.lounge();
   }
   /** 着替えるのは、浴室を出てから */
@@ -400,10 +400,10 @@ export abstract class HomeFlow extends WorkFlow {
     const was = `${this.life.tired}%`;
     return () => ({ name: '疲労度', was, now: `${this.life.tired}%` });
   }
-  /** 体力と気力の、いまの数 */
+  /** 体力と闘気の、いまの数 */
   private vigor() {
     const p = this.player;
-    return [`${Math.ceil(p.hp)}`, `${Math.floor(p.gauge)}`];
+    return [`${Math.ceil(p.hp)}`, `${Math.floor(p.fury)}`];
   }
   /** 今日のリフレッシュを使い切っていれば、断って true */
   private tiredOut() {
@@ -429,7 +429,7 @@ export abstract class HomeFlow extends WorkFlow {
     this.act('shower', 'シャワー', 'さっぱりしている……', TRAIN.sec, () => {
       wash(l);
       this.grown();
-      this.player.addGauge(TRAIN.shower.zeal);
+      this.player.addFury(TRAIN.shower.fury);
       this.save();
       audio.sfx('clear');
       this.ui.grown(
@@ -437,7 +437,7 @@ export abstract class HomeFlow extends WorkFlow {
         'さっぱりした',
         `<b class="rk">今晩の鍛錬は、1回ごとに${TRAIN.shower.gain}多く上がる</b>`,
         was,
-        [{ name: '気力', was: a[1], now: this.vigor()[1] }, toil()],
+        [{ name: '闘気', was: a[1], now: this.vigor()[1] }, toil()],
         [{ text: 'もどる', go: () => this.night() }],
       );
     });
@@ -485,7 +485,7 @@ export abstract class HomeFlow extends WorkFlow {
       () => {
         watch(l);
         this.grown();
-        this.player.addGauge(TRAIN.tv.zeal);
+        this.player.addFury(TRAIN.tv.fury);
         this.save();
         audio.sfx('clear');
         this.ui.grown(
@@ -493,7 +493,7 @@ export abstract class HomeFlow extends WorkFlow {
           music ? 'いい曲だった' : '面白かった',
           '頭が、からっぽになった',
           was,
-          [{ name: '気力', was: a[1], now: this.vigor()[1] }, toil()],
+          [{ name: '闘気', was: a[1], now: this.vigor()[1] }, toil()],
           [{ text: 'もどる', go: () => this.night() }],
         );
       },
@@ -557,7 +557,7 @@ export abstract class HomeFlow extends WorkFlow {
       const up = sleepWell(l);
       this.grown();
       p.heal(1e6);
-      p.addGauge(TRAIN.sleepZeal + easeGauge(l.room));
+      p.addFury(TRAIN.sleepFury + easeFury(l.room));
       this.save();
       this.ui.fade(false);
       const b = this.vigor(),
@@ -577,7 +577,7 @@ export abstract class HomeFlow extends WorkFlow {
             ? '週末が過ぎた。体が軽い'
             : '週末が過ぎた。鍛錬を全部こなしてから寝ると、体力も上がる',
         was,
-        [{ name: 'いまのHP', was: a[0], now: b[0] }, { name: '気力', was: a[1], now: b[1] }, toil()],
+        [{ name: 'いまのHP', was: a[0], now: b[0] }, { name: '闘気', was: a[1], now: b[1] }, toil()],
         this.testing
           ? [{ text: '次の夜へ', go: () => leave(false) }]
           : [
@@ -814,7 +814,7 @@ export abstract class HomeFlow extends WorkFlow {
     this.endCinematic();
     this.loadStage(seat ? 'office' : 'akiba');
     if (seat) l.phase = 'desk';
-    this.enter(near ? [...GATE, 0.75] : this.spawn(this.def.id), this.player.maxHp, this.player.gauge);
+    this.enter(near ? [...GATE, 0.75] : this.spawn(this.def.id), this.player.maxHp);
     this.begin();
     {
       const a = this.story.actor(COLLECTOR),

@@ -1197,29 +1197,8 @@ button {
     0 1px 0 #000;
 }
 /* 初戦の手ほどき */
-#tut.lesson {
-  top: calc(var(--st) + 52px);
-}
-#tut.lesson b {
-  font-size: 19px;
-  padding: 9px 26px;
-}
-#tut.lesson em {
-  font-style: normal;
-  white-space: pre-line;
-  margin-top: 6px;
-}
 #tut .who {
   display: none;
-}
-#tut.lesson {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
-  column-gap: 12px;
-  text-align: left;
-  background: var(--brace), linear-gradient(90deg, #0a1524f2, #0f2135ea);
-  border: 1px solid var(--faint);
-  padding: 10px 14px 10px 8px;
 }
 #tut.lesson.hide {
   display: none;
@@ -1236,22 +1215,6 @@ button {
   width: 84px;
   height: 84px;
   margin-bottom: 2px;
-}
-#tut.lesson b {
-  font-size: 18px;
-  padding: 2px 0;
-  background: none;
-  border: 0;
-}
-#tut.lesson em {
-  margin-top: 2px;
-  font: 500 14px/1.5 var(--gothic);
-}
-/* 敵の顔と名前に重ならない側へ */
-#tut.lesson ~ #skip {
-  right: auto;
-  left: calc(var(--sl) + 14px);
-  top: calc(var(--st) + 188px);
 }
 #cmd button.hint {
   z-index: 1;
@@ -3375,7 +3338,7 @@ button {
 /* 命令を選ぶ間は、右上のボタンが無い */
 /* 行動順が出ている間は、その下へずらす */
 
-/* 戦いの間の、自分の気力・闘気。命令の一覧のすぐ上に乗せる */
+/* 戦いの間の、自分の闘気。命令の一覧のすぐ上に乗せる */
 #vital {
   position: absolute;
   z-index: 9;
@@ -3384,8 +3347,6 @@ button {
   bottom: calc(var(--sb) + 14px + var(--rise, 0px));
   transition: bottom 0.16s ease-out;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px 12px;
   padding: 7px 12px 9px;
   pointer-events: none;
   background:
@@ -3402,11 +3363,6 @@ button {
   --a: #1f9d6b;
   --b: #6df2a4;
   --c: #e9ffd8;
-}
-#vital .zl {
-  --a: #1c5fd0;
-  --b: #4fc3ff;
-  --c: #e2f8ff;
 }
 #vital .fy {
   --a: #c2410c;
@@ -3587,7 +3543,7 @@ button {
 .combos .yet {
   opacity: 0.55;
 }
-.lab :is(.zeal, .rage) {
+.lab .rage {
   margin-left: 8px;
   font: 500 17px/0.8 var(--latin);
 }
@@ -5317,11 +5273,6 @@ svg.el {
   text-align: center;
   font: 700 15px/1 var(--gothic);
 }
-#cmd .rows:has(svg.el) .row {
-  min-height: 42px;
-  grid-template: auto / minmax(0, 1fr) auto;
-  align-items: center;
-}
 #cmd .armrow button {
   font: 700 15px/1 var(--mincho);
   color: var(--mid);
@@ -5401,4 +5352,57 @@ svg.el {
   color: #ffffffb0;
   text-shadow: 0 1px 2px #000;
   pointer-events: none;
+}
+
+/* 初戦の手ほどき。読む間だけ、真ん中に半透明で出す */
+#tut.lesson {
+  top: 42%;
+  left: 7cqw;
+  right: 7cqw;
+  translate: 0 -50%;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  text-align: left;
+  padding: 14px 16px 14px 10px;
+  background: #0a152480;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  pointer-events: auto;
+  transition: opacity 0.25s;
+}
+#tut.lesson.read {
+  opacity: 0;
+  pointer-events: none;
+}
+#tut.lesson b {
+  align-self: end;
+  padding: 2px 0;
+  font-size: 19px;
+  background: none;
+  border: 0;
+}
+#tut.lesson em {
+  align-self: start;
+  margin-top: 4px;
+  font: 500 15px/1.5 var(--gothic);
+  font-style: normal;
+  white-space: pre-line;
+}
+#tut.lesson ~ #skip {
+  left: auto;
+  right: calc(var(--sr) + 14px);
+  top: calc(var(--st) + 20px);
+}
+/* 技の一覧は3行：名前と待ち、威力と範囲、効果 */
+#cmd .rows:has(svg.el) .row {
+  min-height: 62px;
+}
+#cmd .rows:has(svg.el) .row em {
+  font: 700 15px/1.25 var(--gothic);
+}
+#cmd .row.off em {
+  color: #fff;
 }

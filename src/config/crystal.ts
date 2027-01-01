@@ -51,10 +51,10 @@ export const TRAITS: Record<TraitId, { name: string; base: number; unit: '%' | '
   guard: { name: '被ダメージ', base: 0.015, unit: '%', cut: true },
   regen: { name: '毎番の回復', base: 0.004, unit: '%' },
   leech: { name: '体力吸収', base: 0.004, unit: '%' },
-  zeal: { name: '気力', base: 0.06, unit: '%' },
-  fury: { name: '闘気', base: 0.06, unit: '%' },
-  haste: { name: '気力消費', base: 0.02, unit: '%', cut: true },
-  calm: { name: '闘気消費', base: 0.02, unit: '%', cut: true },
+  zeal: { name: '闘気の上限', base: 0.06, unit: '%' },
+  fury: { name: '闘気のたまり', base: 0.06, unit: '%' },
+  haste: { name: '技の待ち', base: 0.02, unit: '%', cut: true },
+  calm: { name: '最終奥義の闘気', base: 0.02, unit: '%', cut: true },
   tech: { name: '技の威力', base: 0.05, unit: '%' },
   elem: { name: '属性の力', base: 0.08, unit: '%' },
   money: { name: 'お金', base: 0.06, unit: '%' },
@@ -74,7 +74,7 @@ export const POINT: Record<PathId, Partial<Traits>> = {
   int: { tech: 0.01, grand: 0.01, elem: 0.006, fury: 0.003, haste: 0.002, calm: 0.0015 },
   luck: { money: 0.005, shard: 0.005, rare: 0.01 },
 };
-/** 体力1あたりの最大HPの割合と、知力1あたりの気力の上限 */
+/** 体力1あたりの最大HPの割合と、知力1あたりの闘気の上限 */
 export const VIT_HP = 0.01;
 export const INT_CAP = 0.5;
 /** 量を文字にする */
@@ -99,7 +99,7 @@ export const ABILITIES = {
   triple: ['連撃の極み', '通常攻撃の手数が、さらに1回増える'],
   opening: ['一番槍', '戦いの最初の攻撃が、必ず会心になる'],
   spirit: ['闘魂', '会心が出るたびに、闘気が5たまる'],
-  probe: ['急所突き', '弱点を突くたびに、気力が8たまる'],
+  probe: ['急所突き', '弱点を突くたびに、闘気が4たまる'],
   gale: ['疾風', '自分の番が3回来るたびに、続けてもう1度動ける'],
   sure: ['心眼の極み', '通常攻撃が、必ず会心になる'],
   phoenix: ['不死鳥', '1戦に1度、倒れてもHP50%で立ち上がる'],
@@ -107,7 +107,7 @@ export const ABILITIES = {
   drain: ['吸命', '与えたダメージの5%だけ、HPが回復する'],
   thorns: ['茨', '受けたダメージと同じだけ、相手に返す'],
   sturdy: ['金剛の極み', '1回に受けるダメージが、最大HPの25%を超えない'],
-  brim: ['満ちる意欲', '戦いが始まると、気力が満タンになる'],
+  brim: ['満ちる意欲', '戦いの最初に使う技は、待ちなしでもう一度使える'],
   arts: ['奥伝', '技の威力が40%上がる'],
   prism: ['精霊の加護', '属性の力が2倍になる'],
   ignite: ['闘気開放', '戦いが始まると、闘気が50回復する'],
@@ -118,37 +118,46 @@ export const ABILITIES = {
   mine: ['採掘', '手に入るカケラが50%増える'],
   jackpot: ['黄金の極み', 'お金・カケラが、さらに1.5倍になる'],
   combo: ['闘心', '通常攻撃でたまる闘気が2倍になる'],
-  insight: ['不動の構え', '防御で攻撃を受けるたびに、気力が15たまる'],
-  refund: ['余力', '技で倒すと、使った気力が全部戻る'],
+  insight: ['不動の構え', '防御で攻撃を受けるたびに、闘気が8たまる'],
+  refund: ['余力', '技で倒すと、その技を待ちなしでもう一度使える'],
   spring: ['闘気の泉', '自分の番のたびに、闘気が5たまる'],
   feast: ['狩人', '敵を倒すたびに、HPが10%回復する'],
 } satisfies Record<string, [string, string]>;
 
-/** 能力値といっしょに身につく、おまけの力。zeal は気力の後押し、gift は武器ごとに違う能力（arms.ts の GIFTS） */
-export type BoonId = 'zeal1' | 'zeal2' | 'zeal3' | 'zeal4' | 'zeal5' | 'gift1' | 'gift2' | 'gift3';
+/** 能力値といっしょに身につく、おまけの力。zeal は闘気と技の待ちの後押し、cut は技ごとの待ちの短縮、gift は武器ごとに違う能力（arms.ts の GIFTS） */
+export type BoonId = 'zeal1' | 'zeal2' | 'zeal3' | 'zeal4' | 'zeal5' | 'gift1' | 'gift2' | 'gift3' | Cut;
+/** 技1〜技6の待ちを1ターン縮める */
+export type Cut = 'cut1' | 'cut2' | 'cut3' | 'cut4' | 'cut5' | 'cut6';
 const ZEALS: Record<string, [string, string]> = {
-  zeal1: ['気力の火種', `戦いの始めから、気力が${BOOST.start}多い`],
-  zeal2: ['闘気循環', `気力が、${Math.round((BOOST.gain - 1) * 100)}%多くたまる`],
-  zeal3: ['限界突破', `気力の上限が${BOOST.cap}増える`],
-  zeal4: ['無駄なき太刀筋', `「技」の気力の消費が${Math.round((1 - BOOST.thrift) * 100)}%減る`],
-  zeal5: ['勝鬨', `「技」で倒すと、使った気力の${BOOST.refund * 100}%が戻る`],
+  zeal1: ['闘気の火種', `戦いが始まるたびに、闘気が${BOOST.start}たまる`],
+  zeal2: ['闘気循環', `闘気が、${Math.round((BOOST.gain - 1) * 100)}%多くたまる`],
+  zeal3: ['限界突破', `闘気の上限が${BOOST.cap}増える`],
+  zeal4: ['無駄なき太刀筋', `「技」の待ちが${Math.round((1 - BOOST.thrift) * 100)}%短くなる`],
+  zeal5: ['勝鬨', '「技」で倒すと、その技の待ちが半分になる'],
 };
 /** 名前と説明。武器の目覚めは、いま持っている武器の能力を見せる */
 export function boonText(b: BoonId, g: GearId): [string, string] {
   if (ZEALS[b]) return ZEALS[b];
+  if (b.startsWith('cut')) return [`技${b[3]} 短縮`, `全部の武器で、技${b[3]}の待ちが1ターン短くなる`];
   const q = GIFTS[g][+b[4] - 1];
   return [q.name, `${q.note}（武器ごとに違う能力）`];
 }
 /** どの結晶に付くか */
 const BOONS: Record<string, BoonId> = {
-  'int-r': 'zeal1',
-  'int-a3': 'zeal2',
-  'int-m4': 'zeal3',
-  'int-b3': 'zeal4',
-  'int-c5': 'zeal5',
-  'str-a3': 'gift1',
-  'dex-m4': 'gift2',
-  'dex-c5': 'gift3',
+  'int-1': 'zeal1',
+  'int-3': 'zeal2',
+  'int-4': 'zeal3',
+  'int-10': 'zeal4',
+  'int-11': 'zeal5',
+  'str-3': 'gift1',
+  'dex-4': 'gift2',
+  'dex-11': 'gift3',
+  'str-10': 'cut1',
+  'vit-10': 'cut2',
+  'luck-10': 'cut3',
+  'luck-4': 'cut4',
+  'vit-4': 'cut5',
+  'str-11': 'cut6',
 };
 
 /** 能力の強さ。割合か、たまる量 */
@@ -160,8 +169,8 @@ export const ABILITY = {
   breath: 0.3,
   spring: 5,
   spirit: 5,
-  probe: 8,
-  insight: 15,
+  probe: 4,
+  insight: 8,
   feast: 0.1,
   /** 何番ごとに続けて動けるか */ gale: 3,
 };
@@ -230,7 +239,7 @@ export interface Node {
   /** 方向。境目の結晶は、右回りで手前の方向 */ path: PathId;
   /** 境目の結晶の、もう片方の方向 */ also?: PathId;
   /** 値段と上がる量の段（0〜7） */ tier: number;
-  /** 蜘蛛の巣の何本目の放射線（0〜19、真上から右回り）と、内から何番目の輪（1〜7） */ spoke: number;
+  /** 蜘蛛の巣の何本目の放射線（0〜9、真上から右回り）と、内から何番目の輪（1〜7） */ spoke: number;
   ring: number;
   /** 大きさ：ふつう、大きい、能力 */ size: 0 | 1 | 2;
   name: string;
@@ -248,46 +257,46 @@ const GROW = [1, 1.3, 1.6, 2, 2.6, 3.4, 0, 0],
   SHARD = [2, 3, 5, 9, 15, 24, 40, 70],
   /** 大きい結晶の、量と値段の倍率 */ BIG = 1.8;
 /**
- * 盤は、蜘蛛の巣。20本の放射線と、同じ間隔の輪が交わる所に、結晶を1つずつ置く。隣り合う結晶は、すべてつながる
+ * 盤は、蜘蛛の巣。10本の放射線と、同じ間隔の輪が交わる所に、結晶を1つずつ置く。隣り合う結晶は、すべてつながる
  *   GAP は輪の間隔。内側の BARE 本は、結晶を置かない糸だけの輪
  */
-export const WEB = { spokes: 20, rings: 7, gap: 1.9, bare: 2 };
+export const WEB = { spokes: 10, rings: 7, gap: 1.9, bare: 2 };
 export const radiusOf = (ring: number) => (ring + WEB.bare) * WEB.gap;
-/** [名前, 段, 大きさ, 上がる能力（0〜3 は枝、main は能力値、turn は枝の途中）] */
-type Slot = [string, number, 0 | 1 | 2, string];
-/** 1つの方向は、放射線4本。内側の輪から外側へ。外ほど高く、よく効く。before は、手前の方向との架け橋 */
-const SPOKES: (Slot | 'before-s2' | 's1' | 's3')[][] = [
-  [
-    ['a1', 1, 0, '0'],
-    ['a2', 2, 0, '0'],
-    ['a3', 3, 1, '0'],
-    'before-s2',
-    ['a4', 4, 0, 'turn0'],
-    ['a5', 5, 0, '0'],
-    ['A', 6, 2, 'tip0'],
-  ],
-  [
-    ['r', 0, 1, 'main'],
-    ['c3', 3, 0, '2'],
-    ['c4', 4, 0, '2'],
-    ['m4', 4, 1, 'main'],
-    ['c5', 5, 1, '2'],
-    ['C', 6, 2, 'tip2'],
-    ['Z', 7, 2, 'tip4'],
-  ],
-  [
-    ['m2', 2, 0, 'main'],
-    ['d3', 3, 0, '3'],
-    ['d4', 4, 0, '3'],
-    ['b4', 4, 0, 'turn1'],
-    ['m5', 5, 0, 'main'],
-    ['d5', 5, 1, '3'],
-    ['D', 6, 2, 'tip3'],
-  ],
-  [['b1', 1, 0, '1'], 's1', ['b2', 2, 0, '1'], ['b3', 3, 1, '1'], ['b5', 5, 0, '1'], ['B', 6, 2, 'tip1'], 's3'],
+/** 結晶を組み立てる部品：[段, 大きさ, 上がる能力（0〜3 は枝、main は能力値、turn は枝の途中、tip は能力）] */
+const BITS: Record<string, [number, 0 | 1 | 2, string]> = {
+  a1: [1, 0, '0'],
+  a2: [2, 0, '0'],
+  a3: [3, 1, '0'],
+  a4: [4, 0, 'turn0'],
+  a5: [5, 0, '0'],
+  A: [6, 2, 'tip0'],
+  r: [0, 1, 'main'],
+  c3: [3, 0, '2'],
+  c4: [4, 0, '2'],
+  m4: [4, 1, 'main'],
+  c5: [5, 1, '2'],
+  C: [6, 2, 'tip2'],
+  Z: [7, 2, 'tip4'],
+  m2: [2, 0, 'main'],
+  d3: [3, 0, '3'],
+  d4: [4, 0, '3'],
+  b4: [4, 0, 'turn1'],
+  m5: [5, 0, 'main'],
+  d5: [5, 1, '3'],
+  D: [6, 2, 'tip3'],
+  b1: [1, 0, '1'],
+  b2: [2, 0, '1'],
+  b3: [3, 1, '1'],
+  b5: [5, 0, '1'],
+  B: [6, 2, 'tip1'],
+};
+/** となりの方向との架け橋の、段と大きさ。両方の能力値が上がる */
+const SEAMS: Record<string, [number, 0 | 1 | 2]> = { s1: [2, 0], s2: [4, 1], s3: [6, 2] };
+/** 1つの方向は、放射線2本。内側の輪から外側へ。1つの結晶に、部品をいくつかまとめる */
+const SPOKES: string[][][] = [
+  [['r', 'a1'], ['a2', 's1'], ['a3', 'c3'], ['c4', 'm4', 'a4'], ['A', 'a5'], ['C', 'm5'], ['Z']],
+  [['b1', 'm2'], ['b2', 'd3'], ['b3', 'd4', 'b4'], ['s2', 'c5'], ['B', 'b5'], ['D', 'd5'], ['s3']],
 ];
-/** となりの方向との架け橋の、段と大きさ */
-const SEAMS = { s1: [2, 0], s2: [4, 1], s3: [6, 2] } as const;
 function priceOf(tier: number, size: number, a: ShardId, b?: ShardId): Price {
   const heavy = size === 1 ? BIG : 1,
     n = Math.round(SHARD[tier] * heavy),
@@ -304,68 +313,81 @@ function priceOf(tier: number, size: number, a: ShardId, b?: ShardId): Price {
 }
 export const CORE = 'core';
 /** 始めから灯っている結晶 */
-export const START = ['str-r', 'vit-r'];
+export const START = ['str-1', 'vit-1'];
 export const NODES: Node[] = [];
 export const NODE = new Map<string, Node>();
+/** 140個だった頃の結晶の値段。古い保存で灯していた分を返すために使う。始めから灯っていた2つは返さない */
+export const OLD_WEB = new Map<string, Price>();
 {
   const at = new Map<string, Node>(),
-    put = (q: Omit<Node, 'x' | 'y' | 'name' | 'links'>) => {
-      const a = ((q.spoke - 1.5) / WEB.spokes) * Math.PI * 2,
-        r = radiusOf(q.ring),
-        [[k, v]] = (Object.entries(q.gifts) as [TraitId, number][]).concat([['str', 0]]),
-        name = q.ability ? ABILITIES[q.ability][0] : q.also ? '架け橋' : `${TRAITS[k].name}${amount(k, v)}`,
-        node: Node = { ...q, boon: BOONS[q.id], name, x: Math.sin(a) * r, y: Math.cos(a) * r, links: [] };
-      NODES.push(node);
-      NODE.set(q.id, node);
-      at.set(`${q.spoke}/${q.ring}`, node);
-    },
     round = (k: TraitId, v: number) => (TRAITS[k].unit ? Math.round(v * 1000) / 1000 : Math.round(v)),
     gain = (k: TraitId, tier: number, size: number) => round(k, TRAITS[k].base * GROW[tier] * (size ? BIG : 1));
   AROUND.forEach((path, i) => {
-    const d = PATHS[path];
+    const d = PATHS[path],
+      also = AROUND[(i + 1) % AROUND.length];
     SPOKES.forEach((line, n) =>
-      line.forEach((slot, j) => {
+      line.forEach((bits, j) => {
+        const gifts: Partial<Traits> = {},
+          price: Price = {},
+          add = (k: TraitId, v: number) => (gifts[k] = round(k, (gifts[k] ?? 0) + v));
+        let ability: AbilityId | undefined,
+          tier = 0,
+          size: 0 | 1 | 2 = 0,
+          bridge = false;
+        for (const id of bits) {
+          const seam = SEAMS[id],
+            [t, z] = seam ?? BITS[id],
+            cost = priceOf(t, z, d.shard, seam && PATHS[also].shard);
+          OLD_WEB.set(`${path}-${id}`, cost);
+          for (const [k, v] of Object.entries(cost) as [keyof Price, number][]) price[k] = (price[k] ?? 0) + v;
+          tier = Math.max(tier, t);
+          size = Math.max(size, z) as typeof size;
+          if (seam) {
+            if (z === 2) {
+              ability = BRIDGE[i];
+              bridge = true;
+            } else for (const k of [path, also]) add(k, gain(k, t, 0));
+            continue;
+          }
+          const what = BITS[id][2];
+          if (what.startsWith('tip')) ability = d.tips[+what[3]];
+          else {
+            const k: TraitId =
+              what === 'main' ? path : what.startsWith('turn') ? (d.turn?.[+what[4]] ?? path) : d.arms[+what];
+            add(k, gain(k, t, z));
+          }
+        }
         const spoke = i * SPOKES.length + n,
-          ring = j + 1;
-        if (typeof slot === 'string') {
-          const before = slot.startsWith('before'),
-            key = (before ? slot.slice(7) : slot) as keyof typeof SEAMS,
-            [tier, size] = SEAMS[key],
-            k = before ? (i + AROUND.length - 1) % AROUND.length : i,
-            from = AROUND[k],
-            also = AROUND[(k + 1) % AROUND.length];
-          put({
-            id: `${from}-${key}`,
-            path: from,
-            also,
+          ring = j + 1,
+          id = `${path}-${n * 7 + ring}`,
+          a = ((spoke - 0.5) / WEB.spokes) * Math.PI * 2,
+          r = radiusOf(ring),
+          L = Object.entries(gifts) as [TraitId, number][],
+          name = ability ? ABILITIES[ability][0] : `${TRAITS[L[0][0]].name}${amount(...L[0])}${L[1] ? ' ほか' : ''}`,
+          node: Node = {
+            id,
+            path,
+            also: bridge ? also : undefined,
             tier,
-            size,
             spoke,
             ring,
-            gifts: size === 2 ? {} : { [from]: gain(from, tier, 0), [also]: gain(also, tier, 0) },
-            ability: size === 2 ? BRIDGE[k] : undefined,
-            price: priceOf(tier, size, PATHS[from].shard, PATHS[also].shard),
-          });
-          return;
-        }
-        const [id, tier, size, what] = slot,
-          tip = what.startsWith('tip') ? d.tips[+what[3]] : undefined,
-          turn = what.startsWith('turn') ? (d.turn?.[+what[4]] ?? path) : null,
-          k: TraitId = what === 'main' ? path : (turn ?? d.arms[+what]);
-        put({
-          id: `${path}-${id}`,
-          path,
-          tier,
-          size,
-          spoke,
-          ring,
-          gifts: tip ? {} : { [k]: gain(k, tier, size) },
-          ability: tip,
-          price: priceOf(tier, size, d.shard),
-        });
+            size,
+            name,
+            gifts,
+            ability,
+            boon: BOONS[id],
+            price,
+            x: Math.sin(a) * r,
+            y: Math.cos(a) * r,
+            links: [],
+          };
+        NODES.push(node);
+        NODE.set(id, node);
+        at.set(`${spoke}/${ring}`, node);
       }),
     );
   });
+  for (const id of ['str-r', 'vit-r']) OLD_WEB.set(id, {});
   // 縦（放射線）と横（輪）の、隣どうしをつなぐ
   for (const q of NODES) {
     const n = WEB.spokes;
@@ -387,9 +409,10 @@ export const EDGES: [string, string][] = NODES.flatMap((q) =>
 );
 /** 灯すと何が起きるか */
 export const giftText = (q: Node): string =>
-  q.ability
-    ? ABILITIES[q.ability][1]
-    : (Object.entries(q.gifts) as [TraitId, number][]).map(([k, v]) => TRAITS[k].name + amount(k, v)).join('　');
+  [
+    ...(q.ability ? [ABILITIES[q.ability][1]] : []),
+    ...(Object.entries(q.gifts) as [TraitId, number][]).map(([k, v]) => TRAITS[k].name + amount(k, v)),
+  ].join('　');
 
 /** 闇商人が売るカケラ。[種類, 数, 値段] */
 export const DARK_SHARDS: [ShardId, number, number][] = [

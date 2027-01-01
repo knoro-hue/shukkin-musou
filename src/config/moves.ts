@@ -1,6 +1,6 @@
 /**
  * 武器ごとの技。ここだけを変えれば、動き・威力・光・技表の全てに反映される。
- * 「攻撃」は渾身の1撃。「技」は武器ごとに5種類で、上の段ほど強く、気力も多く使う。
+ * 「攻撃」は渾身の1撃。「技」は武器ごとに5種類で、上の段ほど強く、次に使えるまでの待ちも長い。
  * 奥義は specials.ts、最終奥義は artes.ts。光の形は render/arts.ts。
  */
 import type { ArtId } from '../render/arts';
@@ -40,7 +40,7 @@ export interface MoveDef {
   /** 1撃の中で続けて当たる回数（手応えだけ。数字は締めに1回） */ multi?: number;
   /** 通常攻撃の連撃。1発ごとの威力の割合（二連撃・連撃の極みで増えた分）。数字も1発ごとに出る */ combo?: readonly number[];
   area: Area;
-  /** 使う気力。0 は基本の攻撃 */ cost: number;
+  /** 使った後、もう一度使えるまでに待つ自分の番の数。0 は基本の攻撃 */ wait: number;
   /** 相手の体勢を崩す強さ */ crush: number;
   word?: string;
   shot?: ShotDef;
@@ -89,14 +89,14 @@ export function flurry(id: StyleId, m: MoveDef, more: readonly number[]): MoveDe
   const lead = FLURRY[id].slice(0, more.length);
   return { ...m, hits: [...lead, ...m.hits], combo: [...more, 1], multi: undefined };
 }
-type Tier = { cost: number; dmg: number };
-/** 技の段。上の段ほど、気力と威力（合計）が大きい。どれも最初から使える */
+type Tier = { wait: number; dmg: number };
+/** 技の段。上の段ほど、待ちと威力（合計）が大きい。どれも最初から使える */
 export const TIERS: readonly Tier[] = [
-  { cost: 12, dmg: 66 },
-  { cost: 22, dmg: 88 },
-  { cost: 36, dmg: 118 },
-  { cost: 50, dmg: 148 },
-  { cost: 68, dmg: 188 },
+  { wait: 1, dmg: 66 },
+  { wait: 2, dmg: 88 },
+  { wait: 3, dmg: 118 },
+  { wait: 4, dmg: 148 },
+  { wait: 5, dmg: 188 },
 ];
 /** 全員に届く技は、1人あたりを軽くする */
 const SPREAD = 0.74;
@@ -106,11 +106,11 @@ const hit = (name: string, dmg: number, ref: SwingRef, crush: number, o: Opt = {
     hits: [ref],
     dmg,
     area: 'one',
-    cost: 0,
+    wait: 0,
     crush,
     ...o,
   }),
-  /** 技の中身。威力と気力は、並べた段（TIERS）で決まる */
+  /** 技の中身。威力と待ちは、並べた段（TIERS）で決まる */
   tech = (name: string, read: string, hits: SwingRef[], crush: number, art: ArtId, o: Opt = {}): Opt => ({
     name,
     read,
@@ -125,12 +125,12 @@ const hit = (name: string, dmg: number, ref: SwingRef, crush: number, o: Opt = {
   /** power は武器の重さによる威力の倍率 */
   ladder = (power: number, L: Opt[]): MoveDef[] =>
     L.map((m, i) => {
-      const { cost, dmg } = TIERS[i],
+      const { wait, dmg } = TIERS[i],
         area = m.area ?? 'one',
         all = area === 'all' ? SPREAD : 1;
       return {
         ...(m as MoveDef),
-        cost,
+        wait,
         area,
         dmg: Math.round(((dmg * power * all) / m.hits!.length) * 10) / 10,
       };
@@ -352,11 +352,11 @@ for (const [id, s] of Object.entries(STYLES))
   });
 
 /** 技の最後の1つ。奥義の台本（specials.ts）で見せ、必ず会心になる。hits は持たず、dmg は合計 */
-export const GRAND_TIER: Tier = { cost: 85, dmg: 480 };
+export const GRAND_TIER: Tier = { wait: 7, dmg: 480 };
 export const GRAND_TECH = Object.fromEntries(
   Object.keys(STYLES).map((id) => {
     const d = SPECIALS[id as StyleId],
-      { cost, dmg } = GRAND_TIER,
+      { wait, dmg } = GRAND_TIER,
       area = d.area ?? 'all';
     return [
       id,
@@ -364,7 +364,7 @@ export const GRAND_TECH = Object.fromEntries(
         name: d.name,
         read: d.read,
         hits: [],
-        cost,
+        wait,
         area,
         dmg: Math.round(dmg * (area === 'all' ? SPREAD : 1)),
         crush: 11,
@@ -378,7 +378,7 @@ export const GRAND_TECH = Object.fromEntries(
 /** その武器の全部の技。弱い順で、最後が奥義 */
 export const allTechs = (id: StyleId): MoveDef[] => [...STYLES[id].techs, GRAND_TECH[id]];
 
-const AREA: Record<Area, string> = { one: '1人', all: '全員' };
+const AREA: Record<Area, string> = { one: '単体', all: '全体' };
 /** 技の特徴。いちばん目立つものから2つまで */
 const traits = (m: MoveDef) =>
   [
@@ -396,12 +396,15 @@ const traits = (m: MoveDef) =>
 /** 技の説明。威力と特徴は、数値から作る */
 export const describe = (m: MoveDef): string =>
   `${AREA[m.area]}　威力 ${Math.round(m.dmg * (m.hits.length || 1))}${m.effect ? `　${EFFECTS[m.effect].name}` : ''}${traits(m)}`;
+/** 戦いの一覧に出す、威力と届く範囲 */
+export const reach = (m: MoveDef): string =>
+  `威力${Math.round(m.dmg * (m.hits.length || 1))}　${m.area === 'all' ? '全体' : '単体'}`;
 /** 戦いの一覧に出す、効果の名前 */
 export const brief = (m: MoveDef): string => (m.effect ? EFFECTS[m.effect].name : '必ず会心');
 /** 長押しで出す、技の詳しい説明 [見出し, 中身] */
 export const detail = (id: StyleId, m: MoveDef): [string, string][] => [
   ['属性', `${ELEMENT[m.element ?? elementOf(id)].mark}　${ELEMENT[m.element ?? elementOf(id)].note}`],
-  ['威力', `${Math.round(m.dmg * (m.hits.length || 1))}　${m.area === 'all' ? '敵全員' : '敵1人'}`],
+  ['威力', `${Math.round(m.dmg * (m.hits.length || 1))}　${m.area === 'all' ? '全体' : '単体'}`],
   ...(m.effect ? [[EFFECTS[m.effect].name, effect(m.effect).note] as [string, string]] : []),
   ...(traits(m) ? [['特徴', traits(m).trim()] as [string, string]] : []),
 ];
@@ -409,11 +412,11 @@ export const detail = (id: StyleId, m: MoveDef): [string, string][] => [
 export const moveList = (id: StyleId): [string, string, string, string?, ElementId?][] => [
   ['攻撃', STYLES[id].attack.name, describe(STYLES[id].attack)],
   ...allTechs(id).map((m): [string, string, string, string?, ElementId?] => [
-    `気力 ${m.cost}`,
+    `待ち ${m.wait}`,
     m.name,
     describe(m),
     m.read,
     m.element,
   ]),
-  ['最終奥義', ARTES[id].name, `全員　闘気${FURY.arte}で使える`, ARTES[id].read],
+  ['最終奥義', ARTES[id].name, `全体　闘気${FURY.arte}で使える`, ARTES[id].read],
 ];

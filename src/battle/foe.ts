@@ -118,7 +118,7 @@ export class Foe {
   /** 受けている間のためらい。崩れたときの姿勢 */
   protected dizzyPose = 'dizzy';
   protected starsY = 2.15;
-  readonly def: Pick<EnemyDef, 'lines' | 'leave' | 'gauge'>;
+  readonly def: Pick<EnemyDef, 'lines' | 'leave' | 'fury'>;
 
   constructor(
     readonly w: World,
@@ -138,8 +138,8 @@ export class Foe {
   get alive() {
     return this.hp > 0 && this.state !== 'leave';
   }
-  get gaugeOnKill() {
-    return this.def.gauge;
+  get furyOnKill() {
+    return this.def.fury;
   }
   /** 倒されずに逃げた */
   get fled() {

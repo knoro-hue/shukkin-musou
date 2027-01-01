@@ -69,7 +69,7 @@ export const KITS: Record<string, BossKit> = {
     look: 'seal',
     arts: [
       quake('無限会議', 0.8, { seal: 'tech' }),
-      { name: '議題増殖', kind: 'rush', dmg: 1.2, beats: [0.42], heavy: true, drain: 30 },
+      { name: '議題増殖', kind: 'rush', dmg: 1.2, beats: [0.42], heavy: true, drain: true },
     ],
     ult: { act: arte('永劫回廊', 2.5, 'heavy', { root: true }), line: '結論は、永遠に先送りだ' },
     track: 'exec',
@@ -84,7 +84,7 @@ export const KITS: Record<string, BossKit> = {
     el: el(0xff3c78, 0xffc8dc),
     look: 'chain',
     arts: [
-      { name: '経費差し押さえ', kind: 'chain', dmg: 0.9, beats: [0.36], poses: ['chopL'], drain: 40, heal: 0.03 },
+      { name: '経費差し押さえ', kind: 'chain', dmg: 0.9, beats: [0.36], poses: ['chopL'], drain: true, heal: 0.03 },
       quake('一律削減', 0, { share: 0.4 }),
     ],
     ult: { act: arte('全額否認・零', 2.3, 'cross', { cut: 1 }), line: '貴方の存在を、計上しません' },
@@ -119,7 +119,7 @@ export const KITS: Record<string, BossKit> = {
     arts: [
       quake('鶴の一声', 0.8, { seal: 'special' }),
       buff('全権掌握', { rage: 0.12, heal: 0.05 }),
-      swing('首切り', 1.4, 'cross', { drain: 25 }),
+      swing('首切り', 1.4, 'cross', { drain: true }),
     ],
     ult: { act: arte('最高決議・天上断罪', 2.7, 'heavy', { cut: 0.5 }), line: '頭が高い。裁きの時間だ' },
     track: 'throne',
@@ -134,7 +134,7 @@ export const KITS: Record<string, BossKit> = {
   mido: {
     el: el(0xd01c30, 0xffa89a),
     look: 'blade',
-    arts: [swing('更迭', 1.4, 'heavy', { drain: 30 }), quake('粛清の輪', 0, { share: 0.35 })],
+    arts: [swing('更迭', 1.4, 'heavy', { drain: true }), quake('粛清の輪', 0, { share: 0.35 })],
     ult: { act: arte('粛清・奈落落とし', 2.6, 'heavy', { cut: 0.5 }), line: '奈落で、己の無力を数えろ' },
     track: 'throne',
     bill: { title: '粛清の判', en: 'PURGE', line: '貴様の人生に、終わりの判を押してやる' },
@@ -147,7 +147,7 @@ export const KITS: Record<string, BossKit> = {
   hiruma: {
     el: el(0x3cff9a, 0xe0ffe8),
     look: 'dark',
-    arts: [quake('圧力', 0.8, { drain: 20 })],
+    arts: [quake('圧力', 0.8, { drain: true })],
     track: 'boss',
     bill: { title: '夜逃げの達人', en: 'RUNAWAY', line: '俺を追ったやつは、全員、闇に消えたんだよ' },
     ult: { act: arte('夜逃げ・影隠れ', 1.9, 'cross'), line: '捕まえてみな。影ごとな' },
@@ -157,7 +157,7 @@ export const KITS: Record<string, BossKit> = {
   hiruma2: {
     el: el(0x3cff9a, 0xe0ffe8),
     look: 'dark',
-    arts: [quake('圧力', 0.8, { drain: 20 }), buff('裏金投入', { heal: 0.05, rage: 0.08 })],
+    arts: [quake('圧力', 0.8, { drain: true }), buff('裏金投入', { heal: 0.05, rage: 0.08 })],
     ult: { act: arte('闇決算', 2.2, 'cross'), line: '証拠ごと、消えてもらう' },
     track: 'boss',
     bill: { title: '裏帳簿の亡者', en: 'BLACK BOOK', line: '金こそが、この世の真理だァ！' },
@@ -185,7 +185,7 @@ export const KITS: Record<string, BossKit> = {
   kawabe: {
     el: el(0xffa040, 0xffe8c0),
     look: 'seal',
-    arts: [quake('承認遅延', 0.9, { root: true }), swing('差し戻し', 1.3, 'heavy', { drain: 25 })],
+    arts: [quake('承認遅延', 0.9, { root: true }), swing('差し戻し', 1.3, 'heavy', { drain: true })],
     ult: { act: arte('千年決裁', 2.3, 'heavy'), line: '千年待て。それが、私の決裁だ' },
     track: 'leader',
     bill: { title: '千年の決裁者', en: 'THE SEAL', line: '君の未来は、まだ承認待ちだ' },
@@ -200,7 +200,7 @@ export const KITS: Record<string, BossKit> = {
     el: el(0x5cc8ff, 0xe0f6ff),
     look: 'blade',
     arts: [
-      { name: '丸投げ', kind: 'rush', dmg: 1.3, beats: [0.42], heavy: true, drain: 30 },
+      { name: '丸投げ', kind: 'rush', dmg: 1.3, beats: [0.42], heavy: true, drain: true },
       swing('無責任・影抜き', 1.2, 'cross', { cut: 0.3 }),
     ],
     ult: { act: arte('責任転嫁・無明槍', 2.2, 'cross', { cut: 0.5 }), line: '私は見ていない。この世の、何もかも' },
@@ -237,7 +237,7 @@ export const KITS: Record<string, BossKit> = {
     el: el(0xff3a5c, 0xffd8a0),
     look: 'throne',
     arts: [
-      { name: '手柄横取り', kind: 'rush', dmg: 1.2, beats: [0.42], heavy: true, drain: 30, heal: 0.04 },
+      { name: '手柄横取り', kind: 'rush', dmg: 1.2, beats: [0.42], heavy: true, drain: true, heal: 0.04 },
       quake('公開説教', 0.8, { root: true }),
       swing('君のためを思って', 1.35, 'heavy', { cut: 0.3 }),
     ],
@@ -255,7 +255,7 @@ export const KITS: Record<string, BossKit> = {
     el: el(0x70e060, 0xe8ffd8),
     look: 'fire',
     arts: [buff('根回し', { rage: 0.12, heal: 0.05 }), quake('外堀埋め', 0, { share: 0.3 })],
-    ult: { act: arte('締切崩落', 2.3, 'heavy', { drain: 30 }), line: '締切は……たった今だ' },
+    ult: { act: arte('締切崩落', 2.3, 'heavy', { drain: true }), line: '締切は……たった今だ' },
     track: 'leader',
     bill: { title: '根回しの策士', en: 'DEADLINE', line: 'お前の逃げ道なら、先週のうちに潰してある' },
     every: 4,

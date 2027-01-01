@@ -225,7 +225,7 @@ const clerk = (id: StoreId, name: string, model: NpcDef['model'], lines: string[
     o = 0.75;
   return {
     id: `shop-${id}`,
-    stage: id === 'dark' ? 'akiba' : 'mall',
+    stage: 'akiba',
     name,
     x: x + Math.cos(dir) * u + Math.sin(dir) * o,
     z: z - Math.sin(dir) * u + Math.cos(dir) * o,
@@ -464,34 +464,33 @@ export const NPCS: NpcDef[] = [
     },
   },
   ...PESTS.map(pestNpc),
-  // --- 駅ビル。店はこの中に並ぶ ---
+  // --- 駅ビル。駅を出て左手のビルの1階に、店が並ぶ ---
   {
     id: 'mall-guide',
     stage: 'akiba',
     name: '駅ビル案内 大塚',
-    x: MALL.gate[0] - 0.75,
-    z: MALL.gate[1] - 1.95,
-    dir: MALL.gate[2],
+    x: MALL.front + 2.2,
+    z: 4.4,
+    dir: P / 2,
     model: LOOKS.guide,
     foe: 'mate',
     *talk(c) {
       const lines = [
         'いらっしゃいませ。お薬も、お食事も、ひと休みも、この中ですよ。',
-        '出勤前のお買い物、間に合いますよ。館内では、時計を見なくて大丈夫です。',
+        '出勤前のお買い物、間に合いますよ。奥の3軒は、お声を掛けるだけで買えます。',
         '雨の日も、喧嘩のあとも、駅ビルへどうぞ。',
       ];
-      if ((yield ask(lines[today(c, lines.length, 21)], ['駅ビルに入る', 'また今度'], '駅ビル案内 大塚')) === 0)
-        c.after.store = 'mall';
+      yield say('駅ビル案内 大塚', lines[today(c, lines.length, 21)]);
     },
   },
   ...(
     [
-      ['買い物客 美咲', LOOKS.tourC, 2.6, -6.4, 2.4, 'お昼、ここで買っていこうかな。'],
-      ['買い物客 直人', LOOKS.tourB, -2.4, -13.2, -1, 'ここのバーガー、ボリュームすごいんだよ。'],
+      ['買い物客 美咲', LOOKS.tourC, MALL.front - 5, -5.6, -1.2, 'お昼、ここで買っていこうかな。'],
+      ['買い物客 直人', LOOKS.tourB, MALL.front - 4.2, 1.6, -1.8, 'ここのバーガー、ボリュームすごいんだよ。'],
     ] as const
   ).map(([name, model, x, z, dir, line], i): NpcDef => ({
     id: `mall-${i}`,
-    stage: 'mall',
+    stage: 'akiba',
     name,
     x,
     z,
@@ -638,7 +637,7 @@ export const NPCS: NpcDef[] = [
     foe: 'mate',
     talk: chat('オフィサー 坂巻', 6, [
       '領収書って、なくすために存在するんですかね。',
-      '集中ゲージは、気力があると緑が広がるんですよ。',
+      '集中ゲージは、闘気があると緑が広がるんですよ。',
       '通勤中に暴れてきた日は、仕事がはかどるらしいです。',
     ]),
   },

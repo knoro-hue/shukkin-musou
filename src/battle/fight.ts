@@ -5,16 +5,16 @@ import type { World } from '../combat/world';
 import type { FoeAct } from '../config/enemies';
 import { ITEMS, type ItemId } from '../config/items';
 import { allTechs, type MoveDef } from '../config/moves';
-import { ABILITY } from '../config/crystal';
+import { ABILITY, type BoonId } from '../config/crystal';
 import { CHECK } from '../config/check';
 import { TEXT } from '../config/dialogue';
 import { STANCES } from '../config/stance';
 import { bladeOf, timeOf } from '../config/swings';
 import { SEAL_TURNS } from '../config/bossarts';
-import { AILMENT, BOOST, BREAK, CROWD, FURY, GUARD, WEIGHT, ZEAL } from '../config/turns';
+import { AILMENT, BOOST, BREAK, CROWD, FURY, GUARD, WAIT, WEIGHT } from '../config/turns';
 import { dirTo } from '../core/math';
 import type { Player } from '../player/player';
-import { pawRest } from '../life/cats';
+import { pawRest, whim } from '../life/cats';
 import { CAT, PAWS, type PawId } from '../config/cats';
 import { Director, SHOTS } from '../render/director';
 import { Bolts } from './bolts';
@@ -30,13 +30,9 @@ export type Command =
   /** 最終奥義 */
   | { kind: 'special' }
   | { kind: 'tech'; m: MoveDef }
-  /** 道具。猫の番にも使えて、効き目は主人公に出る */
-  | { kind: 'item'; id: ItemId }
-  /** 猫の番だけの命令 */
-  | { kind: 'paw'; id: PawId }
-  | { kind: 'watch' };
-/** command 主人公の命令待ち、cat 猫の命令待ち、attack 主人公が攻撃中、defend 敵が攻撃中、watch その間 */
-export type Phase = 'command' | 'cat' | 'attack' | 'defend' | 'watch';
+  | { kind: 'item'; id: ItemId };
+/** command 主人公の命令待ち、attack 主人公が攻撃中、defend 敵が攻撃中、watch その間 */
+export type Phase = 'command' | 'attack' | 'defend' | 'watch';
 /** 敵の1撃を、防御で受けたか */
 export type React = 'guard' | 'hurt';
 
@@ -76,13 +72,13 @@ export class Fight {
     this.turns = this.turns.filter((t) => t.key !== PAL);
     this.queue();
   }
-  /** 次の段へ。使う分の気力と闘気は、ここで満たす */
+  /** 次の段へ。技の待ちと闘気は、ここで整える */
   private advance() {
     if (!this.lesson) return;
     const next = LESSONS[LESSONS.indexOf(this.lesson) + 1];
     // 最後の段で倒し切れなかったら、もう一度
     if (next) this.lesson = next;
-    if (this.lesson === 'tech') this.p.gauge = this.p.gaugeTop;
+    if (this.lesson === 'tech') this.waits.clear();
     if (this.lesson === 'special') this.p.fury = this.p.furyTop;
     this.queue();
   }
@@ -94,11 +90,17 @@ export class Fight {
   private turns: Turn[] = [];
   private who = new Map<Foe, number>();
   private keys = 1;
+  /** 猫が動いている */ private petting = false;
   /** 猫の手ごとの、残りの休み */ private tired: Partial<Record<PawId, number>> = {};
   private script: Script | null = null;
   private jobs: { at: number; run: () => void }[] = [];
   private cmd: Command | null = null;
   onFlee = () => {};
+  /** 技ごとの、もう一度使えるまでの残り。武器を替えても残る。技6だけは、全部の武器で共通 */ private waits = new Map<
+    string,
+    number
+  >();
+  /** 「満ちる意欲」を、まだ使っていない */ private free = true;
   /** 敵に封じられている、残りの手番 */ readonly sealed = { tech: 0, special: 0 };
   seal(k: 'tech' | 'special') {
     this.sealed[k] = SEAL_TURNS;
@@ -117,7 +119,8 @@ export class Fight {
     this.director.bound = this.w.stage.def.theme === 'akiba' ? 99 : 8.4;
     this.p.buff = {};
     this.p.lives = this.p.fx('revive') ? 1 : 0;
-    this.p.gauge = Math.max(this.p.gauge, ZEAL.start + (this.p.has('zeal1') ? BOOST.start : 0));
+    if (this.p.has('zeal1') && !w.practice)
+      this.p.fury = Math.max(this.p.fury, Math.min(this.p.furyTop, this.p.fury + BOOST.start));
   }
   /** 行動順に、加わった相手を足す */
   private enlist() {
@@ -158,7 +161,7 @@ export class Fight {
       now =
         this.phase === 'command'
           ? L.find((q) => !q.key)
-          : this.phase === 'cat'
+          : this.petting
             ? L.find((q) => q.key === PAL)
             : this.actor && L.find((q) => this.foeOf(q.key) === this.actor);
     // 手番の途中なら、その者を先頭に見せる
@@ -175,11 +178,7 @@ export class Fight {
   // --- 入力 ---
   /** 命令を選んだ。できないことなら理由を返す */
   choose(c: Command): string {
-    const cat = this.phase === 'cat';
-    if ((!cat && this.phase !== 'command') || this.cmd) return 'いまは選べない';
-    // 道具だけは、猫の番にも使える
-    if (c.kind !== 'item' && cat !== (c.kind === 'paw' || c.kind === 'watch'))
-      return cat ? 'いまは猫の番' : 'いまは自分の番';
+    if (this.phase !== 'command' || this.cmd) return 'いまは選べない';
     const no = this.blocked(c);
     if (no) {
       audio.sfx('guard');
@@ -194,22 +193,39 @@ export class Fight {
     if (this.lesson && c.kind !== this.lesson) return TEXT.lesson.wrong;
     if ((c.kind === 'tech' || c.kind === 'special') && this.sealed[c.kind])
       return `${TEXT.sealed[c.kind]}。あと${this.sealed[c.kind]}番`;
-    if (c.kind === 'tech' && !this.w.practice && p.gauge < this.cost(c.m)) return '気力が足りない';
+    if (c.kind === 'tech' && this.left(c.m)) return `あと${this.left(c.m)}ターンで使える`;
     if (c.kind === 'special') {
       if (!p.arteReady || this.w.practice === 'calm') return `闘気が${p.furyCost}たまると使える`;
     }
-    if (c.kind === 'paw' && this.rest(c.id)) return `あと${this.rest(c.id)}番休む`;
-    if (c.kind === 'paw' && c.id === 'heal' && p.hp >= p.maxHp) return '体力は減っていない';
     if (c.kind === 'flee' && !this.canFlee) return 'この相手からは逃げられない';
     return '';
   }
-  /** その手が使えるまでに、猫が休む番の数 */
-  rest(k: PawId) {
-    return this.tired[k] ?? 0;
+  /** 技の番号（0〜5）。5 は技6 */
+  private rank(m: MoveDef) {
+    return this.techs.indexOf(m);
   }
-  cost(m: MoveDef) {
-    const { p } = this;
-    return Math.round((m.cost * p.thrift * (p.has('zeal4') ? BOOST.thrift : 1)) / p.arm.skill);
+  private key(m: MoveDef) {
+    return m.grand ? 'grand' : m.name;
+  }
+  /** 使った後に待つ番の数。結晶盤・武器の冴え・服で短くなる */
+  cool(m: MoveDef): number {
+    const { p } = this,
+      cut = p.has(`cut${this.rank(m) + 1}` as BoonId) ? 1 : 0,
+      k = (p.thrift * (p.has('zeal4') ? BOOST.thrift : 1)) / p.arm.skill;
+    return Math.max(cut ? 0 : 1, Math.round(m.wait * k) - cut);
+  }
+  /** あと何番で使えるか。0 なら使える */
+  left(m: MoveDef): number {
+    return this.w.practice ? 0 : (this.waits.get(this.key(m)) ?? 0);
+  }
+  /** 全部の技の待ちを n 番縮める */
+  hasten(n: number) {
+    for (const [k, v] of this.waits) v > n ? this.waits.set(k, v - n) : this.waits.delete(k);
+  }
+  /** 待っている技の待ちを n 番延ばす。待っている技が無ければ false */
+  stall(n: number): boolean {
+    for (const [k, v] of this.waits) this.waits.set(k, v + n);
+    return this.waits.size > 0;
   }
   get techs() {
     return allTechs(this.p.styleId);
@@ -219,13 +235,12 @@ export class Fight {
   }
   /** 狙う相手を替える。null は次の相手 */
   aim(f: Foe | null) {
-    if (this.phase !== 'command' && this.phase !== 'cat') return;
+    if (this.phase !== 'command') return;
     const L = this.w.living;
     f ??= L[(L.indexOf(this.target) + 1) % L.length];
     if (!f?.alive || f === this.target) return;
     this.target = f;
-    if (this.phase === 'cat') this.director.play(SHOTS.cat, this.w.cat.body, f);
-    else this.director.play(SHOTS.think, this.p, f);
+    this.director.play(SHOTS.think, this.p, f);
     audio.sfx('ui');
   }
 
@@ -284,7 +299,7 @@ export class Fight {
   }
   /** 命令待ちではなく、誰かが動いている */
   get busyTurn() {
-    return this.phase !== 'command' && this.phase !== 'cat';
+    return this.phase !== 'command';
   }
   /** まだ動きの途中 */
   get busy() {
@@ -365,25 +380,24 @@ export class Fight {
     }
     return true;
   }
-  /** 猫の番。覚えた手から1つを選んで使う */
+  /** 猫の番。覚えた手から気まぐれに1つを使う。命令は待たない */
   private *catTurn(turn: Turn): Script {
     const { p, w, tired } = this,
       { cat } = w,
       stand = () => p.model.pose(this.guarding ? 'shieldUp' : p.stance, w.time, 14);
     for (const k of Object.keys(tired) as (keyof typeof tired)[]) if (--tired[k]! <= 0) delete tired[k];
-    this.phase = 'cat';
-    w.events.myTurn();
-    if (!(yield* this.ask(() => this.director.play(SHOTS.cat, cat.body, this.target, 1), stand))) return;
-    const c = this.cmd as Command,
-      f = this.target;
     this.phase = 'watch';
-    if (c.kind === 'paw') {
-      const n = pawRest(cat.s, c.id);
-      if (n) tired[c.id] = n + 1;
-      w.events.move(PAWS[c.id].name, true);
-      cat.use(c.id, f);
+    this.petting = true;
+    if (!this.target.alive) this.target = this.nearest();
+    const f = this.target,
+      paw = whim(cat.id, cat.s, p.hp / p.maxHp, (k) => !tired[k]);
+    if (paw) {
+      const n = pawRest(cat.s, paw);
+      if (n) tired[paw] = n + 1;
+      w.events.move(`${cat.name}　${PAWS[paw].name}`, true);
+      cat.use(paw, f);
       this.engage([f]);
-      const own = c.id === 'heal' || c.id === 'cheer';
+      const own = paw === 'heal' || paw === 'cheer';
       this.director.play(own ? SHOTS.mend : SHOTS.pounce, own ? p : cat.body, f);
       while (cat.busy) {
         stand();
@@ -391,30 +405,19 @@ export class Fight {
       }
       yield* this.wait(0.3, stand);
       this.engage([]);
-    } else if (c.kind === 'item') {
-      const d = ITEMS[c.id];
-      if (this.onItem(c.id)) {
-        w.events.move(`${cat.name}の${d.name}`, true);
-        this.director.play(SHOTS.mend, p, f);
-        cat.give(f, () => p.restore(d.heal, d.zeal));
-        while (cat.busy) {
-          stand();
-          yield;
-        }
-        yield* this.wait(0.3, stand);
-      }
     } else {
-      p.addGauge(CAT.watch);
-      w.events.popup(`見守っている　気力+${CAT.watch}`, cat.x, 1.3, cat.z, 'say');
+      p.addFury(CAT.watch);
+      w.events.popup(`見守っている　闘気+${CAT.watch}`, cat.x, 1.3, cat.z, 'say');
       yield* this.wait(0.45, stand);
     }
+    this.petting = false;
     spend(turn);
   }
   private *heroTurn(turn: Turn): Script {
     const { p, w } = this;
     this.guarding = false;
     this.rounds++;
-    p.addGauge(ZEAL.turn + (p.buff.reload ? EFFECTS.reload.k : 0));
+    this.hasten(1 + (p.buff.reload ? EFFECTS.reload.k : 0));
     // 結晶盤の体力：手番ごとに少し戻る
     const well = Math.min(p.maxHp - p.hp, p.maxHp * p.traits.regen);
     if (well >= 1) {
@@ -448,16 +451,20 @@ export class Fight {
       yield* performMove(this, this.attack, f, false);
     } else if (c.kind === 'tech') {
       weight = WEIGHT.tech;
-      const cost = w.practice ? 0 : this.cost(c.m),
-        alive = w.living.length;
-      p.gauge = Math.max(0, p.gauge - cost);
-      p.addFury(FURY.tech.base + c.m.cost * FURY.tech.cost);
+      const alive = w.living.length,
+        n = this.cool(c.m);
+      p.addFury(FURY.tech.base + c.m.wait * FURY.tech.wait);
       w.events.tutorial('skill');
       if (c.m.grand) yield* performSpecial(this, f, 'solo');
       else yield* performMove(this, c.m, f, true);
-      if (w.living.length < alive && (p.has('zeal5') || p.can('refund'))) {
-        p.gauge = Math.max(p.gauge, Math.min(p.gaugeTop, p.gauge + cost * (p.can('refund') ? 1 : BOOST.refund)));
-        w.events.popup(TEXT.refund, p.x, 2.6, p.z, 'perfect');
+      if (!w.practice) {
+        // 次の自分の番の始めに1つ減るので、1つ多く入れる
+        const beat = w.living.length < alive,
+          again = (this.free && p.can('brim')) || (beat && p.can('refund')),
+          rest = again ? 0 : beat && p.has('zeal5') ? Math.ceil(n * WAIT.half) : n;
+        this.free = false;
+        if (rest) this.waits.set(this.key(c.m), rest + 1);
+        else if (n) w.events.popup(TEXT.refund, p.x, 2.6, p.z, 'perfect');
       }
     } else if (c.kind === 'item') {
       weight = WEIGHT.item;
@@ -469,7 +476,7 @@ export class Fight {
       weight = WEIGHT.guard;
       this.guarding = true;
       w.events.tutorial('guard');
-      p.addGauge(ZEAL.guard * p.arm.gauge);
+      this.hasten(WAIT.guard);
       p.addFury(FURY.guard);
       p.heal(p.maxHp * GUARD.heal);
       w.fx.ward.raise(0x1f6cff, 0xa6e4ff);
@@ -502,17 +509,13 @@ export class Fight {
     spend(turn, weight);
     if (this.lesson && w.living.length) this.advance();
   }
-  /** 戦いの最初の番に、結晶盤の能力で気力を起こす */
+  /** 戦いの最初の番に、結晶盤の能力を起こす */
   private rouse() {
     const { p, w } = this,
       said: string[] = [];
     if (p.can('ignite')) {
       p.fury = Math.max(p.fury, Math.min(p.furyTop, p.fury + ABILITY.ignite));
       said.push(`闘気+${ABILITY.ignite}`);
-    }
-    if (p.can('brim')) {
-      p.gauge = Math.max(p.gauge, p.gaugeTop);
-      said.push('気力 満タン');
     }
     if (p.can('breath') && p.hp < p.maxHp) {
       p.heal(p.maxHp * ABILITY.breath);
@@ -531,7 +534,7 @@ export class Fight {
     w.events.move(d.name, true);
     this.director.play(SHOTS.parry, p, this.target);
     yield* this.wait(0.34, () => p.model.pose('grab', w.time, 12));
-    p.restore(d.heal, d.zeal);
+    p.restore(d.heal, d.fury);
     yield* this.wait(0.5, () => p.model.pose('cheer', w.time, 14));
   }
   /** 体勢が崩れた瞬間 */

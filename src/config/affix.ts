@@ -42,7 +42,7 @@ export const FX: Record<FxId, FxDef> = {
   crit: { name: '鋭刃', v: [0.03, 0.06, 0.09, 0.12], note: plus('会心率') },
   burst: { name: '痛撃', v: [0.15, 0.3, 0.45, 0.6], note: plus('会心ダメージ') },
   speed: { name: '迅速', v: [0.04, 0.08, 0.11, 0.15], note: plus('行動速度') },
-  gauge: { name: '意欲', v: [0.15, 0.3, 0.45, 0.6], note: plus('気力のたまり') },
+  gauge: { name: '意欲', v: [0.08, 0.15, 0.22, 0.3], note: plus('闘気のたまり') },
   elem: { name: '属性', v: [0.2, 0.4, 0.6, 0.8], note: plus('属性の力') },
   vigor: { name: '頑健', v: [0.08, 0.16, 0.25, 0.35], note: plus('最大HP') },
   ward: { name: '守護', v: [0.06, 0.12, 0.17, 0.22], note: (v) => `受けるダメージ−${p(v)}`, max: 0.5 },

@@ -13,7 +13,17 @@ import {
 } from '../../src/config/crystal';
 import { oldPrice } from '../../src/config/oldboard';
 import { SAGA } from '../../src/story/saga';
-import { blockOf, buyShard, fillBoard, isNext, light, ringsOf, traitsOf } from '../../src/life/crystal';
+import {
+  adviseOf,
+  blockOf,
+  buyShard,
+  fillBoard,
+  isNext,
+  light,
+  lightAll,
+  ringsOf,
+  traitsOf,
+} from '../../src/life/crystal';
 import { newLife, reviveLife } from '../../src/life/life';
 import { bodyOf, totalOf } from '../../src/life/total';
 
@@ -40,7 +50,7 @@ describe('結晶盤', () => {
       for (const b of NODES)
         if (a.id < b.id) expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.id} ${b.id}`).toBeGreaterThan(1.1);
   });
-  it('蜘蛛の巣の形。20本の放射線と7つの輪が、同じ間隔で交わり、隣どうしは全てつながる', () => {
+  it('蜘蛛の巣の形。10本の放射線と7つの輪が、同じ間隔で交わり、隣どうしは全てつながる', () => {
     expect(NODES).toHaveLength(WEB.spokes * WEB.rings);
     expect(new Set(NODES.map((q) => `${q.spoke}/${q.ring}`)).size).toBe(NODES.length);
     for (const q of NODES) {
@@ -91,6 +101,22 @@ describe('結晶盤', () => {
     ).toContain('お金');
     expect(l.web).toEqual(START);
     expect(NODES.every((q) => blockOf(l, q))).toBe(true);
+  });
+  it('おすすめ解放は、持ち分の中で順に灯し、見せたとおりの数が灯る', () => {
+    const l = rich();
+    l.money = 120_000;
+    const L = adviseOf(l),
+      was = l.web.length;
+    expect(L.length).toBeGreaterThan(0);
+    expect(L.every((q) => q.ring <= ringsOf(l))).toBe(true);
+    const cost = L.reduce((n, q) => n + (q.price.money ?? 0), 0);
+    lightAll(l);
+    expect(l.web.length).toBe(was + L.length);
+    expect(l.money).toBe(120_000 - cost);
+    expect(l.money).toBeGreaterThanOrEqual(0);
+    const poor = newLife(1);
+    poor.money = 0;
+    expect(adviseOf(poor)).toEqual([]);
   });
   it('腕力や知力は、10上げただけではっきり効く', () => {
     const at = (k: 'str' | 'int' | 'vit' | 'dex' | 'luck') => {
@@ -148,14 +174,14 @@ describe('結晶盤', () => {
     expect(reviveLife(l).money).toBe(l.money);
   });
   it('なくした外側の能力は、灯していた分を返す', () => {
-    const l = reviveLife({ money: 0, web: ['str-r', 'str-P', 'vit-Q'], mute: ['stoic'] } as never);
-    expect([l.web, l.money, l.shards.top]).toEqual([['str-r'], 260_000, 6]);
+    const l = reviveLife({ money: 0, web: ['str-1', 'str-P', 'vit-Q'], mute: ['stoic'] } as never);
+    expect([l.web, l.money, l.shards.top]).toEqual([['str-1'], 260_000, 6]);
     expect('mute' in l).toBe(false);
     expect(reviveLife(JSON.parse(JSON.stringify(l))).money).toBe(260_000);
   });
   it('壊れた保存を直す', () => {
-    const l = reviveLife({ web: ['str-r', 'str-r', 'x', 3] } as never);
-    expect(l.web).toEqual(['str-r']);
+    const l = reviveLife({ web: ['str-1', 'str-1', 'x', 3] } as never);
+    expect(l.web).toEqual(['str-1']);
     expect(traitsOf(l).str).toBeGreaterThan(0);
   });
   it('闇商人からカケラを買える', () => {

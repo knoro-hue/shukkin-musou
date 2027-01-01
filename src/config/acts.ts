@@ -69,7 +69,6 @@ export type CueId =
   /** 決め台詞を、この時刻に言う。書かなければ、締めの一撃で言う */
   | 'shout'
   | 'cry'
-  | 'face'
   | 'kiai'
   | 'skybeam'
   | 'mince'
@@ -1239,8 +1238,6 @@ export const STAGES = {
       [0.04, 'sheathe'],
       [0.12, 'gather'],
       [0.3, 'frostblade', 1.3],
-      // 技名は、この後の暗転で出す。ここでは顔と一言だけ
-      [0.6, 'face', 0.85],
       [1.46, 'dark', 0.94],
       [1.54, 'title', 0.8],
       [1.58, 'cry'],

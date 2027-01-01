@@ -15,6 +15,8 @@ import { Traffic } from './traffic';
 import { cityMeshes, FRONTS, Ground, type Front } from './city';
 import type { Box } from './collision';
 import { billboard, seeded, shopfront, shutter, vsign } from './facade';
+import { MALL, MALL_ROOM } from '../config/mall';
+import { arcade } from './arcade';
 import { buildHall } from './hall';
 import { creamWall, granite, Leaves, Paving } from './landmarks';
 import { disposeGroup, Panels } from './panels';
@@ -204,10 +206,11 @@ export function akiba(def: StageDef, evening = false): Scenery {
     boxes: Box[] = [],
     bag = new GeoBag(false, false),
     R = seeded(7),
-    ground = new Ground(HALL.rooms, [...HALL.rails, ...HALL.stands]),
-    city = cityMeshes({ x0: -196, x1: -143, z0: -143, z1: -106.5, y: 15 }),
+    ground = new Ground([...HALL.rooms, MALL_ROOM], [...HALL.rails, ...HALL.stands]),
+    city = cityMeshes([{ x0: -196, x1: -143, z0: -143, z1: -106.5, y: 15 }, MALL.cut]),
     marks = storefronts(bag, boxes),
     hall = buildHall(group, boxes, bag);
+  arcade(group, boxes);
   const signs = new Atlas(2048, 3072),
     sp = new Panels(),
     ao = new Panels(),
@@ -788,7 +791,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
     boxes.push({ minX: x - rad, maxX: x + rad, minZ: z - rad, maxZ: z + rad });
   };
   barrel(9, 0, true);
-  barrel(-9.5, -1, true);
+  barrel(-13, -10.5, true);
   barrel(15, -7.5, false);
   barrel(-14, 7, false);
   barrel(18, 4.5, true);

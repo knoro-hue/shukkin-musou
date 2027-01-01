@@ -12,7 +12,7 @@ const sum = (r: Room, k: 'ease' | 'cat') => SLOT_IDS.reduce((n, s) => n + (FURNI
 export const comfort = (r: Room) => sum(r, 'ease');
 export const catComfort = (r: Room) => sum(r, 'cat');
 export const easeHp = (r: Room) => Math.round(comfort(r) * EASE.hp);
-export const easeGauge = (r: Room) => Math.round(comfort(r) * EASE.gauge);
+export const easeFury = (r: Room) => Math.round(comfort(r) * EASE.fury);
 
 /** 家具を置く。持っていなければ買う。できたら空文字、できなければ理由 */
 export function furnish(l: Life, s: SlotId, i: number): string {

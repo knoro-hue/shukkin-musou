@@ -14,7 +14,7 @@ import {
   type TraitId,
 } from '../config/crystal';
 import { STORES } from '../config/items';
-import { blockOf, isLit, isNext, ringsOf } from '../life/crystal';
+import { adviseOf, blockOf, isLit, isNext, ringsOf } from '../life/crystal';
 import { yen, type Life } from '../life/life';
 import type { Row } from '../life/total';
 import { ZOOM, type Cosmos } from '../render/cosmos';
@@ -24,7 +24,7 @@ import type { GearId } from '../config/weapons';
 import { CommandUi } from './command';
 
 /** 結晶を灯す操作。できたら空文字、できなければ理由が返る */
-export type Light = (q: Node) => string;
+export type Light = (q: Node | 'all') => string;
 export const MARK: Record<ShardId, string> = {
   post: '銀',
   meet: '風',
@@ -77,6 +77,7 @@ export abstract class BoardUi extends CommandUi {
         back,
         all: () =>
           c!.to.z > 45 ? c!.look(q.x, q.y, ZOOM.home) : c!.look(0, 0, c!.whole(this.screen.w, this.screen.h)),
+        advise: () => this.advise(l, light, again),
         light: () => {
           const bad = light(q);
           if (bad) {
@@ -110,7 +111,7 @@ export abstract class BoardUi extends CommandUi {
       tag = (o: Node) => {
         const [k, v] = (Object.entries(o.gifts) as [TraitId, number][])[0] ?? [];
         if (o.boon) return boonText(o.boon, l.gear)[0];
-        return o.ability || o.also ? o.name : `${TRAITS[k].name}<b>${amount(k, v)}</b>`;
+        return o.ability ? o.name : `${TRAITS[k].name}<b>${amount(k, v)}</b>`;
       },
       count = (p: string) => l.web.filter((id) => id.startsWith(p)).length;
     const el = this.open(
@@ -121,10 +122,10 @@ export abstract class BoardUi extends CommandUi {
         },
       ).join('')}</div></div>
       <div class="plate path"><b>結晶盤<small>${l.web.length} / ${NODES.length}　${open < WEB.rings ? `輪${open}まで・次は${open}章の後` : '全ての輪が開いた'}</small></b><button class="wide" data-a="all">全体</button></div>
-      <div class="to-side node-info" style="--c:${colour(q)}"><b>${q.ability || q.boon ? '<small>能力</small>' : ''}${boon ? boon[0] : q.name}</b><em>${on ? '灯っている' : no || '灯せる'}</em><p class="does">${boon ? `${boon[1]}　${giftText(q)}` : q.ability || q.also ? giftText(q) : `${PATHS[q.path].name}の方向`}</p>${diff.length ? `<div class="diff">${diff.slice(0, 6).join('')}</div>` : ''}${on ? '' : `<p>${this.price(l, q.price, true)}</p>`}</div>
+      <div class="to-side node-info" style="--c:${colour(q)}"><b>${q.ability || q.boon ? '<small>能力</small>' : ''}${boon ? boon[0] : q.name}</b><em>${on ? '灯っている' : no || '灯せる'}</em><p class="does">${boon ? `${boon[1]}　${giftText(q)}` : giftText(q)}</p>${diff.length ? `<div class="diff">${diff.slice(0, 6).join('')}</div>` : ''}${on ? '' : `<p>${this.price(l, q.price, true)}</p>`}</div>
       <div class="to-side tabs paths">${AROUND.map((p) => `<button class="btn tab" style="--c:${PATHS[p].color}" data-a="path-${p}" aria-label="${PATHS[p].name}">${PATHS[p].mark}<small>${count(p)}</small></button>`).join('')}</div>
       ${bar.html}
-      <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main${no ? ' off' : ''}" data-a="light">${on ? '灯っている' : '灯す'}</button></div>`,
+      <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn advise" data-a="advise">おすすめ<small>まとめて解放</small></button><button class="btn main${no ? ' off' : ''}" data-a="light">${on ? '灯っている' : '灯す'}</button></div>`,
       'dark board',
       acts,
     );
@@ -146,6 +147,42 @@ export abstract class BoardUi extends CommandUi {
     c.open(l, q, on || no ? [] : [q]);
     c.update(0, this.screen.w, this.screen.h);
     this.roam(el.querySelector('.lattice')!, again);
+  }
+  /** おすすめをまとめて灯す前に、何が増えて、いくら掛かるかを見せる */
+  private advise(l: Life, light: Light, back: () => void) {
+    const L = adviseOf(l);
+    if (!L.length) {
+      this.toast('いま灯せる結晶は無い。お金かカケラをためよう', 1.8);
+      return;
+    }
+    const cost: Price = {};
+    for (const q of L)
+      for (const [k, v] of Object.entries(q.price) as [keyof Price, number][]) cost[k] = (cost[k] ?? 0) + v;
+    const now = this.total(l),
+      next = this.total(l, L),
+      f = (r: Row) => r.v.toLocaleString('ja-JP'),
+      diff = now.flatMap((r, i) =>
+        next[i].v === r.v
+          ? []
+          : [`<span><i>${r.name}</i><b>${f(r)}<u>→</u><strong>${f(next[i])}${r.unit}</strong></b></span>`],
+      ),
+      gain = L.flatMap((q) => [...(q.ability ? [q.name] : []), ...(q.boon ? [boonText(q.boon, l.gear)[0]] : [])]);
+    this.open(
+      `<h2>おすすめ解放</h2><p>いまのお金とカケラで、${L.length}個の結晶をまとめて灯す</p>${gain.length ? `<h3>身につく能力</h3><p class="rk">${gain.join('　')}</p>` : ''}<h3>上がる能力値</h3><div class="gains">${diff.join('')}</div><h3>使う分</h3><p>${this.price(l, cost, true)}</p><div class="row"><button class="btn" data-a="back">やめる</button><button class="btn main" data-a="go">まとめて灯す</button></div>`,
+      'dark',
+      {
+        back,
+        go: () => {
+          const bad = light('all');
+          if (!bad) {
+            for (const q of L) this.cosmos?.spark(q);
+            audio.sfx('clear');
+          }
+          back();
+          this.toast(bad || `${L.length}個の結晶を灯した`, 2);
+        },
+      },
+    );
   }
   /** なぞると盤が動き、2本指で寄る・引く。触れた結晶を選ぶ */
   private roam(pad: HTMLElement, again: () => void) {

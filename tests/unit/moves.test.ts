@@ -74,7 +74,7 @@ describe('武器ごとの技', () => {
   it('攻撃は、どの武器も1撃だけ', () => {
     for (const [id, s] of all) {
       expect(s.attack.hits.length, id).toBe(1);
-      expect(s.attack.cost, id).toBe(0);
+      expect(s.attack.wait, id).toBe(0);
     }
   });
   it('技は武器ごとに6種類あり、どれも最初から使える。最後は奥義', () => {
@@ -84,17 +84,17 @@ describe('武器ごとの技', () => {
       const g = GRAND_TECH[id],
         was = s.techs.at(-1)!;
       expect([g.name, g.grand], id).toEqual([SPECIALS[id].name, true]);
-      expect(g.cost).toBeGreaterThan(was.cost);
-      expect(g.cost).toBeLessThanOrEqual(100);
+      expect(g.wait).toBeGreaterThan(was.wait);
+      expect(g.wait).toBeLessThanOrEqual(7);
       expect(g.dmg, id).toBeGreaterThan(was.area === g.area ? total(was) : 0);
     }
   });
-  it('上の段の技ほど、気力を多く使い、強い', () => {
+  it('上の段の技ほど、待ちが長く、強い', () => {
     for (const [id, s] of all) {
       for (let i = 1; i < s.techs.length; i++) {
-        expect(s.techs[i].cost, `${id} ${s.techs[i].name}`).toBeGreaterThan(s.techs[i - 1].cost);
+        expect(s.techs[i].wait, `${id} ${s.techs[i].name}`).toBeGreaterThan(s.techs[i - 1].wait);
       }
-      expect(s.techs.at(-1)!.cost).toBeLessThanOrEqual(100);
+      expect(s.techs.at(-1)!.wait).toBeLessThanOrEqual(7);
       const solo = s.techs.filter((m) => m.area === 'one').map(total);
       for (let i = 1; i < solo.length; i++) expect(solo[i], id).toBeGreaterThan(solo[i - 1]);
     }

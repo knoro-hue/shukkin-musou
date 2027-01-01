@@ -19,8 +19,7 @@ export interface RunSave {
   /** STAGES の番号 */ stage: number;
   evening: boolean;
   hp: number;
-  gauge: number;
-  /** 闘気。気力と分ける前の保存には無い */ fury?: number;
+  /** 闘気。古い保存には無い */ fury?: number;
   clock: number;
   stats: RunStats;
   /** 位置とカメラの向き [x, z, yaw] */

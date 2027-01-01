@@ -70,7 +70,7 @@ export interface Battle {
   /** 物語や仕事の相手 */ lead: { who?: string; foe: SpoilId };
   field: Stage;
   /** 元の立ち位置と体の具合。保存にも使う */
-  back: { x: number; z: number; dir: number; yaw: number; hp: number; gauge: number; fury: number };
+  back: { x: number; z: number; dir: number; yaw: number; hp: number; fury: number };
   fallen: Fallen[];
   spoils: Spoils | null;
   /** 逃げ出すまでの、主人公の手番（0 なら逃げない） */ limit: number;
@@ -228,7 +228,7 @@ export abstract class BattleFlow extends HomeFlow {
       lesson: false,
       lost: 0,
       field: this.world.stage,
-      back: { x: p.x, z: p.z, dir: p.dir, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge, fury: p.fury },
+      back: { x: p.x, z: p.z, dir: p.dir, yaw: this.world.cam.yaw, hp: p.hp, fury: p.fury },
       fallen: [],
       spoils: null,
       limit: 0,
@@ -638,7 +638,8 @@ export abstract class BattleFlow extends HomeFlow {
     w.practice = b.practice ? 'calm' : null;
     b.fallen = [];
     b.limit = 0;
-    p.reset(0, 3.4, p.hp, p.gauge);
+    // 体力は、戦うたびに全部戻る
+    p.reset(0, 3.4, p.maxHp);
     p.model.closeup = true;
     p.draw(true);
     // 戦う姿の材質も、幕の裏で用意しておく。変わる瞬間に止まらない
@@ -1064,7 +1065,6 @@ export abstract class BattleFlow extends HomeFlow {
     this.ui.closeSheet();
     this.boss = null;
     this.player.hp = this.player.maxHp;
-    this.player.gauge = b.back.gauge;
     this.player.fury = b.back.fury;
     this.setMode('encounter');
     this.hush();
@@ -1142,15 +1142,14 @@ export abstract class BattleFlow extends HomeFlow {
     window.setTimeout(
       () => {
         if (tk !== this.token) return;
-        const p = this.player,
-          { hp, gauge } = p;
+        const p = this.player;
         this.dropBattle();
         if (this.testing) {
           this.ui.slash(false);
           this.openTests();
           return;
         }
-        p.reset(b.back.x, b.back.z, hp, gauge);
+        p.reset(b.back.x, b.back.z, p.maxHp);
         p.dir = b.back.dir;
         this.world.stage.rise(p.x, p.z);
         this.world.cat.come();
@@ -1192,15 +1191,15 @@ export abstract class BattleFlow extends HomeFlow {
     }
     if (foe === 'joker') {
       l.jokers = (l.jokers ?? 0) + 1;
-      this.player.addGauge(100);
+      this.player.addFury(100);
     } else if (foe === 'collector') {
       l.repelled++;
       l.dueDay = l.day + DEBT.beatDays;
       this.ui.report({ label: `取り立てを追い払った！ ${DEBT.beatDays / 7}週間は来ない`, pay: 0, rating: 0 });
     } else if (street) {
       l.sum.street += b.fallen.length;
-      this.player.addGauge(foe === 'jerk' ? 25 : 10);
-      if (foe === 'jerk') this.ui.report({ label: 'スッキリした！ 気力アップ', pay: 0, rating: 0 });
+      this.player.addFury(foe === 'jerk' ? 25 : 10);
+      if (foe === 'jerk') this.ui.report({ label: 'スッキリした！ 闘気アップ', pay: 0, rating: 0 });
       else if (b.crowd) this.ui.toast('集団をどかした！ 道があいた', 1.8);
     } else {
       this.atWork(who, foe);
@@ -1217,7 +1216,7 @@ export abstract class BattleFlow extends HomeFlow {
     if (l.ask && l.ask === who) {
       l.ask = null;
       this.outcome('freed');
-      this.player.addGauge(40);
+      this.player.addFury(40);
       this.ui.toast('残業は消滅した。胸を張って帰ろう', 2.6);
     } else {
       const over = l.phase === 'job' && (by || to),
