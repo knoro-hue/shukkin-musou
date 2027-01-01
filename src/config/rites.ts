@@ -1,3 +1,4 @@
+import { isWin, WIN_RITES, type WinId } from './victory';
 /**
  * 武器の握りではなく、両手の形で決まる動き。魔導書の術。
  * 術は、ここにある形だけを順に使う。
@@ -32,6 +33,7 @@ const RAD = Math.PI / 180,
 const DOWN: V3 = [0.55, -1, -0.15];
 const pair = (h: Hand) => ({ L: h, R: h });
 export type RiteId =
+  | WinId
   | 'book'
   | 'chant'
   | 'aim'
@@ -57,6 +59,7 @@ export type RiteId =
   | 'danceL'
   | 'danceR';
 export const RITES: Record<RiteId, Rite> = {
+  ...WIN_RITES,
   // 構え：開いた本を右手で胸の前に持ち、左手は下げておく
   book: {
     L: { at: [0.34, -0.72, 0.36], palm: [-0.75, -0.5, 0.2], tip: [0, -0.35, 0.9], elbow: DOWN, curl: 0.35 },
@@ -310,6 +313,7 @@ export const DANCE = 1.15;
 /** その姿勢の、手の形。術でないときは null */
 export const riteOf = (pose: string, t: number): RiteId | null =>
   DEEDS[pose] ??
+  (pose.startsWith('key:win') && isWin(pose.slice(4)) ? (pose.slice(4) as WinId) : null) ??
   (pose === 'dance' ? (Math.floor(t / DANCE) % 2 ? 'danceR' : 'danceL') : null) ??
   (pose === 'mind'
     ? 'book'

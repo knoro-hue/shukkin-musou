@@ -87,7 +87,7 @@ export interface Garment extends Gain {
   /** 裾とそで口のゴム編みの色 */ rib?: string;
   /** 横に走る縫い目のふくらみ */ quilt?: boolean;
   /** 太もものポケット */ cargo?: boolean;
-  /** バレル。ひざの外側が樽のように丸くふくらみ、裾で締まる */ barrel?: boolean;
+  /** バレル。ひざの外側が樽のように丸くふくらみ、裾もゆるい */ barrel?: boolean;
   /** 太さ。1 が型紙のまま、小さいほど細い */ width?: number;
   skirt?: SkirtCut;
   shoe?: ShoeCut;
@@ -172,7 +172,7 @@ const WEAR = W({
   easybrown: { part: 'bottom', genre: 'スラックス', name: '焦げ茶のゆったりスラックス', cloth: '折り目のある焦げ茶。まっすぐ太い', price: 9_200, dye: '#4c3a30', from: 'coat', width: 1.5, guard: 0.02 },
   cargopants: { part: 'bottom', genre: 'カーゴ', name: 'ワイドカーゴ', cloth: 'くすんだ緑。太ももに大きなポケット', price: 9_200, dye: '#5f6746', from: 'tweed', width: 1.35, cargo: true, guard: 0.03, hp: 4 },
   widejeans: { part: 'bottom', genre: 'デニム', name: 'ワイドジーンズ', cloth: '色の落ちた藍。太い形', price: 8_800, dye: '#6d8db4', print: 'denim', from: 'tweed', width: 1.45, hp: 10 },
-  barreljeans: { part: 'bottom', genre: 'デニム', name: 'バレルジーンズ', cloth: '濃い藍。ひざで丸くふくらみ、裾で締まる', price: 9_800, dye: '#35527c', print: 'denim', from: 'tweed', barrel: true, hp: 8, speed: 0.01 },
+  barreljeans: { part: 'bottom', genre: 'デニム', name: 'バレルジーンズ', cloth: '濃い藍。ひざで丸くふくらみ、裾はゆったり落ちる', price: 9_800, dye: '#35527c', print: 'denim', from: 'tweed', barrel: true, hp: 8, speed: 0.01 },
   barrelblack: { part: 'bottom', genre: 'バレル', name: '黒のバレルパンツ', cloth: '黒の厚い綿。樽のような丸い形', price: 9_800, dye: '#25262c', from: 'coat', barrel: true, keen: 0.01, hp: 5 },
   barrelecru: { part: 'bottom', genre: 'バレル', name: '生成りのバレルパンツ', cloth: '生成りの綿。丸くふくらむ形', price: 9_800, dye: '#e6dfd0', from: 'coat', barrel: true, shard: 0.03 },
   barrelkhaki: { part: 'bottom', genre: 'バレル', name: 'カーキのバレルパンツ', cloth: 'くすんだ緑の綿。ひざが丸い', price: 9_800, dye: '#6b6f50', from: 'coat', barrel: true, guard: 0.03 },

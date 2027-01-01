@@ -3,7 +3,6 @@ import { garment, readCode, topOf, type Closet, type Garment, type Print, type S
 import type { Raw } from './hair';
 import { BONES } from './motion';
 import type { Props } from './figure';
-import { makeCanvas } from './textures';
 import {
   bareArms,
   camisole,
@@ -14,6 +13,7 @@ import {
   gapOf,
   pendant,
   bibOf,
+  buttonOf,
   throat,
   shirtCollar,
   shoes,
@@ -27,6 +27,7 @@ import {
   type Point,
   type V3,
 } from './blouson';
+import { dropOf, LAPEL, lapels as lapel, outline, shadeShirt, shirtFront } from './lapel';
 
 /**
  * 部位ごとの着せ替え。上着とパンツを別々の一式から取り出して1つの形にまとめ、布の色と柄を塗り替える。
@@ -429,26 +430,35 @@ function dense(r: Raw, most = 0.026, times = 3): Raw {
 }
 /** 形を変えた布の、面の向きを求め直す。型紙の継ぎ目で頂点が分かれていても、同じ場所ならそろえる */
 function facing(r: Raw): Raw {
-  const sum = new Map<string, THREE.Vector3>(),
-    key = (i: number) => [0, 1, 2].map((k) => Math.round(r.pos[i * 3 + k] * 4e3)).join(),
-    [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
-  for (let q = 0; q < r.index.length; q += 3) {
-    a.fromArray(r.pos, r.index[q] * 3);
-    b.fromArray(r.pos, r.index[q + 1] * 3).sub(a);
-    c.fromArray(r.pos, r.index[q + 2] * 3).sub(a);
-    b.cross(c);
+  const n = r.pos.length / 3,
+    P = r.pos,
+    /** 頂点ごとの、同じ場所をまとめた番号 */ id = new Uint32Array(n),
+    seen = new Map<number, number>(),
+    q = (v: number) => Math.round(v * 4e3) + 16384;
+  for (let i = 0; i < n; i++) {
+    const key = (q(P[i * 3]) * 32768 + q(P[i * 3 + 1])) * 32768 + q(P[i * 3 + 2]);
+    let k = seen.get(key);
+    if (k === undefined) seen.set(key, (k = seen.size));
+    id[i] = k;
+  }
+  const sum = new Float64Array(seen.size * 3);
+  for (let t = 0; t < r.index.length; t += 3) {
+    const [a, b, c] = [r.index[t] * 3, r.index[t + 1] * 3, r.index[t + 2] * 3],
+      [bx, by, bz] = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]],
+      [cx, cy, cz] = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]],
+      [x, y, z] = [by * cz - bz * cy, bz * cx - bx * cz, bx * cy - by * cx];
     for (let k = 0; k < 3; k++) {
-      const n = key(r.index[q + k]);
-      sum.set(n, (sum.get(n) ?? new THREE.Vector3()).add(b));
+      const o = id[r.index[t + k]] * 3;
+      sum[o] += x;
+      sum[o + 1] += y;
+      sum[o + 2] += z;
     }
   }
   const nor = r.nor.slice();
-  for (let i = 0; i < nor.length / 3; i++) {
-    const n = sum.get(key(i));
-    if (n && n.lengthSq() > 1e-16)
-      a.copy(n)
-        .normalize()
-        .toArray(nor, i * 3);
+  for (let i = 0; i < n; i++) {
+    const o = id[i] * 3,
+      l = Math.hypot(sum[o], sum[o + 1], sum[o + 2]);
+    if (l > 1e-8) for (let k = 0; k < 3; k++) nor[i * 3 + k] = sum[o + k] / l;
   }
   return { ...r, nor, out: nor.slice() };
 }
@@ -884,7 +894,10 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
       const y = o.p[1],
         low = size.ny - 0.006;
       if (y < low || Math.abs(o.p[0]) > 0.11) return;
-      if (tops(...o.uv)) o.p[1] = low + (y - low) * (o.p[2] < size.nz + 0.03 ? 0.4 : 0.7);
+      // 立体の襟を載せる上着は、首まわりの縁を襟の中へ隠す
+      if (!style && LAPEL[base] && (tops(...o.uv) || inner(...o.uv)))
+        o.p[1] = low + (y - low) * (tops(...o.uv) ? 0.08 : 0);
+      else if (tops(...o.uv)) o.p[1] = low + (y - low) * (o.p[2] < size.nz + 0.03 ? 0.4 : 0.7);
       else if (knit && inner(...o.uv)) o.p[1] = low + (y - low) * 0.3;
     },
     patchwork = (take: (u: number, v: number) => boolean, low: number, high: number) => {
@@ -917,6 +930,8 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
         y < size.ny + 0.03 &&
         (shirt || z > size.nz || y > size.ny - 0.015)
       ) &&
+      // 上着に隠れるシャツの肩は作らない。腕を組むと、襟もとから突き出る
+      !(shirt && LAPEL[base] && inner(u, v) && Math.abs(x) > 0.072 && Math.abs(x) < 0.25) &&
       // シャツの高い襟は外し、低い襟を付け直す
       !(
         shirt &&
@@ -1013,11 +1028,29 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
     if (jewel) pendant(W, front, flesh, jewel, size, 0.075, 0.006);
   } else if (front) {
     const wide = !!jewel && !shut,
-      bare = shirtCollar(W, front, flesh, size, shut, base === 'vest' ? 0.2 : 0.3, wide);
+      bare = shirtCollar(W, front, flesh, size, shut, base === 'vest' ? 0.2 : 0.3, wide, !!LAPEL[base]);
+    if (LAPEL[base] && !shut) shirtFront(W, front, cut, base, LAPEL[base]!, size, size.ny - buttonOf(size, shut, wide));
     if (jewel) pendant(W, front, flesh, jewel, size, shut ? 0.075 : 0.05, shut ? 0.007 : 0.0022, wide ? bare : null);
   } else if (jewel) {
     // 襟ぐりの広い服なら肌の上に、中のシャツがあればその上に載せる
     pendant(W, flesh, flesh, jewel, size, near && !cami ? 0.034 : 0.046, near ? 0.005 : 0.0185, near ? open : null);
+  }
+  // 仕立ての上着の襟。身頃とは別の布で、上から重ねる
+  const notch = style || cami ? null : LAPEL[base];
+  if (notch && front) {
+    const own = new Sewing();
+    own.take(A.raw, tops, (o) => lower(o));
+    const body = own.done();
+    lapel(
+      W,
+      body,
+      new Surface(body, size.ny - 0.42, size.ny + 0.03),
+      cut,
+      base,
+      notch,
+      size,
+      bibOf(front, flesh, size).ring,
+    );
   }
   if (on.ring) finger(W, A.raw, b, garment(on.ring));
   if (on.shoes) shoes(W, A.raw, b, garment(on.shoes), !low?.skirt);
@@ -1055,7 +1088,7 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
     hip = b.legL1[1],
     knee = b.legL2[1],
     foot = b.footL[1];
-  /** バレル：ひざの外側へ丸くふくらませ、裾で締める。内側は、足どうしがぶつからない分だけ */
+  /** バレル：ひざの外側へ丸くふくらませ、裾は締めすぎず、ゆるく落とす。内側は、足どうしがぶつからない分だけ */
   const barrel = (p: V3) => {
     const top = Math.min(hip - 0.03, hem - 0.005),
       t = THREE.MathUtils.clamp((top - p[1]) / (top - foot), 0, 1),
@@ -1064,7 +1097,7 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
       from = p[0];
     if (!t) return;
     const swell = Math.sin(Math.PI * t ** 0.9) ** 0.85;
-    thin(p, () => THREE.MathUtils.lerp(1, 0.6, t ** 1.4) + 0.66 * swell);
+    thin(p, () => THREE.MathUtils.lerp(1, low?.from === 'coat' ? 1.62 : 1.3, t ** 1.2) + 0.5 * swell);
     p[0] += side * 0.034 * swell;
     // 内ももは、元の位置より内へは寄せない
     if ((p[0] - from) * side < 0) p[0] = from + (p[0] - from) * 0.35;
@@ -1492,52 +1525,17 @@ function swatches(g: G, t: Garment) {
     g.fillRect(f(CLOTH[0] - 0.002), f(CLOTH[1] - 0.004), f(CLOTH[2] + 0.004), f(CLOTH[3] + 0.008));
   }
 }
-/** 下襟の形（tools/people/cast.py と tailor.py の値と同じ）。[ボタンの高さの割合, 幅, 剣先か] */
-const LAPEL: Partial<Record<string, [number, number, boolean]>> = {
-  suit: [0.2, 0.044, false],
-  blazer: [0.3, 0.04, false],
-  tweed: [0.28, 0.046, false],
-  double: [0.12, 0.066, true],
-  coat: [0.2, 0.066, false],
-};
 /** つや出しの布の襟と、柄にうもれた襟の線を、下襟の形に沿って描く */
 function lapels(g: G, t: Garment, cut: string) {
   const spec = LAPEL[t.from ?? ''];
   if (!spec || !(t.satin || t.print)) return;
   const S = g.canvas.width,
-    [stance, wide, peak] = spec,
     // 型紙の倍率（1m が貼り絵のどれだけか）。長い外套だけ小さい
     k = t.from === 'coat' ? (cut === 'f' ? 0.3386 : 0.322) : 0.405,
-    drop = (cut === 'f' ? 0.357 : 0.38) * (1 - stance) + 0.012,
+    drop = dropOf(cut, spec.stance),
     v0 = 0.048 * k,
     pt = (x: number, q: number): [number, number] => [(0.109375 + x * k) * S, (v0 + drop * (1 - q) * k) * S],
-    knots = peak
-      ? [
-          [0, 0],
-          [0.407, 0.72],
-          [0.71, 0.98],
-          [0.74, 1.32],
-          [0.755, 0.6],
-          [0.79, 0.84],
-          [1, 0.7],
-        ]
-      : [
-          [0, 0],
-          [0.407, 0.8],
-          [0.71, 1],
-          [0.74, 1.05],
-          [0.755, 0.52],
-          [0.79, 0.86],
-          [1, 0.7],
-        ],
-    out = (q: number) => {
-      const i = Math.max(
-          1,
-          knots.findIndex((n) => n[0] >= q),
-        ),
-        [a, b] = [knots[i - 1], knots[i]];
-      return 0.058 * q ** 0.9 + wide * (a[1] + ((b[1] - a[1]) * (q - a[0])) / (b[0] - a[0]));
-    },
+    out = (q: number) => outline(spec, q),
     N = 50,
     edge = (m: number, to = 1) => {
       for (let i = 0; i <= N * to; i++) g.lineTo(...pt(m * out(i / N), i / N));
@@ -1590,7 +1588,9 @@ function paint(
   const top = on.top ? garment(on.top) : null,
     low = on.bottom ? garment(on.bottom) : null;
   const S = A.image.width,
-    [cv, g] = makeCanvas(S, S),
+    cv = Object.assign(document.createElement('canvas'), { width: S, height: S }),
+    // 染め替えでは何度も画素を読む。描画装置の側に置くと、読むたびに止まる
+    g = cv.getContext('2d', { willReadFrequently: true })!,
     copy = (from: Cloth, r: number[]) => {
       const k = from.image.width,
         q = r.map((v) => Math.round(v * S)) as [number, number, number, number],
@@ -1700,6 +1700,7 @@ function paint(
     )[2],
     ring = on.ring && garment(on.ring),
     chain = on.necklace && garment(on.necklace);
+  if (!top?.style && !top?.cami && base !== 'tweed' && LAPEL[base]) shadeShirt(g, cut, LAPEL[base]!);
   px(SPOTS.shirt, hexOf(linen));
   px(SPOTS.stitch, hexOf(linen.map((v) => v * 0.66)));
   if (ring) {

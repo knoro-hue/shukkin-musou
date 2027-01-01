@@ -191,6 +191,10 @@ export class Held {
   get shaft(): THREE.Object3D | null {
     return this.stowed || this.single ? null : (this.mounts[0]?.part ?? null);
   }
+  /** 革拳の、拳の金具を見せるか。握った形に合わせて作ってあるので、手を開く決めポーズでは外す */
+  knuckles(on: boolean) {
+    if (this.fixed) this.parts.slice(2).forEach((q) => (q.visible = on));
+  }
   /** 片手で振る間。左手を柄に添えない */ single = false;
   /** 左の腰の鞘 */ private waist: THREE.Group | null = null;
   private saya: THREE.Object3D | null = null;
@@ -224,6 +228,7 @@ export class Held {
   }
   /** 手に戻す。戦いの始めに必ず呼ぶ */
   equip() {
+    this.knuckles(true);
     if (this.back) this.mounts[0].stow = this.back;
     this.back = null;
     this.single = false;

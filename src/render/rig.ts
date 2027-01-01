@@ -18,7 +18,7 @@ import { Springs, type Sway } from './spring';
 import { smoothShape } from './smooth';
 import { NEAR } from './tier';
 import type { Avatar } from './vrm';
-import { bareShape, shadeAt, skinTone } from './people';
+import { bareShape, DYED, shadeAt, skinTone } from './people';
 import { DIVE } from '../config/turns';
 /** 1秒に足が回る数の上限 */
 const CADENCE_MAX = 2.05;
@@ -339,8 +339,8 @@ export class CharModel {
         const c = new THREE.Color(hex || '#000');
         v.set(c.r, c.g, c.b, hex ? shadeAt(map, ...at) : 0);
       };
-    put('coat', coat, 0.05, 0.02, 0.34, 0.28);
-    put('pants', pants, 0.45, 0.35, 0.28, 0.19);
+    put('coat', coat, ...DYED.coat);
+    put('pants', pants, ...DYED.pants);
   }
   /** 立ち姿での、関節の高さ */
   jointY(name: string) {
@@ -941,7 +941,8 @@ export class CharModel {
       at.sub(V.set(i ? PALM.x : -PALM.x, PALM.y, PALM.z).applyQuaternion(QB));
       this.grab(i, at, QB, c.k);
     });
-    if (this.grasp !== 'open') {
+    // 決めポーズでは武器をしまってあるので、指は手の形のとおりに開く
+    if (this.grasp !== 'open' && !this.poseName.startsWith('key:win')) {
       const c = this.grasp === 'hilt' ? this.palm.curl : CURL;
       for (const [b, s, n] of FINGERS)
         this.bones[b].quaternion.setFromAxisAngle(AHEAD, s * c[n] * (1 - this.cup * (n ? 0.62 : 0.8)));

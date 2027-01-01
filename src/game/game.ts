@@ -58,6 +58,7 @@ import { WORDS } from '../config/guide';
 import { AutoWalk } from './auto';
 import { Guide } from './guide';
 import { Screen } from '../ui/screen';
+import { dropLooks } from '../render/people';
 import { Ui, type MenuActions } from '../ui/ui';
 import { INTRO, type GoalInfo, type Mode } from './common';
 import { Display } from './display';
@@ -457,6 +458,9 @@ export class Game extends MenuFlow {
     // 描画装置が戻ったら、手放していた下絵と街の影を作り直す
     this.display.canvas.addEventListener('webglcontextrestored', () => {
       Atlas.revive();
+      dropLooks();
+      this.player.outfit = '';
+      this.dress();
       this.world.dropShadow();
       if (this.world.stage && this.def.theme === 'akiba') this.world.bake(this.display.renderer);
       this.display.renew();
@@ -1151,7 +1155,7 @@ export class Game extends MenuFlow {
     this.world.stage.rise(p.x, p.z);
     this.world.stage.update(this.world.time, dt, this.view);
     if (this.mode === 'ending') this.player.cheer();
-    if (this.mode === 'victory') this.player.celebrate(this.victory[0]);
+    if (this.mode === 'victory') this.player.celebrate(this.victory[0], this.posing);
   }
 
   private progress(real: number, g: GoalInfo | null) {

@@ -90,7 +90,18 @@ export class Cat {
   }
 
   /** 舞台（battle/stage.ts）が、毎コマ動かす。null で手を離し、主人公のそばへ戻る */
-  puppet(q: { x: number; y: number; z: number; dir: number; size: number; roll: number; pose: CatPose } | null) {
+  puppet(
+    q: {
+      x: number;
+      y: number;
+      z: number;
+      dir: number;
+      size: number;
+      roll: number;
+      pose: CatPose;
+      /** 動かさずに見せる時刻 */ still?: number;
+    } | null,
+  ) {
     if (!q && this.held) this.come();
     this.held = q;
   }
@@ -137,8 +148,8 @@ export class Cat {
       this.z = q.z;
       this.dir = q.dir;
       this.job = null;
-      this.model.pose(q.pose, this.t);
-      this.sync(dt);
+      this.model.pose(q.pose, q.still ?? this.t);
+      this.sync(q.still === undefined ? dt : Math.max(dt, 0.5));
       return;
     }
     if (this.stage) this.perform(dt);

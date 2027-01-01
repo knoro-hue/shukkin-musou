@@ -46,7 +46,7 @@ const maps = new Map<string, THREE.Texture>(),
   waits = new Map<string, Promise<void>>();
 
 /** 読み込んである人物の貼り絵の全部 */
-export const peopleMaps = () => maps.values();
+export const peopleMaps = () => [...maps].filter(([n]) => !isLook(n)).map(([, t]) => t);
 function half(im: HTMLImageElement): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = im.width >> 1;
@@ -82,10 +82,48 @@ export function loadLook(name: string): Promise<void> {
   return w;
 }
 export const hasLook = (name: string): boolean =>
-  isLook(name) ? needs(name).every(hasLook) : files.has(name) || hasKit(`people/${name}.bin`);
+  isLook(name) ? needs(name).every(hasLook) : (files.has(name) && maps.has(name)) || hasKit(`people/${name}.bin`);
 /** 着せ替えた姿は1つずつ大きな貼り絵を持つので、新しい順に少しだけ残す */
-const LOOKS = 3,
+const LOOKS = 2,
   worn: string[] = [];
+/** 型にした一式の絵。1枚で約9MBになるので、いま着ている分と、直前の分だけを残す。また着るときは端末から読み直す */
+const BASES = 3,
+  used: string[] = [];
+function shed(keep: string[]) {
+  for (const n of keep) {
+    const i = used.indexOf(n);
+    if (i >= 0) used.splice(i, 1);
+    used.push(n);
+  }
+  // はじめから読み込んである物と、街の人が着ている物は残す
+  const spare = used.filter(
+    (n) => !keep.includes(n) && !people.has(n) && !hasKit(`people/${n}.bin`) && !/-suit$/.test(n),
+  );
+  while (used.length > Math.max(BASES, keep.length) && spare.length) {
+    const old = spare.shift()!,
+      t = maps.get(old);
+    used.splice(used.indexOf(old), 1);
+    t?.dispose();
+    if (t) (t.image as HTMLImageElement).src = '';
+    maps.delete(old);
+    files.delete(old);
+    waits.delete(old);
+  }
+}
+/** 描画装置が失われて戻ったとき。下絵は手放してあるので、着ている服を仕立て直す */
+export function dropLooks() {
+  while (worn.length) discard(worn.shift()!);
+}
+function discard(old: string) {
+  const was = maps.get(old);
+  was?.dispose();
+  // 下絵の紙は大きさを0にして、片づけを待たずにメモリを返す（iPhoneは紙の合計に上限がある）
+  if (was) (was.image as HTMLCanvasElement).width = 0;
+  maps.delete(old);
+  people.get(old)?.geo.dispose();
+  people.delete(old);
+  for (const f of forget) f(old);
+}
 /** 捨てるときに、ほかの覚え書きも一緒に消す（figure.ts） */
 export const forget: ((name: string) => void)[] = [];
 function compose(name: string): Source & { hem: number } {
@@ -100,17 +138,15 @@ function compose(name: string): Source & { hem: number } {
   t.anisotropy = 8;
   maps.set(name, t);
   worn.push(name);
-  while (worn.length > LOOKS) {
-    const old = worn.shift()!;
-    const was = maps.get(old);
-    was?.dispose();
-    // 下絵の紙は大きさを0にして、片づけを待たずにメモリを返す（iPhoneは紙の合計に上限がある）
-    if (was) (was.image as HTMLCanvasElement).width = 0;
-    maps.delete(old);
-    people.get(old)?.geo.dispose();
-    people.delete(old);
-    for (const f of forget) f(old);
-  }
+  while (worn.length > LOOKS) discard(worn.shift()!);
+  // 描画装置へ送り終えたら、下絵はもう要らない。同じ絵を二重に持たない
+  t.onUpdate = () => {
+    skinTone(t);
+    for (const q of Object.values(DYED)) shadeAt(t, q[0], q[1], q[2], q[3]);
+    s.canvas.width = 0;
+    t.onUpdate = null;
+  };
+  shed(needs(name));
   return { ...base, raw: s.raw, hem: s.hem };
 }
 
@@ -431,24 +467,35 @@ function drape(g: THREE.BufferGeometry, at: (name: string) => THREE.Vector3) {
     id = (n: string) => BONES.indexOf(n),
     smooth = (v: number) => THREE.MathUtils.smoothstep(v, 0, 1),
     // 布の継ぎ目で頂点が分かれていても、同じ場所の向きをそろえて求める
+    first = pos.array.slice(),
+    /** 頂点ごとの、同じ場所をまとめた番号 */ weld = (() => {
+      const out = new Uint32Array(pos.count),
+        seen = new Map<number, number>(),
+        q = (v: number) => Math.round(v * 5e3) + 16384;
+      for (let i = 0; i < pos.count; i++) {
+        const key = (q(first[i * 3]) * 32768 + q(first[i * 3 + 1])) * 32768 + q(first[i * 3 + 2]);
+        let k = seen.get(key);
+        if (k === undefined) seen.set(key, (k = seen.size));
+        out[i] = k;
+      }
+      return out;
+    })(),
     facing = () => {
-      const sum = new Map<string, THREE.Vector3>(),
-        key = (i: number) =>
-          `${Math.round(first[i * 3] * 5e3)},${Math.round(first[i * 3 + 1] * 5e3)},${Math.round(first[i * 3 + 2] * 5e3)}`,
-        [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+      const sum = new Float32Array(pos.count * 3),
+        A = pos.array;
       for (let i = 0; i < idx.length; i += 3) {
-        a.fromBufferAttribute(pos, idx[i]);
-        b.fromBufferAttribute(pos, idx[i + 1]).sub(a);
-        c.fromBufferAttribute(pos, idx[i + 2]).sub(a);
-        b.cross(c);
+        const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3],
+          [bx, by, bz] = [A[b] - A[a], A[b + 1] - A[a + 1], A[b + 2] - A[a + 2]],
+          [cx, cy, cz] = [A[c] - A[a], A[c + 1] - A[a + 1], A[c + 2] - A[a + 2]];
         for (let k = 0; k < 3; k++) {
-          const q = key(idx[i + k]);
-          sum.set(q, (sum.get(q) ?? new THREE.Vector3()).add(b));
+          const o = weld[idx[i + k]] * 3;
+          sum[o] += by * cz - bz * cy;
+          sum[o + 1] += bz * cx - bx * cz;
+          sum[o + 2] += bx * cy - by * cx;
         }
       }
-      return (i: number) => (sum.get(key(i)) ?? new THREE.Vector3(0, 1, 0)).clone().normalize();
+      return (i: number) => new THREE.Vector3().fromArray(sum, weld[i] * 3).normalize();
     },
-    first = pos.array.slice(),
     was = facing(),
     limb = (['L', 'R'] as const)
       .flatMap((s) => [
@@ -570,6 +617,9 @@ export function bareShape(geo: THREE.BufferGeometry, at: (name: string) => THREE
 }
 /** 顔の肌のだいたいの色（sRGB 0〜1） */
 export function skinTone(map: THREE.Texture): V3 {
+  return (map.userData.skin ??= sampleSkin(map));
+}
+function sampleSkin(map: THREE.Texture): V3 {
   const im = map.image as HTMLImageElement,
     W = im.width,
     [, g] = makeCanvas(8, 8);
@@ -587,8 +637,15 @@ export const mean = (d: Uint8ClampedArray): V3 => {
   return sum.map((v) => v / Math.max(1, n)) as V3;
 };
 
+/** 色を替える布の、貼り絵の中の見本の場所 */
+export const DYED = { coat: [0.05, 0.02, 0.34, 0.28], pants: [0.45, 0.35, 0.28, 0.19] } as const;
 /** 貼り絵の一部の、だいたいの明るさ（色を替えるときの基準） */
 export function shadeAt(map: THREE.Texture, x: number, y: number, w: number, h: number): number {
+  const kept = (map.userData.shade ??= {}) as Record<string, number>,
+    key = [x, y, w, h].join();
+  return (kept[key] ??= sampleShade(map, x, y, w, h));
+}
+function sampleShade(map: THREE.Texture, x: number, y: number, w: number, h: number): number {
   const im = map.image as HTMLImageElement,
     [, g] = makeCanvas(12, 12);
   g.drawImage(im, im.width * x, im.height * y, im.width * w, im.height * h, 0, 0, 12, 12);

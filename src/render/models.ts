@@ -25,7 +25,7 @@ export const heroModel = (cut: 'f' | 'm', outfit = 'suit') => {
       adorn(suitName(cut, outfit), b);
       // 社員証。体の幅に合わせる。ブルゾンには付けない
       if (isShort(suitName(cut, outfit))) return;
-      const [x, y] = cut === 'f' ? [-0.066, 0.16] : [-0.07, 0.27];
+      const [x, y] = cut === 'f' ? [-0.066, 0.16] : [-0.092, 0.225];
       b.box('torso', 0.05, 0.034, 0.006, 0xffffff, { p: [x, y, 0.127] }).box('torso', 0.05, 0.01, 0.008, 0xc81e28, {
         p: [x, y + 0.013, 0.127],
       });

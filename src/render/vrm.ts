@@ -317,6 +317,7 @@ export class VrmBody {
   /** 揺れを数える基準の場所。体の移動の一部だけ付いて動かし、走っても髪と服が暴れないようにする。[髪, 服] */
   private bases = [new THREE.Object3D(), new THREE.Object3D()];
   /** 走る速さ（0〜1）。髪をあおる風の強さ */ private rush = 0;
+  /** 髪を落ち着かせる残りのコマ数 */ calmN = 0;
   private pending = 0;
   private last = new THREE.Vector3(NaN);
   private busy = false;
@@ -1371,7 +1372,12 @@ export class VrmBody {
     // 止まっている間は、元の髪だけ。走る間だけ、下地と細い束を足す
     for (const q of this.layers) q.instanceCount = this.rush > 0.02 ? 3 : 1;
     if (dt) this.blow(this.sway.uBreath.value);
-    this.vrm.update(far ? 0 : dt);
+    if (this.calmN > 0 && dt) {
+      // 姿勢を一瞬で替えた後。前の姿勢から振られた髪を見せず、落ち着いた所から始める
+      this.calmN--;
+      this.vrm.springBoneManager?.reset();
+      for (let i = 0; i < 30; i++) this.vrm.update(1 / 60);
+    } else this.vrm.update(far ? 0 : dt);
     this.tame();
     if (this.gaze) {
       const [yaw, up] = this.gaze,
@@ -1424,6 +1430,10 @@ export class Avatar {
   }
   goHome() {
     this.wear(this.home);
+  }
+  /** 姿勢を一瞬で替えるとき、髪を落ち着かせる */
+  calm() {
+    this.body.calmN = 3;
   }
   tick(...a: Parameters<VrmBody['tick']>) {
     this.body.tick(...a);

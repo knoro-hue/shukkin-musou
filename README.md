@@ -438,6 +438,8 @@ PC の確認用キー：WASD/矢印 = 移動、J/Space = 殴る、1〜9 = 命令
 | 柄の長さと太さ、鍔や柄尻との隙間、手の周りで光を弱める範囲と強さ | `src/config/stance.ts` の `GRIP`（手のひらの幅に対する割合。`glare` だけは m と強さ） |
 | 腰と腕の時間差、体重の移動、のけぞりの上限 | `src/config/stance.ts` の `CHAIN`・`RECOIL` |
 | 勝った後の流れ（余韻、決め台詞の長さ、表情） | `src/config/stance.ts` の `VICTORY` |
+| 決めポーズ（姿勢、猫、カメラ） | `src/config/victory.ts` |
+| 仕立ての上着の襟と、中のシャツの前立て・しわ | `src/render/lapel.ts` |
 | 1撃の5つの段階の比率、軌跡を残す秒数 | `src/config/swings.ts` の `PHASES` |
 | 戦いの背景の明るさと鮮やかさ | `src/config/look.ts` の `BACKDROP` |
 | 武器ごとの攻撃と技（威力・使うやる気・覚えるレベル） | `src/config/moves.ts` |
@@ -606,7 +608,7 @@ README の動画は `node tools/look/record.mjs <出力フォルダ> walk harise
 - **1コマの上限**：重いコマの後も、進むのは1/15秒までです。1コマは同じ長さに分けて進めます（`src/core/clock.ts`）
 - **戦いの調べ方**：`?debug=1&log=1` を付けて開くと、状態が変わるたびに `phase / blend / vfxActive / enemyState / dtMax` を1行で記録します。同じ行は「武器と動きの表示」にも出ます
 - **最後の一撃**：奥義と最終奥義は、最後の一撃の直前に、顔と決め台詞の大きな帯をはさみます（`hud.ts` の `finale`。言葉は `specials.ts`・`artes.ts` の `cry`、無ければ技名）
-- **勝った後**：とどめの余韻 → 上半身に寄って決め台詞（声と縦書きの文字）→ 戦績、と進みます。武器をしまう動きは挟みません。台詞は `heroes.ts` の `win`
+- **勝った後**：とどめの余韻 → 猫と並んだ決めポーズと決め台詞（声と縦書きの文字）→ 戦績、と進みます。武器をしまう動きは挟みません。ポーズは5種（腕組み・片手で顔を覆う・背中越しの視線・暴れる右腕・片ひざの着地）で、同じものは続きません。姿勢・手の形・猫の場所・カメラは `src/config/victory.ts`。台詞は `heroes.ts` の `win`
 - **魔導書の手**：両腕の形だけを `src/config/rites.ts` に位置と向きで書き、腕の骨を合わせます。術は2通りです。ふつうの術は、右を向いて右手の本を読み、顔のカットインの後、体だけを30度相手へ回して左手で放ちます。カットインが終わる時には左手まで差し出し終え、光を集めて一瞬溜め、放つ瞬間に視野・逆光・揺れを強めます（時間割と強さは `src/config/esper.ts`、進行は `src/battle/esper.ts`）。奥義・最終奥義・ユニット奥義は道が別で、始めから終わりまで相手へ正面を向いたまま、本を閉じてしまい、合掌して唱え、力を溜めてから放ちます（`rites.ts` の `square` が、元の動きの半身を打ち消します）
 - **技ごとの光**：どの技にも1つずつ、専用の光があります（`src/render/arts.ts`）。暗転の色・飛ばし方・止まる長さは `src/config/finales.ts`
 - **声**：すべて先に書き出した音源を鳴らします。遊んでいる最中の合成はしません。主人公も敵も、AI の音声合成（Irodori-TTS）です。敵は7種類の声（`manifest.json` の `foes`）を、役回りごとに使い分けます（`src/config/voice.ts` の `voiceKind`）（`src/audio/voice.ts` の `VoiceController`）。音は `BGM`・`SFX`・`VOICE`・`CUTIN_VOICE` に分かれ、カットインの声が鳴る間は曲と効果音を下げます。間隔・同時に鳴る数・優先・響き・抑揚（`FEELS`）・速さの揺らぎ（`SWAY`）は `src/config/voice.ts`。同じ声は続けて鳴らず、読めない音源は無音で進みます

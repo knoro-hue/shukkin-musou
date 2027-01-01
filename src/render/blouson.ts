@@ -342,7 +342,7 @@ export class Trimmer {
   sheet(
     nu: number,
     nv: number,
-    c: Dye | ((p: V3) => [number, number]),
+    c: Dye | ((p: V3, u: number, v: number) => [number, number]),
     f: (u: number, v: number) => V3,
     tile?: (u: number, v: number) => V3,
     line = false,
@@ -368,7 +368,12 @@ export class Trimmer {
         const [tu, tv] = tile ? tile(i / nu, j / nv) : [i / nu, j / nv];
         id.push(
           this.out.add(
-            { p, n: n.toArray() as V3, uv: typeof c === 'function' ? c(p) : spot(c, tu, tv), ...this.bind(p) },
+            {
+              p,
+              n: n.toArray() as V3,
+              uv: typeof c === 'function' ? c(p, i / nu, j / nv) : spot(c, tu, tv),
+              ...this.bind(p),
+            },
             line,
           ),
         );
@@ -1001,6 +1006,7 @@ export function shirtCollar(
   shut: boolean,
   /** 首の付け根から、上着やベストの合わせまでの深さ */ deep: number,
   /** 首飾りが見えるように、第二ボタンまで開けるか */ wide = false,
+  /** 上に仕立ての上着を着るか。襟の先を、上着の襟の内側に収める */ under = false,
 ): Bare {
   const t = new Trimmer(out, s),
     { ny } = z,
@@ -1055,8 +1061,10 @@ export function shirtCollar(
       (u, v) => {
         const k = m > 0 ? u : 1 - u,
           y = lerp(ny - 0.004, ny - 0.1, v),
-          x = lerp(gap(y), 0.082, k);
-        return [m * x, y, zs(x, y) + 0.0012 - 0.004 * smooth(0.055, 0.082, x)];
+          // 上着の下では、腕を前へ出したときに布から突き出ない幅に収める
+          far = under ? 0.064 : 0.082,
+          x = lerp(gap(y), far, k);
+        return [m * x, y, zs(x, y) + 0.0012 - 0.004 * smooth(far - 0.027, far, x)];
       },
     );
     t.sheet(1, 8, 'stitch', (u, v) => {
@@ -1065,37 +1073,61 @@ export function shirtCollar(
       return [m * x, y, zs(x, y) + 0.002];
     });
   }
-  // 折り襟。後ろは首の付け根のすぐ上で折れる
+  // 折り襟。首に沿う台から立ち上がり、外へ折れて、先は胸の上に浮く。布には厚みがある
   const a0 = shut ? 0.05 : wide ? 0.5 : 0.3,
     way = (u: number) => lerp(a0, Math.PI * 2 - a0, u),
     front = (u: number) => smooth(0.72, 1, Math.abs(u * 2 - 1)),
-    leaf = (u: number, v: number): V3 => {
+    TH = 0.0022,
+    leaf = (u: number, v: number, back = 0): V3 => {
       const a = way(u),
         m = u < 0.5 ? 1 : -1,
         f = front(u),
-        b = ring(a, 0.0015),
-        top: V3 = [b[0], b[1] + lerp(0.017, 0.012, f), b[2]],
-        o = ring(a, 0.0125),
-        tip: V3 = [m * (wide ? 0.06 : 0.047), ny - 0.079, 0];
-      tip[2] = zs(tip[0], tip[1]) + 0.005;
+        b = ring(a, 0.0025),
+        top: V3 = [b[0], b[1] + lerp(0.021, 0.017, f), b[2] + 0.003 * f],
+        o = ring(a, under ? 0.0085 : 0.0125),
+        tip: V3 = under ? [m * (wide ? 0.05 : 0.037), ny - 0.085, 0] : [m * (wide ? 0.06 : 0.047), ny - 0.079, 0];
+      tip[2] = zs(tip[0], tip[1]) + 0.0085;
       const end: V3 = [lerp(o[0], tip[0], f), lerp(o[1] - 0.012, tip[1], f), lerp(o[2], tip[2], f)],
         p = [0, 1, 2].map((k) => lerp(top[k], end[k], v)) as V3,
-        puff = 0.0035 * Math.sin(v * Math.PI);
+        // 折り山のすぐ下で、いちばん丸くふくらむ
+        puff = (under ? lerp(0.0025, 0.005, f) : 0.0055) * Math.sin(v ** 0.7 * Math.PI) - back * TH;
       p[0] += Math.sin(a) * puff;
       p[1] += puff * 0.6;
       p[2] += Math.cos(a) * puff;
-      if (f > 0.02) p[2] = Math.max(p[2], zs(p[0], p[1]) + 0.004);
+      if (f > 0.02) p[2] = Math.max(p[2], zs(p[0], p[1]) + 0.0065 - back * TH);
       return p;
     };
-  // 表。裏から見える台は、首に沿わせる
+  // 裏から見える台は、首に沿わせる
   t.sheet(48, 3, 'shirt', (u, v) => {
     const q = leaf(1 - u, 0),
       b = ring(way(1 - u), 0.0005);
     return [0, 1, 2].map((k) => lerp(q[k], b[k], v)) as V3;
   });
-  t.sheet(56, 5, 'shirt', (u, v) => leaf(1 - u, v), undefined, true);
+  // 表 → 縁 → 裏と、ひと続きにする
+  t.sheet(
+    56,
+    12,
+    'shirt',
+    (u, v) => {
+      const i = Math.round(v * 12);
+      return i < 8 ? leaf(1 - u, i / 7) : leaf(1 - u, 1 - (i - 8) / 4, 1);
+    },
+    undefined,
+    true,
+  );
+  // 前の端の、布の切り口。白い襟が白い身頃に溶けないよう、影の色にする
+  for (const u of [0, 1])
+    t.sheet(2, 10, 'stitch', (k, v) => {
+      const d = u ? 1 - k : k,
+        a = leaf(u, v, 1.6),
+        b = leaf(u, v, 0.1),
+        // 首の側は細く、先へ向けて幅を出す
+        w = (u ? 1 : -1) * 0.0022 * d * smooth(0, 0.4, v);
+      return [lerp(b[0], a[0], d) + w, lerp(b[1], a[1], d), lerp(b[2], a[2], d)];
+    });
+  // 縁の内側を走る縫い目
   t.sheet(56, 1, 'stitch', (u, v) => {
-    const p = leaf(1 - u, 0.93 + v * 0.07),
+    const p = leaf(1 - u, 0.87 + v * 0.045),
       a = way(1 - u);
     return [p[0] + Math.sin(a) * 0.0008, p[1], p[2] + Math.max(0.0008, Math.cos(a) * 0.0008)];
   });

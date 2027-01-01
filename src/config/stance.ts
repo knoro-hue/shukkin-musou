@@ -36,7 +36,6 @@ export interface Holster extends Socket {
 }
 export interface Stance {
   /** 構えの姿勢。motion.ts の MAP にある名前 */ idle: string;
-  /** 勝ったときの姿勢 */ win: string;
   /** ふだんの握り。柄の中心を手のひらに合わせる */ gripOffset?: Socket;
   /** 武器の側の、手のひらの中心に来る点。省くと原点 */ hold?: V3;
   /** 突くときの握り。腕の延長に向ける */ thrustGrip?: Socket;
@@ -55,7 +54,6 @@ const PI = Math.PI,
 export const STANCES: Record<StyleId, Stance> = {
   fists: {
     idle: 'idle',
-    win: 'fold',
     hipsOffset: { z: 0.02, y: 0, pitch: 0.05 },
     stanceWidth: 1,
     kneeBendBias: 0.32,
@@ -63,7 +61,6 @@ export const STANCES: Record<StyleId, Stance> = {
   },
   rulers: {
     idle: 'dual',
-    win: 'fold',
     gripOffset: hand(),
     thrustGrip: thrust,
     snap: 0.35,
@@ -75,7 +72,6 @@ export const STANCES: Record<StyleId, Stance> = {
   },
   harisen: {
     idle: 'great',
-    win: 'fold',
     gripOffset: hand(),
     thrustGrip: thrust,
     snap: 0.72,
@@ -88,7 +84,6 @@ export const STANCES: Record<StyleId, Stance> = {
   },
   stapler: {
     idle: 'gun',
-    win: 'fold',
     gripOffset: hand(0, 0, 0, PI + 0.23),
     thrustGrip: hand(0, 0, 0, PI + 0.23),
     hold: [0, -0.03, 0.036],
@@ -96,18 +91,17 @@ export const STANCES: Record<StyleId, Stance> = {
     stanceWidth: 1.05,
     kneeBendBias: 0.4,
     cam: 1,
-    holster: { bone: 'leg*1', p: [0.11, -0.12, 0.02], r: [PI, 0, 0], clear: [0.045, 0, 0] },
+    holster: { bone: 'leg*1', p: [0.035, -0.12, 0.02], r: [PI, 0, 0], clear: [0.02, 0, 0] },
   },
   psy: {
     idle: 'mind',
-    win: 'fold',
     gripOffset: { p: [0.004, 0, 0], r: [0, 0, 0] },
     thrustGrip: { p: [0.004, 0, 0], r: [0, 0, 0] },
     hipsOffset: { z: 0.02, y: 0, pitch: 0 },
     stanceWidth: 1,
     kneeBendBias: 0.3,
     cam: 1.04,
-    holster: { bone: 'hips', p: [0.185, -0.02, -0.07], r: [0, PI / 2, 0], s: 0.8, clear: [0.045, 0, 0] },
+    holster: { bone: 'hips', p: [0.115, -0.04, -0.06], r: [0, PI / 2, 0], s: 0.8, clear: [0.045, 0, 0] },
   },
 };
 /** 腰まわりにふくらみのある上着 */
@@ -129,9 +123,8 @@ export const VICTORY = {
   wait: 0.75,
   /** 手から離れた武器が、鞘の位置へ落ち着くまで */ settle: 0.14,
   pose: 1.9,
-  /** 腕組みの姿を止める時点（秒）。ここから先は動かさない */ still: 0.9,
-  /** カメラを正面から外す角度と、顔をカメラへ戻す角度（rad） */ slant: 0.72,
-  turn: 0.36,
+  /** 姿を止める時点（秒）。ここから先は動かさない */ still: 0.9,
+  /** 顔を、カメラの側へどれだけ回すか（カメラのそれた角度に対する割合） */ turn: 0.6,
   /** 決め顔。口は閉じ、片方の端だけでニヤリと笑う。あごを引いて、上目でカメラを見すえる */ mien: {
     brow: 0.35,
     glare: 0.3,

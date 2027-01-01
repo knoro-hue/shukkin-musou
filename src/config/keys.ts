@@ -3,6 +3,7 @@ import { FIST_BEATS, FIST_KEYS } from './fistkeys';
 import { GREAT_BEATS, GREAT_KEYS } from './greatkeys';
 import { GUN_BEATS, GUN_KEYS } from './gunkeys';
 import { chain, DOWN, haste, OUT, PACE, UNDER, type Key, type V3 } from './key';
+import { WIN_KEYS } from './victory';
 export type { Key } from './key';
 
 /**
@@ -16,6 +17,7 @@ export const KEYS = {
   ...FIST_KEYS,
   ...GREAT_KEYS,
   ...GUN_KEYS,
+  ...WIN_KEYS,
   /** 名乗り。足を開いて腰を落とし、右の拳を引き絞る */
   vow: chain(
     {

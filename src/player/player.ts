@@ -11,6 +11,7 @@ import { BARE, BOOST, FURY, GAP, GUARD } from '../config/turns';
 import { bladeOf, PHASES, timeOf, type Blade, type Phase5, type SwingRef } from '../config/swings';
 import { postureOf } from '../config/posture';
 import { BULKY, STANCES, VICTORY, type VictoryStep } from '../config/stance';
+import type { WinPose } from '../config/victory';
 import { WEAPONS, type GearId, type WeaponId } from '../config/weapons';
 import { audio, vibrate } from '../audio/audio';
 import type { World } from '../combat/world';
@@ -317,7 +318,7 @@ export class Player {
     this.model.load = 0;
   }
   /** 勝った後の動き。step は段 */
-  celebrate(step: VictoryStep) {
+  celebrate(step: VictoryStep, win: WinPose) {
     const m = this.model,
       held = this.weapon?.held,
       S = STANCES[this.styleId];
@@ -330,12 +331,17 @@ export class Player {
       return;
     }
     // 武器は、寄りに切り替わる瞬間に腰や背へ。しまう動きは見せない
-    if (held?.stows && !held.stowed) held.stow();
+    if (held?.stows && !held.stowed) {
+      // 太刀は背中だと刃が肩と腕を突き抜ける。左の腰の鞘へ納める
+      held.sheathe();
+      held.stow();
+    }
+    held?.knuckles(false);
     // 止め絵。息づかいも、まばたきも、口の動きも入れない
     const { mien, turn, still } = VICTORY;
     m.speech = { vowels: [0, 0, 0, 0, 0], mien };
-    m.nod = [mien.chin, -turn, mien.tilt];
-    m.pose(S.win, still, 60);
+    m.nod = [win.chin ?? mien.chin * 0.6, win.face ?? win.cam.yaw * turn, mien.tilt];
+    m.pose(`key:${win.id}`, still, 999);
   }
   /** 向きを変える。max はこのコマで回れる角度 */
   face(dir: number, max: number) {
