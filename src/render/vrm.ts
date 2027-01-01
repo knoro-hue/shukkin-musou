@@ -380,6 +380,7 @@ export class VrmBody {
   private bones: { from: string; name: string; to: THREE.Object3D; pre: THREE.Quaternion; post: THREE.Quaternion }[];
   private tips: { to: THREE.Object3D; axis: THREE.Vector3; open: number; shut: number }[];
   private ease: [THREE.Object3D, number][];
+  /** 指の付け根。[左, 右] */ private knuckles: THREE.Object3D[][];
   private limbs: [THREE.Object3D, THREE.Object3D, THREE.Object3D, string][];
   private hips: THREE.Object3D;
   private rest: THREE.Vector3;
@@ -426,6 +427,9 @@ export class VrmBody {
       }),
     );
     this.limbs = LIMBS.map(([a, b, c, g]) => [at(a)!, at(b)!, at(c)!, g]);
+    this.knuckles = SIDES.map(([, side]) =>
+      ['Index', 'Middle', 'Ring', 'Little'].flatMap((f) => at(`${side}${f}Proximal` as VRMHumanBoneName) ?? []),
+    );
     this.hips = at('hips')!;
     this.rest = this.hips.position.clone();
     vrm.scene.updateMatrixWorld(true);
@@ -1384,7 +1388,10 @@ if (uStage > 0.) { vec3 sn = normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), s
           loose,
         );
       }
-    for (const t of this.tips) put(t.to, END.setFromAxisAngle(t.axis, THREE.MathUtils.lerp(t.open, t.shut, m.gripped)));
+    // 細い握りには、指先を深く巻き付ける
+    const deep = 1 + 0.4 * Math.max(m.clasp[0].k, m.clasp[1].k);
+    for (const t of this.tips)
+      put(t.to, END.setFromAxisAngle(t.axis, THREE.MathUtils.lerp(t.open, t.shut * deep, m.gripped)));
     const redo = () => THREE.Group.prototype.updateMatrixWorld.call(this.group, true);
     redo();
     // 手は武器を握る位置へ、足は床の位置へ届かせる
@@ -1428,6 +1435,18 @@ if (uStage > 0.) { vec3 sn = normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), s
         const x = U.copy(T).sub(mid).dot(side),
           w = Math.abs(x);
         T.addScaledVector(side, -Math.sign(x) * Math.min(w * STANCE.draw, STANCE.most) * k);
+      }
+      if (!leg) {
+        // 握りのある武器は、ゲームの手ではなく、武器のほうへ手を合わせる。手の大きさと腕の長さの違いで、握りが手の外へ出るのを防ぐ
+        const i = g.endsWith('R') ? 1 : 0,
+          hold = m.clasp[i],
+          roots = this.knuckles[i];
+        if (hold.to && hold.k > 0 && roots.length) {
+          const from = new THREE.Vector3();
+          for (const o of roots) from.add(o.getWorldPosition(U));
+          from.divideScalar(roots.length).sub(c.getWorldPosition(U));
+          T.lerp(hold.to.localToWorld(U.copy(hold.at)).sub(from), hold.k);
+        }
       }
       reachTo(a, b, c, T);
       if (k > 0) {

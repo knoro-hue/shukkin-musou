@@ -417,6 +417,8 @@ export class CharModel {
   /** 手の形。fist は握りこぶし、hilt は柄に巻き付ける */ grasp: 'open' | 'fist' | 'hilt' = 'open';
   /** 握りこぶしをほどく度合い（0〜1）。1 で、球を包むように指を丸めた手 */ cup = 0;
   /** 刃を前へ倒すために、手首を曲げる角度。[左, 右] */ readonly cock = [0, 0];
+  /** 見た目の手を寄せる握り。指の付け根を at（握りの座標）へ重ねる。[左, 右] */
+  readonly clasp = [0, 1].map(() => ({ to: null as THREE.Object3D | null, at: new THREE.Vector3(), k: 0 }));
   private gauge: Palm | null = null;
   /** モデルから測った手の寸法 */
   get palm(): Palm {

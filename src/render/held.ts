@@ -341,6 +341,7 @@ export class Held {
       this.fold(this.shut * this.shut * (3 - 2 * this.shut));
     }
     if (this.stowed) {
+      for (const c of this.model.clasp) c.k = Math.max(0, c.k - dt / 0.12);
       this.stowT += dt;
       const k = clamp(this.stowT / VICTORY.settle, 0, 1),
         e = k * k * (3 - 2 * k);
@@ -379,6 +380,14 @@ export class Held {
             .applyQuaternion(equip.quaternion),
         );
       equip.scale.setScalar(a.s ?? 1);
+      if (this.stance.knuckle) {
+        const c = this.model.clasp[side === 'R' ? 1 : 0],
+          on = side === 'R' || this.paired;
+        c.to = equip;
+        c.at.set(...this.stance.knuckle).multiplyScalar(k);
+        c.at.x *= m;
+        c.k = dt > 0 ? clamp(c.k + (on ? dt : -dt) / 0.12, 0, 1) : on ? 1 : 0;
+      }
       part.position.set(0, 0, 0);
       part.quaternion.identity();
       if (this.over) part.quaternion.setFromAxisAngle(P.set(1, 0, 0), Math.PI * this.over);
@@ -464,6 +473,7 @@ export class Held {
       });
   }
   dispose() {
+    for (const c of this.model.clasp) if (this.mounts.some((m) => m.equip === c.to)) ((c.to = null), (c.k = 0));
     this.model.gloves(null);
     this.model.cock.fill(0);
     for (const p of this.saya ? [...this.parts, this.saya] : this.parts) {

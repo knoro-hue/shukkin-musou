@@ -40,6 +40,7 @@ export interface Stance {
   /** 構えの姿勢。motion.ts の MAP にある名前 */ idle: string;
   /** ふだんの握り。柄の中心を手のひらに合わせる */ gripOffset?: Socket;
   /** 武器の側の、手のひらの中心に来る点。省くと原点 */ hold?: V3;
+  /** 見た目の手の、指の付け根が来る点（武器の座標、右手での左右）。書くと、手のほうを武器へ寄せる */ knuckle?: V3;
   /** 突くときの握り。腕の延長に向ける */ thrustGrip?: Socket;
   /** 薙ぎで手首を返す量（0〜1）。溜めでは刃を立てて遅らせ、当たる瞬間にこの分だけ突きの握りへ寄せて刃を相手へ届かせる */ snap?: number;
   /** 反対の手を添えてよい柄の範囲 [刃と逆の端, 刃の側]。主の手からの距離 */ guide?: [number, number];
@@ -89,6 +90,7 @@ export const STANCES: Record<StyleId, Stance> = {
     gripOffset: hand(0, 0, 0, PI + 0.23),
     thrustGrip: hand(0, 0, 0, PI + 0.23),
     hold: [0, -0.03, 0.036],
+    knuckle: [-0.024, -0.022, 0.028],
     hipsOffset: { z: 0.02, y: 0, pitch: 0.03 },
     stanceWidth: 1.05,
     kneeBendBias: 0.4,
