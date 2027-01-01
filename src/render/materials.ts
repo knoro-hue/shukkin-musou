@@ -226,6 +226,15 @@ else {
 export const GONE_PARS = 'uniform float uGone;\n';
 export const GONE_CUT =
   'if (uGone > 0. && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < uGone * 1.06) discard;';
+/**
+ * 変身の境目。uWipe は世界での高さ（-99 で使わない）。vForm が 1 の部品（変わる前）は境目より上、2 の部品（変わった後）は下だけを描く。
+ * 境目のきわは、uWipeC の色で光らせる
+ */
+export const WIPE_PARS = 'uniform float uWipe; uniform vec3 uWipeC; varying float vForm; float wipeAt = 9.;\n';
+export const WIPE_CUT = `if (uWipe > -50.) { float h = cameraPosition.y + (vec4(-vViewPosition, 0.) * viewMatrix).y - uWipe;
+  if ((vForm > .5 && vForm < 1.5 && h < 0.) || (vForm > 1.5 && h > 0.)) discard; wipeAt = abs(h); }`;
+export const WIPE_MIX =
+  'if (uWipe > -50.) gl_FragColor.rgb += uWipeC * (1.6 * smoothstep(.022, 0., wipeAt) + .5 * smoothstep(.13, 0., wipeAt));';
 /** 薄くなるほど、周りの白さに溶ける */
 export const GONE_MIX =
   'if (uGone > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.42, .52, .6), min(1., uGone * 1.3) * .8);';

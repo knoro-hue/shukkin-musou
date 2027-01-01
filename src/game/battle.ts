@@ -27,6 +27,7 @@ import { dressFoe, undressFoes } from '../render/foebody';
 import { BREAK, RANKS } from '../config/turns';
 import { dirTo, pick } from '../core/math';
 import { AVATAR } from '../render/vrm';
+import type { Blaze } from '../render/blaze';
 import { HEROES } from '../config/heroes';
 import { erupt, gather, wreathe, type Span } from '../render/summon';
 import { MORPH, SHOWS } from '../config/flourish';
@@ -417,43 +418,50 @@ export abstract class BattleFlow extends HomeFlow {
     this.ui.versus(null);
     p.conceal();
     p.dir = Math.PI;
+    // 武器は、出す前から小さくしておく。出した瞬間に、元の大きさが見えない
+    p.weapon?.held.grow(0.01);
+    this.spot = p.z;
+    // 猫は、カメラの後ろで待たせる。戦いが始まったら、そばへ戻る
+    w.cat.settle(p.x + 1.5, p.z - 5.5, Math.PI);
+    this.rings = [];
+    p.z = this.spot + MORPH.back;
     w.cam.focus = this.morphCam(0);
     w.cam.cut();
-    if (p.element.kind !== 'water') w.fx.blaze.converge(p.x, 1.1, p.z, 60, 2.6, p.element);
-    w.fx.blaze.circle(p.x, 0.02, p.z, 1.5, p.element, MORPH.burst + 0.5, 3);
-    audio.sfx('warn');
     void audio.voice.load(p.hero);
   }
-  /** 顔に寄って待ち、光と一緒に全身へ引いて、構えた上半身へ寄り直す */
+  /** 立ち止まる場所（z） */ private spot = 0;
+  /** 体を上がっていく魔法陣 */ private rings: ReturnType<Blaze['circle']>[] = [];
+  /** 歩いて来る全身を正面から待ち受け、そのまま切り替えずに、構えた上半身へ寄る */
   private morphCam(t: number) {
     const p = this.player,
       h = p.model.height,
-      at = { x: p.x, z: p.z, hard: true };
-    if (t < MORPH.burst) {
-      const k = t / MORPH.burst;
-      return { ...at, y: h * 0.76, dist: 1.9 - k * 0.3, height: h * 0.72, yaw: p.dir + 0.3 - k * 0.1, fov: 36 };
-    }
-    const q = t - MORPH.burst,
-      a = 1 - (1 - Math.min(1, q / 0.9)) ** 3,
-      c = Math.min(1, Math.max(0, (q - 1.3) / 1.1)),
-      e = c * c * (3 - 2 * c);
+      c = Math.min(1, Math.max(0, (t - MORPH.burst * 0.8) / 1.5)),
+      e = c * c * (3 - 2 * c),
+      // 歩みには、少し遅れて付いていく。近づいて来るのが分かる
+      z = this.spot + (p.z - this.spot) * 0.55;
     return {
-      ...at,
-      y: h * (0.55 + 0.17 * e),
-      dist: 2.9 + 0.5 * a - 1.25 * e,
-      height: h * (0.66 + 0.06 * e),
-      yaw: p.dir - 0.55 + 0.3 * a + 0.5 * e,
-      roll: -0.06 * (1 - e),
+      x: p.x,
+      z,
+      hard: true,
+      y: h * (0.52 + 0.2 * e),
+      dist: 3.5 - 1.35 * e,
+      height: h * (0.5 + 0.22 * e),
+      yaw: p.dir - 0.38 + 0.1 * e,
       fov: 40,
     };
   }
-  /** 変身の体の動き。弾けた後は、戦いの構えにそのまま入る */
+  /** 変身の体の動き。歩いて来て、止まりながら戦いの構えに入る */
   protected morphPose() {
     const p = this.player,
       t = this.modeT;
-    if (t < MORPH.arms) p.keyed('key:veil', t);
+    // 一定の速さで歩き、最後の一歩だけゆるめる
+    const k = Math.min(1, t / MORPH.walk),
+      soft = 0.16,
+      far = k < 1 - soft ? k : 1 - soft / 2 - (1 - k) ** 2 / (2 * soft);
+    p.z = this.spot + MORPH.back * (1 - far / (1 - soft / 2));
+    if (k < 1 - soft * 0.6) p.model.pose('walk', this.world.time, 14);
     else {
-      if (p.weapon) p.weapon.held.strict = false;
+      if (p.weapon) p.weapon.held.strict = true;
       p.model.pose(p.stance, this.world.time, 9);
     }
   }
@@ -483,26 +491,48 @@ export abstract class BattleFlow extends HomeFlow {
       S = SHOWS[p.styleId],
       q = t - MORPH.burst;
     w.cam.focus = this.morphCam(t);
-    if (q < 0.5 && el.kind !== 'water') B.aura(p.x, 0, p.z, el, 0.55, 2);
-    if (this.swing === 0 && q >= 0) {
-      // 光が弾け、スーツが散って、戦う姿になる
-      this.swing = 1;
-      // 先に姿だけ変わる。武器は、このあと手の中に現れる
-      p.change('armed');
-      w.cam.cut();
-      if (el.kind !== 'water') B.pillar(p.x, p.z, 0.75, 7, el, 0.55);
-      B.dome(p.x, 0.9, p.z, 1.9, el, 0.5);
-      B.circle(p.x, 0.02, p.z, 2.4, el, 1.6, 1.6);
-      B.sparks(p.x, 1, p.z, 60, el, 9, 1.3);
-      B.shards(p.x, 1.1, p.z, 22, el, 7);
-      B.light(p.x, p.z, 6, el.a, 2);
-      w.fx.ring(p.x, p.z, 4.5, el.b, 0.5);
-      w.fx.shock(p.x, 1, p.z);
-      w.fx.flash = 0.75;
-      w.fx.addShake(0.4);
-      w.fx.punch(0.6);
-      audio.sfx('break');
-      vibrate([30, 20, 80]);
+    if (this.swing === 0 && t >= MORPH.rise) {
+      const k = Math.min(1, (t - MORPH.rise) / (MORPH.burst - MORPH.rise)),
+        top = p.model.height + 0.12,
+        y = top * (0.35 * k + 0.65 * k * k * (3 - 2 * k));
+      if (!this.rings.length) {
+        // 足元に陣が開く
+        const sec = MORPH.burst - MORPH.rise;
+        this.rings = [
+          B.circle(p.x, 0.02, p.z, 1.05, el, sec * 1.45, 2.4),
+          B.circle(p.x, 0.02, p.z, 0.72, el, sec * 1.45, -3.4),
+        ];
+        w.fx.ring(p.x, p.z, 2.2, el.b, 0.5);
+        audio.sfx('charge');
+        audio.cue(VOICE_OF[el.kind], 0.5, 0.8);
+      }
+      // 陣は歩く体に付いて上がり、通り過ぎた所から衣装に変わる
+      this.rings.forEach((c, i) => c.mesh.position.set(p.x, Math.max(0.03, y - i * 0.1), p.z));
+      AVATAR.body?.wipe(y, el.a);
+      for (let i = 0; i < 3; i++) {
+        const a = Math.random() * 6.283,
+          r = 0.35 + Math.random() * 0.6;
+        B.puff(
+          p.x + Math.cos(a) * r,
+          y,
+          p.z + Math.sin(a) * r,
+          [0, 0.5 + Math.random() * 1.1, 0],
+          0.45,
+          0.03,
+          i ? el.a : el.b,
+          2.4,
+        );
+      }
+      if (k >= 1) {
+        // 頭の上へ抜けて、変わり終える
+        this.swing = 1;
+        p.change('armed');
+        B.light(p.x, p.z, 5, el.a, 1.5);
+        B.sparks(p.x, top, p.z, 26, el, 4, 1);
+        w.fx.flash = 0.16;
+        audio.cue('draw', 0.6);
+        vibrate([20, 20, 40]);
+      }
     }
     const held = p.weapon?.held,
       dt = this.passed(t),
@@ -772,6 +802,11 @@ export abstract class BattleFlow extends HomeFlow {
   /** 戦い始める */
   private engage() {
     const b = this.battle!;
+    // 歩いて来る途中で飛ばしても、立ち位置から始める
+    if (b.step === 'morph') {
+      this.player.z = this.spot;
+      this.world.cat.come();
+    }
     this.ui.versus(null);
     this.world.cam.focus = null;
     this.world.cam.yaw = 0;

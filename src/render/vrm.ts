@@ -4,7 +4,7 @@ import { haircut } from './haircut';
 import { Face, type Mien } from './mien';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { VRM, VRMHumanBoneName } from '@pixiv/three-vrm';
-import { GLOSS, GONE_CUT, GONE_MIX, GONE_PARS, HAIR_FLOW, HAIR_MARK } from './materials';
+import { GLOSS, GONE_CUT, GONE_MIX, GONE_PARS, HAIR_FLOW, HAIR_MARK, WIPE_CUT, WIPE_MIX, WIPE_PARS } from './materials';
 import type { CharModel } from './rig';
 import { caster } from './shade';
 import { Springs, still, type Sway } from './spring';
@@ -312,6 +312,8 @@ export class VrmBody {
   private flash = { value: new THREE.Vector4() };
   private glow = { value: new THREE.Color(0) };
   private dark = { value: 0 };
+  /** 変身の境目の高さと色 */ private edge = { value: -99 };
+  private edgeC = { value: new THREE.Color(0) };
   /** 束ごとのしなり。ゲームの骨に付いたばね（spring.ts）の値を借りる */ private sway = {
     uHair: { value: still().hair.value },
     uLag: { value: still().lag.value },
@@ -661,6 +663,7 @@ export class VrmBody {
   }
   /** 姿を替える */
   turn(form: Form) {
+    this.edge.value = -99;
     this.form = form;
     for (const f of ['suit', 'armed'] as const) for (const o of this.forms[f]) o.visible = f === form;
   }
@@ -797,6 +800,8 @@ export class VrmBody {
         uDark: this.dark,
         uMark: HAIR_MARK,
         uGone: this.gone,
+        uWipe: this.edge,
+        uWipeC: this.edgeC,
       });
       // 素材の輪郭線は髪の毛より細く、離れると黒い点々にちらつく。ふだんは描かず、カットインの顔でだけ描く（beauty.ts）
       if ((s as MToon & { isOutline?: boolean }).isOutline) s.visible = false;
@@ -804,15 +809,18 @@ export class VrmBody {
       s.fragmentShader =
         'uniform vec4 uHit; uniform vec3 uGlowUp; uniform float uDark, uMark;\n' +
         GONE_PARS +
+        WIPE_PARS +
         s.fragmentShader
           .slice(0, end)
-          .replace(/void main\(\) ?\{/, (q) => `${q}\n${GONE_CUT}`)
+          .replace(/void main\(\) ?\{/, (q) => `${q}\n${GONE_CUT}\n${WIPE_CUT}`)
           .replace(
             '#include <tonemapping_fragment>',
             `{ vec3 c = gl_FragColor.rgb * ${TONE.gain}; float m = max(c.r, max(c.g, c.b)), k = ${TONE.knee}, top = ${TONE.top}; if (m > k) c *= (k + (top - k) * (1. - exp(-(m - k) / (top - k)))) / m; gl_FragColor.rgb = c; }
 ` +
               'gl_FragColor.rgb = mix(gl_FragColor.rgb * (1. - uDark) + uGlowUp, uHit.rgb, uHit.a);\n' +
               GONE_MIX +
+              '\n' +
+              WIPE_MIX +
               '\n#include <tonemapping_fragment>',
           ) +
         // 房や服の重なりに、仕上げの線を引かせない
@@ -859,10 +867,11 @@ export class VrmBody {
       }
       Object.assign(s.uniforms, this.sway);
       s.vertexShader =
-        `attribute vec4 aHair; uniform float uBreath, uTurned, uWave; varying vec3 vLock;\n${HAIR_FLOW}` +
+        `attribute vec4 aHair; attribute float aForm; uniform float uBreath, uTurned, uWave; varying vec3 vLock; varying float vForm;\n${HAIR_FLOW}` +
         s.vertexShader.replace(
           '#include <morphtarget_vertex>',
           `#include <morphtarget_vertex>
+          vForm = aForm;
           vLock = vec3(fract(aHair.z * 5.17), aHair.x, step(.0001, abs(aHair.x) + aHair.z));
           // 全部の束がそろって、毛先だけわずかに揺れる
           if (aHair.x > 0.) transformed += hairFlow(vec4(aHair.xy, .618, aHair.w), uBreath, .25) * aHair.x * aHair.x * uWave * vec3(uTurned, 1., uTurned);`,
@@ -893,7 +902,23 @@ export class VrmBody {
       if ((o as THREE.SkinnedMesh).isSkinnedMesh)
         (o as THREE.SkinnedMesh).boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2);
     });
+    // どちらの姿の部品か。変身の境目で、片方ずつ描くのに使う（書いていない部品は 0 で、いつも描く）
+    for (const [f, n] of [
+      ['suit', 1],
+      ['armed', 2],
+    ] as const)
+      for (const o of this.forms[f]) {
+        const g = (o as THREE.SkinnedMesh).geometry;
+        if (!g || g.hasAttribute('aForm') || !meshes.includes(o as THREE.SkinnedMesh)) continue;
+        g.setAttribute('aForm', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(n), 1));
+      }
     this.turn(this.form);
+  }
+  /** スーツから戦う姿へ、y の高さまで下から変える */
+  wipe(y: number, color: number) {
+    this.edge.value = y;
+    this.edgeC.value.set(color);
+    for (const f of ['suit', 'armed'] as const) for (const o of this.forms[f]) o.visible = true;
   }
   /** 揺れの骨と、元の向き、そこから曲がってよい角度（rad） */
   private bends: [THREE.Object3D, THREE.Quaternion, number][] = [];
@@ -1227,6 +1252,10 @@ export class Avatar {
   /** 姿を替える */
   turn(form: Form) {
     this.body.turn(form);
+  }
+  /** 下から y の高さまで、戦う姿に変える。終わったら turn で決める */
+  wipe(y: number, color: number) {
+    this.body.wipe(y, color);
   }
   get id() {
     return this.body.id;

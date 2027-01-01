@@ -782,7 +782,7 @@ export class Game extends MenuFlow {
     for (const f of w.foes)
       if (f instanceof Mob && !(f === this.star && this.mode === 'intro')) {
         f.dir = f.dirToPlayer;
-        f.model.pose('idle', w.time + f.slot, 12);
+        f.model.pose(f.idlePose, w.time + f.slot, 12);
         f.sync(real);
       }
     if (this.boss && this.mode !== 'intro') {
