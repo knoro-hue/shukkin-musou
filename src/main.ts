@@ -25,14 +25,15 @@ try {
   const boot = document.getElementById('boot'),
     bar = boot?.querySelector('i'),
     text = boot?.querySelector('span'),
+    // 場所や中身の名前は出さない。何をしているかだけを、英語で短く見せる
     show = (k: number, what: string) => {
       if (bar) bar.style.transform = `scaleX(${k})`;
-      if (text) text.textContent = `準備中　${what}`;
+      if (text) text.textContent = what ? `${what} LOADING` : 'READY';
     };
-  show(0.02, '素材');
+  show(0.02, 'DATA');
   // 本体は素材を使いながら組み立つので、素材がそろってから読み込む
-  await loadKit((k) => show(0.02 + k * 0.38, '素材'));
-  show(0.4, '人物');
+  await loadKit((k) => show(0.02 + k * 0.38, 'DATA'));
+  show(0.4, 'CHARACTER');
   const { boot: start } = await import('./boot');
   await start(root, (k, what) => show(0.45 + k * 0.55, what));
   boot?.remove();

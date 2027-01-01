@@ -534,16 +534,16 @@ export class Game extends MenuFlow {
     };
     const steps: [string, () => unknown][] = [
       [
-        '街の絵',
+        'GRAPHIC',
         () => {
           for (const n of pictures) display.renderer.initTexture(photoTexture(n));
           display.post.warm();
         },
       ],
-      ['18階', place('office')],
-      ['最上階', place('top')],
-      ['自宅', place('home')],
-      ['秋葉原', place('akiba')],
+      ['MAP', place('office')],
+      ['MAP', place('top')],
+      ['MAP', place('home')],
+      ['MAP', place('akiba')],
     ];
     for (const [i, [name, run]] of steps.entries()) {
       progress(i / steps.length, name);
