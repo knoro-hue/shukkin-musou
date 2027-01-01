@@ -12,7 +12,8 @@ import { armName, armOf, armState, slotsOf } from '../life/arms';
 import type { AvatarDef, Colors, DyeId } from '../config/avatars';
 import { CHECK, CHECKS, nextCheck } from '../config/check';
 import { NODES } from '../config/crystal';
-import { offlineNote } from '../save/offline';
+import { audio } from '../audio/audio';
+import { offline } from '../save/offline';
 import { boardOpen } from '../life/coach';
 import { BOSSES, BOSS_ORDER, type BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
@@ -99,19 +100,34 @@ export class Ui extends TestUi {
   cover(go: () => void) {
     const again = () => this.cover(go);
     this.open(
-      `<div class="keyart"></div><img class="logo" src="${LOGO}" alt="${WORLD.title}${WORLD.titleNote}"><button class="go" data-a="go">スタート</button><div class="foot">${installed() ? '' : '<button data-a="home">ホームに追加</button>'}<button data-a="rights">権利表記</button></div><p class="offline">${offlineNote()}</p><small>&copy;2027 ${WORLD.title}</small>`,
+      `<div class="keyart"></div><img class="logo" src="${LOGO}" alt="${WORLD.title}${WORLD.titleNote}"><button class="go" data-a="go">スタート</button><div class="foot">${installed() ? '' : '<button data-a="home">ホームに追加</button>'}<button data-a="rights">権利表記</button></div><div class="full">${this.fullHtml()}</div><small>&copy;2027 ${WORLD.title}</small>`,
       'cover',
       {
         go,
         rights: () => this.credits(again, '権利表記'),
         home: () => install() || this.homeGuide(again),
+        full: () => offline.start(),
       },
     );
   }
-  /** オフラインの準備の進み具合を書き替える */
+  /** 全データのダウンロード。押したときだけ始め、終わっていれば、電波なしで開けることだけを知らせる */
+  private fullHtml() {
+    const { able, state, k } = offline;
+    if (state === 'ready') return '<span>オフライン起動可能</span>';
+    if (!able) return '';
+    if (state === 'busy')
+      return `<span>ダウンロード中 ${Math.floor(k * 100)}%<i style="transform:scaleX(${k.toFixed(3)})"></i></span>`;
+    return `<button data-a="full">${state === 'stuck' ? 'ダウンロードを再開' : '全データダウンロード'}<em>${state === 'stuck' ? '途中で止まりました' : '電波なしで遊べる（約50MB）'}</em></button>`;
+  }
+  /** ダウンロードの進み具合を書き替える */
   offline() {
-    const p = this.sheet?.el.querySelector('.offline');
-    if (p) p.textContent = offlineNote();
+    const p = this.sheet?.el.querySelector('.full');
+    if (!p) return;
+    p.innerHTML = this.fullHtml();
+    p.querySelector('button')?.addEventListener('click', () => {
+      audio.sfx('ui');
+      offline.start();
+    });
   }
   /** ホーム画面に追加する手順 */
   private homeGuide(back: () => void) {
@@ -139,7 +155,7 @@ export class Ui extends TestUi {
         run
           ? item('cont', '続きから', 'CONTINUE', run.note, true) + item('new', 'はじめから', 'NEW GAME')
           : item('new', 'はじめから', 'NEW GAME', '', true)
-      }${item('set', '環境設定', 'SETTINGS')}${item('dev', '開発者モード', 'DEVELOPER')}</div><p class="offline">${offlineNote()}</p>`,
+      }${item('set', '環境設定', 'SETTINGS')}${item('dev', '開発者モード', 'DEVELOPER')}</div>`,
       'front',
       {
         // ふつうと「強くて」の両方の保存があれば、どちらを続けるか選ぶ

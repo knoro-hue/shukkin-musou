@@ -49,16 +49,11 @@ export async function prune(on: string, paths: string[]) {
     // 端末の保存が使えない開き方では、消す物もない
   }
 }
-/** 残りを、遊んでいる裏で1つずつ端末に入れる。古い版の素材は消す */
-export async function stockAll(paths: string[]): Promise<boolean> {
+/** 前の番号の置き場を、まるごと消す */
+export async function tidyShelf() {
   try {
-    await navigator.storage?.persist?.();
-    const shelf = await caches.open(SHELF);
-    for (const p of paths) if (!(await shelf.match(`${import.meta.env.BASE_URL}${p}`))) await stocked(p);
     for (const k of await caches.keys()) if (k.startsWith('shukkin-assets-') && k !== SHELF) await caches.delete(k);
-    return true;
-  } catch (e) {
-    console.info('素材を端末に入れられませんでした', e);
-    return false;
+  } catch {
+    // 端末の保存が使えない開き方では、消す物もない
   }
 }

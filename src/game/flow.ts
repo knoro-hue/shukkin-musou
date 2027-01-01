@@ -313,8 +313,8 @@ export abstract class Flow {
       ...(WARDROBE ? OUTFIT_IDS.flatMap((o) => ['bin', 'webp'].map((x) => `people/${this.kit.cut}-${o}.${x}`)) : []),
     ];
     offline.changed = () => this.ui.offline();
+    offline.start = () => void goOffline(kept);
     await checkOffline(kept);
-    void goOffline(kept);
   }
 
   /**
