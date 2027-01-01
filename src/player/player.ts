@@ -17,7 +17,8 @@ import type { World } from '../combat/world';
 import { angDiff, damp, dirTo, lerp, rand, turnTo } from '../core/math';
 import type { Foe, Hit } from '../battle/foe';
 import { ARTES } from '../config/artes';
-import { GIFT, type GiftId, type NodeId } from '../config/arms';
+import { GIFT, type GiftId } from '../config/arms';
+import type { BoonId } from '../config/crystal';
 import { SPECIALS, totalDamage, type SpecialDef } from '../config/specials';
 import type { KeyId } from '../config/keys';
 import { PLAIN, type Arm } from '../life/arms';
@@ -156,7 +157,7 @@ export class Player {
   /** 気力の上限。限界突破で増える */
   get gaugeTop() {
     return (
-      PLAYER.gaugeMax + (this.mine.nodes.includes('zeal3') ? BOOST.cap : 0) + Math.round(this.traits.int * INT_CAP)
+      PLAYER.gaugeMax + (this.mine.boons.includes('zeal3') ? BOOST.cap : 0) + Math.round(this.traits.int * INT_CAP)
     );
   }
   /** 最終奥義に使う闘気。結晶盤で軽くなる */
@@ -181,7 +182,7 @@ export class Player {
     return this.arm.fx[id] ?? 0;
   }
   /** 不死鳥で立ち上がれる、残りの回数 */ lives = 0;
-  has = (n: NodeId) => this.arm.nodes.includes(n);
+  has = (n: BoonId) => this.arm.boons.includes(n);
   gift(g: GiftId) {
     return this.arm.gifts.includes(g);
   }

@@ -4,7 +4,7 @@ import { caresLeft, feed, tend } from '../../src/life/cats';
 import { tire } from '../../src/life/fatigue';
 import { actsLeft, cook, drill, wash } from '../../src/life/training';
 import { describe, expect, it } from 'vitest';
-import { GEAR_IDS, NODE_IDS, RANK_MAX, SHARD_IDS } from '../../src/config/arms';
+import { GEAR_IDS, LR_MAX, RANK_MAX, SHARD_IDS } from '../../src/config/arms';
 import { REWARD } from '../../src/config/battle';
 import { DELTA, LIFE } from '../../src/config/life';
 import { NODES } from '../../src/config/crystal';
@@ -40,7 +40,7 @@ describe('強くてニューゲーム', () => {
     expect(l.money).toBe(PLUS.money);
     for (const id of SHARD_IDS) expect(l.shards[id]).toBeGreaterThanOrEqual(PLUS.shards);
     expect(perfect(l, 'fists')).toBe('');
-    expect(armState(l, 'fists').nodes).toEqual(NODE_IDS);
+    expect(armState(l, 'fists').rank).toBe(LR_MAX);
     expect(perfect(l, 'fists')).not.toBe('');
   });
   it('鍛錬・シャワー・料理・猫の世話の回数と疲労度は、補充しても元に戻らない', () => {

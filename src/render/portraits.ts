@@ -153,19 +153,9 @@ function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: 
   back.dispose();
   return { rt, W, H };
 }
-/**
- * 名のある相手の、カットインの顔。戦いに立っているその人を借りて、幕の裏で1枚だけ描く。
- * 下からの光で影を濃くし、見下ろす角度で写す
- */
-export function renderMenace(r: THREE.WebGLRenderer, m: CharModel, el: Element): string {
-  const W = 1180,
-    H = 560,
-    rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }),
-    home = m.group.parent,
-    was = { p: m.group.position.clone(), r: m.group.rotation.clone() };
-  rt.texture.colorSpace = THREE.SRGBColorSpace;
+/** 下から照らす、にらみ顔の灯り */
+export function menaceRig(el: { a: number; b: number }) {
   const scene = new THREE.Scene(),
-    cam = new THREE.PerspectiveCamera(24, W / H, 0.05, 60),
     sun = new THREE.DirectionalLight(0xffffff, 2),
     under = new THREE.DirectionalLight(el.a, 2.4),
     back = new THREE.DirectionalLight(el.b, 2);
@@ -173,6 +163,21 @@ export function renderMenace(r: THREE.WebGLRenderer, m: CharModel, el: Element):
   under.position.set(-2, -2.4, 2);
   back.position.set(-2.4, 2, -2.4);
   scene.add(sun, under, back, new THREE.HemisphereLight(0xc0c8e0, 0x402030, 0.9));
+  return scene;
+}
+/**
+ * 名のある相手の、カットインの顔。戦いに立っているその人を借りて、幕の裏で1枚だけ描く。
+ * 下からの光で影を濃くし、見下ろす角度で写す
+ */
+export async function renderMenace(r: THREE.WebGLRenderer, m: CharModel, el: Element): Promise<string> {
+  const W = 1180,
+    H = 560,
+    rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }),
+    home = m.group.parent,
+    was = { p: m.group.position.clone(), r: m.group.rotation.clone() };
+  rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const scene = menaceRig(el),
+    cam = new THREE.PerspectiveCamera(24, W / H, 0.05, 60);
   const old = r.getRenderTarget(),
     clear = r.getClearColor(new THREE.Color()),
     alpha = r.getClearAlpha(),
@@ -201,15 +206,14 @@ export function renderMenace(r: THREE.WebGLRenderer, m: CharModel, el: Element):
   r.setClearColor(0x000000, 0);
   r.clear();
   r.render(scene, cam);
-  const out = grab(r, rt, W, H);
-  rt.dispose();
   r.setRenderTarget(old);
   r.setClearColor(clear, alpha);
   home?.add(m.group);
   m.group.position.copy(was.p);
   m.group.rotation.copy(was.r);
-  for (const l of [sun, under, back]) l.dispose();
-  return out;
+  scene.traverse((o) => (o as THREE.Light).isLight && (o as THREE.Light).dispose());
+  // 描き終わりを待つ間も、幕の上の動きを止めない
+  return (await picture(r, rt, W, H)).src;
 }
 /** その場で描いて、出来上がるまで待つ。先に用意できていないときだけ使う */
 export function renderCutin(
@@ -232,8 +236,12 @@ export async function renderCutinLater(
   el: Element,
   shot: BandShot = BAND_SHOT,
 ) {
-  const { rt, W, H } = shootCutin(r, cut, outfit, el, shot),
-    px = new Uint8Array(W * H * 4);
+  const { rt, W, H } = shootCutin(r, cut, outfit, el, shot);
+  return picture(r, rt, W, H);
+}
+/** 描いた絵を、遊びを止めずに取り出す */
+async function picture(r: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, W: number, H: number) {
+  const px = new Uint8Array(W * H * 4);
   await r.readRenderTargetPixelsAsync(rt, 0, 0, W, H, px).finally(() => rt.dispose());
   const blob = await new Promise<Blob | null>((done) => sheet(px, W, H).toBlob(done, 'image/png'));
   if (!blob) throw new Error('カットインの絵を作れない');

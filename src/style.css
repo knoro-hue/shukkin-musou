@@ -1116,6 +1116,43 @@ button {
   height: 100%;
   pointer-events: none;
 }
+/* 幕の裏で支度をする間の合図。すぐ開くときは見せない */
+#veil {
+  position: absolute;
+  inset: 0;
+  z-index: 17;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  pointer-events: none;
+  animation: veil 0.3s 0.55s backwards;
+}
+#veil.hide {
+  display: none;
+}
+#veil b {
+  font: 400 18px/1 var(--latin);
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  color: #e8f4fb;
+}
+#veil i {
+  width: 220px;
+  height: 2px;
+  background: linear-gradient(90deg, #7fc8ff00, #d8f0ff 50%, #7fc8ff00) 0 0 / 50% 100% no-repeat #7fc8ff26;
+  animation: sweep 1.1s ease-in-out infinite alternate;
+}
+@keyframes veil {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sweep {
+  to {
+    background-position: 100% 0;
+  }
+}
 /* 戦績 */
 .sheet.spoils:not(.dim):not(.dark):not(.pick):not(.hub) {
   background: linear-gradient(transparent 40%, #060b1490 54%, #060b14f0 70%);

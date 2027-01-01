@@ -1,4 +1,3 @@
-import { BONES } from '../render/motion';
 import { painted } from '../render/paint';
 import * as THREE from 'three';
 import { GeoBag } from '../render/geo';
@@ -188,12 +187,7 @@ export class Steam {
   }
 }
 
-/** 腕の骨の番号：左の上腕の番号と、左右の差（render/motion.ts の BONES の並び） */
-const ARM_AT = [BONES.indexOf('armL1'), BONES.indexOf('armR1') - BONES.indexOf('armL1')];
-/**
- * 磨りガラス越しに見える主人公。髪と肌はいまの色のまま、服は白いバスタオルに替えて別の絵へ写し、
- * 奥のシャワー室の景色と重ねて、ガラスの面で少しにじませる
- */
+/** 磨りガラス越しの人影。組み替えはせず、いまの姿を淡い1色の影として写す */
 export class Shadow {
   readonly mesh: THREE.Mesh;
   on = false;
@@ -338,47 +332,15 @@ export class Shadow {
     who.visible = seen;
     this.mesh.visible = true;
   }
+  /** 湯気の向こうの人影。服や肌の柄は写さず、淡い1色の影にする */
   private flat(q: THREE.Material): THREE.Material {
     let k = this.ink.get(q);
     if (!k) {
-      const { map = null, color } = q as THREE.MeshToonMaterial,
-        // 着ている服は、バスタオル姿に替える
-        towel = (q as THREE.MeshToonMaterial).isMeshToonMaterial === true;
-      k = new THREE.MeshLambertMaterial({
-        side: q.side,
-        map,
-        color: color ?? 0xffffff,
-        transparent: q.transparent,
-        alphaTest: q.alphaTest ? 0.2 : 0,
-      });
-      if (towel) {
-        // 胸元からひざまでは白いタオル。肩・腕・すねだけを肌の色にする
-        Object.assign(k, { map: null, alphaTest: 0, color: new THREE.Color(0xffffff) });
-        k.onBeforeCompile = (s) => {
-          s.vertexShader = s.vertexShader
-            .replace('#include <common>', '#include <common>\nvarying float vArm, vHigh;')
-            .replace(
-              '#include <begin_vertex>',
-              `#include <begin_vertex>
-            vHigh = position.y; vArm = 0.;
-            for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++) {
-              float b = skinIndex[i] - ${ARM_AT[0]}. - float(k) * ${ARM_AT[1]}.;
-              vArm += step(-.5, b) * step(b, 4.5) * skinWeight[i];
-            }`,
-            );
-          s.fragmentShader = s.fragmentShader
-            .replace('#include <common>', '#include <common>\nvarying float vArm, vHigh;')
-            .replace(
-              '#include <color_fragment>',
-              `float bare = max(smoothstep(.4, .6, vArm), max(step(1.25, vHigh), step(vHigh, .52)));
-            diffuseColor.rgb = mix(vec3(.74, .78, .82), vec3(.86, .6, .48), bare);`,
-            );
-        };
-      }
+      k = new THREE.MeshLambertMaterial({ side: q.side, color: 0xc9d2dc });
       this.ink.set(q, k);
     }
-    // 輪郭線と、影を落とすだけの物は写さない。着替えの途中で変わるので、毎回合わせる
-    k.visible = q.visible && q.colorWrite && q.side !== THREE.BackSide;
+    // 輪郭線と、影を落とすだけの物は写さない。着替えで変わるので、毎回合わせる
+    k.visible = q.visible && q.colorWrite && q.side !== THREE.BackSide && !/Outline/.test(q.name);
     return k;
   }
   dispose() {

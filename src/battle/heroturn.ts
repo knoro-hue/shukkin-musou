@@ -902,7 +902,7 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
   }
   // 当たる相手は、選んだ1人か、全員。距離は見ない
   const targets = m.area === 'all' ? [f, ...w.living.filter((o) => o !== f)] : [f],
-    // 派生能力の上乗せ
+    // 武器ごとの能力の上乗せ
     gift = tech && final ? 1 + (p.gift('wave') ? GIFT.wave : 0) + (p.gift('after') ? GIFT.after : 0) : 1;
   const way = final ? (m.launch ? FLING.launch : m.slam ? FLING.slam : FLING.fling) : null;
   // 締めの最後の1回だけが、全ての斬撃を合わせた威力になる。それまでは手応えだけ

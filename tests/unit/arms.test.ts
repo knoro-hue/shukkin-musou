@@ -6,8 +6,6 @@ import {
   FORMS,
   LR_GIFTS,
   LR_MAX,
-  NODE_IDS,
-  NODES,
   RANK_MAX,
   rankPrice,
   REMATCH,
@@ -17,10 +15,13 @@ import {
 import { ARTES } from '../../src/config/artes';
 import { lastHit, SPECIALS, totalDamage } from '../../src/config/specials';
 import type { GearId } from '../../src/config/weapons';
-import { armOf, armState, isLR, loot, PLAIN, rankUp, unlock } from '../../src/life/arms';
+import { armOf, armState, isLR, loot, PLAIN, rankUp } from '../../src/life/arms';
+import { fillBoard } from '../../src/life/crystal';
+import { bodyOf } from '../../src/life/total';
 import { foeLevel } from '../../src/life/level';
 import { newLife, reviveLife } from '../../src/life/life';
 
+const KIT = { hp: 0, power: 1, speed: 1 };
 const GEARS = Object.keys(FORMS) as GearId[],
   rich = () => {
     const l = newLife(1);
@@ -89,31 +90,34 @@ describe('武器の成長', () => {
   it('カケラは武器に使わない。要るのはお金と、伝説の武器の覇晶だけ', () => {
     const only = (p: object) => Object.keys(p).every((q) => q === 'money' || q === 'lr');
     for (let r = 1; r < LR_MAX; r++) expect(only(rankPrice(r)), `${r}`).toBe(true);
-    for (const n of NODE_IDS) expect(Object.keys(NODES[n].price)).toEqual(['money']);
   });
   it('費用はレベルとともに上がる', () => {
     for (let r = 2; r < LR_MAX; r++) expect(rankPrice(r).money!).toBeGreaterThan(rankPrice(r - 1).money!);
-  });
-  it('派生はレベルと順番を守って解放する', () => {
-    const l = rich();
-    expect(unlock(l, 'fists', 'zeal1')).toContain('レベル2');
-    armState(l, 'fists').rank = RANK_MAX;
-    for (const n of NODE_IDS) expect(unlock(l, 'fists', n), n).toBe('');
-    expect(armOf(armState(l, 'fists'), 'fists').gifts).toEqual(GIFTS.fists.map((q) => q.id));
   });
   it('どの武器にも名前が5つと、能力が3つあり、名前が重ならない', () => {
     const names = GEARS.flatMap((g) => FORMS[g].names);
     expect(new Set(names).size).toBe(GEARS.length * 5);
     for (const g of GEARS) expect(new Set(GIFTS[g].map((q) => q.id)).size).toBe(3);
   });
-  it('連続技を増やしていた頃の保存は、気力の強化に読み替える', () => {
-    const l = reviveLife({ arms: { fists: { rank: 20, nodes: ['combo1', 'combo3', 'gift1'] as never } } } as never);
-    expect(l.arms.fists!.nodes).toEqual(['zeal1', 'zeal3', 'gift1']);
+  it('派生は結晶盤に入った。気力の後押し5つと、武器ごとの能力3つが、灯すと働く', () => {
+    const l = rich();
+    expect(bodyOf(l, KIT).arm.gifts).toEqual([]);
+    fillBoard(l);
+    for (const g of GEARS) {
+      l.gear = g;
+      const { arm } = bodyOf(l, KIT);
+      expect(arm.gifts).toEqual(GIFTS[g].map((q) => q.id));
+      expect([...arm.boons].sort()).toEqual(['gift1', 'gift2', 'gift3', 'zeal1', 'zeal2', 'zeal3', 'zeal4', 'zeal5']);
+    }
   });
-  it('最終奥義を派生で解放していた人には、代金を1度だけ返す', () => {
-    const l = reviveLife({ money: 100, arms: { fists: { rank: 20, nodes: ['arte', 'zeal1'] as never } } } as never);
-    expect([l.money, l.arms.fists!.nodes]).toEqual([80_100, ['zeal1']]);
-    expect(reviveLife(JSON.parse(JSON.stringify(l))).money).toBe(80_100);
+  it('派生に使ったお金は、1度だけ返す', () => {
+    const l = reviveLife({
+      money: 100,
+      arms: { fists: { rank: 20, nodes: ['arte', 'zeal1', 'gift1'] as never } },
+    } as never);
+    expect(l.money).toBe(96_100);
+    expect(l.arms.fists).toEqual({ rank: 20, fx: [] });
+    expect(reviveLife(JSON.parse(JSON.stringify(l))).money).toBe(96_100);
   });
   it('強敵はカケラを落とし、倒すたびに強くなる', () => {
     const l = newLife(1);
@@ -136,11 +140,8 @@ describe('武器の成長', () => {
       hero: 'shino',
       arms: { fists: { rank: 99, kind: 8, kinds: [7], nodes: ['x'] } } as never,
     });
-    expect(l.arms.fists).toEqual({ rank: LR_MAX, nodes: [], fx: [] });
+    expect(l.arms.fists).toEqual({ rank: LR_MAX, fx: [] });
     expect(l.shards).toEqual({});
-  });
-  it('派生に必要なレベルは上限以内', () => {
-    for (const n of NODE_IDS) expect(NODES[n].rank).toBeLessThanOrEqual(RANK_MAX);
   });
 });
 describe('最終奥義', () => {

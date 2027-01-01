@@ -29,6 +29,7 @@ export abstract class BattleUi extends SheetUi {
   onPunch = () => {};
   private bars5: HTMLElement[] = [];
   private pane: HTMLCanvasElement;
+  /** 幕の裏で支度をする間、黒い画面に出す合図 */ private veil = document.createElement('div');
   /** 切り裂かれる、直前の画面 */ private still = document.createElement('canvas');
   private run = 0;
 
@@ -57,7 +58,10 @@ export abstract class BattleUi extends SheetUi {
     this.pane = document.createElement('canvas');
     this.pane.id = 'slash';
     this.pane.className = 'hide';
-    root.append(this.pane);
+    this.veil.id = 'veil';
+    this.veil.className = 'hide';
+    this.veil.innerHTML = '<b>ENCOUNTER</b><i></i>';
+    root.append(this.pane, this.veil);
   }
 
   // --- 場所による違い ---
@@ -88,6 +92,7 @@ export abstract class BattleUi extends SheetUi {
     const c = this.pane,
       id = ++this.run;
     c.classList.toggle('hide', shut === null);
+    this.veil.classList.toggle('hide', !shut);
     if (shut === null) return;
     const W = this.root.clientWidth,
       H = this.root.clientHeight,

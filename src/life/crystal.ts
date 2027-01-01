@@ -9,6 +9,7 @@ import {
   TRAIT_MAX,
   WEB,
   type AbilityId,
+  type BoonId,
   type Node,
   type Traits,
 } from '../config/crystal';
@@ -56,6 +57,9 @@ export function traitsOf(l: Life, plus: Node[] = []): Traits {
 /** 身につけた能力 */
 export const abilitiesOf = (l: Life, plus: Node[] = []): Set<AbilityId> =>
   new Set([...l.web.map((id) => NODE.get(id)!), ...plus].flatMap((q) => (q.ability ? [q.ability] : [])));
+/** 身につけた、おまけの力 */
+export const boonsOf = (l: Life, plus: Node[] = []): BoonId[] =>
+  [...l.web.map((id) => NODE.get(id)!), ...plus].flatMap((q) => (q.boon ? [q.boon] : []));
 /** 全部を灯す（強くてニューゲーム・木人道場） */
 export const fillBoard = (l: Life) => {
   l.web = NODES.map((q) => q.id);

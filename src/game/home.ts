@@ -26,8 +26,7 @@ import {
   yen,
 } from '../life/life';
 import { AVATAR } from '../render/vrm';
-import type { OutfitId } from '../config/heroes';
-import { lookCode, PAJAMA, type Closet } from '../config/wear';
+import { lookCode, PAJAMA } from '../config/wear';
 import { suitName } from '../render/models';
 import { loadLook } from '../render/people';
 import * as THREE from 'three';
@@ -48,7 +47,6 @@ import { Stage } from '../stage/stage';
 const PLANK = { toe: 0.17, palm: 0.035 };
 type Deed = PathId | 'sleep' | 'shower' | 'cook' | 'tv' | 'cuddle' | CareId;
 /** 座るとき：座面の縁から膝の真ん中まで、ももの骨から座面まで */
-const SHOWER: { outfit: OutfitId; on: Closet['on'] } = { outfit: 'suit', on: { bottom: 'slimslacks' } };
 const SIT = { knee: 0.07, thigh: 0.085 };
 /** ソファの、座る所と、座面の高さ・縁 */
 /** 猫の世話をする、床の広い所 */
@@ -88,14 +86,6 @@ export abstract class HomeFlow extends WorkFlow {
   /** 着替えるのは、浴室を出てから */
   protected get cozy() {
     return this.move?.k !== 'shower' && super.cozy;
-  }
-  /** すりガラスの奥の脚は、着ていたズボンの形で写る。太いズボンやスカートの形が出ないよう、細い物に替えておく */
-  protected get worn() {
-    return this.move?.k === 'shower' ? SHOWER : super.worn;
-  }
-  /** モデルの服のままでは湯を浴びられないので、浴室では頭だけを借りる */
-  protected get wantsWhole() {
-    return this.move?.k !== 'shower' && super.wantsWhole;
   }
   /** ソファに落ち着く。下半分は画面の札なので、部屋は上へ寄せて見せる */
   protected lounge() {
@@ -433,9 +423,10 @@ export abstract class HomeFlow extends WorkFlow {
     }
     if (this.tiredOut()) return;
     // 浴びている間に、パジャマの素材を届けておく
-    void loadLook(suitName(this.kit.cut, lookCode(PAJAMA[this.kit.cut].outfit, PAJAMA[this.kit.cut].on))).catch(
-      () => {},
-    );
+    if (!this.wantsWhole)
+      void loadLook(suitName(this.kit.cut, lookCode(PAJAMA[this.kit.cut].outfit, PAJAMA[this.kit.cut].on))).catch(
+        () => {},
+      );
     this.act('shower', 'シャワー', 'さっぱりしている……', TRAIN.sec, () => {
       wash(l);
       this.grown();

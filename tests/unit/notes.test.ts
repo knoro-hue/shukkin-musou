@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NODE_IDS, RANK_MAX } from '../../src/config/arms';
+import { RANK_MAX } from '../../src/config/arms';
 import { WEAPONS } from '../../src/config/weapons';
 import { GEARS, master } from '../../src/game/dojo';
 import { pack, unpack, type Note } from '../../src/save/notes';
@@ -36,7 +36,6 @@ describe('技の感想', () => {
     expect(l.owned.length).toBe(GEARS.length);
     for (const g of GEARS) {
       expect(l.arms[g]!.rank).toBe(RANK_MAX);
-      expect(l.arms[g]!.nodes.length).toBe(NODE_IDS.length);
     }
   });
 });

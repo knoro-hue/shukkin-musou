@@ -1,7 +1,6 @@
-import { BOOST } from './turns';
 import type { GearId } from './weapons';
 
-/** 武器の成長。レベル・名前・能力値・派生の数値は、全てここで決める。武器は1系統に1つだけで、育つと名前が変わる。カケラは結晶盤（crystal.ts）だけに使う */
+/** 武器の成長。レベル・名前・能力値は、全てここで決める。武器は1系統に1つだけで、育つと名前が変わる。カケラは結晶盤（crystal.ts）だけに使う */
 export type StatId = 'atk' | 'speed' | 'reach' | 'crit' | 'burst' | 'stagger' | 'knock' | 'elem' | 'gauge' | 'skill';
 export type Stats = Record<StatId, number>;
 /** ふつうに鍛えられる上限。この先は、覇晶で伝説の武器に進化させると LR_MAX まで上がる */
@@ -80,31 +79,6 @@ export function rankPrice(rank: number): Price {
   return { money: 100_000 + (rank - RANK_MAX) * 25_000, ...(lr ? { lr } : {}) };
 }
 
-/** 派生。zeal は気力の後押し（turns.ts の BOOST）、gift は武器ごとの能力 */
-export type ZealId = 'zeal1' | 'zeal2' | 'zeal3' | 'zeal4' | 'zeal5';
-export type NodeId = ZealId | 'gift1' | 'gift2' | 'gift3';
-export const NODES: Record<NodeId, { rank: number; price: Price }> = {
-  zeal1: { rank: 2, price: { money: 4_000 } },
-  zeal2: { rank: 4, price: { money: 8_000 } },
-  gift1: { rank: 5, price: { money: 12_000 } },
-  zeal3: { rank: 8, price: { money: 18_000 } },
-  gift2: { rank: 11, price: { money: 28_000 } },
-  zeal4: { rank: 14, price: { money: 38_000 } },
-  zeal5: { rank: 21, price: { money: 70_000 } },
-  gift3: { rank: 24, price: { money: 120_000 } },
-};
-/** 気力の後押しの名前と説明 */
-export const ZEALS: Record<ZealId, { name: string; note: string }> = {
-  zeal1: { name: '闘志の火種', note: `戦いの始めから、気力が${BOOST.start}多い` },
-  zeal2: { name: '闘気循環', note: `気力が、${Math.round((BOOST.gain - 1) * 100)}%多くたまる` },
-  zeal3: { name: '限界突破', note: `気力の上限が${BOOST.cap}増える` },
-  zeal4: { name: '無駄なき太刀筋', note: `「技」の気力の消費が${Math.round((1 - BOOST.thrift) * 100)}%減る` },
-  zeal5: { name: '勝鬨', note: `「技」で倒すと、使った気力の${BOOST.refund * 100}%が戻る` },
-};
-/** 連続技を増やしていた頃の保存を、いまの派生に読み替える */
-export const OLD_NODES: Record<string, NodeId> = { combo1: 'zeal1', combo2: 'zeal2', combo3: 'zeal3' };
-export const NODE_IDS = Object.keys(NODES) as NodeId[];
-
 export type GiftId = 'flow' | 'opener' | 'thirst' | 'wave' | 'after' | 'execute' | 'aegis' | 'split';
 export const GIFT = {
   /** 気力がこれ以上あると、速さと威力が上がる */ flow: { zeal: 50, atk: 1.12, speed: 1.12 },
@@ -126,7 +100,7 @@ const NOTE: Record<GiftId, string> = {
   split: '「攻撃」に、もう1発追加される',
 };
 const gift = (id: GiftId, name: string) => ({ id, name, note: NOTE[id] });
-/** 武器ごとの派生能力（gift1〜3） */
+/** 武器ごとの3つの能力。結晶盤の「武器の目覚め」を灯すと、順に働く */
 export const GIFTS: Record<GearId, { id: GiftId; name: string; note: string }[]> = {
   fists: [gift('flow', '龍の呼吸'), gift('opener', '後の先'), gift('thirst', '龍脈の息吹')],
   rulers: [gift('flow', '月光加速'), gift('thirst', '月の雫'), gift('wave', '影刃飛ばし')],

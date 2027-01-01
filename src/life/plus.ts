@@ -1,4 +1,4 @@
-import { GEAR_IDS, LR_MAX, NODE_IDS, SHARD_IDS } from '../config/arms';
+import { GEAR_IDS, LR_MAX, SHARD_IDS } from '../config/arms';
 import { PATH_IDS } from '../config/crystal';
 import { CAT, CAT_IDS } from '../config/cats';
 import { BAG_MAX, ITEM_IDS } from '../config/items';
@@ -40,9 +40,8 @@ export function refill(l: Life) {
 export function perfect(l: Life, g: GearId, top = LR_MAX): string {
   const s = armState(l, g);
   if (!l.plus) return '強くてニューゲームだけ';
-  if (s.rank >= top && s.nodes.length === NODE_IDS.length) return 'もう極めてある';
+  if (s.rank >= top) return 'もう極めてある';
   s.rank = top;
-  s.nodes = [...NODE_IDS];
   while (s.fx.length < slotsOf(s)) fillNew(l, g);
   return '';
 }

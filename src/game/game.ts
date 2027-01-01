@@ -13,7 +13,7 @@ import { PAWS } from '../config/cats';
 import { hasPerk, myCat, pawMenu, pickPaw } from '../life/cats';
 import { perfect } from '../life/plus';
 import { fillNew, lockSlot, transmute } from '../life/alchemy';
-import { rankUp, unlock } from '../life/arms';
+import { rankUp } from '../life/arms';
 import { ITEMS } from '../config/items';
 import { held, itemNote } from '../life/items';
 import { coachOf } from '../life/coach';
@@ -24,7 +24,7 @@ import { TEXT } from '../config/dialogue';
 import { carry, floorName, inHall } from '../config/hall';
 import { STARTERS } from '../config/heroes';
 import { LIFE } from '../config/life';
-import { MENACE } from '../config/look';
+import { SHADOW, MENACE } from '../config/look';
 import { JOKER } from '../config/rivals';
 import type { Theme } from '../config/stages';
 import { GLOSS_STEPS } from '../config/tuning';
@@ -38,7 +38,7 @@ import { equip } from '../life/life';
 import { Player } from '../player/player';
 import { GLOSS, outlineMaterial, metalMaterial, toonMaterial } from '../render/materials';
 import { photoTexture } from '../render/photo';
-import { renderPortraits } from '../render/portraits';
+import { menaceRig, renderPortraits } from '../render/portraits';
 import { Springs } from '../render/spring';
 import { TIER } from '../render/tier';
 import { store } from '../save/save';
@@ -295,7 +295,6 @@ export class Game extends MenuFlow {
       },
       forge: {
         rank: (g) => this.forged(() => rankUp(this.life, g)),
-        unlock: (g, n) => this.forged(() => unlock(this.life, g, n)),
         fill: (g) => this.forged(() => (fillNew(this.life, g) ? '' : '空きが無い')),
         brew: (g) => this.forged(() => transmute(this.life, g)),
         lock: (g, i) => this.forged(() => lockSlot(this.life, g, i)),
@@ -531,6 +530,7 @@ export class Game extends MenuFlow {
       world.scene.add(samples);
       await display.prepare(world.scene, world.cam.cam);
       samples.removeFromParent();
+      display.rig(world.scene);
     };
     const steps: [string, () => unknown][] = [
       [
@@ -550,6 +550,7 @@ export class Game extends MenuFlow {
       await new Promise((done) => setTimeout(done, 0));
       await run();
     }
+    display.rig(menaceRig(SHADOW));
     progress(1, '');
     this.toTitle();
     await this.startVrm();

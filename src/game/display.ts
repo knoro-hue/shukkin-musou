@@ -7,7 +7,7 @@ import { ART, FIRST_PARTS, BACK, GLOW, HUMAN, ROOM_BACK, NEAR, TIER, type Parts 
 
 /** 練習で描く物だけを写す層 */
 const DRILL = 30;
-type Kept = { usedTimes: number; kept?: boolean };
+type Kept = { usedTimes: number; kept?: boolean; cacheKey: string };
 const materials = (o: THREE.Object3D): THREE.Material[] => {
   const m = (o as THREE.Mesh).material;
   return m ? (Array.isArray(m) ? m : [m]) : [];
@@ -228,6 +228,36 @@ export class Display {
     for (const f of undo.reverse()) f();
   }
 
+  /**
+   * いちど作ったプログラムを、捨てずに取っておく。場所ごとに作り直す自前の塗り（水面やテレビなど）は、
+   * 作り直すたびに別物になって使い回せないので、取っておかない
+   */
+  private keep() {
+    for (const p of (this.renderer.info.programs ?? []) as unknown as Kept[]) {
+      if (p.kept || (/^\d/.test(p.cacheKey) && !p.cacheKey.includes('MTOON'))) continue;
+      p.kept = true;
+      p.usedTimes++;
+    }
+  }
+  /** 場所ごとの、灯りだけの写し */ private rigs: THREE.Scene[] = [];
+  /** いまの場所の灯りを覚える。人物のプログラムを、そこへ行く前に組み立てるのに使う */
+  rig(scene: THREE.Scene) {
+    const s = new THREE.Scene();
+    s.fog = scene.fog;
+    s.environment = scene.environment;
+    scene.traverseVisible((o) => (o as THREE.Light).isLight && s.add(o.clone(false)));
+    this.rigs.push(s);
+  }
+  /** 人物の塗りを、全部の場所の分、先に組み立てる。場所や戦いへ移るときに待たせない */
+  async foresee(who: THREE.Object3D, cam: THREE.Camera, go = () => true) {
+    for (const s of this.rigs) {
+      if (!go()) return;
+      await this.post.target(() => this.renderer.compileAsync(who, cam, s));
+      this.keep();
+      await new Promise((done) => setTimeout(done, 0));
+    }
+    await this.meet(go);
+  }
   private met = new WeakSet<object>();
   /** 組み立てたプログラムは、初めて使うときにも中身の確かめで待たされる。少しずつ先に済ませる。go が false を返したらやめる */
   async meet(go: () => boolean) {
@@ -247,11 +277,7 @@ export class Display {
   prepare(scene: THREE.Scene, cam: THREE.Camera): Promise<unknown> {
     const r = this.renderer;
     const done = this.post.target(() => r.compileAsync(scene, cam));
-    for (const p of (r.info.programs ?? []) as unknown as Kept[]) {
-      if (p.kept) continue;
-      p.kept = true;
-      p.usedTimes++;
-    }
+    this.keep();
     scene.traverse((o) => {
       for (const m of materials(o)) {
         const map = (m as THREE.MeshLambertMaterial).map;

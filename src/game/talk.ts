@@ -14,7 +14,6 @@ import { CHAPTERS, opens, REWARD, SAGA } from '../story/saga';
 import type { Focus } from '../render/camera';
 import { tallFov } from '../render/framing';
 import { Flow } from './flow';
-import { dressFoe, undressFoes } from '../render/foebody';
 import { gather, type Guest } from './company';
 
 /** 会話 */
@@ -37,9 +36,6 @@ export abstract class TalkFlow extends Flow {
     this.ui.toast('', 0.01);
     audio.sfx('ui');
     if (a) {
-      // 名のある敵は、話している間に、近くで見せるモデルへ着替える。そのまま戦いになっても待たない
-      if (!a.model.dressed) undressFoes();
-      void dressFoe(a.model, a.def.id, () => this.mode === 'talk');
       // 肩越しに相手の顔を写す
       const y = dirTo(a.x, a.z, p.x, p.z),
         low = a.pose === 'sitWork',

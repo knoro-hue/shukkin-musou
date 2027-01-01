@@ -46,6 +46,7 @@ import { Ui, type MenuActions } from '../ui/ui';
 import type { Battle } from './battle';
 import { hm, LIGHTS, type GoalInfo, type Mode } from './common';
 import type { Display } from './display';
+import { FOE_FILES, rehearseFoes } from '../render/foebody';
 
 /** 進行の土台：状態、場所の移動、保存、道案内 */
 export abstract class Flow {
@@ -282,6 +283,7 @@ export abstract class Flow {
         AVATAR.body = null;
         AVATAR.body = new Avatar(await parseVrm(data, whole ? 'all' : 'head', style.who));
         AVATAR.body.deck(this.worn.on);
+        AVATAR.body.relax(whole && this.cozy);
         this.paint();
         this.player.suitUp();
         this.player.sync(0);
@@ -301,12 +303,21 @@ export abstract class Flow {
     // 自分のVRMを選べた頃に、端末へ残したファイルを片づける
     globalThis.indexedDB?.deleteDatabase('shukkin-avatar');
     await this.compose();
+    void this.foresee().catch((e) => console.warn(e));
     void stockAll([
       `models/${this.style.who}.bin`,
+      ...FOE_FILES,
       ...OUTFIT_IDS.flatMap((o) => ['bin', 'webp'].map((x) => `people/${this.kit.cut}-${o}.${x}`)),
     ]);
   }
 
+  /** 題名の絵を見せている裏で、主人公と名のある敵の塗りを、全部の場所の分だけ組み立てておく */
+  private async foresee() {
+    const go = () => this.mode === 'title',
+      { cam } = this.world;
+    await this.display.foresee(this.player.model.group, cam.cam);
+    await rehearseFoes((g) => this.display.foresee(g, cam.cam, go), go);
+  }
   /** シャワーの後、家を出るまではパジャマで過ごす。能力は、選んでいる服のまま変わらない */
   protected get cozy() {
     const l = this.life;
@@ -323,6 +334,8 @@ export abstract class Flow {
   protected dress() {
     if (this.whole !== null && this.whole !== this.wantsWhole) void this.compose();
     AVATAR.body?.deck(this.worn.on);
+    // モデルの服のままなら、布だけを部屋着に替える
+    AVATAR.body?.relax(this.wantsWhole && this.cozy);
     const { hero } = this.life,
       code = () => lookCode(this.worn.outfit, this.worn.on),
       outfit = code(),

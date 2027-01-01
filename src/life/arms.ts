@@ -10,8 +10,6 @@ import {
   LR,
   LR_GIFTS,
   LR_MAX,
-  NODES,
-  OLD_NODES,
   RANK_MAX,
   rankPrice,
   REMATCH,
@@ -20,12 +18,13 @@ import {
   STAT_IDS,
   STATS,
   type GiftId,
-  type NodeId,
   type Price,
   type ShardId,
   type Stats,
 } from '../config/arms';
 import { FX, type FxId, type Grade } from '../config/affix';
+import type { BoonId } from '../config/crystal';
+import { OLD_NODES } from '../config/oldboard';
 import { RETIRED_GEAR } from '../config/grow';
 import type { GearId } from '../config/weapons';
 import type { Life } from './life';
@@ -39,7 +38,6 @@ export interface Slot {
 /** 1系統の武器の育ち具合 */
 export interface ArmState {
   /** 武器のレベル */ rank: number;
-  nodes: NodeId[];
   fx: Slot[];
   /** 1系統に1つへまとめる前に付いていた能力。枠が増えたとき、先に入る */ spare?: Slot[];
 }
@@ -48,11 +46,11 @@ export interface Arm extends Stats {
   rank: number;
   kind: number;
   /** 見た目の段階（名前が変わるごとに上がる） */ tier: number;
-  nodes: NodeId[];
+  /** 結晶盤で身につけた、おまけの力 */ boons: BoonId[];
   gifts: GiftId[];
   /** 特殊効果の合計 */ fx: Partial<Record<FxId, number>>;
 }
-const freshArm = (): ArmState => ({ rank: 1, nodes: [], fx: [] });
+const freshArm = (): ArmState => ({ rank: 1, fx: [] });
 export const armState = (l: Life, g: GearId): ArmState => (l.arms[g] ??= freshArm());
 /** 名前の段（0〜4） */
 export const formOf = (s: { rank: number }) => FORM_AT.filter((n) => s.rank >= n).length - 1;
@@ -67,7 +65,7 @@ export const worth = (q: Slot) => (q.g * 2 + 1) * (FX[q.id].special ? 1.6 : 1);
 export const isLR = (s: { rank: number }) => s.rank > RANK_MAX;
 
 /** 能力値：基本の値 ＋ レベルの伸び × 得意 ＋ 名前の段ごとの持ち味 */
-export function armOf(s: ArmState, g: GearId): Arm {
+export function armOf(s: ArmState, g: GearId, boons: BoonId[] = []): Arm {
   const out = {} as Stats,
     form = formOf(s),
     { mod } = FORMS[g],
@@ -88,9 +86,9 @@ export function armOf(s: ArmState, g: GearId): Arm {
     kind: Math.min(3, form),
     fx,
     tier: form,
-    nodes: s.nodes,
+    boons,
     gifts: [
-      ...GIFTS[g].filter((_, i) => s.nodes.includes(`gift${i + 1}` as NodeId)),
+      ...GIFTS[g].filter((_, i) => boons.includes(`gift${i + 1}` as BoonId)),
       ...(isLR(s) ? [LR_GIFTS[g]] : []),
     ].map((q) => q.id),
   };
@@ -101,7 +99,7 @@ export const PLAIN: Arm = {
   rank: 1,
   kind: 0,
   tier: 0,
-  nodes: [],
+  boons: [],
   gifts: [],
   fx: {},
 };
@@ -128,17 +126,6 @@ export function rankUp(l: Life, g: GearId): string {
   s.rank++;
   return '';
 }
-export function unlock(l: Life, g: GearId, n: NodeId): string {
-  const s = armState(l, g),
-    d = NODES[n];
-  if (s.nodes.includes(n)) return 'もう解放してある';
-  if (s.rank < d.rank) return `レベル${d.rank}から`;
-  const no = lacking(l, d.price);
-  if (no) return `${no}が足りない`;
-  pay(l, d.price);
-  s.nodes.push(n);
-  return '';
-}
 /** 強敵を倒した。落とすカケラを返し、次に会うときのレベルを1つ上げる（level.ts） */
 export function loot(l: Life, who: string | undefined): { id: ShardId; n: number } | null {
   const d = who ? DROPS[who] : undefined;
@@ -158,6 +145,11 @@ export const repay = (l: Life, p: Price) => {
   l.money += p.money ?? 0;
   for (const id of SHARD_IDS) if (p[id]) l.shards[id] = (l.shards[id] ?? 0) + p[id]!;
 };
+/** 派生に使ったお金 */
+const nodeYen = (s: unknown) => {
+  const L = (s as { nodes?: unknown } | undefined)?.nodes;
+  return Array.isArray(L) ? [...new Set(L as string[])].reduce((n, id) => n + (OLD_NODES[id] ?? 0), 0) : 0;
+};
 /** なくした武器を引き取る。買値と、レベル・派生に使った分を返す。強くてニューゲームは、もともと全て持っている */
 function retire(l: Life) {
   const owned = l.owned as string[],
@@ -167,7 +159,7 @@ function retire(l: Life) {
     if (owned.includes(g) && !l.plus) {
       l.money += money;
       for (let r = 1; r < Math.min(RANK_MAX, Number(s?.rank) || 1); r++) repay(l, rankPrice(r));
-      for (const n of Array.isArray(s?.nodes) ? s.nodes : []) if (NODES[n]) repay(l, NODES[n].price);
+      l.money += nodeYen(s);
     }
     delete arms[g];
   }
@@ -212,9 +204,13 @@ export function reviveArms(l: Life) {
     }
     const was = l.arms[g] as Partial<ArmState> & { bag?: OldPiece[]; use?: number },
       s: ArmState = { ...freshArm(), rank: Math.max(1, Math.min(LR_MAX, Math.floor(was.rank!) || 1)) };
-    // 最終奥義は、はじめから使えるようになった。派生で解放していた人には、その代金を返す
-    if (!l.plus && (was.nodes as string[] | undefined)?.includes('arte')) l.money += 80_000;
-    s.nodes = [...new Set((was.nodes ?? []).map((n) => OLD_NODES[n] ?? n))].filter((n) => n in NODES);
+    // 派生は、結晶盤に入った。使った分は、お金で返す
+    const back = l.plus ? 0 : nodeYen(was);
+    if (back) {
+      l.money += back;
+      if (l.start) l.start = { ...l.start, money: l.start.money + back };
+      l.rebuilt = true;
+    }
     if (Array.isArray(was.bag)) merge(l, s, was.bag, was.use);
     else {
       s.fx = unique((Array.isArray(was.fx) ? was.fx : []).filter(slot)).slice(0, slotsOf(s));

@@ -18,7 +18,7 @@ import { PLAYER } from '../config/tuning';
 import { BOOST } from '../config/turns';
 import { gainsOf } from '../config/wear';
 import { armOf, armState, type Arm } from './arms';
-import { abilitiesOf, traitsOf } from './crystal';
+import { abilitiesOf, boonsOf, traitsOf } from './crystal';
 import type { Life } from './life';
 import { easeHp } from './room';
 
@@ -45,7 +45,7 @@ export function bodyOf(l: Life, h: Build, plus?: Node[]): Body {
     w = gainsOf(l.outfit, l.closet.on),
     t = traitsOf(l, plus),
     abilities = abilitiesOf(l, plus),
-    arm = armOf(armState(l, l.gear), l.gear),
+    arm = armOf(armState(l, l.gear), l.gear, boonsOf(l, plus)),
     speed = h.speed * (1 + w.speed),
     // 疲れているほど、攻撃・番の早さ・守りが落ちる
     weary = wearyOf(l),
@@ -130,7 +130,7 @@ export function totalOf(l: Life, h: Build, plus?: Node[]): Row[] {
       'int',
       'cap',
       '気力上限',
-      PLAYER.gaugeMax + (a.nodes.includes('zeal3') ? BOOST.cap : 0) + Math.round(t.int * INT_CAP),
+      PLAYER.gaugeMax + (a.boons.includes('zeal3') ? BOOST.cap : 0) + Math.round(t.int * INT_CAP),
     ),
     row('int', 'zeal', '気力', a.gauge, '%'),
     row('int', 'haste', '気力消費', b.thrift, '%'),

@@ -1,21 +1,15 @@
 import {
-  GIFTS,
   FORM_AT,
   FORMS,
   GEAR_IDS,
   LR_GIFTS,
   LR_MAX,
-  NODE_IDS,
-  NODES,
   RANK_MAX,
   rankPrice,
   SHARDS,
   STAT_IDS,
   STATS,
-  ZEALS,
-  type NodeId,
   type StatId,
-  type ZealId,
 } from '../config/arms';
 import { type GearId } from '../config/weapons';
 import { alchemyYen, atRisk, locksOf, oddsOf } from '../life/alchemy';
@@ -34,7 +28,6 @@ import { BoardUi, MARK, type Light } from './boardui';
 /** 武器を育てる操作。できたら空文字、できなければ理由が返る */
 export interface ForgeActions {
   rank(g: GearId): string;
-  unlock(g: GearId, n: NodeId): string;
   /** 名前が変わって増えた枠を埋める */ fill(g: GearId): string;
   /** 猫錬金 */ brew(g: GearId): string;
   /** 能力を固定する・外す */ lock(g: GearId, i: number): string;
@@ -42,7 +35,7 @@ export interface ForgeActions {
   /** 闇商人からカケラを買う */ buyShard(i: number): string;
   /** 強くてニューゲームで、一気に最高まで */ perfect(g: GearId): string;
 }
-type Tab = 'stat' | 'node' | 'form';
+type Tab = 'stat' | 'form';
 
 const show = (id: StatId, v: number) => {
   const u = STATS[id].unit;
@@ -53,7 +46,7 @@ const show = (id: StatId, v: number) => {
       : `${Math.round(v * 100)}`;
 };
 
-/** 武器を鍛える画面：強さ・派生・進化の3枚 */
+/** 武器を鍛える画面：強さ・進化の2枚 */
 export abstract class ForgeUi extends BoardUi {
   private sheetTab: Tab = 'stat';
   /** 猫錬金の背景に描く魔法陣。ゲームの側が渡す */ oracle: Oracle | null = null;
@@ -83,7 +76,7 @@ export abstract class ForgeUi extends BoardUi {
           this.toast(no || done, 1.8);
         };
       };
-    for (const t of ['stat', 'node', 'form'] as const)
+    for (const t of ['stat', 'form'] as const)
       acts[`tab-${t}`] = () => {
         this.sheetTab = t;
         this.scroll = 0;
@@ -99,7 +92,7 @@ export abstract class ForgeUi extends BoardUi {
         if (no) return this.toast(no, 1.8);
         this.evolve(l, a, g, was, () => this.forge(l, a, back));
       };
-    act('max', () => a.perfect(g), '極めた！ 全ての派生が使える');
+    act('max', () => a.perfect(g), '極めた！');
     const next = armOf({ ...s, rank: Math.min(LR_MAX, s.rank + 1) }, g),
       body = {
         stat: () =>
@@ -108,27 +101,13 @@ export abstract class ForgeUi extends BoardUi {
               v = show(id, now[id]);
             return `<span>${STATS[id].name}</span><b>${v}${n !== v ? `<i>→${n}</i>` : ''}</b><small>${STATS[id].note}</small>`;
           }).join('')}</div>`,
-        node: () =>
-          `<div class="grid">${NODE_IDS.map((id) => {
-            const d = NODES[id],
-              has = s.nodes.includes(id),
-              low = s.rank < d.rank,
-              [name, note] = this.node(g, id);
-            act(id, () => a.unlock(g, id), `「${name}」を解放した！`);
-            return `<button class="btn item node${has ? ' got' : low ? ' off' : ''}" data-a="${id}"><b>${name}</b><em>${has ? '解放済み' : `レベル${d.rank}`}</em><small>${note}</small>${has ? '' : `<small>${this.price(l, d.price)}</small>`}</button>`;
-          }).join('')}${(() => {
-            const q = LR_GIFTS[g];
-            acts.lrgift = () =>
-              this.toast(lr ? 'いつも働いている' : `レベル${RANK_MAX + 1}で伝説の武器に進化させると加わる`, 1.8);
-            return `<button class="btn item node${lr ? ' got' : ' off'}" data-a="lrgift"><b>${q.name}</b><em>${lr ? '解放済み' : '伝説へ進化'}</em><small>${q.note}</small></button>`;
-          })()}</div>`,
         form: () =>
           `<div class="grid one">${FORMS[g].names
             .map((n, i) => {
               const on = i === formOf(s),
                 open = i <= formOf(s);
               acts[`f${i}`] = () => this.toast(open ? '手に入れた名前' : `レベル${FORM_AT[i]}で、この姿に変わる`, 1.6);
-              return `<button class="btn item pic${on ? ' now' : open ? '' : ' off'}" data-a="f${i}">${this.art(g, Math.min(3, i), i)}<b>${n}</b><em>${on ? 'いまの姿' : `Lv${FORM_AT[i]}`}</em><small>能力の枠 ${i + 1}</small></button>`;
+              return `<button class="btn item pic${on ? ' now' : open ? '' : ' off'}" data-a="f${i}">${this.art(g, Math.min(3, i), i)}<b>${n}</b><em>${on ? 'いまの姿' : `Lv${FORM_AT[i]}`}</em><small>能力の枠 ${i + 1}${FORM_AT[i] > RANK_MAX && FORM_AT[i - 1] <= RANK_MAX ? `<br>${LR_GIFTS[g].name}：${LR_GIFTS[g].note}` : ''}</small></button>`;
             })
             .join('')}</div>`,
       }[this.sheetTab]();
@@ -138,7 +117,7 @@ export abstract class ForgeUi extends BoardUi {
       head = `<div class="arm-head${lr ? ' lr' : ''}">${this.art(g, now.kind, now.tier)}<div><b>${lr ? '<i>伝説</i>' : ''}${armName(l, g)}</b><u><s style="width:${(s.rank / LR_MAX) * 100}%"></s></u></div><em>Lv<strong>${s.rank}</strong>/${LR_MAX}</em></div><div class="fxs">${this.effects(s.fx, true)}${s.fx.length < slotsOf(s) ? `<span><i class="fx none">空き枠</i><small>猫錬金で、能力が付く</small></span>` : ''}</div>`,
       main = `<button class="btn main" data-a="rank">${top ? '最高レベル' : `${s.rank === RANK_MAX ? '伝説の武器に進化させる' : grows ? 'レベルを上げて進化させる' : 'レベルを上げる'}<small>${this.price(l, rankPrice(s.rank))}</small>`}</button>${l.plus ? '<button class="btn" data-a="max">最高まで鍛える</button>' : ''}<button class="btn" data-a="brew">猫錬金<small>能力を付ける・付け直す</small></button>`;
     this.open(
-      `${head}${body}${side}<div class="to-side tabs">${tab('stat', '強さ')}${tab('node', '派生')}${tab('form', '進化')}</div>${main}${s.rank >= RANK_MAX - 4 && !top ? '<div class="row"><button class="btn" data-a="where">覇晶の集め方</button><button class="btn" data-a="back">もどる</button></div>' : '<button class="btn" data-a="back">もどる</button>'}`,
+      `${head}${body}${side}<div class="to-side tabs">${tab('stat', '強さ')}${tab('form', '進化')}</div>${main}${s.rank >= RANK_MAX - 4 && !top ? '<div class="row"><button class="btn" data-a="where">覇晶の集め方</button><button class="btn" data-a="back">もどる</button></div>' : '<button class="btn" data-a="back">もどる</button>'}`,
       'dark forge',
       {
         ...acts,
@@ -276,12 +255,6 @@ export abstract class ForgeUi extends BoardUi {
   }
   private good(id: ItemId, right: string, n: number) {
     return `<button class="btn item orb" data-a="${id}">${itemGlyph(id)}<b>${ITEMS[id].name}</b>${right}<small>${itemNote(id)}　×${n}</small></button>`;
-  }
-  /** 派生の名前と説明 */
-  private node(g: GearId, id: NodeId): [string, string] {
-    if (id in ZEALS) return [ZEALS[id as ZealId].name, ZEALS[id as ZealId].note];
-    const q = GIFTS[g][Number(id.at(-1)) - 1];
-    return [q.name, q.note];
   }
   private where(l: Life, back: () => void) {
     const from: [string, string][] = [

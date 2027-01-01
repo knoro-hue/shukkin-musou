@@ -79,3 +79,19 @@ export function oldPrice(shard: ShardId, at: number, side: boolean): Price {
 export const OLD_LEVEL: Price = { money: 8_000, post: 4, meet: 4, cost: 4, guts: 4 };
 /** なくした、盤の外側の能力の値段。カケラは、どの方向の分も霊銀と4種で広めに返す */
 export const OLD_RIM: Price = { money: 130_000, post: 78, meet: 52, cost: 52, guts: 52, top: 3, trump: 1 };
+
+/** 武器ごとに「派生」があった頃の値段。いまは結晶盤に入っているので、使った分をお金で返す */
+export const OLD_NODES: Record<string, number> = {
+  zeal1: 4_000,
+  zeal2: 8_000,
+  zeal3: 18_000,
+  zeal4: 38_000,
+  zeal5: 70_000,
+  gift1: 12_000,
+  gift2: 28_000,
+  gift3: 120_000,
+  combo1: 4_000,
+  combo2: 8_000,
+  combo3: 18_000,
+  arte: 80_000,
+};

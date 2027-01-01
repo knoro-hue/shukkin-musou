@@ -1,4 +1,6 @@
-import type { Price, ShardId } from './arms';
+import { GIFTS, type Price, type ShardId } from './arms';
+import { BOOST } from './turns';
+import type { GearId } from './weapons';
 
 /**
  * 結晶盤。中心から5つの方向へ広がる蜘蛛の巣。どの放射線も、内側から順に1つずつ灯す。
@@ -122,6 +124,33 @@ export const ABILITIES = {
   feast: ['狩人', '敵を倒すたびに、HPが10%回復する'],
 } satisfies Record<string, [string, string]>;
 
+/** 能力値といっしょに身につく、おまけの力。zeal は気力の後押し、gift は武器ごとに違う能力（arms.ts の GIFTS） */
+export type BoonId = 'zeal1' | 'zeal2' | 'zeal3' | 'zeal4' | 'zeal5' | 'gift1' | 'gift2' | 'gift3';
+const ZEALS: Record<string, [string, string]> = {
+  zeal1: ['闘志の火種', `戦いの始めから、気力が${BOOST.start}多い`],
+  zeal2: ['闘気循環', `気力が、${Math.round((BOOST.gain - 1) * 100)}%多くたまる`],
+  zeal3: ['限界突破', `気力の上限が${BOOST.cap}増える`],
+  zeal4: ['無駄なき太刀筋', `「技」の気力の消費が${Math.round((1 - BOOST.thrift) * 100)}%減る`],
+  zeal5: ['勝鬨', `「技」で倒すと、使った気力の${BOOST.refund * 100}%が戻る`],
+};
+/** 名前と説明。武器の目覚めは、いま持っている武器の能力を見せる */
+export function boonText(b: BoonId, g: GearId): [string, string] {
+  if (ZEALS[b]) return ZEALS[b];
+  const q = GIFTS[g][+b[4] - 1];
+  return [q.name, `${q.note}（武器ごとに違う能力）`];
+}
+/** どの結晶に付くか */
+const BOONS: Record<string, BoonId> = {
+  'int-r': 'zeal1',
+  'int-a3': 'zeal2',
+  'int-m4': 'zeal3',
+  'int-b3': 'zeal4',
+  'int-c5': 'zeal5',
+  'str-a3': 'gift1',
+  'dex-m4': 'gift2',
+  'dex-c5': 'gift3',
+};
+
 /** 能力の強さ。割合か、たまる量 */
 export const ABILITY = {
   breaker: 1.5,
@@ -207,6 +236,7 @@ export interface Node {
   name: string;
   gifts: Partial<Traits>;
   ability?: AbilityId;
+  /** おまけの力 */ boon?: BoonId;
   price: Price;
   /** 盤の上の場所 */ x: number;
   y: number;
@@ -284,7 +314,7 @@ export const NODE = new Map<string, Node>();
         r = radiusOf(q.ring),
         [[k, v]] = (Object.entries(q.gifts) as [TraitId, number][]).concat([['str', 0]]),
         name = q.ability ? ABILITIES[q.ability][0] : q.also ? '架け橋' : `${TRAITS[k].name}${amount(k, v)}`,
-        node: Node = { ...q, name, x: Math.sin(a) * r, y: Math.cos(a) * r, links: [] };
+        node: Node = { ...q, boon: BOONS[q.id], name, x: Math.sin(a) * r, y: Math.cos(a) * r, links: [] };
       NODES.push(node);
       NODE.set(q.id, node);
       at.set(`${q.spoke}/${q.ring}`, node);

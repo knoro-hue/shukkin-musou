@@ -4,6 +4,7 @@ import {
   AROUND,
   DARK_SHARDS,
   giftText,
+  boonText,
   NODES,
   WEB,
   PATHS,
@@ -70,6 +71,7 @@ export abstract class BoardUi extends CommandUi {
       open = ringsOf(l),
       no = blockOf(l, q),
       c = this.cosmos,
+      boon = q.boon && boonText(q.boon, l.gear),
       acts: Record<string, () => void> = {
         ...bar.acts,
         back,
@@ -85,7 +87,7 @@ export abstract class BoardUi extends CommandUi {
           // 続けて灯せるように、1つ外側へ移る
           this.spot = NODES.find((o) => o.spoke === q.spoke && o.ring === q.ring + 1 && isNext(l, o)) ?? q;
           audio.sfx(q.size ? 'clear' : 'pickup');
-          if (q.ability) this.toast(`能力「${q.name}」を身につけた`, 2);
+          if (q.ability || boon) this.toast(`能力「${boon ? boon[0] : q.name}」を身につけた`, 2);
           again();
         },
       };
@@ -107,6 +109,7 @@ export abstract class BoardUi extends CommandUi {
       colour = (o: Node) => PATHS[o.path].color,
       tag = (o: Node) => {
         const [k, v] = (Object.entries(o.gifts) as [TraitId, number][])[0] ?? [];
+        if (o.boon) return boonText(o.boon, l.gear)[0];
         return o.ability || o.also ? o.name : `${TRAITS[k].name}<b>${amount(k, v)}</b>`;
       },
       count = (p: string) => l.web.filter((id) => id.startsWith(p)).length;
@@ -118,7 +121,7 @@ export abstract class BoardUi extends CommandUi {
         },
       ).join('')}</div></div>
       <div class="plate path"><b>結晶盤<small>${l.web.length} / ${NODES.length}　${open < WEB.rings ? `輪${open}まで・次は${open}章の後` : '全ての輪が開いた'}</small></b><button class="wide" data-a="all">全体</button></div>
-      <div class="to-side node-info" style="--c:${colour(q)}"><b>${q.ability ? '<small>能力</small>' : ''}${q.name}</b><em>${on ? '灯っている' : no || '灯せる'}</em><p class="does">${q.ability || q.also ? giftText(q) : `${PATHS[q.path].name}の方向`}</p>${diff.length ? `<div class="diff">${diff.slice(0, 6).join('')}</div>` : ''}${on ? '' : `<p>${this.price(l, q.price, true)}</p>`}</div>
+      <div class="to-side node-info" style="--c:${colour(q)}"><b>${q.ability || q.boon ? '<small>能力</small>' : ''}${boon ? boon[0] : q.name}</b><em>${on ? '灯っている' : no || '灯せる'}</em><p class="does">${boon ? `${boon[1]}　${giftText(q)}` : q.ability || q.also ? giftText(q) : `${PATHS[q.path].name}の方向`}</p>${diff.length ? `<div class="diff">${diff.slice(0, 6).join('')}</div>` : ''}${on ? '' : `<p>${this.price(l, q.price, true)}</p>`}</div>
       <div class="to-side tabs paths">${AROUND.map((p) => `<button class="btn tab" style="--c:${PATHS[p].color}" data-a="path-${p}" aria-label="${PATHS[p].name}">${PATHS[p].mark}<small>${count(p)}</small></button>`).join('')}</div>
       ${bar.html}
       <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main${no ? ' off' : ''}" data-a="light">${on ? '灯っている' : '灯す'}</button></div>`,
@@ -127,7 +130,7 @@ export abstract class BoardUi extends CommandUi {
     );
     if (l.rebuilt) {
       delete l.rebuilt;
-      this.toast('結晶盤が新しくなった。前の盤とレベルの分は、お金とカケラで返してある', 4);
+      this.toast('結晶盤が新しくなった。前に使った分は、返してある', 4);
     }
     if (!c) return;
     const tags = el.querySelector<HTMLElement>('.tags')!;

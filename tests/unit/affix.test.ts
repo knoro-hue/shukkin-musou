@@ -105,7 +105,6 @@ describe('猫錬金', () => {
           stapler: {
             rank: 1,
             use: 2,
-            nodes: [],
             bag: [
               { uid: 1, kind: 0, fx: [['crit', 2]] },
               {

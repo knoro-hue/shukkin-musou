@@ -302,6 +302,45 @@ export type Form = 'suit' | 'armed';
 /** 使う部品。all＝全部、head＝首から上（体には主人公の服を着せる） */
 export type Part = 'all' | 'head';
 const isHairPart = (m: THREE.SkinnedMesh) => /hair|髪/i.test(nameOf(m));
+/**
+ * 描画の命令（プログラム）は、同じ書き方の材質が1つでも残っていれば、次のモデルで使い回せる。
+ * 全部捨てると、組み直すたびに別物として作られ、古い分もたまり続ける。書き方ごとに1つだけ、中身を空にして残す
+ */
+const SEEDS = new Map<string, THREE.Material>();
+function release(m: THREE.ShaderMaterial) {
+  const key = `${m.vertexShader}\n${m.fragmentShader}\n${m.customProgramCacheKey()}`;
+  if (!m.isShaderMaterial || SEEDS.has(key)) {
+    m.dispose();
+    return;
+  }
+  SEEDS.set(key, m);
+  for (const u of Object.values(m.uniforms)) if ((u.value as THREE.Texture | null)?.isTexture) u.value = null;
+  m.onBeforeCompile = () => {};
+  m.userData = {};
+}
+/** 部屋着に替わる布：材質の名前、種類、ふくらみ（m） */
+const PLUSH: [RegExp, number, number][] = [
+  [/^Suit_Jacket/, 1, 0.012],
+  [/^Suit_Trousers/, 2, 0.01],
+  [/^Suit_Shirt/, 0, 0],
+  [/^Acc_Boots/, 3, 0.004],
+];
+/** 生成りに桜色の太い縞。細かな毛の束で、明るさをむらにする */
+const PLUSH_GLSL = `
+float pHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float pNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(pHash(i), pHash(i + vec3(1., 0., 0.)), f.x), mix(pHash(i + vec3(0., 1., 0.)), pHash(i + vec3(1., 1., 0.)), f.x), f.y),
+    mix(mix(pHash(i + vec3(0., 0., 1.)), pHash(i + vec3(1., 0., 1.)), f.x), mix(pHash(i + vec3(0., 1., 1.)), pHash(i + vec3(1., 1., 1.)), f.x), f.y), f.z); }
+vec3 plush(vec3 p, vec3 was, float kind) {
+  float fur = pNoise(p * 420.) * .6 + pNoise(p * 160.) * .4, x = abs(p.x);
+  vec3 milk = vec3(.93, .87, .79), rose = vec3(.86, .50, .55);
+  // 袖は腕に沿って、胴と脚は高さに沿って数える
+  float at = kind == 1. && x > .135 ? x - .135 + .03 : p.y, wave = fract((at + (fur - .5) * .006) / .088),
+    band = smoothstep(.5, .54, wave) * (1. - smoothstep(.95, .99, wave));
+  vec3 c = kind == 3. ? mix(rose, milk, step(.07, p.y)) : kind < .5 ? milk : mix(milk, rose, band);
+  return c * mix(.84, 1.06, fur);
+}
+`;
 /** VRM の1体から、使う部品だけを取り出した層。ゲームの骨の動きを写して動かす */
 export class VrmBody {
   /** ゲームのモデルの下に入れる入れ物。行列を更新するたびに、骨の動きを写す */
@@ -665,6 +704,7 @@ export class VrmBody {
   turn(form: Form) {
     this.edge.value = -99;
     this.form = form;
+    this.relax(this.resting);
     for (const f of ['suit', 'armed'] as const) for (const o of this.forms[f]) o.visible = f === form;
   }
   /** 髪の揺れの骨に、房ごとの個体差を付ける。頭より下に付く、胸や服の設定は変えない */
@@ -866,6 +906,8 @@ export class VrmBody {
         }
       }
       Object.assign(s.uniforms, this.sway);
+      const plush = PLUSH.find(([re]) => re.test(q.name));
+      if (plush) this.knit(s, plush[1], plush[2]);
       s.vertexShader =
         `attribute vec4 aHair; attribute float aForm; uniform float uBreath, uTurned, uWave; varying vec3 vLock; varying float vForm;\n${HAIR_FLOW}` +
         s.vertexShader.replace(
@@ -913,6 +955,32 @@ export class VrmBody {
         g.setAttribute('aForm', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(n), 1));
       }
     this.turn(this.form);
+  }
+  /** 部屋着か（0か1）。スーツの型のまま、布だけを起毛の縞に替える。モデルを作り直さないので、待たせない */
+  private plush = { value: 0 };
+  private resting = false;
+  relax(on: boolean) {
+    this.resting = on;
+    this.plush.value = +(on && this.form === 'suit');
+  }
+  /** 布を起毛に描き替える命令を足す。puff はふくらませる厚み（m）、kind は 0 無地、1 上着、2 ズボン、3 室内履き */
+  private knit(s: THREE.ShaderMaterial, kind: number, puff: number) {
+    s.uniforms.uPlush = this.plush;
+    s.vertexShader = `uniform float uPlush; varying vec3 vPlush;\n${s.vertexShader.replace(
+      '#include <morphtarget_vertex>',
+      `#include <morphtarget_vertex>
+      vPlush = position;
+      transformed += normalize(normal) * uPlush * ${puff.toFixed(3)};`,
+    )}`;
+    s.fragmentShader = `uniform float uPlush; varying vec3 vPlush;\n${PLUSH_GLSL}${s.fragmentShader
+      .replace(
+        '  // #include <color_fragment>',
+        `  if (uPlush > .5) diffuseColor.rgb = plush(vPlush, diffuseColor.rgb, ${kind.toFixed(1)});\n  // #include <color_fragment>`,
+      )
+      .replace(
+        '  material.shadingShift = shadingShiftFactor;',
+        '  if (uPlush > .5) material.shadeColor = diffuseColor.rgb * vec3(.80, .70, .76);\n  material.shadingShift = shadingShiftFactor;',
+      )}`;
   }
   /** スーツから戦う姿へ、y の高さまで下から変える */
   wipe(y: number, color: number) {
@@ -1223,8 +1291,18 @@ export class VrmBody {
 
   dispose() {
     this.attach(null);
-    this.vrm.scene.traverse((o) => texturesOf(o as THREE.Mesh).forEach(drop));
-    void import('@pixiv/three-vrm').then(({ VRMUtils }) => VRMUtils.deepDispose(this.vrm.scene));
+    const mats = new Set<THREE.ShaderMaterial>(),
+      seen = new Set<THREE.Texture>();
+    this.vrm.scene.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isMesh) return;
+      texturesOf(m).forEach((t) => seen.add(t));
+      for (const q of [m.material].flat()) mats.add(q as THREE.ShaderMaterial);
+      m.geometry.dispose();
+      m.skeleton?.dispose();
+    });
+    seen.forEach(drop);
+    mats.forEach(release);
   }
 }
 
@@ -1257,8 +1335,16 @@ export class Avatar {
   wipe(y: number, color: number) {
     this.body.wipe(y, color);
   }
+  /** 部屋着に替える・戻す */
+  relax(on: boolean) {
+    this.body.relax(on);
+  }
   get id() {
     return this.body.id;
+  }
+  /** 組み立てた部品の根元 */
+  get root() {
+    return this.body.group;
   }
   /** その人物が着ているか */
   worn(m: CharModel) {
@@ -1306,7 +1392,9 @@ export const isVrm = (b: ArrayBuffer) => b.byteLength > 20 && new DataView(b).ge
 
 /** 電話では、大きすぎる貼り絵を縮めてメモリを節約する */
 function shrink(root: THREE.Object3D, most: number) {
-  const done = new Set<THREE.Texture>();
+  const done = new Set<THREE.Texture>(),
+    // 1枚の絵を、いくつもの部品が使い回している。縮めた絵も1枚だけ作り、描画装置へ何度も送らない
+    small = new Map<unknown, THREE.Texture['source']>();
   const fit = (t: unknown) => {
     const x = t as THREE.Texture | null;
     if (!x?.isTexture || done.has(x)) return;
@@ -1314,11 +1402,18 @@ function shrink(root: THREE.Object3D, most: number) {
     const im = x.image as { width: number; height: number; close?: () => void } | null,
       k = im ? most / Math.max(im.width, im.height) : 1;
     if (!im || k >= 1) return;
+    const old = small.get(im);
+    if (old) {
+      x.source = old;
+      x.needsUpdate = true;
+      return;
+    }
     const cv = document.createElement('canvas');
     cv.width = Math.round(im.width * k);
     cv.height = Math.round(im.height * k);
     cv.getContext('2d')!.drawImage(im as unknown as CanvasImageSource, 0, 0, cv.width, cv.height);
     x.source = new THREE.Source(cv);
+    small.set(im, x.source);
     x.needsUpdate = true;
   };
   root.traverse((o) => {
@@ -1330,7 +1425,7 @@ function shrink(root: THREE.Object3D, most: number) {
 }
 
 /** VRM を読み込んで、着せられる形にする。使うときだけライブラリを取りに行く */
-export async function parseVrm(data: ArrayBuffer, part: Part = 'all', id = ''): Promise<VrmBody> {
+export async function parseVrm(data: ArrayBuffer, part: Part = 'all', id = '', most = 1024): Promise<VrmBody> {
   if (!isVrm(data)) throw new Error('VRMファイルではありません');
   const [{ GLTFLoader }, { VRMLoaderPlugin, VRMUtils }] = await Promise.all([
     import('three/addons/loaders/GLTFLoader.js'),
@@ -1352,6 +1447,6 @@ export async function parseVrm(data: ArrayBuffer, part: Part = 'all', id = ''): 
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(vrm);
-  if (isTouch()) shrink(gltf.scene, 1024);
+  if (isTouch()) shrink(gltf.scene, most);
   return new VrmBody(vrm, part, id);
 }

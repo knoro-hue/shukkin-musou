@@ -636,6 +636,7 @@ export abstract class BattleFlow extends HomeFlow {
       this.ui.catName = w.cat.name;
       this.ui.catFace ||= renderCat(this.display.renderer, w.cat.id);
     }
+    for (const src of this.foeFaces.values()) URL.revokeObjectURL(src);
     this.foeFaces.clear();
     for (const f of w.foes) f.present();
     w.cat.come();
@@ -666,12 +667,17 @@ export abstract class BattleFlow extends HomeFlow {
         return dressFoe(f.model, id, () => this.ready === r);
       }),
     );
-    void dressed.then(() => {
+    void dressed.then(async () => {
       if (this.ready !== r) return;
-      for (const f of w.foes)
-        if (f.kit?.phases.length || f.isBoss)
-          this.foeFaces.set(f, renderMenace(this.display.renderer, f.model, f.kit?.el ?? SHADOW));
-      this.display.prepare(w.scene, c.cam).then(done, done);
+      const faces = w.foes
+        .filter((f) => f.kit?.phases.length || f.isBoss)
+        .map(async (f) => {
+          const src = await renderMenace(this.display.renderer, f.model, f.kit?.el ?? SHADOW);
+          if (this.ready === r) this.foeFaces.set(f, src);
+          else URL.revokeObjectURL(src);
+        });
+      await Promise.all([this.display.prepare(w.scene, c.cam), ...faces]).catch((e) => console.warn(e));
+      done();
     });
   }
   /** 幕の裏で画面を描かずに待つ間 */
