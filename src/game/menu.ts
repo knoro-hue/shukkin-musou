@@ -14,7 +14,7 @@ import { ITEMS, type StoreId } from '../config/items';
 import { buyItem, spendItem } from '../life/items';
 import { empower, refill } from '../life/plus';
 import { newStats, store, type RunSave } from '../save/save';
-import { NPCS, opening } from '../story/script';
+import { NPCS, opening, patched } from '../story/script';
 import { garment } from '../config/wear';
 import { buyWear, putOn, strip, type AnyWear } from '../life/closet';
 import type { View, WearActions } from '../ui/wearui';
@@ -330,10 +330,12 @@ export abstract class MenuFlow extends BattleFlow {
     this.paused = true;
     this.input.setEnabled(false);
     this.ui.hud(false);
-    const leave = () => {
-      this.resume();
-      this.ui.hud(true);
-    };
+    const sick = !!this.life.hurt,
+      leave = () => {
+        this.resume();
+        this.ui.hud(true);
+        if (sick && !this.life.hurt) this.say(patched, null, () => this.save());
+      };
     if (id === 'wear') {
       this.ui.closet(this.life, this.wardrobe, null, leave);
       return;
@@ -349,6 +351,11 @@ export abstract class MenuFlow extends BattleFlow {
         (i) => {
           const no = buyItem(this.life, i);
           if (!no) {
+            // 買った薬とは別に、その場で手当てを受ける
+            if (this.life.hurt && ITEMS[i].store === 'drug') {
+              delete this.life.hurt;
+              this.player.heal(this.player.maxHp);
+            }
             refill(this.life);
             audio.sfx('coin');
             this.save();

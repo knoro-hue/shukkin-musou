@@ -6,10 +6,10 @@ import type { HeroId } from '../config/heroes';
 import { topOf } from '../config/wear';
 import { DRAIN_MAX, EFFECTS, frail, type Worn } from '../config/debuffs';
 import type { ElementId } from '../config/elements';
-import { GRAND_TECH, STYLES, type MoveDef, type Style, type StyleId } from '../config/moves';
+import { ARTE_DMG, GRAND_TECH, STYLES, type MoveDef, type Style, type StyleId } from '../config/moves';
 import { TEXT } from '../config/dialogue';
 import { DASH, FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
-import { BARE, BOOST, FINISH_ARTE, FURY, GAP, GUARD, POWER } from '../config/turns';
+import { BARE, BOOST, FURY, GAP, GUARD, POWER } from '../config/turns';
 import { bladeOf, PHASES, timeOf, type Blade, type Phase5, type SwingRef } from '../config/swings';
 import { postureOf } from '../config/posture';
 import { BULKY, STANCES, SNOWMELT, VICTORY, type VictoryStep } from '../config/stance';
@@ -711,7 +711,7 @@ export class Player {
   /** 台本の威力（合計）に掛ける倍率。技として出す奥義は、技の段の威力に合わせる */
   share(arte: boolean) {
     return arte
-      ? FINISH_ARTE * (1 + this.traits.grand)
+      ? (ARTE_DMG / totalDamage(ARTES[this.own])) * POWER.dmg * (1 + this.traits.grand)
       : (GRAND_TECH[this.styleId].dmg / totalDamage(SPECIALS[this.styleId])) * POWER.dmg * (1 + this.traits.tech);
   }
   /** 奥義・最終奥義は、必ず会心になる。威力の倍率を返し、tell で会心の印と、会心で働く能力を起こす */

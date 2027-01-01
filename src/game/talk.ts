@@ -7,7 +7,8 @@ import { GATE, JERK } from '../config/street';
 import { dirTo, turnTo } from '../core/math';
 import { dunning, repay, yen } from '../life/life';
 import { DEBT } from '../config/grow';
-import { CAT, COLLECTOR, deliver, FIRST, isPest } from '../story/script';
+import { MALL, YARD } from '../config/mall';
+import { CAT, COLLECTOR, deliver, FIRST, halted, isPest } from '../story/script';
 import { type Actor } from '../story/story';
 import type { After, Ctx, Step, Talk } from '../story/types';
 import { CHAPTERS, opens, REWARD, SAGA } from '../story/saga';
@@ -119,6 +120,20 @@ export abstract class TalkFlow extends Flow {
   protected firstFight() {
     const a = this.life.taught ? null : this.story.actor(FIRST);
     if (a?.shown) this.accost(a);
+  }
+  /** 手当ての前に会社のほうへ歩くと、もちゃが止めて、駅ビルのほうへ連れ戻す */
+  protected holdBack() {
+    const p = this.player;
+    if (p.state !== 'free' || this.talkCd > 0 || (p.x > YARD.x0 && p.x < YARD.x1 && p.z > YARD.z0)) return;
+    this.input.release();
+    this.say(halted, null, () => {
+      const x = Math.max(YARD.x0 + 19, Math.min(YARD.x1 - 3, p.x)),
+        z = Math.max(YARD.z0 + 8, p.z);
+      p.seat(x, z, dirTo(x, z, MALL.front, 0));
+      this.world.stage.rise(x, z);
+      this.world.cat.come();
+      this.world.cam.snap(p.dir + Math.PI);
+    });
   }
   /** 絡んできて、台詞の後に戦いになる */
   private accost(a: Actor) {

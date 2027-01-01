@@ -44,7 +44,7 @@ import type { Dojo } from './dojo';
 import { store } from '../save/save';
 import { Stage } from '../stage/stage';
 import { LOOKS } from '../story/cast';
-import { COLLECTOR } from '../story/script';
+import { COLLECTOR, wounded } from '../story/script';
 import type { Actor } from '../story/story';
 import { HomeFlow } from './home';
 
@@ -104,6 +104,8 @@ const VOICE_OF = {
   dark: 'el.earth',
   light: 'el.light',
 } as const;
+/** 初戦の後に残っている体力の割合 */
+const HURT = 0.35;
 /** エンカウント戦：元の場所を隠して戦いの場へ移り、終わると結果を反映して戻る */
 export abstract class BattleFlow extends HomeFlow {
   protected dojo!: Dojo;
@@ -1149,7 +1151,10 @@ export abstract class BattleFlow extends HomeFlow {
           this.openTests();
           return;
         }
-        p.reset(b.back.x, b.back.z, p.maxHp);
+        // 初戦では傷を負う。薬局で手当てをするまで、そのまま
+        const hurt = b.lesson && !!b.fallen.length;
+        if (hurt) this.life.hurt = true;
+        p.reset(b.back.x, b.back.z, p.maxHp * (hurt ? HURT : 1));
         p.dir = b.back.dir;
         this.world.stage.rise(p.x, p.z);
         this.world.cat.come();
@@ -1162,6 +1167,7 @@ export abstract class BattleFlow extends HomeFlow {
         this.input.setEnabled(!this.paused);
         if (b.fallen.length) this.settle(b);
         else if (!b.practice) this.save();
+        if (hurt) this.say(wounded, null, () => this.save());
       },
       ENCOUNTER.shut * 1000 + 60,
     );
@@ -1199,7 +1205,7 @@ export abstract class BattleFlow extends HomeFlow {
     } else if (street) {
       l.sum.street += b.fallen.length;
       this.player.addFury(foe === 'jerk' ? 25 : 10);
-      if (foe === 'jerk') this.ui.report({ label: 'スッキリした！ リミットアップ', pay: 0, rating: 0 });
+      if (foe === 'jerk') this.ui.report({ label: 'スッキリ！ リミットアップ', pay: 0, rating: 0 });
       else if (b.crowd) this.ui.toast('集団をどかした！ 道があいた', 1.8);
     } else {
       this.atWork(who, foe);

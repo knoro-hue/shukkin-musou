@@ -34,7 +34,7 @@ export interface FightView {
     ok: boolean;
   }[];
   items: { id: ItemId; name: string; note: string; n: number }[];
-  /** 最終奥義 */ arte: { name: string; ok: boolean };
+  /** 最終奥義 */ arte: { name: string; dmg: number; ok: boolean };
   flee: boolean;
   /** この先の順番 */ order: { name: string; me: boolean }[];
 }
@@ -215,7 +215,7 @@ export abstract class CommandUi extends BattleUi {
           'special',
           glyph(v.style, 'special'),
           '最終奥義',
-          v.arte.ok ? v.arte.name : '溜め途中',
+          `威力${v.arte.dmg}`,
           go({ kind: 'special' }),
           v.arte.ok ? 'ready' : 'off',
         ),

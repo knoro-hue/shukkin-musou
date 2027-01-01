@@ -66,9 +66,14 @@ export class Fight {
   /** 背後へ回っている。相手はまだ気づかず、振り向かない */ lurking = false;
   /** 逃げられる戦いか */ canFlee = false;
   /** 初戦の手ほどき。決まった順に進み、終わるか、とばすと null */ lesson: Lesson | null = null;
+  /** 猫が手ほどきを話している。話し終える（heard）まで、主人公も敵も動かない */ private telling = false;
+  heard() {
+    this.telling = false;
+  }
   /** 手ほどきを始める。猫は見守る */
   teach() {
     this.lesson = 'attack';
+    this.telling = true;
     this.turns = this.turns.filter((t) => t.key !== PAL);
     this.queue();
   }
@@ -77,7 +82,10 @@ export class Fight {
     if (!this.lesson) return;
     const next = LESSONS[LESSONS.indexOf(this.lesson) + 1];
     // 最後の段で倒し切れなかったら、もう一度
-    if (next) this.lesson = next;
+    if (next) {
+      this.lesson = next;
+      this.telling = true;
+    }
     if (this.lesson === 'tech') this.waits.clear();
     if (this.lesson === 'special') this.p.fury = this.p.furyTop;
     this.queue();
@@ -329,6 +337,14 @@ export class Fight {
   }
   private *run(): Script {
     this.refresh();
+    if (this.telling && this.lesson) {
+      const foe = this.lesson === 'brace' || this.lesson === 'hold';
+      this.director.play(foe ? SHOTS.foe : SHOTS.think, this.p, this.target);
+      while (this.telling && this.lesson) {
+        this.p.model.pose(this.guarding ? 'shieldUp' : this.p.stance, this.w.time, 14);
+        yield;
+      }
+    }
     const t = nextTurn(this.turns);
     if (t.key === PAL) {
       yield* this.catTurn(t);

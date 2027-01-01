@@ -117,7 +117,7 @@ export abstract class Hud {
       '<div id="tut" class="hide"><div class="who"><img alt=""><span></span></div><b></b><em></em></div>',
     ).addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      if (this.el.tut.classList.contains('lesson')) this.el.tut.classList.add('read');
+      if (this.el.tut.classList.contains('lesson')) this.told();
     });
     add('<div id="stick" class="hide"><i></i></div>');
     add('<div id="chain"></div>');
@@ -711,7 +711,10 @@ export abstract class Hud {
     this.show('tut', !!step);
     this.show('skip', !!step);
     this.el.tut.classList.toggle('lesson', !!step);
-    if (!step) return;
+    if (!step) {
+      window.clearTimeout(this.readT);
+      return;
+    }
     const [say, note] = TEXT.lesson[step],
       n = { attack: 1, brace: 1, guard: 2, hold: 2, tech: 3, special: 4 }[step];
     this.toast('', 0.01);
@@ -725,9 +728,16 @@ export abstract class Hud {
     const t = this.el.tut;
     t.classList.remove('read');
     window.clearTimeout(this.readT);
-    this.readT = window.setTimeout(() => t.classList.add('read'), 1600 + (say.length + note.length) * 95);
+    this.readT = window.setTimeout(() => this.told(), 1600 + (say.length + note.length) * 95);
   }
   private readT = 0;
+  /** 手ほどきを読み終えた。止めていた戦いを進める */ onTold: () => void = () => {};
+  private told() {
+    window.clearTimeout(this.readT);
+    if (this.el.tut.classList.contains('read')) return;
+    this.el.tut.classList.add('read');
+    this.onTold();
+  }
   /** 詠唱と決め台詞の字幕。詠唱は1文字ずつ浮かび、決め台詞は一度に大きく出る */
   verse(text: string, hit: boolean) {
     const e = this.el.verse,

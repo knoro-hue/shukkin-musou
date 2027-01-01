@@ -20,8 +20,6 @@ export const FURY = {
 export const WAIT = { attack: 1, guard: 1, /** 「勝鬨」で、倒した技の待ちに掛ける */ half: 0.5 };
 /** 結晶盤のおまけの力：リミットの始めの値・上限・たまる量と、技の待ちの倍率 */
 export const BOOST = { start: 20, cap: 50, gain: 1.2, thrift: 0.82 };
-/** 最終奥義の、台本の威力に掛ける倍率 */
-export const FINISH_ARTE = 15;
 export const GUARD = {
   /** 防御を選んでから次の番まで：受けるダメージの倍率 */ taken: 0.4,
   /** 回復する割合 */ heal: 0.06,

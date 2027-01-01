@@ -31,6 +31,7 @@ export interface LogRow {
 }
 export interface Life {
   /** 初戦の手ほどきを済ませた */ taught: boolean;
+  /** 初戦で傷を負い、まだ薬局で薬を買っていない。済むまで会社へは行けない */ hurt?: boolean;
   /** 週の始めの案内を、いくつ済ませたか（coach.ts） */ coached: number;
   day: number;
   seed: number;

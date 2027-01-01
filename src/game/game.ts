@@ -30,7 +30,7 @@ import { STARTERS } from '../config/heroes';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { angDiff, clamp, turnTo } from '../core/math';
 import { Mob, type Foe } from '../battle/foe';
-import { brief, detail, reach } from '../config/moves';
+import { ARTE_DMG, brief, detail, reach } from '../config/moves';
 import type { FightView } from '../ui/command';
 import { Input } from '../input/input';
 import { equip } from '../life/life';
@@ -208,6 +208,7 @@ export class Game extends MenuFlow {
       this.player.swap();
     };
     this.ui.onCommand = (c) => (this.mode === 'play' && !this.paused && this.world.fight?.choose(c)) || '';
+    this.ui.onTold = () => this.world.fight?.heard();
     this.ui.onArm = (id) => {
       const F = this.world.fight;
       if (this.mode === 'play' && !this.paused && F?.phase === 'command' && !F.lesson) this.rearm(id);
@@ -1073,6 +1074,7 @@ export class Game extends MenuFlow {
       items: held(this.life).map(({ id, n }) => ({ id, n, name: ITEMS[id].name, note: itemNote(id) })),
       arte: {
         name: p.finisher('arte').name,
+        dmg: ARTE_DMG,
         ok: !F.blocked({ kind: 'special' }),
       },
       flee: F.canFlee,
@@ -1197,6 +1199,10 @@ export class Game extends MenuFlow {
         this.coach();
         return;
       }
+    }
+    if (this.life.hurt && d.theme === 'akiba') {
+      this.holdBack();
+      return;
     }
     this.checkDun();
     if (this.mode !== 'play') return;

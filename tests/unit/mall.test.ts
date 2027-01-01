@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { ROUTE } from '../../src/config/stages';
+import { GATE } from '../../src/config/street';
+import { newLife, reviveLife } from '../../src/life/life';
 import { HALL } from '../../src/config/hall';
 import { ITEMS, STORES, type StoreId } from '../../src/config/items';
-import { inMall, MALL, MALL_ROOM, SHOP_IDS, SHOP_KINDS } from '../../src/config/mall';
+import { inMall, MALL, MALL_ROOM, SHOP_IDS, SHOP_KINDS, YARD } from '../../src/config/mall';
 import { Ground } from '../../src/stage/city';
 import { NPCS } from '../../src/story/script';
 
@@ -28,5 +31,19 @@ describe('駅ビル', () => {
   });
   it('駅を出た所から、広場を横切って中まで、ひと続きで歩ける', () => {
     for (let x = 0; x > MALL.shop + 1; x -= 0.5) expect(ground.dist(x, -0.5), `${x}`).toBeGreaterThan(0.4);
+  });
+});
+describe('初日の手当て', () => {
+  it('駅前と薬局は止められる範囲の内側、会社への道は外側', () => {
+    const inside = (x: number, z: number) => x > YARD.x0 && x < YARD.x1 && z > YARD.z0;
+    const c = NPCS.find((n) => n.id === 'shop-drug')!;
+    expect(inside(0, 6.5)).toBe(true);
+    expect(inside(c.x!, c.z!)).toBe(true);
+    expect(ROUTE.in.some(([x, z]) => !inside(x, z))).toBe(true);
+    expect(inside(...GATE)).toBe(false);
+  });
+  it('済むまで、保存しても残る', () => {
+    expect(reviveLife({ day: 1, hurt: true }).hurt).toBe(true);
+    expect(newLife(1).hurt).toBeUndefined();
   });
 });

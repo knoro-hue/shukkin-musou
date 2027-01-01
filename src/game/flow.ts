@@ -708,6 +708,7 @@ export abstract class Flow {
       },
       dr = this.door,
       go = (title: string, text: string): GoalInfo => ({ title, text, x: dr!.x, z: dr!.z, y: 1.8, id: 'door' });
+    if (d.theme === 'akiba' && l.hurt) return at('傷の手当て', '駅ビルの薬局へ行く', 'shop-drug');
     if (d.theme === 'akiba')
       return this.evening
         ? go('退勤', `${WORLD.station}へ帰る`)

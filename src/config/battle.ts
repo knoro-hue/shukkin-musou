@@ -10,11 +10,11 @@ import type { EnemyId } from './enemies';
  * strong は上司・名前のある強敵、boss は幹部
  */
 export const TOUGH = {
-  mob: { hp: 3.6, power: 2.6 },
-  crowd: { hp: 3, power: 2 },
-  elite: { hp: 3, power: 1.9 },
-  strong: { hp: 1.9, power: 1.15 },
-  boss: { hp: 1.45, power: 1 },
+  mob: { hp: 16, power: 2.6 },
+  crowd: { hp: 8, power: 2 },
+  elite: { hp: 11, power: 1.9 },
+  strong: { hp: 8.5, power: 1.15 },
+  boss: { hp: 3.6, power: 1 },
 };
 /** 本筋の戦いと名のある相手は、負けるたびに相手の威力を下げる。1回ごとの割合と、下限 */
 export const MERCY = { step: 0.12, min: 0.5 };

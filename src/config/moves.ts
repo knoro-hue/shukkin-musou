@@ -352,7 +352,9 @@ for (const [id, s] of Object.entries(STYLES))
   });
 
 /** 技の最後の1つ。奥義の台本（specials.ts）で見せ、必ず会心になる。hits は持たず、dmg は合計 */
-export const GRAND_TIER: Tier = { wait: 7, dmg: 480 };
+export const GRAND_TIER: Tier = { wait: 7, dmg: 360 };
+/** 最終奥義の威力。全員に届き、必ず会心になる。台本（artes.ts）の手数へ割り振る */
+export const ARTE_DMG = 1000;
 export const GRAND_TECH = Object.fromEntries(
   Object.keys(STYLES).map((id) => {
     const d = SPECIALS[id as StyleId],
@@ -418,5 +420,5 @@ export const moveList = (id: StyleId): [string, string, string, string?, Element
     m.read,
     m.element,
   ]),
-  ['最終奥義', ARTES[id].name, `全体　リミット${FURY.arte}で使える`, ARTES[id].read],
+  ['最終奥義', ARTES[id].name, `威力${ARTE_DMG}　全体　リミット${FURY.arte}で使える`, ARTES[id].read],
 ];
