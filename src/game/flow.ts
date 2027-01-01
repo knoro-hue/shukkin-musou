@@ -26,8 +26,8 @@ import { elementOf, imbued, type ElementDef } from '../config/elements';
 import { STYLES } from '../config/moves';
 import { AVATARS, dyeKey, type Colors, type DyeId } from '../config/avatars';
 import { heroModel, suitName } from '../render/models';
-import { goOffline, offline } from '../save/offline';
-import { shelved, stockAll, stocked } from '../save/stock';
+import { checkOffline, goOffline, offline } from '../save/offline';
+import { shelved, stocked } from '../save/stock';
 import { OUTFIT_IDS, OUTFITS, type OutfitId } from '../config/heroes';
 import { gainsOf, lookCode, PAJAMA, WARDROBE, type Closet } from '../config/wear';
 import { hasLook, isSewn, loadLook, tailor } from '../render/people';
@@ -307,14 +307,14 @@ export abstract class Flow {
     // 自分のVRMを選べた頃に、端末へ残したファイルを片づける
     globalThis.indexedDB?.deleteDatabase('shukkin-avatar');
     await this.compose();
+    const kept = [
+      `models/${this.style.who}.bin`,
+      ...FOE_FILES,
+      ...(WARDROBE ? OUTFIT_IDS.flatMap((o) => ['bin', 'webp'].map((x) => `people/${this.kit.cut}-${o}.${x}`)) : []),
+    ];
     offline.changed = () => this.ui.offline();
-    void goOffline(() =>
-      stockAll([
-        `models/${this.style.who}.bin`,
-        ...FOE_FILES,
-        ...(WARDROBE ? OUTFIT_IDS.flatMap((o) => ['bin', 'webp'].map((x) => `people/${this.kit.cut}-${o}.${x}`)) : []),
-      ]),
-    );
+    await checkOffline(kept);
+    void goOffline(kept);
   }
 
   /**
