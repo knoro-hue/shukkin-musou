@@ -118,7 +118,7 @@ describe('給料と評価', () => {
     }
   });
   it('属性は武器で決まる。別の属性を選んでいた保存も、武器に合わせて直る', () => {
-    const { element: _e, ...old } = newLife(1, 'fumiriya', 'stapler');
+    const { element: _e, ...old } = newLife(1, 'shino', 'stapler');
     expect(reviveLife(old).element).toBe('bolt');
     expect(reviveLife({ ...old, element: 'fire' }).element).toBe('bolt');
   });
@@ -245,8 +245,8 @@ describe('成長と買い物', () => {
     const l = newLife(1);
     expect(equip(l, 'stapler')).toBe(true);
     expect(l.gear).toBe('stapler');
-    expect(newLife(1, 'fumiriya').owned).toEqual(GEAR_IDS);
-    const l2 = reviveLife(newLife(1, 'fumiriya', 'harisen', 'hoodie' as never));
+    expect(newLife(1, 'shino').owned).toEqual(GEAR_IDS);
+    const l2 = reviveLife(newLife(1, 'shino', 'harisen', 'hoodie' as never));
     expect([l2.owned, l2.gear, l2.outfit]).toEqual([GEAR_IDS, 'harisen', 'suit']);
     expect(reviveLife({ ...newLife(1), outfit: 'x' } as never).outfit).toBe('suit');
   });

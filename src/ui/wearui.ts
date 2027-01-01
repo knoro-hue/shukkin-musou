@@ -11,13 +11,14 @@ import {
   WEAR_IDS,
   type ShelfId,
 } from '../config/wear';
+import { HAIR_IDS, HAIRS, type HairId } from '../config/hairs';
 import { STORES } from '../config/items';
 import { isOn, nameOf, owns, priceOf, type AnyWear } from '../life/closet';
 import { yen, type Life } from '../life/life';
 import { RoomUi } from './roomui';
 
 /** 姿見の見え方。full は、画面いっぱいの全身 */
-export type View = 'set' | 'top' | 'low' | 'neck' | 'head' | 'foot' | 'hand' | 'gem' | 'ear' | 'ring' | 'full';
+export type View = 'set' | 'top' | 'low' | 'neck' | 'head' | 'hair' | 'foot' | 'hand' | 'gem' | 'ear' | 'ring' | 'full';
 /** 着替えと買い物の操作。できたら空文字、できなければ理由が返る */
 export interface WearActions {
   /** 姿見を出す / しまう */ mirror(on: boolean): void;
@@ -28,6 +29,13 @@ export interface WearActions {
   buy(id: AnyWear): string;
   /** 部位の服を全部脱ぐ */ strip(): void;
   /** モデルの服を着る。選んでいなければ null */ own: { on: boolean; wear(): void } | null;
+}
+/** 美容院の操作 */
+export interface HairActions extends Pick<WearActions, 'mirror' | 'turn'> {
+  /** 髪が見える所へ寄る */ look(): void;
+  now(): HairId;
+  /** 払わずに試す */ fit(id: HairId): void;
+  /** 払う。できたら空文字 */ pay(id: HairId): string;
 }
 /** 装備の3枚を行き来する札 */
 export type GearTab = 'arms' | 'wear' | 'board' | 'body';
@@ -154,6 +162,43 @@ export abstract class WearUi extends RoomUi {
       )[at],
     );
   }
+  /** 美容院。押すと試せて、払うと決まる。払わずに出ると、元の髪型に戻る */
+  hairdo(l: Life, a: HairActions, back: () => void, from = a.now()) {
+    const want = a.now(),
+      { name, note, price } = HAIRS[want],
+      same = want === from,
+      poor = l.money < price,
+      again = (was = from) => this.refresh(() => this.hairdo(l, a, back, was)),
+      acts: Record<string, () => void> = {
+        back: () => {
+          a.fit(from);
+          a.mirror(false);
+          back();
+        },
+        buy: () => {
+          if (same) return;
+          const no = a.pay(want);
+          this.toast(no || `${name}にした！`, 1.8);
+          if (!no) again(want);
+        },
+      };
+    for (const id of HAIR_IDS)
+      acts[id] = () => {
+        a.fit(id);
+        again();
+      };
+    const el = this.open(
+      `<div class="plate worn"><b>${STORES.salon.name}</b><p>所持金<br><strong>${yen(l.money)}</strong></p></div>
+      <div class="to-side detail"><b>${name}</b><span>${note}</span><p>なぞると回る。試すだけなら無料</p></div>
+      <div class="to-side scroller ledger">${HAIR_IDS.map((id) => `<button class="cell${id === from ? ' on' : ''}${id === want ? ' want' : ''}${id !== from && l.money < HAIRS[id].price ? ' poor' : ''}" data-a="${id}"><i></i><b>${HAIRS[id].name}</b><em>${id === from ? 'いまの髪型' : HAIRS[id].price.toLocaleString('ja-JP')}</em></button>`).join('')}</div>
+      <div class="row"><button class="btn" data-a="back">店を出る</button><button class="btn main${same || poor ? ' off' : ''}" data-a="buy">${same ? '髪型を選ぶ' : poor ? 'お金が足りない' : `切る ${yen(price)}`}</button></div>`,
+      'pick closet',
+      acts,
+    );
+    this.spin(el, a);
+    a.mirror(true);
+    a.look();
+  }
   /** 全身だけを、画面いっぱいに映す */
   private whole(a: WearActions, back: () => void) {
     const el = this.open(
@@ -165,7 +210,7 @@ export abstract class WearUi extends RoomUi {
     a.look('full');
   }
   /** 上の空いた所をなぞると、姿見が回る */
-  private spin(el: HTMLElement, a: WearActions) {
+  private spin(el: HTMLElement, a: Pick<WearActions, 'turn'>) {
     const pad = el.querySelector<HTMLElement>('.main')!;
     let id = -1,
       x = 0;

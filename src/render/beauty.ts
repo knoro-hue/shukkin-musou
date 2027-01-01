@@ -170,7 +170,11 @@ export class Beauty {
   private iris = new THREE.Vector4();
   private front = 1;
   private head: { bone: THREE.Bone; inv: THREE.Matrix4 } | null = null;
+  /** 輪郭の線の材質 */ private lines: THREE.Material[];
   constructor(meshes: readonly THREE.SkinnedMesh[]) {
+    this.lines = meshes
+      .flatMap((m) => m.material)
+      .filter((q) => (q as THREE.Material & { isOutline?: boolean }).isOutline);
     const named = (m: THREE.SkinnedMesh, r: RegExp) => [m.material].flat().some((q) => r.test(q.name)),
       box = (m: THREE.SkinnedMesh, half: number) => {
         const b = new THREE.Box3(),
@@ -212,6 +216,7 @@ export class Beauty {
     R.setFromMatrix4(M.copy(this.head.bone.matrixWorld).multiply(this.head.inv)).transpose();
     ART.uKey.value.set(-0.74, 0.3, 0.5).transformDirection(cam.matrixWorld).applyMatrix3(R).normalize();
     ART.uArt.value = 1;
+    for (const q of this.lines) q.visible = true;
     // 髪の奥行きだけを描く
     r.getDrawingBufferSize(SIZE);
     const h = Math.min(720, SIZE.y);
@@ -235,6 +240,7 @@ export class Beauty {
   }
   end() {
     ART.uArt.value = 0;
+    for (const q of this.lines) q.visible = false;
   }
 }
 const SIZE = new THREE.Vector2(),

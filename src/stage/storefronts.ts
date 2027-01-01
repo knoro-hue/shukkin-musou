@@ -393,7 +393,7 @@ function pawn(k: number) {
 export function storefronts(bag: GeoBag, boxes: Box[]) {
   const at = new Atlas(2048, 2048),
     pn = new Panels();
-  // 1つの枠に、入口の奥の絵と、屋台の看板5枚を縦に並べる
+  // 1つの枠に、入口の奥の絵と、屋台の看板6枚を縦に並べる
   const CELL = 464,
     STAND = [
       ['drug', '薬', '#2c8a5a'],
@@ -401,6 +401,7 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
       ['cafe', '茶', '#5a3c2c'],
       ['dark', '闇', '#2a1e40'],
       ['wear', '服', '#23395c'],
+      ['salon', '髪', '#a8446a'],
     ] as const;
   let cell: UV | null = null;
   const part = (y: number, h: number): UV => {
@@ -417,15 +418,15 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
         g.fillRect(x + 20, 10, 24, 5);
       }
       STAND.forEach(([id, mark, c], i) => {
-        const y = 124 + i * 68;
+        const y = 124 + i * 57;
         g.fillStyle = c;
-        g.fillRect(0, y, w, 65);
+        g.fillRect(0, y, w, 54);
         g.fillStyle = '#fff';
         g.beginPath();
-        g.ellipse(110, y + 32, 44, 27, 0, 0, 7);
+        g.ellipse(110, y + 27, 42, 23, 0, 0, 7);
         g.fill();
-        text(g, mark, 110, y + 35, 74, 42, c);
-        text(g, STORES[id].name, 375, y + 34, 420, 44, '#fff');
+        text(g, mark, 110, y + 29, 70, 36, c);
+        text(g, STORES[id].name, 375, y + 29, 420, 40, '#fff');
       });
     });
     const [u0, v0, u1, v1] = cell,
@@ -471,11 +472,12 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
     }),
     lobby: part(0, 120),
     // 屋台の看板
-    drug: part(124, 65),
-    stand: part(192, 65),
-    cafe: part(260, 65),
-    dark: part(328, 65),
-    wear: part(396, 65),
+    drug: part(124, 54),
+    stand: part(181, 54),
+    cafe: part(238, 54),
+    dark: part(295, 54),
+    wear: part(352, 54),
+    salon: part(409, 54),
     stone: at.add(150, 420, (g, w, h) => {
       g.fillStyle = '#c2bfb8';
       g.fillRect(0, 0, w, h);
@@ -530,6 +532,7 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
         cafe: [0x5a3c2c, 0xf0e2cc],
         dark: [0x2a1e40, 0x5c4a78],
         wear: [0x23395c, 0xe8e2d4],
+        salon: [0xa8446a, 0xfbeaf0],
       }[id],
       p = (u: number, y: number, o: number): [number, number, number] => [x + c * u + s * o, y, z - s * u + c * o],
       b = (u: number, y: number, o: number, w: number, h: number, d: number, col: number, tilt = 0) =>
@@ -577,8 +580,23 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
         boxes.push({ minX: mx - 0.3, maxX: mx + 0.3, minZ: mz - 0.3, maxZ: mz + 0.3 });
       }
     }
+    // 美容院は、大きな鏡と椅子、回る看板
+    if (id === 'salon') {
+      for (const u of [-0.8, 0.8]) {
+        b(u, 1.85, -0.9, 0.86, 1.2, 0.06, 0xe8c06a);
+        b(u, 1.85, -0.86, 0.74, 1.08, 0.04, 0xcfe6f2);
+      }
+      const pole = p(-2.05, 0, 0.35);
+      for (let i = 0; i < 8; i++)
+        bag.add(new THREE.CylinderGeometry(0.13, 0.13, 0.16, 14), [0xf6f6f6, 0xc8384a, 0xf6f6f6, 0x2c5aa8][i % 4], {
+          p: [pole[0], 0.78 + i * 0.16, pole[2]],
+        });
+      bag.add(new THREE.CylinderGeometry(0.17, 0.2, 0.7, 14), 0xb8c0c8, { p: [pole[0], 0.35, pole[2]] });
+      bag.add(new THREE.CylinderGeometry(0.17, 0.17, 0.1, 14), 0xb8c0c8, { p: [pole[0], 2.03, pole[2]] });
+      boxes.push({ minX: pole[0] - 0.25, maxX: pole[0] + 0.25, minZ: pole[2] - 0.25, maxZ: pole[2] + 0.25 });
+    }
     // 棚と、台に並べた品物
-    for (let r = 0; r < (id === 'wear' ? 0 : 3); r++) {
+    for (let r = 0; r < (id === 'wear' || id === 'salon' ? 0 : 3); r++) {
       b(0, 1.45 + r * 0.42, -0.82, 2.9, 0.04, 0.26, 0x6a5a4c);
       for (let i = 0; i < 12; i++)
         b(

@@ -5,7 +5,7 @@
 | 街の建物と道路の形 | [Project PLATEAU](https://www.mlit.go.jp/plateau/) 3D都市モデル（東京都千代田区 2025年度、国土交通省）を加工して作成 | 公共データ利用規約（第1.0版）／[PLATEAU Site Policy](https://www.mlit.go.jp/plateau/site-policy/) |
 | 人物の体・髪・一部の顔・服 | [VRoid Studio のCC0サンプルモデル](https://opengameart.org/content/vroid-studio-cc0-models)8種を加工。スーツなどの服は `tools/people/tailor.py` で独自に作成 | CC0（各ファイル内の表記による） |
 | 一部の社員の顔・髪 | pixiv の VRoid 公式サンプル [AvatarSample_A・AvatarSample_C](https://vroid.pixiv.help/hc/en-us/articles/4402394424089) を加工 | 公式の利用条件（改変・商用・再配布可、表記不要。著作権は放棄されていない。CC0 としての再配布と、ファイルの有料配布は不可） |
-| 主人公の3Dモデル（`public/models`：千駄ヶ谷篠・桜田史利矢・ダークネス渋） | VRoid 公式のサンプルモデル（[利用条件](https://vroid.pixiv.help/hc/en-us/articles/4402614652569)）。公開リポジトリ madjin/vrm-samples から取得し、`tools/vrm/slim.py` で貼り絵を縮めたもの。形・骨・ファイル内の表記はそのまま。ゲームの中で首から下を伸ばして表示 | CC0（各ファイル内の表記を確認） |
+| 主人公の3Dモデル（`public/models/hero.bin`） | [Quanstella（クアンステーラ）](https://moyashichan.booth.pm/items/5922294)、もやしちゃん（もやししなしな）。部品と表情を整理し、髪型を変えられるようにして使用 | VN3ライセンス（個人利用・改変・ソフトウェアへの組み込み可。**モデルデータの再配布は禁止**。このファイルを取り出して使わないでください） |
 | 歩く・殴る・倒れるなどの動き | [Quaternius](https://quaternius.com) Universal Animation Library 1・2 | CC0 |
 | 蹴り・宙返り・側転・旋回の動き | CMU Graphics Lab Motion Capture Database（mocap.cs.cmu.edu）、BVH変換 Bruce Hahne | 自由に利用可。下記の謝辞 |
 | 猫の歩き・走りの動き | Khronos [glTF Sample Assets の Fox](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox)。動きは tomkranis、glTF への変換は @AsoboStudio と @scurest。関節の角度だけを取り出し、猫の体に合わせて加工（元の3Dモデルは不使用） | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
@@ -22,7 +22,7 @@
 | シャワーの水音・料理の焼ける音 | annatabernero の「[Shower](https://freesound.org/s/223321/)」と、Qwirkie の「[Sizzling meat 2](https://freesound.org/s/341937/)」。[FSD50K](https://huggingface.co/datasets/Fhrozen/FSD50k) に収録の音源を取り寄せ、継ぎ目なく繰り返せる形に加工（`tools/sfx/flow.py`） | CC0（音源ごとの表記による） |
 | 声（主人公3人の全ての声） | AIの音声合成 [Irodori-TTS](https://github.com/Aratako/Irodori-TTS)（[v5-Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)）で事前に書き出し（`tools/voice/speak.py`）。声は文章の説明から作った架空のもので、特定の人の声はまねていない | MIT License。モデルの利用条件として、本人の同意のない声の模倣・なりすまし・誤情報への利用は禁止 |
 
-- VRM の読み込みには [@pixiv/three-vrm](https://github.com/pixiv/three-vrm)（MIT License、pixiv Inc.）を使っています。利用者が選んだ VRM の利用条件は、それぞれのモデルに従います
+- VRM の読み込みには [@pixiv/three-vrm](https://github.com/pixiv/three-vrm)（MIT License、pixiv Inc.）を使っています
 
 The motion data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 

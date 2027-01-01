@@ -178,23 +178,21 @@ const groups = {
         await d.button('[data-a=new]');
         await sleep(500);
         await look('hero');
-        const wearing = (id) => d.page.waitForFunction((id) => __game.player.model.body?.id === id, id);
-        for (const h of ['fumiriya', 'shibu', 'shino']) {
-          await d.button(`[data-a=vrm-${h}]`);
-          await wearing(h);
-          if (h !== 'shino') await look(`hero-${h}`);
-        }
-        // 続けて選んでも、最後に選んだ1体だけになる
-        for (const h of ['shino', 'fumiriya', 'shibu', 'shino']) {
-          await d.page.waitForSelector(`[data-a=vrm-${h}]`);
-          await sleep(80);
+        await d.button('[data-a=tab-hair]');
+        // 続けて選んでも、最後に選んだ髪型だけになる
+        for (const h of ['bob', 'wolf', 'semi', 'short']) {
           await d.page.evaluate((h) => document.querySelector(`[data-a=vrm-${h}]`).click(), h);
+          await sleep(80);
         }
-        await wearing('shino');
+        await d.page.waitForFunction(() => __game.player.model.body?.hair === 'short');
+        await look('hero-hair');
         ok(
-          `${n} 主人公を選べる`,
-          await d.page.evaluate(() => __game.life.hero === 'shino' && __game.player.hero === 'shino'),
+          `${n} 主人公は1人で、髪型を選べる`,
+          await d.page.evaluate(
+            () => __game.life.hero === 'shino' && __game.style.who === 'hero' && __game.style.hair === 'short',
+          ),
         );
+        await d.button('[data-a=tab-arms]');
         await d.button('[data-a=harisen]');
         await sleep(300);
         await look('hero-mix-arms');
@@ -2087,7 +2085,7 @@ groups['物語'] = async (n) => {
   await d.browser.close();
 };
 groups['殴るの念押しと強くて'] = async (n) => {
-  const d = await open(runAt(2, [0, 0, 0], { phase: 'desk', hero: 'fumiriya', gear: 'rulers', owned: ['rulers'] }), {});
+  const d = await open(runAt(2, [0, 0, 0], { phase: 'desk', hero: 'shino', gear: 'rulers', owned: ['rulers'] }), {});
   const r = await d.page.evaluate(async () => {
     const g = __game,
       wait = (ms) => new Promise((f) => setTimeout(f, ms)),
@@ -2159,7 +2157,7 @@ groups['殴るの念押しと強くて'] = async (n) => {
   await d.browser.close();
 };
 groups['エンカウントの同期'] = async (n) => {
-  const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumiriya', gear: 'rulers', owned: ['rulers'] }), {}),
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'shino', gear: 'rulers', owned: ['rulers'] }), {}),
     get = (f, a) => d.page.evaluate(f, a),
     log = [];
   d.page.on('console', (m) => m.text().startsWith('[encounter]') && log.push(m.text()));
@@ -2256,7 +2254,7 @@ groups['エンカウントの同期'] = async (n) => {
 };
 groups['猫の番とユニット奥義'] = async (n) => {
   for (const gear of ['fists', 'psy']) {
-    const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumiriya', gear, owned: [gear] }), {}),
+    const d = await open(runAt(0, [-6, -40, 0], { hero: 'shino', gear, owned: [gear] }), {}),
       get = (f, a) => d.page.evaluate(f, a);
     const o = await get(() => {
       const g = __game;
@@ -2378,7 +2376,7 @@ groups['武器の持ち替えと勝利'] = async (n) => {
     stapler: 'legR1',
     psy: 'hips',
   };
-  const d = await open(runAt(0, [-6, -40, 0], { hero: 'fumiriya', gear: 'harisen', owned: Object.keys(PAIR) }), {});
+  const d = await open(runAt(0, [-6, -40, 0], { hero: 'shino', gear: 'harisen', owned: Object.keys(PAIR) }), {});
   const all = await d.page.evaluate((PAIR) => {
     const g = __game,
       p = g.player,

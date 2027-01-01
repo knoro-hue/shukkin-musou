@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { AVATARS, type AvatarId } from '../../src/config/avatars';
+import type { HairId } from '../../src/config/hairs';
 import { readCode } from '../../src/config/wear';
 import { GLOSS } from '../../src/render/materials';
 import { heroModel, suitName } from '../../src/render/models';
 import { loadLook, loadPeople } from '../../src/render/people';
+import { unseal } from '../../src/render/vault';
 import { Avatar, parseVrm } from '../../src/render/vrm';
 
 /**
@@ -12,7 +14,7 @@ import { Avatar, parseVrm } from '../../src/render/vrm';
  * zoom=2.7 で上半身、1.8 で胸もとに寄る（カメラの距離）。base で下に着る一式、views で向き（度）を替える
  */
 const q = new URLSearchParams(location.search),
-  who = (q.get('who') ?? 'shino') as AvatarId,
+  who = (q.get('who') ?? 'hero') as AvatarId,
   ids = (q.get('wear') ?? 'rider').split(','),
   views = (q.get('views') ?? '0,35,90,180').split(',').map(Number),
   base = q.get('base') ?? 'suit',
@@ -34,7 +36,12 @@ const sun = new THREE.DirectionalLight(0xffffff, 2);
 sun.position.set(2, 5, 6);
 s.add(sun);
 const cam = new THREE.PerspectiveCamera(20, W / H, 0.1, 50),
-  body = new Avatar(await parseVrm(await (await fetch(`/models/${who}.vrm`)).arrayBuffer(), 'head', who));
+  body = new Avatar(await parseVrm(
+      await unseal(await (await fetch(`/models/${who}.bin`)).arrayBuffer()),
+      q.has('own') ? 'all' : 'head',
+      who,
+      (q.get('hair') ?? 'long') as HairId,
+    ));
 for (const [row, id] of ids.entries()) {
   // 「+」を含めば着せ替えの鍵そのもの、一式の名前なら一式だけ
   const code = id.includes('+') ? id : id.startsWith('=') ? id.slice(1) : `${base}+${id}`;

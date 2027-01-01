@@ -1,5 +1,5 @@
 import type { World } from '../combat/world';
-import { AVATAR_IDS, AVATARS, type AvatarId } from '../config/avatars';
+import { HAIR_IDS, HAIRS, type HairId } from '../config/hairs';
 import { OUTFITS, type OutfitId } from '../config/heroes';
 import { HOME } from '../config/turns';
 import type { Life } from '../life/life';
@@ -23,7 +23,7 @@ export const SHOTS = {
   full: { name: '全身', drop: 0.78, dist: 3.5 },
 } as const;
 export type ShotId = keyof typeof SHOTS;
-export const PAGES = { model: 'キャラ', wear: '服装', color: 'カラー', act: '動き' } as const;
+export const PAGES = { model: '髪型', wear: '服装', color: 'カラー', act: '動き' } as const;
 export type PageId = keyof typeof PAGES;
 
 export interface LookView {
@@ -79,7 +79,7 @@ export class Look {
       this.t = 0;
       return;
     }
-    if (this.page === 'model') return id === 'pick' ? vrm.pick() : vrm.take(id as AvatarId);
+    if (this.page === 'model') return vrm.cut(id as HairId);
     if (this.page === 'wear' && id === 'own') return vrm.own(true);
     if (this.page !== 'wear') return;
     vrm.own(false);
@@ -145,10 +145,7 @@ export class Look {
     const l = this.h.life(),
       vrm = this.h.vrm(),
       items = {
-        model: [
-          ...AVATAR_IDS.map((id) => ({ id: id as string, name: AVATARS[id].name, on: vrm.id() === id })),
-          { id: 'pick', name: '自分のVRM', on: !vrm.id() },
-        ],
+        model: [...HAIR_IDS.map((id) => ({ id: id as string, name: HAIRS[id].name, on: vrm.hair() === id }))],
         wear: [
           ...(['suit'] as const).map((id) => ({
             id: id as string,

@@ -1,7 +1,8 @@
 import type { ElementId } from './elements';
 import type { GearId } from './weapons';
 
-export type HeroId = 'shino' | 'shibu' | 'fumiriya';
+/** 主人公の声。voice/<id> の音源を使う */
+export type HeroId = 'shino';
 export interface HeroDef {
   line: string;
   /** 勝った姿と一緒に見せる決め台詞。声の鍵は win-<番号> */ win: string[];
@@ -13,16 +14,6 @@ export const HEROES: Record<HeroId, HeroDef> = {
   shino: {
     line: '静かに、終わらせます。',
     win: ['お前達に、二度目の夜明けはない', '眠りなさい。永遠の時の底で', '我が名を、冥府への土産にしなさい'],
-    weapon: 'psy',
-  },
-  shibu: {
-    line: '一発も、無駄にはしないわ。',
-    win: ['闇に抱かれて、堕ちていきなさい', 'あなたの絶望、とても甘かったわ', '深淵の口づけは、いかがだったかしら'],
-    weapon: 'psy',
-  },
-  fumiriya: {
-    line: 'さっさと片付けて、帰るぞ。',
-    win: ['俺の中の獣が、まだ足りぬと吠えている', '神に祈れ。俺が、その神も喰らう', '終焉とは、俺の名だ。刻んでおけ'],
     weapon: 'psy',
   },
 };

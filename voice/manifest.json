@@ -27,56 +27,6 @@
       "sample": "私はシノ。剣の道に、迷いはない。来るなら、覚悟を決めなさい。一太刀で終わらせる。",
       "seed": 3
     },
-    "shibu": {
-      "caption": "大人びた、低めで艶のある声の若い女性。余裕があり、どこか妖しい。",
-      "chant": "[playful, mysterious]{}",
-      "release": "[confident, commanding]<forceful>{}</forceful>",
-      "cry": "[fierce, shouting]<forceful>{}</forceful>",
-      "win": "[seductive, dramatic, amused]{}",
-      "shout": "[sharp, forceful shout]<forceful>{}</forceful>",
-      "hurt": "[pained, breathy]{}",
-      "atk": [
-        "えいっ！",
-        "それっ！",
-        "ほらっ！",
-        "はあっ！"
-      ],
-      "end": [
-        "これでどう！",
-        "はああっ！",
-        "もらったわ！"
-      ],
-      "hurtLines": [
-        "いたっ！",
-        "くっ！",
-        "うっ！"
-      ]
-    },
-    "fumiriya": {
-      "caption": "低めでクールな声の若い男性。少しかすれた、鋭い声。",
-      "chant": "[cold, menacing]{}",
-      "release": "[angry, sharp shout]<forceful>{}</forceful>",
-      "cry": "[furious, shouting]<forceful>{}</forceful>",
-      "win": "[arrogant, dramatic, menacing]{}",
-      "shout": "[furious, shouting]<forceful>{}</forceful>",
-      "hurt": "[pained grunt]{}",
-      "atk": [
-        "オラァッ！",
-        "うらぁっ！",
-        "どりゃあっ！",
-        "せいっ！"
-      ],
-      "end": [
-        "オラァァッ！",
-        "うおおっ！",
-        "くらえっ！"
-      ],
-      "hurtLines": [
-        "ぐっ！",
-        "うっ！",
-        "いてっ！"
-      ]
-    },
     "mocha": {
       "caption": "明るくて人なつこい、少し生意気な少年のような高い声。アニメの喋る猫のキャラクター。元気でかわいい。",
       "sample": "やあ、オレはもちゃ！今日から相棒だにゃ。いっしょに行くにゃ！こまったときは、オレにまかせるにゃあ。",
@@ -86,16 +36,6 @@
   "characters": {
     "shino": {
       "gender": "female",
-      "pitchSemitones": 0,
-      "gainDb": 0
-    },
-    "shibu": {
-      "gender": "female",
-      "pitchSemitones": 0,
-      "gainDb": 0
-    },
-    "fumiriya": {
-      "gender": "male",
       "pitchSemitones": 0,
       "gainDb": 0
     },

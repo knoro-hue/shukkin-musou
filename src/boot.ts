@@ -10,6 +10,6 @@ for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
 
 /** ゲーム本体の始まり。main.ts が、素材（save/kit.ts）をそろえてから呼ぶ */
 export async function boot(root: HTMLElement, show: (k: number, what: string) => void) {
-  await Promise.all([loadFonts(), loadPeople(), loadPhotos(), loadLook('f-suit'), loadLook('m-suit')]);
+  await Promise.all([loadFonts(), loadPeople(), loadPhotos(), loadLook('f-suit')]);
   await new Game(root).start(show);
 }

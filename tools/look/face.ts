@@ -1,22 +1,29 @@
 import * as THREE from 'three';
 import { AVATARS, type AvatarId } from '../../src/config/avatars';
+import type { HairId } from '../../src/config/hairs';
 import { BAND_SHOT, TALK_SHOTS, type BandShot } from '../../src/config/cutkeys';
 import { REAL } from '../../src/config/look';
 import { VICTORY } from '../../src/config/stance';
 import { suitName, heroModel } from '../../src/render/models';
 import { loadLook, loadPeople } from '../../src/render/people';
 import { renderCutin } from '../../src/render/portraits';
+import { unseal } from '../../src/render/vault';
 import { AVATAR, Avatar, parseVrm } from '../../src/render/vrm';
 
 /** 顔の確認ページ。帯の顔（技・会話）と、勝ったときの顔を並べる。/tools/look/face.html?who=shibu */
 const q = new URLSearchParams(location.search),
-  who = (q.get('who') ?? 'shino') as AvatarId,
+  who = (q.get('who') ?? 'hero') as AvatarId,
   code = q.get('wear') ?? 'suit',
   { cut } = AVATARS[who];
 await loadPeople();
 await loadLook(suitName(cut, code));
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }),
-  body = new Avatar(await parseVrm(await (await fetch(`/models/${who}.vrm`)).arrayBuffer(), 'head', who));
+  body = new Avatar(await parseVrm(
+      await unseal(await (await fetch(`/models/${who}.bin`)).arrayBuffer()),
+      q.has('own') ? 'all' : 'head',
+      who,
+      (q.get('hair') ?? 'long') as HairId,
+    ));
 AVATAR.body = body;
 document.body.style.background = '#1d2b3c';
 const put = (src: string, name: string, w: number) => {

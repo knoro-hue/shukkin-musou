@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 /** 顔の確認ページを撮る。`npm run dev` のあと node tools/look/face.mjs <出力.png> <URLの?より後ろ> */
 const [out, query] = process.argv.slice(2),
   b = await chromium.launch({
+    executablePath: process.env.CHROME,
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   }),
   p = await b.newPage();

@@ -1,37 +1,59 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AVATAR_IDS, AVATARS, TRIMS } from '../../src/config/avatars';
+import { AVATAR_IDS, AVATARS } from '../../src/config/avatars';
+import { HAIR_IDS, HAIRS } from '../../src/config/hairs';
 import { OUTFIT_IDS } from '../../src/config/heroes';
+import { newLife } from '../../src/life/life';
+import { payHair } from '../../src/life/salon';
+import { unseal } from '../../src/render/vault';
 import { toHex, toHsv } from '../../src/ui/palette';
 
-describe('用意した3Dモデル', () => {
-  it('一覧とファイルがそろい、CC0 の表記があり、大きすぎない', () => {
-    expect(readdirSync('public/models').sort()).toEqual(AVATAR_IDS.flatMap((id) => [`${id}.vrm`, `${id}.webp`]).sort());
-    for (const id of AVATAR_IDS) {
-      const f = `public/models/${id}.vrm`;
-      expect(existsSync(f)).toBe(true);
-      const b = readFileSync(f),
-        j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString());
-      expect(b.length, id).toBeLessThan(5_500_000);
-      expect(b.readUInt32LE(8), id).toBe(b.length);
-      expect(j.extensions.VRM.meta.licenseName, id).toBe('CC0');
-    }
+describe('主人公の3Dモデル', () => {
+  it('1体だけがあり、大きすぎず、そのままでは VRM として開けない', async () => {
+    expect(AVATAR_IDS).toEqual(['hero']);
+    expect(readdirSync('public/models')).toEqual(['hero.bin']);
+    const b = readFileSync('public/models/hero.bin');
+    expect(b.length).toBeLessThan(5_500_000);
+    for (const mark of ['glTF', 'VRM', 'Quanstella']) expect(b.includes(mark), mark).toBe(false);
   });
-  it('染める髪と飾りを、全モデルで見分けられる。部品の名前もそろっている', () => {
-    for (const id of AVATAR_IDS) {
-      const b = readFileSync(`public/models/${id}.vrm`),
-        j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()),
-        names = (j.materials as { name: string }[]).map((m) => m.name),
-        hair = names.filter((n) => /HAIR/.test(n)),
-        trim = hair.filter((n) => TRIMS.test(`${id}-${n}`));
-      expect(trim.length, id).toBe(id === 'fumiriya' ? 0 : 1);
-      expect(hair.length, id).toBeGreaterThan(trim.length);
-      for (const part of [/_Face_\d+_SKIN/, /Body_\d+_SKIN/, /FaceBrow/, /EyeIris/, /Tops/, /HairBack/])
-        expect(
-          names.some((n) => part.test(n)),
-          `${id} ${part}`,
-        ).toBe(true);
-    }
+  it('開けると、塗りと表情に使う部品がそろっている。耳飾りは無い', async () => {
+    const b = Buffer.from(await unseal(new Uint8Array(readFileSync('public/models/hero.bin')).buffer)),
+      j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()),
+      names = (j.materials as { name: string }[]).map((m) => m.name),
+      shapes = j.meshes.flatMap((m: { extras?: { targetNames?: string[] } }) => m.extras?.targetNames ?? []);
+    for (const part of [
+      /_Face_\d+_SKIN/,
+      /Body_\d+_SKIN/,
+      /FaceBrow/,
+      /EyeIris/,
+      /EyeWhite/,
+      /Eyelash/,
+      /Hair_Front/,
+      /Hero_Hair$/,
+    ])
+      expect(
+        names.some((n) => part.test(n)),
+        String(part),
+      ).toBe(true);
+    for (const s of ['_BRW_Angry', '_EYE_Angry', '_EYE_Joy', '_MTH_Fun', '_BRW_Sorrow', '_EYE_Sorrow', '_MTH_Down'])
+      expect(
+        shapes.some((n: string) => n.endsWith(s)),
+        s,
+      ).toBe(true);
+    expect(j.meshes.some((m: { name: string }) => /Headparts/.test(m.name))).toBe(false);
+  });
+  it('髪型は5種。名前が重ならず、短いほど毛先が高い', () => {
+    expect(new Set(HAIR_IDS.map((k) => HAIRS[k].name)).size).toBe(5);
+    expect(HAIRS.long.tips).toBeNull();
+    expect(HAIRS.semi.tips.back).toBeLessThan(HAIRS.bob.tips.back);
+    expect(HAIRS.bob.tips.back).toBeLessThan(HAIRS.short.tips.back);
+  });
+  it('美容院は、代金が足りるときだけ払える', () => {
+    const l = newLife(1);
+    l.money = HAIRS.bob.price;
+    expect(payHair(l, 'bob')).toBe('');
+    expect(l.money).toBe(0);
+    expect(payHair(l, 'bob')).not.toBe('');
   });
   it('服の型紙2種×服装8種の形と絵がそろい、面の数が上限に収まる', () => {
     expect(readdirSync('public/people')).toHaveLength(2 * 8 * 2);

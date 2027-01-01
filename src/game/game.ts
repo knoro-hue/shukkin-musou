@@ -333,13 +333,12 @@ export class Game extends MenuFlow {
       wear: this.wardrobe,
       sets: () => ['suit'],
       vrm: {
-        take: (id) => this.takeVrm(id),
+        hair: () => this.style.hair,
+        cut: (id) => this.takeHair(id),
         own: (on) => this.takeBody(on),
         isOwn: () => this.style.own,
         paint: (part, hex) => this.tint(part, hex),
         colors: () => this.tints,
-        pick: () => this.pickVrm(),
-        id: () => (this.file ? '' : this.style.who),
         kit: () => this.kit,
       },
       settings: (s) => {

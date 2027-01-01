@@ -12,6 +12,8 @@ import { dateOf, newLife, reviveLife, weekOf, yen, type Life } from '../life/lif
 import { OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
 import { elementOf } from '../config/elements';
 import { WEAPONS } from '../config/weapons';
+import { payHair } from '../life/salon';
+import type { HairId } from '../config/hairs';
 import { ITEMS, type StoreId } from '../config/items';
 import { buyItem, spendItem } from '../life/items';
 import { empower, refill } from '../life/plus';
@@ -20,7 +22,7 @@ import { NPCS, opening } from '../story/script';
 import type { MoveDef } from '../config/moves';
 import { garment } from '../config/wear';
 import { buyWear, putOn, strip, type AnyWear } from '../life/closet';
-import type { View, WearActions } from '../ui/wearui';
+import type { HairActions, View, WearActions } from '../ui/wearui';
 import type { Focus } from '../render/camera';
 import { clone, STATION_SHOT } from './common';
 import { BattleFlow } from './battle';
@@ -33,6 +35,7 @@ const VIEWS: Record<View, [number, number, number, number]> = {
   low: [0.3, 2.6, 0.05, 0.28],
   neck: [0.78, 1.7, 0.05, 0.28],
   head: [0.88, 1.4, 0.05, 0.28],
+  hair: [0.76, 2, 0.05, 0.28],
   foot: [0.1, 1.5, 0.05, 0.28],
   hand: [0.5, 0.85, 0.05, 0.28],
   // 小さな飾りは、ぐっと寄る
@@ -444,6 +447,10 @@ export abstract class MenuFlow extends BattleFlow {
       this.ui.closet(this.life, this.wardrobe, null, leave);
       return;
     }
+    if (id === 'salon') {
+      this.ui.hairdo(this.life, this.stylist, leave);
+      return;
+    }
     if (id === 'dark') {
       this.ui.darkShop(this.life, this.actions.forge.buyShard, leave);
       return;
@@ -561,10 +568,25 @@ export abstract class MenuFlow extends BattleFlow {
         done();
       },
       get own() {
-        return g.file ? null : { on: g.style.own, wear: () => g.takeBody(true) };
+        return { on: g.style.own, wear: () => g.takeBody(true) };
       },
     };
   }
+  /** 美容院。試してから、代金を払って決める */
+  private readonly stylist: HairActions = {
+    mirror: (on) => this.mirror(on),
+    look: () => this.wardrobe.look('hair'),
+    turn: (k) => this.wardrobe.turn(k),
+    now: () => this.style.hair,
+    fit: (id: HairId) => this.takeHair(id),
+    pay: (id: HairId) => {
+      const no = payHair(this.life, id);
+      if (no) return no;
+      this.save();
+      audio.sfx('coin');
+      return '';
+    },
+  };
   /** 周りを暗くして、自分だけを正面から映す */
   /** 鏡の前では、選んでいる服を見せる */
   protected get cozy() {
