@@ -420,7 +420,7 @@ export class Fight {
     const well = Math.min(p.maxHp - p.hp, p.maxHp * p.traits.regen);
     if (well >= 1) {
       p.heal(well);
-      w.events.popup(`+${Math.round(well)}`, p.x, 2.4, p.z, 'item');
+      w.events.popup(`+${Math.round(well)}`, p.x, 1.75, p.z, 'heal');
     }
     if (p.can('spring')) p.fury = Math.max(p.fury, Math.min(p.furyTop, p.fury + ABILITY.spring));
     if (this.rounds === 1) this.rouse();

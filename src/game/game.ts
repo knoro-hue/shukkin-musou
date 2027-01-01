@@ -994,16 +994,29 @@ export class Game extends MenuFlow {
     ui.foes(
       p.special || !w.fight
         ? []
-        : w.living.map((f) => ({
-            ...w.cam.project(f.x, f.y + f.model.height + 0.28, f.z),
-            name: `Lv${f.lv} ${f.name}`,
-            grand: f === top,
-            weak: f === top ? f.weak : null,
-            bare: w.fight?.phase === 'attack',
-            hp: f.hp / f.maxHp,
-            guard: f.guard / f.maxGuard,
-            on: w.fight?.busyTurn === false && f === w.fight.target,
-          })),
+        : [
+            {
+              ...w.cam.project(p.x, p.y + p.model.height + 0.3, p.z),
+              name: `${Math.ceil(p.hp)}`,
+              grand: false,
+              weak: null,
+              bare: false,
+              hp: p.hp / p.maxHp,
+              guard: 0,
+              on: false,
+              me: true,
+            },
+            ...w.living.map((f) => ({
+              ...w.cam.project(f.x, f.y + f.model.height + 0.28, f.z),
+              name: `Lv${f.lv} ${f.name}`,
+              grand: f === top,
+              weak: f === top ? f.weak : null,
+              bare: w.fight?.phase === 'attack',
+              hp: f.hp / f.maxHp,
+              guard: f.guard / f.maxGuard,
+              on: w.fight?.busyTurn === false && f === w.fight.target,
+            })),
+          ],
     );
     ui.stick(this.input.stick);
     ui.punch(!!this.victim);
@@ -1025,8 +1038,6 @@ export class Game extends MenuFlow {
     if (!F || p.special) return null;
     return {
       vital: {
-        hp: p.hp,
-        maxHp: p.maxHp,
         zeal: p.gauge,
         zealTop: p.gaugeTop,
         fury: p.fury,

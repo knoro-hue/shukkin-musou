@@ -506,7 +506,7 @@ export class Cat {
         break;
       case 'heal':
         p.heal(Math.round(v));
-        w.events.popup(`+${Math.round(v)}`, p.x, 2.3, p.z, 'item');
+        w.events.popup(`+${Math.round(v)}`, p.x, 1.75, p.z, 'heal');
         w.fx.mend(p.x, p.z, p.model.height);
         audio.cue('el.light', 0.6, 1.25);
         audio.sfx('heal');

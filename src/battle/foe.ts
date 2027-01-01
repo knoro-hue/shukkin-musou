@@ -234,7 +234,7 @@ export class Foe {
     const v = Math.min(this.maxHp * k, this.maxHp - this.hp);
     if (v < 1) return;
     this.hp += v;
-    this.w.events.popup(`+${Math.round(v)}`, this.x, this.model.height + 0.3, this.z, 'item');
+    this.w.events.popup(`+${Math.round(v)}`, this.x, this.model.height + 0.3, this.z, 'heal');
   }
   /** 手番に出す技。同じ技は続けない。最終奥義は、体力が減ったときに1度、その後は決まった間隔で使う */
   choose(): FoeAct {

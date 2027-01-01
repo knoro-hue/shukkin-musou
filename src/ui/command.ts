@@ -12,8 +12,6 @@ import type { Screen } from './screen';
 /** 画面に出す、戦いの今の状態 */
 /** 戦いの間、命令の上に出す自分の状態。solo は奥義に要る闘気 */
 export interface Vital {
-  hp: number;
-  maxHp: number;
   zeal: number;
   zealTop: number;
   fury: number;
@@ -59,8 +57,8 @@ export abstract class CommandUi extends BattleUi {
     };
     add('<div id="order" class="hide"></div>');
     const g = (k: string, name: string) =>
-      `<div class="v ${k}"><b>${name}</b><span><strong></strong><small></small></span><div class="tube"><i class="lag"></i><i class="main"></i></div></div>`;
-    add(`<div id="vital" class="hide">${g('hp', '体力')}${g('zl', 'やる気')}${g('fy', '闘気')}</div>`);
+      `<div class="v ${k}"><b>${name}</b><span><strong></strong></span><div class="tube"><i class="lag"></i><i class="main"></i></div></div>`;
+    add(`<div id="vital" class="hide">${g('zl', 'やる気')}${g('fy', '闘気')}</div>`);
     add('<div id="act" class="hide"><small></small><b></b><em></em></div>');
     let held: { id: number; x: number; y: number; k: string } | null = null;
     const c = add('<div id="cmd" class="hide"></div>');
@@ -120,40 +118,25 @@ export abstract class CommandUi extends BattleUi {
     this.vitals(v.vital);
   }
   /** 命令の一覧の丈 */ private tall = 0;
-  /** 自分の体力・やる気・闘気 */
+  /** 自分のやる気・闘気。体力は頭の上に出す */
   private vitals(q: Vital) {
     const e = this.el.vital,
-      put = (k: string, now: number, top: number, unit = true) =>
+      put = (k: string, now: number, top: number) =>
         this.set(`v-${k}`, `${Math.ceil(now)}/${top}`, () => {
           const d = e.querySelector<HTMLElement>(`.${k}`)!,
             r = Math.max(0, Math.min(1, now / top));
           d.querySelector('strong')!.textContent = `${Math.ceil(now)}`;
-          d.querySelector('small')!.textContent = unit ? `/${Math.round(top)}` : '';
           d.querySelectorAll<HTMLElement>('i').forEach((i) => (i.style.transform = `scaleX(${r})`));
         });
-    put('hp', q.hp, q.maxHp);
-    put('zl', Math.floor(q.zeal), q.zealTop, false);
-    put('fy', Math.floor(q.fury), q.furyTop, false);
-    const r = q.hp / q.maxHp;
-    this.set('v-mood', r < 0.3 ? 'low' : r < 0.55 ? 'half' : '', () => {
-      e.classList.toggle('low', r < 0.3);
-      e.classList.toggle('half', r >= 0.3 && r < 0.55);
-    });
+    put('zl', Math.floor(q.zeal), q.zealTop);
+    put('fy', Math.floor(q.fury), q.furyTop);
     this.set('v-lit', q.fury >= q.solo, () => e.querySelector('.fy')!.classList.toggle('lit', q.fury >= q.solo));
     this.set('v-mark', q.solo < q.furyTop ? q.solo / q.furyTop : 0, () => {
       const t = e.querySelector<HTMLElement>('.fy .tube')!;
       t.classList.toggle('two', q.solo < q.furyTop);
       t.style.setProperty('--mark', `${(q.solo / q.furyTop) * 100}%`);
     });
-    // 打たれた瞬間に揺らす
-    if (q.hp < this.lastHp - 0.5) {
-      e.classList.remove('ouch');
-      void e.offsetWidth;
-      e.classList.add('ouch');
-    }
-    this.lastHp = q.hp;
   }
-  private lastHp = 0;
   private commands(v: FightView) {
     const key = [
       this.page,

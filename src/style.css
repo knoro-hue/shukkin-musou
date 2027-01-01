@@ -572,6 +572,15 @@ button {
 .pop.bad {
   color: var(--mid);
 }
+/* 回復した数。打撃と同じ大きさで、緑に光る */
+.pop.heal {
+  font: 400 40px var(--latin);
+  color: #6dff9c;
+  -webkit-text-stroke: 1px #0b5a30;
+  text-shadow:
+    0 2px 3px #042a16,
+    0 0 14px #2ee878;
+}
 .pop.item {
   color: var(--ice);
   font-size: 16px;
@@ -955,6 +964,8 @@ button {
 }
 .foe .bar {
   height: 5px;
+  /* 後ろの人や技が透けて見える */
+  opacity: 0.72;
   border: 0;
   /* 減った所は、右へ行くほど景色に溶ける */
   background: linear-gradient(90deg, #05080ee0, #05080eb0 60%, #05080e50);
@@ -987,6 +998,27 @@ button {
 }
 .foe .bar.poise i.main {
   background: linear-gradient(90deg, #d8b46a, #fff0c4);
+}
+/* 自分。緑の棒と、残りの数 */
+.foe.me {
+  width: 124px;
+}
+.foe.me b {
+  margin-bottom: 2px;
+  font: 400 19px/1 var(--latin);
+  opacity: 0.85;
+}
+.foe.me .bar.poise {
+  display: none;
+}
+.foe.me .bar.life {
+  height: 7px;
+}
+.foe.me .bar.life i.main {
+  background: linear-gradient(#ffffff59, #ffffff00 40%), linear-gradient(90deg, #0f8a4c, #35d97c 65%, #a8ff9e);
+}
+.foe.me.low .bar.life {
+  animation: lit 0.3s infinite alternate;
 }
 /* 強敵 */
 .foe.grand {
@@ -3210,7 +3242,7 @@ button {
   top: calc(var(--st) + 52px);
 }
 
-/* 戦いの間の、自分の体力・やる気・闘気。命令の一覧のすぐ上に乗せる */
+/* 戦いの間の、自分のやる気・闘気。命令の一覧のすぐ上に乗せる */
 #vital {
   position: absolute;
   z-index: 9;
@@ -3238,9 +3270,6 @@ button {
   --b: #6df2a4;
   --c: #e9ffd8;
 }
-#vital .hp {
-  grid-column: 1 / -1;
-}
 #vital .zl {
   --a: #1c5fd0;
   --b: #4fc3ff;
@@ -3250,16 +3279,6 @@ button {
   --a: #c2410c;
   --b: #ff9d2e;
   --c: #fff1b8;
-}
-#vital.half .hp {
-  --a: #b7791f;
-  --b: #ffd04a;
-  --c: #fffbe0;
-}
-#vital.low .hp {
-  --a: #a00f2b;
-  --b: #ff4d5e;
-  --c: #ffe0dc;
 }
 #vital b {
   font: 700 14px/1 var(--gothic);
@@ -3275,13 +3294,6 @@ button {
   font: 400 21px/0.9 var(--latin);
   color: #fff;
 }
-#vital .hp strong {
-  font-size: 30px;
-}
-#vital small {
-  font: 400 17px/1 var(--latin);
-  color: var(--mid);
-}
 #vital .tube {
   grid-column: 1 / -1;
   position: relative;
@@ -3290,9 +3302,6 @@ button {
   background: linear-gradient(#02060c, #14263a);
   border: 1px solid #bfe3f780;
   transform: skewX(-24deg);
-}
-#vital .hp .tube {
-  height: 15px;
 }
 #vital .tube i {
   position: absolute;
@@ -3336,23 +3345,9 @@ button {
 #vital .fy.lit :is(.main, strong) {
   animation: lit 0.45s infinite alternate;
 }
-#vital.low .hp :is(.main, strong) {
-  animation: lit 0.3s infinite alternate;
-}
-#vital.ouch {
-  animation: ouch 0.28s;
-}
 @keyframes lit {
   to {
     opacity: 0.62;
-  }
-}
-@keyframes ouch {
-  25% {
-    transform: translateX(-7px);
-  }
-  55% {
-    transform: translateX(5px);
   }
 }
 /* 戦いの間は、時計や所持金を出さず、画面の上を空ける */

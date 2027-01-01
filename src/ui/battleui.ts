@@ -22,6 +22,7 @@ interface FoeTag {
   grand: boolean;
   bare: boolean;
   weak: ElementId | null;
+  /** 自分。名前の代わりに体力の数を出し、棒は緑にする */ me?: boolean;
 }
 /** エンカウント戦の画面：刀で切り裂く移行、敵の紹介、敵の体力、戦績 */
 export abstract class BattleUi extends SheetUi {
@@ -39,7 +40,7 @@ export abstract class BattleUi extends SheetUi {
       if (e.id) this.el[e.id] = e;
       return e;
     };
-    for (let i = 0; i < MAX_FOES; i++)
+    for (let i = 0; i <= MAX_FOES; i++)
       this.bars5.push(
         add(
           '<div class="foe hide"><b></b><div class="bar life"><i class="lag"></i><i class="main"></i></div><div class="bar poise"><i class="main"></i></div></div>',
@@ -235,6 +236,8 @@ export abstract class BattleUi extends SheetUi {
         tag.textContent = `弱点 ${ELEMENT[p.weak].mark}`;
         b.append(tag);
       });
+      this.set(`foeM${i}`, !!p.me, () => e.classList.toggle('me', !!p.me));
+      if (p.me) this.set('meLow', p.hp < 0.3, () => e.classList.toggle('low', p.hp < 0.3));
       this.set(`foeB${i}`, `${p.grand}${p.bare}`, () => {
         e.classList.toggle('grand', p.grand);
         e.classList.toggle('bare', p.bare);

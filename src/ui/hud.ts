@@ -676,7 +676,7 @@ export abstract class Hud {
             { opacity: 1, transform: at(-26, 1), offset: 0.7 },
             { opacity: 0, transform: at(-44, 0.9) },
           ],
-      { duration: say ? 1500 : 760, easing: 'ease-out' },
+      { duration: say ? 1500 : cls === 'heal' ? 1250 : 760, easing: 'ease-out' },
     );
   }
   toast(text: string, sec = 2) {

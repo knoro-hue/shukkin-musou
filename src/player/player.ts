@@ -462,7 +462,7 @@ export class Player {
     this.heal(hp);
     this.gauge = Math.max(this.gauge, Math.min(this.gaugeTop, this.gauge + zeal));
     w.fx.mend(this.x, this.z, this.model.height, 0.8);
-    if (hp >= 1) w.events.popup(`+${Math.round(hp)}`, this.x, 2.4, this.z, 'item');
+    if (hp >= 1) w.events.popup(`+${Math.round(hp)}`, this.x, 1.75, this.z, 'heal');
     if (zeal) w.events.popup(`やる気+${zeal}`, this.x, 2.75, this.z, 'word');
     audio.sfx('heal');
   }

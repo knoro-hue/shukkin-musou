@@ -4,8 +4,8 @@ import type { WeaponId } from '../../src/config/weapons';
 import { crossArms } from '../../src/render/crossarm';
 import { bookHalf, weaponGeometry } from '../../src/render/arsenal';
 import { GLOSS, metalMaterial } from '../../src/render/materials';
-import { heroModel } from '../../src/render/models';
-import { loadPeople } from '../../src/render/people';
+import { heroModel, suitName } from '../../src/render/models';
+import { loadLook, loadPeople } from '../../src/render/people';
 import { Springs } from '../../src/render/spring';
 import { unseal } from '../../src/render/vault';
 import { Avatar, parseVrm } from '../../src/render/vrm';
@@ -17,6 +17,7 @@ const W = 1290,
   port = q.get('port') ?? '4300';
 GLOSS.value.setScalar(0.7);
 await loadPeople();
+await loadLook(suitName('f', 'suit'));
 const r = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true });
 r.setSize(W, H);
 const save = async (name: string, scene: THREE.Scene, cam: THREE.Camera) => {
