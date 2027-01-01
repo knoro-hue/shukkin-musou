@@ -122,7 +122,6 @@ const WHO: Record<string, VoiceKind> = {
   reception: 'lady',
   sakura: 'lady',
   morishita: 'lady',
-  ichinose: 'lady',
   tour2: 'lady',
   'shop-black': 'joker',
   preach: 'elder',

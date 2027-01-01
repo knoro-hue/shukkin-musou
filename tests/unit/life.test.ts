@@ -397,7 +397,7 @@ describe('仕事', () => {
       expect(['M', 'kawabe'].includes(j.by) || j.to === 'sakura').toBe(false);
     }
     expect(
-      pickJob({ ...newLife(7), absent: ['kawabe', 'morishita', 'noguchi', 'nagashima', 'M', 'C', 'G'] }, 0),
+      pickJob({ ...newLife(7), absent: ['kawabe', 'morishita', 'noguchi', 'nagashima', 'iiboshi', 'M', 'C', 'G'] }, 0),
     ).toBeNull();
   });
   it('全ての会話が最後まで進み、文字数が画面に収まり、いつでも殴れる', () => {

@@ -232,6 +232,24 @@ export const KITS: Record<string, BossKit> = {
       { at: 0.3, line: '要するに、と言ってからが長いのだよ', power: 1.12, pace: 1.1 },
     ],
   },
+  // 飯星：手柄を喰らい、しくじりを降らせる、嫌な上司
+  iiboshi: {
+    el: el(0xff3a5c, 0xffd8a0),
+    look: 'throne',
+    arts: [
+      { name: '手柄横取り', kind: 'rush', dmg: 1.2, beats: [0.42], heavy: true, drain: 30, heal: 0.04 },
+      quake('公開説教', 0.8, { root: true }),
+      swing('君のためを思って', 1.35, 'heavy', { cut: 0.3 }),
+    ],
+    ult: { act: arte('凶星・百難降臨', 2.3, 'heavy'), line: '君の失敗は、君のもの。君の手柄は……私のものだ' },
+    track: 'leader',
+    bill: { title: '手柄喰らいの凶星', en: 'THE EVIL STAR', line: '君のためを思って、潰してあげるよ' },
+    every: 4,
+    phases: [
+      { at: 0.6, line: 'その態度、評価に響くよ？', power: 1.1, pace: 1.1 },
+      { at: 0.3, line: '私が輝くために、お前が燃え尽きろ！', power: 1.15, pace: 1.12 },
+    ],
+  },
   // 前島：外堀を埋め、締切で押し潰す
   morishita: {
     el: el(0x70e060, 0xe8ffd8),

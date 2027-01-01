@@ -30,7 +30,7 @@ import type { Scenery, View } from './scenery';
 
 const P = Math.PI,
   WALL = 3.2,
-  NAMED = 13;
+  NAMED = 14;
 const BLACK = 0x2a2d34,
   WOOD = 0xe4e6ea,
   PALE = 0xf4f5f7,

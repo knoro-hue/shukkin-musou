@@ -10,9 +10,12 @@ export interface Saga {
   /** 最後に進んだ日 */ day: number;
   /** 場面の並びの版。並びを変えたら上げて、古い保存を読み替える */ v: number;
 }
-const VERSION = 2;
-/** 版1の場面の番号が、いまの何番目に当たるか。リーダーや幹部との戦いを足す前の14場面 */
-const MOVED = [0, 1, 3, 5, 7, 8, 9, 10, 12, 15, 16, 18, 19, 20, 21];
+const VERSION = 3;
+/** 古い版の場面の番号が、いまの何番目に当たるか。版1は戦いを足す前の14場面、版2は飯星との戦いを足す前 */
+const MOVED: Record<number, number[]> = {
+  1: [0, 1, 3, 5, 7, 8, 9, 11, 13, 16, 17, 19, 20, 21, 22],
+  2: Array.from({ length: 22 }, (_, i) => i + +(i > 9)),
+};
 export const freshSaga = (): Saga => ({ at: 0, day: 1, v: VERSION });
 export interface SagaStep {
   /** 章の番号（1から） */ ch: number;
@@ -38,7 +41,8 @@ const ME = WORLD.hero,
   HIRU = '社長 蛭間',
   TAX = '税務調査官 白石',
   SANO = 'オフィサー 佐野',
-  HOSHI = 'オフィサー 飯星',
+  HINA = 'オフィサー 日向',
+  IIBO = 'リーダー 飯星',
   MURA = 'オフィサー 村瀬',
   KITA = 'リーダー 喜田村',
   MESHI = 'リーダー 飯打',
@@ -315,24 +319,56 @@ export const SAGA: SagaStep[] = [
   // --- 第三章 ---
   {
     ch: 3,
-    who: 'ichinose',
+    who: 'hinata',
     stage: 'office',
     wait: 1,
-    goal: '飯星が、青い顔で待っている',
+    goal: '後輩の日向が、青い顔で待っている',
     *talk() {
-      yield say(HOSHI, '先輩、大変です！ 先輩の引き出しが、空っぽです！');
+      yield say(HINA, '先輩、大変です！ 先輩の引き出しが、空っぽです！');
       yield say(ME, '……証拠が、全部ない。');
-      yield say(HOSHI, '夜中に、御堂さんが来たって。それと、掲示板に……先輩を、地下の資料室へ異動させるって。');
+      yield say(HINA, '夜中に、御堂さんが来たって。それと、掲示板に……先輩を、地下の資料室へ異動させるって。');
       yield say(ME, '（退館記録も、請求書も。振り出しどころか、もっと後ろだ）');
       yield say(CAT, '……御堂のにおいなら、覚えてるにゃ。オレに、まかせるにゃ。');
       const a = yield ask('言葉が出てこない。', ['……もう、終わりかもしれない', 'まだ、終わっていない']);
       if (a === 0) {
-        yield say(HOSHI, '先輩。僕、先輩が断るところを、毎日見てました。');
-        yield say(HOSHI, '「お断りします」って言える人が、いちばんかっこいいって、思ってたんです。');
-      } else yield say(HOSHI, 'ですよね！ 先輩が謝って終わるところ、想像できませんもん！');
+        yield say(HINA, '先輩。僕、先輩が断るところを、毎日見てました。');
+        yield say(HINA, '「お断りします」って言える人が、いちばんかっこいいって、思ってたんです。');
+      } else yield say(HINA, 'ですよね！ 先輩が謝って終わるところ、想像できませんもん！');
       yield say(ME, '……断るだけの人間を、見ていてくれたのか。');
-      yield say(HOSHI, 'だから……今度も、断ってください。負けるのを。');
+      yield say(HINA, 'だから……今度も、断ってください。負けるのを。');
       yield shout('負けるのは、お断りします', '断ることだけは、誰にも負けたことがない', 'brave');
+      yield say(HINA, '……あ。まずいです。飯星さんが、こっちを見て笑ってます。');
+    },
+  },
+  {
+    ch: 3,
+    who: 'iiboshi',
+    stage: 'office',
+    wait: 0,
+    goal: '嫌な上司の飯星が、薄笑いで手招きしている',
+    clue: ['飯星の密告メモ', '「引き出しの二段目」。証拠の隠し場所を、御堂に売っていた'],
+    *talk(c) {
+      yield say(IIBO, 'やあ。地下の資料室、行くんだって？ よかったねえ。静かで、君にぴったりだ。');
+      yield say(ME, '……飯星さん。引き出しのことを、御堂さんに教えたのは、あなたですか。');
+      yield say(IIBO, '人聞きが悪いなあ。君のためを思って、預けてあげたんだよ。危ない物を持っていたら、心配だろう？');
+      yield say(CAT, '笑ってるのに、目が全然笑ってないにゃ。いちばん嫌な顔だにゃ。');
+      yield say(
+        IIBO,
+        'それとね。君が集めた証拠、「私が見つけた不正」として報告しておいたよ。手柄は、輝ける人が持つべきだから。',
+      );
+      yield say(ME, '日向の企画書も、そうやって自分の名前にしましたね。');
+      yield say(IIBO, '部下の手柄は、上司のもの。上司の失敗は、部下のもの。……会社って、そういうものだろう？');
+      yield say(ME, 'いいえ。ただの、泥棒です。');
+      yield say(IIBO, '……ふうん。最後まで、かわいげがないね。評価を、下げておくよ。君の、命の評価を。');
+      c.after.hit = true;
+    },
+    *won() {
+      yield say(IIBO, 'う、うそだ……。私が、部下なんかに……。これは、誰かの失敗だ。そうだ、日向君の……。');
+      yield say(ME, 'あなたが、負けたんです。その失敗だけは、誰にも渡せません。');
+      yield say(IIBO, '………………。');
+      yield say(HINA, '（遠くから）飯星さん！ あの企画書、僕の名前に戻しておきましたから！');
+      yield say(IIBO, '……ちっ。このメモを持っていけ。御堂さんは、証拠をまだ処分しきれていない。……外に、捨てたはずだ。');
+      yield say(ME, '初めて、役に立つことを教えてくれましたね。');
     },
   },
   {
@@ -623,6 +659,8 @@ export const SAGA: SagaStep[] = [
       yield say(NAGA, '要するに。……あなたの、負けですよ。');
       yield say(MAE, '根回しは済んでいます。ここに、あなたの味方は、もう一人もいない。');
       yield say(MURA, '……記録は、全員の画面に送った。');
+      yield say(HINA, '僕も、証人です！ 先輩は、一度も逃げなかった！');
+      yield say(IIBO, '……私は、何も。……分かったよ。証拠を売れと言ったのは、御堂さんだ。これは、私の失敗だ。');
       yield say(MIDO, 'だ、黙れ黙れ黙れェ！！ 会社とは私だ！ お前らは、私の、判子だァ！！');
       yield say(ME, '……最初に、あなたは言いましたね。味方が一人でもいるのなら、と。');
       yield say(CAT, 'もう遠慮はいらないにゃ。ぶっ飛ばしちゃえ！！');
@@ -651,7 +689,7 @@ export const SAGA: SagaStep[] = [
         ][a],
       );
       yield say(CAT, a === 1 ? '相談役だにゃ。まずは、会議を全部なくすにゃ。' : 'オレの分の、まぐろは？');
-      yield say(HOSHI, '先輩……！ 最高に、かっこよかったです！');
+      yield say(HINA, '先輩……！ 最高に、かっこよかったです！');
       yield say(ME, '……見ていてくれる人が、いたからね。');
       yield say(SANO, '……お先に、失礼します。ふふ。言えました。初めて。');
       yield say(ME, 'お疲れさまでした。……また明日。');
@@ -685,7 +723,8 @@ export const opens = (l: Life) => l.saga.at === 0 || SAGA[l.saga.at - 1].ch !== 
 export function reviveSaga(l: Life) {
   const old: Partial<Saga> = l.saga ?? {};
   l.saga = { ...freshSaga(), ...old };
-  if ((old.v ?? 1) < VERSION) l.saga.at = MOVED[l.saga.at] ?? 0;
+  const was = MOVED[old.v ?? 1];
+  if (was) l.saga.at = was[l.saga.at] ?? 0;
   l.saga.v = VERSION;
   l.saga.at = Math.max(0, Math.min(SAGA.length, Math.floor(l.saga.at) || 0));
 }

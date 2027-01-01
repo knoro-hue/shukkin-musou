@@ -41,6 +41,7 @@ export const WEAK_RIVAL: Record<string, ElementId> = {
   noguchi: 'bolt',
   nagashima: 'fire',
   morishita: 'water',
+  iiboshi: 'fire',
 };
 export const WEAK: Record<EnemyId, ElementId> = {
   tout: 'water',

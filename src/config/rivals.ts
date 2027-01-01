@@ -1,4 +1,4 @@
-/** 会社の強敵。役職が上ほど強く、リーダーの4人は本筋で戦う順に強くなる（名前は姓だけを借りた架空の人物）。幹部戦になる3人の体力は bosses.ts */
+/** 会社の強敵。役職が上ほど強く、リーダーの5人は本筋で戦う順に強くなる（名前は姓だけを借りた架空の人物）。幹部戦になる3人の体力は bosses.ts */
 export interface RivalDef {
   /** 登場人物の id */ id: string;
   name: string;
@@ -21,6 +21,7 @@ export const RIVALS: RivalDef[] = [
   { id: 'G', name: '佐久間', post: 'エグゼクティブ・オフィサー', power: 1, speed: 1, poise: 0 },
   { id: 'kawabe', name: '喜田村', post: 'リーダー', hp: 640, power: 1.3, speed: 1.12, poise: 3 },
   { id: 'noguchi', name: '飯打', post: 'リーダー', hp: 720, power: 1.3, speed: 1.2, poise: 3 },
+  { id: 'iiboshi', name: '飯星', post: 'リーダー', hp: 750, power: 1.12, speed: 1.12, poise: 3 },
   { id: 'nagashima', name: '長島', post: 'リーダー', hp: 790, power: 1.3, speed: 1.25, poise: 3 },
   { id: 'morishita', name: '前島', post: 'リーダー', hp: 880, power: 1.35, speed: 1.25, poise: 4 },
 ];

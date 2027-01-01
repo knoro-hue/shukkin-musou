@@ -224,5 +224,24 @@ export const LOOKS = {
   joker: make('kuroki', { variant: 'joker', scale: 1.2, extra: jester(0x7a28c8, 0xc81e3a, 0x18181f, 0x3a1060) }),
   joker2: make('ichinose', { variant: 'joker2', scale: 1.22, extra: jester(0x18181f, 0x1c8a6a, 0xe0a020, 0x0c4034) }),
   tamura: make('tamura', { extra: lanyard }),
-  ichinose: make('ichinose', { scale: 1.1, extra: lanyard }),
+  // 胸に金の星と、赤い胸飾りを付けた、気取った上司
+  iiboshi: make('oda', {
+    variant: 'iiboshi',
+    scale: 1.17,
+    mustache: 0x2c2428,
+    extra: (b) => {
+      const s = new THREE.Shape(
+        Array.from({ length: 10 }, (_, i) => {
+          const a = (i / 10) * Math.PI * 2,
+            r = i % 2 ? 0.013 : 0.03;
+          return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r);
+        }),
+      );
+      b.add('torso', new THREE.ExtrudeGeometry(s, { depth: 0.006, bevelEnabled: false }), 0xf0c84a, {
+        line: 0.3,
+        p: [0.1, 0.33, 0.155],
+      }).box('torso', 0.06, 0.03, 0.012, 0xb8202c, { line: 0.3, p: [0.1, 0.27, 0.155], r: [0, 0, 0.2] });
+    },
+  }),
+  hinata: make('phone', { variant: 'hinata', scale: 1.05, extra: lanyard }),
 };

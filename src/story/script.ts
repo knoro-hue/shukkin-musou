@@ -599,19 +599,35 @@ export const NPCS: NpcDef[] = [
     ]),
   },
   {
-    id: 'ichinose',
+    id: 'hinata',
     stage: 'office',
-    name: 'オフィサー 飯星',
+    name: 'オフィサー 日向',
     x: 5.25,
     z: 1.5,
     dir: P / 2,
     pose: 'sitWork',
-    model: LOOKS.ichinose,
+    model: LOOKS.hinata,
     foe: 'mate',
-    talk: chat('オフィサー 飯星', 7, [
+    talk: chat('オフィサー 日向', 7, [
       '先輩、定時って都市伝説ですか？',
       '先輩みたいに断れる大人になりたいです。',
       '昨日、寝言で「承知しました」と言ってたそうです。',
+    ]),
+  },
+  {
+    id: 'iiboshi',
+    stage: 'office',
+    name: 'リーダー 飯星',
+    x: 5.25,
+    z: -14.7,
+    dir: P / 2,
+    pose: 'sitWork',
+    model: LOOKS.iiboshi,
+    foe: 'chief',
+    talk: chat('リーダー 飯星', 14, [
+      '君のあの企画、私の名前で出しておいたから。感謝してね。',
+      'え、もう帰るの？ いや、いいんだよ。評価するのは私だけど。',
+      '怒ってないよ。君のために、がっかりしているだけ。',
     ]),
   },
   {
@@ -831,7 +847,7 @@ const HAND: Record<string, [string, [string, string], [string, string], [string,
       ['後ろを指さす', 'え、後ろに誰かいるんですか!?'],
     ],
   ],
-  ichinose: [
+  hinata: [
     [
       '先輩、これって怒られてます？',
       ['「期待されてるんだよ」', '頑張ります！ 声も出します！'],

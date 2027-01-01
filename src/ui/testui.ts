@@ -24,6 +24,7 @@ const TEST_FOES = [
   'noguchi',
   'nagashima',
   'morishita',
+  'iiboshi',
   'hiruma',
   'joker',
   'joker2',

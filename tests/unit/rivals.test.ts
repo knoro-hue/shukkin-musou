@@ -8,7 +8,17 @@ import { jokerOf, jokerOut, NPCS } from '../../src/story/script';
 const hpOf = (r: (typeof RIVALS)[number]) => r.hp ?? BOSSES[r.id as 'M' | 'C' | 'G'].hp;
 describe('登場人物の名前と強さ', () => {
   it('強敵は役職の順に強く、リーダーは本筋で戦う順に強くなる。名前は会話相手と一致する', () => {
-    expect(RIVALS.map((r) => r.name)).toEqual(['永井', '松浦', '尾崎', '佐久間', '喜田村', '飯打', '長島', '前島']);
+    expect(RIVALS.map((r) => r.name)).toEqual([
+      '永井',
+      '松浦',
+      '尾崎',
+      '佐久間',
+      '喜田村',
+      '飯打',
+      '飯星',
+      '長島',
+      '前島',
+    ]);
     // 尾崎は、盾をなくした代わりに体力だけが飛び抜けて多い
     const lead = RIVALS.filter((r) => r.post === 'リーダー'),
       rest = [...RIVALS.filter((r) => r.id !== 'C' && r.post !== 'リーダー'), ...[...lead].reverse()];
@@ -20,13 +30,13 @@ describe('登場人物の名前と強さ', () => {
       expect(n).toContain(r.post);
     }
   });
-  it('役職は、オフィサー5人・リーダー4人・エグゼクティブ・オフィサー3人・ジョーカー2人', () => {
+  it('役職は、オフィサー5人・リーダー5人・エグゼクティブ・オフィサー3人・ジョーカー2人', () => {
     const of = (post: string) =>
       NPCS.filter((n) => n.name.startsWith(`${post} `))
         .map((n) => n.name.split(' ')[1])
         .sort();
-    expect(of('オフィサー')).toEqual(['飯星', '小和朽', '坂巻', '村瀬', '佐野'].sort());
-    expect(of('リーダー')).toEqual(['喜田村', '前島', '飯打', '長島'].sort());
+    expect(of('オフィサー')).toEqual(['日向', '小和朽', '坂巻', '村瀬', '佐野'].sort());
+    expect(of('リーダー')).toEqual(['喜田村', '前島', '飯打', '飯星', '長島'].sort());
     expect(of('エグゼクティブ・オフィサー')).toEqual(['松浦', '尾崎', '佐久間'].sort());
     expect(of('ジョーカー')).toEqual(['西尾', '小山'].sort());
   });

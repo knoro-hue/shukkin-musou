@@ -48,6 +48,7 @@ export const DROPS: Record<string, [ShardId, number]> = {
   noguchi: ['post', 55],
   nagashima: ['post', 50],
   morishita: ['post', 45],
+  iiboshi: ['post', 52],
   M: ['meet', 90],
   C: ['cost', 90],
   G: ['guts', 90],
@@ -57,6 +58,7 @@ export const DROPS: Record<string, [ShardId, number]> = {
 /** 役職者がさらに落とす、珍しい素材の個数。1未満は確率。覇晶（LR用）だけは絞る */
 export const EXTRA: Record<string, Partial<Record<ShardId, number>>> = {
   morishita: { top: 2, lr: 0.1 },
+  iiboshi: { top: 2, lr: 0.1 },
   nagashima: { top: 2, lr: 0.1 },
   noguchi: { top: 2, lr: 0.1 },
   kawabe: { top: 3, trump: 0.3, lr: 0.15 },

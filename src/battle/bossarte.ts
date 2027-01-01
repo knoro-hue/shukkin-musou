@@ -148,6 +148,49 @@ const SCENES: Record<string, Scene> = {
     audio.sfx('break');
     q.tail = (left) => words(0.9 - 0.25 * Math.max(0, 1 - left / 0.3), F.clock - t0, 1, left < 0.03 ? 0.25 : 0.06);
   },
+  /** 凶星・百難降臨：剣を掲げて凶星を呼び、災いの星を降らせてから、自分も流れ星になって落ちる */
+  *iiboshi(q) {
+    const { F, f, D, el } = q,
+      { p, w } = F,
+      B = w.fx.blaze,
+      x0 = f.x,
+      z0 = f.z;
+    F.director.play(SHOTS.boss.up, p, f);
+    audio.sfx('shout');
+    yield* F.wait(0.4, () => {
+      f.act('swing:heavy', -0.24, 18);
+      B.aura(f.x, 0, f.z, el, 1, 4);
+      B.sparks(f.x, 2.4, f.z, 3, el, 7, 1.6);
+      D.step();
+    });
+    for (let i = 0; i < 3; i++)
+      B.sign({ x: p.x, y: 4.4, z: p.z }, 1.2 + i * 0.8, 5, dirTo(f.x, f.z, p.x, p.z), el, 1.3, i * 0.63);
+    F.director.play(SHOTS.boss.doom, p, f, 1, 0, dirTo(p.x, p.z, f.x, f.z));
+    let n = 0;
+    yield* F.wait(0.95, (k) => {
+      while (n < k * 16) {
+        const [x, z] = round(F, n * 2.4, 0.6 + (n % 5) * 0.5),
+          big = n % 4 === 0;
+        n++;
+        B.drop('spear', [x - 2.4, 8.5, z - 1.6], [x, 0.1, z], 0.26, big ? 0.9 : 0.5, el, () => {
+          B.crack(x, z, big ? 1 : 0.6, el, 1);
+          B.light(x, z, 5, el.b, 1.4);
+          B.sparks(x, 0.3, z, big ? 16 : 7, el, 8, 1.3);
+          w.fx.addShake(big ? 0.22 : 0.08);
+          if (big) audio.sfx('hit');
+        });
+      }
+      // 星を降らせながら、自分も宙へ駆け上がる
+      const e = 1 - (1 - k) ** 2;
+      f.y = 4 * e;
+      f.go(x0 + (p.x - x0) * 0.3 * e, z0 + (p.z - z0) * 0.3 * e);
+      f.act('swing:heavy', -0.24, 20);
+      B.aura(f.x, f.y, f.z, el, 0.9, 3);
+      D.step();
+    });
+    B.converge(f.x, f.y + 1.6, f.z, 40, 3, el);
+    q.tail = () => B.sparks(f.x, f.y + 1, f.z, 5, el, 5);
+  },
   /** 締切崩落：大時計が回りきった瞬間、大地ごと崩れ落ちる */
   *morishita(q) {
     const { F, f, D, el } = q,

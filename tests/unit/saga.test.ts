@@ -61,7 +61,7 @@ describe('メインストーリー', () => {
   });
   it('場面を足す前の保存は、同じ場面の続きから始まる', () => {
     const at = (n: number) => reviveLife({ day: 40, saga: { at: n, day: 30 } as never }).saga.at,
-      was = 'mido sakura guard mint C hiruma ichinose reception kuroki sakura shiraishi hiruma2 president mido'.split(
+      was = 'mido sakura guard mint C hiruma hinata reception kuroki sakura shiraishi hiruma2 president mido'.split(
         ' ',
       );
     was.forEach((who, i) => {
@@ -69,6 +69,10 @@ describe('メインストーリー', () => {
       if (i) expect(at(i)).toBeGreaterThan(at(i - 1));
     });
     expect(at(14)).toBe(SAGA.length);
+    // 版2の、受付の場面とその先
+    const two = (n: number) => reviveLife({ day: 40, saga: { at: n, day: 30, v: 2 } as never }).saga.at;
+    expect([9, 10, 20].map((n) => SAGA[two(n)].who)).toEqual(['hinata', 'reception', 'mido']);
+    expect(two(21)).toBe(SAGA.length);
     // 読み替えは1度だけ
     const l = reviveLife({ day: 40, saga: { at: 4, day: 30 } as never });
     expect(reviveLife(JSON.parse(JSON.stringify(l))).saga.at).toBe(l.saga.at);

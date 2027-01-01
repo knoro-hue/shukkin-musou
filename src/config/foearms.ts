@@ -55,6 +55,7 @@ export const ARM_OF: Record<string, FoeArmId> = {
   noguchi: 'sword',
   nagashima: 'kusari',
   morishita: 'axe',
+  iiboshi: 'sword',
 };
 /** 最終奥義を使う、役職のある相手か */
 export const titled = (name: string) => /オフィサー|リーダー|プレジデント|ジョーカー|社長|上司/.test(name);
