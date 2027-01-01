@@ -733,8 +733,10 @@ export class VrmBody {
         hi = loose ? crown - (crown - lo) * 0.52 * r ** 1.4 : crown,
         // 短い髪は、急に向きを変えても逆立たないよう硬めにする
         firm =
-          (loose ? 1.15 + 1.5 * r2 : 1.2) *
-          THREE.MathUtils.lerp(2.3, 1, THREE.MathUtils.smoothstep(crown - lo, 0.14, 0.36));
+          ahead > 0.03
+            ? 1
+            : (loose ? 1.15 + 1.5 * r2 : 1.2) *
+              THREE.MathUtils.lerp(2.3, 1, THREE.MathUtils.smoothstep(crown - lo, 0.14, 0.36));
       const n = hi - lo > 0.26 ? 4 : hi - lo > 0.12 ? 3 : 2,
         mid = Array.from({ length: n + 1 }, () => new THREE.Vector3()),
         sum = new Array<number>(n + 1).fill(0);
@@ -819,10 +821,11 @@ export class VrmBody {
         j.setInitState();
         springs.addJoint(j);
         // 合わせて何度まで曲がってよいか。短い髪ほど小さく、節の数で分ける
-        this.bends.push([
-          chain[k],
-          THREE.MathUtils.lerp(0.75, 1.5, THREE.MathUtils.smoothstep(hi - lo, 0.1, 0.34)) / n,
-        ]);
+        if (ahead <= 0.03)
+          this.bends.push([
+            chain[k],
+            THREE.MathUtils.lerp(0.75, 1.5, THREE.MathUtils.smoothstep(hi - lo, 0.1, 0.34)) / n,
+          ]);
       }
       this.added += n;
       chains.push({ m, first, n, hi, lo, mid });
@@ -931,9 +934,13 @@ export class VrmBody {
       sk = g.getAttribute('skinIndex'),
       wt = g.getAttribute('skinWeight'),
       springy = new Set([...(this.vrm.springBoneManager?.joints ?? [])].map((j) => j.bone)),
-      // 頭から生えた、揺れる骨。髪飾りや耳もここに入る
+      eyes = new Set<THREE.Object3D | null>(
+        (['leftEye', 'rightEye'] as const).map((k) => this.vrm.humanoid.getRawBoneNode(k)),
+      ),
+      // 頭から生えた、揺れる骨。髪飾りや耳もここに入る。目の玉は、髪として揺らさない
       onHead = m.skeleton.bones.map((b) => {
-        for (let o: THREE.Object3D | null = b; o; o = o.parent) if (o === head) return springy.has(b) || b !== head;
+        for (let o: THREE.Object3D | null = b; o; o = o.parent)
+          if (o === head) return springy.has(b) || (b !== head && !eyes.has(b));
         return false;
       }),
       named = isHairMesh(m),
@@ -1077,7 +1084,7 @@ export class VrmBody {
             '#include <skinbase_vertex>',
             `#include <skinbase_vertex>
             // 1枚目は、頭に沿って動かない下地。束がなびいても、地肌や隙間を見せない
-            bool under = aCore.w > 0. && gl_InstanceID == 0; if (under) { boneMatX = getBoneMatrix(aCore.w - 1.); boneMatY = boneMatX; boneMatZ = boneMatX; boneMatW = boneMatX; }`,
+            bool under = aCore.w > 0. && gl_InstanceID == 1; if (under) { boneMatX = getBoneMatrix(aCore.w - 1.); boneMatY = boneMatX; boneMatZ = boneMatX; boneMatW = boneMatX; }`,
           )
           .replace(
             '#include <morphtarget_vertex>',
@@ -1087,11 +1094,14 @@ export class VrmBody {
             float end = .84 + .2 * fract(aHair.z * 23.1), x = max(aHair.x, 0.); transformed = mix(aCore.xyz, transformed, (1. - .12 * x) * (1. - smoothstep(end - .2, end, x))); vCut = max(x - end, cos(aHair.w * 6.28319) - .8); }
           else if (aHair.x > 0.) { float s = aHair.x; vec4 hair = aHair;
           if (aCore.w > 0.) { // 走る間は、1束を細い束に分けて、少しずつずらして重ねる
-            float n = float(gl_InstanceID), m = smoothstep(.0, .35, uRush) * smoothstep(0., .6, s) * (1. - smoothstep(.1, .5, cos(aHair.w * 6.28319))); hair.z = fract(aHair.z + .371 * (n - 1.));
+            float n = gl_InstanceID == 0 ? 1. : 2., m = smoothstep(.0, .35, uRush) * smoothstep(0., .6, s) * (1. - smoothstep(.1, .5, cos(aHair.w * 6.28319))); hair.z = fract(aHair.z + .371 * (n - 1.));
             vec3 wide = transformed - aCore.xyz; transformed = aCore.xyz + wide * (1. - .4 * m); vec2 w2 = vec2(sin(aHair.w * 6.28319), cos(aHair.w * 6.28319));
             transformed.xz += vec2(w2.y, -w2.x) * (n - 1.5) * .016 * m * vec2(uTurned); }
-          vec3 d = hairFlow(hair, uBreath, .25) * s * s * uWave;
-          if (uTuft > 0.) { float a = fract(hair.z * 7.31 + .17), b = fract(hair.z * 13.7 + .53), e = s * s * uTuft * min(hair.y / .16, 1.); vec2 way = vec2(sin(hair.w * 6.28319), cos(hair.w * 6.28319));
+          // 止まっている間は、全部の束がそろって揺れる。走り出すと、束ごとにばらける
+          float go = smoothstep(0., .25, uRush); vec4 same = vec4(hair.xy, .618, hair.w);
+          vec3 d = hairFlow(same, uBreath, .25); if (go > 0.) d = mix(d, hairFlow(hair, uBreath, .25), go); d *= s * s * uWave;
+          if (uTuft > 0.) { float a = fract(.618 * 7.31 + .17), b = fract(.618 * 13.7 + .53), e = s * s * uTuft * min(hair.y / .16, 1.); vec2 way = vec2(sin(hair.w * 6.28319), cos(hair.w * 6.28319));
+            a = mix(a, fract(hair.z * 7.31 + .17), go); b = mix(b, fract(hair.z * 13.7 + .53), go);
             // 毛先の長さと向きを、束ごとに散らす。顔の前だけは控えめ
             e *= mix(1., .35, smoothstep(.45, .8, way.y)); d.xz += (way * (a - .2) * .03 + vec2(way.y, -way.x) * (b - .5) * .034) * e; d.y += (b * 1.1 - .25) * .03 * e; }
           if (uRush > .01) { // 走る風。束ごとに、ばらばらの高さと向きへあおられる
@@ -1129,7 +1139,7 @@ export class VrmBody {
       if (a > most * 0.3) b.quaternion.slerp(END.identity(), 1 - (most * Math.tanh(a / most)) / a);
     }
   }
-  /** 重ねて描く髪。1枚目が下地、2枚目から後が動く束 */ private layers: THREE.InstancedBufferGeometry[] = [];
+  /** 重ねて描く髪。1枚目が元の髪、2枚目が下地、3枚目が足した束 */ private layers: THREE.InstancedBufferGeometry[] = [];
   /** 髪を、下地と動く束に分けて重ねて描く。描く命令は1回のまま */
   private layer(m: THREE.SkinnedMesh) {
     const g = m.geometry,
@@ -1145,7 +1155,7 @@ export class VrmBody {
     for (const r of g.groups) q.addGroup(r.start, r.count, r.materialIndex);
     q.morphAttributes = g.morphAttributes;
     q.boundingSphere = g.boundingSphere;
-    q.instanceCount = 2;
+    q.instanceCount = 1;
     m.geometry = q;
     this.layers.push(q);
   }
@@ -1358,8 +1368,8 @@ export class VrmBody {
     if (far) this.vrm.springBoneManager?.reset();
     this.sway.uBreath.value = this.wind?.bust.value.w ?? 0;
     this.sway.uRush.value = this.rush;
-    // 止まっている間は、下地と束の2枚だけ。走る間だけ、束を増やす
-    for (const q of this.layers) q.instanceCount = this.rush > 0.02 ? 3 : 2;
+    // 止まっている間は、元の髪だけ。走る間だけ、下地と細い束を足す
+    for (const q of this.layers) q.instanceCount = this.rush > 0.02 ? 3 : 1;
     if (dt) this.blow(this.sway.uBreath.value);
     this.vrm.update(far ? 0 : dt);
     this.tame();

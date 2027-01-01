@@ -69,7 +69,7 @@
  ],
  "fumiriya/special-rulers-cry": [
   1,
-  "[furious, shouting]<forceful>我が、刃！避けれるか！</forceful>"
+  "[furious, shouting]<forceful>我が、刃！よけれるか！</forceful>"
  ],
  "fumiriya/special-stapler": [
   1,
@@ -160,8 +160,8 @@
   "[playful, mysterious]奥義、双影十字斬。"
  ],
  "shibu/special-rulers-cry": [
-  7,
-  "[fierce, shouting]<forceful>我が、刃！避けれるか！</forceful>"
+  3,
+  "[fierce, shouting]<forceful>我が、刃！よけれるか！</forceful>"
  ],
  "shibu/special-stapler": [
   7,
@@ -361,7 +361,7 @@
  ],
  "shino/special-rulers-cry": [
   7,
-  "[fierce, passionate, commanding shout]<forceful>我が、刃！避けれるか！</forceful>"
+  "[fierce, passionate, commanding shout]<forceful>我が、刃！よけれるか！</forceful>"
  ],
  "shino/special-stapler": [
   7,

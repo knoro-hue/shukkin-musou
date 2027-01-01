@@ -166,7 +166,7 @@ export const SPECIALS: Record<StyleId, SpecialDef> = {
     read: 'そうえいじゅうじざん',
     line: '奥義・双影十字斬',
     area: 'one',
-    cry: '我が　刃！避けれるか！',
+    cry: '我が刃　避けれるか',
     time: 3,
     word: 'ザシュゥッ',
     stage: 'soei',

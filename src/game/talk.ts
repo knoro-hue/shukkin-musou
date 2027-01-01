@@ -13,6 +13,8 @@ import type { After, Ctx, Step, Talk } from '../story/types';
 import { CHAPTERS, opens, REWARD, SAGA } from '../story/saga';
 import type { Focus } from '../render/camera';
 import { Flow } from './flow';
+import { gather, type Guest } from './company';
+import type { World } from '../combat/world';
 
 /** 会話 */
 export abstract class TalkFlow extends Flow {
@@ -51,6 +53,8 @@ export abstract class TalkFlow extends Flow {
     }
     this.front = w.cam.focus;
     this.seen = '';
+    this.cuts.clear();
+    this.sightOf = null;
     this.story.begin(t, a);
     this.showTalk();
     // 本筋の会話には、決め台詞がある
@@ -328,34 +332,162 @@ export abstract class TalkFlow extends Flow {
     }
     if (s) {
       this.player.model.talking = s.k === 'say' && s.who === WORLD.hero;
-      const cat = s.k === 'say' && s.who === CAT;
-      this.catCut(cat);
-      if (this.duet && !cat) this.turnTo(s);
+      this.direct(s);
       this.ui.talk(s, s.who === WORLD.hero);
     } else this.endTalk();
   }
 
-  /** 本筋の会話。話す人が替わるたびに、その人の顔へ切り返す */ private duet = false;
-  /** 会話の相手を写す構図と、いま写している人 */ private front: Focus | null = null;
-  private seen = '';
-  private turnTo(s: Step) {
-    const { cam } = this.world,
-      p = this.player,
+  /** 本筋の会話。話す人が替わるたびに、聞いている人の斜め後ろから、全員を入れて切り返す */ private duet = false;
+  /** ふだんの会話で相手を写す構図 */ private front: Focus | null = null;
+  /** いま写している組み合わせと、決めてある構図 */ private seen = '';
+  private cuts = new Map<string, { focus: Focus; cat: [number, number, number, number] | null }>();
+  /** 途中で口を開いて、そばへ来た3人目 */ private third: Actor | null = null;
+  private sightOf: ReturnType<World['stage']['sight']> | null = null;
+
+  /** 話す人に合わせて、立ち位置とカメラを決める */
+  private direct(s: Step) {
+    const w = this.world,
       a = this.story.with,
-      me = s.k === 'say' && s.who === WORLD.hero,
-      // 相手のほかに、その場にいる人が口を開いたとき
-      o = me || s.k !== 'say' ? null : this.story.actors.find((q) => q !== a && q.shown && q.def.name === s.who),
-      key = me ? 'me' : o ? o.def.id : 'with';
-    if (key === this.seen) return;
-    this.seen = key;
-    if (me) cam.focus = this.near(p.x, p.z, p.model.height, a ? dirTo(p.x, p.z, a.x, a.z) : p.dir);
-    else if (o) {
-      const sit = o.pose === 'sitWork' || o.pose === 'sit';
-      cam.focus = this.near(o.x, o.z, o.model.height * (sit ? 0.78 : 1), o.dir);
-    } else cam.focus = this.front;
-    cam.snap();
+      cat = s.k === 'say' && s.who === CAT && !!w.cat.model,
+      me = s.k === 'say' && s.who === WORLD.hero;
+    if (!a || (!this.duet && !cat)) {
+      if (cat || this.seen) this.cutTo(cat ? 'cat' : '', s);
+      return;
+    }
+    // 相手のほかに口を開いた人は、2人のそばへ来て話す
+    const o =
+      me || cat || s.k !== 'say' ? null : this.story.actors.find((q) => q !== a && q.shown && q.def.name === s.who);
+    if (o && o !== this.third) {
+      this.dismiss();
+      this.join(o, a);
+    } else if (!o && !me && !cat) this.dismiss();
+    this.cutTo(cat ? 'cat' : me ? 'me' : o ? o.def.id : this.duet ? 'with' : '', s);
   }
-  /** 顔を正面寄りから写す構図。壁・机・人に隠れない向きと近さを選ぶ */
+  /** 3人目を、2人の脇の空いた所へ立たせる */
+  private join(o: Actor, a: Actor) {
+    const p = this.player,
+      { stage } = this.world,
+      cx = (p.x + a.x) / 2,
+      cz = (p.z + a.z) / 2,
+      base = dirTo(p.x, p.z, a.x, a.z);
+    let at = { x: o.x, z: o.z },
+      near = 9;
+    for (const t of [1.57, -1.57, 1.1, -1.1, 2.1, -2.1, 0.7, -0.7]) {
+      const q = { x: cx + Math.sin(base + t) * 1.25, z: cz + Math.cos(base + t) * 1.25 },
+        want = { ...q };
+      stage.move(q, 0.3);
+      const off = Math.hypot(q.x - want.x, q.z - want.z);
+      if (off < near - 0.05 && Math.min(Math.hypot(q.x - p.x, q.z - p.z), Math.hypot(q.x - a.x, q.z - a.z)) > 0.75)
+        [at, near] = [q, off];
+      if (off < 0.05) break;
+    }
+    this.third = o;
+    this.story.place(o, at.x, at.z, dirTo(at.x, at.z, cx, cz), 'stand');
+  }
+  private dismiss() {
+    if (this.third) this.story.home(this.third);
+    this.third = null;
+  }
+  private guest(o: { x: number; z: number; pose?: string; model: { height: number } }): Guest {
+    const sit = o.pose === 'sitWork' || o.pose === 'sit';
+    return { x: o.x, z: o.z, top: o.model.height * (sit ? 0.8 : 1), low: o.model.height * (sit ? 0.5 : 0.55), r: 0.26 };
+  }
+  private cutTo(key: string, s: Step) {
+    const w = this.world,
+      p = this.player,
+      { cam } = w,
+      a = this.story.with,
+      t = this.third,
+      id = key && `${key}+${t?.def.id ?? ''}`;
+    if (t && key === t.def.id) p.dir = dirTo(p.x, p.z, t.x, t.z);
+    else if (a && !this.seated) p.dir = dirTo(p.x, p.z, a.x, a.z);
+    if (id === this.seen) return;
+    this.seen = id;
+    if (!key) {
+      cam.focus = this.front;
+      cam.snap();
+      return;
+    }
+    let c = this.cuts.get(id);
+    // 備品の並べ方は毎コマ変わるので、構図を探すたびに測り直す
+    if (!c) this.sightOf = null;
+    if (!c) this.cuts.set(id, (c = key === 'cat' ? this.withCat() : { focus: this.shoot(key), cat: null }));
+    if (c.cat) w.cat.settle(...c.cat);
+    else if (w.cat.model) {
+      // 口をはさまない間の猫は、主人公の陰にならない奥の足元で待つ
+      const y = c.focus.yaw! - Math.PI,
+        side = a && Math.sin(y - dirTo(p.x, p.z, a.x, a.z)) > 0 ? 1 : -1,
+        q = { x: p.x + Math.sin(y + side * 0.9) * 0.75, z: p.z + Math.cos(y + side * 0.9) * 0.75 };
+      w.stage.move(q, 0.2);
+      w.cat.settle(q.x, q.z, dirTo(q.x, q.z, a?.x ?? p.x, a?.z ?? p.z));
+    }
+    cam.focus = c.focus;
+    cam.cut();
+    if (s.k === 'say') p.model.portrait = true;
+  }
+  private fit(L: Guest[], star: Guest, back: Guest) {
+    const { stage, cam } = this.world,
+      p = this.player;
+    this.sightOf ??= stage.sight();
+    return gather(
+      L,
+      star,
+      back,
+      cam.cam.aspect,
+      stage.lift(p.x, p.z),
+      this.sightOf,
+      (x, z) => cam.open(x, z),
+      this.story.actors
+        .filter((q) => q.shown && !L.some((g) => g.x === q.x && g.z === q.z) && Math.hypot(q.x - p.x, q.z - p.z) < 5)
+        .map((q) => this.guest(q)),
+    );
+  }
+  private shoot(key: string): Focus {
+    const a = this.story.with!,
+      t = this.third,
+      me = this.guest(this.player),
+      you = this.guest(a),
+      more = t ? this.guest(t) : null,
+      star = key === 'me' ? me : more && key === t!.def.id ? more : you;
+    return this.fit(more ? [me, you, more] : [me, you], star, star === me ? you : me).focus;
+  }
+  /** 猫が口をはさむ。全員と猫が見える所へ座らせ、どこも隠れるなら、主人公の肩に乗せる */
+  private withCat() {
+    const p = this.player,
+      { stage } = this.world,
+      a = this.story.with,
+      me = this.guest(p),
+      L = [me, ...(a ? [this.guest(a)] : []), ...(this.third ? [this.guest(this.third)] : [])],
+      base = a ? dirTo(p.x, p.z, a.x, a.z) : p.dir;
+    for (const [turn, far] of [
+      [0.75, 0.85],
+      [-0.75, 0.85],
+      [1.5, 0.8],
+      [-1.5, 0.8],
+      [2.4, 0.85],
+      [-2.4, 0.85],
+    ]) {
+      const q = { x: p.x + Math.sin(base + turn) * far, z: p.z + Math.cos(base + turn) * far },
+        want = { ...q };
+      stage.move(q, 0.22);
+      if (Math.hypot(q.x - want.x, q.z - want.z) > 0.1) continue;
+      const cat: Guest = { ...q, top: 0.5, low: 0.02, r: 0.2 },
+        // 相手の側からでも、主人公の側からでも、猫の顔が見えるほうを使う
+        r = this.fit([...L, cat], cat, { ...me, x: q.x - Math.sin(base + turn), z: q.z - Math.cos(base + turn) });
+      if (r.clear)
+        return {
+          focus: r.focus,
+          cat: [q.x, q.z, r.focus.yaw! - 0.25, 0] as [number, number, number, number],
+        };
+    }
+    const side = base + 1.57,
+      up = p.model.height * 0.8,
+      x = p.x + Math.sin(side) * 0.16 - Math.sin(base) * 0.06,
+      z = p.z + Math.cos(side) * 0.16 - Math.cos(base) * 0.06,
+      focus = a ? this.fit(L, me, this.guest(a)).focus : this.near(p.x, p.z, p.model.height + 0.3, base);
+    return { focus, cat: [x, z, focus.yaw! - 0.2, up] as [number, number, number, number] };
+  }
+  /** 相手のいない会話で、1人の顔を写す構図。壁・机に隠れない向きと近さを選ぶ */
   private near(x: number, z: number, h: number, dir: number): Focus {
     const { stage } = this.world,
       sight = stage.sight(),
@@ -375,80 +507,6 @@ export abstract class TalkFlow extends Flow {
     return { x, z, y: lift + h * 0.93 - d * 0.27, dist: d, height: lift + h * 0.88, yaw: best.yaw };
   }
 
-  /** 猫が口をはさむ間だけ、カメラを猫へ向ける */
-  private aside: { f: Focus | null } | null = null;
-  private catCut(on: boolean) {
-    const { cam, cat } = this.world;
-    if (on === !!this.aside) return;
-    if (!on) {
-      cam.focus = this.aside!.f;
-      this.aside = null;
-      cam.snap();
-      return;
-    }
-    if (!cat.model) return;
-    this.aside = { f: cam.focus };
-    const { q, yaw, dist, up } = this.catSpot();
-    // 主人公の足元から、話の相手を見上げる
-    cat.settle(q.x, q.z, yaw - 0.4);
-    const lift = this.world.stage.lift(q.x, q.z);
-    cam.focus = { x: q.x, z: q.z, y: 0.3 + lift, dist, height: up + lift, yaw };
-    cam.snap();
-  }
-
-  /**
-   * 猫を座らせる所と、写す向き。机・仕切り・壁に隠れない組み合わせを、好みの順に探す。
-   * どこも狭ければ、いちばん見通せる所から、近づいて写す
-   */
-  private catSpot() {
-    const { stage } = this.world,
-      p = this.player,
-      sight = stage.sight(),
-      FAR = 1.35,
-      from = new Vector3(),
-      to = new Vector3();
-    let best = { q: { x: p.x, z: p.z }, yaw: p.dir + 0.75, dist: 0.8, up: 0.62 },
-      most = -1;
-    for (const side of [0.9, -0.9, 0, 1.9, -1.9, Math.PI]) {
-      const y = p.dir + side,
-        q = { x: p.x + Math.sin(y) * 0.75, z: p.z + Math.cos(y) * 0.75 };
-      stage.move(q, 0.2);
-      const lift = stage.lift(q.x, q.z);
-      // 低い目の高さを先に試し、だめなら机の上から見下ろす
-      for (const up of [0.62, 1.25])
-        for (const turn of [-0.15, 0.45, -0.75, 1.05, -1.35]) {
-          const yaw = y + turn;
-          let clear = FAR;
-          // 体と耳の両方が見えること。画面の端の分も、左右に少し余裕を見る
-          for (const [h, dx] of [
-            [0.12, 0],
-            [0.42, 0],
-            [0.28, 0.16],
-            [0.28, -0.16],
-          ]) {
-            const sx = Math.cos(yaw) * dx,
-              sz = -Math.sin(yaw) * dx,
-              k = FAR + 0.15;
-            from.set(q.x + sx, h + lift, q.z + sz);
-            to.set(q.x + Math.sin(yaw) * k + sx, up + lift, q.z + Math.cos(yaw) * k + sz);
-            if (clear <= most) break;
-            clear = Math.min(clear, (sight(from, to) / from.distanceTo(to)) * k - 0.15);
-          }
-          // 主人公の脚が、猫とカメラの間に入らない
-          const ax = p.x - q.x,
-            az = p.z - q.z,
-            along = ax * Math.sin(yaw) + az * Math.cos(yaw);
-          if (along > 0 && Math.abs(ax * Math.cos(yaw) - az * Math.sin(yaw)) < 0.4) continue;
-          if (clear > most + 0.01) {
-            most = clear;
-            best = { q, yaw, dist: Math.max(0.6, clear), up };
-          }
-          if (clear >= FAR - 0.01) return best;
-        }
-    }
-    return best;
-  }
-
   protected advance(choice: number) {
     if (this.mode !== 'talk' || this.paused) return;
     audio.sfx('ui');
@@ -462,7 +520,11 @@ export abstract class TalkFlow extends Flow {
     this.then = null;
     this.player.model.talking = false;
     this.ui.talk(null);
-    this.aside = this.front = null;
+    this.dismiss();
+    this.front = this.sightOf = null;
+    this.seen = '';
+    this.cuts.clear();
+    this.world.cat.settle(this.world.cat.x, this.world.cat.z, this.world.cat.dir);
     this.duet = false;
     this.world.cam.focus = null;
     this.begin();

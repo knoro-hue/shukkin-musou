@@ -92,6 +92,10 @@ export class CameraRig {
 
   /** 街の壁までの距離 */ ground: { dist(x: number, z: number): number } | null = null;
   /** 主人公の床から見た、その場所の床の高さ */ lift: (x: number, z: number) => number = () => 0;
+  /** カメラを置ける所か */
+  open(x: number, z: number) {
+    return !this.blocked(x, z);
+  }
   private blocked(x: number, z: number) {
     const r = this.room;
     return (

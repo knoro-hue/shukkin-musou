@@ -1153,6 +1153,7 @@ export class Game extends MenuFlow {
       px: p.x,
       pz: p.z,
       wide: this.world.cam.wide,
+      hush: this.mode === 'talk',
     };
   }
 

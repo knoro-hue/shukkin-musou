@@ -651,6 +651,18 @@ export class Player {
     this.w.events.popup(String(n), f.x + aside(slot), f.isBoss ? 2.8 : 2.1, f.z, 'dmg');
     this.w.fx.blaze.sparks(f.x, 1.2, f.z, 6, this.hue, 6);
   }
+  /** 奥義・ユニット奥義・最終奥義は、必ず会心になる。威力の倍率を返し、tell で会心の印と、会心で働く能力を起こす */
+  get fatal() {
+    return this.arm.burst;
+  }
+  smite(f: Foe) {
+    this.w.events.popup(TEXT.crit, f.x + 0.5, (f.isBoss ? 2.8 : 2.1) + 0.7, f.z, 'perfect');
+    if (this.can('spirit')) this.addFury(ABILITY.spirit);
+    if (this.gift('thirst')) {
+      this.heal(GIFT.thirst.hp);
+      this.addGauge(GIFT.thirst.gauge);
+    }
+  }
   /** 1人に1回当てる。どの攻撃もここを通る。もう倒れていたら false */
   land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
     const { w, arm } = this,

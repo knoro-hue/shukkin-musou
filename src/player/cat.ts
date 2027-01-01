@@ -72,16 +72,18 @@ export class Cat {
     model: { height: 0.6 },
   }))(this);
   /** 主人公のそばへ置く */
-  settle(x: number, z: number, dir: number) {
+  settle(x: number, z: number, dir: number, up = 0) {
     this.x = x;
     this.z = z;
     this.dir = dir;
     this.y = this.stray = 0;
+    this.perched = up;
     this.job = null;
     this.stage = null;
     this.held = null;
     this.sync(0);
   }
+  /** 会話の間だけ、肩や台に乗っている高さ */ private perched = 0;
   come() {
     const p = this.w.player;
     this.settle(p.x + Math.sin(p.dir + 0.75) * 1.2, p.z + Math.cos(p.dir + 0.75) * 1.2, p.dir);
@@ -150,7 +152,7 @@ export class Cat {
     this.t += dt;
     if (this.stage) this.leave();
     this.job = null;
-    this.y = 0;
+    this.y = this.perched;
     this.model.pose('sit', this.t);
     this.sync(dt);
   }

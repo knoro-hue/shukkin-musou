@@ -15,12 +15,12 @@ function offence(b: Body): number {
     tech = (1 + t.tech) * (top / TIERS[5][1].dmg) ** 0.6,
     // 闘気がたまりやすいほど、奥義の回数が増える
     fury = Math.min(2.5, ((1 + t.fury) * (1 + (a.fx.fury ?? 0))) / (1 - t.calm)),
-    grand = (1 + t.grand) * fury * (has.has('ember') ? 1.3 : 1) * (a.nodes.includes('arte') ? 1.5 : 1);
+    // 奥義は必ず会心になる
+    grand = (1 + t.grand) * fury * a.burst * (has.has('ember') ? 1.3 : 1) * (a.nodes.includes('arte') ? 1.5 : 1);
   return (
     b.power *
     a.atk *
-    (hit * 0.25 + tech * 0.35 + grand * 0.4) *
-    (1 + crit * (a.burst - 1) * 0.6) *
+    ((hit * 0.25 + tech * 0.35) * (1 + crit * (a.burst - 1) * 0.6) + grand * 0.4) *
     (1 + (a.fx.weak ?? 0) * 0.4) *
     (has.has('breaker') ? 1.15 : 1) *
     haste(b)

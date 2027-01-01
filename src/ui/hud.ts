@@ -729,7 +729,8 @@ export abstract class Hud {
     const e = this.el.verse,
       n = text.length,
       ms = hit ? 1500 : 1100;
-    e.innerHTML = [...text].map((t) => `<i>${t}</i>`).join('');
+    // 全角の空きは、行の切れ目
+    e.innerHTML = [...text].map((t) => (t === '　' ? '<br>' : `<i>${t}</i>`)).join('');
     e.classList.toggle('hit', hit);
     e.animate([{ opacity: 1 }, { opacity: 1, offset: 0.82 }, { opacity: 0 }], { duration: ms, fill: 'both' });
     [...e.children].forEach((c, i) =>

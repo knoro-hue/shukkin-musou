@@ -26,7 +26,12 @@ function burst({ F, f, a, grand }: Scene, h: StageHit) {
   w.fx.finish.land();
   for (const o of all) {
     const dmg =
-        totalDamage(grand!) * (p.special?.arte ? FINISH_ARTE : FINISH) * p.might * p.bite(o) * (1 + p.traits.grand),
+        totalDamage(grand!) *
+        (p.special?.arte ? FINISH_ARTE : FINISH) *
+        p.might *
+        p.bite(o) *
+        p.fatal *
+        (1 + p.traits.grand),
       y = o.y;
     if (
       o.takeHit(
@@ -46,6 +51,7 @@ function burst({ F, f, a, grand }: Scene, h: StageHit) {
     )
       continue;
     p.afterglow(o, dmg, 4);
+    p.smite(o);
     w.addCombo();
     w.events.popup(String(Math.max(1, Math.round(o.taken))), o.x, y + 1.6, o.z, 'dmg big sum');
   }

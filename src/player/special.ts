@@ -189,7 +189,7 @@ export class Special {
       // 真横へ飛ばすときは、押す側を横へずらす
       a = dirTo(p.x, p.z, T.x, T.z) - (F.side ? 1.35 : 0);
     for (const f of this.struck) {
-      const total = last ? this.owed * this.share * p.might * p.bite(f) * (1 + p.traits.grand) : 0;
+      const total = last ? this.owed * this.share * p.might * p.bite(f) * p.fatal * (1 + p.traits.grand) : 0;
       if (
         f.takeHit(
           p.infuse({
@@ -212,6 +212,7 @@ export class Special {
       this.w.fx.blaze.hit(f.x, 1.2 + f.y, f.z, false, this.el);
       if (!last) continue;
       p.afterglow(f, total, this.count);
+      p.smite(f);
       if (F.numb) f.chill();
       if (F.slam) this.slam(f);
       this.w.addCombo();

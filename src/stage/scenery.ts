@@ -24,6 +24,7 @@ export interface View {
   /** カメラの向き（水平） */ fx: number;
   fz: number;
   /** 画面の半分の幅÷奥行き */ wide: number;
+  /** 会話の間。話している人のまわりに、通行人を入れない */ hush?: boolean;
   /** 戦いの場の中心。この周りには人を置かない */ ring?: { x: number; z: number };
 }
 export interface Scenery {

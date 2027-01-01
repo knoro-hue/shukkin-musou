@@ -1141,7 +1141,8 @@ export function akiba(def: StageDef, evening = false): Scenery {
         // 会話の間に、カメラの目の前を横切らない
         if (cam && Math.hypot(x - p.x, z - p.z) < 1.7) return;
         // 戦いの間は、通行人を少なく粗くして、戦う人たちに描画を回す
-        if (Math.hypot(x - p.x, z - p.z) > (p.ring ? 22 : 34) || Math.hypot(x - p.px, z - p.pz) < 0.7) return;
+        if (Math.hypot(x - p.x, z - p.z) > (p.ring ? 22 : 34) || Math.hypot(x - p.px, z - p.pz) < (p.hush ? 3.6 : 0.7))
+          return;
         const ahead = ((x - p.x) * fx + (z - p.z) * fz) / fl;
         if (cam && (ahead < -1 || Math.abs((x - p.x) * fz - (z - p.z) * fx) / fl > ahead * p.wide + 1.6)) return; // 画面の外は描かない
 
