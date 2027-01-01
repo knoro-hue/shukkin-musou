@@ -442,6 +442,8 @@ export function person(name: string, sewn?: Sewn): Person {
   map.userData.top = mark.top[1];
   map.userData.face = [mark.eye[0], mark.eye[1], mark.nose[1], mw ? my / mw : mark.nose[1] - 0.027];
   map.userData.nose = mark.nose[2];
+  // 胸元の陰は、女性の型紙だけ
+  if (name[0] === 'f') map.userData.chest = [bones.neck[1], 1];
   map.userData.skull = [k.c[0], k.eye, k.c[2], k.r[1]];
   map.userData.roots = tone(map.image as CanvasImageSource, (map.image as HTMLImageElement).width);
   const out = {

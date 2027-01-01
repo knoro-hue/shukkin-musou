@@ -1150,7 +1150,7 @@ export function* sewing(name: string, cloth: (name: string) => Cloth): Generator
     yield;
     const bare = facing(body.done());
     // 胸元の正面は、後でなめらかな形を張る
-    W.take(bare, (_u, _v, y, z, x) => !(Math.abs(x) < 0.098 && z > size.nz && y > size.ny - 0.145));
+    W.take(bare, (_u, _v, y, z, x) => !(Math.abs(x) < 0.098 && z > size.nz && y > size.ny - 0.172));
     yield;
     camisole(
       W,
@@ -1159,12 +1159,17 @@ export function* sewing(name: string, cloth: (name: string) => Cloth): Generator
       new Surface(legs.done(), hem - 0.2, size.ny - 0.2),
       size,
       b.legL1[1] - 0.055,
+      cut === 'f',
     );
+    // パンツを広げ始めるのは、裾より下から
+    hem = Math.min(hem, b.legL1[1] - 0.055);
   }
   yield;
   /** 襟ぐりから肌が見える服か */ const near = !!(cami || style?.bare);
   const open =
-    style || cami ? throat(W, flesh, size, size.ny - (cami ? 0.15 : 0.118), near ? 0.002 : 0.007, chestSkin) : null;
+    style || cami
+      ? throat(W, flesh, size, size.ny - (cami ? 0.176 : 0.118), near ? 0.002 : 0.007, chestSkin, cut === 'f')
+      : null;
   if (cami || style?.short) bareArms(W, b, cut === 'm' ? 0.006 : 0, cami ? -0.158 : 0.3);
   yield;
   if (front && knit) {

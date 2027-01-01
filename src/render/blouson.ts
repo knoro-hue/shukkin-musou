@@ -1157,6 +1157,16 @@ export function bibOf(s: Surface, body: Surface, z: Size) {
     top = ring(0)[2];
   return { up, ring, zs: (x: number, y: number) => Math.min(s.at(x, y), top + (ny - 0.02 - y) * 0.75 + 0.006) };
 }
+/** 女性の型紙の、胸のふくらみ。正面から見た場所での、前へ出す量。valley は真ん中のくぼみの深さ */
+const bosom = (x: number, y: number, ny: number, valley: number) => {
+  const s = Math.abs(x),
+    d = ny - y,
+    up = d < 0.155 ? 0.062 : 0.05;
+  return (
+    0.011 * Math.exp(-(((s - 0.055) / 0.042) ** 2) - ((d - 0.155) / up) ** 2) -
+    valley * Math.exp(-((x / 0.019) ** 2)) * smooth(0.085, 0.14, d)
+  );
+};
 /** 開いた襟の中の肌。neck は首の付け根の輪、at は胸元の面 */
 export interface Bare {
   neck: (a: number, v: number, lift?: number) => V3;
@@ -1184,6 +1194,7 @@ export function throat(
   low: number,
   /** 肌の面から下げる量。上に着るシャツを突き抜けないようにする */ sink: number,
   chest: Surface | null = null,
+  /** 女性の型紙か */ full = false,
 ): Bare {
   const t = new Trimmer(out, chest ?? body),
     { ny } = z,
@@ -1192,7 +1203,9 @@ export function throat(
     at = (x: number, y: number) => {
       // 布に隠れるわきの方は、腕を組んでも突き抜けないように奥へ下げる
       const d = body.at(x, y) - sink - (chest ? 0 : 0.034 * smooth(0.055, 0.092, Math.abs(x)));
-      return chest ? Math.max(d, lerp(d, chest.at(x, y) + 0.001, smooth(ny - 0.02, ny - 0.07, y))) : d;
+      if (!chest) return d;
+      const flat = Math.max(d, lerp(d, chest.at(x, y) + 0.001, smooth(ny - 0.02, ny - 0.07, y)));
+      return flat + (full ? bosom(x, y, ny, 0.011) : 0);
     };
   t.turn = fleshTurn(z);
   t.pin = (p) => 0.45 * smooth(ny + 0.005, ny + 0.04, p[1]);
@@ -1204,9 +1217,22 @@ export function throat(
   );
   // 肩ひもの服では、ひもと同じ骨に付けて、ひもを隠さない
   t.pin = chest ? null : () => 0;
+  if (chest && full) {
+    // 胸では、面の傾きをそのまま光に当てて、丸みを見せる
+    const round = fleshTurn(z);
+    t.turn = (p) => {
+      const k = smooth(ny - 0.06, ny - 0.1, p[1]),
+        a = round(p),
+        h = 0.006,
+        dx = (at(p[0] + h, p[1]) - at(p[0] - h, p[1])) / (2 * h),
+        dy = (at(p[0], p[1] + h) - at(p[0], p[1] - h)) / (2 * h),
+        l = Math.hypot(dx, dy, 1);
+      return [lerp(a[0], -dx / l, k), lerp(a[1], -dy / l, k), lerp(a[2], 1 / l, k)];
+    };
+  }
   t.sheet(
-    24,
-    16,
+    chest ? 48 : 24,
+    chest ? 28 : 16,
     () => SKIN,
     (u, v) => {
       // 服に隠れる所まで広げない。襟ぐりに合わせて、下ほど細くする
@@ -1401,10 +1427,15 @@ export function pendant(
           ? [
               bare.neck(m * 2.4, 0.45, 0.002),
               bare.neck(m * 1.6, 0.45, 0.002),
-              bare.neck(m * 0.95, 0.6, 0.002),
-              bare.neck(m * 0.5, 0.95, 0.003),
-              hang(m * 0.017, lerp(ny - 0.02, low, 0.45)),
-              hang(m * 0.009, low + 0.003),
+              bare.neck(m * 1.15, 0.5, 0.003),
+              // 首の輪から胸元の面へ、段を付けずに渡す
+              ...[0.3, 0.55, 0.8].map((k): V3 => {
+                const a = bare.neck(m * 1.15, 0.5, 0.003),
+                  x = Math.abs(a[0]) * Math.cos((k * Math.PI) / 2) ** 0.8,
+                  y = lerp(a[1], low, k ** 1.05),
+                  q = hang(m * x, y);
+                return [q[0], q[1], Math.max(q[2], lerp(a[2], hang(0, low)[2], Math.sin((k * Math.PI) / 2)))];
+              }),
               hang(m * 0.0004, low),
             ]
           : [
@@ -1422,9 +1453,9 @@ export function pendant(
       return drop(m)(1 - k);
     };
   if (bare) t.pin = () => 0;
-  // 二連・三連は、短い物を内側に足す
+  // 二連・三連は、長い物を外側に足す
   const more = g.gem === 'triple' ? 2 : g.gem === 'layer' ? 1 : 0;
-  for (let i = 1; i <= more; i++) pendant(out, s, body, { ...g, gem: 'plain' }, z, deep - 0.015 * i, lift, bare);
+  for (let i = 1; i <= more; i++) pendant(out, s, body, { ...g, gem: 'plain' }, z, deep + 0.014 * i, lift, bare);
   if (g.gem === 'pearls') {
     for (let i = 0; i <= 34; i++) t.bead('chain', whole((i + 0.5) / 35), [0.0046, 0.0046, 0.0046]);
     return;
@@ -1796,18 +1827,28 @@ export function bareArms(out: Sewer, bones: Record<string, V3>, plus: number, fr
  * キャミソール。胸から腰までを一周する布を、体の外側に沿わせて落とし、細い肩ひもで吊る。
  * shell は体を覆うシャツとベストの面、skin は肩と胸の肌の面、low はパンツの面、end は裾の高さ
  */
-export function camisole(out: Sewer, shell: Surface, skin: Surface, low: Surface, z: Size, end: number) {
+export function camisole(out: Sewer, shell: Surface, skin: Surface, low: Surface, z: Size, end: number, full: boolean) {
   const { ny, zc } = z,
     t = new Trimmer(out, shell),
     A = 72,
     R = 26,
     /** 上の縁。胸が高く、わきと背中が低い */
-    top = (a: number) => ny - lerp(0.152, 0.112, (0.5 + 0.5 * Math.cos(a)) ** 1.4),
+    top = (a: number) => {
+      const q = Math.atan2(Math.sin(a), Math.cos(a));
+      return (
+        ny -
+        lerp(0.152, 0.112, (0.5 + 0.5 * Math.cos(a)) ** 1.4) -
+        // 真ん中をゆるく下げ、胸の丸みに沿った縁にする
+        (full ? 0.024 * Math.exp(-((q / 0.27) ** 2)) : 0)
+      );
+    },
     rows = Array.from({ length: R + 1 }, (_, j) => {
       const raw = Array.from({ length: A }, (_, i) => {
         const a = (i / A) * Math.PI * 2,
           y = lerp(top(a), end, j / R);
-        return Math.max(shell.reach(y, a, zc) - 0.007, low.reach(y, a, zc) + 0.013, 0.05);
+        const r = Math.max(shell.reach(y, a, zc) - 0.007, low.reach(y, a, zc) + 0.013, 0.05);
+        // 布は胸の間へ落ちきらず、左右の胸の間を渡る
+        return full && Math.cos(a) > 0 ? r + bosom(Math.sin(a) * r, y, ny, 0.004) + 0.0015 : r;
       });
       return raw.map((_, i) => [-2, -1, 0, 1, 2].reduce((q, k) => q + raw[(i + k + A) % A], 0) / 5);
     });
@@ -1839,7 +1880,10 @@ export function camisole(out: Sewer, shell: Surface, skin: Surface, low: Surface
       ]),
       P = Array.from({ length: n + 1 }, (_, i) => {
         const p = path(i / n);
-        return i < 2 || i > n - 2 ? p : skin.onto(p, 0.0035);
+        if (i < 2 || i > n - 2) return p;
+        const q = skin.onto(p, 0.0035);
+        // 胸のふくらみの分だけ、ひもも前へ
+        return full && q[2] > zc ? [q[0], q[1], q[2] + Math.max(0, bosom(q[0], q[1], ny, 0)) + 0.001] : q;
       });
     t.sheet(2, n, 'cloth', (u, v) => {
       const p = P[Math.round(v * n)];

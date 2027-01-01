@@ -135,6 +135,10 @@ export const VICTORY = {
   turn: 0.36,
   /** 決め顔。技のカットインと同じ、眉を寄せて上目でにらむ、殺気のある顔 */ mien: {
     ...BAND_MIEN,
+    // 口は、にやりとしすぎない元の形
+    grin: 0.12,
+    left: 0.25,
+    right: 1.15,
     tilt: 0.06,
     gaze: [-5, 7],
   } as Mien,

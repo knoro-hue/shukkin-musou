@@ -85,9 +85,8 @@ const SIDES = [
     trunk: 0.82,
     thigh: 0.78,
     shin: 0.76,
-    /** eyes は、両目を内側へ寄せる割合 */
-    f: { waist: 0.8, hips: 0.88, eyes: 0.2 },
-    m: { waist: 0.86, hips: 0.87, eyes: 0.1 },
+    f: { waist: 0.8, hips: 0.88 },
+    m: { waist: 0.86, hips: 0.87 },
   },
   /** 髪の骨に足す風の強さ、束ごとのやわらかさの幅 */ BREEZE = { wind: 5, soft: [0.85, 1.25], drag: [1.05, 1.5] },
   /** 体の移動のうち、揺れに伝えない割合。[髪, 服] */ CARRY = [0.8, 0.92],
@@ -381,7 +380,6 @@ export class VrmBody {
     this.ankle = at('leftFoot')!.getWorldPosition(A).y;
     this.group.add(vrm.scene);
     this.prune();
-    if (id) this.draw(this.shape.eyes);
     this.cap = this.gauge();
     this.sow();
     this.loosen();
@@ -478,53 +476,6 @@ export class VrmBody {
   private get shape() {
     return FIGURE[AVATARS[this.id as AvatarId]?.cut ?? 'f'];
   }
-  /** 両目を寄せた量。目の骨の位置に直した値（m） */ private near = 0;
-  /**
-   * 両目の間を詰める。目・まゆ・まつげを、まわりの肌ごと k の割合だけ内側へずらす。
-   * 鼻筋の真ん中と、顔の輪郭は動かさない
-   */
-  private draw(k: number) {
-    const bone = this.vrm.humanoid.getRawBoneNode('leftEye'),
-      done = new Set<unknown>();
-    if (!bone || !k) return;
-    // 目の骨は瞳の真ん中にないことがあるので、瞳の面から測る
-    let far = 0,
-      n = 0;
-    this.vrm.scene.traverse((o) => {
-      const m = o as THREE.SkinnedMesh;
-      if (!m.isSkinnedMesh || !/EyeIris/i.test(nameOf(m))) return;
-      const pos = m.geometry.getAttribute('position');
-      // 1枚の点の並びを、ほかの部品と分け合うことがある。使っている点だけを見る
-      for (const v of m.geometry.index?.array ?? []) {
-        far += Math.abs(pos.getX(v));
-        n++;
-      }
-    });
-    this.vrm.scene.traverse((o) => {
-      const m = o as THREE.SkinnedMesh;
-      if (!m.isSkinnedMesh || isHairPart(m) || !/^Face|FACE|EYE|_Face_/.test(nameOf(m))) return;
-      const i = m.skeleton.bones.indexOf(bone as THREE.Bone),
-        pos = m.geometry.getAttribute('position');
-      if (i < 0 || done.has(pos)) return;
-      done.add(pos);
-      const e = new THREE.Vector3().setFromMatrixPosition(m.skeleton.boneInverses[i].clone().invert()),
-        ex = n ? far / n : Math.abs(e.x),
-        step = THREE.MathUtils.smoothstep;
-      // めがねの位置は、目の骨から割り出している。左右の輪が重ならないよう、寄せる量は半分
-      this.near = Math.abs(e.x) * k * 0.5;
-      for (let v = 0; v < pos.count; v++) {
-        const x = Math.abs(pos.getX(v)),
-          y = pos.getY(v) - e.y,
-          w =
-            step(x, 0, ex * 0.5) *
-            (1 - step(x, ex * 1.5, ex * 2.3)) *
-            step(y, -0.05, -0.016) *
-            (1 - step(y, 0.034, 0.075));
-        if (w) pos.setX(v, pos.getX(v) - Math.sign(pos.getX(v)) * ex * k * w);
-      }
-      pos.needsUpdate = true;
-    });
-  }
   /** 頭の寸法 */ private cap!: Skullcap;
   private decks: Partial<Record<'face' | 'ear', { id: WearId; o: THREE.Group }>> = {};
   /** 立ち姿のうちに、目の位置と髪の大きさを測る */
@@ -534,9 +485,7 @@ export class VrmBody {
       eyeAt = h.getRawBoneNode('leftEye')?.getWorldPosition(new THREE.Vector3()).sub(head),
       // 目のある側を正面とみなす
       f = (eyeAt?.z ?? 1) < 0 ? -1 : 1,
-      eye = eyeAt
-        ? new THREE.Vector3(Math.abs(eyeAt.x) - this.near, eyeAt.y, eyeAt.z * f)
-        : new THREE.Vector3(0.018, 0.063, 0.037),
+      eye = eyeAt ? new THREE.Vector3(Math.abs(eyeAt.x), eyeAt.y, eyeAt.z * f) : new THREE.Vector3(0.018, 0.063, 0.037),
       face: number[] = [],
       up: number[] = [],
       out: number[] = [],
