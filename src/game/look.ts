@@ -21,7 +21,7 @@ export const SHOTS = {
   full: { name: '全身', drop: 0.78, dist: 3.5 },
 } as const;
 export type ShotId = keyof typeof SHOTS;
-export const PAGES = { model: '姿', color: 'カラー', act: '動き' } as const;
+export const PAGES = { model: '姿', act: '動き' } as const;
 export type PageId = keyof typeof PAGES;
 
 export interface LookView {

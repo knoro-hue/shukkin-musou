@@ -2,6 +2,7 @@ import { voiceKind, type VoiceKind } from '../config/voice';
 import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
 import { CRAFT } from '../config/crafts';
+import { DEBUFFS, DEBUFF_IDS, SEAL_REST, type DebuffId } from '../config/debuffs';
 import type { KeyId } from '../config/keys';
 import { CRASH } from '../config/battle';
 import { WEAK, WEAK_RIVAL, type ElementId } from '../config/elements';
@@ -101,6 +102,9 @@ export class Foe {
   weak: ElementId | null = null;
   /** 残りの手番 */ burn = { n: 0, dmg: 0 };
   chillN = 0;
+  /** 技で付けられた弱体の、残りの手番（config/debuffs.ts） */ readonly ill: Partial<Record<DebuffId, number>> = {};
+  private bled = 0;
+  /** 次に大技封じが掛かるまで */ private sealRest = 0;
   t = Math.random() * 5;
   /** 浮かせる技の間、宙に留まる */ juggled = false;
   private kx = 0;
@@ -274,6 +278,34 @@ export class Foe {
     return q ? this.maxHp * (q.at - 0.002) : 0;
   }
 
+  /** 弱体を付ける。dmg は出血の元になる威力。掛からなければ false */
+  weaken(id: DebuffId, dmg: number): boolean {
+    if (!this.alive || (id === 'seal' && this.sealRest)) return false;
+    if (id === 'seal') this.sealRest = DEBUFFS.seal.n + SEAL_REST;
+    if (id === 'bleed') this.bled = Math.max(this.ill.bleed ? this.bled : 0, dmg * DEBUFFS.bleed.k);
+    this.ill[id] = DEBUFFS[id].n;
+    return true;
+  }
+  /** 掛かっている弱体の倍率。無ければ 1 */
+  worn(id: 'atk' | 'def' | 'slow') {
+    return this.ill[id] ? DEBUFFS[id].k : 1;
+  }
+  /** 手番が終わった。弱体の残りを1つ減らす */
+  wane() {
+    for (const id of DEBUFF_IDS) if (this.ill[id]) this.ill[id]!--;
+    if (this.sealRest) this.sealRest--;
+  }
+  /** 名札に出す、弱体の短い名前 */
+  get ills() {
+    return DEBUFF_IDS.filter((id) => this.ill[id])
+      .map((id) => `${DEBUFFS[id].chip}${this.ill[id]}`)
+      .join(' ');
+  }
+  /** この手番に出す技。大技を封じられている間は、ふつうの技だけになり、大技の順番は後へずれる */
+  plan(): FoeAct {
+    const L = this.ill.seal ? this.acts.filter((a) => !a.heavy) : [];
+    return L.length ? pick(L) : this.choose();
+  }
   ignite(dmg: number) {
     this.burn.n = AILMENT.burn;
     this.burn.dmg = Math.max(this.burn.dmg, dmg / AILMENT.burn);
@@ -284,10 +316,10 @@ export class Foe {
   /** 手番の始め。炎で減った量を返す。燃え尽きて倒れることはない */
   smoulder(): number {
     if (this.chillN) this.chillN--;
-    if (!this.burn.n) return 0;
-    this.burn.n--;
-    const v = Math.min(this.burn.dmg, this.hp - Math.max(1, this.floor));
-    if (!this.burn.n) this.burn.dmg = 0;
+    const bled = this.ill.bleed ? this.bled : 0;
+    if (!this.burn.n && !bled) return 0;
+    const v = Math.min((this.burn.n ? this.burn.dmg : 0) + bled, this.hp - Math.max(1, this.floor));
+    if (this.burn.n && !--this.burn.n) this.burn.dmg = 0;
     if (v < 0.5) return 0;
     this.hp -= v;
     this.model.flash(0xffffff, 0.14);
@@ -315,7 +347,8 @@ export class Foe {
     this.away = this.broken = this.gone = false;
     this.guard = this.maxGuard;
     this.hp = this.maxHp;
-    this.burn.n = this.burn.dmg = this.chillN = 0;
+    this.burn.n = this.burn.dmg = this.chillN = this.sealRest = this.bled = 0;
+    for (const id of DEBUFF_IDS) delete this.ill[id];
     this.dir = this.dirToPlayer;
     this.model.present();
     this.sync(0);
@@ -412,9 +445,12 @@ export class Foe {
     if (!h.soft) this.react(h);
     return 'hit';
   }
+  /** 幹部の記号（M・C・G・H）。声を選ぶのに使う */ protected get figure(): string | undefined {
+    return undefined;
+  }
   /** 声の種類。練習の相手は黙っている */
   get voice(): VoiceKind | undefined {
-    return this.w.practice ? undefined : voiceKind(this.civil?.who, this.id);
+    return this.w.practice ? undefined : voiceKind(this.civil?.who ?? this.figure, this.id);
   }
   /** 体勢が崩れた。次の手番を休み、その間は痛手が増える */
   crumble() {

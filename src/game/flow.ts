@@ -24,7 +24,7 @@ import { unseal } from '../render/vault';
 import { Avatar, AVATAR, parseVrm } from '../render/vrm';
 import { elementOf, imbued, type ElementDef } from '../config/elements';
 import { STYLES } from '../config/moves';
-import { AVATARS, dyeKey, type Colors, type DyeId } from '../config/avatars';
+import { AVATARS, PLAIN_COLORS } from '../config/avatars';
 import { heroModel, suitName } from '../render/models';
 import { checkOffline, goOffline, offline } from '../save/offline';
 import { shelved, stocked } from '../save/stock';
@@ -235,34 +235,8 @@ export abstract class Flow {
     return !WARDROBE || (this.style.own && !this.cozy);
   }
   private whole: boolean | null = null;
-  private inked = 0;
-  /** 色を替える。空なら元の色 */
-  protected tint(part: DyeId, hex: string) {
-    if (part === 'coat' || part === 'pants') {
-      const k = this.dyeOf(part);
-      if (hex) this.style.dyed[k] = hex;
-      else delete this.style.dyed[k];
-    } else this.style.colors[part] = hex;
-    this.paint();
-    // なぞっている間は何度も呼ばれるので、指が止まってから保存する
-    window.clearTimeout(this.inked);
-    this.inked = window.setTimeout(() => store.flush(), 400);
-  }
-  private dyeOf(part: 'coat' | 'pants') {
-    const { outfit, on } = this.worn;
-    return dyeKey(part, {
-      outfit,
-      item: part === 'coat' ? on.top : on.bottom,
-      own: this.whole ? this.style.who : undefined,
-    });
-  }
-  /** いま着ている物の色。服の色は、その服を染めたときだけ付く */
-  protected get tints(): Colors {
-    const { colors, dyed } = this.style;
-    return { ...colors, coat: dyed[this.dyeOf('coat')] ?? '', pants: dyed[this.dyeOf('pants')] ?? '' };
-  }
   private paint() {
-    AVATAR.colors = this.tints;
+    AVATAR.colors = PLAIN_COLORS;
     AVATAR.body?.paint(AVATAR.colors);
     this.player.model.paint(AVATAR.colors);
     this.faces = {};
@@ -273,7 +247,6 @@ export abstract class Flow {
   /** 主人公を組み立てて着る */
   protected compose(): Promise<void> {
     const turn = ++this.turn;
-    this.ui.vrmChanged();
     return (this.work = this.work.then(async () => {
       if (turn !== this.turn) return;
       const { style } = this,
@@ -299,7 +272,6 @@ export abstract class Flow {
         window.clearTimeout(slow);
         this.ui.toast('モデルを読み込めませんでした。通信を確かめて、開き直してください', 3);
       }
-      this.ui.vrmChanged();
     }));
   }
   /** 起動したとき。主人公を着て、残りの素材は遊んでいる裏で端末に入れる */
@@ -368,7 +340,7 @@ export abstract class Flow {
         const made = heroModel(cut, outfit);
         await new Promise(requestAnimationFrame);
         if (turn !== this.sewN) return made.dispose();
-        AVATAR.colors = this.tints;
+        AVATAR.colors = PLAIN_COLORS;
         this.player.become(hero, cut, outfit, made);
         AVATAR.body?.paint(AVATAR.colors);
         this.dressed();
@@ -377,7 +349,7 @@ export abstract class Flow {
     }
     // 着替えの途中では、届くまで今の服のまま待つ
     // 色は服ごとに違う。着替えると同時に、その服の色へ替える
-    if (ready) AVATAR.colors = this.tints;
+    if (ready) AVATAR.colors = PLAIN_COLORS;
     this.player.become(hero, cut, ready ? outfit : this.player.cut === cut ? this.player.outfit : 'suit');
     if (ready) {
       AVATAR.body?.paint(AVATAR.colors);
@@ -387,7 +359,7 @@ export abstract class Flow {
       () => {
         if (code() !== outfit || this.kit.cut !== cut) return;
         if (this.fitting) return this.dress();
-        AVATAR.colors = this.tints;
+        AVATAR.colors = PLAIN_COLORS;
         this.player.become(hero, cut, outfit);
         AVATAR.body?.paint(AVATAR.colors);
         this.dressed();
@@ -402,9 +374,6 @@ export abstract class Flow {
   }
 
   /** 奥義の前に、顔の帯を見せて止まっている残り（秒）。この間は描き直さず、端末を休ませる */ protected still = 0;
-
-  // --- 主人公選び ---
-  protected demo: { t: number } | null = null;
 
   /** ビルの中にいる */
   protected inside = false;
@@ -484,7 +453,6 @@ export abstract class Flow {
   }
 
   protected endCinematic() {
-    this.demo = null;
     this.tutorial.stop(false);
     this.ui.introOff();
     this.ui.revealOff();
@@ -631,7 +599,7 @@ export abstract class Flow {
     l.element = elementOf(WEAPONS[l.gear].style);
     p.element = imbued(WEAPONS[l.gear].style);
     this.world.cat.become(l.cat, myCat(l));
-    this.ui.hero = h.name;
+    this.ui.hero = l.name || h.name;
   }
 
   private brawl = false;

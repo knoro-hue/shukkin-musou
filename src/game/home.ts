@@ -94,7 +94,6 @@ export abstract class HomeFlow extends WorkFlow {
     const p = this.player,
       m = p.model,
       [x, z] = HOME.sofa;
-    this.demo = null;
     audio.readyFlow();
     p.dropWeapon();
     m.group.rotation.x = 0;

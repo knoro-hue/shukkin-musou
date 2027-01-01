@@ -1,4 +1,3 @@
-import type { ElementId } from './elements';
 import type { GearId } from './weapons';
 
 /** 主人公の声。voice/<id> の音源を使う */
@@ -6,7 +5,7 @@ export type HeroId = 'shino';
 export interface HeroDef {
   line: string;
   /** 勝った姿と一緒に見せる決め台詞。声の鍵は win-<番号> */ win: string[];
-  /** はじめに薦める武器。全員が超能力（魔導書）。選ぶ画面で替えられる */
+  /** はじめに持つ武器。あとは、最後に使った武器で始まる */
   weapon: GearId;
 }
 /** キャラごとの台詞。体力や足の速さは config/avatars.ts */
@@ -14,7 +13,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
   shino: {
     line: '静かに、終わらせます。',
     win: ['お前達に、二度目の夜明けはない', '眠りなさい。永遠の時の底で', '我が名を、冥府への土産にしなさい'],
-    weapon: 'psy',
+    weapon: 'harisen',
   },
 };
 export const HERO_IDS = Object.keys(HEROES) as HeroId[];
@@ -127,11 +126,3 @@ export const OUTFITS: Record<OutfitId, OutfitDef> = {
 export const OUTFIT_IDS = Object.keys(OUTFITS) as OutfitId[];
 /** はじめに選べる武器 */
 export const STARTERS: GearId[] = ['psy', 'fists', 'rulers', 'harisen', 'stapler'];
-/** 選ぶ画面で決めること */
-export interface Choice {
-  hero: HeroId;
-  weapon: GearId;
-  element: ElementId;
-  outfit: OutfitId;
-  /** 強くてニューゲーム */ plus?: boolean;
-}

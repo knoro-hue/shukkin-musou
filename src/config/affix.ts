@@ -38,7 +38,7 @@ interface FxDef {
 const p = (v: number) => `${Math.round(v * 100)}%`,
   plus = (what: string) => (v: number) => `${what}+${p(v)}`;
 export const FX: Record<FxId, FxDef> = {
-  atk: { name: '剛力', v: [0.06, 0.12, 0.18, 0.25], note: plus('攻撃力') },
+  atk: { name: '覇気', v: [0.06, 0.12, 0.18, 0.25], note: plus('攻撃力') },
   crit: { name: '鋭刃', v: [0.03, 0.06, 0.09, 0.12], note: plus('会心率') },
   burst: { name: '痛撃', v: [0.15, 0.3, 0.45, 0.6], note: plus('会心ダメージ') },
   speed: { name: '迅速', v: [0.04, 0.08, 0.11, 0.15], note: plus('行動速度') },

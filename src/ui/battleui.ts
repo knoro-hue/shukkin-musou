@@ -22,6 +22,7 @@ interface FoeTag {
   grand: boolean;
   bare: boolean;
   weak: ElementId | null;
+  /** 掛かっている弱体 */ ills: string;
   /** 自分。名前の代わりに体力の数を出し、棒は緑にする */ me?: boolean;
 }
 /** エンカウント戦の画面：刀で切り裂く移行、敵の紹介、敵の体力、戦績 */
@@ -44,7 +45,7 @@ export abstract class BattleUi extends SheetUi {
     for (let i = 0; i <= MAX_FOES; i++)
       this.bars5.push(
         add(
-          '<div class="foe hide"><b></b><div class="bar life"><i class="lag"></i><i class="main"></i></div><div class="bar poise"><i class="main"></i></div></div>',
+          '<div class="foe hide"><b></b><div class="bar life"><i class="lag"></i><i class="main"></i></div><div class="bar poise"><i class="main"></i></div><p class="ills"></p></div>',
         ),
       );
     add('<div id="versus" class="hide"><div class="band"></div><em></em><b></b><span class="lv"></span><p></p></div>');
@@ -252,6 +253,14 @@ export abstract class BattleUi extends SheetUi {
       });
       this.set(`foeG${i}`, Math.round(p.guard * 50), () => {
         e.querySelector<HTMLElement>('.poise i')!.style.transform = `scaleX(${p.guard})`;
+      });
+      this.set(`foeI${i}`, p.ills, () => {
+        e.querySelector('.ills')!.innerHTML =
+          p.ills &&
+          p.ills
+            .split(' ')
+            .map((t) => `<i>${t}</i>`)
+            .join('');
       });
       this.set(`foeO${i}`, p.on, () => e.classList.toggle('on', p.on));
     });

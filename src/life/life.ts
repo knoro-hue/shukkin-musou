@@ -69,7 +69,8 @@ export interface Life {
   ate: number;
   /** テレビを見た日、猫とゴロゴロした日 */ watched: number;
   lazed: number;
-  /** 選んだ主人公、持っている武器、持ち歩く武器 */
+  /** 「はじめから」で決めた名前 */ name?: string;
+  /** 選んだ主人公、持っている武器、最後に使った武器 */
   hero: HeroId;
   outfit: OutfitId;
   /** 持っている服と、部位ごとに重ねている服 */ closet: Closet;

@@ -132,7 +132,7 @@ export function* pounce(
 export function* foeTurn(F: Fight, f: Foe): Script {
   F.p.vivid = false;
   const { p, w } = F,
-    a = f.choose(),
+    a = f.plan(),
     D = new Defence(F, f),
     el = glow(f);
   // まだ倒れているか起き上がる途中なら、立つまで待つ。途中の姿勢から手番の動きへ飛ばない
@@ -383,7 +383,7 @@ function settle(F: Fight, f: Foe, a: FoeAct, el: Element, signed: boolean, D: De
   } else D.hurt(!!a.heavy);
   const was = p.hp;
   if (a.share) p.scrape(a.share * (F.guarding ? GUARD.taken : 1));
-  else p.receive(a.dmg * f.power * GUARD.might, f.x, f.z, F.guarding, a.pierce);
+  else p.receive(a.dmg * f.power * f.worn('atk') * GUARD.might, f.x, f.z, F.guarding, a.pierce);
   p.addFury((Math.max(0, was - p.hp) / p.maxHp) * FURY.hurt);
   // 茨：減らされた体力の何倍かを返す
   if (p.fx('thorns') && was > p.hp && !p.isDown) {

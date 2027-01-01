@@ -107,7 +107,7 @@ export function totalOf(l: Life, h: Build, plus?: Node[]): Row[] {
       v: unit === '%' ? Math.round(v * 1000) / 10 : Math.round(v),
     });
   return [
-    row('str', 'str', '腕力', t.str),
+    row('str', 'str', '闘志', t.str),
     row('dex', 'dex', '器用さ', t.dex),
     row('vit', 'vit', '体力', t.vit),
     row('int', 'int', '知力', t.int),

@@ -2,6 +2,7 @@ import { FINISH_FEEL } from '../config/finish';
 import type { FinishPlan } from '../render/finishvfx';
 import { Vector3 } from 'three';
 import { audio } from '../audio/audio';
+import { DEBUFFS } from '../config/debuffs';
 import { GIFT } from '../config/arms';
 import { flurry, STYLES, type MoveDef } from '../config/moves';
 import { CASTS, PUNCH, type CastCue, type CastKey, type CastLine } from '../config/esper';
@@ -961,6 +962,15 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
       if (hit && m.stun && o.alive) {
         o.chill();
         w.events.popup('硬直', o.x, o.model.height + 0.7, o.z, 'perfect');
+      }
+      if (hit && last && m.weaken && o.weaken(m.weaken, o.taken)) {
+        const d = DEBUFFS[m.weaken];
+        F.later(0.45, () => {
+          if (!o.alive) return;
+          w.events.popup(d.name, o.x, o.model.height + 1, o.z, 'perfect');
+          w.fx.ring(o.x, o.z, 1.3, p.hue.a, 0.5);
+          audio.sfx('warn');
+        });
       }
     }
     if (fist && !tech) {

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { AVATAR_IDS, AVATARS } from '../../src/config/avatars';
 import { OUTFIT_IDS } from '../../src/config/heroes';
 import { unseal } from '../../src/render/vault';
-import { toHex, toHsv } from '../../src/ui/palette';
 
 describe('主人公の3Dモデル', () => {
   it('1体だけがあり、大きすぎず、そのままでは VRM として開けない', async () => {
@@ -54,8 +53,5 @@ describe('主人公の3Dモデル', () => {
   it('名前が重ならず、強さの差は小さい', () => {
     expect(new Set(AVATAR_IDS.map((k) => AVATARS[k].name)).size).toBe(AVATAR_IDS.length);
     for (const k of AVATAR_IDS) expect(Math.abs(AVATARS[k].speed * AVATARS[k].power - 1), k).toBeLessThan(0.12);
-  });
-  it('パレットの色は、行って戻っても変わらない', () => {
-    for (const h of ['#ff0000', '#3a7fd5', '#808080', '#000000', '#f0e6c8']) expect(toHex(...toHsv(h))).toBe(h);
   });
 });

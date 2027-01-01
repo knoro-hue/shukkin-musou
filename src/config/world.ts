@@ -7,5 +7,5 @@ export const WORLD = {
   station: '秋葉原駅',
   exit: '電気街口',
   street: '電気街',
-  hero: '吉田 つむぎ',
+  hero: '三波レナ',
 };

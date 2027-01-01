@@ -9,7 +9,6 @@ import { actsLeft, restsLeft } from '../life/training';
 import { screenOf } from '../life/room';
 import { TRAIN } from '../config/training';
 import { armName, armOf, armState, slotsOf } from '../life/arms';
-import type { AvatarDef, Colors, DyeId } from '../config/avatars';
 import { CHECK, CHECKS, nextCheck } from '../config/check';
 import { NODES } from '../config/crystal';
 import { audio } from '../audio/audio';
@@ -21,19 +20,18 @@ import { WORLD } from '../config/world';
 import type { RunStats, Settings } from '../save/save';
 import { DEBT } from '../config/grow';
 import type { PathId } from '../config/crystal';
-import { OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
+import { OUTFITS, STARTERS } from '../config/heroes';
 import { ELEMENT, ELEMENT_IDS, elementOf } from '../config/elements';
 import { moveList, STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { LIFE } from '../config/life';
 import { dateOf, nextOf, signed, titleOf, WEEKS, weekOf, yen, type Life } from '../life/life';
-import { glyph } from './glyphs';
+import { elementGlyph } from './glyphs';
 import { install, installed, installSteps } from './install';
-import { Palette } from './palette';
 import type { CatActions } from './catui';
 import type { GearTab, WearActions } from './wearui';
 import { TestUi } from './testui';
-import { WARDROBE, suitText } from '../config/wear';
+import { WARDROBE } from '../config/wear';
 import type { RoomActions } from './roomui';
 import { CHAPTERS, cluesOf, SAGA, sagaNow } from '../story/saga';
 import type { ForgeActions } from './forge';
@@ -46,20 +44,11 @@ export interface MenuActions {
   /** 猫の世話 */ cat: CatActions;
   /** 部屋の模様替え */ room: RoomActions;
   /** 持ち物を開く */ bag(back: () => void): void;
-  /** 主人公選びへ / 選んで始める / 武器を持ち替える */ start(plus?: boolean): void;
-  go(c: Choice): void;
-  /** 題名から見た目を決める / 決めて題名へ戻る */ edit(): void;
-  settle(): void;
+  /** 名前を決めて、はじめから */ start(plus?: boolean): void;
   /** 着替えと服の買い物 */ wear: WearActions;
-  /** 題名の画面で選べる一式 */ sets(): readonly OutfitId[];
-  /** 主人公の姿と色を替える */ vrm: {
+  /** 主人公の姿を替える */ vrm: {
     /** 戦う姿か。見た目の確認で、スーツと切り替える */ armed(): boolean;
     turn(armed: boolean): void;
-    /** モデルの服を着る */ own(on: boolean): void;
-    isOwn(): boolean;
-    paint(part: DyeId, hex: string): void;
-    colors(): Colors;
-    /** 声と体の強さの元 */ kit(): AvatarDef;
   };
   carry(id: GearId): void;
   resume(): void;
@@ -196,7 +185,7 @@ export class Ui extends TestUi {
       row = (id: string, name: string, note: string) =>
         `<button class="btn" data-a="${id}">${name}<small>${note}</small></button>`;
     this.open(
-      `<h2>開発者モード</h2><div class="list">${row('dojo', '木人モード', '全部の技を試して、感想を書く')}${row('test', 'ボス戦・自宅を試す', '相手と強さを選べる。保存には残らない')}${row('plus', '強くてニューゲーム', 'お金とカケラがなくならない')}${row('style', 'キャラ設定', '髪と服の色を替える')}${row('roster', 'エグゼクティブ名簿', '幹部の一覧')}</div>
+      `<h2>開発者モード</h2><div class="list">${row('dojo', '木人モード', '全部の技を試して、感想を書く')}${row('test', 'ボス戦・自宅を試す', '相手と強さを選べる。保存には残らない')}${row('plus', '強くてニューゲーム', 'お金とカケラがなくならない')}${row('roster', 'エグゼクティブ名簿', '幹部の一覧')}</div>
       <div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div>
       <div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>
       <button class="btn main" data-a="back">もどる</button>`,
@@ -206,10 +195,6 @@ export class Ui extends TestUi {
         dojo: () => a.dojo(),
         test: () => a.tests(),
         plus: this.begin(a, run, shelf, true),
-        style: () => {
-          this.tab = 'color';
-          a.edit();
-        },
         roster: () => this.roster(again),
         check: () => {
           nextCheck();
@@ -222,91 +207,6 @@ export class Ui extends TestUi {
       },
     );
   }
-  /** 題名の「キャラ設定」から開いているか。武器は、出勤するときに選ぶ */ editing = false;
-  /** 色を選んでいるか */ get onColor() {
-    return this.tab === 'color';
-  }
-  private tab: 'arms' | 'wear' | 'color' = 'arms';
-  /** 主人公選び。左では選んだ人が武器の技を見せる。武器・属性・服装は札で切り替える */
-  heroes(a: MenuActions, c: Choice, back: () => void, pick: (c: Choice) => void) {
-    if (this.editing && this.tab === 'arms') this.tab = 'color';
-    const h = a.vrm.kit(),
-      st = STYLES[WEAPONS[c.weapon].style],
-      el = ELEMENT[elementOf(WEAPONS[c.weapon].style)],
-      wear = OUTFITS[c.outfit],
-      own = a.vrm.isOwn(),
-      acts: Record<string, () => void> = { back, go: () => (this.editing ? a.settle() : a.go(c)) };
-    for (const tab of ['arms', 'wear', 'color'] as const)
-      acts[`tab-${tab}`] = () => {
-        this.tab = tab;
-        pick(c);
-      };
-    for (const weapon of STARTERS)
-      acts[weapon] = () => pick({ ...c, weapon, element: elementOf(WEAPONS[weapon].style) });
-    Object.assign(
-      acts,
-      this.vrmActs(a, () => pick(c)),
-    );
-    const sets = a.sets();
-    for (const outfit of sets)
-      acts[outfit] = () => {
-        a.vrm.own(false);
-        pick({ ...c, outfit });
-      };
-    const cell = (id: string, on: boolean, label: string, inside: string, look = '') =>
-        `<button class="btn arm${on ? ' on' : ''}" data-a="${id}" aria-label="${label}"${look}>${inside}</button>`,
-      meter = (t: string, v: number) =>
-        `<span>${t}</span><u><s style="width:${Math.round(Math.min(1, v) * 100)}%"></s></u>`,
-      tab = (id: string, label: string, now: string) =>
-        `<button class="btn tab${this.tab === id ? ' on' : ''}" data-a="tab-${id}">${label}${now}</button>`,
-      power = st.attack.dmg / 54,
-      crush = Math.max(...st.techs.map((m) => m.crush)) / 12;
-    const [list, about] = {
-      arms: [
-        STARTERS.map((k) => cell(k, k === c.weapon, WEAPONS[k].name, glyph(WEAPONS[k].style, 'light'))),
-        `<h3>${st.name}</h3><p class="say">${st.note}</p><p class="say">属性：${c.weapon === 'psy' ? '術ごとに全属性' : `${el.mark}　${el.note}`}</p><div class="meters">${meter('速さ', (st.quick - 0.7) / 0.5)}${meter('威力', power)}${meter('崩し', crush)}</div>`,
-      ],
-      wear: [
-        [
-          ...sets.map((k) => cell(k, !own && k === c.outfit, OUTFITS[k].name, OUTFITS[k].name)),
-          cell('vrm-own', own, 'モデルの服', 'モデルの服'),
-        ],
-        own
-          ? '<p class="say">見た目だけモデルの服にする。効果は、選んである服装のまま</p>'
-          : `<h3>${wear.name}「${wear.skill}」</h3><p class="say">${suitText(c.outfit).join('　')}</p><div class="meters">${this.body(
-              h,
-              c.outfit,
-            )
-              .map(([t, v]) => meter(t, v))
-              .join('')}</div>`,
-      ],
-      color: [[], ''],
-    }[this.tab] as [string[], string];
-    this.open(
-      `<div class="plate"><em class="en">${h.en}</em><b>${h.name}<small>${h.read}</small></b><span>${h.job}　${h.note}</span></div>
-      <div class="to-side tabs">${this.editing ? '' : tab('arms', '武器', '')}${WARDROBE ? tab('wear', '服装', '') : ''}${tab('color', 'カラー', '')}</div>
-      <div class="to-side arms n${list.length}${this.tab === 'arms' ? '' : ' words'}">${list.join('')}</div>
-      <div class="to-side about">${about}</div>
-      <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main" data-a="go">${this.editing ? 'この姿に決める' : c.plus ? '強くて出勤' : 'この姿で出勤'}</button></div>`,
-      'pick',
-      acts,
-    );
-    if (this.tab === 'color') this.fill('.about', a);
-  }
-  /** カラーパレットを置く */
-  private fill(at: string, a: MenuActions) {
-    document.querySelector(`.sheet ${at}`)!.replaceChildren(new Palette(a.vrm.colors, a.vrm.paint).el);
-  }
-  /** 主人公と服装を合わせた体の強さ。0〜1 の目盛り */
-  private body(h: AvatarDef, outfit: OutfitId): [string, number][] {
-    const o = OUTFITS[outfit];
-    return [
-      ['体力', (100 + h.hp + o.hp) / 160],
-      ['足', (h.speed * o.speed - 0.8) / 0.5],
-      ['威力', (h.power * o.power - 0.7) / 0.6],
-      ['守り', (1.35 - o.taken) / 0.55],
-    ];
-  }
   /** 今の武器の技表 */
   private moves(back: () => void) {
     const id = this.today().life.gear,
@@ -315,7 +215,10 @@ export class Ui extends TestUi {
       `<h2>技表</h2><p><b class="rk">${st.name}</b>　${st.note}</p><div class="combos arts">${moveList(
         WEAPONS[id].style,
       )
-        .map(([k, n, note, read]) => `<span>${k}</span><b>${n}<small>${read ? `${read}<br>` : ''}${note}</small></b>`)
+        .map(
+          ([k, n, note, read, el]) =>
+            `<span>${k}</span><b>${elementGlyph(el ?? elementOf(WEAPONS[id].style))}${n}<small>${read ? `${read}<br>` : ''}${note}</small></b>`,
+        )
         .join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       { back },
@@ -408,27 +311,6 @@ export class Ui extends TestUi {
       'dark',
       acts,
     );
-  }
-  /** VRM のボタン。読み込みが終わったら、開いている画面を描き直す */
-  private vrmActs(a: MenuActions, again: () => void): Record<string, () => void> {
-    this.redraw = again;
-    return {
-      'vrm-own': () => a.vrm.own(true),
-    };
-  }
-  private redraw: () => void = () => {};
-  /** 見た目を選ぶ画面を開いていれば、描き直す */
-  vrmChanged() {
-    if (document.querySelector('[data-a^=vrm]')) this.refresh(this.redraw);
-  }
-  /** 色を替える */
-  private guise(a: MenuActions, back: () => void) {
-    this.open(
-      `<h2>カラー</h2><div class="paints"></div><button class="btn main" data-a="back">もどる</button>`,
-      'dark wide',
-      { back },
-    );
-    this.fill('.paints', a);
   }
   /** 属性の説明。武器ごとに決まっていて、弱点を突くには武器を持ち替える */
   private imbue(back: () => void) {
@@ -717,7 +599,6 @@ export class Ui extends TestUi {
         back,
         help: () => this.help(a, () => this.settings(a, s, back, play)),
         mark: () => this.imbue(() => this.settings(a, s, back, play)),
-        hair: () => this.guise(a, () => this.settings(a, s, back, play)),
         retry: () => a.reload(),
         title: () => a.title(),
         cred: () => this.credits(() => this.settings(a, s, back, play)),
@@ -782,7 +663,7 @@ export class Ui extends TestUi {
       `<h2>${play ? '設定' : '環境設定'}</h2>
       <h3>画質</h3>${KINDS.map((k) => `<div class="set">${PARTS[k]}<button class="btn sw on" data-a="q-${k}">${GRADE3[s.parts[k]]}</button></div>`).join('')}<div class="set">上限fps<button class="btn sw on" data-a="cap">${s.cap}</button></div>${sw('fxaa', '輪郭をなめらかに（FXAA）')}${sw('shake', '強い光と反転')}
       <h3>音</h3><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div>${sw('voice', '声')}
-      <h3>操作と表示</h3>${sw('leftHand', '利き手（画面を左右反転）', '左利き', '右利き')}${sw('vibrate', '振動（対応端末のみ）')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${sw('fps', 'fpsの表示')}${play ? `<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div><div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="again">画面を再読み込み</button><button class="btn" data-a="cred">素材の出典</button></div>${play ? '<div class="row"><button class="btn" data-a="help">操作</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="hair">姿</button></div><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>' : ''}<button class="btn main" data-a="back">もどる</button>`,
+      <h3>操作と表示</h3>${sw('leftHand', '利き手（画面を左右反転）', '左利き', '右利き')}${sw('vibrate', '振動（対応端末のみ）')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${sw('fps', 'fpsの表示')}${play ? `<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div><div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="again">画面を再読み込み</button><button class="btn" data-a="cred">素材の出典</button></div>${play ? '<div class="row"><button class="btn" data-a="help">操作</button><button class="btn" data-a="mark">属性</button></div><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>' : ''}<button class="btn main" data-a="back">もどる</button>`,
       'dark',
       acts,
     );

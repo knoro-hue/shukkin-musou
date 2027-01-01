@@ -2879,83 +2879,8 @@ button {
   white-space: nowrap;
 }
 /* カラーパレット */
-.palette {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 6px 8px;
-}
 .arms.n0 {
   display: none;
-}
-.palette .parts {
-  grid-column: 1/-1;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-.palette button {
-  min-height: 44px;
-  padding: 0 4px;
-  color: #e8f4ff;
-  background: #0f2238;
-  border: 1px solid var(--line);
-  font: 700 14px var(--gothic);
-  white-space: nowrap;
-}
-.palette button.on {
-  border-color: #fff;
-  background: #1d4160;
-}
-.palette i {
-  display: inline-block;
-  width: 13px;
-  height: 13px;
-  margin-right: 5px;
-  vertical-align: -2px;
-  border: 1px solid #fff8;
-  border-radius: 50%;
-}
-.palette .pad,
-.palette .hue {
-  position: relative;
-  touch-action: none;
-  border: 1px solid var(--line);
-}
-.palette .pad {
-  grid-row: span 2;
-  height: 94px;
-}
-.palette .hue {
-  height: 44px;
-}
-.palette canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  pointer-events: none;
-}
-.palette b {
-  position: absolute;
-  width: 20px;
-  height: 20px;
-  margin: -10px 0 0 -10px;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px #0008;
-  pointer-events: none;
-}
-.palette .hue b {
-  top: 50%;
-}
-#dojo .list .palette {
-  grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr);
-}
-#dojo .list .palette .parts {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-#dojo .list .palette button {
-  min-width: 0;
 }
 /* 選んだ人の名札 */
 .plate {
@@ -3429,8 +3354,8 @@ button {
   display: grid;
   grid-template: auto auto / minmax(0, 1fr) auto;
   align-content: center;
-  gap: 0 6px;
-  padding: 2px 9px;
+  gap: 0 4px;
+  padding: 2px 7px;
 }
 #cmd .row :is(b, small) {
   overflow: hidden;
@@ -3438,7 +3363,13 @@ button {
   text-overflow: ellipsis;
 }
 #cmd .row b {
-  font: 700 16px/1.25 var(--mincho);
+  font: 700 15px/1.25 var(--mincho);
+  letter-spacing: -0.02em;
+}
+#cmd .row svg.el {
+  width: 16px;
+  height: 16px;
+  margin-right: 3px;
 }
 #cmd .row em {
   font: 500 16px/1.2 var(--latin);
@@ -5367,4 +5298,124 @@ button {
 /* 案内の間、押す所を光らせる */
 .coached .sheet .btn.main {
   animation: hint 0.5s infinite alternate;
+}
+
+/* 技の名前の前の、属性の絵 */
+svg.el {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: 5px;
+  vertical-align: -3px;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+/* 命令の一覧の上の、武器の札 */
+#cmd .armrow {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+#cmd .armrow button {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-width: 0 0 2px;
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--pane), #10233a90);
+}
+#cmd .armrow i {
+  width: 24px;
+  height: 24px;
+}
+#cmd .armrow svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#cmd .armrow .on {
+  border-color: var(--ice);
+  background: linear-gradient(180deg, #1b3f5ce8, #2c6088e8);
+}
+#cmd .armrow .on small {
+  color: var(--ice);
+}
+/* 敵に掛かっている弱体と、残りの手番 */
+.foe .ills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 7px;
+  margin: 3px 0 0;
+}
+.foe .ills:empty {
+  display: none;
+}
+.foe .ills i {
+  position: static;
+  font: 700 14px/1.15 var(--gothic);
+  color: #9fd8ff;
+  text-shadow:
+    0 1px 2px var(--void),
+    0 0 5px var(--void);
+}
+/* はじめからの、名前決め */
+.naming {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--ice);
+  background: radial-gradient(circle at 50% 35%, #14304cf2, #060b14f8 70%);
+}
+.naming form {
+  width: min(340px, 100%);
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+.naming small {
+  font: 400 15px/1 var(--latin);
+  letter-spacing: 0.3em;
+  color: var(--line);
+}
+.naming h2 {
+  margin: 0;
+  font: 700 22px/1.3 var(--mincho);
+  letter-spacing: 0.1em;
+}
+.naming input {
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  text-align: center;
+  font: 700 28px/1.3 var(--mincho);
+  color: #fff;
+  background: linear-gradient(90deg, transparent, #2c608870 50%, transparent);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.naming p {
+  margin: 0;
+  font: 500 14px/1 var(--gothic);
+  color: var(--mid);
+}
+.naming button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 0;
+  font: 700 17px/1 var(--mincho);
+  color: var(--ice);
+  background: none;
+}
+.naming button[type='submit'] {
+  margin-top: 8px;
+  color: var(--void);
+  background: linear-gradient(90deg, #a9cfe4, #fff 50%, #a9cfe4);
 }

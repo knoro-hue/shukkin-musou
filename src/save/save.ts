@@ -1,5 +1,5 @@
-import { AVATARS, dyeKey, PLAIN_STYLE, type Style } from '../config/avatars';
-import type { Choice } from '../config/heroes';
+import { PLAIN_STYLE, type Style } from '../config/avatars';
+import type { OutfitId } from '../config/heroes';
 import type { BossId } from '../config/bosses';
 import { CAPS, type Cap } from '../core/cap';
 import { FIRST_PARTS, type Parts } from '../render/tier';
@@ -52,7 +52,7 @@ interface SaveData {
   roster: Partial<Record<BossId, number>>;
 }
 
-type Look = Pick<Choice, 'outfit'>;
+type Look = { outfit: OutfitId };
 const KEY = 'shukkin-musou-save';
 export const newStats = (): RunStats => ({ kills: 0, maxCombo: 0, damageCost: 0, deaths: 0, time: 0, bossTimes: {} });
 const defaults = (): SaveData => ({
@@ -97,19 +97,8 @@ class SaveStore {
         // 端末を熱くしないよう、枚数の上限も1度だけ60へそろえる
         if (!CAPS.includes(s.cap) || (d.settings?.tuned ?? 0) < 2) s.cap = 60;
         s.tuned = 3;
-        if (!(this.data.style?.who in AVATARS)) this.data.style = structuredClone(PLAIN_STYLE);
-        const y = this.data.style,
-          life = this.data.run?.life;
-        y.colors = { ...PLAIN_STYLE.colors, ...y.colors };
-        // 服の色をキャラに1つだけ覚えていた頃の保存は、いま着ている服の色として引き継ぐ
-        if (!d.style?.dyed) {
-          y.dyed = {};
-          const on = life?.closet?.on ?? {},
-            wear = { outfit: life?.outfit ?? 'suit', own: y.own ? y.who : undefined };
-          if (y.colors.coat) y.dyed[dyeKey('coat', { ...wear, item: on.top })] = y.colors.coat;
-          if (y.colors.pants) y.dyed[dyeKey('pants', { ...wear, item: on.bottom })] = y.colors.pants;
-          y.colors.coat = y.colors.pants = '';
-        }
+        // 色を選べた頃の保存も、元の姿に戻す
+        this.data.style = { ...PLAIN_STYLE };
         // 365日勤務になる前の保存は続きから遊べない
         if (this.data.run && !this.data.run.life) this.data.run = null;
       }

@@ -9,16 +9,13 @@ import { RETRY_MIN_HP } from '../config/tuning';
 import { COACH, COACH_NAME, coachOf, DONE, prepare } from '../life/coach';
 import {} from '../core/math';
 import { dateOf, newLife, reviveLife, weekOf, yen, type Life } from '../life/life';
-import { OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
-import { elementOf } from '../config/elements';
-import { WEAPONS } from '../config/weapons';
+import { OUTFITS, type OutfitId } from '../config/heroes';
 import { ITEMS, STORES, type StoreId } from '../config/items';
 import { MALL, type ShopId } from '../config/mall';
 import { buyItem, spendItem } from '../life/items';
 import { empower, refill } from '../life/plus';
 import { newStats, store, type RunSave } from '../save/save';
 import { NPCS, opening } from '../story/script';
-import type { MoveDef } from '../config/moves';
 import { garment } from '../config/wear';
 import { buyWear, putOn, strip, type AnyWear } from '../life/closet';
 import type { View, WearActions } from '../ui/wearui';
@@ -52,7 +49,6 @@ export abstract class MenuFlow extends BattleFlow {
     this.testing = null;
     this.outside = null;
     this.ui.verdict(null);
-    this.demo = null;
     this.token++;
     this.world.salon(false);
     this.paused = false;
@@ -91,26 +87,6 @@ export abstract class MenuFlow extends BattleFlow {
   protected outfit(): OutfitId {
     return 'suit';
   }
-  /** いまの姿に決める。続きの保存があれば、その服装も替える */
-  protected decide() {
-    store.data.look = { outfit: this.life.outfit };
-    // 続きの保存では、買ってある服だけを着られる
-    const l = store.data.run?.life;
-    if (l && (!l.closet || l.closet.sets.includes(this.life.outfit))) l.outfit = this.life.outfit;
-    store.flush();
-    this.ui.toast('この姿に決めた', 1.6);
-  }
-  /** 題名から、主人公と見た目を決める */
-  protected styling() {
-    this.ui.editing = true;
-    this.choose({
-      hero: this.kit.voice,
-      outfit: this.life.outfit,
-      weapon: STARTERS[0],
-      element: elementOf(WEAPONS[STARTERS[0]].style),
-    });
-  }
-
   // --- テストモード。遊んでいる保存には触れない ---
   private sim: TestSetup = { best: false, lv: 0, full: true };
   /** 入口：ボス戦の相手選び、木人、自宅 */
@@ -187,7 +163,6 @@ export abstract class MenuFlow extends BattleFlow {
     const { outfit } = this.life,
       { on } = this.life.closet;
     this.token++;
-    this.demo = null;
     this.world.salon(false);
     this.endCinematic();
     this.life = Object.assign(master(), { outfit });
@@ -201,75 +176,14 @@ export abstract class MenuFlow extends BattleFlow {
     this.drill();
   }
 
-  /** 選んでいる主人公を駅前に立たせ、その武器の攻撃と技を見せる */
-  protected choose(choice: Choice) {
-    this.token++;
-    this.setMode('title');
-    this.life = newLife(1, choice.hero, choice.weapon, choice.outfit, choice.element);
-    // 続きの姿を決めるときは、重ねている服もそのまま見せる
-    if (this.ui.editing && store.data.run?.life.closet) this.life.closet = clone(store.data.run.life.closet);
-    this.grown();
-    const p = this.player;
-    p.reset(0, 6.5, p.maxHp, 0);
-    p.dir = 0.35;
-    // 色を選ぶ間は、武器を出さずに立つ
-    this.demo = null;
-    if (this.ui.onColor) p.dropWeapon();
-    else {
-      // 技は、戦う姿で見せる
-      p.reveal();
-      this.demo = { t: 0 };
-    }
-    this.world.salon(true, 0, 6.5);
-    this.world.cat.settle(-0.75, 6.95, 0.35);
-    this.world.cam.focus = this.ui.onColor
-      ? {
-          x: 0,
-          y: p.model.height - 0.24,
-          z: 6.5,
-          dist: 1.15,
-          height: p.model.height - 0.12,
-          side: 0,
-          yaw: 0,
-          shift: 0.27,
-        }
-      : { x: 0, y: 1.05, z: 6.5, dist: 3.7, height: 1.35, side: 0, yaw: 0, shift: 0.22 };
-    this.world.cam.snap();
-    this.ui.heroes(
-      this.actions,
-      choice,
-      () => this.toTitle(),
-      (q) => this.choose(q),
-    );
-  }
-
-  protected playDemo(real: number) {
-    const d = this.demo!,
-      p = this.player,
-      // 攻撃のあと、軽い技を順に
-      seq = [p.style.attack, ...p.style.techs.slice(0, 3)].flatMap<MoveDef | null>((m) => [m, null]),
-      dt = Math.min(real, 0.05);
-    this.world.time += dt;
-    p.dir = 0.35;
-    d.t += dt;
-    if (p.preview(seq, d.t, dt)) d.t = 0;
-  }
-
-  protected newRun(
-    c: Choice = {
-      hero: this.life.hero,
-      weapon: this.life.gear,
-      outfit: this.life.outfit,
-      element: this.life.element,
-      plus: this.life.plus,
-    },
-  ) {
-    this.demo = null;
+  /** はじめから。名前を決めて、刀を持って始める */
+  protected newRun(name = this.life.name, plus = !!this.life.plus) {
     this.world.salon(false);
     this.world.stats = newStats();
-    this.life = newLife(undefined, c.hero, c.weapon, c.outfit, c.element);
-    if (c.plus) empower(this.life);
-    store.shelve(!!c.plus);
+    this.life = newLife();
+    if (name) this.life.name = name;
+    if (plus) empower(this.life);
+    store.shelve(plus);
     this.grown();
     this.player.reset(0, 6.5, this.player.maxHp, 0);
     this.player.fury = 0;

@@ -47,6 +47,9 @@ export class Boss extends Foe {
     this.starsY = this.model.height + 0.35;
     this.model.pose(this.idlePose, 0, 99);
   }
+  protected override get figure() {
+    return this.who;
+  }
   toughen(lv: number, hp: number, power: number) {
     this.lv = lv;
     this.hp = this.maxHp = Math.round(this.maxHp * hp);

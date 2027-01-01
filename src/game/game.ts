@@ -13,7 +13,7 @@ import { PAWS } from '../config/cats';
 import { hasPerk, myCat, pawMenu, pickPaw } from '../life/cats';
 import { perfect } from '../life/plus';
 import { fillNew, lockSlot, transmute } from '../life/alchemy';
-import { rankUp } from '../life/arms';
+import { armState, rankUp } from '../life/arms';
 import { ITEMS } from '../config/items';
 import { held, itemNote } from '../life/items';
 import { coachOf } from '../life/coach';
@@ -22,15 +22,15 @@ import { audio, setVibrate, vibrate } from '../audio/audio';
 import type { BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
 import { carry, floorName, inHall } from '../config/hall';
-import { STARTERS } from '../config/heroes';
 import { LIFE } from '../config/life';
 import { SHADOW, MENACE } from '../config/look';
 import { JOKER } from '../config/rivals';
 import type { Theme } from '../config/stages';
-import { WEAPONS } from '../config/weapons';
+import { STARTERS } from '../config/heroes';
+import { WEAPONS, type GearId } from '../config/weapons';
 import { angDiff, clamp, turnTo } from '../core/math';
 import { Mob, type Foe } from '../battle/foe';
-import { describe } from '../config/moves';
+import { brief } from '../config/moves';
 import type { FightView } from '../ui/command';
 import { Input } from '../input/input';
 import { equip } from '../life/life';
@@ -57,6 +57,7 @@ import { AutoWalk } from './auto';
 import { Guide } from './guide';
 import { Screen } from '../ui/screen';
 import { dropLooks } from '../render/people';
+import { askName } from '../ui/nameui';
 import { Ui, type MenuActions } from '../ui/ui';
 import { VICTORY } from '../config/stance';
 import { INTRO, type GoalInfo, type Mode } from './common';
@@ -101,7 +102,6 @@ export class Game extends MenuFlow {
         grown: () => this.grown(),
         cut: () => this.unstill(),
         leave: () => this.toTitle(),
-        settle: () => this.decide(),
         vrm: () => this.actions.vrm,
         tuned: () => {
           this.applySettings();
@@ -193,14 +193,17 @@ export class Game extends MenuFlow {
   private connectUi() {
     // 戦いでは、自分の番の間だけ持ち替えられる。街では武器を出していないので、見本のときだけ
     this.ui.onSwap = () => {
-      if (this.demo) this.demo.t = 0;
-      else if (this.world.fight?.busyTurn !== false) {
-        this.ui.toast('戦いの自分の番か、主人公選びで切り替えられる', 1.6);
+      if (this.world.fight?.busyTurn !== false) {
+        this.ui.toast('戦いの自分の番に切り替えられる', 1.6);
         return;
       }
       this.player.swap();
     };
     this.ui.onCommand = (c) => (this.mode === 'play' && !this.paused && this.world.fight?.choose(c)) || '';
+    this.ui.onArm = (id) => {
+      const F = this.world.fight;
+      if (this.mode === 'play' && !this.paused && F?.phase === 'command' && !F.lesson) this.rearm(id);
+    };
     this.ui.onTarget = () => this.world.fight?.aim(null);
     this.ui.onPunch = () => this.punch();
     this.ui.onGrab = () => {
@@ -251,21 +254,10 @@ export class Game extends MenuFlow {
   private createActions(): MenuActions {
     return {
       start: (plus) => {
-        this.ui.editing = false;
-        const weapon = STARTERS[0];
-        this.choose({
-          hero: this.kit.voice,
-          weapon,
-          element: elementOf(WEAPONS[weapon].style),
-          outfit: this.outfit(),
-          plus,
-        });
-      },
-      go: (c) => this.newRun(c),
-      edit: () => this.styling(),
-      settle: () => {
-        this.decide();
-        this.toTitle();
+        askName(
+          (name) => this.newRun(name, plus),
+          () => {},
+        );
       },
       cat: {
         paw: (p) => {
@@ -325,21 +317,13 @@ export class Game extends MenuFlow {
       },
       nextDay: (near) => this.morning(near),
       carry: (id) => {
-        equip(this.life, id);
-        this.grown();
-        this.save();
+        this.rearm(id);
         this.ui.toast(`${WEAPONS[id].name}に持ち替えた`, 1.6);
       },
       wear: this.wardrobe,
-      sets: () => ['suit'],
       vrm: {
         armed: () => AVATAR.body?.form === 'armed',
         turn: (armed) => this.player.change(armed ? 'armed' : 'suit'),
-        own: (on) => this.takeBody(on),
-        isOwn: () => this.style.own,
-        paint: (part, hex) => this.tint(part, hex),
-        colors: () => this.tints,
-        kit: () => this.kit,
       },
       settings: (s) => {
         store.data.settings = s;
@@ -776,8 +760,7 @@ export class Game extends MenuFlow {
   private pose(real: number) {
     const w = this.world;
     const p = this.player;
-    if (this.demo) this.playDemo(real);
-    else {
+    {
       if (this.mode === 'encounter' && this.battle?.step === 'hit') this.lungePose();
       else if (this.mode === 'encounter' && this.battle?.step === 'morph') this.morphPose();
       else if (this.mode !== 'encounter' || this.battle?.step !== 'shut') p.model.pose(this.restPose(), w.time, 10);
@@ -1012,6 +995,7 @@ export class Game extends MenuFlow {
               bare: false,
               hp: p.hp / p.maxHp,
               guard: 0,
+              ills: '',
               on: false,
               me: true,
             },
@@ -1024,6 +1008,7 @@ export class Game extends MenuFlow {
               bare: w.fight?.phase === 'attack',
               hp: f.hp / f.maxHp,
               guard: f.guard / f.maxGuard,
+              ills: f.ills,
               on: w.fight?.busyTurn === false && f === w.fight.target,
             })),
           ],
@@ -1040,6 +1025,18 @@ export class Game extends MenuFlow {
     const head = near ? near.model.height * (near.pose === 'sitWork' ? 0.8 : 1) + 0.12 : 0;
     const at = near && w.cam.project(near.x, head, near.z);
     ui.tag(near && at && !at.behind ? { name: near.def.name, ...at } : null);
+  }
+  /** 武器を持ち替える。戦いの途中なら、その場で構え直す。最後に使った武器として覚える */
+  private rearm(id: GearId) {
+    const p = this.player;
+    if (this.life.gear === id || !equip(this.life, id)) return;
+    this.grown();
+    if (this.world.fight) {
+      p.draw(true);
+      this.world.fx.blaze.ready(p.model);
+      audio.sfx('pickup');
+    }
+    this.save();
   }
   /** 戦いの操作に要る情報 */
   private fightView(): FightView | null {
@@ -1060,9 +1057,19 @@ export class Game extends MenuFlow {
       target: F.target.name,
       many: w.living.length > 1,
       attack: F.attack.name,
+      gear: p.own as GearId,
+      arms: F.lesson
+        ? []
+        : STARTERS.map((id) => ({
+            id,
+            style: WEAPONS[id].style,
+            name: WEAPONS[id].name,
+            lv: armState(this.life, id).rank,
+          })),
       techs: F.techs.map((m) => ({
         m,
-        note: describe(m),
+        el: m.element ?? elementOf(p.styleId),
+        note: brief(m),
         cost: F.cost(m),
         ok: !F.blocked({ kind: 'tech', m }),
       })),

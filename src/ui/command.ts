@@ -5,7 +5,9 @@ import type { ItemId } from '../config/items';
 import { CAT, type PawId } from '../config/cats';
 import type { CameraRig } from '../render/camera';
 import { BattleUi } from './battleui';
-import { glyph, itemGlyph, pawMark } from './glyphs';
+import type { ElementId } from '../config/elements';
+import type { GearId } from '../config/weapons';
+import { elementGlyph, glyph, itemGlyph, pawMark } from './glyphs';
 import type { Screen } from './screen';
 
 /** 画面に出す、戦いの今の状態 */
@@ -25,7 +27,9 @@ export interface FightView {
   /** 狙っている相手と、替えられるか */ target: string;
   many: boolean;
   attack: string;
-  techs: { m: MoveDef; note: string; cost: number; ok: boolean }[];
+  /** 持っている武器と、持ち替えられる武器 */ gear: GearId;
+  arms: { id: GearId; style: StyleId; name: string; lv: number }[];
+  techs: { m: MoveDef; el: ElementId; note: string; cost: number; ok: boolean }[];
   items: { id: ItemId; name: string; note: string; n: number }[];
   /** 最終奥義 */ arte: { name: string; ok: boolean };
   /** 猫の番に選べる手 */ paws: { id: PawId; name: string; note: string; ok: boolean }[];
@@ -41,6 +45,7 @@ export abstract class CommandUi extends BattleUi {
   /** 命令。できなければ理由が返る */
   onCommand: (c: Command) => string = () => '';
   /** 狙う相手を替える */ onTarget = () => {};
+  /** 武器を持ち替える。番は使わない */ onArm: (id: GearId) => void = () => {};
   private page: Page = 'main';
   private turn: Phase | '' = '';
   private view: FightView | null = null;
@@ -142,6 +147,7 @@ export abstract class CommandUi extends BattleUi {
       v.lesson,
       v.phase,
       v.style,
+      v.arms.map((q) => q.id + q.lv).join(),
       v.target,
       v.many,
       v.arte.name + v.arte.ok,
@@ -208,19 +214,30 @@ export abstract class CommandUi extends BattleUi {
     } else {
       const rows =
         this.page === 'tech'
-          ? v.techs.map((t, i) => row(`t${i}`, t.m.name, t.cost, t.note, t.ok, go({ kind: 'tech', m: t.m })))
+          ? v.techs.map((t, i) =>
+              row(`t${i}`, elementGlyph(t.el) + t.m.name, t.cost, t.note, t.ok, go({ kind: 'tech', m: t.m })),
+            )
           : this.page === 'paw'
             ? v.paws.map((q) => row(`paw-${q.id}`, q.name, '', q.note, q.ok, go({ kind: 'paw', id: q.id })))
             : v.items.map((t) => row(t.id, t.name, t.n, t.note, true, go({ kind: 'item', id: t.id })));
       A.back = page('main');
       html = `<button data-k="back" class="back">もどる</button><div class="rows">${rows.join('')}</div>`;
     }
+    let arms = '';
+    // 武器の札。一覧からも技からも、全部の武器へすぐ替えられる
+    if (v.phase === 'command' && v.arms.length && this.page !== 'item') {
+      const tabs = v.arms.map((q) => {
+        A[`arm-${q.id}`] = () => this.onArm(q.id);
+        return `<button data-k="arm-${q.id}" class="arm${q.id === v.gear ? ' on' : ''}" aria-label="${q.name}"><i>${glyph(q.style, 'light')}</i><small>Lv${q.lv}</small></button>`;
+      });
+      arms = `<div class="armrow">${tabs.join('')}</div>`;
+    }
     A.aim = () => this.onTarget();
     A.menu = () => this.onPause();
     if (v.lesson && this.page === 'main')
       html = html.replace(/data-k="(\w+)" class="/g, (q, k) => `${q}${k === v.lesson ? 'hint ' : 'off '}`);
     this.el.cmd.classList.toggle('wide', this.page !== 'main');
-    this.el.cmd.innerHTML = `<div class="aimrow"><button data-k="aim" class="aim${v.many ? '' : ' one'}"><small>狙い</small><b></b>${v.many ? '<em>替える</em>' : ''}</button><button data-k="menu" class="menu">メニュー</button></div>${html}`;
+    this.el.cmd.innerHTML = `${arms}<div class="aimrow"><button data-k="aim" class="aim${v.many ? '' : ' one'}"><small>狙い</small><b></b>${v.many ? '<em>替える</em>' : ''}</button><button data-k="menu" class="menu">メニュー</button></div>${html}`;
     putName(this.el.cmd.querySelector('.aim b')!, v.target);
     this.tall = this.el.cmd.offsetHeight;
   }
@@ -228,7 +245,7 @@ export abstract class CommandUi extends BattleUi {
   /** キーボードの 1〜6 で選ぶ */
   commandKey(n: number) {
     if (this.view?.phase !== 'command' && this.view?.phase !== 'cat') return;
-    const L = [...this.el.cmd.querySelectorAll<HTMLElement>('[data-k]:not(.aim):not(.back)')];
+    const L = [...this.el.cmd.querySelectorAll<HTMLElement>('[data-k]:not(.aim):not(.back):not(.arm)')];
     this.acts[L[n]?.dataset.k ?? '']?.();
   }
   /** 敵が出す技の名前。null で消す */

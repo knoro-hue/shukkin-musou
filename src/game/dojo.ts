@@ -5,6 +5,7 @@ import type { World } from '../combat/world';
 import type { Command } from '../battle/fight';
 import { Mob } from '../battle/foe';
 import { RANK_MAX } from '../config/arms';
+import { elementOf, type ElementId } from '../config/elements';
 import { describe, GRAND_TECH, STYLES } from '../config/moves';
 import { BREAK, HOME, RANKS } from '../config/turns';
 import { WEAPONS, type GearId } from '../config/weapons';
@@ -38,7 +39,6 @@ interface Host {
   /** 奥義の前の映像を打ち切る */ cut(): void;
   leave(): void;
   /** 画質の設定を変えた */ tuned(): void;
-  /** いまの姿に決める */ settle(): void;
   vrm(): MenuActions['vrm'];
 }
 
@@ -117,7 +117,6 @@ export class Dojo {
       shot: (id) => this.look.frame(id),
       spin: () => this.look.toggleSpin(),
       rotate: (k) => this.look.rotate(k),
-      settle: () => this.h.settle(),
       grade: (k, v) => {
         store.data.settings.parts[k] = v;
         this.h.tuned();
@@ -126,8 +125,6 @@ export class Dojo {
         store.data.settings.cap = c;
         this.h.tuned();
       },
-      colors: () => this.h.vrm().colors(),
-      paint: (part, hex) => this.h.vrm().paint(part, hex),
     });
     // 全体攻撃の届き方が分かるよう、始めから大勢を並べる
     this.crowd(RANKS.length);
@@ -248,16 +245,23 @@ export class Dojo {
     return { kind: 'tech', m: F.techs[Number(k.slice(1))] };
   }
   /** いまの武器の、全部の技 */
-  moves(): { key: MoveKey; name: string; tag: string; note: string }[] {
+  moves(): { key: MoveKey; name: string; tag: string; note: string; el: ElementId }[] {
     const p = this.h.world.player,
       st = STYLES[p.styleId],
       last = GRAND_TECH[p.styleId],
-      arte = p.finisher('arte');
+      arte = p.finisher('arte'),
+      el = elementOf(p.styleId);
     return [
-      { key: 'attack', name: st.attack.name, tag: '攻撃', note: '' },
-      ...st.techs.map((m, i) => ({ key: `t${i}` as const, name: m.name, tag: `技${i + 1}`, note: describe(m) })),
-      { key: 'solo', name: last.name, tag: `技${st.techs.length + 1}`, note: describe(last) },
-      { key: 'arte', name: arte.name, tag: '最終奥義', note: arte.read ?? '' },
+      { key: 'attack', name: st.attack.name, tag: '攻撃', note: '', el },
+      ...st.techs.map((m, i) => ({
+        key: `t${i}` as const,
+        name: m.name,
+        tag: `技${i + 1}`,
+        note: describe(m),
+        el: m.element ?? el,
+      })),
+      { key: 'solo', name: last.name, tag: `技${st.techs.length + 1}`, note: describe(last), el: last.element ?? el },
+      { key: 'arte', name: arte.name, tag: '最終奥義', note: arte.read ?? '', el },
     ];
   }
   /** 感想に添える、いまの場面 */

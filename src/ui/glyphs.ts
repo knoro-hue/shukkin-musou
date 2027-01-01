@@ -1,4 +1,5 @@
 import type { StyleId } from '../config/moves';
+import { ELEMENT, type ElementId } from '../config/elements';
 import type { ItemId } from '../config/items';
 
 /**
@@ -164,3 +165,33 @@ export const railGlyph = (k: 'arms' | 'wear' | 'board' | 'brew') =>
         '<ellipse cx="0" cy="8" rx="11" ry="9"/><ellipse cx="-14" cy="-2" rx="4" ry="5.4"/><ellipse cx="-5.4" cy="-10" rx="4" ry="5.6"/><ellipse cx="5.4" cy="-10" rx="4" ry="5.6"/><ellipse cx="14" cy="-2" rx="4" ry="5.4"/>',
     }[k]
   }</g></svg>`;
+
+/** 属性の絵。炎・雪の結晶・稲妻・渦・岩・光 */
+const ELEMENT_ART: Record<ElementId, string> = {
+  fire:
+    '<path d="M3 -30C6 -17 21 -11 20 8 19 21 10 29 0 29 -12 29 -20 20 -20 8 -20 -2 -14 -8 -11 -16 -8 -12 -6 -9 -5 -5 0 -12 4 -19 3 -30z"/>' +
+    '<path d="M1 -3C3 5 10 8 10 16 10 22 6 26 0 26 -6 26 -10 22 -10 16 -10 9 0 6 1 -3z" fill="var(--in)"/>',
+  water: [0, 60, 120].map((r) => at(line('M0 -28V28M-7 -24 0 -17 7 -24M-7 24 0 17 7 24', 4.4), r)).join(''),
+  bolt: '<path d="M6 -31 -18 4H-3L-8 31 18 -7H3z"/>',
+  wind:
+    line('M-27 -7H10a8.5 8.500 0 1 0 -8.500 -8.500', 5) +
+    line('M-22 5H19a7.500 7.500 0 1 1 -7.500 7.500', 5) +
+    line('M-27 17H-2a6 6 0 1 1 -6 6', 5),
+  earth:
+    '<path d="M-28 22 -17 -6 -5 -12 3 22z"/><path d="M1 -2 9 -24 20 -15 28 22H8z"/>' +
+    '<path d="M-5 -12 3 22H-9l-2 -20zM20 -15 28 22H19l-3 -24z" fill="var(--in)" opacity="0.55"/>',
+  light:
+    '<path d="M0 -31 5.500 -5.500 31 0 5.500 5.500 0 31 -5.500 5.500 -31 0 -5.500 -5.500z"/>' +
+    [45, 135, 225, 315].map((r) => at('<path d="M-2.400 -11 0 -23 2.400 -11z"/>', r)).join(''),
+};
+/** 絵の色と、内側の明るい色 */
+const ELEMENT_INK: Record<ElementId, [string, string]> = {
+  fire: ['#ff7a3c', '#ffe3a6'],
+  water: ['#8fdcff', '#ffffff'],
+  bolt: ['#b9a8ff', '#ffffff'],
+  wind: ['#8ff0c0', '#ffffff'],
+  earth: ['#d9b07a', '#fff0d0'],
+  light: ['#ffe48a', '#ffffff'],
+};
+export const elementGlyph = (id: ElementId) =>
+  `<svg class="el" viewBox="-32 -32 64 64" fill="currentColor" style="color:${ELEMENT_INK[id][0]};--in:${ELEMENT_INK[id][1]}" role="img" aria-label="${ELEMENT[id].mark}属性">${ELEMENT_ART[id]}</svg>`;

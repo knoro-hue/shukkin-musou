@@ -10,3 +10,5 @@ export function putName(e: Element, name: string) {
   }
   e.append(name.slice(at + 1));
 }
+/** HTML に入れても崩れない文字にする */
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);

@@ -36,7 +36,7 @@ describe('道具', () => {
     expect(reviveLife({ day: 3 }).bag).toEqual(STARTER_BAG);
     expect(reviveLife({ day: 3, bag: { bandage: 99, cake: -1, x: 3 } as never }).bag).toEqual({ bandage: BAG_MAX });
   });
-  it('はじめの武器は、全員が超能力', () => {
-    for (const h of HERO_IDS) expect(HEROES[h].weapon).toBe('psy');
+  it('はじめの武器は、刀', () => {
+    for (const h of HERO_IDS) expect(HEROES[h].weapon).toBe('harisen');
   });
 });

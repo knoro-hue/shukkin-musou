@@ -4,6 +4,7 @@ import { Timeline, WINDOWS } from '../battle/timeline';
 import { PIERCE } from '../config/bossarts';
 import type { HeroId } from '../config/heroes';
 import { topOf } from '../config/wear';
+import { DEBUFFS } from '../config/debuffs';
 import { GRAND_TECH, STYLES, type MoveDef, type Style, type StyleId } from '../config/moves';
 import { TEXT } from '../config/dialogue';
 import { DASH, FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
@@ -653,6 +654,7 @@ export class Player {
   /** 属性と弱点による威力の倍率 */
   bite(f: Foe) {
     return (
+      f.worn('def') *
       (f.weak === this.element.kind ? INFUSE.weak + this.fx('weak') : 1) *
       (f.broken && this.can('breaker') ? ABILITY.breaker : 1) *
       (this.element.kind === 'earth' ? INFUSE.power : 1) *
@@ -716,7 +718,7 @@ export class Player {
   /** 1人に1回当てる。どの攻撃もここを通る。もう倒れていたら false */
   land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
     const { w, arm } = this,
-      crit = !!o.sure || (!o.quiet && Math.random() < arm.crit),
+      crit = !!o.sure || (!o.quiet && Math.random() < arm.crit + (f.ill.mark ? DEBUFFS.mark.k : 0)),
       live = !o.quiet && !w.practice,
       // 冥府：幹部のほかは一撃で沈める
       reap = live && !f.isBoss && !f.kit && Math.random() < this.fx('exec'),

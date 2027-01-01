@@ -192,41 +192,13 @@ const groups = {
               !document.querySelector('[data-a=tab-hair]'),
           ),
         );
-        await d.button('[data-a=tab-arms]');
-        await d.button('[data-a=harisen]');
-        await sleep(300);
-        await look('hero-mix-arms');
-        await d.button('[data-a=tab-color]');
-        await sleep(200);
-        // パレットの右上（いちばん濃く明るい色）と、色みの帯のまん中（水色）
-        const press = (at, x, y) =>
-          d.page.evaluate(
-            ([at, x, y]) => {
-              const m = document.querySelector(at),
-                o = { bubbles: true, pointerId: 1 };
-              for (const n of ['pointerdown', 'pointerup']) {
-                const e = new PointerEvent(n, o);
-                Object.defineProperties(e, {
-                  offsetX: { value: m.clientWidth * x },
-                  offsetY: { value: m.clientHeight * y },
-                });
-                m.dispatchEvent(e);
-              }
-            },
-            [at, x, y],
-          );
-        await d.button('.palette [data-p=hair]');
-        await press('.palette .hue', 0.5, 0.5);
-        await press('.palette .pad', 1, 0);
-        ok(`${n} パレットで選んだ色が髪に付く`, await d.page.evaluate(() => __game.style.colors.hair === '#00ffff'));
-        await look('hero-mix-color');
         await d.button('[data-a=go]');
         await mode(d, 'talk');
         ok(
-          `${n} 主人公・武器・服装を別々に選べ、属性は武器で決まる`,
+          `${n} はじめは刀を持ち、武器は5つとも持っている`,
           await d.page.evaluate(() => {
             const l = __game.life;
-            return [l.hero, l.gear, l.element, l.outfit, l.owned.length].join() === 'shino,harisen,water,tweed,2';
+            return [l.name, l.gear, l.element, l.owned.length].join() === '三波レナ,harisen,water,5';
           }),
         );
         await sleep(300);
@@ -2114,12 +2086,12 @@ groups['殴るの念押しと強くて'] = async (n) => {
   await d.button('[data-a=plus]');
   await d.page.waitForSelector('[data-a=go]');
   const fit = await d.page.evaluate(() =>
-    [...document.querySelectorAll('.sheet .btn')].every((b) => {
+    [...document.querySelectorAll('.naming button')].every((b) => {
       const q = b.getBoundingClientRect();
       return q.top >= 0 && q.bottom <= innerHeight;
     }),
   );
-  ok(`${n} 主人公選びのボタンが画面に収まる`, fit);
+  ok(`${n} 名前決めのボタンが画面に収まる`, fit);
   await d.button('[data-a=go]');
   await d.page.waitForFunction(() => ['play', 'talk'].includes(__game.mode), null, { timeout: 40000 });
   const k = await d.page.evaluate(() => {

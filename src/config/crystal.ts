@@ -34,7 +34,7 @@ export type TraitId =
 export type Traits = Record<TraitId, number>;
 /** 名前、始めの段で上がる量、見せ方。% は割合。cut は減らす効き目 */
 export const TRAITS: Record<TraitId, { name: string; base: number; unit: '%' | ''; cut?: boolean }> = {
-  str: { name: '腕力', base: 8, unit: '' },
+  str: { name: '闘志', base: 8, unit: '' },
   dex: { name: '器用さ', base: 8, unit: '' },
   vit: { name: '体力', base: 8, unit: '' },
   int: { name: '知力', base: 8, unit: '' },
@@ -127,7 +127,7 @@ export const ABILITIES = {
 /** 能力値といっしょに身につく、おまけの力。zeal は気力の後押し、gift は武器ごとに違う能力（arms.ts の GIFTS） */
 export type BoonId = 'zeal1' | 'zeal2' | 'zeal3' | 'zeal4' | 'zeal5' | 'gift1' | 'gift2' | 'gift3';
 const ZEALS: Record<string, [string, string]> = {
-  zeal1: ['闘志の火種', `戦いの始めから、気力が${BOOST.start}多い`],
+  zeal1: ['気力の火種', `戦いの始めから、気力が${BOOST.start}多い`],
   zeal2: ['闘気循環', `気力が、${Math.round((BOOST.gain - 1) * 100)}%多くたまる`],
   zeal3: ['限界突破', `気力の上限が${BOOST.cap}増える`],
   zeal4: ['無駄なき太刀筋', `「技」の気力の消費が${Math.round((1 - BOOST.thrift) * 100)}%減る`],
@@ -177,8 +177,8 @@ interface PathDef {
 }
 export const PATHS: Record<PathId, PathDef> = {
   str: {
-    mark: '剛',
-    name: '剛力',
+    mark: '闘',
+    name: '闘志',
     color: '#ff7a5c',
     shard: 'guts',
     arms: ['hit', 'crush', 'power', 'grand'],
@@ -202,7 +202,7 @@ export const PATHS: Record<PathId, PathDef> = {
   },
   int: {
     mark: '智',
-    name: '闘志',
+    name: '叡智',
     color: '#c79bff',
     shard: 'meet',
     arms: ['zeal', 'fury', 'tech', 'elem'],

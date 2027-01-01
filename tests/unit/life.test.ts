@@ -234,7 +234,7 @@ describe('成長と買い物', () => {
       arms: { bow: { rank: 3, kind: 1, kinds: [0, 1], nodes: ['zeal1'], slots: [1, 0] } },
     };
     const l = reviveLife(JSON.parse(JSON.stringify(old)));
-    expect(l.gear).toBe('psy');
+    expect(l.gear).toBe('harisen');
     expect(l.owned).toEqual(GEAR_IDS);
     // 弓と手裏剣の買値、ランク2回分、派生1つ
     expect(l.money).toBe(1_000 + 54_000 + 24_000 + rankPrice(1).money! + rankPrice(2).money! + 4_000);
@@ -256,7 +256,7 @@ describe('成長と買い物', () => {
     expect(l.hero).toBe('shino');
     expect(l.day).toBe(40);
     expect(l.owned).toEqual(GEAR_IDS);
-    expect(l.gear).toBe('psy');
+    expect(l.gear).toBe('harisen');
   });
   it('急な出費は最初の週と最終日には来ず、年に二十回ほど。文面が収まる', () => {
     let n = 0;

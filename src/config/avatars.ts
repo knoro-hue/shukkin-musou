@@ -19,8 +19,8 @@ export interface AvatarDef {
 }
 export const AVATARS = {
   hero: {
-    name: 'つむぎ',
-    read: 'ツムギ',
+    name: '三波レナ',
+    read: 'ミナミ レナ',
     en: 'Accounting',
     job: '経理・四年目',
     note: '足が速い',
@@ -34,24 +34,12 @@ export const AVATARS = {
 export type AvatarId = keyof typeof AVATARS;
 export const AVATAR_IDS = Object.keys(AVATARS) as AvatarId[];
 
-/** 色を替えられる所。空なら元の色 */
-export const DYES = { hair: '髪', eye: '目', coat: '上着', pants: 'ボトムス' } as const;
-export type DyeId = keyof typeof DYES;
-export const DYE_IDS = Object.keys(DYES) as DyeId[];
-export type Colors = Record<DyeId, string>;
+/** モデルの色を替える所。主人公は、いつも元の色（空）のまま */
+export type Colors = Record<'hair' | 'eye' | 'coat' | 'pants', string>;
+export const PLAIN_COLORS: Colors = { hair: '', eye: '', coat: '', pants: '' };
 /** 主人公の姿。own は服もモデルのもの */
 export interface Style {
   who: AvatarId;
   own: boolean;
-  /** 髪と目の色。coat と pants は使わない（服の色は dyed に、服ごとに覚える） */ colors: Colors;
-  /** 染めた服の色。鍵は dyeKey */ dyed: Record<string, string>;
 }
-export const PLAIN_STYLE: Style = {
-  who: 'hero',
-  own: true,
-  colors: { hair: '', eye: '', coat: '', pants: '' },
-  dyed: {},
-};
-/** 服の色を覚える鍵。重ねた服ならその服、一式ならその一式の上か下、モデルの服ならそのモデル */
-export const dyeKey = (part: 'coat' | 'pants', wear: { item?: string; outfit: string; own?: string }) =>
-  wear.own ? `${part}:own-${wear.own}` : wear.item ? `${part}:${wear.item}` : `${part}:set-${wear.outfit}`;
+export const PLAIN_STYLE: Style = { who: 'hero', own: true };

@@ -2,21 +2,28 @@ import { CAPS, type Cap } from '../core/cap';
 import { journal } from '../core/journal';
 import type { Screen } from './screen';
 import { audio } from '../audio/audio';
+import type { ElementId } from '../config/elements';
 import type { StyleId } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
+import { esc } from './named';
 import { notes, pack, TAGS, VERDICTS, type MoveKey, type Note, type Tag, type Verdict } from '../save/notes';
 import { PAGES, SHOTS, type LookView, type PageId, type ShotId } from '../game/look';
-import type { Colors, DyeId } from '../config/avatars';
 import { GRADE3, PARTS, type Grade3, type PartKey, type Parts } from '../render/tier';
-import { Palette } from './palette';
-import { glyph } from './glyphs';
+import { elementGlyph, glyph } from './glyphs';
 
 export interface DojoView {
   /** 見た目を確かめているとき */ look: LookView | null;
   gears: { id: GearId; name: string; style: StyleId }[];
   gear: GearId;
   hero: string;
-  /** n は書いた感想の数 */ moves: { key: MoveKey; name: string; tag: string; note: string; n: number }[];
+  /** n は書いた感想の数 */ moves: {
+    key: MoveKey;
+    name: string;
+    tag: string;
+    note: string;
+    n: number;
+    el: ElementId;
+  }[];
   last: MoveKey | null;
   playing: boolean;
   frozen: boolean;
@@ -50,11 +57,8 @@ export interface DojoActs {
   shot(id: ShotId): void;
   spin(): void;
   rotate(k: number): void;
-  settle(): void;
   /** 種類ごとの画質を変える */ grade(k: PartKey, v: Grade3): void;
   /** 枚数の上限を変える */ cap(c: Cap): void;
-  colors(): Colors;
-  paint(part: DyeId, hex: string): void;
 }
 const PHASES: Record<string, string> = {
   ANTICIPATION: '溜め',
@@ -67,7 +71,6 @@ const PHASES: Record<string, string> = {
   END: '終わり',
 };
 const phaseName = (p: string) => PHASES[p] ?? p,
-  esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`),
   gearName = (g: GearId) => WEAPONS[g]?.name ?? g;
 
 /** 木人道場の画面：下に再生の操作、その上に技の一覧。感想を書く紙は、端末の向きに合わせて出す */
@@ -123,12 +126,7 @@ export class DojoUi {
     else if (k === 'write') this.write();
     else if (k === 'book') this.book();
     else if (k === 'log') this.log();
-    else
-      (
-        a[
-          k as 'again' | 'foes' | 'rate' | 'loop' | 'freeze' | 'step' | 'leave' | 'look' | 'spin' | 'settle'
-        ] as () => void
-      )();
+    else (a[k as 'again' | 'foes' | 'rate' | 'loop' | 'freeze' | 'step' | 'leave' | 'look' | 'spin'] as () => void)();
     this.key = '';
   }
   close() {
@@ -168,14 +166,12 @@ export class DojoUi {
     this.el.querySelector('.gears')!.innerHTML = (Object.keys(PAGES) as PageId[])
       .map((k) => b(`page:${k}`, PAGES[k], k === v.page))
       .join('');
-    if (v.page === 'color') list.replaceChildren(new Palette(this.a.colors, this.a.paint).el);
-    else list.innerHTML = v.items.map((q) => b(`pick:${q.id}`, `<b>${esc(q.name)}</b>`, q.on)).join('');
+    list.innerHTML = v.items.map((q) => b(`pick:${q.id}`, `<b>${esc(q.name)}</b>`, q.on)).join('');
     list.scrollTop = at;
     this.el.querySelector('.tools')!.innerHTML = [
       b('look', '技に戻る'),
       ...(Object.keys(SHOTS) as ShotId[]).map((k) => b(`shot:${k}`, SHOTS[k].name, k === v.shot)),
       b('spin', '自動で回す', v.spin),
-      b('settle', 'この姿に決める', false, 'main'),
       b('leave', '終わる'),
     ].join('');
   }
@@ -244,7 +240,7 @@ export class DojoUi {
     list.innerHTML = v.moves
       .map(
         (m) =>
-          `<button data-d="play:${m.key}" class="${m.key === v.last ? 'on' : ''}"><small>${m.tag}</small><b>${m.name}</b>${m.n ? `<em>${m.n}</em>` : ''}</button>`,
+          `<button data-d="play:${m.key}" class="${m.key === v.last ? 'on' : ''}"><small>${m.tag}</small>${elementGlyph(m.el)}<b>${m.name}</b>${m.n ? `<em>${m.n}</em>` : ''}</button>`,
       )
       .join('');
     list.scrollTop = at;

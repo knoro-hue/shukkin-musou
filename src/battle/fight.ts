@@ -139,7 +139,7 @@ export class Fight {
       if (t.key === PAL) continue;
       const f = t.key ? this.foeOf(t.key)! : null;
       t.pace = f
-        ? (f.pace * crowd) / (f.chillN ? AILMENT.slow : 1)
+        ? (f.pace * crowd) / Math.max(f.chillN ? AILMENT.slow : 1, f.worn('slow'))
         : this.p.arm.speed * this.p.nimble * (this.p.flowing ? 1.12 : 1);
     }
     if (!this.target.alive && live.length) this.target = this.nearest();
@@ -335,9 +335,11 @@ export class Fight {
       this.w.events.popup('立て直している', f.x, f.model.height + 0.5, f.z, 'say');
       yield* this.wait(0.75);
       f.recover();
+      f.wane();
       spend(t, BREAK.wait);
     } else {
       yield* foeTurn(this, f);
+      f.wane();
       spend(t);
     }
     if (this.lesson === 'brace' || this.lesson === 'hold') this.advance();

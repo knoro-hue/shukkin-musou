@@ -7,8 +7,9 @@ import type { ArtId } from '../render/arts';
 import { FURY } from './turns';
 import { WEAPON_FINISH, type FinishVfx } from './finish';
 import { ARTES } from './artes';
+import { DEBUFFS, WEAKEN, type DebuffId } from './debuffs';
 import type { CraftId } from './crafts';
-import { ELEMENT, type ElementId } from './elements';
+import type { ElementId } from './elements';
 import type { StageId } from './acts';
 import { SPECIALS } from './specials';
 import type { SwingRef } from './swings';
@@ -64,6 +65,7 @@ export interface MoveDef {
   dark?: boolean;
   /** 奥義の台本で見せる、技の最後の1つ */ grand?: boolean;
   /** 痺れさせ、次の番を遅らせる */ stun?: boolean;
+  /** 締めで付ける弱体（config/debuffs.ts） */ weaken?: DebuffId;
 }
 export interface Style {
   name: string;
@@ -369,14 +371,15 @@ export const STYLES: Record<StyleId, Style> = {
 for (const [id, s] of Object.entries(STYLES))
   s.techs.forEach((m, i) => {
     m.finishVfxPreset = WEAPON_FINISH[id as StyleId][i];
+    m.weaken = WEAKEN[id as StyleId][i];
     // 技の弾は、放つ段階が見える長さで飛ぶ。矢になるものは、さらに長く
     if (m.shot) m.shot = { ...m.shot, fly: m.finishVfxPreset.preset === 'light_arrows' ? 0.2 : 0.14 };
   });
 
 /** 技の最後の1つ。奥義の台本（specials.ts）で見せ、必ず会心になる。hits は持たず、dmg は合計 */
 export const GRAND_TIER: Record<5 | 7, Tier> = {
-  5: { cost: 85, dmg: 240 },
-  7: { cost: 85, dmg: 240 },
+  5: { cost: 85, dmg: 480 },
+  7: { cost: 85, dmg: 480 },
 };
 export const GRAND_TECH = Object.fromEntries(
   Object.entries(STYLES).map(([id, s]) => {
@@ -407,6 +410,7 @@ const AREA: Record<Area, string> = { one: '1人', all: '全員' };
 /** 技の特徴。いちばん目立つものから2つまで */
 const traits = (m: MoveDef) =>
   [
+    m.weaken && DEBUFFS[m.weaken].name,
     m.grand && '必ず会心',
     m.way === 'behind' && '背後・会心',
     m.launch && '打ち上げ',
@@ -420,10 +424,19 @@ const traits = (m: MoveDef) =>
     .join('');
 /** 技の説明。威力と特徴は、数値から作る */
 export const describe = (m: MoveDef): string =>
-  `${m.element ? `${ELEMENT[m.element].mark}属性　` : ''}${AREA[m.area]}　威力 ${Math.round(m.dmg * (m.hits.length || 1))}${traits(m)}`;
-/** 技表 [使い方, 技の名前, 説明, 読み] */
-export const moveList = (id: StyleId): [string, string, string, string?][] => [
+  `${AREA[m.area]}　威力 ${Math.round(m.dmg * (m.hits.length || 1))}${traits(m)}`;
+/** 戦いの一覧に出す、1行の説明。弱体を先に、全員に届く技だけは範囲も書く */
+export const brief = (m: MoveDef): string =>
+  `威力${Math.round(m.dmg * (m.hits.length || 1))}　${m.area === 'all' ? '全員 ' : ''}${m.weaken ? DEBUFFS[m.weaken].name : '必ず会心'}`;
+/** 技表 [使い方, 技の名前, 説明, 読み, 属性] */
+export const moveList = (id: StyleId): [string, string, string, string?, ElementId?][] => [
   ['攻撃', STYLES[id].attack.name, describe(STYLES[id].attack)],
-  ...allTechs(id).map((m): [string, string, string, string?] => [`気力 ${m.cost}`, m.name, describe(m), m.read]),
+  ...allTechs(id).map((m): [string, string, string, string?, ElementId?] => [
+    `気力 ${m.cost}`,
+    m.name,
+    describe(m),
+    m.read,
+    m.element,
+  ]),
   ['最終奥義', ARTES[id].name, `全員　闘気${FURY.arte}で使える`, ARTES[id].read],
 ];
