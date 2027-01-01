@@ -1,4 +1,5 @@
-import FILES from 'virtual:voices';
+import { filesOf } from '../../src/audio/voice';
+import { MEW } from '../../src/config/voice';
 import { describe, expect, it } from 'vitest';
 import { WORDS } from '../../src/config/guide';
 import { Guide } from '../../src/game/guide';
@@ -20,8 +21,8 @@ describe('もちゃの吹き出し', () => {
     g.update(0.1, false);
     expect(g.now).toBeNull();
   });
-  it('声は持たない', () => {
-    expect(FILES.mocha).toBeUndefined();
+  it('歩いている間の吹き出しは、声を持たない', () => {
+    for (const k of Object.keys(WORDS)) expect(filesOf(MEW, `tip-${k}`)).toEqual([]);
     expect(Object.values(WORDS).every((t) => t.includes('にゃ'))).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { voiceKind } from '../config/voice';
+import { MEW, voiceKind } from '../config/voice';
 import { Vector3 } from 'three';
 import { audio } from '../audio/audio';
 import type { StoreId } from '../config/items';
@@ -18,6 +18,8 @@ import { Flow } from './flow';
 import { gather, type Guest } from './company';
 
 /** 会話 */
+/** 向きの差を、-π〜π に直す */
+const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export abstract class TalkFlow extends Flow {
   /** 話した相手を怒らせる（battle.ts） */
   protected abstract enrage(a: Actor): void;
@@ -352,7 +354,13 @@ export abstract class TalkFlow extends Flow {
       this.player.model.talking = s.k === 'say' && s.who === WORLD.hero;
       this.direct(s);
       this.ui.talk(s, s.who === WORLD.hero);
-    } else this.endTalk();
+      // 次の台詞へ進んだら、前の声は止める
+      if (s.k === 'say' && s.voice) audio.say(MEW, s.voice);
+      else audio.silence(MEW);
+    } else {
+      audio.silence(MEW);
+      this.endTalk();
+    }
   }
 
   /** 本筋の会話。始めに全員の入る構図を1つ決め、終わるまで動かさない */ private duet = false;
@@ -471,41 +479,50 @@ export abstract class TalkFlow extends Flow {
         .map((q) => this.guest(q)),
     );
   }
-  /** 相手のいない会話で、猫が話しかけてくる。猫を足元の脇へ座らせて、主人公と一緒に写す */
+  /** 相手のいない会話で、猫が話しかけてくる。猫は目の前の地面に座って見上げ、主人公は猫へ目を落とす */
   private pair() {
     const p = this.player,
       { cat, cam } = this.world,
-      focus = this.near(p.x, p.z, p.model.height + 0.3, p.dir),
-      side = p.dir + 1.57;
-    cat.settle(
-      p.x + Math.sin(side) * 0.16 - Math.sin(p.dir) * 0.06,
-      p.z + Math.cos(side) * 0.16 - Math.cos(p.dir) * 0.06,
-      focus.yaw! - 0.2,
-      p.model.height * 0.8,
-    );
-    cam.focus = focus;
+      { stage } = this.world,
+      sight = stage.sight(),
+      lift = stage.lift(p.x, p.z),
+      from = new Vector3(),
+      to = new Vector3(),
+      FAR = 3.1;
+    // 横から2人を写す。目の前が狭ければ主人公が向き直り、いちばん広く写せる向きを選ぶ
+    let best = { dir: p.dir, yaw: p.dir - 0.95, d: 0, q: { x: p.x, z: p.z } };
+    search: for (const way of this.seated ? [0] : [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
+      const dir = p.dir + way,
+        want = { x: p.x + Math.sin(dir) * 0.85, z: p.z + Math.cos(dir) * 0.85 },
+        q = { ...want };
+      stage.move(q, 0.3);
+      // 猫の座る所がふさがっている分は、引きの近さと同じに数える
+      const shut = Math.hypot(q.x - want.x, q.z - want.z) * 3;
+      for (const turn of [-0.95, 0.95, -0.6, 0.6, -1.3, 1.3]) {
+        const yaw = dir + turn;
+        from.set((p.x + q.x) / 2, lift + 0.8, (p.z + q.z) / 2);
+        to.set(from.x + Math.sin(yaw) * (FAR + 0.3), lift + 1.1, from.z + Math.cos(yaw) * (FAR + 0.3));
+        const d = Math.min(FAR, sight(from, to) - 0.3);
+        if (d - shut > best.d + 0.05) best = { dir, yaw, d: d - shut, q };
+        if (d - shut >= FAR - 0.05) break search;
+      }
+    }
+    const { q } = best;
+    p.dir = best.dir;
+    // 顔がカメラから見えるよう、主人公の足元へ少しだけ斜めに向く
+    const face = dirTo(q.x, q.z, p.x, p.z);
+    cat.settle(q.x, q.z, face + angle(best.yaw - face) * 0.45);
+    cam.focus = {
+      x: (p.x + q.x) / 2,
+      z: (p.z + q.z) / 2,
+      y: lift + 0.78,
+      dist: Math.max(1.6, best.d),
+      height: lift + 1.15,
+      yaw: best.yaw,
+      shift: 0.11,
+    };
     cam.cut();
   }
-  /** 相手のいない会話で、1人の顔を写す構図。壁・机に隠れない向きと近さを選ぶ */
-  private near(x: number, z: number, h: number, dir: number): Focus {
-    const { stage } = this.world,
-      sight = stage.sight(),
-      lift = stage.lift(x, z),
-      from = new Vector3(x, lift + h * 0.92, z),
-      to = new Vector3(),
-      FAR = 1.75;
-    let best = { yaw: dir - 0.55, d: 1.1 };
-    for (const turn of [-0.55, 0.55, -0.9, 0.9, -1.3, 1.3, 0.2]) {
-      const yaw = dir + turn;
-      to.set(x + Math.sin(yaw) * (FAR + 0.2), lift + h * 0.88, z + Math.cos(yaw) * (FAR + 0.2));
-      const d = Math.min(FAR, sight(from, to) - 0.2);
-      if (d > best.d + 0.05) best = { yaw, d };
-      if (d >= FAR - 0.01) break;
-    }
-    const d = best.d;
-    return { x, z, y: lift + h * 0.93 - d * 0.27, dist: d, height: lift + h * 0.88, yaw: best.yaw };
-  }
-
   protected advance(choice: number) {
     if (this.mode !== 'talk' || this.paused) return;
     audio.sfx('ui');

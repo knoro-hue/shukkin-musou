@@ -1,6 +1,7 @@
 import { GATE } from '../config/street';
 import type { SlotId } from '../config/room';
 import { audio } from '../audio/audio';
+import { MEW } from '../config/voice';
 import { LIFE } from '../config/life';
 import { CAT_HOME, GYM_AT, HOME } from '../config/stages';
 import { WORLD } from '../config/world';
@@ -536,7 +537,9 @@ export abstract class HomeFlow extends WorkFlow {
       }[k];
     if (!caresLeft(l)) return cared(l, 'feed') ? 'もうおなかいっぱい。また明日' : '今日はもう、そっとしておこう';
     if (k === 'feed' && l.money < FOODS[i].cost) return 'お金が足りない';
-    audio.sfx('meow');
+    // 置いた皿に、ひと鳴き。声が無いときだけ、合成の音にする
+    if (k !== 'feed') audio.sfx('meow');
+    else if (!audio.say(MEW, 'tip-meow')) audio.sfx('meow');
     this.act(k, title, note, TRAIN.sec, () => {
       const was = { ...s };
       if (k === 'feed') feed(l, i);
@@ -758,10 +761,8 @@ export abstract class HomeFlow extends WorkFlow {
       { cat, events } = this.world,
       beat = (n: number) => loud && Math.floor(t * n) !== Math.floor(was * n);
     if (!T || (k !== 'feed' && k !== 'play' && k !== 'brush')) return;
-    if (k === 'feed') {
-      if (beat(2.6)) audio.sfx('paper');
-      return;
-    }
+    // 食べている間は音を出さない
+    if (k === 'feed') return;
     m.group.updateMatrixWorld(true);
     const hand = m.palmAt(1, new THREE.Vector3());
     if (k === 'play') {

@@ -44,23 +44,25 @@ export function* opening(): Talk {
 
 /** 相棒の猫。大事な場面でだけ、小声で口をはさむ */
 export const CAT = CATS.kinako.name;
+/** 声の付いた、もちゃの台詞。声は voice/mocha/tip-<鍵>.mp3 */
+const mew = (key: string, text: string): Step => ({ k: 'say', who: CAT, text, voice: `tip-${key}` });
 /** 初戦の後。傷を負い、最初の行き先が薬局になる */
 export function* wounded(): Talk {
-  yield say(CAT, 'にゃっ！ 腕、切れてるにゃ！ 血が出てるにゃ！');
+  yield mew('hurt-1', 'にゃっ！ 腕、切れてるにゃ！ 血が出てるにゃ！');
   yield say(ME, '……かすり傷だ。会社に行く。');
-  yield say(CAT, 'だめだにゃ！ 手持ちの薬は戦いに取っておいて、先に薬局で薬を買うにゃ。');
-  yield say(CAT, '左手の、緑の看板の駅ビルの中だにゃ。');
+  yield mew('hurt-2', 'だめだにゃ！ 手持ちの薬は戦いに取っておいて、先に薬局で薬を買うにゃ。');
+  yield mew('hurt-3', '左手の、緑の看板の駅ビルの中だにゃ。');
 }
 /** 手当ての前に、会社のほうへ行こうとした */
 export function* halted(): Talk {
-  yield say(CAT, '待つにゃ！ 会社より、傷の手当てが先だにゃ。');
+  yield mew('halt-1', '待つにゃ！ 会社より、傷の手当てが先だにゃ。');
   yield say(ME, '……わかった。薬局に寄る。');
 }
 /** 薬を買って、手当てが済んだ */
 export function* patched(): Talk {
-  yield say(CAT, 'よし、血は止まったにゃ。');
+  yield mew('care-1', 'よし、血は止まったにゃ。');
   yield say(ME, '問題ない。出勤する。');
-  yield say(CAT, '買った薬は、戦いの「道具」で使えるにゃ。さあ、会社へ行くにゃ！');
+  yield mew('care-2', '買った薬は、戦いの「道具」で使えるにゃ。さあ、会社へ行くにゃ！');
 }
 
 /** 通り道の邪魔者。近づくと絡んできて、そのまま戦いになる */

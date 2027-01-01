@@ -7,6 +7,7 @@ import { streetPhotos } from '../render/photo';
 import { JERK } from '../config/street';
 import { WEAPONS } from '../config/weapons';
 import { audio } from '../audio/audio';
+import { MEW } from '../config/voice';
 import { Boss } from '../battle/bosses';
 import { World } from '../combat/world';
 import { LIFE, type Outcome } from '../config/life';
@@ -578,6 +579,7 @@ export abstract class Flow {
   /** 主人公と、いま持っている武器の声を先に読む */
   private voices() {
     void audio.voice.equip(this.life.hero, WEAPONS[this.life.gear].style);
+    void audio.voice.load(MEW);
   }
 
   protected grown() {

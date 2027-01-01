@@ -19,6 +19,7 @@ import { held, itemNote } from '../life/items';
 import { coachOf } from '../life/coach';
 import { buyShard, light, lightAll } from '../life/crystal';
 import { audio } from '../audio/audio';
+import { MEW } from '../config/voice';
 import type { BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
 import { carry, floorName, inHall } from '../config/hall';
@@ -208,7 +209,11 @@ export class Game extends MenuFlow {
       this.player.swap();
     };
     this.ui.onCommand = (c) => (this.mode === 'play' && !this.paused && this.world.fight?.choose(c)) || '';
-    this.ui.onTold = () => this.world.fight?.heard();
+    this.ui.onTell = (step) => audio.say(MEW, `tip-${step}`);
+    this.ui.onTold = () => {
+      audio.silence(MEW);
+      this.world.fight?.heard();
+    };
     this.ui.onArm = (id) => {
       const F = this.world.fight;
       if (this.mode === 'play' && !this.paused && F?.phase === 'command' && !F.lesson) this.rearm(id);

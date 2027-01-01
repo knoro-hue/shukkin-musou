@@ -41,8 +41,15 @@ def wins(root):
 
 def words(root):
     """進行役のもちゃの言葉 → [(鍵, 文)]"""
-    s = open(f'{root}/src/config/guide.ts', encoding='utf8').read()
-    return [(f'tip-{k}', t) for k, t in re.findall(r"^  '?([a-z-]+)'?: '([^']+)',$", s, re.M)]
+    read = lambda f: open(f'{root}/src/{f}.ts', encoding='utf8').read()
+    out = [(f'tip-{k}', t) for k, t in re.findall(r"^  '?([a-z-]+)'?: '([^']+)',$", read('config/guide'), re.M)]
+    # 初戦の手ほどき。見出しと説明を続けて言う
+    lesson = re.search(r'^  lesson: \{\n(.*?)^  \},', read('config/dialogue'), re.S | re.M)[1]
+    out += [(f'tip-{k}', f'{a}{"" if a[-1] in "！。？" else "。"}{b}') for k, a, b in re.findall(r"(\w+): \[\s*'([^']*)',\s*'([^']*)',?\s*\]", lesson)]
+    # ごはんをもらったときの鳴き声。文字は画面に出さない
+    out += [('tip-meow-1', 'にゃーん'), ('tip-meow-2', 'んにゃあーん')]
+    # 手当ての場面
+    return out + [(f'tip-{k}', t) for k, t in re.findall(r"yield mew\('([\w-]+)', '([^']*)'\)", read('story/script'))]
 
 
 def meets(root):

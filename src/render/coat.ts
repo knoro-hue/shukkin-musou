@@ -16,6 +16,9 @@ export const SPINE: V3[] = [
   [0, 0.285, 0.125],
   [0, 0.347, 0.149],
 ];
+/** 背骨に足した2つの節。腰と胸の間、胸と首の間 */
+export const LOIN: V3 = [0, 0.276, -0.038];
+export const NAPE: V3 = [0, 0.285, 0.125];
 export const TAIL: V3[] = [
   [0, 0.295, -0.2],
   [0, 0.335, -0.285],
@@ -214,6 +217,54 @@ function round(pos: Float32Array, nor: Int8Array, zone: Uint8Array) {
   }
 }
 
+/**
+ * 胴の重みを配り直す。彫ったままだと関節の境目で急に折れるので、腰から胸、胸から首へ、
+ * 足した節（cat.ts の loin と nape）を挟んで少しずつ移す。脚の付け根も、胴へなだらかにつなぐ
+ */
+function limber(pos: Float32Array, bone: Uint8Array, wide: Float32Array, zone: Uint8Array) {
+  const step = THREE.MathUtils.smoothstep;
+  for (let i = 0; i < pos.length / 3; i++) {
+    if (zone[i * 4] > 127 || zone[i * 4 + 1] > 127) continue;
+    const y = pos[i * 3 + 1],
+      z = pos[i * 3 + 2],
+      has = new Map<number, number>();
+    for (let k = 0; k < 4; k++) has.set(bone[i * 4 + k], (has.get(bone[i * 4 + k]) ?? 0) + wide[i * 4 + k]);
+    const take = (b: number) => {
+        const v = has.get(b) ?? 0;
+        has.delete(b);
+        return v;
+      },
+      add = (b: number, v: number) => void (v > 1e-4 && has.set(b, (has.get(b) ?? 0) + v)),
+      trunk = take(0) + take(1);
+    // 太ももと肩の上のほうは、胴と分け合う
+    let more = 0;
+    for (const b of [9, 13, 17, 21]) {
+      const v = has.get(b);
+      if (!v) continue;
+      const k = v * 0.45 * step(y, 0.13, 0.24);
+      has.set(b, v - k);
+      more += k;
+    }
+    const all = trunk + more,
+      // 腰 → 途中の節 → 胸。それぞれ、長い区間をかけて移る
+      a = step(z, -0.15, -0.03),
+      b = step(z, -0.05, 0.085);
+    add(0, all * (1 - a));
+    add(25, all * a * (1 - b));
+    add(1, all * a * b);
+    // 首の付け根は、胸と首の間の節へ寄せる
+    const neck = take(2);
+    add(26, neck * 0.5 * (1 - step(y, 0.29, 0.35)));
+    add(2, neck * (1 - 0.5 * (1 - step(y, 0.29, 0.35))));
+    const L = [...has].sort((p, q) => q[1] - p[1]).slice(0, 4),
+      sum = L.reduce((n, q) => n + q[1], 0);
+    for (let k = 0; k < 4; k++) {
+      bone[i * 4 + k] = L[k]?.[0] ?? 0;
+      wide[i * 4 + k] = (L[k]?.[1] ?? 0) / sum;
+    }
+  }
+}
+
 type Coat = Record<'body' | 'fur' | 'edge' | 'cast' | 'eyes' | 'mouth', THREE.BufferGeometry>;
 let made: Coat | null = null;
 /** 体・目・口の形。1匹ぶんを使い回す */
@@ -255,6 +306,7 @@ export function coatOf() {
     const s = wt[i * 4] + wt[i * 4 + 1] + wt[i * 4 + 2] + wt[i * 4 + 3];
     for (let k = 0; k < 4; k++) wide[i * 4 + k] = wt[i * 4 + k] / s;
   }
+  limber(pos, bone, wide, zone);
   body.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   body.setAttribute('normal', nor);
   body.setAttribute('aOut', nor);

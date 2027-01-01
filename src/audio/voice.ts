@@ -249,6 +249,10 @@ export class VoiceController {
     this.rest.set(kind, t + d.rest);
     return sec;
   }
+  /** 1人の声だけを止める */
+  hush(who: string) {
+    for (const k of [...this.now.keys()]) if (k.startsWith(`${who}.`)) this.cut(k);
+  }
   /** 技が当たる瞬間。鳴っている決め台詞の響きを、一瞬だけふくらませる */
   accent() {
     const c = this.ctx;

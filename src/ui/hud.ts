@@ -728,9 +728,15 @@ export abstract class Hud {
     const t = this.el.tut;
     t.classList.remove('read');
     window.clearTimeout(this.readT);
-    this.readT = window.setTimeout(() => this.told(), 1600 + (say.length + note.length) * 95);
+    const sec = this.onTell(step);
+    this.readT = window.setTimeout(
+      () => this.told(),
+      // 声が鳴れば、言い終わるまで。鳴らなければ、読む時間だけ待つ
+      sec ? sec * 1000 + 350 : 1600 + (say.length + note.length) * 95,
+    );
   }
   private readT = 0;
+  /** 手ほどきを声で言う。声の長さ（秒）を返す。鳴らなければ 0 */ onTell: (step: Lesson) => number = () => 0;
   /** 手ほどきを読み終えた。止めていた戦いを進める */ onTold: () => void = () => {};
   private told() {
     window.clearTimeout(this.readT);

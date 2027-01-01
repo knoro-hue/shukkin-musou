@@ -109,6 +109,8 @@ const shout = (rank: number, rest: number, max: number, or?: string): LineDef =>
     rest: 0,
     max: 0,
   });
+/** もちゃの声の置き場所 */
+export const MEW = 'mocha';
 /** 敵の声の種類。文と演技は voice/manifest.json の foes */
 export type VoiceKind = keyof typeof MANIFEST.foes;
 export const FOES = MANIFEST.foes as Record<
