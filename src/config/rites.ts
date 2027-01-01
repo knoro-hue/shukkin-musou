@@ -60,7 +60,7 @@ export const RITES: Record<RiteId, Rite> = {
   // 構え：開いた本を右手で胸の前に持ち、左手は下げておく
   book: {
     L: { at: [0.34, -0.72, 0.36], palm: [-0.75, -0.5, 0.2], tip: [0, -0.35, 0.9], elbow: DOWN, curl: 0.35 },
-    R: { at: [0.14, -0.5, 0.52], palm: [0, 0.86, -0.5], tip: [-0.25, 0.45, 0.85], elbow: DOWN, curl: 0.25 },
+    R: { at: [0.14, -0.5, 0.52], palm: [0, 0.86, -0.5], tip: [-0.25, 0.45, 0.85], elbow: DOWN, curl: 0 },
     bow: 0.08,
     rate: 9,
     square: true,
@@ -68,7 +68,7 @@ export const RITES: Record<RiteId, Rite> = {
   // 詠唱：相手に対して右を向き、本を目の高さへ上げて読む。左手は胸の横で待つ
   chant: {
     L: { at: [0.26, -0.3, 0.34], palm: [-0.5, 0.1, 1], tip: [-0.1, 1, 0.1], elbow: DOWN, curl: 0.3 },
-    R: { at: [0.08, -0.3, 0.58], palm: [0, 0.8, -0.6], tip: [-0.25, 0.5, 0.8], elbow: DOWN, curl: 0.25 },
+    R: { at: [0.08, -0.3, 0.58], palm: [0, 0.8, -0.6], tip: [-0.25, 0.5, 0.8], elbow: DOWN, curl: 0 },
     bow: 0.2,
     rate: 9,
     veer: SIDE,
@@ -76,7 +76,7 @@ export const RITES: Record<RiteId, Rite> = {
   // 回頭：足はそのまま、腰と背骨だけを相手へ回し、左手を差し出す。ひじは曲げて、力を溜めておく
   aim: {
     L: { at: [0.84, -0.04, 0.3], palm: [0.95, 0, 0.31], tip: [-0.05, 1, 0.1], elbow: [0.1, -1, -0.4], curl: 0.12 },
-    R: { at: [0.3, -0.5, 0.42], palm: [0, 0.86, -0.5], tip: [-0.2, 0.45, 0.85], elbow: DOWN, curl: 0.25 },
+    R: { at: [0.3, -0.5, 0.42], palm: [0, 0.86, -0.5], tip: [-0.2, 0.45, 0.85], elbow: DOWN, curl: 0 },
     bow: 0.04,
     rate: 11,
     veer: SIDE,
@@ -86,7 +86,7 @@ export const RITES: Record<RiteId, Rite> = {
   // 発動：左手だけを相手へまっすぐ伸ばす。本は右の胸の横に残す
   release: {
     L: { at: [1.18, 0.06, 0.36], palm: [0.95, 0, 0.31], tip: [-0.05, 1, 0.1], elbow: [0, -1, -0.3], curl: 0 },
-    R: { at: [0.3, -0.5, 0.42], palm: [0, 0.86, -0.5], tip: [-0.2, 0.45, 0.85], elbow: DOWN, curl: 0.25 },
+    R: { at: [0.3, -0.5, 0.42], palm: [0, 0.86, -0.5], tip: [-0.2, 0.45, 0.85], elbow: DOWN, curl: 0 },
     bow: -0.03,
     rate: 30,
     veer: SIDE,
@@ -96,7 +96,7 @@ export const RITES: Record<RiteId, Rite> = {
   // 格納：胸の前で、左手を重ねて本を閉じる
   seal: {
     L: { at: [0.03, -0.36, 0.54], palm: [0, -0.86, 0.5], tip: [-0.45, 0.4, 0.8], elbow: DOWN, curl: 0.1 },
-    R: { at: [0.03, -0.46, 0.52], palm: [0, 0.86, -0.5], tip: [-0.25, 0.45, 0.85], elbow: DOWN, curl: 0.25 },
+    R: { at: [0.03, -0.46, 0.52], palm: [0, 0.86, -0.5], tip: [-0.25, 0.45, 0.85], elbow: DOWN, curl: 0 },
     bow: 0.12,
     rate: 12,
     square: true,

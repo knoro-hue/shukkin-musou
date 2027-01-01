@@ -17,10 +17,7 @@ import {
   type StatId,
   type ZealId,
 } from '../config/arms';
-import { ARTES } from '../config/artes';
-import { allTechs } from '../config/moves';
-import { FURY } from '../config/turns';
-import { WEAPONS, type GearId } from '../config/weapons';
+import { type GearId } from '../config/weapons';
 import { alchemyYen, atRisk, locksOf, oddsOf } from '../life/alchemy';
 import { armName, armOf, armState, formOf, isLR, slotsOf } from '../life/arms';
 import { CATS } from '../config/cats';
@@ -69,7 +66,6 @@ export abstract class ForgeUi extends BoardUi {
 
   forge(l: Life, a: ForgeActions, back: () => void) {
     const g = l.gear,
-      w = WEAPONS[g],
       s = armState(l, g),
       now = armOf(s, g),
       lr = isLR(s),
@@ -93,10 +89,8 @@ export abstract class ForgeUi extends BoardUi {
         this.scroll = 0;
         this.forge(l, a, back);
       };
-    // 次のレベルで覚える技
-    const learn = allTechs(w.style).find((q) => q.rank === s.rank + 1),
-      grows = FORM_AT.includes(s.rank + 1);
-    act('rank', () => a.rank(g), `レベル${s.rank + 1}になった！${learn ? `「${learn.name}」を覚えた` : ''}`);
+    const grows = FORM_AT.includes(s.rank + 1);
+    act('rank', () => a.rank(g), `レベル${s.rank + 1}になった！`);
     // 名前が変わるときは、大きく見せる
     if (grows)
       acts.rank = () => {
@@ -105,7 +99,7 @@ export abstract class ForgeUi extends BoardUi {
         if (no) return this.toast(no, 1.8);
         this.evolve(l, a, g, was, () => this.forge(l, a, back));
       };
-    act('max', () => a.perfect(g), '極めた！ 全ての技と派生が使える');
+    act('max', () => a.perfect(g), '極めた！ 全ての派生が使える');
     const next = armOf({ ...s, rank: Math.min(LR_MAX, s.rank + 1) }, g),
       body = {
         stat: () =>
@@ -285,7 +279,6 @@ export abstract class ForgeUi extends BoardUi {
   }
   /** 派生の名前と説明 */
   private node(g: GearId, id: NodeId): [string, string] {
-    if (id === 'arte') return [ARTES[g].name, `闘気${FURY.arte}で、最終奥義を出せる`];
     if (id in ZEALS) return [ZEALS[id as ZealId].name, ZEALS[id as ZealId].note];
     const q = GIFTS[g][Number(id.at(-1)) - 1];
     return [q.name, q.note];

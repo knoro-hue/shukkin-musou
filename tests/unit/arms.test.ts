@@ -99,7 +99,6 @@ describe('武器の成長', () => {
     expect(unlock(l, 'fists', 'zeal1')).toContain('レベル2');
     armState(l, 'fists').rank = RANK_MAX;
     for (const n of NODE_IDS) expect(unlock(l, 'fists', n), n).toBe('');
-    expect(unlock(l, 'fists', 'arte')).not.toBe('');
     expect(armOf(armState(l, 'fists'), 'fists').gifts).toEqual(GIFTS.fists.map((q) => q.id));
   });
   it('どの武器にも名前が5つと、能力が3つあり、名前が重ならない', () => {
@@ -110,6 +109,11 @@ describe('武器の成長', () => {
   it('連続技を増やしていた頃の保存は、気力の強化に読み替える', () => {
     const l = reviveLife({ arms: { fists: { rank: 20, nodes: ['combo1', 'combo3', 'gift1'] as never } } } as never);
     expect(l.arms.fists!.nodes).toEqual(['zeal1', 'zeal3', 'gift1']);
+  });
+  it('最終奥義を派生で解放していた人には、代金を1度だけ返す', () => {
+    const l = reviveLife({ money: 100, arms: { fists: { rank: 20, nodes: ['arte', 'zeal1'] as never } } } as never);
+    expect([l.money, l.arms.fists!.nodes]).toEqual([80_100, ['zeal1']]);
+    expect(reviveLife(JSON.parse(JSON.stringify(l))).money).toBe(80_100);
   });
   it('強敵はカケラを落とし、倒すたびに強くなる', () => {
     const l = newLife(1);

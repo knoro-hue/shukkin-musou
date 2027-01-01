@@ -212,6 +212,8 @@ export function reviveArms(l: Life) {
     }
     const was = l.arms[g] as Partial<ArmState> & { bag?: OldPiece[]; use?: number },
       s: ArmState = { ...freshArm(), rank: Math.max(1, Math.min(LR_MAX, Math.floor(was.rank!) || 1)) };
+    // 最終奥義は、はじめから使えるようになった。派生で解放していた人には、その代金を返す
+    if (!l.plus && (was.nodes as string[] | undefined)?.includes('arte')) l.money += 80_000;
     s.nodes = [...new Set((was.nodes ?? []).map((n) => OLD_NODES[n] ?? n))].filter((n) => n in NODES);
     if (Array.isArray(was.bag)) merge(l, s, was.bag, was.use);
     else {

@@ -34,7 +34,7 @@ const BOLT: Element = { kind: 'bolt', a: 0x58b0ff, b: 0xf4fbff },
   /** 撃ち出した弾の色 */ SLUG: Element = { kind: 'light', a: 0xffb050, b: 0xfff4d8 },
   DUST: Element = { kind: 'earth', a: 0x9a9488, b: 0xd0c8b8 },
   /** 投げ落とす火の玉の半径（m） */ BALL = 2.3,
-  /** 頭上に育てる太陽の、高さと半径（m） */ SUN = { y: 14, r: 4.4 },
+  /** 頭上に育てる太陽の、高さと半径（m） */ SUN = { y: 28, r: 4.4 },
   /** 境界・蝕領域の、宙に開く穴の高さと半径（m） */ HOLE = { y: 3.7, r: 2.2 },
   V = new Vector3();
 /** 手や足の、いまの場所 */
@@ -733,7 +733,7 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       if (i % 5 === 0) w.fx.blaze.trace(h, t, p.hue, 0.2, 0.03 + k * 0.06);
     });
   },
-  /** 抜いた刃から、吹雪が前へ吹き荒れる。床は凍り、氷の柱が走る */
+  /** 抜いた刃から、吹雪が前へ吹き荒れる。床は凍る */
   blizzard: ({ F, f, a }) => {
     const { p, w } = F,
       M = w.fx.magic,
@@ -776,19 +776,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       }
       if (i % 6 === 0) w.fx.chill(f.x, 0.3, f.z, 6, 6, 0.9);
     });
-    // 斬った先へ、氷の柱が次々に突き立つ
-    for (let i = 0; i < 12; i++)
-      F.later(0.05 + i * 0.028, () => {
-        const d = -0.3 + i * 0.5,
-          x = (i % 2 ? 1 : -1) * (0.5 + i * 0.13);
-        M.spear(
-          { x: f.x + s * d + c * x, y: -0.1, z: f.z + c * d - s * x },
-          { x: s * 0.4 + c * x * 0.2, y: 1, z: c * 0.4 - s * x * 0.2 },
-          1.5 + (i % 3) * 0.7,
-          0.2 + (i % 2) * 0.08,
-          0,
-        );
-      });
     w.fx.punch(1);
   },
   streak: ({ F: { p, w } }) => {
@@ -2952,7 +2939,7 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     often(F, n, 0.016, (i) => {
       const k = i / n,
         r = SUN.r * (1 - (1 - k) ** 2.2),
-        y = SUN.y - (1 - k) * 6;
+        y = SUN.y - (1 - k) * 12;
       w.fx.magic.orb(2, 2, p.x, y, p.z, 0.15 + r, 0xff7a20);
       F.director.mark = { x: p.x, y, z: p.z, r: r + 0.6 };
       const a = rand(0, 6.283),

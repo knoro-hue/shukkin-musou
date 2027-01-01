@@ -27,7 +27,7 @@ export interface FightView {
   attack: string;
   techs: { m: MoveDef; note: string; cost: number; ok: boolean }[];
   items: { id: ItemId; name: string; note: string; n: number }[];
-  /** 最終奥義。known は派生で解放したか */ arte: { name: string; known: boolean; ok: boolean };
+  /** 最終奥義 */ arte: { name: string; ok: boolean };
   /** 猫の番に選べる手 */ paws: { id: PawId; name: string; note: string; ok: boolean }[];
   /** 猫の通常攻撃の説明 */ punch: string;
   cat: string;
@@ -144,7 +144,7 @@ export abstract class CommandUi extends BattleUi {
       v.style,
       v.target,
       v.many,
-      v.arte.name + v.arte.known + v.arte.ok,
+      v.arte.name + v.arte.ok,
       v.phase === 'cat' && v.paws.map((q) => q.id + q.note).join(),
       v.flee,
       v.techs.map((t) => t.m.name + t.ok + t.cost).join(),
@@ -198,7 +198,7 @@ export abstract class CommandUi extends BattleUi {
           'special',
           glyph(v.style, 'special'),
           '最終奥義',
-          v.arte.ok ? v.arte.name : v.arte.known ? '溜め途中' : '派生で解放',
+          v.arte.ok ? v.arte.name : '溜め途中',
           go({ kind: 'special' }),
           v.arte.ok ? 'ready' : 'off',
         ),

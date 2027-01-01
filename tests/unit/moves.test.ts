@@ -2,8 +2,8 @@ import { ARTES } from '../../src/config/artes';
 import { SPECIALS } from '../../src/config/specials';
 import { ARTS } from '../../src/render/arts';
 import { describe, expect, it } from 'vitest';
-import { FORMS, RANK_MAX } from '../../src/config/arms';
-import { GRAND_TECH, moveList, STYLES, techsOf, TIERS, type MoveDef, type StyleId } from '../../src/config/moves';
+import { FORMS } from '../../src/config/arms';
+import { allTechs, GRAND_TECH, moveList, STYLES, type MoveDef, type StyleId } from '../../src/config/moves';
 import { bladeOf, SWINGS, timeOf } from '../../src/config/swings';
 import { GAP } from '../../src/config/turns';
 import { CLIP_INFO } from '../../src/render/motion';
@@ -13,7 +13,7 @@ const all = Object.entries(STYLES) as [StyleId, (typeof STYLES)[StyleId]][],
   total = (m: MoveDef) => m.dmg * m.hits.length;
 const NAMES: Record<StyleId, string[]> = {
   fists: ['灰燼・双連撃', '断罪の鉄槌', '蒼天昇撃', '瞬歩・剛拳', '絶脈・鎖骨砕', '覇光掌', '無明崩壊'],
-  harisen: ['宵闇・抜閃', '鏡花水月・霞', '天翔兜割', '嵐舞・三日月払', '氷の世界', '一閃', '煉獄殺'],
+  harisen: ['燕返し', '鏡花水月・霞', '天翔兜割', '嵐舞・三日月払', '氷の世界', '一閃', '煉獄殺'],
   rulers: ['螺旋・双刃舞', '千刃・旋風輪', '夜叉・空中乱斬', '双影・背後襲', '十殺陣', '双影十字斬', '九十九乱舞'],
   stapler: [
     '3連装・咆哮',
@@ -79,27 +79,23 @@ describe('武器ごとの技', () => {
       expect(s.attack.cost, id).toBe(0);
     }
   });
-  it('技は武器ごとに6種類（魔導書は8種類）あり、ランクが上がるごとに順に使える。最後は奥義', () => {
+  it('技は武器ごとに6種類（魔導書は8種類）あり、どれも最初から使える。最後は奥義', () => {
     for (const [id, s] of all) {
       const n = id === 'psy' ? 7 : 5;
       expect(s.techs.length, id).toBe(n);
-      expect(techsOf(id, 1).length, id).toBe(n === 7 ? 3 : 2);
-      for (const { rank } of TIERS[n]) expect(techsOf(id, rank).at(-1)!.rank, id).toBe(rank);
-      expect(techsOf(id, RANK_MAX), id).toEqual([...s.techs, GRAND_TECH[id]]);
+      expect(allTechs(id), id).toEqual([...s.techs, GRAND_TECH[id]]);
       const g = GRAND_TECH[id],
         was = s.techs.at(-1)!;
       expect([g.name, g.grand], id).toEqual([SPECIALS[id].name, true]);
-      expect(techsOf(id, g.rank - 1), id).toEqual(s.techs);
       expect(g.cost).toBeGreaterThan(was.cost);
       expect(g.cost).toBeLessThanOrEqual(100);
       expect(g.dmg, id).toBeGreaterThan(was.area === g.area ? total(was) : 0);
     }
   });
-  it('上の段の技ほど、気力を多く使い、ランクが高く、強い', () => {
+  it('上の段の技ほど、気力を多く使い、強い', () => {
     for (const [id, s] of all) {
       for (let i = 1; i < s.techs.length; i++) {
         expect(s.techs[i].cost, `${id} ${s.techs[i].name}`).toBeGreaterThan(s.techs[i - 1].cost);
-        expect(s.techs[i].rank, `${id} ${s.techs[i].name}`).toBeGreaterThanOrEqual(s.techs[i - 1].rank);
       }
       expect(s.techs.at(-1)!.cost).toBeLessThanOrEqual(100);
       const solo = s.techs.filter((m) => m.area === 'one').map(total);

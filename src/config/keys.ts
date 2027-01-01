@@ -643,6 +643,11 @@ export function poseAt(name: KeyId, t: number): KeyPose {
 }
 /** 二刀を逆手に持っている間か。十殺陣は、最後のX斬りの前に順手へ持ち替える */
 export const reversed = (id: KeyId, t: number) => id === 'backhand' || (id === 'fusatsu' && t < PACE.fusatsu(RIGHTEN));
+/** その時刻に、右手の刃先を向ける方向。決めていない姿勢では null */
+export function edgeAt(id: KeyId, t: number): V3 | null {
+  const K: readonly Key[] = KEYS[id as Named] ?? [];
+  return K[0]?.edge ? ([0, 1, 2].map((j) => curve(K, t, (k) => k.edge![j])) as unknown as V3) : null;
+}
 /** 銃の姿勢か。刃と銃では、握りから見た向きが違う */
 export const gunned = (id: KeyId) => id in GUN_KEYS;
 /** 「key:」で始まる姿勢の名前から、手付けの姿勢の id を取り出す。それ以外は null */

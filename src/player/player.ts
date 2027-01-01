@@ -172,13 +172,9 @@ export class Player {
         this.fury + v * (1 + this.traits.fury) * (1 + this.fx('fury')),
       );
   }
-  /** 最終奥義を、武器の派生で解放しているか */
-  get arteKnown() {
-    return this.arm.nodes.includes('arte');
-  }
   /** 最終奥義を出せるか */
   get arteReady() {
-    return this.fury >= this.furyCost && this.arteKnown;
+    return this.fury >= this.furyCost;
   }
   /** 武器の特殊効果の強さ。付いていなければ 0 */
   fx(id: FxId) {
@@ -905,6 +901,7 @@ export class Player {
     this.model.floor = this.floor;
     this.hold(dt);
     if (dt > 0) this.model.update(dt);
+    this.weapon?.held.face(dt);
     this.streak(dt);
   }
   /** 主人公選びの見本。渡した技を順に見せる。終わったら true */

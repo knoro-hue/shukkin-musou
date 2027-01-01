@@ -196,6 +196,8 @@ export type CueId =
   | 'feet'
   | 'verdict';
 type StageShot =
+  /** V の字の斬り返しを、相手の斜め後ろから */
+  | 'vee'
   | 'titan'
   | 'titanB'
   | 'titanC'
@@ -1004,30 +1006,29 @@ export const STAGES = {
     end: 6.3,
   }),
   // --- 太刀 ---
-  bassen: timed(PACE.bassen, {
-    keys: 'bassen',
+  tsubame: {
+    keys: 'tsubame',
     gap: 3.6,
-    ref: 'flat',
-    fast: 1.2,
+    ref: 'cross',
+    fast: 2.4,
     path: [
-      { t: 0, z: -3.6, x: 0.1, y: 0, face: 0 },
-      { t: 0.2, z: -1.75, x: 0.45, e: 1 },
-      { t: 0.3, z: -0.15, x: 0.72, e: 1 },
-      { t: 0.42, z: 1.9, x: 0.6, e: 1 },
-      { t: 0.8, z: 3.1, x: 0.4, e: -3 },
+      { t: 0, z: -3.6, x: 0, y: 0, face: 0 },
+      { t: 0.11, z: -1.5, e: 1 },
+      { t: 0.3, z: -1.3, e: -2 },
+      { t: 0.52, z: -1.3 },
+      { t: 0.64, z: -1.12, e: 1 },
     ],
-    hits: [{ at: 0.3, whip: 0.1, stop: 0.13, show: 'chin', fling: [0.6, 4.6] }],
-    cuts: [
-      { t: 0, shot: 'pass', side: -1 },
-      { t: 0.8, shot: 'calm', side: -1, blend: 0.4 },
+    hits: [
+      { at: 0.3, whip: 0.1, stop: 0.07, show: 'cut' },
+      { at: 0.64, whip: 0.1, stop: 0.15, show: 'chin', fling: [0.8, 6.4] },
     ],
+    cuts: [{ t: 0, shot: 'vee' }],
     cues: [
       [0, 'ghost'],
-      [0.3, 'streak'],
-      [0.44, 'dust'],
+      [0.12, 'dust'],
     ],
-    end: 1.6,
-  }),
+    end: 1.7,
+  },
   kabuto: brisk(PACE.kabuto, {
     keys: 'kabuto',
     gap: 2,

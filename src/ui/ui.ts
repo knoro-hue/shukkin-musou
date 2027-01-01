@@ -26,6 +26,7 @@ import { WEAPONS, type GearId } from '../config/weapons';
 import { LIFE } from '../config/life';
 import { dateOf, nextOf, signed, titleOf, WEEKS, weekOf, yen, type Life } from '../life/life';
 import { glyph } from './glyphs';
+import { install, installed, installSteps } from './install';
 import { Palette } from './palette';
 import type { CatActions } from './catui';
 import type { GearTab, WearActions } from './wearui';
@@ -67,6 +68,7 @@ export interface MenuActions {
   continueRun(): void;
   /** もう一方の保存の続き */ other(): void;
   practice(): void;
+  /** 木人で技を試す */ dojo(): void;
   /** テストモードを開く / 試している間か */ tests(): void;
   testing(): boolean;
   settings(s: Settings): void;
@@ -96,53 +98,107 @@ export class Ui extends TestUi {
   cover(go: () => void) {
     const again = () => this.cover(go);
     this.open(
-      `<div class="keyart"></div><img class="logo" src="${LOGO}" alt="${WORLD.title}${WORLD.titleNote}"><button class="go" data-a="go">スタート</button><button class="rights" data-a="rights">権利表記</button><small>&copy;2027 ${WORLD.title}</small>`,
+      `<div class="keyart"></div><img class="logo" src="${LOGO}" alt="${WORLD.title}${WORLD.titleNote}"><button class="go" data-a="go">スタート</button><div class="foot">${installed() ? '' : '<button data-a="home">ホームに追加</button>'}<button data-a="rights">権利表記</button></div><small>&copy;2027 ${WORLD.title}</small>`,
       'cover',
-      { go, rights: () => this.credits(again, '権利表記') },
+      {
+        go,
+        rights: () => this.credits(again, '権利表記'),
+        home: () => install() || this.homeGuide(again),
+      },
+    );
+  }
+  /** ホーム画面に追加する手順 */
+  private homeGuide(back: () => void) {
+    this.open(
+      `<h2>ホームに追加</h2><p>次からは、主人公の顔のアイコンを押すだけで、画面いっぱいに開ける</p><div class="help steps">${installSteps()
+        .map((t, i) => `<b>${i + 1}</b><span>${t}</span>`)
+        .join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      'dark',
+      { back },
     );
   }
   /** 題名の絵で画面が覆われ、奥の街を描かなくてよいか */
   get covered() {
     return !!this.sheet?.el.matches('.cover, .front');
   }
+  /** 題名のメニュー。続きからを一番大きく、遊ぶのに要る4つだけを並べる */
   title(a: MenuActions, run: Kept | null, shelf: Kept | null, s: Settings) {
     const again = () => this.title(a, run, shelf, s),
-      kept = (plus: boolean) => [run, shelf].some((q) => q?.plus === plus),
-      name = { new: run ? 'はじめから' : '出勤する', plus: '強くてニューゲーム' };
-    let armed = '';
-    const begin = (id: 'new' | 'plus') => () => {
-        const plus = id === 'plus';
-        // 同じ始め方の保存があるときだけ、消す前に確かめる
-        if (!kept(plus) || armed === id) {
-          a.start(plus);
-          return;
-        }
-        for (const k of ['new', 'plus'] as const)
-          el.querySelector(`[data-a=${k}]`)!.innerHTML = k === id ? '保存を消す<small>もう一度タップ</small>' : name[k];
-        armed = id;
+      item = (id: string, name: string, en: string, note = '', big = false) =>
+        `<button class="item${big ? ' big' : ''}" data-a="${id}"><b>${name}</b><i>${en}</i>${note ? `<small>${note}</small>` : ''}</button>`,
+      begin = this.begin(a, run, shelf, false);
+    this.open(
+      `<div id="logo"><img src="${LOGO}" alt="${WORLD.title}${WORLD.titleNote}"></div>
+      <div class="to-side menu">${
+        run
+          ? item('cont', '続きから', 'CONTINUE', run.note, true) + item('new', 'はじめから', 'NEW GAME')
+          : item('new', 'はじめから', 'NEW GAME', '', true)
+      }${item('set', '環境設定', 'SETTINGS')}${item('dev', '開発者モード', 'DEVELOPER')}</div>`,
+      'front',
+      {
+        // ふつうと「強くて」の両方の保存があれば、どちらを続けるか選ぶ
+        cont: () => (shelf ? this.saves(a, run!, shelf, again) : a.continueRun()),
+        new: begin,
+        set: () => this.settings(a, s, again),
+        dev: () => this.developer(a, run, shelf, again),
       },
-      el = this.open(
-        `<div id="logo"><img src="${LOGO}" alt="${WORLD.title}${WORLD.titleNote}"></div>
-      ${run ? `<button class="btn main" data-a="cont">つづきから<small>${run.note}</small></button>` : `<button class="btn main" data-a="new">${name.new}</button>`}
-      ${shelf ? `<button class="btn" data-a="other">${shelf.plus ? '強くての続き' : 'ふつうの続き'}<small>${shelf.note}</small></button>` : ''}
-      <div class="row">${run ? `<button class="btn" data-a="new">${name.new}</button>` : ''}<button class="btn" data-a="plus">${name.plus}</button></div>
-      <div class="row"><button class="btn" data-a="style">キャラ設定</button><button class="btn" data-a="test">テストモード</button></div>
-      <div class="row"><button class="btn" data-a="roster">エグゼクティブ名簿</button><button class="btn" data-a="set">設定</button></div>`,
-        'front',
-        {
-          cont: () => a.continueRun(),
-          other: () => a.other(),
-          new: begin('new'),
-          plus: begin('plus'),
-          style: () => {
-            this.tab = 'color';
-            a.edit();
-          },
-          test: () => a.tests(),
-          roster: () => this.roster(again),
-          set: () => this.settings(a, s, again),
+    );
+  }
+  /** 新しく始める。同じ始め方の保存があるときだけ、消す前に確かめる */
+  private begin(a: MenuActions, run: Kept | null, shelf: Kept | null, plus: boolean) {
+    let armed = false;
+    return () => {
+      if (armed || ![run, shelf].some((q) => q?.plus === plus)) {
+        a.start(plus);
+        return;
+      }
+      armed = true;
+      const b = this.sheet!.el.querySelector(`[data-a=${plus ? 'plus' : 'new'}]`)!;
+      b.classList.add('armed');
+      b.innerHTML = '<b>保存を消す</b><small>もう一度押すと、最初から始まる</small>';
+    };
+  }
+  /** 続ける保存を選ぶ */
+  private saves(a: MenuActions, run: Kept, shelf: Kept, back: () => void) {
+    const row = (id: string, q: Kept) =>
+      `<button class="btn" data-a="${id}">${q.plus ? '強くての続き' : 'ふつうの続き'}<small>${q.note}</small></button>`;
+    this.open(
+      `<h2>続きから</h2><div class="list">${row('cont', run)}${row('other', shelf)}</div><button class="btn main" data-a="back">もどる</button>`,
+      'dark',
+      { back, cont: () => a.continueRun(), other: () => a.other() },
+    );
+  }
+  /** 開発者モード。技や相手を試す所と、確かめるための道具をまとめる */
+  private developer(a: MenuActions, run: Kept | null, shelf: Kept | null, back: () => void) {
+    const again = () => this.developer(a, run, shelf, back),
+      row = (id: string, name: string, note: string) =>
+        `<button class="btn" data-a="${id}">${name}<small>${note}</small></button>`;
+    this.open(
+      `<h2>開発者モード</h2><div class="list">${row('dojo', '木人モード', '全部の技を試して、感想を書く')}${row('test', 'ボス戦・自宅を試す', '相手と強さを選べる。保存には残らない')}${row('plus', '強くてニューゲーム', 'お金とカケラがなくならない')}${row('style', 'キャラ設定', '髪と服の色を替える')}${row('roster', 'エグゼクティブ名簿', '幹部の一覧')}</div>
+      <div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div>
+      <div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>
+      <button class="btn main" data-a="back">もどる</button>`,
+      'dark',
+      {
+        back,
+        dojo: () => a.dojo(),
+        test: () => a.tests(),
+        plus: this.begin(a, run, shelf, true),
+        style: () => {
+          this.tab = 'color';
+          a.edit();
         },
-      );
+        roster: () => this.roster(again),
+        check: () => {
+          nextCheck();
+          again();
+        },
+        panel: () => {
+          CHECK.panel = !CHECK.panel;
+          again();
+        },
+      },
+    );
   }
   /** 題名の「キャラ設定」から開いているか。武器は、出勤するときに選ぶ */ editing = false;
   /** 色を選んでいるか */ get onColor() {
@@ -233,15 +289,11 @@ export class Ui extends TestUi {
   private moves(back: () => void) {
     const id = this.today().life.gear,
       st = STYLES[WEAPONS[id].style];
-    const rank = this.today().life.arms[id]?.rank ?? 1;
     this.open(
       `<h2>技表</h2><p><b class="rk">${st.name}</b>　${st.note}</p><div class="combos arts">${moveList(
         WEAPONS[id].style,
       )
-        .map(
-          ([k, n, note, need, read]) =>
-            `<span>${k}</span><b class="${need > rank ? 'yet' : ''}">${n}<small>${need > rank ? `レベル${need}で覚える` : `${read ? `${read}<br>` : ''}${note}`}</small></b>`,
-        )
+        .map(([k, n, note, read]) => `<span>${k}</span><b>${n}<small>${read ? `${read}<br>` : ''}${note}</small></b>`)
         .join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark wide',
       { back },
@@ -712,7 +764,10 @@ export class Ui extends TestUi {
         draw();
       };
     this.open(
-      `<h2>設定</h2>${sw('leftHand', '利き手（画面を左右反転）', '左利き', '右利き')}<div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div>${sw('voice', '声')}${KINDS.map((k) => `<div class="set">画質：${PARTS[k]}<button class="btn sw on" data-a="q-${k}">${GRADE3[s.parts[k]]}</button></div>`).join('')}<div class="set">上限fps<button class="btn sw on" data-a="cap">${s.cap}</button></div>${sw('fxaa', '輪郭をなめらかに（FXAA）')}${sw('fps', 'fpsの表示')}${sw('shake', '強い光と反転')}${sw('vibrate', '振動（対応端末のみ）')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${GLOSS.map((t, i) => `<div class="set">ツヤ：${t}<button class="btn sw ${s.gloss[i] ? 'on' : ''}" data-a="g${i}">${['なし', '控えめ', '標準', '強め'][s.gloss[i]]}</button></div>`).join('')}<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div>${`<div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>`}<div class="row"><button class="btn" data-a="again">画面を再読み込み</button><button class="btn" data-a="cred">素材の出典</button></div>${play ? '<div class="row"><button class="btn" data-a="help">操作</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="hair">姿</button></div><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>' : ''}<button class="btn main" data-a="back">もどる</button>`,
+      `<h2>${play ? '設定' : '環境設定'}</h2>
+      <h3>画質</h3>${KINDS.map((k) => `<div class="set">${PARTS[k]}<button class="btn sw on" data-a="q-${k}">${GRADE3[s.parts[k]]}</button></div>`).join('')}<div class="set">上限fps<button class="btn sw on" data-a="cap">${s.cap}</button></div>${sw('fxaa', '輪郭をなめらかに（FXAA）')}${GLOSS.map((t, i) => `<div class="set">ツヤ：${t}<button class="btn sw ${s.gloss[i] ? 'on' : ''}" data-a="g${i}">${['なし', '控えめ', '標準', '強め'][s.gloss[i]]}</button></div>`).join('')}${sw('shake', '強い光と反転')}
+      <h3>音</h3><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div>${sw('voice', '声')}
+      <h3>操作と表示</h3>${sw('leftHand', '利き手（画面を左右反転）', '左利き', '右利き')}${sw('vibrate', '振動（対応端末のみ）')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${sw('fps', 'fpsの表示')}${play ? `<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div><div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="again">画面を再読み込み</button><button class="btn" data-a="cred">素材の出典</button></div>${play ? '<div class="row"><button class="btn" data-a="help">操作</button><button class="btn" data-a="mark">属性</button><button class="btn" data-a="hair">姿</button></div><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>' : ''}<button class="btn main" data-a="back">もどる</button>`,
       'dark',
       acts,
     );

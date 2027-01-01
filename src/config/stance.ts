@@ -97,8 +97,9 @@ export const STANCES: Record<StyleId, Stance> = {
   },
   psy: {
     idle: 'mind',
-    gripOffset: { p: [0.004, 0, 0], r: [0, 0, 0] },
-    thrustGrip: { p: [0.004, 0, 0], r: [0, 0, 0] },
+    // 手のひらの上に、表紙を下・紙の面を上にして載せる
+    gripOffset: { p: [0.006, 0, 0], r: [0, PI, 0] },
+    thrustGrip: { p: [0.006, 0, 0], r: [0, PI, 0] },
     hipsOffset: { z: 0.02, y: 0, pitch: 0 },
     stanceWidth: 1,
     kneeBendBias: 0.3,

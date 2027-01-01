@@ -2087,7 +2087,7 @@ button {
 }
 .sheet.front:not(.dim):not(.dark):not(.pick):not(.hub) {
   background:
-    linear-gradient(#060b1420 20%, #060b14a0 52%, #060b14f0 74%),
+    linear-gradient(#060b1400 46%, #060b14a6 66%, #060b14f2 92%),
     url('/title/cover.webp') 50% 30% / cover;
 }
 .sheet.cover:not(.dim):not(.dark):not(.pick):not(.hub) {
@@ -2126,29 +2126,117 @@ button {
   transform: translateX(-50%);
   pointer-events: none;
 }
-/* 題名の一覧のボタンも、枠で囲まない。濃淡の帯だけで押せる所を示す */
-.front .btn {
+/* 題名のメニュー。枠を付けず、大きさの差と、斜めに差す光の帯で見せる */
+.front .menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -14px;
+}
+.front .item {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: 14px;
+  min-height: 54px;
+  padding: 10px 20px 10px 30px;
   border: 0;
-  background: linear-gradient(90deg, #0a152400, #10223cc8 18% 82%, #0a152400);
-  text-shadow: 0 1px 4px var(--void);
+  background: none;
+  color: #fff;
+  text-align: left;
+  text-shadow:
+    0 0 3px var(--void),
+    0 2px 10px var(--void);
+  animation: glide 0.5s cubic-bezier(0.15, 0.9, 0.25, 1) backwards;
 }
-.front [data-a='roster'] {
-  font-size: 16px;
-  letter-spacing: 0;
-  white-space: nowrap;
+.front .item:nth-child(2) {
+  animation-delay: 0.07s;
 }
-.front .btn.main {
-  background: linear-gradient(90deg, #ffffff00, #eaf4ffe6 22% 78%, #ffffff00);
-  text-shadow: none;
+.front .item:nth-child(3) {
+  animation-delay: 0.14s;
 }
-.front .btn:active {
-  background: linear-gradient(90deg, #ffffff00, var(--ice) 22% 78%, #ffffff00);
+.front .item:nth-child(4) {
+  animation-delay: 0.21s;
+}
+@keyframes glide {
+  from {
+    opacity: 0;
+    transform: translateX(-46px);
+  }
+}
+.front .item b {
+  font: 700 21px/1.2 var(--mincho);
+  letter-spacing: 0.14em;
+}
+.front .item i {
+  font: 400 14px/1 var(--latin);
+  letter-spacing: 0.22em;
+  color: var(--ice);
+  opacity: 0.75;
+}
+.front .item small {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  font: 500 14px/1.3 var(--gothic);
+  opacity: 0.9;
+}
+/* 続きから。左から差す光の帯の上に、いちばん大きく置く */
+.front .big {
+  padding: 18px 20px 18px 30px;
+  margin-bottom: 12px;
+}
+.front .big::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(100deg, #3f9bf0d0, #2f6fd48c 44%, #2f6fd400 88%);
+  clip-path: polygon(0 0, 100% 0, 93% 100%, 0 100%);
+}
+.front .big::after {
+  content: '';
+  position: absolute;
+  left: 30px;
+  right: 24%;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #e8f6ff, #7fc8ff00);
+  transform-origin: 0 50%;
+  animation: beam 2.6s ease-in-out infinite alternate;
+}
+@keyframes beam {
+  from {
+    opacity: 0.45;
+    transform: scaleX(0.6);
+  }
+}
+.front .big b {
+  color: #fff;
+  font-size: 40px;
+  letter-spacing: 0.08em;
+}
+.front .item:active,
+.front .item.armed {
+  background: linear-gradient(90deg, #cfe8ff66, #cfe8ff00 80%);
+}
+/* 開発者モードと、続きの選び方。縦に並べる */
+.steps {
+  gap: 14px 12px;
+  font-size: 17px;
+}
+.list {
+  display: grid;
+  gap: 8px;
 }
 /* 枠も地も付けず、字と光だけで見せる */
-.cover :is(.go, .rights) {
+.cover :is(.go, .foot) {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+}
+.cover :is(.go, .foot button) {
   background: none;
   border: 0;
   color: #fff;
@@ -2185,9 +2273,14 @@ button {
   animation: none;
   text-shadow: 0 0 22px #fff;
 }
-.cover .rights {
+.cover .foot {
+  display: flex;
+  gap: 12px;
   bottom: calc(var(--sb) + 6.4cqh);
+}
+.cover .foot button {
   min-width: 150px;
+  white-space: nowrap;
   min-height: 46px;
   font: 500 16px/1 var(--gothic);
   letter-spacing: 0.2em;

@@ -978,6 +978,17 @@ export const SHOTS = {
       fov: [50, 46],
       sec: 0.5,
     }),
+    /** V の字の斬り返し。相手の斜め後ろの低い所から、主人公の正面と刃の道筋を見せる */ vee: s({
+      see: ['hero', 'foe'],
+      yaw: [2.5, 2.3],
+      dist: [4.4, 4],
+      height: [1.1, 1.1],
+      on: [0.35, 0.35],
+      look: [1.15, 1.15],
+      fov: [50, 48],
+      tall: 0.5,
+      sec: 0.9,
+    }),
     /** すれ違い。真横から、抜ける先まで広く */ pass: s({
       yaw: [1.5, 1.72],
       dist: [4.3, 4.6],
@@ -1326,6 +1337,7 @@ export class Director {
     }
     f.shift = 0;
     f.roll = 0;
+    f.free = !!q.low && !!q.see?.includes('mark');
     if (this.ride) {
       const E = this.eye,
         S = this.see;

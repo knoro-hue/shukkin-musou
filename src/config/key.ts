@@ -15,6 +15,7 @@ export interface Key {
   toe?: readonly [number, number];
   /** 左右の刃を向ける方向。省くと、握りのまま */ bL?: V3;
   bR?: V3;
+  /** 右手の刃の、切れる側（刃先）を向ける方向。省くと、握りのまま */ edge?: V3;
   /** 出来上がった姿勢を、腰を中心に丸ごと回す。[前へ倒す, 体の軸まわりに回す] */ tilt?: readonly [number, number];
   /** ひじを逃がす向き。左右とも、外側を +x と書く */ eL?: V3;
   eR?: V3;
@@ -39,6 +40,7 @@ const side = (v?: V3): V3 | undefined => v && [-v[0], v[1], v[2]],
 export const flip = (k: Part): Part => {
   const q: Record<string, unknown> = {
     ...k,
+    edge: side(k.edge),
     hip: side(k.hip),
     turn: spin(k.turn),
     chest: spin(k.chest),
@@ -73,7 +75,6 @@ const retime = (P: readonly (readonly [number, number])[]) => (t: number) => {
 };
 /** 溜めを削り、動きを速めた技の、時刻の付け替え。姿勢と台本で同じものを使う */
 export const PACE = {
-  /** 全体を1.2倍の速さに */ bassen: (t: number) => t / 1.2,
   /** 全体を2倍の速さに。初めの右を打つ前だけ、体をひねり切って0.5秒ためる */
   kaijin: (t: number) => (t <= 0.215 ? t / 2 : t < 0.24 ? 0.1075 + (t - 0.215) * 20.5 : t / 2 + 0.5),
   /** 初めの気の溜めを、1秒長く */

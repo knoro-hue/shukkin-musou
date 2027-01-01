@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { uncorrected } from '../config/check';
 import { twinGuns } from '../config/gunkeys';
+import { edgeAt, keyOf, keyTime } from '../config/keys';
 import { postureOf } from '../config/posture';
 import { GRIP, STANCES, VICTORY, type Holster, type Socket } from '../config/stance';
 import { WEAPONS, type WeaponId } from '../config/weapons';
@@ -373,6 +374,29 @@ export class Held {
     }
     if (this.takeT >= 0 && (this.takeT += dt) > VICTORY.settle) this.takeT = -1;
   }
+  /** 手首を返す。刃の伸びる向きはそのまま、刃先（+z）を姿勢の決めた方向へ回す */
+  /** 腕の骨が動いた後に呼ぶ。前のコマの手の向きで決めると、速い振りで刃先がずれる */
+  face(dt: number) {
+    const hold = this.mounts.find((q) => q.side === 'R');
+    if (!hold || this.stowed) return;
+    const { equip, part } = hold,
+      m = this.model,
+      id = keyOf(m.poseName),
+      want = id && edgeAt(id, keyTime(m.poseName, m.poseT));
+    let to = this.wrist;
+    if (want) {
+      P.set(want[0], want[1], want[2]).applyQuaternion(m.group.quaternion);
+      // 手と握りから見た向きに直し、刃の軸のまわりの角度だけを取り出す
+      P.applyQuaternion(equip.parent!.getWorldQuaternion(QC).multiply(equip.quaternion).invert());
+      if (Math.hypot(P.x, P.z) > 0.15) to = Math.atan2(P.x, P.z);
+    }
+    // 刃は数コマで大きく回るので、遅れを付けずに合わせる。姿勢の出入りだけ、なめらかにつなぐ
+    if (want) this.wrist = to;
+    this.turnK = clamp(this.turnK + (want ? dt : -dt) / 0.08, 0, 1);
+    if (this.turnK) part.quaternion.setFromAxisAngle(P.set(0, 1, 0), this.wrist * this.turnK);
+  }
+  /** 刃の軸のまわりに、刃先を回す角度と、その効き（0〜1） */ private wrist = 0;
+  private turnK = 0;
   /** 溜めと余韻で、武器が顔と目線をふさがないように傾ける。振り抜く一瞬（hot）は軌道を変えない */
   private avert(equip: THREE.Group, dt: number, hot: boolean) {
     const m = this.model,

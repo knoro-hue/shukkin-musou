@@ -171,8 +171,12 @@ const groups = {
         await sleep(300);
         await d.button('[data-a=back]');
         await sleep(300);
+        await d.button('[data-a=dev]');
+        await sleep(350);
         await d.button('[data-a=roster]');
         await look('roster');
+        await d.button('[data-a=back]');
+        await sleep(300);
         await d.button('[data-a=back]');
         await sleep(300);
         await d.button('[data-a=new]');
@@ -2105,6 +2109,8 @@ groups['殴るの念押しと強くて'] = async (n) => {
   );
   ok(`${n} 間を置いた2回目で殴る`, r.twice === 'encounter', JSON.stringify(r));
   await d.page.evaluate(() => __game.toTitle());
+  await d.button('[data-a=dev]');
+  await sleep(350);
   await d.button('[data-a=plus]');
   await d.page.waitForSelector('[data-a=go]');
   const fit = await d.page.evaluate(() =>
@@ -2276,7 +2282,7 @@ groups['猫の番と、奥義の技・最終奥義'] = async (n) => {
       const arte = w.events.arte;
       w.events.arte = (...a) => ((cut = a[0]), arte(...a));
       out.early = F.blocked({ kind: 'special' });
-      // 奥義と最終奥義を覚えた武器にする
+      // 威力の差が出るよう、育てた武器にする
       const arm = { ...p.arm, rank: 20 };
       Object.defineProperty(p, 'arm', { get: () => arm, configurable: true });
       const m = F.techs.at(-1);
@@ -2284,7 +2290,6 @@ groups['猫の番と、奥義の技・最終奥義'] = async (n) => {
       run(20, () => ((top = Math.max(top, w.cat.model.group.scale.x)), F.phase === 'command' && F.rounds > 1));
       Object.assign(out, { cut, name: m.grand && m.name, top, did: was - f.hp, gauge: p.gauge, kept: p.fury });
       p.gauge = p.fury = 100;
-      arm.nodes = ['arte'];
       p.fury = 200;
       out.again = F.choose({ kind: 'special' });
       run(20, () => F.phase === 'command' && F.rounds > 2);
@@ -2295,7 +2300,7 @@ groups['猫の番と、奥義の技・最終奥義'] = async (n) => {
     ok(`${t} 猫の番に、手を選べる`, /punch/.test(o.rows) && /paw/.test(o.rows) && /watch/.test(o.rows), o.rows);
     ok(`${t} 猫パンチが当たり、猫の番に自分の手は出せない`, !o.punch && o.hurt > 5 && !!o.wrong, JSON.stringify(o));
     ok(
-      `${t} 奥義を最後の技として気力で出せる。最終奥義は解放後に、闘気100で出せる`,
+      `${t} 奥義を最後の技として気力で出せる。最終奥義は最初から、闘気100で出せる`,
       !o.unit &&
         o.cut === o.name &&
         o.did > 100 &&
@@ -2539,6 +2544,8 @@ groups['木人道場'] = async (n) => {
     d = await phone(s.url, { save });
   const kept = () => d.page.evaluate(() => localStorage.getItem('shukkin-musou-save')),
     before = await kept();
+  await d.button('[data-a=dev]');
+  await sleep(350);
   await d.button('[data-a=test]');
   await d.button('[data-a=dojo]');
   await d.page.waitForFunction(() => __game.dojo.on && __game.mode === 'play', null, { timeout: 90000 });

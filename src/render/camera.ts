@@ -24,6 +24,7 @@ export interface Focus {
   /** 画角と傾き */ fov?: number;
   roll?: number;
   /** なめらかに追わず、この位置へそのまま置く */ hard?: boolean;
+  /** 戦いの場の外まで引いてよい */ free?: boolean;
 }
 
 /**
@@ -187,7 +188,7 @@ export class CameraRig {
         d = f.dist - this.pull;
       }
       this.v.set(f.x + Math.sin(y) * d + Math.cos(y) * sd, f.height, f.z + Math.cos(y) * d - Math.sin(y) * sd);
-      if (fight) {
+      if (fight && !f.free) {
         // 戦いの場の壁の外へは出ない
         const r = Math.hypot(this.v.x, this.v.z);
         if (r > CAMERA.ring) {

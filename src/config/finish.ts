@@ -103,7 +103,7 @@ export const WEAPON_FINISH: Record<StyleId, readonly FinishVfx[]> = {
     wave('self', 280, 12, { n: 7, size: 1.9, crack: true }),
   ],
   harisen: [
-    slash('ice', 70, 6, { n: 1, tilt: 0.05 }),
+    slash('ice', 70, 6, { n: 1, tilt: 0.95, size: 1.2 }),
     slash('ice', 90, 8, { n: 2, tilt: 0.06, fan: 0.05, size: 1.3 }),
     slash('ice', 120, 9, { n: 1, tilt: 1.57, size: 1.4 }),
     slash('ice', 90, 9, { n: 4, tilt: 0, fan: 0.5, size: 1.2 }),

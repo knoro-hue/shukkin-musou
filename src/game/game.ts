@@ -318,6 +318,7 @@ export class Game extends MenuFlow {
       },
       title: () => this.toTitle(),
       tests: () => this.openTests(),
+      dojo: () => this.openDojo(),
       testing: () => !!this.testing,
       practice: () => {
         this.resume();
@@ -1060,7 +1061,6 @@ export class Game extends MenuFlow {
       items: held(this.life).map(({ id, n }) => ({ id, n, name: ITEMS[id].name, note: itemNote(id) })),
       arte: {
         name: p.finisher('arte').name,
-        known: p.arteKnown,
         ok: !F.blocked({ kind: 'special' }),
       },
       paws: pawMenu(this.life.cat, w.cat.s).map((id) => {

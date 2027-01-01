@@ -3,7 +3,7 @@ import { audio, vibrate } from '../audio/audio';
 import type { World } from '../combat/world';
 import type { FoeAct } from '../config/enemies';
 import { ITEMS, type ItemId } from '../config/items';
-import { techsOf, type MoveDef } from '../config/moves';
+import { allTechs, type MoveDef } from '../config/moves';
 import { ABILITY } from '../config/crystal';
 import { CHECK } from '../config/check';
 import { TEXT } from '../config/dialogue';
@@ -193,7 +193,6 @@ export class Fight {
       return `${TEXT.sealed[c.kind]}。あと${this.sealed[c.kind]}番`;
     if (c.kind === 'tech' && !this.w.practice && p.gauge < this.cost(c.m)) return '気力が足りない';
     if (c.kind === 'special') {
-      if (!p.arteKnown) return '武器の派生で、最終奥義を解放すると使える';
       if (!p.arteReady || this.w.practice === 'calm') return `闘気が${p.furyCost}たまると使える`;
     }
     if (c.kind === 'paw' && this.rest(c.id)) return `あと${this.rest(c.id)}番休む`;
@@ -210,7 +209,7 @@ export class Fight {
     return Math.round((m.cost * p.thrift * (p.has('zeal4') ? BOOST.thrift : 1)) / p.arm.skill);
   }
   get techs() {
-    return techsOf(this.p.styleId, this.p.arm.rank);
+    return allTechs(this.p.styleId);
   }
   get attack() {
     return this.p.style.attack;

@@ -246,8 +246,8 @@ export abstract class MenuFlow extends BattleFlow {
   protected playDemo(real: number) {
     const d = this.demo!,
       p = this.player,
-      // 攻撃のあと、はじめから使える技を順に
-      seq = [p.style.attack, ...p.style.techs.filter((m) => m.rank === 1)].flatMap<MoveDef | null>((m) => [m, null]),
+      // 攻撃のあと、軽い技を順に
+      seq = [p.style.attack, ...p.style.techs.slice(0, 3)].flatMap<MoveDef | null>((m) => [m, null]),
       dt = Math.min(real, 0.05);
     this.world.time += dt;
     p.dir = 0.35;
