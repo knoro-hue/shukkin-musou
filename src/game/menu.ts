@@ -76,10 +76,9 @@ export abstract class MenuFlow extends BattleFlow {
     this.ui.title(this.actions, note(store.data.run), note(store.data.shelf), store.data.settings);
   }
 
-  /** 決めてある服装 */
+  /** はじめの服装 */
   protected outfit(): OutfitId {
-    const o = store.data.look?.outfit;
-    return o && o in OUTFITS ? o : 'suit';
+    return 'suit';
   }
   /** いまの姿に決める。続きの保存があれば、その服装も替える */
   protected decide() {

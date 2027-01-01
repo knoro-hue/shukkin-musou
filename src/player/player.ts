@@ -11,7 +11,6 @@ import { BARE, BOOST, FURY, GAP, GUARD } from '../config/turns';
 import { bladeOf, PHASES, timeOf, type Blade, type Phase5, type SwingRef } from '../config/swings';
 import { postureOf } from '../config/posture';
 import { BULKY, STANCES, VICTORY, type VictoryStep } from '../config/stance';
-import type { WinPose } from '../config/victory';
 import { WEAPONS, type GearId, type WeaponId } from '../config/weapons';
 import { audio, vibrate } from '../audio/audio';
 import type { World } from '../combat/world';
@@ -31,7 +30,9 @@ import { Special } from './special';
 import type { P3 } from '../render/blaze';
 import { Trail } from '../render/trail';
 import { graspOf, Held } from '../render/held';
-import { heroModel } from '../render/models';
+import { heroModel, suitName } from '../render/models';
+import type { CharModel } from '../render/rig';
+import { nowWearing } from '../render/people';
 import { AVATAR } from '../render/vrm';
 
 /** 相手に当てる一撃 */
@@ -189,7 +190,7 @@ export class Player {
     return this.gauge >= GIFT.flow.zeal && this.gift('flow');
   }
   /** 声と服を替える */
-  become(hero: HeroId, cut: 'f' | 'm', outfit: string) {
+  become(hero: HeroId, cut: 'f' | 'm', outfit: string, made?: CharModel) {
     this.hero = hero;
     if (this.cut === cut && this.outfit === outfit) return;
     const armed = !!this.weapon,
@@ -198,7 +199,8 @@ export class Player {
     this.model.dispose();
     this.cut = cut;
     this.outfit = outfit;
-    this.model = heroModel(cut, outfit);
+    nowWearing(suitName(cut, outfit));
+    this.model = made ?? heroModel(cut, outfit);
     this.model.closeup = closeup;
     this.model.portrait = true;
     this.w.scene.add(this.model.group);
@@ -318,7 +320,7 @@ export class Player {
     this.model.load = 0;
   }
   /** 勝った後の動き。step は段 */
-  celebrate(step: VictoryStep, win: WinPose) {
+  celebrate(step: VictoryStep) {
     const m = this.model,
       held = this.weapon?.held,
       S = STANCES[this.styleId];
@@ -337,11 +339,13 @@ export class Player {
       held.stow();
     }
     held?.knuckles(false);
+    // 魔導書は手を開いて持つ。腕組みでは、ほかの武器と同じに指を畳む
+    if (m.grasp === 'open') m.grasp = 'hilt';
     // 止め絵。息づかいも、まばたきも、口の動きも入れない
     const { mien, turn, still } = VICTORY;
     m.speech = { vowels: [0, 0, 0, 0, 0], mien };
-    m.nod = [win.chin ?? mien.chin * 0.6, win.face ?? win.cam.yaw * turn, mien.tilt];
-    m.pose(`key:${win.id}`, still, 999);
+    m.nod = [mien.chin, -turn, mien.tilt];
+    m.pose('fold', still, 999);
   }
   /** 向きを変える。max はこのコマで回れる角度 */
   face(dir: number, max: number) {

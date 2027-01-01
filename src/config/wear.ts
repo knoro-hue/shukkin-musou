@@ -145,9 +145,24 @@ const WEAR = W({
   pajamaM: { part: 'top', genre: '部屋着', name: 'もこもこの上着', cloth: '生成りに青灰の太い縞。毛足の長い起毛', price: 0, dye: '#f8f3ea', dye2: '#a9bdd6', print: 'sleep', from: 'knit', shirt: '#fbf8f2', collar: '#f8f3ea', short: -0.03, home: true, style: { front: 'snap', collar: 'point' } },
   pajamapantsM: { part: 'bottom', genre: '部屋着', name: 'もこもこのズボン', cloth: '生成りに青灰の太い縞。ゆったりした形', price: 0, dye: '#f8f3ea', dye2: '#a9bdd6', print: 'sleep2', from: 'tweed', width: 1.16, home: true },
   // --- 大きめのシャツ ---
-  bigwhite: { part: 'top', genre: 'シャツ', name: '白の大きめシャツ', cloth: '肩の落ちた綿のシャツ。前を開けて羽織る', price: 6_800, dye: '#f1f1ee', from: 'knit', shirt: '#f7f7f5', zip: '#dfdfda', hp: 6, speed: 0.02, short: -0.14, loose: true, style: { front: 'open', collar: 'point' } },
-  bigblack: { part: 'top', genre: 'シャツ', name: '黒の大きめシャツ', cloth: 'とろみのある黒。前を開けてTシャツに重ねる', price: 7_800, dye: '#2a2b31', from: 'knit', shirt: '#f2f2f0', zip: '#4a4c56', keen: 0.02, short: -0.14, loose: true, style: { front: 'open', collar: 'point' } },
-  bigbeige: { part: 'top', genre: 'シャツ', name: '砂色の大きめシャツ', cloth: '厚手の綿。上着のように前を開けて着る', price: 8_800, dye: '#c8b594', from: 'knit', shirt: '#f6f5f1', zip: '#8a7452', hp: 10, short: -0.14, loose: true, style: { front: 'open', collar: 'point', pocket: 'chest' } },
+  bigwhite: { part: 'top', genre: '春秋服', name: '白の大きめシャツ', cloth: '肩の落ちた綿のシャツ。前を開けて羽織る', price: 6_800, dye: '#f1f1ee', from: 'knit', shirt: '#aeb2b9', zip: '#dfdfda', hp: 6, speed: 0.02, short: -0.14, loose: true, style: { front: 'open', collar: 'point' } },
+  bigblack: { part: 'top', genre: '春秋服', name: '黒の大きめシャツ', cloth: 'とろみのある黒。前を開けてTシャツに重ねる', price: 7_800, dye: '#2a2b31', from: 'knit', shirt: '#f2f2f0', zip: '#4a4c56', keen: 0.02, short: -0.14, loose: true, style: { front: 'open', collar: 'point' } },
+  bigbeige: { part: 'top', genre: '春秋服', name: '砂色の大きめシャツ', cloth: '厚手の綿。上着のように前を開けて着る', price: 8_800, dye: '#c8b594', from: 'knit', shirt: '#f6f5f1', zip: '#8a7452', hp: 10, short: -0.14, loose: true, style: { front: 'open', collar: 'point', pocket: 'chest' } },
+  // --- 春と秋の、1枚で着る長袖 ---
+  oxfordshirt: { part: 'top', genre: '春秋服', name: '白のオックスフォードシャツ', cloth: '少し厚みのある綿。1枚でさらりと着る', price: 7_200, dye: '#f2f3f2', from: 'knit', zip: '#d6d8d6', speed: 0.03, keen: 0.01, short: -0.1, loose: true, style: { front: 'snap', collar: 'point', bare: true } },
+  saxshirt: { part: 'top', genre: '春秋服', name: '水色の長袖シャツ', cloth: '細かい織りの水色。裾は出して着る', price: 7_200, dye: '#a9c2dc', from: 'knit', zip: '#f0f3f6', speed: 0.02, shard: 0.02, short: -0.1, loose: true, style: { front: 'snap', collar: 'point', bare: true } },
+  stripeshirt: { part: 'top', genre: '春秋服', name: '青い縞のシャツ', cloth: '白と青の縦縞。すっきり見える', price: 7_800, dye: '#6f93c2', from: 'knit', print: 'stripe', zip: '#f0f3f6', speed: 0.02, yen: 0.02, short: -0.1, loose: true, style: { front: 'snap', collar: 'point', bare: true } },
+  bandblack: { part: 'top', genre: '春秋服', name: '黒のバンドカラーシャツ', cloth: '低い立ち襟。とろみのある黒', price: 8_400, dye: '#26272d', from: 'knit', zip: '#4a4c56', keen: 0.02, power: 0.01, short: -0.1, loose: true, style: { front: 'snap', collar: 'stand', bare: true } },
+  linensand: { part: 'top', genre: '春秋服', name: '砂色のリネンシャツ', cloth: '洗いざらしのリネン。風がよく通る', price: 8_200, dye: '#cfc0a4', from: 'knit', zip: '#8a7452', hp: 8, speed: 0.01, short: -0.1, loose: true, style: { front: 'snap', collar: 'point', bare: true } },
+  dungaree: { part: 'top', genre: '春秋服', name: '濃紺のダンガリーシャツ', cloth: '色落ちした藍。胸にふた付きポケット', price: 8_800, dye: '#4d688f', from: 'knit', print: 'denim', zip: '#e6e2d6', hp: 6, guard: 0.01, short: -0.1, loose: true, style: { front: 'snap', collar: 'point', bare: true, pocket: 'chest' } },
+  flannel: { part: 'top', genre: '春秋服', name: '赤い格子のネルシャツ', cloth: '起毛した綿。1枚でも暖かい', price: 7_800, dye: '#a04444', from: 'knit', print: 'tartan', zip: '#e6e2d6', hp: 10, short: -0.1, loose: true, style: { front: 'snap', collar: 'point', bare: true } },
+  gingham: { part: 'top', genre: '春秋服', name: '紺のギンガムシャツ', cloth: '紺と白の小さな格子', price: 7_600, dye: '#3d4f7c', from: 'knit', print: 'gingham', zip: '#f0f3f6', start: 3, speed: 0.01, short: -0.1, loose: true, style: { front: 'snap', collar: 'point', bare: true } },
+  overolive: { part: 'top', genre: '春秋服', name: 'くすんだ緑の羽織りシャツ', cloth: '厚手の綿。白いTシャツに重ねる', price: 9_200, dye: '#6c7354', from: 'knit', shirt: '#f4f3ef', zip: '#3c4030', guard: 0.02, hp: 5, short: -0.12, loose: true, style: { front: 'open', collar: 'point', pocket: 'chest' } },
+  overcheck: { part: 'top', genre: '春秋服', name: '灰の格子の羽織りシャツ', cloth: '灰の格子。黒いTシャツに重ねる', price: 8_800, dye: '#7d838d', from: 'knit', print: 'check', shirt: '#26272d', zip: '#d6d8d6', keen: 0.01, speed: 0.01, short: -0.12, loose: true, style: { front: 'open', collar: 'point' } },
+  longtee: { part: 'top', genre: '春秋服', name: '白の長袖Tシャツ', cloth: '厚手の白い綿。少し大きめ', price: 4_800, dye: '#f3f3f1', from: 'knit', zip: '#e2e2de', speed: 0.03, short: -0.07, loose: true, style: { front: 'none', collar: 'crew', bare: true } },
+  sweatgrey: { part: 'top', genre: '春秋服', name: '灰のスウェット', cloth: '杢の灰。裏はやわらかい起毛', price: 6_800, dye: '#a3a7ad', from: 'knit', zip: '#8c8f95', rib: '#8f9399', hp: 10, speed: 0.01, short: -0.03, loose: true, style: { front: 'none', collar: 'crew', bare: true } },
+  knitnavy: { part: 'top', genre: '春秋服', name: '紺の薄手ニット', cloth: '目の細かい編み。首もとは丸首', price: 8_800, dye: '#28345a', from: 'knit', zip: '#3c4a78', hp: 6, yen: 0.02, short: -0.04, loose: true, style: { front: 'none', collar: 'crew', bare: true } },
+  knitmoss: { part: 'top', genre: '春秋服', name: '深緑の薄手ニット', cloth: '目の細かい編み。落ち着いた深緑', price: 8_800, dye: '#3e5348', from: 'knit', zip: '#54695d', hp: 6, shard: 0.02, short: -0.04, loose: true, style: { front: 'none', collar: 'crew', bare: true } },
   // --- 夏服 ---
   poloWhite: { part: 'top', genre: '夏服', name: '白の半袖ポロ', cloth: '細かい編み目の白。胸までのボタン', price: 5_800, dye: '#f2f2ef', from: 'knit', zip: '#dedfda', speed: 0.03, short: -0.07, loose: true, style: { front: 'half', collar: 'point', wide: 0.85, short: true, bare: true } },
   poloNavy: { part: 'top', genre: '夏服', name: '紺の半袖ポロ', cloth: '細かい編み目の紺。襟まで同じ色', price: 5_800, dye: '#28345a', from: 'knit', zip: '#4a5680', speed: 0.02, yen: 0.02, short: -0.07, loose: true, style: { front: 'half', collar: 'point', wide: 0.85, short: true, bare: true } },
@@ -213,16 +228,8 @@ const WEAR = W({
   blackberet: { part: 'face', genre: '帽子', name: '黒いベレー帽', cloth: '黒の丸い帽子', price: 6_800, dye: '#23242b', like: 'beret', guard: 0.02 },
   platinum: { part: 'face', genre: '高級', name: '白金のめがね', cloth: '鼻に乗せたことを忘れる軽さ', price: 180_000, dye: '#d5dbe2', keen: 0.08, shard: 0.08 },
   // --- 首もと ---
-  redtie: { part: 'neck', genre: 'ネクタイ', name: '赤いネクタイ', cloth: '無地の朱', price: 3_800, dye: '#b02430', power: 0.02 },
-  goldtie: { part: 'neck', genre: 'ネクタイ', name: '金のネクタイ', cloth: '光る金茶', price: 9_800, dye: '#c49a3c', yen: 0.06 },
-  blacktie: { part: 'neck', genre: 'ネクタイ', name: '黒いネクタイ', cloth: '無地の黒', price: 3_800, dye: '#1a1a20', keen: 0.01 },
-  bow: { part: 'neck', genre: 'ネクタイ', name: '蝶ネクタイ', cloth: '黒の蝶結び', price: 4_800, dye: '#1a1a20', start: 5 },
-  redbow: { part: 'neck', genre: 'ネクタイ', name: '赤い蝶ネクタイ', cloth: '声は変わらない', price: 5_200, dye: '#c02434', shard: 0.03 },
   scarf: { part: 'neck', genre: 'マフラー', name: '赤いマフラー', cloth: '毛糸の朱。片方を前に垂らす', price: 6_800, dye: '#b8323a', hp: 10 },
   whitescarf: { part: 'neck', genre: 'マフラー', name: '白いマフラー', cloth: '毛糸の白', price: 6_800, dye: '#eceae4', guard: 0.02 },
-  navytie: { part: 'neck', genre: 'ネクタイ', name: '紺のネクタイ', cloth: '無地の濃紺', price: 4_800, dye: '#22305a', guard: 0.01 },
-  silvertie: { part: 'neck', genre: 'ネクタイ', name: '銀灰のネクタイ', cloth: 'つやのある銀灰', price: 7_800, dye: '#a7adb6', start: 4 },
-  navybow: { part: 'neck', genre: 'ネクタイ', name: '紺の蝶ネクタイ', cloth: '濃紺の蝶結び', price: 4_800, dye: '#22305a', speed: 0.01 },
   greyscarf: { part: 'neck', genre: 'マフラー', name: '灰のマフラー', cloth: '毛糸の杢の灰', price: 6_800, dye: '#8b8f97', guard: 0.02 },
   greenscarf: { part: 'neck', genre: 'マフラー', name: '深緑のマフラー', cloth: '毛糸の深い緑', price: 6_800, dye: '#2f5344', shard: 0.02 },
   // --- 靴 ---
@@ -313,7 +320,7 @@ const LIFT_LUX: Required<Gain> = { hp: 3, speed: 2, power: 2.5, guard: 2, keen: 
 const KEEN: Partial<Record<WearId, number>> = {
   leather: 0.1, rider: 0.12, tux: 0.1, wine: 0.08, bomber: 0.08, denim: 0.05, coach: 0.05,
   leatherpants: 0.1, slimslacks: 0.08, track: 0.05, pleats: 0.06, mini: 0.06, leatherskirt: 0.1,
-  shades: 0.1, phones: 0.05, redtie: 0.06, runner: 0.08, engineer: 0.08, canvas: 0.05, blackcanvas: 0.05, oxford: 0.06,
+  shades: 0.1, phones: 0.05, runner: 0.08, engineer: 0.08, canvas: 0.05, blackcanvas: 0.05, oxford: 0.06,
   widering: 0.08, goldring: 0.06, onyx: 0.08, plainchain: 0.06, goldbar: 0.06, hoops: 0.06, bardrops: 0.06,
   watch: 0.1, goldwatch: 0.1, bangle: 0.08,
   dragonrider: 0.25, brocade: 0.15, aurora: 0.2, goldpants: 0.18, goldskirt: 0.15, masterpiece: 0.15, tourbillon: 0.2,
@@ -365,8 +372,16 @@ export const RETIRED: Record<string, number> = {
   easyblack: 8_800,
   easygreige: 9_200,
   blackcargo: 9_200,
+  redtie: 3_800,
+  goldtie: 9_800,
+  blacktie: 3_800,
+  bow: 4_800,
+  redbow: 5_200,
+  navytie: 4_800,
+  silvertie: 7_800,
+  navybow: 4_800,
 };
-/** 一式の値段 */
+/** 一式は売るのをやめた。買ってあった人には、この値段を返す */
 export const SUIT_PRICE: Record<OutfitId, number> = {
   suit: 0,
   knit: 24_000,
@@ -379,10 +394,10 @@ export const SUIT_PRICE: Record<OutfitId, number> = {
 };
 /** 売り場と衣装棚の分け方 */
 export type ShelfId =
-  'set' | 'top' | 'summer' | 'pants' | 'skirt' | 'shoes' | 'ring' | 'necklace' | 'ear' | 'hand' | 'face' | 'neck';
+  'top' | 'spring' | 'summer' | 'pants' | 'skirt' | 'shoes' | 'ring' | 'necklace' | 'ear' | 'hand' | 'face' | 'neck';
 export const SHELVES: Record<ShelfId, string> = {
-  set: '一式',
   top: '上着',
+  spring: '春秋服',
   summer: '夏服',
   pants: 'パンツ',
   skirt: 'スカート',
@@ -398,6 +413,7 @@ export const SHELF_IDS = Object.keys(SHELVES) as ShelfId[];
 export const shelfOf = (id: WearId): ShelfId => {
   const g = garment(id);
   if (g.genre === '夏服') return 'summer';
+  if (g.genre === '春秋服') return 'spring';
   if (g.part === 'bottom') return g.skirt ? 'skirt' : 'pants';
   return g.part;
 };
@@ -408,8 +424,8 @@ export interface Closet {
   items: WearId[];
   on: Partial<Record<PartId, WearId>>;
 }
-export const freshCloset = (outfit: OutfitId): Closet => ({
-  sets: [...new Set<OutfitId>(['suit', outfit])],
+export const freshCloset = (): Closet => ({
+  sets: ['suit'],
   items: [],
   on: {},
 });

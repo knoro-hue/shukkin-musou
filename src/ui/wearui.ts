@@ -1,4 +1,4 @@
-import { OUTFITS, OUTFIT_IDS } from '../config/heroes';
+import { OUTFITS, type OutfitId } from '../config/heroes';
 import {
   gainsOf,
   gainText,
@@ -33,14 +33,14 @@ export interface WearActions {
 export type GearTab = 'arms' | 'wear' | 'board' | 'body';
 const GEAR_TABS: Record<GearTab, string> = { arms: '武器', wear: '服装', board: '結晶盤', body: '能力' };
 
-const isSet = (id: AnyWear): id is (typeof OUTFIT_IDS)[number] => id in OUTFITS;
+const isSet = (id: AnyWear): id is OutfitId => id in OUTFITS;
 const effect = (id: AnyWear) => (isSet(id) ? suitText(id) : gainText(garment(id)));
 const chips = (L: string[]) =>
   L.map((t) => `<i class="${/−/.test(t) && !/受けるダメージ/.test(t) ? 'down' : ''}">${t}</i>`).join('');
 
 /** 服の画面：姿見を見ながら着替える。店では、試着して買う */
 export abstract class WearUi extends RoomUi {
-  /** 開いている分類。null は全部閉じている */ protected shelf: ShelfId | null = 'set';
+  /** 開いている分類。null は全部閉じている */ protected shelf: ShelfId | null = 'top';
   private want: AnyWear | null = null;
 
   /** 装備の札 */
@@ -77,7 +77,7 @@ export abstract class WearUi extends RoomUi {
       };
     // 分類ごとに、高い順
     const of = (s: ShelfId): AnyWear[] =>
-        (s === 'set' ? ([...OUTFIT_IDS] as AnyWear[]) : WEAR_IDS.filter((id) => shelfOf(id) === s))
+        (WEAR_IDS.filter((id) => shelfOf(id) === s) as AnyWear[])
           .filter((id) => shop || owns(l, id))
           .sort((p, q) => priceOf(q) - priceOf(p)),
       own = shop ? null : a.own,
@@ -101,7 +101,7 @@ export abstract class WearUi extends RoomUi {
           open = this.shelf === s;
         return `<button class="fold${open ? ' open' : ''}" data-a="shelf-${s}"><b>${SHELVES[s]}</b><em>${list.length}点</em></button>${
           open
-            ? `${s === 'set' && own ? `<button class="cell${own.on ? ' on' : ''}" data-a="own"><i></i><b>モデルの服</b><em>${own.on ? '着用中' : ''}</em></button>` : ''}${list.map(cell).join('') || '<p class="none">まだ持っていない</p>'}`
+            ? `${s === 'top' && own ? `<button class="cell${own.on ? ' on' : ''}" data-a="own"><i></i><b>モデルの服</b><em>${own.on ? '着用中' : ''}</em></button>` : ''}${list.map(cell).join('') || '<p class="none">まだ持っていない</p>'}`
             : ''
         }`;
       }).join(''),
@@ -132,13 +132,13 @@ export abstract class WearUi extends RoomUi {
     );
     this.spin(el, a);
     a.mirror(true);
-    const at = this.want ? (isSet(this.want) ? 'set' : shelfOf(this.want)) : 'set',
+    const at = this.want ? (isSet(this.want) ? 'top' : shelfOf(this.want)) : 'top',
       wrist = this.want && !isSet(this.want) && garment(this.want).wrist;
     a.look(
       (
         {
-          set: 'set',
           top: 'top',
+          spring: 'top',
           summer: 'top',
           pants: 'low',
           skirt: 'low',

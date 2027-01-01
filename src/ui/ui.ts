@@ -19,7 +19,7 @@ import { WORLD } from '../config/world';
 import type { RunStats, Settings } from '../save/save';
 import { DEBT } from '../config/grow';
 import type { PathId } from '../config/crystal';
-import { OUTFIT_IDS, OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
+import { OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
 import { ELEMENT, ELEMENT_IDS, elementOf } from '../config/elements';
 import { moveList, STYLES } from '../config/moves';
 import { WEAPONS, type GearId } from '../config/weapons';
@@ -159,7 +159,7 @@ export class Ui extends TestUi {
       acts,
       this.vrmActs(a, () => pick(c)),
     );
-    const sets = this.editing ? a.sets() : OUTFIT_IDS;
+    const sets = a.sets();
     for (const outfit of sets)
       acts[outfit] = () => {
         a.vrm.own(false);
@@ -463,12 +463,6 @@ export class Ui extends TestUi {
       },
       [
         {
-          id: 'train',
-          name: '鍛錬',
-          note: left ? `あと${left}回` : '終わり',
-          body: this.drills(l, acts, (k) => n.train(k)),
-        },
-        {
           id: 'fresh',
           name: 'リフレッシュ',
           note: baths ? `あと${baths}回` : '終わり',
@@ -511,6 +505,12 @@ export class Ui extends TestUi {
             ],
             acts,
           ).replace('hub-links', 'hub-links two'),
+        },
+        {
+          id: 'train',
+          name: '鍛錬',
+          note: left ? `あと${left}回` : '終わり',
+          body: this.drills(l, acts, (k) => n.train(k)),
         },
         {
           id: 'cat',

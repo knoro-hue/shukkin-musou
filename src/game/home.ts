@@ -25,7 +25,9 @@ import {
   yearRank,
   yen,
 } from '../life/life';
-import { lookCode, PAJAMA } from '../config/wear';
+import { AVATAR } from '../render/vrm';
+import type { OutfitId } from '../config/heroes';
+import { lookCode, PAJAMA, type Closet } from '../config/wear';
 import { suitName } from '../render/models';
 import { loadLook } from '../render/people';
 import * as THREE from 'three';
@@ -46,6 +48,7 @@ import { Stage } from '../stage/stage';
 const PLANK = { toe: 0.17, palm: 0.035 };
 type Deed = PathId | 'sleep' | 'shower' | 'cook' | 'tv' | 'cuddle' | CareId;
 /** 座るとき：座面の縁から膝の真ん中まで、ももの骨から座面まで */
+const SHOWER: { outfit: OutfitId; on: Closet['on'] } = { outfit: 'suit', on: { bottom: 'slimslacks' } };
 const SIT = { knee: 0.07, thigh: 0.085 };
 /** ソファの、座る所と、座面の高さ・縁 */
 /** 猫の世話をする、床の広い所 */
@@ -85,6 +88,10 @@ export abstract class HomeFlow extends WorkFlow {
   /** 着替えるのは、浴室を出てから */
   protected get cozy() {
     return this.move?.k !== 'shower' && super.cozy;
+  }
+  /** すりガラスの奥の脚は、着ていたズボンの形で写る。太いズボンやスカートの形が出ないよう、細い物に替えておく */
+  protected get worn() {
+    return this.move?.k === 'shower' ? SHOWER : super.worn;
   }
   /** モデルの服のままでは湯を浴びられないので、浴室では頭だけを借りる */
   protected get wantsWhole() {
@@ -227,19 +234,24 @@ export abstract class HomeFlow extends WorkFlow {
     const p = this.player,
       m = p.model,
       at = (n: string) => m.bones[BONES.indexOf(n)].getWorldPosition(new THREE.Vector3());
-    p.seat(c.x, c.z, c.dir);
     this.homePose = pose;
-    m.pose(pose, 0, 999);
+    // ももを座面に載せると足が床より下へ出る人は、足が床に着くまで、ひざから先を前へ伸ばす
+    for (m.extend = 0; m.extend < 1; m.extend += 0.06) {
+      p.seat(c.x, c.z, c.dir);
+      m.pose(pose, 0, 999);
+      p.sync(1 / 60);
+      m.group.updateMatrixWorld(true);
+      const [a, b, h] = [at('legL2'), at('legR2'), at('hips')],
+        knee = a.add(b).multiplyScalar(0.5),
+        ahead = (knee.x - c.x) * Math.sin(c.dir) + (knee.z - c.z) * Math.cos(c.dir),
+        push = c.edge + SIT.knee - ahead;
+      p.x += Math.sin(c.dir) * push;
+      p.z += Math.cos(c.dir) * push;
+      p.y = c.seat + SIT.thigh - Math.min(h.y, knee.y);
+      if (p.y > -0.006) break;
+    }
     p.sync(1 / 60);
-    m.group.updateMatrixWorld(true);
-    const [a, b, h] = [at('legL2'), at('legR2'), at('hips')],
-      knee = a.add(b).multiplyScalar(0.5),
-      ahead = (knee.x - c.x) * Math.sin(c.dir) + (knee.z - c.z) * Math.cos(c.dir),
-      push = c.edge + SIT.knee - ahead;
-    p.x += Math.sin(c.dir) * push;
-    p.z += Math.cos(c.dir) * push;
-    p.y = c.seat + SIT.thigh - Math.min(h.y, knee.y);
-    p.sync(1 / 60);
+    AVATAR.body?.calm();
   }
   private act(k: Deed, title: string, note: string, sec: number, end: () => void) {
     const p = this.player,

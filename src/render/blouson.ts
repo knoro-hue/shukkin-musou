@@ -36,6 +36,8 @@ export const SPOTS = {
 } as const;
 /** 靴の貼り絵の中の見本 */
 export const SHOES = ['upper', 'sole', 'trim', 'lace', 'inner', 'sock'] as const;
+/** 布見本の色か、貼り絵の場所を返す関数 */
+export type Cloth = Dye | ((p: V3, u: number, v: number) => [number, number]);
 export type Dye = (typeof SWATCH)[number] | (typeof SHOES)[number] | keyof typeof SPOTS | 'cloth';
 const spot = (c: Dye, u: number, v: number): [number, number] => {
   if (c in SPOTS) {
@@ -342,7 +344,7 @@ export class Trimmer {
   sheet(
     nu: number,
     nv: number,
-    c: Dye | ((p: V3, u: number, v: number) => [number, number]),
+    c: Cloth,
     f: (u: number, v: number) => V3,
     tile?: (u: number, v: number) => V3,
     line = false,
@@ -412,7 +414,7 @@ export class Trimmer {
     lay(c, lift, 0);
   }
   /** 正面の線。w は太さ */
-  line(c: Dye, P: [number, number][], w: number, lift = 0.004) {
+  line(c: Cloth, P: [number, number][], w: number, lift = 0.004) {
     // 折れ線を細かく分け、切れ目のない1本の帯にする
     const Q: [number, number][] = [P[0]];
     for (let i = 1; i < P.length; i++) {
@@ -485,6 +487,7 @@ export interface Size {
   nz: number;
   /** 裾 */ hem: number;
   /** 胴の軸の前後 */ zc: number;
+  /** 中のシャツを、パンツに入れる高さ */ tuck?: number;
 }
 /** 前の開きの半分の幅。前を開けて着る物は裾まで開き、閉じる物は首もとだけ開く */
 export const gapOf = (g: Garment, { ny, hem }: Size) => {
@@ -497,19 +500,25 @@ export const gapOf = (g: Garment, { ny, hem }: Size) => {
 };
 
 /** くだけた上着の部品をすべて付ける。body は肌（首まわり）の面 */
-export function trim(
+export function* trim(
   out: Sewer,
   s: Surface,
   body: Surface,
   g: Garment,
   z: Size,
   /** 首もとの布の縁の、真ん中からの幅 */ edge: (y: number) => number,
-) {
+): Generator<void, void> {
   const st = g.style!,
     t = new Trimmer(out, s, g.loose ? 0.004 : 0),
     { ny, nz, hem } = z,
     e = gapOf(g, z),
-    own: Dye = g.collar && g.collar !== g.dye ? 'collar' : 'cloth',
+    /** 柄物は、前立てと襟にも身頃と同じ柄を通す */
+    fabric: Cloth = /^(stripe|check|tartan|gingham|denim)$/.test(g.print ?? '')
+      ? ([x, y]) => s.print([x + 0.045, y, s.at(x + 0.045, y)])
+      : 'cloth',
+    own: Cloth = g.collar && g.collar !== g.dye ? 'collar' : fabric === 'cloth' ? fabric : (p) => s.print(p),
+    /** かぶって着る丸首。首の輪から胸の上までを、身頃と同じ布で作る */ round =
+      st.front === 'none' && st.collar === 'crew',
     both = (f: (m: 1 | -1) => void) => {
       f(1);
       f(-1);
@@ -548,32 +557,43 @@ export function trim(
         i = Math.floor(f);
       return [0, 1, 2].map((k) => lerp(even[i][k], even[(i + 1) % 41][k], f - i)) as V3;
     };
-  if (!st.bare) {
+  if (!st.bare || round) {
+    const dye: Dye = round ? 'cloth' : 'tee';
     // 首のまわりの縁
-    t.sheet(40, 3, 'tee', (u, v) => {
+    if (round)
+      // 首の輪から肩と胸へ、身頃の上に布を重ねて、型紙の V の形を隠す
+      t.sheet(48, 8, dye, (u, v) => {
+        const a = (u - 0.5) * Math.PI * 2,
+          [x, y, d] = loop(a),
+          k = 1 + 0.06 + 0.95 * v;
+        return s.snap([x * k, y - 0.004 - 0.05 * v * v, zr + (d - zr) * k], lerp(0.005, 0.0016, v));
+      });
+    t.sheet(40, 3, dye, (u, v) => {
       const a = (u - 0.5) * Math.PI * 2,
         [x, y, d] = loop(a),
         k = 1 + 0.05 * Math.sin(v * Math.PI) + 0.1 * v;
       return [x * k, y + 0.008 - 0.02 * v, zr + (d - zr) * k];
     });
-    t.sheet(12, 22, 'tee', (u, v) => {
+    t.sheet(12, 22, dye, (u, v) => {
       const q = u * 2 - 1,
         [x0, y0] = loop(q * 1.15),
         x = lerp(x0, q * 0.085, smooth(0, 0.35, v)),
-        y = lerp(y0 - 0.004, hem + 0.006, v),
+        // 前を開けて着る物は、中のシャツの裾をパンツに入れる。上と同じ丈で切れて見えるのを防ぐ
+        y = lerp(y0 - 0.004, round ? ny - 0.12 : Math.max(hem + 0.006, st.front === 'open' ? (z.tuck ?? 0) : 0), v),
         skin = y > ny - 0.09 ? body.at(x, y) + 0.0135 : -9,
-        under = s.at(x, y) - lerp(0.013, 0.006, smooth(0.6, 1, v)),
+        under = s.at(x, y) - (round ? lerp(-0.003, 0.003, smooth(0.75, 1, v)) : lerp(0.013, 0.006, smooth(0.6, 1, v))),
         d = lerp(Math.max(skin, loop(q * 1.15)[2]), Math.max(under, y > ny - 0.08 ? skin : -9), smooth(0, 0.16, v));
       return [x, y, d];
     });
   }
 
+  yield;
   // --- 前 ---
   const top = ny - (st.front === 'open' ? 0.03 : st.collar === 'rib' ? 0.052 : st.collar === 'crew' ? 0.044 : 0.07);
   // 型紙の前の合わせ目を、裏から1枚の布でふさぐ
   if (st.front !== 'open')
     t.line(
-      'cloth',
+      fabric,
       [
         [0, top + (st.front === 'none' ? 0.004 : st.front === 'half' ? -0.08 : -0.004)],
         [0, hem + 0.009],
@@ -595,7 +615,7 @@ export function trim(
       0.0036,
     );
     t.line(
-      'cloth',
+      fabric,
       [
         [0, top],
         [0, top - 0.085],
@@ -608,7 +628,7 @@ export function trim(
   else if (st.front === 'open')
     both((m) => {
       // 前立て。内側へ折り返して、布の厚みを見せる
-      t.sheet(4, 26, 'cloth', (u, v) => {
+      t.sheet(4, 26, fabric, (u, v) => {
         const k = m > 0 ? u : 1 - u,
           y = lerp(top, hem, v),
           x = e(y) + [-0.002, -0.005, 0.004, 0.014, 0.023][Math.round(k * 4)];
@@ -643,7 +663,7 @@ export function trim(
         ),
       );
     } else {
-      t.line('cloth', P, 0.032, 0.005);
+      t.line(fabric, P, 0.032, 0.005);
       both((m) =>
         t.line(
           'seam',
@@ -656,6 +676,7 @@ export function trim(
     }
   }
 
+  yield;
   // --- ポケット ---
   const wear = ny - hem,
     py = hem + wear * 0.36,
@@ -710,6 +731,7 @@ export function trim(
       ),
     );
 
+  yield;
   // --- 襟。首の付け根の線を、前から後ろへたどる ---
   const yf = top + 0.004,
     side = (y: number, a: number): V3 => {
@@ -783,11 +805,11 @@ export function trim(
     t.sheet(48, 6, own, (u, v) => leaf(1 - u, v), undefined, true);
     // 縁に沿う縫い目
     t.sheet(48, 1, 'seam', (u, v) => leaf(1 - u, 0.87 + v * 0.045, 0.0011));
-  } else {
+  } else if (!round) {
     // 立てた襟。ゴム編みは低く、ほかは首を包む高さ
     const knit = st.collar === 'rib',
       tall = st.collar === 'crew' ? 0.013 : knit ? 0.026 : 0.04,
-      c: Dye = knit ? 'rib' : own;
+      c: Cloth = knit ? 'rib' : own;
     t.sheet(
       64,
       4,
@@ -806,7 +828,7 @@ export function trim(
   }
   if (g.hood) {
     // 下ろしたフード。首の後ろで厚く、前へ細く下りる
-    const c: Dye = own;
+    const c: Cloth = own;
     t.sheet(
       44,
       10,

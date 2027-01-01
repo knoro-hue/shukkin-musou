@@ -136,7 +136,7 @@ export const newLife = (
     lazed: 0,
     hero,
     outfit,
-    closet: freshCloset(outfit),
+    closet: freshCloset(),
     element,
     owned: [...GEAR_IDS],
     gear: weapon,

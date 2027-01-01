@@ -33,10 +33,10 @@ const fmt = (r: Row) => `${r.v.toLocaleString('ja-JP')}${r.unit}`;
 /** 自宅：1枚の画面から、鍛える・休む・整えるを選び、結果を能力の一覧で見る */
 export abstract class HomeUi extends WearUi {
   /** いま開いている札。結果から戻ったときも、同じ所を開く */
-  protected leafAt: HomePage | null = null;
-  /** 帰ってきた直後は、何も開かない */
+  protected leafAt: HomePage | null = 'fresh';
+  /** 帰ってきた直後は、リフレッシュを開いておく */
   fresh() {
-    this.leafAt = null;
+    this.leafAt = 'fresh';
   }
   /** 自宅の入口。部屋を広く見せ、札を押したときだけ中身を開く */
   protected hub(

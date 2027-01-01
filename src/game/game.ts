@@ -6,7 +6,6 @@ import { weaponIcon } from '../render/showcase';
 import { totalOf } from '../life/total';
 import { FURY } from '../config/turns';
 import { readCode } from '../config/wear';
-import { OUTFIT_IDS } from '../config/heroes';
 import { CELFX } from '../config/celfx';
 import { elementOf } from '../config/elements';
 import { furnish } from '../life/room';
@@ -332,7 +331,7 @@ export class Game extends MenuFlow {
         this.ui.toast(`${WEAPONS[id].name}に持ち替えた`, 1.6);
       },
       wear: this.wardrobe,
-      sets: () => (store.data.run ? store.data.run.life.closet?.sets : null) ?? OUTFIT_IDS,
+      sets: () => ['suit'],
       vrm: {
         take: (id) => this.takeVrm(id),
         own: (on) => this.takeBody(on),
@@ -1107,12 +1106,12 @@ export class Game extends MenuFlow {
 
   private portraits: Record<BossId, string> | null = null;
 
-  /** 強敵は赤い気配を、主人公は色のない縁の光を背負う */
+  /** 強敵は赤い気配を背負う。主人公の縁の光は、服が光って見えるので、奥義の間だけにする */
   private menace() {
     const w = this.world,
       p = this.player,
       c = w.cam.cam.position;
-    p.model.rim(0xe6ecf4, this.mode === 'victory' ? 0 : (this.fighting ? 0.5 : 0) + (p.special ? 0.6 : 0));
+    p.model.rim(0xe6ecf4, this.mode !== 'victory' && p.special ? 0.5 : 0);
     if (this.mode !== 'play') return;
     for (const f of w.living) {
       const big = f.isBoss || (f instanceof Mob && f.poise > 0);
@@ -1155,7 +1154,7 @@ export class Game extends MenuFlow {
     this.world.stage.rise(p.x, p.z);
     this.world.stage.update(this.world.time, dt, this.view);
     if (this.mode === 'ending') this.player.cheer();
-    if (this.mode === 'victory') this.player.celebrate(this.victory[0], this.posing);
+    if (this.mode === 'victory') this.player.celebrate(this.victory[0]);
   }
 
   private progress(real: number, g: GoalInfo | null) {

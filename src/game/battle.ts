@@ -25,8 +25,7 @@ import { BREAK, RANKS } from '../config/turns';
 import { dirTo, pick } from '../core/math';
 import { AVATAR } from '../render/vrm';
 import { HEROES } from '../config/heroes';
-import { victoryAt } from '../config/stance';
-import { WIN_POSES } from '../config/victory';
+import { VICTORY, victoryAt } from '../config/stance';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
 import { SHOTS } from '../render/director';
 import { spendItem } from '../life/items';
@@ -90,8 +89,6 @@ export interface EncounterLog {
 const OPENING = { x: 0, y: 1.25, z: -2.6, dist: 3, height: 0.75, yaw: 0.95 };
 
 /** エンカウント戦：元の場所を隠して戦いの場へ移り、終わると結果を反映して戻る */
-/** 決めポーズの場所を書いた人の、背の高さ（m） */
-const TALL = 1.75;
 export abstract class BattleFlow extends HomeFlow {
   protected dojo!: Dojo;
   private fin = 0;
@@ -730,8 +727,6 @@ export abstract class BattleFlow extends HomeFlow {
       l = this.life,
       p = this.player;
     this.swept = false;
-    // 同じ決めポーズは続けない
-    this.posing = pick(WIN_POSES.filter((q) => q !== this.posing));
     this.setMode('victory');
     this.hush();
     this.ui.hud(false);
@@ -747,7 +742,6 @@ export abstract class BattleFlow extends HomeFlow {
     }
   }
   /** 前に言った決め台詞の番号 */ private boast = 0;
-  /** 今回の決めポーズ */ protected posing = WIN_POSES[0];
   /** 勝った後の段と、その進み具合 */
   protected get victory() {
     return victoryAt(this.modeT);
@@ -776,31 +770,32 @@ export abstract class BattleFlow extends HomeFlow {
       audio.say(p.hero, `win-${this.boast + 1}`);
       this.ui.boast(L[this.boast]);
     }
-    // 主人公と猫の両方が入る所から写す。場所は、主人公の体格に合わせて伸び縮みさせる
+    // 腕組みの胸元まで入る所へ寄る。下の戦績に隠れないよう、顔は画面の上へ置く
     const e = 1 - (1 - k) ** 3,
-      { cat: c, cam } = this.posing,
-      s = p.model.height / TALL,
-      sin = Math.sin(p.dir),
-      cos = Math.cos(p.dir),
-      at = ([x, y, z]: readonly [number, number, number]) => ({
-        x: p.x + (x * cos + z * sin) * s,
-        y: y * s,
-        z: p.z + (z * cos - x * sin) * s,
-      }),
-      with_ = w.cat.joins;
-    if (with_) w.cat.puppet({ ...at(c.at), dir: p.dir + c.dir, size: c.size ?? 1, roll: 0, pose: c.pose, still: c.t });
-    // 猫を連れていないときは、主人公だけを真ん中に置く
-    const look = at(with_ ? cam.look : [0, cam.look[1], 0]);
+      h = p.model.height,
+      yaw = p.dir - VICTORY.slant;
     w.cam.focus = {
-      ...look,
-      dist: (cam.dist * 1.2 - e * 0.18) * s,
-      height: cam.height * s,
-      yaw: p.dir + cam.yaw,
-      fov: cam.fov,
-      roll: cam.roll,
-      // 下に出る戦績の幕に、猫が沈まない高さまで上げる
-      shift: 0.2,
+      x: p.x + Math.cos(yaw) * (w.cat.joins ? 0.07 : 0),
+      y: h - 0.4,
+      z: p.z - Math.sin(yaw) * (w.cat.joins ? 0.07 : 0),
+      dist: 1.95 - e * 0.2,
+      height: h - 0.36,
+      yaw,
+      fov: 32,
+      shift: 0.17,
     };
+    // 猫は、主人公の脇から顔を出す。足もとは画面の外
+    if (w.cat.joins)
+      w.cat.puppet({
+        x: p.x + Math.cos(yaw) * 0.29 + Math.sin(yaw) * 0.16,
+        y: h - 1.06,
+        z: p.z - Math.sin(yaw) * 0.29 + Math.cos(yaw) * 0.16,
+        dir: yaw - 0.15,
+        size: 0.72,
+        roll: 0,
+        pose: 'sit',
+        still: 1.2,
+      });
     if (step !== 'RESULT_UI' || this.ui.menuOpen) return;
     if (b.practice || !b.fallen.length) {
       this.leave();

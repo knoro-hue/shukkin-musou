@@ -15,7 +15,7 @@ import {
   WEAR_IDS,
   PAJAMA,
 } from '../../src/config/wear';
-import { buyWear, owns, putOn, strip } from '../../src/life/closet';
+import { buyWear, putOn, strip } from '../../src/life/closet';
 import { newLife, reviveLife } from '../../src/life/life';
 import { needs } from '../../src/render/closet';
 
@@ -27,9 +27,9 @@ describe('服', () => {
     }
   });
   it('どの棚にも品物がそろっている。指輪・ネックレス・イヤリングは別々の棚に並ぶ', () => {
-    for (const s of SHELF_IDS.filter((q) => q !== 'set'))
+    for (const s of SHELF_IDS)
       expect(WEAR_IDS.filter((id) => shelfOf(id) === s).length, s).toBeGreaterThanOrEqual(
-        ['ring', 'necklace', 'ear'].includes(s) ? 12 : 8,
+        s === 'neck' ? 4 : ['ring', 'necklace', 'ear'].includes(s) ? 12 : 8,
       );
     expect(shelfOf('chain')).toBe('necklace');
     expect(shelfOf('hoops')).toBe('ear');
@@ -110,18 +110,28 @@ describe('服', () => {
     strip(l);
     expect(l.closet.on).toEqual({});
   });
-  it('衣装棚の無い古い保存では、着ていた一式を持ち物にする', () => {
+  it('売るのをやめた一式とネクタイは、買値を返してスーツに戻す', () => {
     const { closet: _, ...old } = { ...newLife(1), outfit: 'coat' as const },
       l = reviveLife(old);
-    expect(l.closet.sets).toEqual(['suit', 'coat']);
-    expect(owns(l, 'three')).toBe(false);
-    const bad = reviveLife({ ...l, closet: { sets: ['coat'], items: ['rider', 'x' as never], on: { top: 'denim' } } });
-    expect(bad.closet).toEqual({ sets: ['suit', 'coat'], items: ['rider'], on: {} });
+    expect([l.outfit, l.closet.sets]).toEqual(['suit', ['suit']]);
+    const had = { ...newLife(1), money: 1_000, outfit: 'coat' as const },
+      back = reviveLife({
+        ...had,
+        closet: {
+          sets: ['suit', 'coat'],
+          items: ['rider', 'redtie' as never],
+          on: { top: 'denim', neck: 'redtie' as never },
+        },
+      });
+    expect(back.money).toBe(1_000 + 42_000 + 3_800);
+    expect([back.outfit, back.closet]).toEqual(['suit', { sets: ['suit'], items: ['rider'], on: {} }]);
+    // 読み込み直しても、二重には返さない
+    expect(reviveLife(back).money).toBe(back.money);
   });
   it('着せ替えの鍵から、要る素材が決まる', () => {
     expect(readCode('suit+denim+pleats')).toEqual({ outfit: 'suit', on: { top: 'denim', bottom: 'pleats' } });
     expect(topOf('suit+trench')).toBe('coat');
-    expect(needs('f-knit+denim+wideslacks+redtie').sort()).toEqual(['f-coat', 'f-knit', 'f-suit']);
+    expect(needs('f-knit+denim+wideslacks+scarf').sort()).toEqual(['f-coat', 'f-knit', 'f-suit']);
     expect(needs('m-vest')).toEqual(['m-vest']);
   });
   it('一式の値段は、すべて決まっている', () => {

@@ -247,7 +247,7 @@ describe('成長と買い物', () => {
     expect(l.gear).toBe('stapler');
     expect(newLife(1, 'fumiriya').owned).toEqual(GEAR_IDS);
     const l2 = reviveLife(newLife(1, 'fumiriya', 'harisen', 'hoodie' as never));
-    expect([l2.owned, l2.gear, l2.outfit]).toEqual([GEAR_IDS, 'harisen', 'tweed']);
+    expect([l2.owned, l2.gear, l2.outfit]).toEqual([GEAR_IDS, 'harisen', 'suit']);
     expect(reviveLife({ ...newLife(1), outfit: 'x' } as never).outfit).toBe('suit');
   });
   it('武器を選べなかった頃の保存も読み込める', () => {

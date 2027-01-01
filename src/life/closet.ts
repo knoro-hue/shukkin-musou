@@ -1,4 +1,4 @@
-import { OUTFITS, OUTFIT_IDS, type OutfitId } from '../config/heroes';
+import { OUTFITS, type OutfitId } from '../config/heroes';
 import { freshCloset, garment, isWear, RETIRED, SUIT_PRICE, WEAR_IDS, type WearId } from '../config/wear';
 import type { Life } from './life';
 
@@ -36,21 +36,18 @@ export function buyWear(l: Life, id: AnyWear): string {
 }
 /** 全部の服を持たせる（強くてニューゲーム・木人道場） */
 export const fillCloset = (l: Life) => {
-  l.closet.sets = [...OUTFIT_IDS];
+  l.closet.sets = ['suit'];
   l.closet.items = [...WEAR_IDS];
 };
-/** 古い保存を直す。衣装棚が無かった頃は、着ていた一式だけを持ち物にする */
+/** 古い保存を直す。売るのをやめた服と一式は買値を返し、一式の人は、はじめのスーツへ着替える */
 export function reviveCloset(l: Life) {
-  const c = l.closet as Life['closet'] | undefined,
-    base = freshCloset(l.outfit);
-  if (c && !l.plus) for (const id of new Set<string>(c.items ?? [])) l.money += RETIRED[id] ?? 0;
-  l.closet = c
-    ? {
-        sets: [...new Set([...base.sets, ...(c.sets ?? [])])].filter((id) => id in OUTFITS),
-        items: [...new Set(c.items ?? [])].filter(isWear),
-        on: {},
-      }
-    : base;
+  const c = l.closet as Life['closet'] | undefined;
+  if (c && !l.plus) {
+    for (const id of new Set<string>(c.items ?? [])) l.money += RETIRED[id] ?? 0;
+    for (const id of new Set(c.sets ?? [])) l.money += SUIT_PRICE[id] ?? 0;
+  }
+  l.outfit = 'suit';
+  l.closet = { ...freshCloset(), items: [...new Set(c?.items ?? [])].filter(isWear) };
   // 分類が変わった服（首飾りなど）も、いまの部位へ移して着たままにする
   if (c && l.plus) fillCloset(l);
   for (const id of Object.values(c?.on ?? {}))

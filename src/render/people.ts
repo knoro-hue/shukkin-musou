@@ -9,7 +9,7 @@ import { decode } from './photo';
 import { root, type Raw } from './hair';
 import { isHair, skullOf, strands, type Skull } from './strands';
 import { makeCanvas } from './textures';
-import { baseOf, isLook, isShort, needs, sew } from './closet';
+import { baseOf, isLook, isShort, needs, sew, sewing, type Sewn } from './closet';
 
 /** 人物素材の読み込み。VRoid Studio のサンプルモデルから tools/people で作った形・表情・貼り絵を使う */
 type V3 = [number, number, number];
@@ -126,19 +126,52 @@ function discard(old: string) {
 }
 /** 捨てるときに、ほかの覚え書きも一緒に消す（figure.ts） */
 export const forget: ((name: string) => void)[] = [];
-function compose(name: string): Source & { hem: number } {
-  const s = sew(name, (n) => {
-      const q = source(n);
-      return { raw: q.raw, bones: q.bones, image: maps.get(n)!.image as HTMLImageElement };
-    }),
-    t = new THREE.CanvasTexture(s.canvas),
+const clothOf = (n: string) => {
+  const q = source(n);
+  return { raw: q.raw, bones: q.bones, image: maps.get(n)!.image as HTMLImageElement };
+};
+/** いま着ている服。試着の用意で、これを捨てない */
+let wearing = '';
+export const nowWearing = (name: string) => void (wearing = name);
+/** 仕立てるのに、1コマで使ってよい時間（ms）。コマの遅い端末では、待たせすぎないよう3割まで使う */
+const SLICE = 6;
+const frame = () =>
+  new Promise<void>((ok) => (document.hidden ? setTimeout(ok, 0) : requestAnimationFrame(() => ok())));
+/** 次に着る服を、描画の合間に少しずつ仕立てておく。別の服を選んだら（go が false）やめる */
+export async function tailor(name: string, go: () => boolean): Promise<boolean> {
+  if (people.has(name) || !isLook(name)) return go();
+  const g = sewing(name, clothOf);
+  let sewn: Sewn | null = null;
+  while (!sewn) {
+    await frame();
+    if (!go()) return false;
+    for (const t = performance.now(); performance.now() - t < SLICE;) {
+      const r = g.next();
+      if (!r.done) continue;
+      sewn = r.value;
+      break;
+    }
+  }
+  await frame();
+  if (!go()) return false;
+  person(name, sewn);
+  await frame();
+  return go();
+}
+export const isSewn = (name: string) => people.has(name);
+function compose(name: string, s: Sewn = sew(name, clothOf)): Source & { hem: number } {
+  const t = new THREE.CanvasTexture(s.canvas),
     base = source(baseOf(name));
   t.flipY = false;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   maps.set(name, t);
   worn.push(name);
-  while (worn.length > LOOKS) discard(worn.shift()!);
+  while (worn.length > LOOKS) {
+    const i = worn.findIndex((n) => n !== wearing && n !== name);
+    if (i < 0) break;
+    discard(worn.splice(i, 1)[0]);
+  }
   // 描画装置へ送り終えたら、下絵はもう要らない。同じ絵を二重に持たない
   t.onUpdate = () => {
     skinTone(t);
@@ -356,7 +389,8 @@ function tone(im: CanvasImageSource, W: number): V3 {
     }
   return sum.map((v) => v / Math.max(1, n)) as V3;
 }
-export function person(name: string): Person {
+/** sewn は、先に仕立ててある服 */
+export function person(name: string, sewn?: Sewn): Person {
   const old = people.get(name);
   if (old) {
     // 使った物を、いちばん新しい側へ移す。着ている服を先に捨てない
@@ -364,7 +398,7 @@ export function person(name: string): Person {
     if (i >= 0) worn.push(...worn.splice(i, 1));
     return old;
   }
-  const q: Source & { hem?: number } = isLook(name) ? compose(name) : source(name),
+  const q: Source & { hem?: number } = isLook(name) ? compose(name, sewn) : source(name),
     base = baseOf(name),
     { skull: k, bones, mark } = q,
     bone = BONES.indexOf('head'),

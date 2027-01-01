@@ -361,6 +361,7 @@ function sleeveMap(r: Raw, b: Record<string, V3>) {
  * 胴の大きな面を割って細かくする。粗いままだと、曲げたときに布と上の部品（ファスナーなど）の沈み方がずれて、
  * 部品が布にうもれる
  */
+const FINE = new WeakMap<Raw, Raw>();
 function dense(r: Raw, most = 0.026, times = 3): Raw {
   for (let n = 0; n < times; n++) {
     const W = new Sewing(),
@@ -840,7 +841,7 @@ function settle(r: Raw, ny: number) {
 }
 
 /** 部位の服を合わせて、形と貼り絵を作る */
-export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
+export function* sewing(name: string, cloth: (name: string) => Cloth): Generator<void, Sewn> {
   const { cut, outfit, on } = parts(name),
     top = on.top ? garment(on.top) : null,
     low = on.bottom ? garment(on.bottom) : null,
@@ -865,6 +866,7 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
     if (knot(A.raw.uv[i * 2], A.raw.uv[i * 2 + 1])) bare = false;
     if (within(TOPS, A.raw.uv[i * 2], A.raw.uv[i * 2 + 1])) hem = Math.min(hem, A.raw.pos[i * 3 + 1]);
   }
+  yield;
   const form = top && (top.style || top.short !== undefined) ? mold(A, B, top, hem) : null,
     style = top?.style;
   if (form) ({ hem } = form);
@@ -881,7 +883,7 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
       mapSleeve(o);
       slim(o, style?.short ? CUFF : 9);
     },
-    size = { ny: b.neck[1], nz: b.neck[2], hem, zc: b.hips[2] },
+    size = { ny: b.neck[1], nz: b.neck[2], hem, zc: b.hips[2], tuck: b.legL1[1] + 0.07 },
     /** ネクタイや蝶ネクタイを締めるなら、襟を閉じる */ shut = tie || bow,
     /** 首の高いニット。首が見えるように、襟を低くする */ knit = !style && baseOf(name).endsWith('-tweed'),
     cami = !!top?.cami,
@@ -909,6 +911,7 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
     jewel = on.necklace && garment(on.necklace),
     front = style || cami ? null : patchwork(inner, 0.32, 0.03),
     bib = shirt && front ? bibOf(front, flesh, size) : null;
+  yield;
   W.take(
     A.raw,
     (u, v, y, z, x) =>
@@ -965,16 +968,32 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
       }
     },
   );
+  yield;
   if (top && style) {
     const cut1 = new Sewing();
-    const flat = new Sewing();
-    flat.take(A.raw, tops);
-    cut1.take(dense(flat.done()), tops, (o) => {
+    // 細かく割った身頃は、型紙ごとに1度だけ作る。同じ型紙の上着はみな、これを曲げて使う
+    let fine = FINE.get(A.raw);
+    if (!fine) {
+      const flat = new Sewing();
+      flat.take(A.raw, tops);
+      yield;
+      FINE.set(A.raw, (fine = dense(flat.done())));
+      yield;
+    }
+    /** 羽織る・出して着るシャツは、裾を脇で切り上げて、前と後ろを長く垂らす */
+    const tail = top.loose && style.collar !== 'crew' ? 0.05 : 0;
+    cut1.take(fine, tops, (o) => {
       form!.shape(o);
       toSleeve(o);
+      if (tail && armShare(o.sk, o.wt) < 0.5) {
+        const side = Math.abs(Math.sin(Math.atan2(o.p[0], o.p[2] - size.zc)));
+        o.p[1] += tail * smooth(0.55, 1, side) * smooth(size.hem + 0.15, size.hem, o.p[1]);
+      }
     });
-    const whole = facing(cut1.done()),
-      gap = gapOf(top, size),
+    yield;
+    const whole = facing(cut1.done());
+    yield;
+    const gap = gapOf(top, size),
       rest = form!.rest,
       cloth1 = part(
         whole,
@@ -982,9 +1001,12 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
         new Surface(whole, hem - 0.01, size.ny + 0.03),
         size.nz,
       );
+    yield;
     W.take(cloth1, () => true);
-    trim(W, new Surface(cloth1, hem - 0.01, size.ny + 0.03), flesh, top, size, (y) => Math.max(rest(y), gap(y)));
+    yield;
+    yield* trim(W, new Surface(cloth1, hem - 0.01, size.ny + 0.03), flesh, top, size, (y) => Math.max(rest(y), gap(y)));
   }
+  yield;
   let chestSkin: Surface | null = null;
   if (cami) {
     const cloths = (u: number, v: number) => tops(u, v) || inner(u, v),
@@ -992,6 +1014,7 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
       [body, all, legs] = [new Sewing(), new Sewing(), new Sewing()];
     all.take(A.raw, cloths);
     legs.take(B.raw, pants);
+    yield;
     // 肩と胸の肌は、体を覆っているシャツとベストの面を、体の太さまで縮めて作る
     body.take(
       A.raw,
@@ -1007,9 +1030,11 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
         o.uv = [...SKIN];
       },
     );
+    yield;
     const bare = facing(body.done());
     // 胸元の正面は、後でなめらかな形を張る
     W.take(bare, (_u, _v, y, z, x) => !(Math.abs(x) < 0.098 && z > size.nz && y > size.ny - 0.145));
+    yield;
     camisole(
       W,
       new Surface(all.done(), hem - 0.02, size.ny + 0.03),
@@ -1019,22 +1044,26 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
       b.legL1[1] - 0.055,
     );
   }
+  yield;
   /** 襟ぐりから肌が見える服か */ const near = !!(cami || style?.bare);
   const open =
     style || cami ? throat(W, flesh, size, size.ny - (cami ? 0.15 : 0.118), near ? 0.002 : 0.007, chestSkin) : null;
   if (cami || style?.short) bareArms(W, b, cut === 'm' ? 0.006 : 0, cami ? -0.158 : 0.3);
+  yield;
   if (front && knit) {
     crew(W, front, flesh, size);
     if (jewel) pendant(W, front, flesh, jewel, size, 0.075, 0.006);
   } else if (front) {
     const wide = !!jewel && !shut,
       bare = shirtCollar(W, front, flesh, size, shut, base === 'vest' ? 0.2 : 0.3, wide, !!LAPEL[base]);
+    yield;
     if (LAPEL[base] && !shut) shirtFront(W, front, cut, base, LAPEL[base]!, size, size.ny - buttonOf(size, shut, wide));
     if (jewel) pendant(W, front, flesh, jewel, size, shut ? 0.075 : 0.05, shut ? 0.007 : 0.0022, wide ? bare : null);
   } else if (jewel) {
     // 襟ぐりの広い服なら肌の上に、中のシャツがあればその上に載せる
     pendant(W, flesh, flesh, jewel, size, near && !cami ? 0.034 : 0.046, near ? 0.005 : 0.0185, near ? open : null);
   }
+  yield;
   // 仕立ての上着の襟。身頃とは別の布で、上から重ねる
   const notch = style || cami ? null : LAPEL[base];
   if (notch && front) {
@@ -1052,6 +1081,7 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
       bibOf(front, flesh, size).ring,
     );
   }
+  yield;
   if (on.ring) finger(W, A.raw, b, garment(on.ring));
   if (on.shoes) shoes(W, A.raw, b, garment(on.shoes), !low?.skirt);
   if (top?.trench) {
@@ -1072,6 +1102,7 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
       p[2] += 0.013;
       p[0] += n[0] * 0.002;
     });
+  yield;
   const legs = (['L', 'R'] as const).map((s) => [b[`leg${s}1`], b[`leg${s}2`], b[`foot${s}`]]),
     /** 脚の軸から測った位置を k 倍にする */
     thin = (p: V3, k: (y: number, r: number) => number) => {
@@ -1147,11 +1178,22 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
         p[2] -= n[2] * k;
       }
     });
+  yield;
   const raw = W.done();
   settle(raw, size.ny);
+  yield;
+  const canvas = yield* paint(
+    cut,
+    topOf(name.slice(2)),
+    A,
+    B,
+    on,
+    tie ? neck : null,
+    tie && bare ? cloth(`${cut}-suit`) : null,
+  );
   return {
     raw,
-    canvas: paint(cut, topOf(name.slice(2)), A, B, on, tie ? neck : null, tie && bare ? cloth(`${cut}-suit`) : null),
+    canvas,
     hem: edge,
   };
 }
@@ -1576,7 +1618,7 @@ function hush(g: G, t: Garment) {
   g.fillRect(S * 0.1015, S * 0.1155, S * 0.0157, S * 0.085);
 }
 
-function paint(
+function* paint(
   cut: string,
   base: string,
   A: Cloth,
@@ -1584,7 +1626,7 @@ function paint(
   on: Closet['on'],
   tie: Garment | null,
   spare: Cloth | null,
-) {
+): Generator<void, HTMLCanvasElement> {
   const top = on.top ? garment(on.top) : null,
     low = on.bottom ? garment(on.bottom) : null;
   const S = A.image.width,
@@ -1610,18 +1652,22 @@ function paint(
       g.fillRect(0, 0, S * TOPS[2], S * TOPS[3]);
     } else if (top.style) canvasOf(g, top);
     else dye(g, TOPS, top.dye);
+    yield;
     if (top.from === 'three') dye(g, INNER2, shade2(top.dye));
     if (sleeved && top.sleeve && !top.style) dye(g, SLEEVE, top.sleeve);
     if (top.shirt && !top.style) {
       dye(g, INNER, top.shirt, false);
       if (!sleeved) dye(g, INNER2, top.shirt, false);
     }
+    yield;
     if (top.print) {
       print(g, body, top.print, top.dye2 ?? top.dye);
       if (sleeved && !top.sleeve) print(g, SLEEVE, top.print, top.dye2 ?? top.dye, true);
     }
+    yield;
     trims(g, top, sleeved);
     if (top.style || top.trench || top.cami) swatches(g, top);
+    yield;
     lapels(g, top, cut);
     if (top.trench) hush(g, top);
     if (top.home) {
@@ -1629,6 +1675,7 @@ function paint(
       g.fillRect(...(TIGHTS.map((v) => v * S) as [number, number, number, number]));
     }
   }
+  yield;
   if (low?.skirt) {
     const f = (v: number) => v * S,
       [x, y, w, h] = BOTTOM.map(f),
@@ -1680,6 +1727,7 @@ function paint(
       }
   }
   if (tie) dye(g, TIE, tie.dye, false, 0.5);
+  yield;
   // 小さな布見本。シャツの襟は、身ごろの色に合わせる
   if (base === 'double' && !top?.shirt) dye(g, INNER, '#f1f3f7', false);
   const px = (r: readonly number[], c: string) => {
@@ -1996,5 +2044,14 @@ export function adorn(name: string, t: Props) {
       [1, 1, 1],
       0.3,
     );
+  }
+}
+
+/** 一度に仕立てる */
+export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
+  const g = sewing(name, cloth);
+  for (;;) {
+    const r = g.next();
+    if (r.done) return r.value;
   }
 }

@@ -1,6 +1,6 @@
 import type { World } from '../combat/world';
 import { AVATAR_IDS, AVATARS, type AvatarId } from '../config/avatars';
-import { OUTFIT_IDS, OUTFITS, type OutfitId } from '../config/heroes';
+import { OUTFITS, type OutfitId } from '../config/heroes';
 import { HOME } from '../config/turns';
 import type { Life } from '../life/life';
 import { Springs } from '../render/spring';
@@ -150,7 +150,7 @@ export class Look {
           { id: 'pick', name: '自分のVRM', on: !vrm.id() },
         ],
         wear: [
-          ...OUTFIT_IDS.map((id) => ({
+          ...(['suit'] as const).map((id) => ({
             id: id as string,
             name: OUTFITS[id].name,
             on: !vrm.isOwn() && l.outfit === id,

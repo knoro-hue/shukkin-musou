@@ -25,11 +25,11 @@ import { dropAvatar, keepAvatar, keptAvatar } from '../save/avatar';
 import { elementOf, imbued, type ElementDef } from '../config/elements';
 import { STYLES } from '../config/moves';
 import { AVATAR_IDS, AVATARS, dyeKey, type AvatarId, type Colors, type DyeId } from '../config/avatars';
-import { suitName } from '../render/models';
+import { heroModel, suitName } from '../render/models';
 import { stockAll, stocked } from '../save/stock';
 import { OUTFIT_IDS, OUTFITS, type OutfitId } from '../config/heroes';
 import { gainsOf, lookCode, PAJAMA, type Closet } from '../config/wear';
-import { hasLook, loadLook } from '../render/people';
+import { hasLook, isSewn, loadLook, tailor } from '../render/people';
 import { Player } from '../player/player';
 import { renderCutin, renderCutinLater } from '../render/portraits';
 import type { CharModel } from '../render/rig';
@@ -367,6 +367,7 @@ export abstract class Flow {
     if (this.cozy && !this.trial) return PAJAMA[this.kit.cut];
     return this.trial ?? { outfit: this.life.outfit, on: this.life.closet.on };
   }
+  /** 仕立ての番号。別の服を選んだら、前の分をやめる */ private sewN = 0;
   /** 選んだ服装にする。素材がまだ無ければ、届くまで標準の服で待つ */
   protected dress() {
     if (!this.file && this.whole !== null && this.whole !== this.wantsWhole) void this.compose();
@@ -377,6 +378,22 @@ export abstract class Flow {
       { cut } = this.kit,
       look = suitName(cut, outfit),
       ready = hasLook(look);
+    const turn = ++this.sewN;
+    if (ready && this.fitting && !isSewn(look)) {
+      // 姿見の前では、画面を止めないよう少しずつ仕立て、出来上がってから着替える
+      void tailor(look, () => turn === this.sewN && code() === outfit && this.kit.cut === cut).then(async (ok) => {
+        if (!ok) return;
+        // 体の形を組むのと、モデルに着せるのも、別のコマに分ける
+        const made = heroModel(cut, outfit);
+        await new Promise(requestAnimationFrame);
+        if (turn !== this.sewN) return made.dispose();
+        AVATAR.colors = this.tints;
+        this.player.become(hero, cut, outfit, made);
+        AVATAR.body?.paint(AVATAR.colors);
+        this.dressed();
+      });
+      return;
+    }
     // 着替えの途中では、届くまで今の服のまま待つ
     // 色は服ごとに違う。着替えると同時に、その服の色へ替える
     if (ready) AVATAR.colors = this.tints;
@@ -388,6 +405,7 @@ export abstract class Flow {
     loadLook(look).then(
       () => {
         if (code() !== outfit || this.kit.cut !== cut) return;
+        if (this.fitting) return this.dress();
         AVATAR.colors = this.tints;
         this.player.become(hero, cut, outfit);
         AVATAR.body?.paint(AVATAR.colors);
