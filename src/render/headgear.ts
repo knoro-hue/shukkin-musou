@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { garment, type WearId } from '../config/wear';
 import { GeoBag, type PartOpt } from './geo';
+import { isMotif, MotifCurve } from './motif';
 import { metalMaterial, outlineMaterial } from './materials';
 
 /** モデルの頭の寸法。頭の骨から測った、正面向きの座標（m） */
@@ -16,8 +17,9 @@ const PI = Math.PI,
   num = (hex: string) => parseInt(hex.slice(1), 16);
 
 /** 頭と顔の飾りの形。めがね・ヘッドホン・帽子など */
-function shapeOf(id: WearId, k: Skullcap): THREE.BufferGeometry {
-  const d = garment(id),
+function shapeOf(own: WearId, k: Skullcap): THREE.BufferGeometry {
+  const d = garment(own),
+    id = d.like ?? own,
     a = num(d.dye),
     b = num(d.dye2 ?? d.dye),
     bag = new GeoBag(true),
@@ -49,6 +51,17 @@ function shapeOf(id: WearId, k: Skullcap): THREE.BufferGeometry {
         ball(0.0018, a, at(0));
         add(new THREE.CylinderGeometry(0.0005, 0.0005, 0.009, 6), a, at(-0.005), { line: 0 });
         ball(0.0036, b, at(-0.0125), [1, 1.45, 1]);
+      } else if (d.gem === 'long') {
+        ball(0.0018, a, at(0));
+        add(new THREE.CylinderGeometry(0.0006, 0.0006, 0.034, 6), a, at(-0.018), { line: 0 });
+        ball(0.0028, a, at(-0.0365));
+      } else if (isMotif(d.gem)) {
+        ball(0.0018, a, at(0));
+        add(new THREE.CylinderGeometry(0.0005, 0.0005, 0.008, 6), a, at(-0.005), { line: 0 });
+        add(new THREE.TubeGeometry(new MotifCurve(d.gem, 0.0068), 52, 0.0011, 6, true), a, at(-0.0155), {
+          r: [0, 0.35 * s, 0],
+          line: 0.12,
+        });
       } else if (d.gem === 'stone') {
         ball(0.0036, a, at(0, 0.0005));
         ball(0.0029, b, at(0, 0.0032));

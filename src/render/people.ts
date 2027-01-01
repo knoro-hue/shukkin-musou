@@ -102,7 +102,10 @@ function compose(name: string): Source & { hem: number } {
   worn.push(name);
   while (worn.length > LOOKS) {
     const old = worn.shift()!;
-    maps.get(old)?.dispose();
+    const was = maps.get(old);
+    was?.dispose();
+    // 下絵の紙は大きさを0にして、片づけを待たずにメモリを返す（iPhoneは紙の合計に上限がある）
+    if (was) (was.image as HTMLCanvasElement).width = 0;
     maps.delete(old);
     people.get(old)?.geo.dispose();
     people.delete(old);
@@ -319,7 +322,12 @@ function tone(im: CanvasImageSource, W: number): V3 {
 }
 export function person(name: string): Person {
   const old = people.get(name);
-  if (old) return old;
+  if (old) {
+    // 使った物を、いちばん新しい側へ移す。着ている服を先に捨てない
+    const i = worn.indexOf(name);
+    if (i >= 0) worn.push(...worn.splice(i, 1));
+    return old;
+  }
   const q: Source & { hem?: number } = isLook(name) ? compose(name) : source(name),
     base = baseOf(name),
     { skull: k, bones, mark } = q,
@@ -401,6 +409,14 @@ export function lineShape(geo: THREE.BufferGeometry) {
 }
 
 const bared = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+/** 形を、そこから作った輪郭線用・首なしの形ごと片づける。1つでも残すと、着替えるたびにメモリが増える */
+export function freeShape(geo?: THREE.BufferGeometry) {
+  if (!geo) return;
+  freeShape(bared.get(geo));
+  bared.delete(geo);
+  (geo.userData.line as THREE.BufferGeometry | undefined)?.dispose();
+  geo.dispose();
+}
 /**
  * 布の落ち感を付ける。体に沿った型紙に、裾へ向かって広がるゆとりと、縦に落ちるしわ、裾と袖口のたまりを足す。
  * at は、立ち姿での関節の場所

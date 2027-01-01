@@ -1055,6 +1055,20 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
     hip = b.legL1[1],
     knee = b.legL2[1],
     foot = b.footL[1];
+  /** バレル：ひざの外側へ丸くふくらませ、裾で締める。内側は、足どうしがぶつからない分だけ */
+  const barrel = (p: V3) => {
+    const top = Math.min(hip - 0.03, hem - 0.005),
+      t = THREE.MathUtils.clamp((top - p[1]) / (top - foot), 0, 1),
+      out = p[0] > 0 === legs[0][0][0] > 0 ? legs[0] : legs[1],
+      side = Math.sign(out[0][0]),
+      from = p[0];
+    if (!t) return;
+    const swell = Math.sin(Math.PI * t ** 0.9) ** 0.85;
+    thin(p, () => THREE.MathUtils.lerp(1, 0.6, t ** 1.4) + 0.66 * swell);
+    p[0] += side * 0.034 * swell;
+    // 内ももは、元の位置より内へは寄せない
+    if ((p[0] - from) * side < 0) p[0] = from + (p[0] - from) * 0.35;
+  };
   let edge = 0;
   if (low?.skirt) {
     // 下にはくタイツ。スーツのズボンを、脚の太さまで絞る
@@ -1080,6 +1094,10 @@ export function sew(name: string, cloth: (name: string) => Cloth): Sewn {
     W.take(B.raw, pants, ({ p, n }) => {
       // どのパンツも、太ももから足首へ細くする。太い形の物は控えめに
       const wide = (low?.width ?? 1) > 1.1;
+      if (low?.barrel) {
+        barrel(p);
+        return;
+      }
       if (p[1] < hip - 0.08)
         thin(p, (y) => {
           const t = (hip - 0.08 - y) / (hip - 0.08 - foot);
@@ -1826,7 +1844,7 @@ export function adorn(name: string, t: Props) {
       [e.x, e.y, e.z],
     ];
   };
-  if (hand === 'watch' || hand === 'goldwatch' || hand === 'tourbillon') {
+  if (h.wrist === 'watch') {
     const [p, r] = wrist('L', 0.012);
     put(
       'handL',
@@ -1850,14 +1868,55 @@ export function adorn(name: string, t: Props) {
     put(
       'handL',
       new THREE.CylinderGeometry(0.012, 0.012, 0.0095, 16).rotateZ(PI / 2),
-      hand === 'watch' ? '#f4f6fa' : hand === 'tourbillon' ? '#24439a' : '#f6ecca',
+      hand === 'tourbillon'
+        ? '#24439a'
+        : hand === 'goldwatch'
+          ? '#f6ecca'
+          : hand === 'blackwatch'
+            ? '#15161a'
+            : '#f4f6fa',
       [p[0] + 0.0332 * out, p[1], p[2]],
       r,
       [1, 1, 1],
       0,
     );
   }
-  if (hand === 'bangle')
+  if (h.wrist === 'beads' || h.wrist === 'chain' || h.wrist === 'strap') {
+    const [p, r] = wrist('L', 0.012),
+      turn = new THREE.Euler(...r),
+      n = h.wrist === 'beads' ? 17 : 26;
+    if (h.wrist === 'strap')
+      for (const i of [-1, 0, 1]) {
+        const q = new THREE.Vector3(0, i * 0.0068, 0).applyEuler(turn);
+        put(
+          'handL',
+          new THREE.TorusGeometry(0.0335, 0.0026, 8, 26).rotateX(PI / 2),
+          h.dye,
+          [p[0] + q.x, p[1] + q.y, p[2] + q.z],
+          [r[0], r[1], r[2] + i * 0.05],
+          [0.88, 1, 1.04],
+          0.3,
+        );
+      }
+    else
+      for (let i = 0; i < n; i++) {
+        const t = (i / n) * PI * 2,
+          beads = h.wrist === 'beads',
+          q = new THREE.Vector3(Math.cos(t) * 0.0315, 0, Math.sin(t) * 0.037).applyEuler(turn);
+        put(
+          'handL',
+          beads
+            ? new THREE.SphereGeometry(0.0062, 10, 8)
+            : new THREE.TorusGeometry(0.0036, 0.0011, 5, 10).rotateY(-t).rotateX(i % 2 ? PI / 2 : 0),
+          h.dye,
+          [p[0] + q.x, p[1] + q.y, p[2] + q.z],
+          r,
+          [1, 1, 1],
+          0.2,
+        );
+      }
+  }
+  if (h.wrist === 'bangle')
     for (const s of ['L', 'R'] as const) {
       const [p, r] = wrist(s, 0.01);
       put(

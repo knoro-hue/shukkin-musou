@@ -1,3 +1,4 @@
+import { isMotif, motif } from './motif';
 import * as THREE from 'three';
 import type { Garment } from '../config/wear';
 import type { Raw } from './hair';
@@ -1163,6 +1164,8 @@ export function pendant(
       return drop(m)(1 - k);
     };
   if (bare) t.pin = () => 0;
+  // 二連は、短い1本を内側に足す
+  if (g.gem === 'layer') pendant(out, s, body, { ...g, gem: 'plain' }, z, deep - 0.02, lift, bare);
   if (g.gem === 'pearls') {
     for (let i = 0; i <= 34; i++) t.bead('chain', whole((i + 0.5) / 35), [0.0046, 0.0046, 0.0046]);
     return;
@@ -1171,6 +1174,22 @@ export function pendant(
   const [x, y, d] = hang(0, low - 0.004);
   if (g.gem === 'drop' || g.gem === 'stone')
     t.bead('jewel', [x, y - 0.004, d + 0.002], g.gem === 'stone' ? [0.0075, 0.0095, 0.005] : [0.0052, 0.0085, 0.004]);
+  if (g.gem === 'layer') t.bead('chain', [x, y - 0.001, d + 0.001], [0.0032, 0.0032, 0.0026]);
+  if (isMotif(g.gem)) {
+    const k = g.gem;
+    t.tube(
+      'chain',
+      (u) => {
+        const [mx, my] = motif(k, u);
+        const q = hang(x + mx * 0.008, y - (deep < 0.04 ? 0.003 : 0.0075) + my * 0.008);
+        // 透かしの形が肌に沈まないように、胸の丸みに沿わせて浮かせる
+        return [q[0], q[1], Math.max(q[2], d) + 0.003];
+      },
+      0.0014,
+      52,
+      true,
+    );
+  }
   if (g.gem === 'plate') t.bead('chain', [x, y - 0.003, d + 0.001], [0.0075, 0.0075, 0.0018]);
   if (g.gem === 'bar') t.bead('chain', [x, y, d + 0.001], [0.0135, 0.0018, 0.0018]);
 }
@@ -1210,6 +1229,12 @@ export function finger(out: Sewer, r: Raw, bones: Record<string, V3>, g: Garment
       (u: number): V3 => [xc + Math.cos(u * Math.PI * 2) * rx, mid.y + y, zc + Math.sin(u * Math.PI * 2) * rz],
     thick = g.gem === 'wide' ? 0.0022 : 0.0015;
   t.tube('ring', ring(0), thick, 20, true);
+  if (g.gem === 'double') t.tube('ring', ring(0.0046), thick, 20, true);
+  if (g.gem === 'eternity')
+    for (let i = 0; i < 16; i++) {
+      const [x, y, z] = ring(0)((i + 0.5) / 16);
+      t.bead('gem', [xc + (x - xc) * 1.12, y, zc + (z - zc) * 1.12], [0.0017, 0.0021, 0.0017]);
+    }
   if (g.gem === 'wide') t.tube('ring', ring(0.0024), thick, 20, true);
   // 石は手の甲の側
   if (g.gem === 'stone' || g.gem === 'drop')

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PartOpt } from './geo';
 import { baseOf, isHome } from './closet';
-import { forget, JACKET, farShape, lineShape, lowShape, person, personBones, type Mark } from './people';
+import { forget, freeShape, JACKET, farShape, lineShape, lowShape, person, personBones, type Mark } from './people';
 import { driftOf } from './closet';
 import { characterMaterial } from './materials';
 import { still } from './spring';
@@ -63,8 +63,8 @@ const made = new Map<string, Shape>(),
   PI = Math.PI;
 forget.push((name) => {
   const s = made.get(name);
-  s?.near.dispose();
-  s?.far.dispose();
+  freeShape(s?.near);
+  freeShape(s?.far);
   made.delete(name);
 });
 

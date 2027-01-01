@@ -6,6 +6,7 @@ import {
   gainText,
   lookCode,
   readCode,
+  RETIRED,
   SHELF_IDS,
   shelfOf,
   SUIT_PRICE,
@@ -28,12 +29,27 @@ describe('服', () => {
   it('どの棚にも品物がそろっている。指輪・ネックレス・イヤリングは別々の棚に並ぶ', () => {
     for (const s of SHELF_IDS.filter((q) => q !== 'set'))
       expect(WEAR_IDS.filter((id) => shelfOf(id) === s).length, s).toBeGreaterThanOrEqual(
-        ['ring', 'necklace', 'ear'].includes(s) ? 5 : 8,
+        ['ring', 'necklace', 'ear'].includes(s) ? 12 : 8,
       );
     expect(shelfOf('chain')).toBe('necklace');
     expect(shelfOf('hoops')).toBe('ear');
     expect(shelfOf('goldring')).toBe('ring');
     expect(shelfOf('whitesneaker')).toBe('shoes');
+  });
+  it('パンツは、ワイドとバレルが半分より多い', () => {
+    const L = WEAR_IDS.filter((id) => shelfOf(id) === 'pants').map(garment);
+    expect(L.filter((g) => g.barrel || (g.width ?? 1) > 1.25).length).toBeGreaterThan(L.length / 2);
+    expect(L.filter((g) => g.barrel).length).toBeGreaterThanOrEqual(4);
+  });
+  it('取り扱いをやめた服は、買値を返す。読み直しても二重には返さない', () => {
+    const l = newLife(1);
+    l.closet.items = ['rider', 'camo', 'chino'] as never;
+    l.closet.on = { top: 'camo' } as never;
+    const a = reviveLife(JSON.parse(JSON.stringify(l)));
+    expect(a.money).toBe(l.money + RETIRED.camo + RETIRED.chino);
+    expect(a.closet).toMatchObject({ items: ['rider'], on: {} });
+    expect(reviveLife(JSON.parse(JSON.stringify(a))).money).toBe(a.money);
+    for (const id of Object.keys(RETIRED)) expect(WEAR_IDS).not.toContain(id);
   });
   it('高級の服に柄は無い', () => {
     for (const id of WEAR_IDS) {

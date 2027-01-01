@@ -1,5 +1,5 @@
 import { OUTFITS, OUTFIT_IDS, type OutfitId } from '../config/heroes';
-import { freshCloset, garment, isWear, SUIT_PRICE, WEAR_IDS, type WearId } from '../config/wear';
+import { freshCloset, garment, isWear, RETIRED, SUIT_PRICE, WEAR_IDS, type WearId } from '../config/wear';
 import type { Life } from './life';
 
 export type AnyWear = OutfitId | WearId;
@@ -43,6 +43,7 @@ export const fillCloset = (l: Life) => {
 export function reviveCloset(l: Life) {
   const c = l.closet as Life['closet'] | undefined,
     base = freshCloset(l.outfit);
+  if (c && !l.plus) for (const id of new Set<string>(c.items ?? [])) l.money += RETIRED[id] ?? 0;
   l.closet = c
     ? {
         sets: [...new Set([...base.sets, ...(c.sets ?? [])])].filter((id) => id in OUTFITS),
@@ -51,6 +52,7 @@ export function reviveCloset(l: Life) {
       }
     : base;
   // 分類が変わった服（首飾りなど）も、いまの部位へ移して着たままにする
+  if (c && l.plus) fillCloset(l);
   for (const id of Object.values(c?.on ?? {}))
     if (isWear(id) && l.closet.items.includes(id)) l.closet.on[garment(id).part] = id;
 }

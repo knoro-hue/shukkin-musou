@@ -34,9 +34,15 @@ const VIEWS: Record<View, [number, number, number, number]> = {
   neck: [0.78, 1.7, 0.05, 0.28],
   head: [0.88, 1.4, 0.05, 0.28],
   foot: [0.1, 1.5, 0.05, 0.28],
-  hand: [0.47, 1.6, 0.05, 0.43],
+  hand: [0.5, 0.85, 0.05, 0.28],
+  // 小さな飾りは、ぐっと寄る
+  gem: [0.835, 0.72, 0.05, 0.28],
+  ear: [0.895, 0.6, 0.05, 0.28],
+  ring: [0.485, 0.7, 0.05, 0.28],
   full: [0.47, 2.25, 0.02, 0],
 };
+/** 寄ったときに、物が見える側へ回す向き */
+const FACE: Partial<Record<View, number>> = { gem: 0.1, ear: 0.95, ring: 1.35, hand: 1.2 };
 /** 題名・主人公選び・再開・一時停止 */
 export abstract class MenuFlow extends BattleFlow {
   // --- メニュー操作 ---
@@ -492,6 +498,7 @@ export abstract class MenuFlow extends BattleFlow {
     mid: number;
   } | null = null;
   protected readonly wardrobe: WearActions = this.createWardrobe();
+  private fitT = 0;
   private createWardrobe(): WearActions {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const g = this,
@@ -507,12 +514,15 @@ export abstract class MenuFlow extends BattleFlow {
     return {
       mirror: (on) => g.mirror(on),
       look: (at) => {
-        if (g.glass) g.glass.at = at;
+        if (!g.glass) return;
+        if (g.glass.at !== at) g.glass.yaw = FACE[at] ?? 0.35;
+        g.glass.at = at;
       },
       turn: (k) => {
         if (g.glass) g.glass.yaw -= k * 5;
       },
       fit: (id) => {
+        window.clearTimeout(g.fitT);
         if (!id) g.trial = null;
         else {
           const { outfit } = g.life,
@@ -523,6 +533,9 @@ export abstract class MenuFlow extends BattleFlow {
             g.trial = { outfit, on: { ...on, [garment(w).part]: w } };
           }
           suit(id);
+          // 続けて押したら、最後の1着だけを仕立てる
+          g.fitT = window.setTimeout(() => g.glass && g.dress(), 90);
+          return;
         }
         g.dress();
       },
@@ -558,6 +571,9 @@ export abstract class MenuFlow extends BattleFlow {
   protected get cozy() {
     return !this.glass && super.cozy;
   }
+  protected get fitting() {
+    return !!this.glass;
+  }
   private mirror(on: boolean) {
     const w = this.world,
       p = this.player;
@@ -588,6 +604,7 @@ export abstract class MenuFlow extends BattleFlow {
     w.cam.focus = q.focus;
     if (w.cat.model) w.cat.model.group.visible = !w.cat.away;
     this.dress();
+    this.warmCuts();
     w.cam.snap(q.view);
     w.mood();
   }

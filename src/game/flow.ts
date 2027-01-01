@@ -150,8 +150,13 @@ export abstract class Flow {
   }
   private warmT = 0;
   /** 奥義の映像とカットインの絵を、使う前に裏で用意する。着替えた・武器を替えた・色を替えたときに呼ぶ */
+  /** 姿見の前にいる */ protected get fitting() {
+    return false;
+  }
   protected warmCuts() {
     window.clearTimeout(this.warmT);
+    // 姿見の前では次々に着替える。技の下描きは重いので、離れてから1回だけ行う
+    if (this.fitting) return;
     // 続けて選んでいる間は、落ち着くまで待つ
     this.warmT = window.setTimeout(() => void this.prepareCuts().catch((e) => console.warn(e)), 500);
   }

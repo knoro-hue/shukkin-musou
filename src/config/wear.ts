@@ -1,3 +1,4 @@
+import type { Motif } from '../render/motif';
 import { OUTFITS, type OutfitId } from './heroes';
 
 /**
@@ -86,11 +87,27 @@ export interface Garment extends Gain {
   /** 裾とそで口のゴム編みの色 */ rib?: string;
   /** 横に走る縫い目のふくらみ */ quilt?: boolean;
   /** 太もものポケット */ cargo?: boolean;
+  /** バレル。ひざの外側が樽のように丸くふくらみ、裾で締まる */ barrel?: boolean;
   /** 太さ。1 が型紙のまま、小さいほど細い */ width?: number;
   skirt?: SkirtCut;
   shoe?: ShoeCut;
-  /** 指輪・首飾り・耳飾りの形。plain は石なし、wide は幅広、stone は大きめの石、drop は小さな石、plate は平たい板、bar は横棒、pearls はパールの列、hoop は輪 */
-  gem?: 'plain' | 'wide' | 'stone' | 'drop' | 'plate' | 'bar' | 'pearls' | 'hoop';
+  /** 指輪・首飾り・耳飾りの形。plain は石なし、wide は幅広、stone は大きめの石、drop は小さな石、plate は平たい板、bar は横棒、pearls は粒の列、hoop は輪、double は二連、eternity は石をひと回り、layer は長さの違う2本、long は長い鎖、ほかは透かしの形 */
+  gem?:
+    | 'plain'
+    | 'wide'
+    | 'stone'
+    | 'drop'
+    | 'plate'
+    | 'bar'
+    | 'pearls'
+    | 'hoop'
+    | 'double'
+    | 'eternity'
+    | 'layer'
+    | 'long'
+    | Motif;
+  /** 頭の飾りと腕の物の形を、どの品から借りるか。書かなければ自分の形 */ like?: string;
+  /** 手首に巻く物 */ wrist?: 'watch' | 'bangle' | 'beads' | 'chain' | 'strap';
   /** 部屋着。売り場と衣装棚には出さない */ home?: boolean;
 }
 /** 効き目の並び */
@@ -103,32 +120,21 @@ const WEAR = W({
   leather: { part: 'top', genre: '革', name: 'レザージャケット', cloth: '黒い革。立ち襟で前を閉じる細身', price: 28_000, dye: '#24242a', print: 'leather', from: 'knit', shirt: '#e8e8ec', power: 0.04, guard: 0.03, short: 0.05, zip: '#c8ced6', style: { front: 'zip', collar: 'stand', pocket: 'zips' } },
   varsity: { part: 'top', genre: 'カジュアル', name: 'スタジャン', cloth: '腰丈。えんじの身ごろに、生成りのそで', price: 14_800, dye: '#7c2434', sleeve: '#e9e0cc', from: 'knit', shirt: '#f4f2ea', hp: 15, start: 5, short: 0.045, rib: '#e9e0cc', zip: '#e9e0cc', style: { front: 'snap', collar: 'rib', pocket: 'slant' } },
   army: { part: 'top', genre: 'ミリタリー', name: 'ミリタリージャケット', cloth: '深い緑。胸と腰に大きなポケット', price: 16_800, dye: '#59633f', from: 'knit', guard: 0.05, short: 0.0, collar: '#4c5636', zip: '#2c3022', style: { front: 'zip', collar: 'point', pocket: 'four' } },
-  camo: { part: 'top', genre: 'ミリタリー', name: '迷彩ジャケット', cloth: '森の色のまだら', price: 18_800, dye: '#6d7550', print: 'camo', from: 'knit', guard: 0.03, keen: 0.02, short: 0.0, collar: '#4d563a', zip: '#2c3022', style: { front: 'zip', collar: 'point', pocket: 'four' } },
-  white: { part: 'top', genre: '礼服', name: '白のタキシード', cloth: '真っ白な上着。襟だけに控えめなつや', price: 36_000, dye: '#f1f0ec', from: 'suit', yen: 0.12, start: 5, satin: '#dcdad4' },
   tux: { part: 'top', genre: '礼服', name: '黒のタキシード', cloth: '夜会の黒。襟だけに控えめなつや', price: 36_000, dye: '#1b1b22', from: 'suit', shirt: '#fbfbfd', power: 0.05, start: 5, satin: '#34343f' },
   wine: { part: 'top', genre: 'テーラード', name: 'ワインのダブル', cloth: '深い赤紫。広い襟の4つボタン', price: 24_000, dye: '#5a2434', from: 'double', shirt: '#f2f4f8', hp: 20, power: 0.02 },
   trench: { part: 'top', genre: 'コート', name: 'トレンチコート', cloth: '砂色の長い外套。ベルトと2列のボタン', price: 32_000, dye: '#c4a87c', from: 'coat', trench: true, hp: 15, guard: 0.05 },
   chester: { part: 'top', genre: 'コート', name: 'キャメルのコート', cloth: 'らくだ色の起毛。ひざ丈', price: 34_000, dye: '#a97842', from: 'coat', hp: 25, shard: 0.05 },
   noir: { part: 'top', genre: 'コート', name: '漆黒の外套', cloth: '光を吸う黒。裾がよく揺れる', price: 48_000, dye: '#16161c', from: 'coat', shirt: '#eceef2', power: 0.05, keen: 0.03 },
-  tartan: { part: 'top', genre: 'テーラード', name: 'タータンの上着', cloth: '赤と緑の格子', price: 19_800, dye: '#a23a34', print: 'tartan', from: 'tweed', hp: 10, shard: 0.06 },
   pinstripe: { part: 'top', genre: 'テーラード', name: '縞の上着', cloth: '紺地に白の細い縞', price: 21_000, dye: '#26304e', print: 'pin', from: 'suit', yen: 0.08, power: 0.02 },
   cream: { part: 'top', genre: 'ニット', name: '生成りのカーディガン', cloth: 'やわらかい編み。長めの丈', price: 8_800, dye: '#eadfc8', from: 'knit', hp: 12, shard: 0.04 },
-  mint: { part: 'top', genre: 'ニット', name: 'ミントのカーディガン', cloth: '春の薄荷色', price: 9_200, dye: '#9fcdb8', from: 'knit', speed: 0.03, shard: 0.02 },
-  pink: { part: 'top', genre: 'テーラード', name: '桜色のジャケット', cloth: 'うす桃色。短めの丈', price: 15_800, dye: '#e6adb8', from: 'blazer', yen: 0.06, start: 5 },
-  sky: { part: 'top', genre: 'テーラード', name: '空色の夏ジャケット', cloth: '軽い布の明るい青', price: 13_800, dye: '#8fb9dc', from: 'suit', shirt: '#ffffff', speed: 0.04 },
-  redvest: { part: 'top', genre: 'ベスト', name: '赤いベスト', cloth: '上着なし。朱のベスト', price: 12_800, dye: '#b43a34', from: 'vest', shirt: '#f6f6f8', speed: 0.05 },
   blackvest: { part: 'top', genre: 'ベスト', name: '黒いベスト', cloth: '上着なし。黒のベストに白いシャツ', price: 12_800, dye: '#22222a', from: 'vest', shirt: '#fafafc', speed: 0.03, keen: 0.02 },
   rider: { part: 'top', genre: '革', name: '革ジャン', cloth: '腰丈の厚い黒革。大きな襟に銀の留め具', price: 38_000, dye: '#1c1c21', print: 'leather', from: 'knit', zip: '#c8ced6', shirt: '#f6f6f4', power: 0.06, guard: 0.04, short: 0.05, style: { front: 'open', collar: 'point', pocket: 'flap', wide: 1.45 } },
-  brownrider: { part: 'top', genre: '革', name: '茶の革ジャン', cloth: '腰丈の飴色の革。襟とそで口は焦げ茶', price: 34_000, dye: '#6d4226', print: 'leather', from: 'knit', zip: '#c9a45a', rib: '#4a2c1a', shirt: '#efe8da', hp: 15, power: 0.04, short: 0.05, collar: '#4a2c1a', style: { front: 'zip', collar: 'point', pocket: 'flap' } },
   mountain: { part: 'top', genre: 'アウトドア', name: 'マウンテンパーカー', cloth: '山吹に黒い肩。フード付きの風よけ', price: 26_000, dye: '#d59a2c', yoke: '#23252c', from: 'knit', zip: '#23252c', hood: true, shirt: '#3a3f4a', hp: 15, guard: 0.05, short: -0.045, collar: '#23252c', style: { front: 'zip', collar: 'stand', pocket: 'flap' } },
-  bluemountain: { part: 'top', genre: 'アウトドア', name: '青のマウンテンパーカー', cloth: '群青に灰の肩。フード付き', price: 26_000, dye: '#2f5fa6', yoke: '#4c535f', from: 'knit', zip: '#e4e8ee', hood: true, shirt: '#e8eaee', speed: 0.03, guard: 0.04, short: -0.045, collar: '#4c535f', style: { front: 'zip', collar: 'stand', pocket: 'flap' } },
   shell: { part: 'top', genre: 'アウトドア', name: '白のシェルパーカー', cloth: '薄手の白い防水布。フード付き', price: 24_000, dye: '#e6e9ec', yoke: '#e6e9ec', from: 'knit', zip: '#3c78b8', hood: true, shirt: '#30343e', speed: 0.05, short: -0.045, collar: '#e6e9ec', style: { front: 'zip', collar: 'stand', pocket: 'slant' } },
   down: { part: 'top', genre: 'アウトドア', name: 'ダウンジャケット', cloth: '黒のふくらみ。縫い目が横に走る', price: 29_800, dye: '#2a2d36', from: 'knit', zip: '#8a929c', quilt: true, hood: true, shirt: '#e8e8ec', hp: 30, short: 0.01, collar: '#2a2d36', style: { front: 'zip', collar: 'stand', pocket: 'slant' } },
   hoodie: { part: 'top', genre: 'カジュアル', name: '灰色のパーカー', cloth: '杢グレーの裏起毛。フード付き', price: 7_800, dye: '#a3a7ae', from: 'knit', zip: '#e8eaee', rib: '#8e9299', hood: true, shirt: '#ffffff', hp: 10, speed: 0.02, short: 0.0, style: { front: 'zip', collar: 'rib', pocket: 'pouch' } },
-  blackhoodie: { part: 'top', genre: 'カジュアル', name: '黒いパーカー', cloth: '黒の裏起毛。フード付き', price: 7_800, dye: '#26272e', from: 'knit', zip: '#c8ced6', rib: '#1c1d23', hood: true, shirt: '#e6e6ea', speed: 0.02, keen: 0.01, short: 0.0, style: { front: 'zip', collar: 'rib', pocket: 'pouch' } },
   bomber: { part: 'top', genre: 'ミリタリー', name: 'フライトジャケット', cloth: '腰丈のくすんだ緑。裾とそで口はゴム編み', price: 22_000, dye: '#56603f', from: 'knit', zip: '#d0a85c', rib: '#3c4430', shirt: '#22242a', guard: 0.04, start: 4, short: 0.05, collar: '#3c4430', style: { front: 'zip', collar: 'rib', pocket: 'slant' } },
   coach: { part: 'top', genre: 'スポーツ', name: 'ジャージの上', cloth: '紺に白い肩の線', price: 6_800, dye: '#28365c', yoke: '#e8eaee', from: 'knit', zip: '#e8eaee', rib: '#1f2a48', shirt: '#ffffff', speed: 0.04, short: 0.03, collar: '#28365c', style: { front: 'zip', collar: 'stand', pocket: 'slant' } },
-  greyset: { part: 'top', genre: 'テーラード', name: '灰のスーツ上着', cloth: '明るい灰の無地。細身', price: 19_800, dye: '#8d929b', from: 'suit', yen: 0.05, hp: 6 },
   dragonrider: { part: 'top', genre: '高級', name: '黒龍の革ジャン', cloth: '腰丈の漆黒の革。留め具だけが金', price: 380_000, dye: '#17171c', print: 'leather', from: 'knit', zip: '#e2bd5c', shirt: '#e9e9ea', short: 0.05, power: 0.16, guard: 0.08, keen: 0.05, style: { front: 'open', collar: 'point', pocket: 'flap', wide: 1.45 } },
   brocade: { part: 'top', genre: '高級', name: '深いワイン色の絹の上着', cloth: '無地の絹。光を抑えた深いワイン色', price: 450_000, dye: '#4a1e2c', from: 'suit', shirt: '#fbf8f0', power: 0.1, yen: 0.35, start: 15 },
   vicuna: { part: 'top', genre: '高級', name: '最高級の毛織りコート', cloth: '幻の獣毛。羽のように軽い砂金色', price: 620_000, dye: '#cfae7c', from: 'coat', shirt: '#fdfbf4', hp: 80, guard: 0.14, shard: 0.12 },
@@ -140,11 +146,8 @@ const WEAR = W({
   pajamapantsM: { part: 'bottom', genre: '部屋着', name: 'もこもこのズボン', cloth: '生成りに青灰の太い縞。ゆったりした形', price: 0, dye: '#f8f3ea', dye2: '#a9bdd6', print: 'sleep2', from: 'tweed', width: 1.16, home: true },
   // --- 大きめのシャツ ---
   bigwhite: { part: 'top', genre: 'シャツ', name: '白の大きめシャツ', cloth: '肩の落ちた綿のシャツ。前を開けて羽織る', price: 6_800, dye: '#f1f1ee', from: 'knit', shirt: '#f7f7f5', zip: '#dfdfda', hp: 6, speed: 0.02, short: -0.14, loose: true, style: { front: 'open', collar: 'point' } },
-  bigsax: { part: 'top', genre: 'シャツ', name: '水色の大きめシャツ', cloth: '洗いざらしの薄い水色。前を開けて羽織る', price: 7_200, dye: '#a9c0d8', from: 'knit', shirt: '#f4f5f6', zip: '#eef1f4', speed: 0.03, short: -0.14, loose: true, style: { front: 'open', collar: 'point', pocket: 'chest' } },
   bigblack: { part: 'top', genre: 'シャツ', name: '黒の大きめシャツ', cloth: 'とろみのある黒。前を開けてTシャツに重ねる', price: 7_800, dye: '#2a2b31', from: 'knit', shirt: '#f2f2f0', zip: '#4a4c56', keen: 0.02, short: -0.14, loose: true, style: { front: 'open', collar: 'point' } },
   bigbeige: { part: 'top', genre: 'シャツ', name: '砂色の大きめシャツ', cloth: '厚手の綿。上着のように前を開けて着る', price: 8_800, dye: '#c8b594', from: 'knit', shirt: '#f6f5f1', zip: '#8a7452', hp: 10, short: -0.14, loose: true, style: { front: 'open', collar: 'point', pocket: 'chest' } },
-  bigolive: { part: 'top', genre: 'シャツ', name: '深緑の大きめシャツ', cloth: '起毛の深い緑。前を開けて羽織る', price: 8_800, dye: '#4f5a45', from: 'knit', shirt: '#efeee9', zip: '#2c3326', guard: 0.03, short: -0.14, loose: true, style: { front: 'open', collar: 'point', pocket: 'chest' } },
-  biggrey: { part: 'top', genre: 'シャツ', name: '灰の大きめシャツ', cloth: 'やわらかい杢の灰。前を開けて羽織る', price: 7_800, dye: '#9a9da3', from: 'knit', shirt: '#f4f4f4', zip: '#d9dbdf', shard: 0.03, short: -0.14, loose: true, style: { front: 'open', collar: 'stand' } },
   // --- 夏服 ---
   poloWhite: { part: 'top', genre: '夏服', name: '白の半袖ポロ', cloth: '細かい編み目の白。胸までのボタン', price: 5_800, dye: '#f2f2ef', from: 'knit', zip: '#dedfda', speed: 0.03, short: -0.07, loose: true, style: { front: 'half', collar: 'point', wide: 0.85, short: true, bare: true } },
   poloNavy: { part: 'top', genre: '夏服', name: '紺の半袖ポロ', cloth: '細かい編み目の紺。襟まで同じ色', price: 5_800, dye: '#28345a', from: 'knit', zip: '#4a5680', speed: 0.02, yen: 0.02, short: -0.07, loose: true, style: { front: 'half', collar: 'point', wide: 0.85, short: true, bare: true } },
@@ -160,31 +163,22 @@ const WEAR = W({
   camiSage: { part: 'top', genre: '夏服', name: '灰緑のキャミソール', cloth: 'さらりと落ちる、くすんだ緑', price: 3_800, dye: '#8f9d88', from: 'vest', cami: true, speed: 0.03, shard: 0.01 },
   // --- パンツ ---
   jeans: { part: 'bottom', genre: 'デニム', name: 'ジーンズ', cloth: '藍の綾織り。まっすぐな形', price: 6_800, dye: '#3d5f8e', print: 'denim', from: 'blazer', hp: 8 },
-  blackjeans: { part: 'bottom', genre: 'デニム', name: 'ブラックジーンズ', cloth: '黒の綾織り。細身', price: 7_800, dye: '#2a2b32', print: 'denim', from: 'coat', speed: 0.02 },
-  chino: { part: 'bottom', genre: 'カジュアル', name: 'チノパン', cloth: '砂色の綿', price: 5_800, dye: '#cdb68c', from: 'blazer', shard: 0.03 },
-  whitepants: { part: 'bottom', genre: 'スラックス', name: '白いパンツ', cloth: '汚せない白', price: 8_800, dye: '#efeee9', from: 'suit', start: 4 },
-  cargo: { part: 'bottom', genre: 'カーゴ', name: '迷彩パンツ', cloth: '太めのまだら模様', price: 9_800, dye: '#6d7550', print: 'camo', from: 'tweed', guard: 0.03 },
   leatherpants: { part: 'bottom', genre: '革', name: 'レザーパンツ', cloth: '黒い革。体に沿う', price: 19_800, dye: '#1f1f25', print: 'leather', from: 'suit', power: 0.03 },
-  tartanpants: { part: 'bottom', genre: 'スラックス', name: 'タータンのパンツ', cloth: '緑と紺の格子', price: 11_800, dye: '#3b5a4e', print: 'tartan', from: 'double', hp: 6, shard: 0.02 },
-  wide: { part: 'bottom', genre: 'カジュアル', name: 'ワイドパンツ', cloth: '灰色の太い形。裾がゆれる', price: 9_200, dye: '#8b8f99', from: 'tweed', hp: 12 },
-  track: { part: 'bottom', genre: 'スポーツ', name: 'ジャージ', cloth: '黒に白の横線。動きやすい', price: 4_800, dye: '#23252e', print: 'side', from: 'knit', speed: 0.03 },
-  winepants: { part: 'bottom', genre: 'スラックス', name: 'ワインのパンツ', cloth: '深い赤紫の細身', price: 8_200, dye: '#642539', from: 'suit', keen: 0.01 },
-  pinpants: { part: 'bottom', genre: 'スラックス', name: '縞のパンツ', cloth: '紺地に白の細い縞', price: 9_800, dye: '#26304e', print: 'pin', from: 'three', yen: 0.04 },
-  olive: { part: 'bottom', genre: 'カジュアル', name: 'オリーブのパンツ', cloth: 'くすんだ緑の綿', price: 6_200, dye: '#6a7048', from: 'tweed', guard: 0.02 },
+  track: { part: 'bottom', genre: 'スポーツ', name: 'ワイドジャージ', cloth: '黒に白の横線。太くて動きやすい', price: 4_800, dye: '#23252e', print: 'side', from: 'tweed', width: 1.3, speed: 0.03 },
   slimslacks: { part: 'bottom', genre: 'スラックス', name: 'スリムスラックス', cloth: '黒の毛織り。折り目の立つ細身', price: 9_800, dye: '#24252d', from: 'suit', width: 0.74, speed: 0.04 },
-  greyslim: { part: 'bottom', genre: 'スラックス', name: '灰のスリムスラックス', cloth: '明るい灰の毛織り。細身', price: 9_800, dye: '#8d929b', from: 'suit', width: 0.74, speed: 0.02, yen: 0.02 },
-  wideslacks: { part: 'bottom', genre: 'スラックス', name: 'ワイドスラックス', cloth: '黒の毛織り。腰からまっすぐ太い', price: 11_800, dye: '#282932', from: 'coat', width: 1.42, hp: 14 },
-  beigewide: { part: 'bottom', genre: 'スラックス', name: '砂色のワイドスラックス', cloth: 'とろみのある砂色。太めに落ちる', price: 11_800, dye: '#c9b596', from: 'coat', width: 1.42, hp: 8, shard: 0.02 },
-  checkslacks: { part: 'bottom', genre: 'スラックス', name: '格子のスラックス', cloth: '灰の細かい格子', price: 10_800, dye: '#868b95', print: 'check', from: 'blazer', yen: 0.03, shard: 0.01 },
-  easyblack: { part: 'bottom', genre: 'スラックス', name: '黒のゆったりスラックス', cloth: '折り目のある黒。腰からたっぷり落ちる', price: 8_800, dye: '#26272d', from: 'coat', width: 1.5, speed: 0.02, hp: 6 },
+  wideslacks: { part: 'bottom', genre: 'スラックス', name: 'ワイドスラックス', cloth: '黒の毛織り。腰からまっすぐ太い', price: 11_800, dye: '#282932', from: 'coat', width: 1.55, hp: 14 },
+  beigewide: { part: 'bottom', genre: 'スラックス', name: '砂色のワイドスラックス', cloth: 'とろみのある砂色。太めに落ちる', price: 11_800, dye: '#c9b596', from: 'coat', width: 1.55, hp: 8, shard: 0.02 },
   easygrey: { part: 'bottom', genre: 'スラックス', name: '灰のゆったりスラックス', cloth: '折り目のある杢の灰。太めでも軽い', price: 8_800, dye: '#7f838b', from: 'coat', width: 1.5, hp: 10 },
-  easygreige: { part: 'bottom', genre: 'スラックス', name: '灰茶のゆったりスラックス', cloth: '落ち感のある灰茶。大きめのシャツに合う', price: 9_200, dye: '#a89c8c', from: 'coat', width: 1.5, shard: 0.03 },
   easybrown: { part: 'bottom', genre: 'スラックス', name: '焦げ茶のゆったりスラックス', cloth: '折り目のある焦げ茶。まっすぐ太い', price: 9_200, dye: '#4c3a30', from: 'coat', width: 1.5, guard: 0.02 },
-  cargopants: { part: 'bottom', genre: 'カーゴ', name: 'カーゴパンツ', cloth: 'くすんだ緑。太ももに大きなポケット', price: 9_200, dye: '#5f6746', from: 'tweed', width: 1.12, cargo: true, guard: 0.03, hp: 4 },
-  blackcargo: { part: 'bottom', genre: 'カーゴ', name: '黒のカーゴパンツ', cloth: '黒の綿。太ももに大きなポケット', price: 9_200, dye: '#25262d', from: 'tweed', width: 1.12, cargo: true, guard: 0.02, power: 0.01 },
-  widejeans: { part: 'bottom', genre: 'デニム', name: 'ワイドジーンズ', cloth: '色の落ちた藍。太い形', price: 8_800, dye: '#6d8db4', print: 'denim', from: 'tweed', width: 1.25, hp: 10 },
+  cargopants: { part: 'bottom', genre: 'カーゴ', name: 'ワイドカーゴ', cloth: 'くすんだ緑。太ももに大きなポケット', price: 9_200, dye: '#5f6746', from: 'tweed', width: 1.35, cargo: true, guard: 0.03, hp: 4 },
+  widejeans: { part: 'bottom', genre: 'デニム', name: 'ワイドジーンズ', cloth: '色の落ちた藍。太い形', price: 8_800, dye: '#6d8db4', print: 'denim', from: 'tweed', width: 1.45, hp: 10 },
+  barreljeans: { part: 'bottom', genre: 'デニム', name: 'バレルジーンズ', cloth: '濃い藍。ひざで丸くふくらみ、裾で締まる', price: 9_800, dye: '#35527c', print: 'denim', from: 'tweed', barrel: true, hp: 8, speed: 0.01 },
+  barrelblack: { part: 'bottom', genre: 'バレル', name: '黒のバレルパンツ', cloth: '黒の厚い綿。樽のような丸い形', price: 9_800, dye: '#25262c', from: 'coat', barrel: true, keen: 0.01, hp: 5 },
+  barrelecru: { part: 'bottom', genre: 'バレル', name: '生成りのバレルパンツ', cloth: '生成りの綿。丸くふくらむ形', price: 9_800, dye: '#e6dfd0', from: 'coat', barrel: true, shard: 0.03 },
+  barrelkhaki: { part: 'bottom', genre: 'バレル', name: 'カーキのバレルパンツ', cloth: 'くすんだ緑の綿。ひざが丸い', price: 9_800, dye: '#6b6f50', from: 'coat', barrel: true, guard: 0.03 },
+  barrelgrey: { part: 'bottom', genre: 'バレル', name: '灰のバレルスラックス', cloth: '杢の灰の毛織り。折り目が弧を描く', price: 12_800, dye: '#7c8089', from: 'coat', barrel: true, speed: 0.02, yen: 0.02 },
   tailored: { part: 'bottom', genre: '高級', name: '極上のスリムスラックス', cloth: '一人の職人が縫った、吸い付く黒', price: 220_000, dye: '#1a1b22', from: 'suit', width: 0.72, speed: 0.12, keen: 0.05 },
-  silkwide: { part: 'bottom', genre: '高級', name: '絹のワイドスラックス', cloth: 'とろりと落ちる、象牙色の絹', price: 240_000, dye: '#ece4d2', from: 'coat', width: 1.42, hp: 60, shard: 0.12 },
+  silkwide: { part: 'bottom', genre: '高級', name: '絹のワイドスラックス', cloth: 'とろりと落ちる、象牙色の絹', price: 240_000, dye: '#ece4d2', from: 'coat', width: 1.6, hp: 60, shard: 0.12 },
   goldpants: { part: 'bottom', genre: '高級', name: '濃紺の絹のパンツ', cloth: '無地の濃紺の絹。前に折り目の立つ細身', price: 320_000, dye: '#151c36', from: 'suit', width: 0.84, power: 0.1, yen: 0.2 },
   // --- スカート ---
   tight: { part: 'bottom', genre: 'きれいめ', name: 'タイトスカート', cloth: '黒。ひざ上のまっすぐな形', price: 7_800, dye: '#25262e', skirt: { long: 0.42, flare: -0.01, tights: '#3a3034' }, keen: 0.02 },
@@ -210,6 +204,13 @@ const WEAR = W({
   flowerpin: { part: 'face', genre: '頭の飾り', name: '花の髪飾り', cloth: '白い花を3つ', price: 5_200, dye: '#f6f2ec', dye2: '#e8b84a', hp: 4, shard: 0.02 },
   minihat: { part: 'face', genre: '帽子', name: 'ミニハット', cloth: '斜めにのせた黒い帽子', price: 9_800, dye: '#1e1e26', dye2: '#a82832', yen: 0.05 },
   beret: { part: 'face', genre: '帽子', name: 'ベレー帽', cloth: 'えんじの丸い帽子', price: 6_800, dye: '#7a2436', hp: 6, start: 3 },
+  goldglasses: { part: 'face', genre: 'めがね', name: '金縁めがね', cloth: '細い金の丸', price: 9_800, dye: '#d9b25a', like: 'silver', yen: 0.03 },
+  tortoise: { part: 'face', genre: 'めがね', name: 'べっ甲めがね', cloth: '飴色の太い縁', price: 8_800, dye: '#7a4a24', like: 'glasses', hp: 8 },
+  whiteglasses: { part: 'face', genre: 'めがね', name: '白縁めがね', cloth: '白い楕円', price: 6_800, dye: '#eceef0', like: 'redglasses', speed: 0.02 },
+  blackribbon: { part: 'face', genre: '頭の飾り', name: '黒いリボン', cloth: '頭の横に大きな蝶結び', price: 3_800, dye: '#1e1e26', like: 'ribbon', keen: 0.01 },
+  blueflower: { part: 'face', genre: '頭の飾り', name: '青い花の髪飾り', cloth: '青い花を3つ', price: 5_800, dye: '#6f95d2', dye2: '#f4e9b0', like: 'flowerpin', speed: 0.02 },
+  blackphones: { part: 'face', genre: '頭の飾り', name: '黒いヘッドホン', cloth: '黒い大きな耳あて', price: 13_800, dye: '#2b2d35', dye2: '#c8ced6', like: 'phones', power: 0.02 },
+  blackberet: { part: 'face', genre: '帽子', name: '黒いベレー帽', cloth: '黒の丸い帽子', price: 6_800, dye: '#23242b', like: 'beret', guard: 0.02 },
   platinum: { part: 'face', genre: '高級', name: '白金のめがね', cloth: '鼻に乗せたことを忘れる軽さ', price: 180_000, dye: '#d5dbe2', keen: 0.08, shard: 0.08 },
   // --- 首もと ---
   redtie: { part: 'neck', genre: 'ネクタイ', name: '赤いネクタイ', cloth: '無地の朱', price: 3_800, dye: '#b02430', power: 0.02 },
@@ -219,6 +220,11 @@ const WEAR = W({
   redbow: { part: 'neck', genre: 'ネクタイ', name: '赤い蝶ネクタイ', cloth: '声は変わらない', price: 5_200, dye: '#c02434', shard: 0.03 },
   scarf: { part: 'neck', genre: 'マフラー', name: '赤いマフラー', cloth: '毛糸の朱。片方を前に垂らす', price: 6_800, dye: '#b8323a', hp: 10 },
   whitescarf: { part: 'neck', genre: 'マフラー', name: '白いマフラー', cloth: '毛糸の白', price: 6_800, dye: '#eceae4', guard: 0.02 },
+  navytie: { part: 'neck', genre: 'ネクタイ', name: '紺のネクタイ', cloth: '無地の濃紺', price: 4_800, dye: '#22305a', guard: 0.01 },
+  silvertie: { part: 'neck', genre: 'ネクタイ', name: '銀灰のネクタイ', cloth: 'つやのある銀灰', price: 7_800, dye: '#a7adb6', start: 4 },
+  navybow: { part: 'neck', genre: 'ネクタイ', name: '紺の蝶ネクタイ', cloth: '濃紺の蝶結び', price: 4_800, dye: '#22305a', speed: 0.01 },
+  greyscarf: { part: 'neck', genre: 'マフラー', name: '灰のマフラー', cloth: '毛糸の杢の灰', price: 6_800, dye: '#8b8f97', guard: 0.02 },
+  greenscarf: { part: 'neck', genre: 'マフラー', name: '深緑のマフラー', cloth: '毛糸の深い緑', price: 6_800, dye: '#2f5344', shard: 0.02 },
   // --- 靴 ---
   whitesneaker: { part: 'shoes', genre: 'スニーカー', name: '白いスニーカー', cloth: '白い革に白い底。何にでも合う', price: 7_800, dye: '#f0f0ee', shoe: { kind: 'sneaker', sole: '#fbfbf8', lace: '#ffffff' }, speed: 0.02 },
   blacksneaker: { part: 'shoes', genre: 'スニーカー', name: '黒いスニーカー', cloth: '黒い布に白い底', price: 7_800, dye: '#26272d', shoe: { kind: 'sneaker', sole: '#f1f0ea', lace: '#e8e8ea' }, speed: 0.02 },
@@ -240,6 +246,14 @@ const WEAR = W({
   widering: { part: 'ring', genre: '指輪', name: '幅広の銀の指輪', cloth: '厚みのある無地', price: 9_800, dye: '#aab2ba', gem: 'wide', power: 0.02 },
   onyx: { part: 'ring', genre: '指輪', name: '黒石の指輪', cloth: '銀の台に、平らな黒い石', price: 14_800, dye: '#c0c7ce', dye2: '#1a1b22', gem: 'plate', guard: 0.02 },
   sapphire: { part: 'ring', genre: '指輪', name: '青い石の指輪', cloth: '小さな青い石を1つ', price: 32_000, dye: '#d3d9df', dye2: '#2f5fc0', gem: 'drop', shard: 0.04 },
+  goldwide: { part: 'ring', genre: '指輪', name: '幅広の金の指輪', cloth: '厚みのある無地の金', price: 24_800, dye: '#d9b25a', gem: 'wide', yen: 0.04 },
+  doublesilver: { part: 'ring', genre: '指輪', name: '二連の銀の指輪', cloth: '細い輪を2本重ねる', price: 12_800, dye: '#c8cfd6', gem: 'double', speed: 0.02 },
+  doublegold: { part: 'ring', genre: '指輪', name: '二連の金の指輪', cloth: '細い輪を2本重ねる', price: 26_800, dye: '#d9b25a', gem: 'double', start: 4 },
+  blackring: { part: 'ring', genre: '指輪', name: '黒い指輪', cloth: 'つやを消した黒の輪', price: 11_800, dye: '#2b2c33', gem: 'wide', keen: 0.02 },
+  ruby: { part: 'ring', genre: '指輪', name: '赤い石の指輪', cloth: '金の輪に、小さな赤い石', price: 34_000, dye: '#d9b25a', dye2: '#b3202f', gem: 'drop', power: 0.03 },
+  emerald: { part: 'ring', genre: '指輪', name: '緑の石の指輪', cloth: '金の輪に、深い緑の石', price: 42_000, dye: '#d9b25a', dye2: '#1f7a55', gem: 'stone', hp: 14 },
+  moonstone: { part: 'ring', genre: '指輪', name: '乳白の石の指輪', cloth: '銀の輪に、青みの差す白い石', price: 22_000, dye: '#c8cfd6', dye2: '#dfe8f4', gem: 'stone', shard: 0.03 },
+  eternity: { part: 'ring', genre: '高級', name: '金剛石を巡らせた指輪', cloth: '白金の輪を、小粒の石が一周する', price: 280_000, dye: '#dde3ea', dye2: '#e4f5ff', gem: 'eternity', keen: 0.05, speed: 0.05 },
   diamondring: { part: 'ring', genre: '高級', name: '金剛石の指輪', cloth: '白金の輪に、透明な石を1つ', price: 360_000, dye: '#dde3ea', dye2: '#d9f1ff', gem: 'stone', keen: 0.06, power: 0.05 },
   // --- 首飾り ---
   chain: { part: 'necklace', genre: '首飾り', name: '銀の首飾り', cloth: '細い鎖に青い石', price: 14_800, dye: '#c4ccd4', dye2: '#3c7ac8', gem: 'drop', keen: 0.02 },
@@ -247,6 +261,16 @@ const WEAR = W({
   goldbar: { part: 'necklace', genre: '首飾り', name: '金の横棒の首飾り', cloth: '細い鎖に、小さな横棒', price: 19_800, dye: '#d9b25a', gem: 'bar', yen: 0.03 },
   coin: { part: 'necklace', genre: '首飾り', name: '銀の円板の首飾り', cloth: '小さな丸い板', price: 11_800, dye: '#c0c8cf', gem: 'plate', guard: 0.01, hp: 4 },
   pearls: { part: 'necklace', genre: '首飾り', name: 'パールの首飾り', cloth: '小粒のパールをひと連', price: 38_000, dye: '#f4efe8', gem: 'pearls', shard: 0.05 },
+  goldchain: { part: 'necklace', genre: '首飾り', name: '細い金の鎖', cloth: '石の無い、ごく細い鎖', price: 16_800, dye: '#d9b25a', gem: 'plain', start: 3 },
+  layergold: { part: 'necklace', genre: '首飾り', name: '二連の金の首飾り', cloth: '長さの違う2本の鎖', price: 28_800, dye: '#d9b25a', gem: 'layer', yen: 0.02, start: 3 },
+  layersilver: { part: 'necklace', genre: '首飾り', name: '二連の銀の首飾り', cloth: '長さの違う2本の鎖', price: 18_800, dye: '#c8cfd6', gem: 'layer', speed: 0.02 },
+  moonneck: { part: 'necklace', genre: '首飾り', name: '三日月の首飾り', cloth: '透かしの三日月', price: 16_800, dye: '#d9b25a', gem: 'moon', shard: 0.03 },
+  starneck: { part: 'necklace', genre: '首飾り', name: '星の首飾り', cloth: '透かしの星', price: 14_800, dye: '#c8cfd6', gem: 'star', keen: 0.02 },
+  crossneck: { part: 'necklace', genre: '首飾り', name: '十字の首飾り', cloth: '透かしの十字', price: 14_800, dye: '#c8cfd6', gem: 'cross', guard: 0.02 },
+  ringneck: { part: 'necklace', genre: '首飾り', name: '輪の首飾り', cloth: '鎖に通した小さな輪', price: 13_800, dye: '#c8cfd6', gem: 'ring', hp: 8 },
+  rubyneck: { part: 'necklace', genre: '首飾り', name: '赤いしずくの首飾り', cloth: '金の鎖に、赤い石', price: 32_000, dye: '#d9b25a', dye2: '#b3202f', gem: 'drop', power: 0.03 },
+  amber: { part: 'necklace', genre: '首飾り', name: '琥珀の首飾り', cloth: '金の鎖に、飴色の石', price: 24_800, dye: '#d9b25a', dye2: '#c9842c', gem: 'stone', hp: 12 },
+  blackpearls: { part: 'necklace', genre: '首飾り', name: '黒い粒の首飾り', cloth: '小粒の黒い石をひと連', price: 26_000, dye: '#26272e', gem: 'pearls', power: 0.02, keen: 0.01 },
   diamond: { part: 'necklace', genre: '高級', name: '金剛石の首飾り', cloth: '白金の鎖に、大粒の石', price: 480_000, dye: '#dde3ea', dye2: '#bfe6ff', gem: 'stone', keen: 0.07, power: 0.06, yen: 0.1 },
   // --- 耳飾り ---
   studs: { part: 'ear', genre: '耳飾り', name: '銀の耳飾り', cloth: '小さな丸い粒', price: 5_800, dye: '#cdd4da', gem: 'plain', keen: 0.01 },
@@ -254,13 +278,29 @@ const WEAR = W({
   hoops: { part: 'ear', genre: '耳飾り', name: '金の輪の耳飾り', cloth: '細くて小ぶりな輪', price: 12_800, dye: '#d9b25a', gem: 'hoop', start: 4 },
   bardrops: { part: 'ear', genre: '耳飾り', name: '銀の棒の耳飾り', cloth: '細い棒がゆれる', price: 9_800, dye: '#c8cfd6', gem: 'bar', speed: 0.02 },
   bluedrops: { part: 'ear', genre: '耳飾り', name: '青いしずくの耳飾り', cloth: '短い鎖に、青い石', price: 16_800, dye: '#d3d9df', dye2: '#3c7ac8', gem: 'drop', keen: 0.02 },
+  goldstuds: { part: 'ear', genre: '耳飾り', name: '金の耳飾り', cloth: '小さな丸い粒', price: 11_800, dye: '#d9b25a', gem: 'plain', yen: 0.02 },
+  blackstuds: { part: 'ear', genre: '耳飾り', name: '黒い石の耳飾り', cloth: 'つやのある黒を1粒ずつ', price: 8_800, dye: '#26272e', gem: 'pearls', guard: 0.01 },
+  silverhoops: { part: 'ear', genre: '耳飾り', name: '銀の輪の耳飾り', cloth: '細くて小ぶりな輪', price: 9_800, dye: '#c8cfd6', gem: 'hoop', speed: 0.02 },
+  moonear: { part: 'ear', genre: '耳飾り', name: '三日月の耳飾り', cloth: '透かしの三日月がゆれる', price: 13_800, dye: '#d9b25a', gem: 'moon', shard: 0.03 },
+  starear: { part: 'ear', genre: '耳飾り', name: '星の耳飾り', cloth: '透かしの星がゆれる', price: 12_800, dye: '#c8cfd6', gem: 'star', keen: 0.02 },
+  crossear: { part: 'ear', genre: '耳飾り', name: '十字の耳飾り', cloth: '透かしの十字がゆれる', price: 12_800, dye: '#c8cfd6', gem: 'cross', power: 0.02 },
+  longdrops: { part: 'ear', genre: '耳飾り', name: '長い鎖の耳飾り', cloth: '細い金の鎖の先に、小さな粒', price: 17_800, dye: '#d9b25a', gem: 'long', start: 5 },
+  rubydrops: { part: 'ear', genre: '耳飾り', name: '赤いしずくの耳飾り', cloth: '短い鎖に、赤い石', price: 19_800, dye: '#d9b25a', dye2: '#b3202f', gem: 'drop', power: 0.02 },
+  greendrops: { part: 'ear', genre: '耳飾り', name: '緑のしずくの耳飾り', cloth: '短い鎖に、緑の石', price: 19_800, dye: '#d9b25a', dye2: '#1f7a55', gem: 'drop', hp: 8 },
   diamondstuds: { part: 'ear', genre: '高級', name: '金剛石の耳飾り', cloth: '白金の台に、透明な石', price: 240_000, dye: '#dde3ea', dye2: '#d9f1ff', gem: 'stone', keen: 0.05, shard: 0.06 },
   // --- 小物 ---
-  watch: { part: 'hand', genre: '腕', name: '腕時計', cloth: '銀の文字盤に黒い革', price: 19_800, dye: '#c8ced6', dye2: '#22222a', speed: 0.02 },
-  goldwatch: { part: 'hand', genre: '腕', name: '金の腕時計', cloth: '全部が金', price: 58_000, dye: '#d8ac48', dye2: '#d8ac48', yen: 0.12 },
-  bangle: { part: 'hand', genre: '腕', name: '銀の腕輪', cloth: '両手首に太い輪', price: 8_800, dye: '#bcc4cc', power: 0.02 },
+  watch: { part: 'hand', wrist: 'watch', genre: '腕', name: '腕時計', cloth: '銀の文字盤に黒い革', price: 19_800, dye: '#c8ced6', dye2: '#22222a', speed: 0.02 },
+  goldwatch: { part: 'hand', wrist: 'watch', genre: '腕', name: '金の腕時計', cloth: '全部が金', price: 58_000, dye: '#d8ac48', dye2: '#d8ac48', yen: 0.12 },
+  bangle: { part: 'hand', wrist: 'bangle', genre: '腕', name: '銀の腕輪', cloth: '両手首に太い輪', price: 8_800, dye: '#bcc4cc', power: 0.02 },
   band: { part: 'hand', genre: '腕', name: '赤い腕章', cloth: '左腕に巻く', price: 3_200, dye: '#b8283a', dye2: '#f4f2ec', start: 4 },
-  tourbillon: { part: 'hand', genre: '高級', name: '超複雑機構の時計', cloth: '金と青。家が買える値段の、半分くらい', price: 1_200_000, dye: '#dcb04c', dye2: '#1c2f6a', speed: 0.1, start: 25, yen: 0.25 },
+  brownwatch: { part: 'hand', genre: '腕時計', name: '茶革の腕時計', cloth: '白い文字盤に茶の革', price: 22_800, dye: '#d9b25a', dye2: '#6a4028', wrist: 'watch', yen: 0.04 },
+  blackwatch: { part: 'hand', genre: '腕時計', name: '黒い腕時計', cloth: '全部が黒', price: 26_800, dye: '#34353d', dye2: '#1c1d22', wrist: 'watch', keen: 0.02 },
+  goldbangle: { part: 'hand', genre: '腕輪', name: '金の腕輪', cloth: '両手首に太い輪', price: 28_800, dye: '#d9b25a', wrist: 'bangle', power: 0.02, yen: 0.02 },
+  onyxbeads: { part: 'hand', genre: '腕輪', name: '黒い玉の腕輪', cloth: 'つやのある黒い玉をひと巻き', price: 9_800, dye: '#26272e', wrist: 'beads', guard: 0.02 },
+  tigerbeads: { part: 'hand', genre: '腕輪', name: '飴色の玉の腕輪', cloth: '縞のある飴色の玉をひと巻き', price: 9_800, dye: '#9a6428', wrist: 'beads', shard: 0.02 },
+  chainbrace: { part: 'hand', genre: '腕輪', name: '銀の鎖の腕輪', cloth: '細い鎖をゆるく巻く', price: 12_800, dye: '#c8cfd6', wrist: 'chain', speed: 0.02 },
+  strapbrace: { part: 'hand', genre: '腕輪', name: '革ひもの腕輪', cloth: '焦げ茶の革を三重に巻く', price: 6_800, dye: '#4a2c1c', wrist: 'strap', hp: 8 },
+  tourbillon: { part: 'hand', wrist: 'watch', genre: '高級', name: '超複雑機構の時計', cloth: '金と青。家が買える値段の、半分くらい', price: 1_200_000, dye: '#dcb04c', dye2: '#1c2f6a', speed: 0.1, start: 25, yen: 0.25 },
   pack: { part: 'hand', genre: 'かばん', name: 'リュック', cloth: '黒い四角。よく入る', price: 11_800, dye: '#2a2c34', dye2: '#8a929c', hp: 12 },
   sling: { part: 'hand', genre: 'かばん', name: 'ななめ掛けかばん', cloth: '茶色の革。小ぶり', price: 9_800, dye: '#7a4c2c', dye2: '#d0a85c', hp: 6, yen: 0.03 },
 });
@@ -271,8 +311,8 @@ const LIFT_LUX: Required<Gain> = { hp: 3, speed: 2, power: 2.5, guard: 2, keen: 
 /** 会心も上がる服。会心率をそのまま書く */
 // prettier-ignore
 const KEEN: Partial<Record<WearId, number>> = {
-  leather: 0.1, rider: 0.12, brownrider: 0.1, tux: 0.1, wine: 0.08, redvest: 0.08, bomber: 0.08, denim: 0.05, coach: 0.05,
-  leatherpants: 0.1, slimslacks: 0.08, blackjeans: 0.05, track: 0.05, pleats: 0.06, mini: 0.06, leatherskirt: 0.1,
+  leather: 0.1, rider: 0.12, tux: 0.1, wine: 0.08, bomber: 0.08, denim: 0.05, coach: 0.05,
+  leatherpants: 0.1, slimslacks: 0.08, track: 0.05, pleats: 0.06, mini: 0.06, leatherskirt: 0.1,
   shades: 0.1, phones: 0.05, redtie: 0.06, runner: 0.08, engineer: 0.08, canvas: 0.05, blackcanvas: 0.05, oxford: 0.06,
   widering: 0.08, goldring: 0.06, onyx: 0.08, plainchain: 0.06, goldbar: 0.06, hoops: 0.06, bardrops: 0.06,
   watch: 0.1, goldwatch: 0.1, bangle: 0.08,
@@ -295,6 +335,37 @@ export const garment = (id: WearId): Garment => lifted.get(id)!;
 /** 店と衣装棚に並ぶ服 */
 export const WEAR_IDS = (Object.keys(WEAR) as WearId[]).filter((id) => !garment(id).home);
 export const isWear = (id: string): id is WearId => id in WEAR;
+/** 取り扱いをやめた服と、その値段。持っていた人には、買値を返す */
+export const RETIRED: Record<string, number> = {
+  camo: 18_800,
+  white: 36_000,
+  tartan: 19_800,
+  mint: 9_200,
+  pink: 15_800,
+  sky: 13_800,
+  redvest: 12_800,
+  brownrider: 34_000,
+  bluemountain: 26_000,
+  blackhoodie: 7_800,
+  greyset: 19_800,
+  bigolive: 8_800,
+  biggrey: 7_800,
+  bigsax: 7_200,
+  blackjeans: 7_800,
+  chino: 5_800,
+  whitepants: 8_800,
+  cargo: 9_800,
+  tartanpants: 11_800,
+  wide: 9_200,
+  winepants: 8_200,
+  pinpants: 9_800,
+  olive: 6_200,
+  greyslim: 9_800,
+  checkslacks: 10_800,
+  easyblack: 8_800,
+  easygreige: 9_200,
+  blackcargo: 9_200,
+};
 /** 一式の値段 */
 export const SUIT_PRICE: Record<OutfitId, number> = {
   suit: 0,
@@ -307,7 +378,8 @@ export const SUIT_PRICE: Record<OutfitId, number> = {
   three: 52_000,
 };
 /** 売り場と衣装棚の分け方 */
-export type ShelfId = 'set' | 'top' | 'summer' | 'pants' | 'skirt' | 'shoes' | 'ring' | 'necklace' | 'ear' | 'acc';
+export type ShelfId =
+  'set' | 'top' | 'summer' | 'pants' | 'skirt' | 'shoes' | 'ring' | 'necklace' | 'ear' | 'hand' | 'face' | 'neck';
 export const SHELVES: Record<ShelfId, string> = {
   set: '一式',
   top: '上着',
@@ -318,14 +390,16 @@ export const SHELVES: Record<ShelfId, string> = {
   ring: '指輪',
   necklace: 'ネックレス',
   ear: 'イヤリング',
-  acc: '小物',
+  hand: '手もと',
+  face: 'めがね・頭',
+  neck: '首もと',
 };
 export const SHELF_IDS = Object.keys(SHELVES) as ShelfId[];
 export const shelfOf = (id: WearId): ShelfId => {
   const g = garment(id);
   if (g.genre === '夏服') return 'summer';
   if (g.part === 'bottom') return g.skirt ? 'skirt' : 'pants';
-  return g.part === 'face' || g.part === 'neck' || g.part === 'hand' ? 'acc' : g.part;
+  return g.part;
 };
 
 /** 持っている服と、いま重ねている部位 */

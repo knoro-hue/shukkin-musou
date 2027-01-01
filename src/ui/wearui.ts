@@ -17,7 +17,7 @@ import { yen, type Life } from '../life/life';
 import { RoomUi } from './roomui';
 
 /** 姿見の見え方。full は、画面いっぱいの全身 */
-export type View = 'set' | 'top' | 'low' | 'neck' | 'head' | 'foot' | 'hand' | 'full';
+export type View = 'set' | 'top' | 'low' | 'neck' | 'head' | 'foot' | 'hand' | 'gem' | 'ear' | 'ring' | 'full';
 /** 着替えと買い物の操作。できたら空文字、できなければ理由が返る */
 export interface WearActions {
   /** 姿見を出す / しまう */ mirror(on: boolean): void;
@@ -133,23 +133,25 @@ export abstract class WearUi extends RoomUi {
     this.spin(el, a);
     a.mirror(true);
     const at = this.want ? (isSet(this.want) ? 'set' : shelfOf(this.want)) : 'set',
-      part = this.want && !isSet(this.want) ? garment(this.want).part : null;
+      wrist = this.want && !isSet(this.want) && garment(this.want).wrist;
     a.look(
-      at === 'acc'
-        ? (({ hand: 'top', neck: 'neck' } as Record<string, View>)[part!] ?? 'head')
-        : (
-            {
-              set: 'set',
-              top: 'top',
-              summer: 'top',
-              pants: 'low',
-              skirt: 'low',
-              shoes: 'foot',
-              ring: 'hand',
-              necklace: 'neck',
-              ear: 'head',
-            } as const
-          )[at],
+      (
+        {
+          set: 'set',
+          top: 'top',
+          summer: 'top',
+          pants: 'low',
+          skirt: 'low',
+          shoes: 'foot',
+          ring: 'ring',
+          necklace: 'gem',
+          ear: 'ear',
+          // 手首の物は手元へ、かばんと腕章は上半身へ寄る
+          hand: wrist ? 'hand' : 'top',
+          face: 'head',
+          neck: 'neck',
+        } as const
+      )[at],
     );
   }
   /** 全身だけを、画面いっぱいに映す */
