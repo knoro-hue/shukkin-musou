@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import type { FoeArmId } from '../config/foearms';
+import { GREAT, isGreat, type FoeArmId, type SmallArmId } from '../config/foearms';
+import { STANCES } from '../config/stance';
+import { greatShape } from './greatarms';
 import { GeoBag } from './geo';
 import { metalMaterial, outlineMaterial } from './materials';
 import type { CharModel } from './rig';
@@ -40,7 +42,7 @@ const arc = (cz: number, cy: number, r: number, a: number, b: number, w: number)
   return [...out, ...back.slice(1)];
 };
 /** 形。握りの真ん中が原点で、+y が先、+z が刃の側 */
-const SHAPES: Record<FoeArmId, (g: GeoBag) => void> = {
+const SHAPES: Record<SmallArmId, (g: GeoBag) => void> = {
   sword: (g) => {
     g.add(cyl(0.0135, 0.0145, 0.2), WRAP, { p: [0, -0.02, 0] })
       .add(new THREE.SphereGeometry(0.021, 12, 9), BRASS, { p: [0, -0.13, 0] })
@@ -101,9 +103,10 @@ const SHAPES: Record<FoeArmId, (g: GeoBag) => void> = {
   },
 };
 /** 握りから刃の届く所まで（m） */
-export const ARM_REACH: Record<FoeArmId, number> = { sword: 0.62, axe: 0.5, kusari: 0.24 };
-const shapes = new Map<FoeArmId, THREE.BufferGeometry>();
-const foeArmGeometry = (id: FoeArmId) => {
+const ARM_REACH: Record<SmallArmId, number> = { sword: 0.62, axe: 0.5, kusari: 0.24 };
+export const reachOf = (id: FoeArmId) => (isGreat(id) ? GREAT[id].reach : ARM_REACH[id]);
+const shapes = new Map<SmallArmId, THREE.BufferGeometry>();
+const foeArmGeometry = (id: SmallArmId) => {
   let g = shapes.get(id);
   if (!g) {
     const b = new GeoBag();
@@ -124,22 +127,28 @@ const LINKS = 34,
 
 /** 敵が手に持つ武器。鎖鎌は、鎖と分銅も動かす */
 export class FoeArm {
+  /** 手の取り付け口 */ private socket = new THREE.Group();
   private part = new THREE.Group();
   private chain: THREE.InstancedMesh | null = null;
   private ball: THREE.Mesh | null = null;
   private o = new THREE.Object3D();
   /** 分銅を飛ばしている先と、伸び具合（0〜1） */ private aim: THREE.Vector3 | null = null;
   private out = 0;
+  private shown = true;
+  /** 大型武器の、属性の色で光る部分 */ private glow: THREE.MeshBasicMaterial | null = null;
   show(on: boolean) {
     this.part.visible = on;
     for (const o of [this.chain, this.ball]) if (o) o.visible = on;
+    this.shown = on;
   }
   constructor(
     readonly id: FoeArmId,
     private model: CharModel,
     private scene: THREE.Object3D,
+    /** その人の色 */ tint = 0xffd9a0,
   ) {
-    const g = foeArmGeometry(id),
+    const great = isGreat(id) ? greatShape(id) : null,
+      g = great ? great.metal : foeArmGeometry(id as SmallArmId),
       k = 1 / 1.14;
     this.part.add(
       new THREE.Mesh(g, metalMaterial()),
@@ -147,17 +156,28 @@ export class FoeArm {
       caster(new THREE.Mesh(g)),
     );
     // 手のひらの柄の通り道に合わせ、親指の側へ刃を立てる
-    this.part.position.copy(model.palm.at);
-    this.part.rotation.set(PI / 2, 0, 0);
+    this.socket.position.copy(model.palm.at);
+    this.socket.rotation.set(PI / 2 + (great ? 0.12 : 0), 0, 0);
     this.part.scale.setScalar(k);
-    model.bone.handR.add(this.part);
+    this.socket.add(this.part);
+    model.bone.handR.add(this.socket);
     model.grasp = 'hilt';
-    if (id !== 'kusari') return;
+    if (great && isGreat(id)) {
+      this.glow = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(tint).multiplyScalar(1.5),
+      });
+      this.part.add(new THREE.Mesh(great.core, this.glow));
+      // 両手で持つ。左手は柄の上を追いかけて握る
+      model.stance = { ...STANCES.harisen, guide: GREAT[id].guide };
+      model.shaft = this.part;
+    }
+    if (id !== 'kusari' && !(isGreat(id) && GREAT[id].cast)) return;
     const link = new THREE.TorusGeometry(0.017, 0.0045, 5, 10).scale(1.35, 1, 1),
       mat = new THREE.MeshLambertMaterial({ color: 0x7c8592 });
     this.chain = new THREE.InstancedMesh(link, mat, LINKS);
     this.chain.frustumCulled = false;
     this.ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.055, 1), new THREE.MeshLambertMaterial({ color: IRON }));
+    this.chain.visible = this.ball.visible = id === 'kusari';
     scene.add(this.chain, this.ball);
   }
   /** 分銅を at へ飛ばす。k は 0 で手元、1 で届いた所 */
@@ -168,16 +188,20 @@ export class FoeArm {
   update() {
     const { chain, ball, model } = this;
     if (!chain || !ball) return;
-    chain.visible = ball.visible = model.group.visible && model.opacity > 0.5;
+    // 大型武器の鎖は、飛ばす間だけ柄の尻から伸びる
+    const long = this.id !== 'kusari';
+    chain.visible = ball.visible =
+      this.shown && model.group.visible && model.opacity > 0.5 && (!long || (!!this.aim && this.out > 0.02));
     if (!chain.visible) return;
     model.group.updateMatrixWorld(true);
-    this.part.localToWorld(A.set(0, -0.15, 0));
-    model.bone.handL.localToWorld(B.copy(model.palm.at).setX(-model.palm.at.x));
+    this.part.localToWorld(A.set(0, long ? -0.85 : -0.15, 0));
+    if (long) B.copy(A);
+    else model.bone.handL.localToWorld(B.copy(model.palm.at).setX(-model.palm.at.x));
     C.copy(B).y -= 0.34;
     if (this.aim) C.lerp(this.aim, this.out);
     ball.position.copy(C);
     // 鎌の尻から左手まではたるませ、左手から分銅までは張る
-    const n1 = this.aim ? 10 : 20,
+    const n1 = long ? 0 : this.aim ? 10 : 20,
       at = (i: number, v: THREE.Vector3) => {
         if (i < n1) {
           const k = i / n1;
@@ -196,7 +220,9 @@ export class FoeArm {
     chain.instanceMatrix.needsUpdate = true;
   }
   dispose() {
-    this.part.removeFromParent();
+    this.socket.removeFromParent();
+    this.glow?.dispose();
+    if (this.glow) this.model.stance = this.model.shaft = null;
     for (const m of [this.chain, this.ball]) {
       if (!m) continue;
       this.scene.remove(m);

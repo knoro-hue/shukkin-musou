@@ -155,7 +155,7 @@ export const SAGA: SagaStep[] = [
       yield say(KITA, '……御堂さんに言われたのだ。「考えるな、押せ」と。私の判は、そういう判だ！');
       yield say(ME, '考えずに押すなら、判だけ置いておけばいい。あなたが座っている意味がない。');
       yield say(KITA, '黙れ。その口ごと、差し戻しだ！');
-      yield ask('喜田村が、斧を抜いた。', ['受けて立つ']);
+      yield ask('喜田村が、人の背丈ほどの判子を担いだ。', ['受けて立つ']);
       c.after.hit = true;
     },
     *won() {

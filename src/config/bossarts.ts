@@ -104,7 +104,7 @@ export const KITS: Record<string, BossKit> = {
       swing('焦熱・兜割り', 1.5, 'heavy'),
       quake('獅子の咆哮', 0.85, { root: true }),
     ],
-    ult: { act: arte('獅子爆炎斧', 2.7, 'heavy'), line: '魂を燃やせェッ！' },
+    ult: { act: arte('獅子爆炎剣', 2.7, 'heavy'), line: '魂を燃やせェッ！' },
     track: 'exec',
     every: 4,
     phases: [
@@ -203,9 +203,9 @@ export const KITS: Record<string, BossKit> = {
       { name: '丸投げ', kind: 'rush', dmg: 1.3, beats: [0.42], heavy: true, drain: 30 },
       swing('無責任・影抜き', 1.2, 'cross', { cut: 0.3 }),
     ],
-    ult: { act: arte('責任転嫁・無明剣', 2.2, 'cross', { cut: 0.5 }), line: '私は見ていない。この世の、何もかも' },
+    ult: { act: arte('責任転嫁・無明槍', 2.2, 'cross', { cut: 0.5 }), line: '私は見ていない。この世の、何もかも' },
     track: 'leader',
-    bill: { title: '無明の丸投げ剣', en: 'THE BLIND BLADE', line: '後は任せた。……お前の、墓守にな' },
+    bill: { title: '無明の丸投げ槍', en: 'THE BLIND SPEAR', line: '後は任せた。……お前の、墓守にな' },
     every: 4,
     phases: [
       { at: 0.6, line: '後は任せた、とは言わせん', power: 1.1, pace: 1.1 },

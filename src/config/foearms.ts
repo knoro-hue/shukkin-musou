@@ -2,11 +2,48 @@ import type { FoeAct } from './enemies';
 import type { SwingRef } from './swings';
 
 /**
- * 敵の武器と技。敵は全員、剣・斧・鎖鎌のどれかを持って戦う。どの技も1回だけ当たる。
+ * 敵の武器と技。街の敵は、剣・斧・鎖鎌のどれかを片手に持つ。役職者は、1人ずつ違う大型の武器を両手で持つ。どの技も1回だけ当たる。
  * 役職のある相手は、最終奥義も使う。
  */
-export type FoeArmId = 'sword' | 'axe' | 'kusari';
+export type SmallArmId = 'sword' | 'axe' | 'kusari';
+/** 役職者の大型武器（形は render/greatarms.ts） */
+export type GreatArmId =
+  | 'scythe'
+  | 'reaper'
+  | 'trident'
+  | 'buster'
+  | 'doom'
+  | 'halberd'
+  | 'clock'
+  | 'hammer'
+  | 'moon'
+  | 'saw'
+  | 'star'
+  | 'cleaver';
+export type FoeArmId = SmallArmId | GreatArmId;
+/**
+ * 大型武器の持ち方。guide は左手を添えてよい柄の範囲（主の手からの m）、reach は間合いに足す長さ、
+ * cast は柄の尻から鎖を飛ばせるか
+ */
+export const GREAT: Record<GreatArmId, { guide: [number, number]; reach: number; cast?: boolean }> = {
+  scythe: { guide: [-0.55, 0.45], reach: 0.95, cast: true },
+  reaper: { guide: [-0.55, 0.45], reach: 1, cast: true },
+  trident: { guide: [-0.6, 0.5], reach: 1.2 },
+  buster: { guide: [-0.27, -0.05], reach: 1.05 },
+  doom: { guide: [-0.3, -0.05], reach: 1.1 },
+  halberd: { guide: [-0.6, 0.5], reach: 1.05 },
+  clock: { guide: [-0.28, -0.05], reach: 1.15 },
+  hammer: { guide: [-0.55, 0.45], reach: 0.85 },
+  moon: { guide: [-0.55, 0.45], reach: 1, cast: true },
+  saw: { guide: [-0.25, -0.05], reach: 1 },
+  star: { guide: [-0.55, 0.45], reach: 0.95 },
+  cleaver: { guide: [-0.27, -0.05], reach: 1.05 },
+};
+export const isGreat = (id: FoeArmId): id is GreatArmId => id in GREAT;
 
+const rush = (name: string, dmg: number): FoeAct => ({ name, kind: 'rush', dmg, beats: [0.42], heavy: true }),
+  quake = (name: string, dmg: number): FoeAct => ({ name, kind: 'quake', dmg, beats: [0.5], poses: ['heavy'] }),
+  cast = (name: string, dmg: number): FoeAct => ({ name, kind: 'chain', dmg, beats: [0.36], poses: ['chopL'] });
 const swing = (name: string, dmg: number, wind: number, pose: SwingRef, heavy = false): FoeAct => ({
   name,
   kind: 'swing',
@@ -32,30 +69,46 @@ export const ARM_ACTS: Record<FoeArmId, FoeAct[]> = {
     swing('鎌裂き', 0.95, 0.24, 'cross'),
     swing('首落とし', 1.15, 0.34, 'heavy', true),
   ],
+  scythe: [swing('命刈り', 1, 0.3, 'cross'), swing('断頭', 1.2, 0.38, 'heavy', true), cast('鎖の呼び声', 0.85)],
+  reaper: [swing('魂刈り', 1, 0.3, 'cross'), swing('死の宣告', 1.2, 0.38, 'heavy', true), cast('冥府の鎖', 0.85)],
+  trident: [rush('海割り', 1.2), swing('荒波', 1, 0.3, 'cross'), quake('大渦', 0.9)],
+  buster: [swing('大炎断', 1.25, 0.4, 'heavy', true), swing('焼き払い', 1, 0.32, 'cross'), quake('噴火', 0.9)],
+  doom: [swing('断罪', 1.25, 0.4, 'heavy', true), swing('処断', 1, 0.32, 'cross'), rush('突き落とし', 1.15)],
+  halberd: [swing('王の裁き', 1.25, 0.4, 'heavy', true), swing('玉座払い', 1, 0.32, 'cross'), quake('勅命', 0.9)],
+  clock: [swing('時計回り', 1, 0.3, 'cross'), swing('零時', 1.2, 0.38, 'heavy', true), rush('秒針', 1.15)],
+  hammer: [swing('捺印', 1.25, 0.42, 'heavy', true), swing('割り印', 1, 0.32, 'cross'), quake('連帯保証', 0.9)],
+  moon: [swing('月落とし', 1.15, 0.36, 'heavy', true), swing('三日月', 1, 0.3, 'cross'), cast('言葉の鎖', 0.85)],
+  saw: [swing('工程圧縮', 1.2, 0.38, 'heavy', true), swing('納期斬り', 1, 0.3, 'cross'), rush('巻き進行', 1.15)],
+  star: [swing('星落とし', 1.2, 0.38, 'heavy', true), swing('星回り', 1, 0.3, 'cross'), quake('凶つ星', 0.9)],
+  cleaver: [swing('首切り包丁', 1.2, 0.38, 'heavy', true), swing('なで斬り', 1, 0.3, 'cross'), rush('夜討ち', 1.15)],
 };
 /** 役職者の最終奥義 */
-const ARM_ARTE: Record<FoeArmId, FoeAct> = {
+const ARM_ARTE: Record<SmallArmId, FoeAct> = {
   sword: { name: '奥義・天断一文字', kind: 'arte', dmg: 2, beats: [0.34], poses: ['heavy'], heavy: true },
   axe: { name: '奥義・崩山', kind: 'arte', dmg: 2.1, beats: [0.4], poses: ['heavy'], heavy: true },
   kusari: { name: '奥義・縛鎖月輪', kind: 'arte', dmg: 1.9, beats: [0.32], poses: ['cross'], heavy: true },
 };
+/** 大型武器の、固有の奥義を持たない人の分 */
+const GREAT_ARTE: FoeAct = { ...ARM_ARTE.axe, name: '奥義・破山' };
+const arteFor = (arm: FoeArmId) => (isGreat(arm) ? GREAT_ARTE : ARM_ARTE[arm]);
 /** 最終奥義を初めて使う体力の割合と、その後に使う手番の間隔 */
 export const ARTE_AT = { hp: 0.6, every: 5 };
 
 /** 名のある相手の武器 */
 export const ARM_OF: Record<string, FoeArmId> = {
-  M: 'sword',
-  C: 'kusari',
-  G: 'axe',
-  president: 'sword',
-  mido: 'axe',
-  hiruma: 'kusari',
-  hiruma2: 'kusari',
-  kawabe: 'axe',
-  noguchi: 'sword',
-  nagashima: 'kusari',
-  morishita: 'axe',
-  iiboshi: 'sword',
+  M: 'clock',
+  C: 'scythe',
+  G: 'buster',
+  president: 'halberd',
+  mido: 'doom',
+  hiruma: 'cleaver',
+  hiruma2: 'cleaver',
+  kawabe: 'hammer',
+  noguchi: 'trident',
+  nagashima: 'moon',
+  morishita: 'saw',
+  iiboshi: 'star',
+  joker: 'reaper',
 };
 /** 最終奥義を使う、役職のある相手か */
 export const titled = (name: string) => /オフィサー|リーダー|プレジデント|ジョーカー|社長|上司/.test(name);
@@ -63,6 +116,6 @@ export const titled = (name: string) => /オフィサー|リーダー|プレジ�
 export const actsOf = (arm: FoeArmId, might: number): FoeAct[] =>
   ARM_ACTS[arm].map((a) => ({ ...a, dmg: Math.round(a.dmg * might * 10) / 10 }));
 export const arteOf = (arm: FoeArmId, might: number): FoeAct => ({
-  ...ARM_ARTE[arm],
-  dmg: Math.round(ARM_ARTE[arm].dmg * might * 10) / 10,
+  ...arteFor(arm),
+  dmg: Math.round(arteFor(arm).dmg * might * 10) / 10,
 });

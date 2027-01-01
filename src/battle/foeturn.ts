@@ -8,7 +8,7 @@ import { bladeOf, windup, type SwingRef } from '../config/swings';
 import { AILMENT, BARE, FURY, GUARD, HOME, LEAP } from '../config/turns';
 import { clamp, dirTo, lerp, rand } from '../core/math';
 import { ABILITY } from '../config/crystal';
-import { ARM_REACH } from '../render/foearm';
+import { reachOf } from '../render/foearm';
 import { SHOTS } from '../render/director';
 import { grandArte } from './bossarte';
 import { signature } from './bossfx';
@@ -16,14 +16,14 @@ import type { Fight, React, Script } from './fight';
 import type { Foe } from './foe';
 
 /** 武器ごとの、斬り跡の色 */
-const STEEL: Record<FoeArmId, Element> = {
+const STEEL: Partial<Record<FoeArmId, Element>> = {
   sword: { kind: 'light', a: 0x6ab8ff, b: 0xf0faff },
   axe: { kind: 'fire', a: 0xff6a1e, b: 0xffe0a0 },
   kusari: { kind: 'light', a: 0xb06aff, b: 0xf0e0ff },
 };
 const LOVE: Element = { kind: 'light', a: 0xff5fae, b: 0xffc4e2 },
   /** 敵の衝撃や光線の色 */ glow = (f: Foe): Element =>
-    f.kit?.el ?? (f.id === 'maid' ? LOVE : f.id === 'joker' ? SHADOW : f.arm ? STEEL[f.arm.id] : ELEMENTS.fists),
+    f.kit?.el ?? (f.id === 'maid' ? LOVE : f.id === 'joker' ? SHADOW : (f.arm && STEEL[f.arm.id]) || ELEMENTS.fists),
   /** 突進が主人公に届くまでの秒 */ RUSH = 0.2,
   ease = (k: number) => k * k * (3 - 2 * k);
 
@@ -75,7 +75,7 @@ export class Defence {
 
 /** 相手の手前、刃の届く間合い */
 export function gapOf(f: Foe, ref: SwingRef) {
-  return Math.max(BARE.min, f.model.ahead(`swing:${ref}`) + BARE.skin) + (f.arm ? ARM_REACH[f.arm.id] : 0);
+  return Math.max(BARE.min, f.model.ahead(`swing:${ref}`) + BARE.skin) + (f.arm ? reachOf(f.arm.id) : 0);
 }
 /**
  * 武器を振り上げてから、跳び込んで叩き斬る。sec は振り上げて見せる秒、high は跳ぶ高さ。

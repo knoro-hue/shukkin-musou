@@ -285,7 +285,7 @@ const SCENES: Record<string, Scene> = {
     audio.sfx('break');
     yield* F.wait(0.3, () => D.step());
   },
-  /** 獅子爆炎斧：天井近くまで跳び、炎をまとって落ちる */
+  /** 獅子爆炎剣：天井近くまで跳び、炎をまとって落ちる */
   *G(q) {
     const { F, f, D, el } = q,
       { p, w } = F,

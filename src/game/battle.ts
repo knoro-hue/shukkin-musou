@@ -21,6 +21,7 @@ import { SHADOW } from '../config/look';
 import { graspOf } from '../render/held';
 import { renderCat, renderMenace } from '../render/portraits';
 import { JOKER, RIVALS, VILLAINS } from '../config/rivals';
+import { isGreat } from '../config/foearms';
 import { MAX_FOES } from '../config/tuning';
 import { dressFoe, undressFoes } from '../render/foebody';
 import { BREAK, RANKS } from '../config/turns';
@@ -1320,21 +1321,44 @@ export abstract class BattleFlow extends HomeFlow {
       else f.model.pose(f.idlePose, w.time, 7);
       const cut = 0.8,
         k = q < cut ? q / cut : Math.min(1, (q - cut) / (I.end - I.show - cut)),
-        e = 1 - (1 - k) ** 3;
+        e = 1 - (1 - k) ** 3,
+        // 大型武器は、刃の先まで画面に入るように引く
+        great = !!f.arm && isGreat(f.arm.id);
       cam.focus =
         q < cut
           ? {
               x: f.x,
               y: h * 0.46,
               z: z + 0.3,
-              dist: h * (1.35 + 0.2 * e),
+              dist: h * ((great ? 1.8 : 1.35) + 0.2 * e),
               height: h * 0.26,
               yaw: -0.5 + k * 0.1,
               roll: -0.07 * (1 - k),
               hard: true,
             }
-          : // 顔を見上げて、にらみつける表情を写す
-            { x: f.x, y: h * 0.78, z, dist: h * (0.95 - 0.1 * e), height: h * 0.66, yaw: -0.3, roll: 0.05, hard: true };
+          : great
+            ? // 構えた姿を、足元に近い所から見上げる
+              {
+                x: f.x,
+                y: h * (0.9 - 0.04 * e),
+                z,
+                dist: h * (2.15 - 0.3 * e),
+                height: h * 0.3,
+                yaw: 0.35,
+                roll: 0.05,
+                hard: true,
+              }
+            : // 顔を見上げて、にらみつける表情を写す
+              {
+                x: f.x,
+                y: h * 0.78,
+                z,
+                dist: h * (0.95 - 0.1 * e),
+                height: h * 0.66,
+                yaw: -0.3,
+                roll: 0.05,
+                hard: true,
+              };
     }
     f.sync(real);
   }

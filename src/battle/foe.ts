@@ -10,7 +10,7 @@ import { KITS, RAGE_MAX, TOUGHEN, type BossKit } from '../config/bossarts';
 import { TEXT } from '../config/dialogue';
 import { AILMENT, BREAK, FLING } from '../config/turns';
 import { angDiff, damp, dirTo, pick, turnTo } from '../core/math';
-import { ARM_OF, ARTE_AT, actsOf, arteOf, titled, type FoeArmId } from '../config/foearms';
+import { ARM_OF, ARTE_AT, actsOf, arteOf, isGreat, titled, type FoeArmId } from '../config/foearms';
 import { FoeArm } from '../render/foearm';
 import { enemyModel } from '../render/models';
 import type { CharModel } from '../render/rig';
@@ -146,7 +146,7 @@ export class Foe {
   }
   /** 立っているときの姿勢 */
   get idlePose(): string {
-    return this.arm ? 'sword' : 'idle';
+    return this.arm ? (isGreat(this.arm.id) ? 'great' : 'sword') : 'idle';
   }
   /** 崩れるまでの硬さを決める */
   steady(n: number) {
@@ -159,7 +159,7 @@ export class Foe {
   private woke = false;
   private lastAct = '';
   protected wield(id: FoeArmId, might: number) {
-    this.arm = new FoeArm(id, this.model, this.w.scene);
+    this.arm = new FoeArm(id, this.model, this.w.scene, this.kit?.el.a);
     this.acts = actsOf(id, might);
     this.arte = titled(this.name) ? arteOf(id, might) : null;
     const k = this.kit;
