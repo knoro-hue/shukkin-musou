@@ -12,6 +12,7 @@ import { reachOf } from '../render/foearm';
 import { SHOTS } from '../render/director';
 import { grandArte } from './bossarte';
 import { signature } from './bossfx';
+import { finale, FLOWS, flowOf } from './foemoves';
 import type { Fight, React, Script } from './fight';
 import type { Foe } from './foe';
 
@@ -167,7 +168,9 @@ export function* foeTurn(F: Fight, f: Foe): Script {
     x0 = f.x,
     z0 = f.z,
     sec = a.beats[0],
-    signed = !!f.kit?.arts.some((o) => o.name === a.name);
+    signed = !!f.kit?.arts.some((o) => o.name === a.name),
+    // 大きな機械と、名のある相手の大技には、それぞれの台本がある
+    flow = robot || (a.kind === 'arte' && f.kit?.ult) ? null : a.kind === 'arte' ? 'vanish' : flowOf(a);
   audio.say(f.voice, a.heavy ? 'big' : 'yell');
   audio.sfx('warn');
   if (a.kind === 'final') {
@@ -183,12 +186,18 @@ export function* foeTurn(F: Fight, f: Foe): Script {
       w.fx.blaze.circle(f.x, 0.02, f.z, 2.2, el, 0.8, 3);
       w.fx.blaze.converge(f.x, 1.3, f.z, 18, 2.4, el);
     }
-    F.director.play(SHOTS.foe, p, f, side);
-    if (!robot && (a.kind === 'swing' || a.kind === 'arte'))
-      yield* pounce(F, f, D, ref, sec, a.heavy ? LEAP.high : LEAP.low);
-    else yield* cast(F, f, a, D, ref, sec, robot);
+    if (flow) {
+      const q = { F, f, D, el, a };
+      // 役職者の奥義は、刻んでから天へ跳ぶ
+      if (a.kind === 'arte') yield* FLOWS[flow](q);
+      yield* FLOWS[a.kind === 'arte' ? 'meteor' : flow](q);
+    } else {
+      F.director.play(SHOTS.foe, p, f, side);
+      yield* cast(F, f, a, D, ref, sec, robot);
+    }
   }
   const hit = settle(F, f, a, el, signed, D);
+  if (flow) finale(F, f, a, el);
   // 倒れた。相手が反射で沈んだときも、そこで終わる
   if (p.isDown || !f.alive) {
     f.arm?.cast(null);
@@ -198,13 +207,14 @@ export function* foeTurn(F: Fight, f: Foe): Script {
   }
   // 振り抜きと、駆け抜けた勢い
   const t0 = F.clock,
-    pose = attackPose(f, a, ref, 0),
+    swung = flow && a.kind !== 'swing' && a.kind !== 'arte' ? 'cross' : ref,
+    pose = attackPose(f, flow ? { ...a, kind: 'swing' } : a, swung, 0),
     grand = a.kind === 'arte' || a.kind === 'final';
-  F.director.hold = a.kind === 'rush';
+  F.director.hold = a.kind === 'rush' && !flow;
   yield* F.wait(grand ? 0.42 : a.heavy ? 0.22 : 0.15, () => {
     const t = F.clock - t0;
-    if (a.kind === 'rush') run(F, f, t, x0, z0, HOME.x, HOME.z);
-    if (a.kind === 'chain') reel(f, t, p);
+    if (a.kind === 'rush' && !flow) run(F, f, t, x0, z0, HOME.x, HOME.z);
+    if (a.kind === 'chain' && !flow) reel(f, t, p);
     pose(1, t, sec);
     D.step();
   });

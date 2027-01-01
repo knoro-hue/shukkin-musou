@@ -1,4 +1,4 @@
-import type { FoeAct } from './enemies';
+import type { FlowId, FoeAct } from './enemies';
 import type { SwingRef } from './swings';
 
 /**
@@ -52,7 +52,7 @@ const swing = (name: string, dmg: number, wind: number, pose: SwingRef, heavy = 
   poses: [pose],
   heavy,
 });
-/** 武器ごとの技。どれも頭の上へ振り上げてから、叩き斬る。dmg は、その敵の力に掛ける倍率、秒は振り上げて見せる長さ */
+/** 武器ごとの技。動きは FLOW_OF で決まる。dmg は、その敵の力に掛ける倍率、秒は振り上げて見せる長さ */
 export const ARM_ACTS: Record<FoeArmId, FoeAct[]> = {
   sword: [
     swing('袈裟斬り', 0.9, 0.24, 'cross'),
@@ -81,6 +81,54 @@ export const ARM_ACTS: Record<FoeArmId, FoeAct[]> = {
   saw: [swing('工程圧縮', 1.2, 0.38, 'heavy', true), swing('納期斬り', 1, 0.3, 'cross'), rush('巻き進行', 1.15)],
   star: [swing('星落とし', 1.2, 0.38, 'heavy', true), swing('星回り', 1, 0.3, 'cross'), quake('凶つ星', 0.9)],
   cleaver: [swing('首切り包丁', 1.2, 0.38, 'heavy', true), swing('なで斬り', 1, 0.3, 'cross'), rush('夜討ち', 1.15)],
+};
+/** 技の名前ごとの振り付け。同じ武器の3つの技は、必ず違う動きになる */
+export const FLOW_OF: Record<string, FlowId> = {
+  袈裟斬り: 'flurry',
+  兜割り: 'meteor',
+  疾走斬り: 'cross',
+  薪割り: 'meteor',
+  袈裟割り: 'whirl',
+  地割り: 'fissure',
+  鎖分銅: 'snare',
+  鎌裂き: 'flurry',
+  首落とし: 'vanish',
+  命刈り: 'whirl',
+  断頭: 'vanish',
+  鎖の呼び声: 'snare',
+  魂刈り: 'vanish',
+  死の宣告: 'meteor',
+  冥府の鎖: 'snare',
+  海割り: 'cross',
+  荒波: 'whirl',
+  大渦: 'fissure',
+  大炎断: 'meteor',
+  焼き払い: 'whirl',
+  噴火: 'fissure',
+  断罪: 'meteor',
+  処断: 'flurry',
+  突き落とし: 'cross',
+  王の裁き: 'meteor',
+  玉座払い: 'whirl',
+  勅命: 'fissure',
+  時計回り: 'whirl',
+  零時: 'vanish',
+  秒針: 'cross',
+  捺印: 'meteor',
+  割り印: 'flurry',
+  連帯保証: 'fissure',
+  月落とし: 'meteor',
+  三日月: 'flurry',
+  言葉の鎖: 'snare',
+  工程圧縮: 'flurry',
+  納期斬り: 'whirl',
+  巻き進行: 'cross',
+  星落とし: 'meteor',
+  星回り: 'whirl',
+  凶つ星: 'fissure',
+  首切り包丁: 'vanish',
+  なで斬り: 'flurry',
+  夜討ち: 'cross',
 };
 /** 役職者の最終奥義 */
 const ARM_ARTE: Record<SmallArmId, FoeAct> = {
@@ -114,7 +162,7 @@ export const ARM_OF: Record<string, FoeArmId> = {
 export const titled = (name: string) => /オフィサー|リーダー|プレジデント|ジョーカー|社長|上司/.test(name);
 /** その敵の力に合わせた技の一覧 */
 export const actsOf = (arm: FoeArmId, might: number): FoeAct[] =>
-  ARM_ACTS[arm].map((a) => ({ ...a, dmg: Math.round(a.dmg * might * 10) / 10 }));
+  ARM_ACTS[arm].map((a) => ({ ...a, flow: FLOW_OF[a.name], dmg: Math.round(a.dmg * might * 10) / 10 }));
 export const arteOf = (arm: FoeArmId, might: number): FoeAct => ({
   ...arteFor(arm),
   dmg: Math.round(arteFor(arm).dmg * might * 10) / 10,

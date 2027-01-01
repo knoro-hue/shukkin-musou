@@ -23,12 +23,15 @@ export type EnemyId =
  * count は攻撃ではなく、最終承認の数え上げ。charge は大技の構え、buff は自分を強める技で、どちらも攻撃しない
  */
 type ActKind = 'swing' | 'rush' | 'chain' | 'quake' | 'arte' | 'shot' | 'slam' | 'count' | 'final' | 'charge' | 'buff';
+/** 技の振り付け（battle/foemoves.ts）：連ね斬り・天落とし・駆け違い・地走り・鎖縛り・旋回・影渡り */
+export type FlowId = 'flurry' | 'meteor' | 'cross' | 'fissure' | 'snare' | 'whirl' | 'vanish';
 export interface FoeAct {
   name: string;
   kind: ActKind;
   /** 1撃の威力 */ dmg: number;
   /** 1つ目は振りかぶりから当たるまで、2つ目からは前の1撃からの間（秒）。長短を混ぜると読みにくくなる */ beats: number[];
   /** 1撃ごとの動き。足りなければ最後のものを繰り返す */ poses?: SwingRef[];
+  /** 振り付け。省くと、種類で決まる */ flow?: FlowId;
   /** 大技。大きく跳び込み、強く押し込む */ heavy?: boolean;
   /** 当たると、次の番が遅れる */ root?: boolean;
   /** 当たると減る、気力 */ drain?: number;
