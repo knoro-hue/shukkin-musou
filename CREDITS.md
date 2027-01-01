@@ -9,7 +9,7 @@
 | 歩く・殴る・倒れるなどの動き | [Quaternius](https://quaternius.com) Universal Animation Library 1・2 | CC0 |
 | 蹴り・宙返り・側転・旋回の動き | CMU Graphics Lab Motion Capture Database（mocap.cs.cmu.edu）、BVH変換 Bruce Hahne | 自由に利用可。下記の謝辞 |
 | 猫の歩き・走りの動き | Khronos [glTF Sample Assets の Fox](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox)。動きは tomkranis、glTF への変換は @AsoboStudio と @scurest。関節の角度だけを取り出し、猫の体に合わせて加工（元の3Dモデルは不使用） | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| 書体 | [Zen Kaku Gothic New](https://github.com/googlefonts/zen-kakugothic)、[Zen Old Mincho](https://github.com/googlefonts/zen-oldmincho)、[Rajdhani](https://github.com/itfoundry/rajdhani) から使う文字だけを抜き出し（`src/font`） | SIL Open Font License 1.1（`src/font/OFL-*.txt`） |
+| 書体 | [Zen Kaku Gothic New](https://github.com/googlefonts/zen-kakugothic)、[Zen Old Mincho](https://github.com/googlefonts/zen-oldmincho)、[Rajdhani](https://github.com/itfoundry/rajdhani) から使う文字だけを抜き出し（`src/font`） 。題名の絵の字は [Cinzel](https://github.com/NDISCOVER/Cinzel) | SIL Open Font License 1.1（`src/font/OFL-*.txt`） |
 | 路面・壁・空の写真 | [Poly Haven](https://polyhaven.com) の pavement_03、concrete_pavement、worn_asphalt、concrete_wall_008、kloofendal_48d_partly_cloudy_puresky、belfast_sunset_puresky を縮小・加工 | CC0 |
 | BGM（題名・街・会社） | MintoDog の [Cool City](https://opengameart.org/content/cool-city)、[Urban Theme](https://opengameart.org/content/urban-theme)、[Urban Shop](https://opengameart.org/content/urban-shop) | CC0 |
 | BGM（リーダー戦） | HydroGene の [JRPG Epic Rock Battle Theme #1](https://opengameart.org/content/jrpg-epic-rock-battle-theme-1) | CC0 |

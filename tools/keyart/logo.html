@@ -1,5 +1,6 @@
 <!doctype html><meta charset="utf-8" /><title>題名の字</title>
-<!-- 題名の字を、透けた絵として描く。書体は Cinzel Black（npm の @fontsource/cinzel、SIL OFL 1.1）と Zenオールド明朝。同じ場所に置いて開く -->
+<!-- 題名の字を、透けた絵として描く。縁取りはせず、字の形・金属の階調・柔らかい影だけで見せる。
+     書体は Cinzel Bold（npm の @fontsource/cinzel、SIL OFL 1.1）と Zenオールド明朝。同じ場所に置いて開く -->
 <style>
   @font-face { font-family: c; src: url(cinzel.woff2); }
   @font-face { font-family: m; src: url(ZenOldMincho-Bold.ttf); }
@@ -7,37 +8,28 @@
 </style>
 <svg width="1290" height="560" viewBox="0 0 1290 560" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="a" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" /><stop offset=".36" stop-color="#f2f6ff" /><stop offset=".5" stop-color="#7f97e0" />
-      <stop offset=".55" stop-color="#cfdcff" /><stop offset=".78" stop-color="#fff" /><stop offset="1" stop-color="#ffbf8f" />
-    </linearGradient>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ffe9b8" /><stop offset=".3" stop-color="#c98a3c" /><stop offset=".5" stop-color="#fff3d0" /><stop offset=".72" stop-color="#b9742c" /><stop offset="1" stop-color="#ffe2a6" />
+    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="0" y1="130" x2="0" y2="345">
+      <stop offset="0" stop-color="#ffffff" /><stop offset=".45" stop-color="#f4f7ff" /><stop offset=".78" stop-color="#c9d6ff" /><stop offset="1" stop-color="#a9b9f5" />
     </linearGradient>
     <linearGradient id="s" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#4cc4ff" stop-opacity="0" /><stop offset=".3" stop-color="#9fe2ff" /><stop offset=".55" stop-color="#fff" /><stop offset=".8" stop-color="#ffb07a" /><stop offset="1" stop-color="#ff6a3c" stop-opacity="0" />
+      <stop offset="0" stop-color="#fff" stop-opacity="0" /><stop offset=".5" stop-color="#fff" /><stop offset="1" stop-color="#fff" stop-opacity="0" />
     </linearGradient>
-    <filter id="b" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="24" /></filter>
-    <filter id="c" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="7" /></filter>
-    <g id="t" font-family="c" font-weight="900">
-      <text x="46" y="330" font-size="262" textLength="196" lengthAdjust="spacingAndGlyphs">R</text>
-      <text x="236" y="300" font-size="196" textLength="826" lengthAdjust="spacingAndGlyphs">ASPLAT</text>
-      <text x="1042" y="330" font-size="262" textLength="206" lengthAdjust="spacingAndGlyphs">A</text>
+    <filter id="b" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="30" /></filter>
+    <filter id="c" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="9" /></filter>
+    <g id="t" font-family="c" font-weight="700">
+      <text x="62" y="338" font-size="270">R</text>
+      <text x="262" y="306" font-size="200" textLength="792" lengthAdjust="spacing">ASPLAT</text>
+      <text x="1030" y="338" font-size="270">A</text>
     </g>
-    <path id="k" d="M70 372 L1196 352 L1262 340 L1200 364 L70 380 Z" />
+    <g id="k" font-family="m" font-weight="700" font-size="50"><text x="368" y="440" textLength="560">ラスプラータ</text></g>
   </defs>
-  <use href="#t" fill="#0a0626" stroke="#0a0626" stroke-width="64" stroke-linejoin="round" filter="url(#b)" opacity=".9" />
-  <use href="#t" fill="#7a5bff" stroke="#7a5bff" stroke-width="26" stroke-linejoin="round" filter="url(#c)" opacity=".85" />
-  <use href="#t" fill="#120a36" stroke="#120a36" stroke-width="27" stroke-linejoin="round" />
-  <use href="#t" fill="url(#g)" stroke="url(#g)" stroke-width="13" stroke-linejoin="round" />
-  <use href="#t" fill="#1a1048" stroke="#1a1048" stroke-width="6" stroke-linejoin="round" />
+  <!-- 絵の上でも読めるよう、後ろを柔らかく沈める -->
+  <ellipse cx="645" cy="300" rx="560" ry="130" fill="#0a0626" filter="url(#b)" opacity=".5" />
+  <use href="#t" fill="#0a0626" filter="url(#b)" opacity=".95" />
+  <use href="#t" fill="#0a0626" filter="url(#c)" opacity=".8" transform="translate(0 7)" />
+  <use href="#t" fill="#8f9dff" filter="url(#b)" opacity=".55" />
   <use href="#t" fill="url(#a)" />
-  <!-- 字を横に断つ、刃の光 -->
-  <use href="#k" fill="url(#s)" stroke="url(#s)" stroke-width="16" filter="url(#c)" />
-  <use href="#k" fill="#0c0730" stroke="#0c0730" stroke-width="7" opacity=".55" />
-  <use href="#k" fill="url(#s)" />
-  <g font-family="m" font-weight="700" font-size="62">
-    <text x="300" y="462" textLength="690" fill="#0a0626" stroke="#0a0626" stroke-width="18" stroke-linejoin="round" filter="url(#c)">ラスプラータ</text>
-    <text x="300" y="462" textLength="690" fill="#fff" stroke="#1a1048" stroke-width="7" paint-order="stroke" stroke-linejoin="round">ラスプラータ</text>
-  </g>
+  <rect x="150" y="371" width="990" height="1.6" fill="url(#s)" opacity=".85" />
+  <use href="#k" fill="#0a0626" filter="url(#c)" opacity=".95" />
+  <use href="#k" fill="#fff" />
 </svg>

@@ -2126,6 +2126,24 @@ button {
   transform: translateX(-50%);
   pointer-events: none;
 }
+/* 題名の一覧のボタンも、枠で囲まない。濃淡の帯だけで押せる所を示す */
+.front .btn {
+  border: 0;
+  background: linear-gradient(90deg, #0a152400, #10223cc8 18% 82%, #0a152400);
+  text-shadow: 0 1px 4px var(--void);
+}
+.front [data-a='roster'] {
+  font-size: 16px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.front .btn.main {
+  background: linear-gradient(90deg, #ffffff00, #eaf4ffe6 22% 78%, #ffffff00);
+  text-shadow: none;
+}
+.front .btn:active {
+  background: linear-gradient(90deg, #ffffff00, var(--ice) 22% 78%, #ffffff00);
+}
 /* 枠も地も付けず、字と光だけで見せる */
 .cover :is(.go, .rights) {
   position: absolute;
