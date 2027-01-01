@@ -1,6 +1,4 @@
 import type { World } from '../combat/world';
-import { HAIR_IDS, HAIRS, type HairId } from '../config/hairs';
-import { OUTFITS, type OutfitId } from '../config/heroes';
 import { HOME } from '../config/turns';
 import type { Life } from '../life/life';
 import { Springs } from '../render/spring';
@@ -23,7 +21,7 @@ export const SHOTS = {
   full: { name: '全身', drop: 0.78, dist: 3.5 },
 } as const;
 export type ShotId = keyof typeof SHOTS;
-export const PAGES = { model: '髪型', wear: '服装', color: 'カラー', act: '動き' } as const;
+export const PAGES = { model: '姿', color: 'カラー', act: '動き' } as const;
 export type PageId = keyof typeof PAGES;
 
 export interface LookView {
@@ -70,22 +68,16 @@ export class Look {
   close() {
     this.on = false;
     Springs.gale = 0;
+    this.h.vrm().turn(false);
   }
   choose(id: string) {
-    const l = this.h.life(),
-      vrm = this.h.vrm();
+    const vrm = this.h.vrm();
     if (this.page === 'act') {
       this.act = id as ActId;
       this.t = 0;
       return;
     }
-    if (this.page === 'model') return vrm.cut(id as HairId);
-    if (this.page === 'wear' && id === 'own') return vrm.own(true);
-    if (this.page !== 'wear') return;
-    vrm.own(false);
-    l.outfit = id as OutfitId;
-    this.h.grown();
-    this.h.world.player.model.closeup = true;
+    if (this.page === 'model') vrm.turn(id === 'armed');
   }
   frame(id: ShotId) {
     this.shot = id;
@@ -142,17 +134,11 @@ export class Look {
   }
 
   view(): LookView {
-    const l = this.h.life(),
-      vrm = this.h.vrm(),
+    const vrm = this.h.vrm(),
       items = {
-        model: [...HAIR_IDS.map((id) => ({ id: id as string, name: HAIRS[id].name, on: vrm.hair() === id }))],
-        wear: [
-          ...(['suit'] as const).map((id) => ({
-            id: id as string,
-            name: OUTFITS[id].name,
-            on: !vrm.isOwn() && l.outfit === id,
-          })),
-          { id: 'own', name: 'モデルの服', on: vrm.isOwn() },
+        model: [
+          { id: 'suit', name: 'スーツ', on: !vrm.armed() },
+          { id: 'armed', name: '戦う姿', on: vrm.armed() },
         ],
         color: [],
         act: (Object.keys(ACTS) as ActId[]).map((id) => ({ id, name: ACTS[id], on: this.act === id })),

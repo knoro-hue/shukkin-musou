@@ -9,13 +9,16 @@ import type { Box } from './collision';
 import { disposeGroup, Panels } from './panels';
 import type { Scenery } from './scenery';
 
+/** 飾りだけの店 */
+type Front = 'flower' | 'book' | 'goods';
 /** 店ごとの色 [看板, 奥の壁, 床, 印の文字] */
-const LOOK: Record<ShopId | 'flower', [number, number, number, string]> = {
-  salon: [0xa8446a, 0xfbeef3, 0xe6d6da, '髪'],
+const LOOK: Record<ShopId | Front, [number, number, number, string]> = {
+  goods: [0xa8446a, 0xfbeef3, 0xe6d6da, '雑'],
   wear: [0x23395c, 0xece7db, 0xb99a76, '服'],
   drug: [0x2c8a5a, 0xf2faf5, 0xe3ece6, '薬'],
   burger: [0xc83a2c, 0xfff0cf, 0xd9b98a, '食'],
   cafe: [0x5a3c2c, 0xe9dac2, 0x8a6446, '茶'],
+  book: [0x3d4f7c, 0xf3eee2, 0xb99a76, '本'],
   flower: [0x4f7f4a, 0xf3f7ec, 0xd8ccb2, '花'],
 };
 const WOOD = 0xc9a77c,
@@ -88,8 +91,12 @@ export function mall(def: StageDef, evening: boolean): Scenery {
       g.fillStyle = '#fff';
       fitText(g, name, w / 2 + 44, h / 2 + 3, w - 130, 52);
     });
-  const bays: [ShopId | 'flower', string, number, number, number][] = [
+  const bays: [ShopId | Front, string, number, number, number][] = [
     ...SHOP_IDS.map((id): [ShopId, string, number, number, number] => [id, STORES[id].name, ...STORES[id].at]),
+    ...(SHOP_IDS.includes('wear')
+      ? []
+      : ([['book', '本屋 よみさし', ...STORES.wear.at]] as ['book', string, number, number, number][])),
+    ['goods', '雑貨 ちいさな棚', -(H + 1.4), -1, Math.PI / 2],
     ['flower', '花屋 はなこもり', -(H + 1.4), -18.6, Math.PI / 2],
   ];
   for (const [id, name, x, z, ry] of bays) {
@@ -123,8 +130,8 @@ export function mall(def: StageDef, evening: boolean): Scenery {
     panels.add(a, 3.95, d, 5.4, 1, sign(name, mark, main), ry);
     // 店の中の明かり
     for (const u of [-2.2, 0, 2.2]) lit(u, 3.3, -0.4, 1.3, 0.05, 0.5, 0xfff6e2);
-    // 売り台。洋装店と美容院は、鏡や服を広く見せる
-    const open = id === 'wear' || id === 'salon' || id === 'flower',
+    // 売り台。洋装店と花屋は、品物を広く見せる
+    const open = id === 'wear' || id === 'flower',
       wide = open ? 1.5 : 3.6,
       at = open ? 2.55 : 0;
     b(at, 0.5, 0.1, wide, 1, 0.7, id === 'burger' ? main : WHITE);
@@ -192,6 +199,26 @@ export function mall(def: StageDef, evening: boolean): Scenery {
         cy(u, 0.32, 0.85, 0.03, 0.16, 0.62, DARK);
       }
       for (let i = 0; i < 5; i++) ball((i - 2) * 0.5, 1.13, 0.2, 0.08, [0xd9923c, 0xf3d9b0, 0x8a4a2c][i % 3]);
+    } else if (id === 'book' || id === 'goods') {
+      // 壁いっぱいの本棚と、平積みの台
+      const tone = [0x7c2434, 0x26304e, 0xd59a2c, 0x59633f, 0xe6adb8, 0xf1f0ec, 0x8fb9dc, 0x33564a];
+      for (let r = 0; r < 5; r++) {
+        b(0, 0.55 + r * 0.52, back + 0.2, W - 1, 0.05, 0.36, WOOD);
+        for (let i = 0; i < 44; i++) {
+          const tall = 0.3 + ((i * 7 + r * 3) % 4) * 0.035;
+          b(
+            (i - 21.5) * 0.148,
+            0.58 + r * 0.52 + tall / 2,
+            back + 0.2,
+            0.11,
+            tall,
+            0.22,
+            tone[(i * 5 + r * 3 + (i >> 2)) % 8],
+          );
+        }
+      }
+      for (let i = 0; i < 12; i++)
+        b((i % 6) * 0.5 - 1.25, 1.1 + (i > 5 ? 0.05 : 0), i > 5 ? -0.08 : 0.28, 0.34, 0.07, 0.26, tone[(i * 3) % 8]);
     } else if (id === 'wear') {
       // つるした服と、着せ替え人形
       for (const [u, w] of [[-1.3, 3.8]] as const) {
@@ -220,25 +247,6 @@ export function mall(def: StageDef, evening: boolean): Scenery {
         cy(u, 1.53, 0.3, 0.045, 0.06, 0.14, 0xe8dcc8);
         ball(u, 1.7, 0.3, 0.115, 0xe8dcc8);
       }
-    } else if (id === 'salon') {
-      // 丸い鏡と椅子、回る看板
-      for (const u of [-2.5, -0.7, 1.1]) {
-        const turn = { r: [Math.PI / 2, 0, -ry] as V3 };
-        bag.add(new THREE.CylinderGeometry(0.66, 0.66, 0.05, 28), 0xe8c06a, { p: p(u, 1.95, back + 0.06), ...turn });
-        bag.add(new THREE.CylinderGeometry(0.58, 0.58, 0.06, 28), 0xcfe6f2, { p: p(u, 1.95, back + 0.08), ...turn });
-        b(u, 1.02, back + 0.24, 1.3, 0.07, 0.42, WOOD);
-        for (const [k, col] of [main, 0xffffff, 0x7ab0d0].entries())
-          cy(u - 0.3 + k * 0.16, 1.15, back + 0.22, 0.045, 0.05, 0.2, col);
-        cy(u, 0.05, -0.7, 0.3, 0.32, 0.06, STEEL);
-        cy(u, 0.28, -0.7, 0.06, 0.06, 0.42, STEEL);
-        b(u, 0.54, -0.7, 0.62, 0.16, 0.6, 0x3c2a34);
-        b(u, 0.94, -0.42, 0.58, 0.72, 0.13, 0x3c2a34, 0.1);
-        for (const o of [-0.34, 0.34]) b(u + o, 0.74, -0.7, 0.08, 0.08, 0.5, STEEL);
-      }
-      for (let i = 0; i < 8; i++)
-        cy(-3.35, 0.78 + i * 0.16, 1.1, 0.13, 0.13, 0.16, [0xf6f6f6, 0xc8384a, 0xf6f6f6, 0x2c5aa8][i % 4]);
-      cy(-3.35, 0.35, 1.1, 0.17, 0.2, 0.7, STEEL);
-      cy(-3.35, 2.03, 1.1, 0.17, 0.17, 0.1, STEEL);
     } else {
       // 花のバケツを、段にして並べる
       const tone = [0xe86a8a, 0xf6c84a, 0xffffff, 0xb07ad0, 0xf08a5a];

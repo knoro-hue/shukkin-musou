@@ -1,4 +1,3 @@
-import type { Limb } from '../render/crossarm';
 import { BAND_MIEN } from './cutkeys';
 import type { Mien } from '../render/mien';
 import type { OutfitId } from './heroes';
@@ -123,16 +122,11 @@ export const RECOIL = { spine: 0.16, torso: 0.18, neck: 0.12, head: 0.2 };
 /** 勝った後の流れ（秒）。wait：とどめの余韻 → pose：上半身に寄って決め台詞 → 戦績の画面 */
 export const VICTORY = {
   wait: 0.75,
-  /** 手から離れた武器が、鞘の位置へ落ち着くまで */ settle: 0.14,
-  pose: 1.9,
-  /** 腕組みの姿を止める時点（秒）。ここから先は動かさない */ still: 0.9,
-  /** 腕組み。胸の下で組み、手は開いて反対の腕に添える */ arms: {
-    L: { elbow: [0, -0.08, 0], wrist: [0.04, -0.06, 0.03], point: [-1, 0.12, -0.4], roll: 0 },
-    R: { elbow: [0, -0.1, 0], wrist: [0.03, -0.03, 0.04], point: [-0.6, 0.8, 0], roll: 0.4 },
-  } as Record<'L' | 'R', Limb>,
-  /** 添えた手の、指の曲げ（rad） */ curl: 0.4,
-  /** カメラを正面から外す角度と、顔をカメラへ戻す角度（rad） */ slant: 0.72,
-  turn: 0.36,
+  /** しまった武器が、鞘の位置へ落ち着くまで */ settle: 0.14,
+  pose: 2.3,
+  /** 武器を振って、決めの姿で止まる時点（秒）。ここから先は動かさない */ still: 1.05,
+  /** カメラを正面から外す角度と、顔をカメラへ戻す角度（rad） */ slant: -0.38,
+  turn: -0.16,
   /**
    * 決め顔。眉を寄せ、あごを引いてにらむ。目の形は元のモデルのまま大きく残す。
    * 目つきを鋭くする部品を強くかけると、目がつぶれて別人に見える

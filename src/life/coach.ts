@@ -1,4 +1,5 @@
 import { NODES, TRAITS } from '../config/crystal';
+import { WARDROBE } from '../config/wear';
 import { rankPrice, SHARDS, type ShardId } from '../config/arms';
 import { CATS } from '../config/cats';
 import { alchemyYen } from './alchemy';
@@ -8,11 +9,11 @@ import { weekOf, yen, type Life } from './life';
 
 /**
  * 週の始めに、もちゃが新しい遊びを1つずつ案内する。
- * 2週目：武器の強化 → 猫錬金 → 洋装店で防具を買う。3週目：結晶盤が開く。
+ * 2週目：武器の強化 → 猫錬金（→ 洋装店で防具を買う）。3週目：結晶盤が開く。
  * 案内のたびに、その場で1回試せるだけの元手を渡す
  */
 export type LessonId = 'forge' | 'brew' | 'wear' | 'board';
-export const COACH: LessonId[][] = [['forge', 'brew', 'wear'], ['board']];
+export const COACH: LessonId[][] = [WARDROBE ? ['forge', 'brew', 'wear'] : ['forge', 'brew'], ['board']];
 /** 服を1着買うための元手 */
 const DRESS = 15_000;
 

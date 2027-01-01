@@ -3,7 +3,7 @@
  * 店は駅ビルの中の5軒（config/mall.ts・stage/mall.ts）と、路地の闇商人（売り物は config/crystal.ts、屋台は stage/storefronts.ts）
  */
 export type ItemId = 'bandage' | 'salve' | 'elixir' | 'drink' | 'burger' | 'meal' | 'coffee' | 'sandwich' | 'cake';
-export type StoreId = 'drug' | 'burger' | 'cafe' | 'dark' | 'wear' | 'salon';
+export type StoreId = 'drug' | 'burger' | 'cafe' | 'dark' | 'wear';
 export interface ItemDef {
   name: string;
   store: StoreId;
@@ -34,7 +34,6 @@ export const STORES: Record<StoreId, { name: string; note: string; at: [number, 
     note: '服は、体力や威力が上がる防具になる。試着は無料',
     at: [7.6, -1, -Math.PI / 2],
   },
-  salon: { name: '美容院 ひとふさ', note: '髪型を5種から選べる。試すだけなら無料', at: [-7.6, -1, Math.PI / 2] },
   dark: { name: '闇のカケラ商', note: '', at: [-57, -77.4, Math.PI] },
 };
 /** 1種類につき持てる数 */

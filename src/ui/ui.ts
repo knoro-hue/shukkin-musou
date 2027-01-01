@@ -10,8 +10,6 @@ import { screenOf } from '../life/room';
 import { TRAIN } from '../config/training';
 import { armName, armOf, armState, slotsOf } from '../life/arms';
 import type { AvatarDef, Colors, DyeId } from '../config/avatars';
-import { STORES } from '../config/items';
-import { HAIR_IDS, HAIRS, type HairId } from '../config/hairs';
 import { CHECK, CHECKS, nextCheck } from '../config/check';
 import { NODES } from '../config/crystal';
 import { boardOpen } from '../life/coach';
@@ -32,7 +30,7 @@ import { Palette } from './palette';
 import type { CatActions } from './catui';
 import type { GearTab, WearActions } from './wearui';
 import { TestUi } from './testui';
-import { suitText } from '../config/wear';
+import { WARDROBE, suitText } from '../config/wear';
 import type { RoomActions } from './roomui';
 import { CHAPTERS, cluesOf, SAGA, sagaNow } from '../story/saga';
 import type { ForgeActions } from './forge';
@@ -51,9 +49,9 @@ export interface MenuActions {
   settle(): void;
   /** 着替えと服の買い物 */ wear: WearActions;
   /** 題名の画面で選べる一式 */ sets(): readonly OutfitId[];
-  /** 主人公の髪型・服・色を替える */ vrm: {
-    hair(): HairId;
-    cut(id: HairId): void;
+  /** 主人公の姿と色を替える */ vrm: {
+    /** 戦う姿か。見た目の確認で、スーツと切り替える */ armed(): boolean;
+    turn(armed: boolean): void;
     /** モデルの服を着る */ own(on: boolean): void;
     isOwn(): boolean;
     paint(part: DyeId, hex: string): void;
@@ -122,7 +120,7 @@ export class Ui extends TestUi {
           new: begin('new'),
           plus: begin('plus'),
           style: () => {
-            this.tab = 'hair';
+            this.tab = 'color';
             a.edit();
           },
           test: () => a.tests(),
@@ -132,21 +130,20 @@ export class Ui extends TestUi {
       );
   }
   /** 題名の「キャラ設定」から開いているか。武器は、出勤するときに選ぶ */ editing = false;
-  /** 髪型を選んでいるか */ get onColor() {
+  /** 色を選んでいるか */ get onColor() {
     return this.tab === 'color';
   }
-  private tab: 'arms' | 'hair' | 'wear' | 'color' = 'arms';
+  private tab: 'arms' | 'wear' | 'color' = 'arms';
   /** 主人公選び。左では選んだ人が武器の技を見せる。武器・属性・服装は札で切り替える */
   heroes(a: MenuActions, c: Choice, back: () => void, pick: (c: Choice) => void) {
-    if (this.editing && this.tab === 'arms') this.tab = 'hair';
+    if (this.editing && this.tab === 'arms') this.tab = 'color';
     const h = a.vrm.kit(),
       st = STYLES[WEAPONS[c.weapon].style],
       el = ELEMENT[elementOf(WEAPONS[c.weapon].style)],
       wear = OUTFITS[c.outfit],
-      hair = a.vrm.hair(),
       own = a.vrm.isOwn(),
       acts: Record<string, () => void> = { back, go: () => (this.editing ? a.settle() : a.go(c)) };
-    for (const tab of ['arms', 'hair', 'wear', 'color'] as const)
+    for (const tab of ['arms', 'wear', 'color'] as const)
       acts[`tab-${tab}`] = () => {
         this.tab = tab;
         pick(c);
@@ -190,15 +187,11 @@ export class Ui extends TestUi {
               .map(([t, v]) => meter(t, v))
               .join('')}</div>`,
       ],
-      hair: [
-        HAIR_IDS.map((k) => cell(`vrm-${k}`, k === hair, HAIRS[k].name, HAIRS[k].name)),
-        `<h3>${HAIRS[hair].name}</h3><p class="say">${HAIRS[hair].note}。出勤してからは、駅ビルの「${STORES.salon.name}」で替えられる</p>`,
-      ],
       color: [[], ''],
     }[this.tab] as [string[], string];
     this.open(
       `<div class="plate"><em class="en">${h.en}</em><b>${h.name}<small>${h.read}</small></b><span>${h.job}　${h.note}</span></div>
-      <div class="to-side tabs">${this.editing ? '' : tab('arms', '武器', '')}${tab('hair', '髪型', '')}${tab('wear', '服装', '')}${tab('color', 'カラー', '')}</div>
+      <div class="to-side tabs">${this.editing ? '' : tab('arms', '武器', '')}${WARDROBE ? tab('wear', '服装', '') : ''}${tab('color', 'カラー', '')}</div>
       <div class="to-side arms n${list.length}${this.tab === 'arms' ? '' : ' words'}">${list.join('')}</div>
       <div class="to-side about">${about}</div>
       <div class="row"><button class="btn" data-a="back">もどる</button><button class="btn main" data-a="go">${this.editing ? 'この姿に決める' : c.plus ? '強くて出勤' : 'この姿で出勤'}</button></div>`,
@@ -322,7 +315,7 @@ export class Ui extends TestUi {
         this.swap(a, back);
       };
     this.open(
-      `<h2>武器</h2><p>服と結晶盤は、喧嘩のあとで</p><div class="grid one">${[l.gear, ...l.owned.filter((q) => q !== l.gear)].map((id) => `<button class="btn item pic${l.gear === id ? ' now' : ''}" data-a="${id}">${this.held(l, id)}<em>${l.gear === id ? '装備中' : `Lv${armState(l, id).rank}`}</em>${this.chips(l, id)}</button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>武器</h2><p>結晶盤は、喧嘩のあとで</p><div class="grid one">${[l.gear, ...l.owned.filter((q) => q !== l.gear)].map((id) => `<button class="btn item pic${l.gear === id ? ' now' : ''}" data-a="${id}">${this.held(l, id)}<em>${l.gear === id ? '装備中' : `Lv${armState(l, id).rank}`}</em>${this.chips(l, id)}</button>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark',
       acts,
     );
@@ -332,7 +325,6 @@ export class Ui extends TestUi {
     this.redraw = again;
     return {
       'vrm-own': () => a.vrm.own(true),
-      ...Object.fromEntries(HAIR_IDS.map((k) => [`vrm-${k}`, () => a.vrm.cut(k)])),
     };
   }
   private redraw: () => void = () => {};
@@ -340,7 +332,7 @@ export class Ui extends TestUi {
   vrmChanged() {
     if (document.querySelector('[data-a^=vrm]')) this.refresh(this.redraw);
   }
-  /** 色を替える。髪型は美容院で */
+  /** 色を替える */
   private guise(a: MenuActions, back: () => void) {
     this.open(
       `<h2>カラー</h2><div class="paints"></div><button class="btn main" data-a="back">もどる</button>`,
@@ -365,7 +357,7 @@ export class Ui extends TestUi {
   pauseMenu(a: MenuActions, s: Settings, fight = false, flee = false) {
     const again = () => this.pauseMenu(a, s, fight, flee);
     this.open(
-      `<h2>${fight ? '小休憩' : 'メニュー'}</h2><div class="row"><button class="btn" data-a="q">状況</button><button class="btn" data-a="set">設定</button></div>${fight ? '<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器を替える</button></div>' : '<div class="row"><button class="btn" data-a="saga">物語</button><button class="btn" data-a="brew">猫錬金</button><button class="btn" data-a="cat">猫</button></div><div class="row big"><button class="btn" data-a="bag">持ち物</button><button class="btn" data-a="mv">技表</button></div><div class="row big"><button class="btn" data-a="arm">武器</button><button class="btn" data-a="wear">服装</button><button class="btn" data-a="orb">結晶盤</button></div>'}${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}<button class="btn main" data-a="res">${fight ? '戦いに戻る' : 'もどる'}</button>`,
+      `<h2>${fight ? '小休憩' : 'メニュー'}</h2><div class="row"><button class="btn" data-a="q">状況</button><button class="btn" data-a="set">設定</button></div>${fight ? '<div class="row"><button class="btn" data-a="mv">技表</button><button class="btn" data-a="arm">武器を替える</button></div>' : '<div class="row"><button class="btn" data-a="saga">物語</button><button class="btn" data-a="brew">猫錬金</button><button class="btn" data-a="cat">猫</button></div><div class="row big"><button class="btn" data-a="bag">持ち物</button><button class="btn" data-a="mv">技表</button></div><div class="row big"><button class="btn" data-a="arm">武器</button>' + (WARDROBE ? '<button class="btn" data-a="wear">服装</button>' : '') + '<button class="btn" data-a="orb">結晶盤</button></div>'}${flee ? '<button class="btn" data-a="flee">逃げる</button>' : ''}<button class="btn main" data-a="res">${fight ? '戦いに戻る' : 'もどる'}</button>`,
       'dim menu',
       {
         res: () => a.resume(),
@@ -419,7 +411,7 @@ export class Ui extends TestUi {
         .map((q) => `${q.name}${q.v}`)
         .join(
           ' ',
-        )}</b><span>武器・属性</span><b class="sk">${armName(l, l.gear)}・${ELEMENT[l.element].name}</b><span>服装</span><b class="sk">${OUTFITS[l.outfit].name}「${OUTFITS[l.outfit].skill}」</b></div><h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div><button class="btn main" data-a="back">もどる</button>`,
+        )}</b><span>武器・属性</span><b class="sk">${armName(l, l.gear)}・${ELEMENT[l.element].name}</b>${WARDROBE ? `<span>服装</span><b class="sk">${OUTFITS[l.outfit].name}「${OUTFITS[l.outfit].skill}」</b>` : ''}</div><h3>今日の出来事</h3><div class="stats log">${this.rows(l)}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark',
       { back },
     );
@@ -527,7 +519,16 @@ export class Ui extends TestUi {
       this.links(
         [
           { id: 'bag', name: '持ち物', note: '', go: () => a.bag(again) },
-          { id: 'shop', name: '買い物', note: l.debt ? '返済' : '', go: () => this.shop(l, n, a.wear, again) },
+          ...(WARDROBE || l.debt
+            ? [
+                {
+                  id: 'shop',
+                  name: WARDROBE ? '買い物' : '返済',
+                  note: l.debt ? '返済' : '',
+                  go: () => this.shop(l, n, a.wear, again),
+                },
+              ]
+            : []),
           { id: 'log', name: '記録', note: '', go: () => this.diary(a, l, st, again) },
           { id: 'set', name: '設定', note: '', go: () => this.settings(a, s, again, true) },
           ...(a.testing() ? [{ id: 'end', name: 'テストを終える', note: '', go: () => a.tests() }] : []),
@@ -587,7 +588,7 @@ export class Ui extends TestUi {
   /** 服の通販と、借金の返済 */
   private shop(l: Life, n: NightActions, dress: WearActions, back: () => void) {
     this.open(
-      `<h2>服と返済</h2><p>所持金 <b class="rk">${yen(l.money)}</b></p><div class="grid one">${l.debt ? `<button class="btn item" data-a="repay"><b>借金を返す</b><em class="owe">${yen(l.debt)}</em><small>${l.money >= l.debt ? '全額返せる' : `手持ちの${yen(l.money)}だけ返す`}</small></button>` : ''}<button class="btn item" data-a="dress"><b>服の通販</b><em>見る</em><small>上着・パンツ・スカート・飾り</small></button></div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>${WARDROBE ? '服と返済' : '借金の返済'}</h2><p>所持金 <b class="rk">${yen(l.money)}</b></p><div class="grid one">${l.debt ? `<button class="btn item" data-a="repay"><b>借金を返す</b><em class="owe">${yen(l.debt)}</em><small>${l.money >= l.debt ? '全額返せる' : `手持ちの${yen(l.money)}だけ返す`}</small></button>` : ''}${WARDROBE ? '<button class="btn item" data-a="dress"><b>服の通販</b><em>見る</em><small>上着・パンツ・スカート・飾り</small></button>' : ''}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark',
       {
         back,

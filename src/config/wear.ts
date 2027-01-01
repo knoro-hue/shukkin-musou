@@ -1,6 +1,9 @@
 import type { Motif } from '../render/motif';
 import { OUTFITS, type OutfitId } from './heroes';
 
+/** 着せ替えを使うか。いまの主人公に合う服がまだ無いので、止めてある。体はいつもモデルの衣装のまま */
+export const WARDROBE: boolean = false;
+
 /**
  * 部位ごとの服。一式（heroes.ts の OUTFITS）の上に重ねて着る。
  * 形は一式の型紙（public/people）から借り、色と柄を塗り替える（render/closet.ts）。スカートと飾りは、その場で形を作る。

@@ -1,10 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AVATAR_IDS, AVATARS } from '../../src/config/avatars';
-import { HAIR_IDS, HAIRS } from '../../src/config/hairs';
 import { OUTFIT_IDS } from '../../src/config/heroes';
-import { newLife } from '../../src/life/life';
-import { payHair } from '../../src/life/salon';
 import { unseal } from '../../src/render/vault';
 import { toHex, toHsv } from '../../src/ui/palette';
 
@@ -41,19 +38,6 @@ describe('主人公の3Dモデル', () => {
         s,
       ).toBe(true);
     expect(j.meshes.some((m: { name: string }) => /Headparts/.test(m.name))).toBe(false);
-  });
-  it('髪型は5種。名前が重ならず、短いほど毛先が高い', () => {
-    expect(new Set(HAIR_IDS.map((k) => HAIRS[k].name)).size).toBe(5);
-    expect(HAIRS.long.tips).toBeNull();
-    expect(HAIRS.semi.tips.back).toBeLessThan(HAIRS.bob.tips.back);
-    expect(HAIRS.bob.tips.back).toBeLessThan(HAIRS.short.tips.back);
-  });
-  it('美容院は、代金が足りるときだけ払える', () => {
-    const l = newLife(1);
-    l.money = HAIRS.bob.price;
-    expect(payHair(l, 'bob')).toBe('');
-    expect(l.money).toBe(0);
-    expect(payHair(l, 'bob')).not.toBe('');
   });
   it('服の型紙2種×服装8種の形と絵がそろい、面の数が上限に収まる', () => {
     expect(readdirSync('public/people')).toHaveLength(2 * 8 * 2);

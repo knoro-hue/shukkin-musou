@@ -178,29 +178,20 @@ const groups = {
         await d.button('[data-a=new]');
         await sleep(500);
         await look('hero');
-        await d.button('[data-a=tab-hair]');
-        // 続けて選んでも、最後に選んだ髪型だけになる
-        for (const h of ['bob', 'wolf', 'semi', 'short']) {
-          await d.page.evaluate((h) => document.querySelector(`[data-a=vrm-${h}]`).click(), h);
-          await sleep(80);
-        }
-        await d.page.waitForFunction(() => __game.player.model.body?.hair === 'short');
-        await look('hero-hair');
         ok(
-          `${n} 主人公は1人で、髪型を選べる`,
+          `${n} 主人公は1人で、始めはスーツに短い髪`,
           await d.page.evaluate(
-            () => __game.life.hero === 'shino' && __game.style.who === 'hero' && __game.style.hair === 'short',
+            () =>
+              __game.life.hero === 'shino' &&
+              __game.style.who === 'hero' &&
+              __game.player.model.body?.form === 'suit' &&
+              !document.querySelector('[data-a=tab-hair]'),
           ),
         );
         await d.button('[data-a=tab-arms]');
         await d.button('[data-a=harisen]');
         await sleep(300);
         await look('hero-mix-arms');
-        await d.button('[data-a=tab-wear]');
-        await sleep(200);
-        await d.button('[data-a=tweed]');
-        await d.page.waitForFunction(() => __game.player.outfit === 'tweed');
-        await look('hero-mix');
         await d.button('[data-a=tab-color]');
         await sleep(200);
         // パレットの右上（いちばん濃く明るい色）と、色みの帯のまん中（水色）
@@ -220,15 +211,10 @@ const groups = {
             },
             [at, x, y],
           );
-        await d.button('.palette [data-p=coat]');
+        await d.button('.palette [data-p=hair]');
         await press('.palette .hue', 0.5, 0.5);
         await press('.palette .pad', 1, 0);
-        ok(
-          `${n} パレットで選んだ色が服に付く`,
-          await d.page.evaluate(
-            () => __game.style.colors.coat === '#00ffff' && __game.player.model.toon.userData.coat.w > 0,
-          ),
-        );
+        ok(`${n} パレットで選んだ色が髪に付く`, await d.page.evaluate(() => __game.style.colors.hair === '#00ffff'));
         await look('hero-mix-color');
         await d.button('[data-a=go]');
         await mode(d, 'talk');
@@ -2320,7 +2306,7 @@ groups['店と持ち物'] = async (n) => {
   // 入口の案内係に話して、館内へ入る
   await get(() => __game.talkTo(__game.story.actor('mall-guide')));
   await chat(d, 0);
-  await d.page.waitForFunction(() => __game.outside && document.querySelector('[data-a=salon]'));
+  await d.page.waitForFunction(() => __game.outside && document.querySelector('[data-a=drug]'));
   await sleep(900);
   for (const [id, item] of [
     ['drug', 'salve'],
@@ -2451,7 +2437,7 @@ groups['武器の持ち替えと勝利'] = async (n) => {
     ok(`${at} 5つの段階を通る`, r.phases >= 5, r.phases);
     ok(`${at} 関節が1コマで飛ばない`, r.jump < 50, r.jump);
     ok(`${at} 姿勢→戦績の順に進む`, s === 'WAIT>VICTORY_POSE>RESULT_UI', s);
-    ok(`${at} 決めの姿勢では、しまい終えて決め顔になる`, r.steps[1]?.[1] && r.smile && r.at, JSON.stringify(r));
+    ok(`${at} 決めの姿勢では、武器を持ったまま決め顔になる`, r.steps[1]?.[1] === false && r.smile, JSON.stringify(r));
     ok(`${at} 次の戦いで手に戻る`, r.back, JSON.stringify(r));
   }
   for (const id of ['harisen']) ok(`${n} ${id} は構えで両手を添える`, all[id].hold > 0.8, all[id].hold);
@@ -2461,7 +2447,7 @@ groups['武器の持ち替えと勝利'] = async (n) => {
       p = g.player,
       V = g.world.cam.cam.position.constructor,
       out = [];
-    for (const hero of ['f', 'm'])
+    for (const hero of ['f'])
       for (const id of ['rulers', 'harisen']) {
         g.life.gear = id;
         g.grown();
@@ -2590,18 +2576,18 @@ groups['木人道場'] = async (n) => {
       const p = g.player;
       if (![p.x, p.z, p.dir].every(Number.isFinite)) bad.push(id);
     }
-    L.page = 'wear';
-    L.choose('tweed');
-    const wear = g.life.outfit;
+    L.page = 'model';
+    L.choose('armed');
+    const form = g.player.model.body.form;
     L.close();
     D.dress();
     D.play('attack');
     for (let i = 0; i < 1500 && !D.going; i++) g.tick(1 / 60);
-    return { bad, wear, back: D.going };
+    return { bad, form, back: D.going };
   });
   ok(
     `${n} 見た目を替えて動きを確かめ、技に戻れる`,
-    !look.bad.length && look.wear === 'tweed' && look.back,
+    !look.bad.length && look.form === 'armed' && look.back,
     JSON.stringify(look),
   );
   ok(`${n} 見た目を試しても、決めるまで保存に触れない`, before === (await kept()));

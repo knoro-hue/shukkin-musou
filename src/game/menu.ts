@@ -12,8 +12,6 @@ import { dateOf, newLife, reviveLife, weekOf, yen, type Life } from '../life/lif
 import { OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
 import { elementOf } from '../config/elements';
 import { WEAPONS } from '../config/weapons';
-import { payHair } from '../life/salon';
-import type { HairId } from '../config/hairs';
 import { ITEMS, STORES, type StoreId } from '../config/items';
 import { MALL, type ShopId } from '../config/mall';
 import { buyItem, spendItem } from '../life/items';
@@ -23,7 +21,7 @@ import { NPCS, opening } from '../story/script';
 import type { MoveDef } from '../config/moves';
 import { garment } from '../config/wear';
 import { buyWear, putOn, strip, type AnyWear } from '../life/closet';
-import type { HairActions, View, WearActions } from '../ui/wearui';
+import type { View, WearActions } from '../ui/wearui';
 import type { Focus } from '../render/camera';
 import { clone, STATION_SHOT } from './common';
 import { BattleFlow } from './battle';
@@ -432,10 +430,6 @@ export abstract class MenuFlow extends BattleFlow {
       this.ui.closet(this.life, this.wardrobe, null, leave);
       return;
     }
-    if (id === 'salon') {
-      this.ui.hairdo(this.life, this.stylist, leave);
-      return;
-    }
     if (id === 'dark') {
       this.ui.darkShop(this.life, this.actions.forge.buyShard, leave);
       return;
@@ -646,21 +640,6 @@ export abstract class MenuFlow extends BattleFlow {
       },
     };
   }
-  /** 美容院。試してから、代金を払って決める */
-  private readonly stylist: HairActions = {
-    mirror: (on) => this.mirror(on),
-    look: () => this.wardrobe.look('hair'),
-    turn: (k) => this.wardrobe.turn(k),
-    now: () => this.style.hair,
-    fit: (id: HairId) => this.takeHair(id),
-    pay: (id: HairId) => {
-      const no = payHair(this.life, id);
-      if (no) return no;
-      this.save();
-      audio.sfx('coin');
-      return '';
-    },
-  };
   /** 周りを暗くして、自分だけを正面から映す */
   /** 鏡の前では、選んでいる服を見せる */
   protected get cozy() {

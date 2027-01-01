@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { AVATARS, type AvatarId } from '../../src/config/avatars';
-import type { HairId } from '../../src/config/hairs';
 import { BAND_SHOT, TALK_SHOTS, type BandShot } from '../../src/config/cutkeys';
 import { REAL } from '../../src/config/look';
 import { VICTORY } from '../../src/config/stance';
@@ -18,13 +17,15 @@ const q = new URLSearchParams(location.search),
 await loadPeople();
 await loadLook(suitName(cut, code));
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }),
-  body = new Avatar(await parseVrm(
+  body = new Avatar(
+    await parseVrm(
       await unseal(await (await fetch(`/models/${who}.bin`)).arrayBuffer()),
       q.has('own') ? 'all' : 'head',
       who,
-      (q.get('hair') ?? 'long') as HairId,
-    ));
+    ),
+  );
 AVATAR.body = body;
+body.turn(q.has('armed') ? 'armed' : 'suit');
 document.body.style.background = '#1d2b3c';
 const put = (src: string, name: string, w: number) => {
   const f = document.createElement('figure');

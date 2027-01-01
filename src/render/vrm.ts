@@ -12,7 +12,7 @@ import { bundles } from './strands';
 import { luma, mean } from './people';
 import { makeCanvas } from './textures';
 import { AVATARS, type AvatarId, type Colors } from '../config/avatars';
-import { HAIRS, type HairId } from '../config/hairs';
+import { SHORT } from '../config/hairs';
 import { isTouch } from './tier';
 import type { WearId } from '../config/wear';
 import { headgear, type Skullcap } from './headgear';
@@ -68,6 +68,16 @@ const SIDES = [
     ['ThumbProximal', new THREE.Vector3(0, 1, 0), 0.12, 0.5],
     ['ThumbDistal', new THREE.Vector3(0, 1, 0), 0.15, 0.8],
   ],
+  /** 何も持たない手の、指の曲げ（rad）。小指へ行くほど深く曲げる */ EASE: [string, number][] = [
+    ['IndexProximal', 0.2],
+    ['MiddleProximal', 0.3],
+    ['RingProximal', 0.38],
+    ['LittleProximal', 0.44],
+    ['IndexIntermediate', 0.34],
+    ['MiddleIntermediate', 0.42],
+    ['RingIntermediate', 0.48],
+    ['LittleIntermediate', 0.5],
+  ],
   /** 手足の3つの骨。[付け根, 中, 先]、ゲーム側の先の骨 */
   LIMBS = SIDES.flatMap(([s, side]): [VRMHumanBoneName, VRMHumanBoneName, VRMHumanBoneName, string][] => [
     [`${side}UpperArm`, `${side}LowerArm`, `${side}Hand`, `hand${s}`],
@@ -90,6 +100,19 @@ const SIDES = [
   },
   /** 髪の骨に足す風の強さ、束ごとのやわらかさの幅 */ BREEZE = { wind: 0.7, soft: [0.85, 1.25], drag: [1.05, 1.5] },
   /** 体の移動のうち、揺れに伝えない割合。[髪, 服] */ CARRY = [0.8, 0.92],
+  /** 揺れの骨が、元の向きから曲がってよい角度（rad）。上から順に当てはめる */
+  LEASH: [RegExp, number][] = [
+    [/Hair_Bang/, 0.1],
+    [/Hair_Ahoge/, 0.16],
+    [/Hair_Side/, 0.16],
+    [/Hair_Back/, 0.3],
+    [/SleeveFrill/, 0.3],
+    [/Sleeve/, 0.14],
+    [/Bust/, 0.1],
+    [/Skirt_\d_1/, 0.26],
+    [/Skirt/, 0.16],
+    [/Boots/, 0.3],
+  ],
   /** これより大きく離れたら、飛んだとみなして揺れを止める（m） */ JUMP = 0.8,
   A = new THREE.Vector3(),
   B = new THREE.Vector3(),
@@ -273,6 +296,8 @@ const tintOf = (m: THREE.SkinnedMesh) => {
     .setRGB(...sample(q.map, 0.42, 0.22, 0.16, 0.12), THREE.SRGBColorSpace)
     .multiply(q.color ?? new THREE.Color(1, 1, 1));
 };
+/** 姿。ふだんはスーツ、戦うときは元のモデルの衣装 */
+export type Form = 'suit' | 'armed';
 /** 使う部品。all＝全部、head＝首から上（体には主人公の服を着せる） */
 export type Part = 'all' | 'head';
 const isHairPart = (m: THREE.SkinnedMesh) => /hair|髪/i.test(nameOf(m));
@@ -310,6 +335,7 @@ export class VrmBody {
   private old: boolean;
   private bones: { from: string; name: string; to: THREE.Object3D; pre: THREE.Quaternion; post: THREE.Quaternion }[];
   private tips: { to: THREE.Object3D; axis: THREE.Vector3; open: number; shut: number }[];
+  private ease: [THREE.Object3D, number][];
   private limbs: [THREE.Object3D, THREE.Object3D, THREE.Object3D, string][];
   private hips: THREE.Object3D;
   private rest: THREE.Vector3;
@@ -321,7 +347,6 @@ export class VrmBody {
     private vrm: VRM,
     readonly part: Part = 'all',
     /** 用意したモデルの id */ readonly id = '',
-    readonly hair: HairId = 'long',
   ) {
     const h = vrm.humanoid,
       at = (n: VRMHumanBoneName) => h.getNormalizedBoneNode(n),
@@ -350,6 +375,12 @@ export class VrmBody {
         return to ? [{ to, axis, open: open * k, shut: shut * k }] : [];
       }),
     );
+    this.ease = SIDES.flatMap(([s, side]) =>
+      EASE.flatMap(([n, a]) => {
+        const to = at(`${side}${n}` as VRMHumanBoneName);
+        return to ? [[to, s === 'R' ? a : -a] as [THREE.Object3D, number]] : [];
+      }),
+    );
     this.limbs = LIMBS.map(([a, b, c, g]) => [at(a)!, at(b)!, at(c)!, g]);
     this.hips = at('hips')!;
     this.rest = this.hips.position.clone();
@@ -361,8 +392,9 @@ export class VrmBody {
     this.group.add(vrm.scene);
     this.prune();
     this.cap = this.gauge();
-    this.barber(hair);
+    this.split();
     this.loosen();
+    this.leash();
     this.dress();
     // 描く直前の行列の更新に合わせて、骨を写す。元の骨は先に更新済み（rig.ts で前に入れてある）
     this.group.updateMatrixWorld = (force?: boolean) => {
@@ -568,15 +600,39 @@ export class VrmBody {
     });
   }
 
-  /** 選んだ髪型に切る */
-  private barber(hair: HairId) {
-    const { tips } = HAIRS[hair] as { tips: Parameters<typeof haircut>[1] | null };
-    if (!tips) return;
-    this.vrm.scene.traverse((o) => {
-      const m = o as THREE.SkinnedMesh;
-      // 前髪は、どの髪型でも元のまま
-      if (m.isSkinnedMesh && isHairMesh(m) && !/Hair_Front/.test(nameOf(m))) haircut(m, tips);
-    });
+  /** 姿ごとの部品。suit はスーツと短い髪、armed は元のモデルの衣装と長い髪 */
+  private forms: Record<Form, THREE.Object3D[]> = { suit: [], armed: [] };
+  /** いまの姿 */ form: Form = 'suit';
+  /** 短い髪を作り、どの部品がどちらの姿のものかを分ける */
+  private split() {
+    const all: THREE.SkinnedMesh[] = [];
+    this.vrm.scene.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && all.push(o as THREE.SkinnedMesh));
+    for (const m of all) {
+      const n = nameOf(m);
+      // 顔と前髪は、どちらの姿でも同じ
+      if (/_Face|_Eye|Hair_Front/.test(n)) continue;
+      if (/Suit_/.test(m.name)) {
+        this.forms.suit.push(m);
+        continue;
+      }
+      this.forms.armed.push(m);
+      if (!/hair/i.test(n)) continue;
+      const cut = new THREE.SkinnedMesh(m.geometry.clone(), m.material);
+      cut.name = `Suit_${m.name}`;
+      cut.position.copy(m.position);
+      cut.quaternion.copy(m.quaternion);
+      cut.scale.copy(m.scale);
+      m.parent!.add(cut);
+      cut.bind(m.skeleton, m.bindMatrix);
+      haircut(cut, SHORT);
+      this.forms.suit.push(cut);
+    }
+    this.turn(this.form);
+  }
+  /** 姿を替える */
+  turn(form: Form) {
+    this.form = form;
+    for (const f of ['suit', 'armed'] as const) for (const o of this.forms[f]) o.visible = f === form;
   }
   /** 髪の揺れの骨に、房ごとの個体差を付ける。頭より下に付く、胸や服の設定は変えない */
   private loosen() {
@@ -792,6 +848,23 @@ export class VrmBody {
       c.bind(m.skeleton, m.bindMatrix);
       c.frustumCulled = false;
       m.parent!.add(c);
+      for (const L of Object.values(this.forms)) if (L.includes(m)) L.push(c);
+    }
+    this.turn(this.form);
+  }
+  /** 揺れの骨と、元の向き、そこから曲がってよい角度（rad） */
+  private bends: [THREE.Object3D, THREE.Quaternion, number][] = [];
+  private leash() {
+    for (const j of this.vrm.springBoneManager?.joints ?? []) {
+      const most = LEASH.find(([r]) => r.test(j.bone.name))?.[1];
+      if (most) this.bends.push([j.bone, j.bone.quaternion.clone(), most]);
+    }
+  }
+  /** 速く動いても、前髪が額を出したり、袖が裏返ったりしないよう、曲がる角度をなめらかに抑える */
+  private tame() {
+    for (const [b, rest, most] of this.bends) {
+      const a = b.quaternion.angleTo(rest);
+      if (a > most * 0.4) b.quaternion.slerp(rest, 1 - (most * Math.tanh(a / most)) / a);
     }
   }
   /** ゲームのモデルに重ねる。null なら外す */
@@ -981,6 +1054,15 @@ export class VrmBody {
       this.rest.z + (this.old ? -z : z),
     );
     for (const b of this.bones) put(b.to, END.copy(b.pre).multiply(m.bone[b.from].quaternion).multiply(b.post));
+    // 手に何も持たない間は、指を自然にゆるめる。元の動きの指は、ほとんど握りこぶしになっている
+    const loose = this.part === 'all' ? 1 - m.gripped : 0;
+    if (loose > 0.01)
+      for (const [o, angle] of this.ease) {
+        o.quaternion.slerp(
+          this.old ? END.set(0, 0, -Math.sin(angle / 2), Math.cos(angle / 2)) : END.setFromAxisAngle(Z, angle),
+          loose,
+        );
+      }
     for (const t of this.tips) put(t.to, END.setFromAxisAngle(t.axis, THREE.MathUtils.lerp(t.open, t.shut, m.gripped)));
     const redo = () => THREE.Group.prototype.updateMatrixWorld.call(this.group, true);
     redo();
@@ -1058,6 +1140,7 @@ export class VrmBody {
       this.vrm.springBoneManager?.reset();
       for (let i = 0; i < 30; i++) this.vrm.update(1 / 60);
     } else this.vrm.update(far ? 0 : dt);
+    this.tame();
     if (this.gaze) {
       const [yaw, up] = this.gaze,
         k = Math.PI / 180;
@@ -1092,8 +1175,12 @@ export class Avatar {
   get name() {
     return this.body.name;
   }
-  /** 髪型 */ get hair() {
-    return this.body.hair;
+  get form() {
+    return this.body.form;
+  }
+  /** 姿を替える */
+  turn(form: Form) {
+    this.body.turn(form);
   }
   get id() {
     return this.body.id;
@@ -1164,12 +1251,7 @@ function shrink(root: THREE.Object3D, most: number) {
 }
 
 /** VRM を読み込んで、着せられる形にする。使うときだけライブラリを取りに行く */
-export async function parseVrm(
-  data: ArrayBuffer,
-  part: Part = 'all',
-  id = '',
-  hair: HairId = 'long',
-): Promise<VrmBody> {
+export async function parseVrm(data: ArrayBuffer, part: Part = 'all', id = ''): Promise<VrmBody> {
   if (!isVrm(data)) throw new Error('VRMファイルではありません');
   const [{ GLTFLoader }, { VRMLoaderPlugin, VRMUtils }] = await Promise.all([
     import('three/addons/loaders/GLTFLoader.js'),
@@ -1192,5 +1274,5 @@ export async function parseVrm(
   VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(vrm);
   if (isTouch()) shrink(gltf.scene, 1024);
-  return new VrmBody(vrm, part, id, hair);
+  return new VrmBody(vrm, part, id);
 }

@@ -75,7 +75,8 @@ export async function phone(url, { w = 390, h = 844, ratio = 0.3, dpr = 1, save 
       Object.assign(g.ready, { built: true, drawn: 99 });
       g.updateEncounter();
       if (g.mode === 'intro') g.endIntro();
-      else g.engage();
+      // 変身も飛ばす
+      g.engage();
       g.ui.slash(null);
       if (solo) for (const f of w.foes.splice(1)) f.dispose();
       return w.living;
@@ -95,6 +96,7 @@ export async function phone(url, { w = 390, h = 844, ratio = 0.3, dpr = 1, save 
       if (F?.phase === 'cat' && AUTO?.cat !== false) F.choose(AUTO?.cat?.(F) ?? { kind: 'watch' });
       if (!F || F.steered) return;
       F.steered = true;
+      if (!F.react) return;
       const react = F.react.bind(F);
       F.react = (a) => {
         const r = window.AUTO?.react;

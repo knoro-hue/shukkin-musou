@@ -1,3 +1,4 @@
+import { AVATAR } from '../render/vrm';
 import { Atlas } from '../render/textures';
 import * as THREE from 'three';
 import { Cosmos } from '../render/cosmos';
@@ -59,6 +60,7 @@ import { Guide } from './guide';
 import { Screen } from '../ui/screen';
 import { dropLooks } from '../render/people';
 import { Ui, type MenuActions } from '../ui/ui';
+import { VICTORY } from '../config/stance';
 import { INTRO, type GoalInfo, type Mode } from './common';
 import { Display } from './display';
 import { MenuFlow } from './menu';
@@ -333,8 +335,8 @@ export class Game extends MenuFlow {
       wear: this.wardrobe,
       sets: () => ['suit'],
       vrm: {
-        hair: () => this.style.hair,
-        cut: (id) => this.takeHair(id),
+        armed: () => AVATAR.body?.form === 'armed',
+        turn: (armed) => this.player.change(armed ? 'armed' : 'suit'),
         own: (on) => this.takeBody(on),
         isOwn: () => this.style.own,
         paint: (part, hex) => this.tint(part, hex),
@@ -769,6 +771,7 @@ export class Game extends MenuFlow {
     if (this.demo) this.playDemo(real);
     else {
       if (this.mode === 'encounter' && this.battle?.step === 'hit') this.lungePose();
+      else if (this.mode === 'encounter' && this.battle?.step === 'morph') this.morphPose();
       else if (this.mode !== 'encounter' || this.battle?.step !== 'shut') p.model.pose(this.restPose(), w.time, 10);
       p.sync(real);
       w.time += real;
@@ -794,7 +797,7 @@ export class Game extends MenuFlow {
   }
   private restPose(): string {
     if (this.mode === 'finisher') return 'grab';
-    if (this.fighting && this.mode !== 'focus') return this.player.weapon ? this.player.stance : 'stand';
+    if (this.fighting && this.mode !== 'focus') return this.player.weapon?.held.shown ? this.player.stance : 'stand';
     if (this.seated) return this.mode === 'talk' ? 'sitTalk' : 'sitWork';
     if (this.mode === 'home') return this.homePose;
     return this.player.model.talking ? 'talk' : 'stand';
@@ -1156,7 +1159,7 @@ export class Game extends MenuFlow {
     this.world.stage.rise(p.x, p.z);
     this.world.stage.update(this.world.time, dt, this.view);
     if (this.mode === 'ending') this.player.cheer();
-    if (this.mode === 'victory') this.player.celebrate(this.victory[0]);
+    if (this.mode === 'victory') this.player.celebrate(this.victory[0], this.modeT - VICTORY.wait);
   }
 
   private progress(real: number, g: GoalInfo | null) {

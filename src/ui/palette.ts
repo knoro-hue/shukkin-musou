@@ -1,4 +1,8 @@
 import { DYE_IDS, DYES, type Colors, type DyeId } from '../config/avatars';
+import { WARDROBE } from '../config/wear';
+
+/** 着せ替えを止めている間は、髪と目だけ */
+const PARTS = WARDROBE ? DYE_IDS : DYE_IDS.filter((k) => k === 'hair' || k === 'eye');
 
 /** 色を選ぶパレット。上で場所（髪・目・服）を選び、四角で濃さと明るさ、帯で色みを選ぶ */
 export class Palette {
@@ -12,7 +16,7 @@ export class Palette {
     private pick: (part: DyeId, hex: string) => void,
   ) {
     this.el.className = 'palette';
-    this.el.innerHTML = `<div class="parts">${DYE_IDS.map((k) => `<button data-p="${k}"><i></i>${DYES[k]}</button>`).join('')}</div>
+    this.el.innerHTML = `<div class="parts">${PARTS.map((k) => `<button data-p="${k}"><i></i>${DYES[k]}</button>`).join('')}</div>
       <div class="pad"><canvas width="96" height="48"></canvas><b></b></div><div class="hue"><b></b></div><button class="plain">元の色に戻す</button>`;
     this.el
       .querySelectorAll<HTMLElement>('[data-p]')

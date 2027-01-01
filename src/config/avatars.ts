@@ -1,4 +1,3 @@
-import type { HairId } from './hairs';
 import type { HeroId } from './heroes';
 
 /**
@@ -44,14 +43,12 @@ export type Colors = Record<DyeId, string>;
 export interface Style {
   who: AvatarId;
   own: boolean;
-  /** 髪型 */ hair: HairId;
   /** 髪と目の色。coat と pants は使わない（服の色は dyed に、服ごとに覚える） */ colors: Colors;
   /** 染めた服の色。鍵は dyeKey */ dyed: Record<string, string>;
 }
 export const PLAIN_STYLE: Style = {
   who: 'hero',
   own: true,
-  hair: 'long',
   colors: { hair: '', eye: '', coat: '', pants: '' },
   dyed: {},
 };

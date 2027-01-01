@@ -176,6 +176,16 @@ export class Held {
   private get fixed() {
     return this.id in WORN;
   }
+  /** 武器ごと隠す、出す。変身の前は、武器を持っていない姿を見せる */
+  show(on: boolean) {
+    if (this.fixed) this.knuckles(on);
+    for (const m of this.mounts) {
+      m.equip.visible = on;
+      if (m.stow) m.stow.visible = on;
+    }
+    this.shown = on;
+  }
+  shown = true;
   /** 手から離して、しまえる武器か */
   get stows() {
     return this.mounts.some((m) => m.stow);

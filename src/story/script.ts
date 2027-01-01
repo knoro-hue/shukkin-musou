@@ -11,6 +11,7 @@ import type { Job } from '../life/jobs';
 import { dateOf, dunning, roll, weekOf, yen, type Life } from '../life/life';
 import { bossModel, enemyModel } from '../render/models';
 import { MALL } from '../config/mall';
+import { WARDROBE } from '../config/wear';
 import { LOOKS } from './cast';
 import type { VoiceKind } from '../config/voice';
 import type { Ctx, NpcDef, SpotDef, Step, Talk } from './types';
@@ -475,7 +476,7 @@ export const NPCS: NpcDef[] = [
     foe: 'mate',
     *talk(c) {
       const lines = [
-        'いらっしゃいませ。美容院も、洋装店も、お薬も、お食事も、この中ですよ。',
+        'いらっしゃいませ。お薬も、お食事も、ひと休みも、この中ですよ。',
         '出勤前のお買い物、間に合いますよ。館内では、時計を見なくて大丈夫です。',
         '雨の日も、喧嘩のあとも、駅ビルへどうぞ。',
       ];
@@ -485,7 +486,7 @@ export const NPCS: NpcDef[] = [
   },
   ...(
     [
-      ['買い物客 美咲', LOOKS.tourC, 2.6, -6.4, 2.4, '新しい髪型、どれにしようかな。'],
+      ['買い物客 美咲', LOOKS.tourC, 2.6, -6.4, 2.4, 'お昼、ここで買っていこうかな。'],
       ['買い物客 直人', LOOKS.tourB, -2.4, -13.2, -1, 'ここのバーガー、ボリュームすごいんだよ。'],
     ] as const
   ).map(([name, model, x, z, dir, line], i): NpcDef => ({
@@ -514,28 +515,21 @@ export const NPCS: NpcDef[] = [
     '急ぎの人ほど、座っていくものですよ。',
     '今日の豆は深煎りです。あなたの目の下と同じ色。',
   ]),
-  clerk(
-    'wear',
-    '店長 糸井',
-    LOOKS.clerkD,
-    [
-      'いらっしゃいませ。スーツのまま帰る人生、もったいないですよ。',
-      '試着は無料です。鏡の前では、みんな主役ですから。',
-      '上も下も飾りも、別々に選べますよ。',
-    ],
-    '服を見る',
-  ),
-  clerk(
-    'salon',
-    '美容師 毛利',
-    LOOKS.clerkE,
-    [
-      'いらっしゃいませ。髪を変えると、月曜が変わりますよ。',
-      '鏡の前へどうぞ。試すだけなら、お代はいただきません。',
-      '喧嘩のあとは、毛先が傷みますからね。',
-    ],
-    '髪型を変える',
-  ),
+  ...(WARDROBE
+    ? [
+        clerk(
+          'wear',
+          '店長 糸井',
+          LOOKS.clerkD,
+          [
+            'いらっしゃいませ。スーツのまま帰る人生、もったいないですよ。',
+            '試着は無料です。鏡の前では、みんな主役ですから。',
+            '上も下も飾りも、別々に選べますよ。',
+          ],
+          '服を見る',
+        ),
+      ]
+    : []),
   clerk(
     'dark',
     '闇商人',

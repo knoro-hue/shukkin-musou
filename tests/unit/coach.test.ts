@@ -8,11 +8,11 @@ import { boardOpen, COACH, coachOf, prepare } from '../../src/life/coach';
 import { newLife, reviveLife } from '../../src/life/life';
 
 describe('週の始めの案内', () => {
-  it('2週目に強化・猫錬金・防具、3週目に結晶盤', () => {
+  it('2週目に強化・猫錬金、3週目に結晶盤', () => {
     const l = newLife(1);
     expect(coachOf(l)).toBe(-1);
     l.day = 8;
-    expect(COACH[coachOf(l)]).toEqual(['forge', 'brew', 'wear']);
+    expect(COACH[coachOf(l)]).toEqual(['forge', 'brew']);
     l.coached = 1;
     expect(coachOf(l)).toBe(-1);
     expect(boardOpen(l)).toBe(false);

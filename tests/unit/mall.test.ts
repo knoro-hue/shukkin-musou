@@ -3,11 +3,12 @@ import { HALL } from '../../src/config/hall';
 import { ITEMS, STORES, type StoreId } from '../../src/config/items';
 import { MALL, SHOP_IDS, SHOP_KINDS } from '../../src/config/mall';
 import { Ground } from '../../src/stage/city';
+import { WARDROBE } from '../../src/config/wear';
 import { NPCS } from '../../src/story/script';
 
 describe('駅ビル', () => {
   it('闇商人のほかの店は、すべて館内にあり、店員がいる', () => {
-    const inside = (Object.keys(STORES) as StoreId[]).filter((id) => id !== 'dark');
+    const inside = (Object.keys(STORES) as StoreId[]).filter((id) => id !== 'dark' && (WARDROBE || id !== 'wear'));
     expect([...SHOP_IDS].sort()).toEqual(inside.sort());
     for (const id of SHOP_IDS) {
       expect(NPCS.find((n) => n.id === `shop-${id}`)?.stage, id).toBe('mall');

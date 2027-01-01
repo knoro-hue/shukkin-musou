@@ -1,5 +1,4 @@
 import { AVATARS, dyeKey, PLAIN_STYLE, type Style } from '../config/avatars';
-import { isHair } from '../config/hairs';
 import type { Choice } from '../config/heroes';
 import type { BossId } from '../config/bosses';
 import { CAPS, type Cap } from '../core/cap';
@@ -101,7 +100,6 @@ class SaveStore {
         if (!CAPS.includes(s.cap) || (d.settings?.tuned ?? 0) < 2) s.cap = 60;
         s.tuned = 2;
         if (!(this.data.style?.who in AVATARS)) this.data.style = structuredClone(PLAIN_STYLE);
-        if (!isHair(this.data.style.hair)) this.data.style.hair = PLAIN_STYLE.hair;
         const y = this.data.style,
           life = this.data.run?.life;
         y.colors = { ...PLAIN_STYLE.colors, ...y.colors };

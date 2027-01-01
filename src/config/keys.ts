@@ -1,6 +1,7 @@
 import { BLADE_BEATS, BLADE_KEYS, RIGHTEN } from './bladekeys';
 import { FIST_BEATS, FIST_KEYS } from './fistkeys';
 import { GREAT_BEATS, GREAT_KEYS } from './greatkeys';
+import { GUN_SHOWS, SHOW_KEYS } from './flourish';
 import { GUN_BEATS, GUN_KEYS } from './gunkeys';
 import { chain, DOWN, haste, OUT, PACE, UNDER, type Key, type V3 } from './key';
 export type { Key } from './key';
@@ -16,6 +17,7 @@ export const KEYS = {
   ...FIST_KEYS,
   ...GREAT_KEYS,
   ...GUN_KEYS,
+  ...SHOW_KEYS,
   /** 名乗り。足を開いて腰を落とし、右の拳を引き絞る */
   vow: chain(
     {
@@ -644,7 +646,7 @@ export function poseAt(name: KeyId, t: number): KeyPose {
 /** 二刀を逆手に持っている間か。十殺陣は、最後のX斬りの前に順手へ持ち替える */
 export const reversed = (id: KeyId, t: number) => id === 'backhand' || (id === 'fusatsu' && t < PACE.fusatsu(RIGHTEN));
 /** 銃の姿勢か。刃と銃では、握りから見た向きが違う */
-export const gunned = (id: KeyId) => id in GUN_KEYS;
+export const gunned = (id: KeyId) => id in GUN_KEYS || GUN_SHOWS.includes(id);
 /** 「key:」で始まる姿勢の名前から、手付けの姿勢の id を取り出す。それ以外は null */
 export const keyOf = (pose: string): KeyId | null =>
   pose.startsWith('key:') ? (pose.slice(4) as KeyId) : pose === 'gun' ? 'cool' : pose === 'swing:fire' ? 'bang' : null;

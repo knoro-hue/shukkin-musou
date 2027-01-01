@@ -41,14 +41,16 @@ describe('服', () => {
     expect(L.filter((g) => g.barrel || (g.width ?? 1) > 1.25).length).toBeGreaterThan(L.length / 2);
     expect(L.filter((g) => g.barrel).length).toBeGreaterThanOrEqual(4);
   });
-  it('取り扱いをやめた服は、買値を返す。読み直しても二重には返さない', () => {
-    const l = newLife(1);
+  it('着せ替えを止めている間、買った服は買値で返す。はじめの服は返さず、二重にも返さない', () => {
+    const l = newLife(1),
+      copy = (q: unknown) => JSON.parse(JSON.stringify(q));
+    expect(reviveLife(copy(l)).money).toBe(l.money);
     l.closet.items = ['rider', 'camo', 'chino'] as never;
     l.closet.on = { top: 'camo' } as never;
-    const a = reviveLife(JSON.parse(JSON.stringify(l)));
-    expect(a.money).toBe(l.money + RETIRED.camo + RETIRED.chino);
-    expect(a.closet).toMatchObject({ items: ['rider'], on: {} });
-    expect(reviveLife(JSON.parse(JSON.stringify(a))).money).toBe(a.money);
+    const a = reviveLife(copy(l));
+    expect(a.money).toBe(l.money + garment('rider').price + RETIRED.camo + RETIRED.chino);
+    expect(a.closet).toMatchObject({ items: [], on: {} });
+    expect(reviveLife(copy(a)).money).toBe(a.money);
     for (const id of Object.keys(RETIRED)) expect(WEAR_IDS).not.toContain(id);
   });
   it('高級の服に柄は無い', () => {
@@ -63,12 +65,6 @@ describe('服', () => {
       if (g.part === 'top' && ['革', 'アウトドア', 'ミリタリー', 'スポーツ', 'カジュアル'].includes(g.genre))
         expect(g.style, id).toBeTruthy();
     }
-  });
-  it('首もとに着けていた首飾りは、古い保存からネックレスへ移る', () => {
-    const l = newLife(1);
-    l.closet.items = ['chain'];
-    l.closet.on = { neck: 'chain' };
-    expect(reviveLife(l).closet.on).toEqual({ necklace: 'chain' });
   });
   it('説明の数字は、実際の性能と同じ', () => {
     const { value } = OUTFITS.vest;
@@ -123,8 +119,8 @@ describe('服', () => {
           on: { top: 'denim', neck: 'redtie' as never },
         },
       });
-    expect(back.money).toBe(1_000 + 42_000 + 3_800);
-    expect([back.outfit, back.closet]).toEqual(['suit', { sets: ['suit'], items: ['rider'], on: {} }]);
+    expect(back.money).toBe(1_000 + 42_000 + 3_800 + garment('rider').price);
+    expect([back.outfit, back.closet]).toEqual(['suit', { sets: ['suit'], items: [], on: {} }]);
     // 読み込み直しても、二重には返さない
     expect(reviveLife(back).money).toBe(back.money);
   });

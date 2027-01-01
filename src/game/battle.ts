@@ -25,6 +25,7 @@ import { BREAK, RANKS } from '../config/turns';
 import { dirTo, pick } from '../core/math';
 import { AVATAR } from '../render/vrm';
 import { HEROES } from '../config/heroes';
+import { MORPH, SHOWS } from '../config/flourish';
 import { VICTORY, victoryAt } from '../config/stance';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
 import { SHOTS } from '../render/director';
@@ -68,7 +69,7 @@ export interface Battle {
   fallen: Fallen[];
   spoils: Spoils | null;
   /** 逃げ出すまでの、主人公の手番（0 なら逃げない） */ limit: number;
-  /** 進み具合。encounter の中で使う */ step: 'hit' | 'shut' | 'load' | 'show';
+  /** 進み具合。encounter の中で使う */ step: 'hit' | 'shut' | 'load' | 'show' | 'morph';
 }
 /** 幕の裏で進める、戦いの準備 */
 interface Ready {
@@ -376,13 +377,8 @@ export abstract class BattleFlow extends HomeFlow {
       this.modeT = 0;
       this.stage(b);
     } else if (b.step === 'load') this.awaitReady(b);
+    else if (b.step === 'morph') this.updateMorph();
     else {
-      // ここから先が武器ごとの違い。しまっておいた自分の武器を抜いて構える
-      if (this.swing === 0 && this.modeT >= T.take) {
-        this.swing = 1;
-        p.weapon?.held.take();
-        audio.cue('draw', 0.7);
-      }
       // 敵の前から主人公の後ろへ、カメラが回り込む
       const k = Math.min(1, this.modeT / T.show),
         e = k * k * (3 - 2 * k);
@@ -394,8 +390,111 @@ export abstract class BattleFlow extends HomeFlow {
         height: 0.75 + e * 1.35,
         yaw: 0.95 - e * 0.95,
       };
-      if (this.modeT >= T.show) this.engage();
+      if (this.modeT >= T.show) this.morph();
     }
+  }
+
+  // --- 変身 ---
+  /** 敵を見せ終えたら、スーツから戦う姿へ変わり、武器を構える。タップで飛ばせる */
+  private morph() {
+    const w = this.world,
+      p = this.player;
+    this.setMode('encounter');
+    this.battle!.step = 'morph';
+    this.swing = 0;
+    this.input.setEnabled(true);
+    this.ui.versus(null);
+    p.conceal();
+    p.dir = Math.PI;
+    w.cam.focus = this.morphCam(0);
+    w.cam.cut();
+    w.fx.blaze.converge(p.x, 1.1, p.z, 60, 2.6, p.element);
+    w.fx.blaze.circle(p.x, 0.02, p.z, 1.5, p.element, MORPH.burst + 0.5, 3);
+    audio.sfx('warn');
+    void audio.voice.load(p.hero);
+  }
+  /** 顔に寄って待ち、光と一緒に全身へ引いて、構えた上半身へ寄り直す */
+  private morphCam(t: number) {
+    const p = this.player,
+      h = p.model.height,
+      at = { x: p.x, z: p.z, hard: true };
+    if (t < MORPH.burst) {
+      const k = t / MORPH.burst;
+      return { ...at, y: h * 0.76, dist: 1.9 - k * 0.3, height: h * 0.72, yaw: p.dir + 0.3 - k * 0.1, fov: 36 };
+    }
+    const q = t - MORPH.burst,
+      a = 1 - (1 - Math.min(1, q / 0.9)) ** 3,
+      c = Math.min(1, Math.max(0, (q - 0.75) / 1.1)),
+      e = c * c * (3 - 2 * c);
+    return {
+      ...at,
+      y: h * (0.55 + 0.17 * e),
+      dist: 2.9 + 0.5 * a - 1.25 * e,
+      height: h * (0.66 + 0.06 * e),
+      yaw: p.dir - 0.55 + 0.3 * a + 0.5 * e,
+      roll: -0.06 * (1 - e),
+      fov: 40,
+    };
+  }
+  /** 変身の体の動き */
+  protected morphPose() {
+    const p = this.player,
+      t = this.modeT;
+    if (t < MORPH.burst) p.keyed('key:veil', t);
+    else p.keyed(`key:${SHOWS[p.styleId].draw}`, t - MORPH.burst);
+  }
+  private updateMorph() {
+    const w = this.world,
+      p = this.player,
+      t = this.modeT,
+      B = w.fx.blaze,
+      el = p.element,
+      S = SHOWS[p.styleId],
+      q = t - MORPH.burst;
+    w.cam.focus = this.morphCam(t);
+    if (q < 0.5) B.aura(p.x, 0, p.z, el, 0.55, 2);
+    if (this.swing === 0 && q >= 0) {
+      // 光が弾け、スーツが散って、戦う姿になる
+      this.swing = 1;
+      p.reveal();
+      w.cam.cut();
+      B.pillar(p.x, p.z, 0.75, 7, el, 0.55);
+      B.dome(p.x, 0.9, p.z, 1.9, el, 0.5);
+      B.circle(p.x, 0.02, p.z, 2.4, el, 1.6, 1.6);
+      B.sparks(p.x, 1, p.z, 60, el, 9, 1.3);
+      B.shards(p.x, 1.1, p.z, 22, el, 7);
+      B.light(p.x, p.z, 6, el.a, 2);
+      w.fx.ring(p.x, p.z, 4.5, el.b, 0.5);
+      w.fx.shock(p.x, 1, p.z);
+      w.fx.flash = 0.75;
+      w.fx.addShake(0.4);
+      w.fx.punch(0.6);
+      audio.sfx('break');
+      vibrate([30, 20, 80]);
+    }
+    if (this.swing === 1 && q >= S.arc.draw - 0.06) {
+      this.swing = 2;
+      this.sweep(S.arc.draw);
+      audio.cue('draw', 0.9);
+    }
+    if (this.swing === 2 && t >= MORPH.line) {
+      this.swing = 3;
+      this.ui.boast(S.line);
+      audio.say(p.hero, S.say);
+    }
+    if (t >= MORPH.end) this.engage();
+  }
+  /** 構えや決めで武器を振った瞬間の、光と音 */
+  private sweep(power: number) {
+    const w = this.world,
+      p = this.player,
+      x = p.x + Math.sin(p.dir) * 0.7,
+      z = p.z + Math.cos(p.dir) * 0.7;
+    audio.sfx('swingHeavy', p.armed ?? undefined);
+    w.fx.blaze.sparks(x, 1.1, z, 24, p.element, 7, 0.9);
+    w.fx.blaze.streak(x, 1.1, z, 2.6, -0.6, p.element, 0.2, 0.02);
+    w.fx.addShake(0.1 + power * 0.2);
+    vibrate(20);
   }
 
   /** 戦いの場を組み立てて、全員を立たせる */
@@ -421,7 +520,8 @@ export abstract class BattleFlow extends HomeFlow {
     p.reset(0, 3.4, p.hp, p.gauge);
     p.model.closeup = true;
     p.draw(true);
-    p.weapon?.held.stow();
+    // 戦う姿の材質も、幕の裏で用意しておく。変わる瞬間に止まらない
+    p.reveal();
     if (b.boss) this.summon(b.boss);
     else b.team.forEach((f, i) => this.place(f, i, b));
     // 名のある相手の、カットインの顔。戦いの途中で描くと止まるので、幕の裏で描いておく
@@ -489,6 +589,7 @@ export abstract class BattleFlow extends HomeFlow {
       `[encounter] ready=${e.ms}ms loaded=${Math.round((r.at || performance.now()) - r.from)}ms${late ? ' TIMEOUT' : ''} cam=(${e.cam}) ` +
         e.foes.map((f) => `${f.name}: visible=${f.visible} opacity=${f.opacity} pos=(${f.at})`).join(' / '),
     );
+    this.player.conceal();
     const star = w.foes[0];
     if (billOf(star.key) && !b.practice) this.entrance(b, star);
     else this.show(b);
@@ -597,6 +698,7 @@ export abstract class BattleFlow extends HomeFlow {
     f.onFlee = () => this.flee();
     f.onItem = (id) => !!b.practice || spendItem(this.life, id);
     this.world.fx.ring(this.player.x, this.player.z, 3, 0xffffff, 0.4);
+    if (this.boss) this.ui.toast(this.boss.boss.hint, 3);
     if (this.dojo.on) this.dojo.begin();
     else if (b.practice) this.tutorial.start();
   }
@@ -726,7 +828,7 @@ export abstract class BattleFlow extends HomeFlow {
     const b = this.battle!,
       l = this.life,
       p = this.player;
-    this.swept = false;
+    this.swept = this.waved = false;
     this.setMode('victory');
     this.hush();
     this.ui.hud(false);
@@ -741,6 +843,7 @@ export abstract class BattleFlow extends HomeFlow {
       p.heal(p.maxHp - hp);
     }
   }
+  /** 勝った後に、武器を振り終えたか */ private waved = false;
   /** 前に言った決め台詞の番号 */ private boast = 0;
   /** 勝った後の段と、その進み具合 */
   protected get victory() {
@@ -770,15 +873,21 @@ export abstract class BattleFlow extends HomeFlow {
       audio.say(p.hero, `win-${this.boast + 1}`);
       this.ui.boast(L[this.boast]);
     }
-    // 腕組みの胸元まで入る所へ寄る。下の戦績に隠れないよう、顔は画面の上へ置く
-    const e = 1 - (1 - k) ** 3,
+    if (!this.waved && this.modeT - VICTORY.wait >= SHOWS[p.styleId].arc.win - 0.05) {
+      this.waved = true;
+      this.sweep(0.6);
+    }
+    // 武器を振る間は引いて見せ、決めた顔と胸元まで寄る。下の戦績に隠れないよう、顔は画面の上へ置く
+    const c = Math.min(1, Math.max(0, (k * VICTORY.pose - 0.3) / 0.75)),
+      e = c * c * (3 - 2 * c),
       h = p.model.height,
       yaw = p.dir - VICTORY.slant;
     w.cam.focus = {
-      x: p.x,
+      // 右手の武器が切れないよう、少し武器の側を映す
+      x: p.x - Math.cos(p.dir) * 0.11 * e,
       y: h - 0.37,
-      z: p.z,
-      dist: 1.68 - e * 0.2,
+      z: p.z + Math.sin(p.dir) * 0.11 * e,
+      dist: 3.1 - e * 0.95,
       height: h - 0.33,
       yaw,
       fov: 32,
@@ -860,6 +969,7 @@ export abstract class BattleFlow extends HomeFlow {
     w.cam.shot = w.cam.focus = null;
     this.player.model.closeup = false;
     this.player.dropWeapon();
+    this.player.change('suit');
     this.boss = null;
     this.stageLight();
     this.ui.foes([]);
@@ -898,6 +1008,8 @@ export abstract class BattleFlow extends HomeFlow {
         this.world.cat.come();
         this.world.cam.snap(b.back.yaw);
         this.ui.slash(false);
+        // 名残の光と一緒に、スーツへ戻っている
+        this.world.fx.blaze.sparks(p.x, 1, p.z, 22, p.element, 2.4, 1.1);
         audio.play(this.def.track);
         this.begin();
         this.input.setEnabled(!this.paused);
@@ -1036,7 +1148,6 @@ export abstract class BattleFlow extends HomeFlow {
   protected walkIn(real: number) {
     const f = this.star,
       w = this.world,
-      p = this.player,
       { cam } = w,
       B = w.fx.blaze,
       I = INTRO,
@@ -1091,7 +1202,7 @@ export abstract class BattleFlow extends HomeFlow {
         roll: 0.1 - k * 0.05,
         hard: true,
       };
-    } else if (t < I.arm) {
+    } else {
       const q = t - I.show;
       if (this.cut < 2) {
         this.cut = 2;
@@ -1121,7 +1232,7 @@ export abstract class BattleFlow extends HomeFlow {
       if (q < 0.7) f.model.pose(big ? 'robotDownR' : 'swing:heavy', Math.min(swing.s.post * 0.9, q * 1.4), 30);
       else f.model.pose(f.idlePose, w.time, 7);
       const cut = 0.8,
-        k = q < cut ? q / cut : Math.min(1, (q - cut) / (I.arm - I.show - cut)),
+        k = q < cut ? q / cut : Math.min(1, (q - cut) / (I.end - I.show - cut)),
         e = 1 - (1 - k) ** 3;
       cam.focus =
         q < cut
@@ -1137,27 +1248,6 @@ export abstract class BattleFlow extends HomeFlow {
             }
           : // 顔を見上げて、にらみつける表情を写す
             { x: f.x, y: h * 0.78, z, dist: h * (0.95 - 0.1 * e), height: h * 0.66, yaw: -0.3, roll: 0.05, hard: true };
-    } else {
-      // 主人公が武器を抜いて、向かい合う
-      const k = Math.min(1, (t - I.arm) / (I.end - I.arm)),
-        y = p.model.height;
-      if (this.cut < 3) {
-        this.cut = 3;
-        this.ui.introOff();
-        p.weapon?.held.take();
-        audio.cue('draw', 0.9);
-        w.fx.ring(p.x, p.z, 3, 0xffffff, 0.4);
-      }
-      f.model.pose(f.idlePose, w.time, 10);
-      cam.focus = {
-        x: p.x,
-        y: y * 0.78,
-        z: p.z,
-        dist: 2.1 + k * 0.25,
-        height: y * 0.6,
-        yaw: p.dir + 0.55 - k * 0.15,
-        hard: true,
-      };
     }
     f.sync(real);
   }
@@ -1180,11 +1270,9 @@ export abstract class BattleFlow extends HomeFlow {
     f.z = f.home.z;
     f.dir = f.dirToPlayer;
     f.sync(0);
-    if (this.cut < 3) this.player.weapon?.held.take();
     this.star = null;
     this.ui.introOff();
-    this.engage();
-    if (this.boss) this.ui.toast(this.boss.boss.hint, 3);
+    this.morph();
   }
   protected endReveal() {
     const b = this.boss!,
@@ -1251,6 +1339,8 @@ export abstract class BattleFlow extends HomeFlow {
     const w = this.world,
       p = this.player;
     this.outcome('hanko');
+    p.dropWeapon();
+    p.change('suit');
     this.setMode('ending');
     this.input.setEnabled(true);
     audio.play('result');
@@ -1283,7 +1373,8 @@ export abstract class BattleFlow extends HomeFlow {
   protected onPress() {
     audio.unlock();
     if (this.paused) return;
-    if (this.mode === 'encounter' && this.battle?.step === 'show' && this.modeT > 0.6) this.engage();
+    if (this.mode === 'encounter' && this.battle?.step === 'show' && this.modeT > 0.6) this.morph();
+    else if (this.mode === 'encounter' && this.battle?.step === 'morph' && this.modeT > MORPH.skip) this.engage();
     else if (this.mode === 'intro' && this.modeT > 0.5) this.endIntro();
     else if (this.mode === 'reveal' && this.modeT > 0.9) this.endReveal();
     else if (this.mode === 'finisher') this.pushStamp();

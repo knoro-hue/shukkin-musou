@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { HairDef } from '../config/hairs';
+import type { HairCut } from '../config/hairs';
 
 /**
  * 散髪。毛束は、貼り絵の上で縦に長い帯になっている。帯を根元から毛先への輪切りとして読み、
@@ -67,7 +67,7 @@ const strongest = (sk: THREE.BufferAttribute, wt: THREE.BufferAttribute, i: numb
   for (let k = 1; k < 4; k++) if (wt.getComponent(i, k) > wt.getComponent(i, best)) best = k;
   return sk.getComponent(i, best);
 };
-export function haircut(m: THREE.SkinnedMesh, tips: NonNullable<HairDef['tips']>) {
+export function haircut(m: THREE.SkinnedMesh, tips: HairCut) {
   /** 短くして、なくなった頂点 */ const gone = new Set<number>();
   const g = m.geometry,
     pos = g.getAttribute('position') as THREE.BufferAttribute,

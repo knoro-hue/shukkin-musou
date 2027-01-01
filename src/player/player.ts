@@ -29,7 +29,8 @@ import { ELEMENT, imbued, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
 import type { P3 } from '../render/blaze';
 import { Trail } from '../render/trail';
-import { crossArms } from '../render/crossarm';
+import { SHOWS } from '../config/flourish';
+import type { Form } from '../render/vrm';
 import { graspOf, Held } from '../render/held';
 import { heroModel, suitName } from '../render/models';
 import type { CharModel } from '../render/rig';
@@ -232,7 +233,27 @@ export class Player {
     this.cheerN = 0;
     this.rest();
     this.dropWeapon();
+    this.change('suit');
     this.sync(0);
+  }
+  /** スーツと、戦う姿を替える */
+  change(form: Form) {
+    AVATAR.body?.turn(form);
+  }
+  /** 変身の前。スーツに戻し、武器を隠す */
+  conceal() {
+    this.change('suit');
+    this.weapon?.held.show(false);
+    this.model.grasp = 'open';
+  }
+  /** 変身。戦う姿になり、武器を手に出す */
+  reveal() {
+    this.change('armed');
+    if (!this.weapon) this.draw(true);
+    const { held, id } = this.weapon!;
+    held.equip();
+    held.show(true);
+    this.model.grasp = graspOf(id);
   }
   /** 椅子に座る。演出中だけ使う */
   seat(x: number, z: number, dir: number) {
@@ -249,7 +270,8 @@ export class Player {
     this.t = 0;
     this.rest();
     this.draw();
-    this.weapon?.held.equip();
+    this.reveal();
+    if (this.weapon) this.weapon.held.strict = false;
     for (const q of this.trails) q.clear();
   }
   /** 振りと勝利の姿勢で変えたものを、元に戻す */
@@ -321,8 +343,8 @@ export class Player {
     this.line.end();
     this.model.load = 0;
   }
-  /** 勝った後の動き。step は段 */
-  celebrate(step: VictoryStep) {
+  /** 勝った後の動き。step は段、t は姿勢に入ってからの秒 */
+  celebrate(step: VictoryStep, t: number) {
     const m = this.model,
       held = this.weapon?.held,
       S = STANCES[this.styleId];
@@ -334,21 +356,14 @@ export class Player {
       m.pose(S.idle, this.w.time, 10);
       return;
     }
-    // 武器は、寄りに切り替わる瞬間に腰や背へ。しまう動きは見せない
-    if (held?.stows && !held.stowed) {
-      // 太刀は背中だと刃が肩と腕を突き抜ける。左の腰の鞘へ納める
-      held.sheathe();
-      held.stow();
-    }
-    held?.knuckles(false);
-    // 握った武器によらず、親指だけ畳む。ほかの指は crossArms で開く
-    m.grasp = 'fist';
-    // 止め絵。息づかいも、まばたきも、口の動きも入れない
-    const { mien, turn, still, arms, curl } = VICTORY;
+    // 武器をひと振りして、決めの姿で止まる。止まった後は、息づかいも、まばたきも入れない
+    const { mien, turn } = VICTORY,
+      { win } = SHOWS[this.styleId],
+      k = Math.min(1, t / VICTORY.still);
+    held?.equip();
     m.speech = { vowels: [0, 0, 0, 0, 0], mien };
-    m.nod = [mien.chin, -turn, mien.tilt];
-    m.pose('fold', still, 999);
-    crossArms(m, arms, curl);
+    m.nod = [mien.chin * k, -turn * k, mien.tilt * k];
+    this.keyed(`key:${win}`, Math.min(t, VICTORY.still));
   }
   /** 向きを変える。max はこのコマで回れる角度 */
   face(dir: number, max: number) {

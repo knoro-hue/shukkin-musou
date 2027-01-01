@@ -17,7 +17,7 @@ export type Mode =
   | 'result';
 /** 次の時刻まで暗転する演出などで、操作を受けない状態も lift に含める */
 /** 名のある相手の登場：歩み寄る → 武器を振り上げる → 振り下ろして姿を現す → 主人公が抜く、の区切り（秒） */
-export const INTRO = { raise: 1.5, show: 2.2, arm: 3.9, end: 4.8 };
+export const INTRO = { raise: 1.5, show: 2.2, end: 3.9 };
 /** 駅舎を背にした登場の構図 */
 export const STATION_SHOT = { x: 0, y: 2.75, z: 7, dist: 6.4, height: 1.25, yaw: Math.PI };
 /** 景色の明るさ。evening は帰り道 */

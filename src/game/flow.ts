@@ -25,11 +25,10 @@ import { Avatar, AVATAR, parseVrm } from '../render/vrm';
 import { elementOf, imbued, type ElementDef } from '../config/elements';
 import { STYLES } from '../config/moves';
 import { AVATARS, dyeKey, type Colors, type DyeId } from '../config/avatars';
-import type { HairId } from '../config/hairs';
 import { heroModel, suitName } from '../render/models';
 import { stockAll, stocked } from '../save/stock';
 import { OUTFIT_IDS, OUTFITS, type OutfitId } from '../config/heroes';
-import { gainsOf, lookCode, PAJAMA, type Closet } from '../config/wear';
+import { gainsOf, lookCode, PAJAMA, WARDROBE, type Closet } from '../config/wear';
 import { hasLook, isSewn, loadLook, tailor } from '../render/people';
 import { Player } from '../player/player';
 import { renderCutin, renderCutinLater } from '../render/portraits';
@@ -221,13 +220,6 @@ export abstract class Flow {
   private turn = 0;
   private work: Promise<void> = Promise.resolve();
 
-  /** 髪型を替える */
-  protected takeHair(id: HairId) {
-    if (this.style.hair === id) return;
-    this.style.hair = id;
-    store.flush();
-    void this.compose();
-  }
   /** 服を、モデルのものにするか、選んだ服装にするか */
   protected takeBody(own: boolean) {
     if (this.style.own === own) return;
@@ -237,7 +229,7 @@ export abstract class Flow {
   }
   /** モデルの服を着る設定でも、パジャマの間は頭だけを借りる */
   protected get wantsWhole() {
-    return this.style.own && !this.cozy;
+    return !WARDROBE || (this.style.own && !this.cozy);
   }
   private whole: boolean | null = null;
   private inked = 0;
@@ -290,7 +282,7 @@ export abstract class Flow {
         // 2体分の絵がメモリに重なると、電話では落ちることがある。前のモデルを片づけてから組み立てる
         AVATAR.body?.dispose();
         AVATAR.body = null;
-        AVATAR.body = new Avatar(await parseVrm(data, whole ? 'all' : 'head', style.who, style.hair));
+        AVATAR.body = new Avatar(await parseVrm(data, whole ? 'all' : 'head', style.who));
         AVATAR.body.deck(this.worn.on);
         this.paint();
         this.player.suitUp();
@@ -325,7 +317,7 @@ export abstract class Flow {
   /** 試着している服。null なら、着ている服のまま */ protected trial: { outfit: OutfitId; on: Closet['on'] } | null =
     null;
   protected get worn() {
-    if (this.cozy && !this.trial) return PAJAMA[this.kit.cut];
+    if (WARDROBE && this.cozy && !this.trial) return PAJAMA[this.kit.cut];
     return this.trial ?? { outfit: this.life.outfit, on: this.life.closet.on };
   }
   /** 仕立ての番号。別の服を選んだら、前の分をやめる */ private sewN = 0;
