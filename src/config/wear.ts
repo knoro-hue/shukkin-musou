@@ -132,7 +132,6 @@ const WEAR = W({
   noir: { part: 'top', genre: 'コート', name: '漆黒の外套', cloth: '光を吸う黒。裾がよく揺れる', price: 48_000, dye: '#16161c', from: 'coat', shirt: '#eceef2', power: 0.05, keen: 0.03 },
   pinstripe: { part: 'top', genre: 'テーラード', name: '縞の上着', cloth: '紺地に白の細い縞', price: 21_000, dye: '#26304e', print: 'pin', from: 'suit', yen: 0.08, power: 0.02 },
   cream: { part: 'top', genre: 'ニット', name: '生成りのカーディガン', cloth: 'やわらかい編み。長めの丈', price: 8_800, dye: '#eadfc8', from: 'knit', hp: 12, shard: 0.04 },
-  blackvest: { part: 'top', genre: 'ベスト', name: '黒いベスト', cloth: '上着なし。黒のベストに白いシャツ', price: 12_800, dye: '#22222a', from: 'vest', shirt: '#fafafc', speed: 0.03, keen: 0.02 },
   rider: { part: 'top', genre: '革', name: '革ジャン', cloth: '腰丈の厚い黒革。大きな襟に銀の留め具', price: 38_000, dye: '#1c1c21', print: 'leather', from: 'knit', zip: '#c8ced6', shirt: '#f6f6f4', power: 0.06, guard: 0.04, short: 0.05, style: { front: 'open', collar: 'point', pocket: 'flap', wide: 1.45 } },
   mountain: { part: 'top', genre: 'アウトドア', name: 'マウンテンパーカー', cloth: '山吹に黒い肩。フード付きの風よけ', price: 26_000, dye: '#d59a2c', yoke: '#23252c', from: 'knit', zip: '#23252c', hood: true, shirt: '#3a3f4a', hp: 15, guard: 0.05, short: -0.045, collar: '#23252c', style: { front: 'zip', collar: 'stand', pocket: 'flap' } },
   shell: { part: 'top', genre: 'アウトドア', name: '白のシェルパーカー', cloth: '薄手の白い防水布。フード付き', price: 24_000, dye: '#e6e9ec', yoke: '#e6e9ec', from: 'knit', zip: '#3c78b8', hood: true, shirt: '#30343e', speed: 0.05, short: -0.045, collar: '#e6e9ec', style: { front: 'zip', collar: 'stand', pocket: 'slant' } },
@@ -356,6 +355,7 @@ export const RETIRED: Record<string, number> = {
   pink: 15_800,
   sky: 13_800,
   redvest: 12_800,
+  blackvest: 12_800,
   brownrider: 34_000,
   bluemountain: 26_000,
   blackhoodie: 7_800,
@@ -431,8 +431,9 @@ export interface Closet {
 }
 export const freshCloset = (): Closet => ({
   sets: ['suit'],
-  items: [],
-  on: {},
+  // はじめは、だれも白いシャツを着ている。上着を脱いだ姿で、スーツへもいつでも着替えられる
+  items: ['oxfordshirt'],
+  on: { top: 'oxfordshirt' },
 });
 /** 家での部屋着姿。体の型紙（f / m）ごとに、色違いを着る */
 export const PAJAMA: Record<'f' | 'm', { outfit: OutfitId; on: Closet['on'] }> = {

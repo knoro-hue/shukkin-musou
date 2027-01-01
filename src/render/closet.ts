@@ -1047,19 +1047,6 @@ export function* sewing(name: string, cloth: (name: string) => Cloth): Generator
       form?.shape(o);
       toSleeve(o);
       if (!style) lower(o);
-      // ベストの下のシャツは、合わせのすき間から出ないように奥へ下げる
-      if (base === 'vest' && inner(...o.uv) && o.p[2] > size.nz)
-        o.p[2] -= 0.014 * smooth(size.ny - 0.17, size.ny - 0.22, o.p[1]);
-      // ベストの肩は、シャツの肩から浮かせる。同じ高さだと、腕を組んだときにシャツが破れ出る
-      if (
-        base === 'vest' &&
-        o.p[1] > size.ny - 0.24 &&
-        (tops(...o.uv) || inner(...o.uv)) &&
-        armShare(o.sk, o.wt) < 0.5
-      ) {
-        const k = (tops(...o.uv) ? 0.007 : -0.007) * smooth(size.ny - 0.24, size.ny - 0.17, o.p[1]);
-        for (const i of [0, 1, 2]) o.p[i] += o.n[i] * k;
-      }
       // 低い襟と胸当ての下になる元のシャツは、縁が破れて見えないように奥へ下げる
       if (bib && (inner(...o.uv) || within(INNER2, ...o.uv)) && o.p[2] > size.nz) {
         const k = smooth(size.ny - 0.125, size.ny - 0.095, o.p[1]) * smooth(0.11, 0.088, Math.abs(o.p[0]));
@@ -1177,7 +1164,7 @@ export function* sewing(name: string, cloth: (name: string) => Cloth): Generator
     if (jewel) pendant(W, front, flesh, jewel, size, 0.075, 0.006);
   } else if (front) {
     const wide = !!jewel && !shut,
-      bare = shirtCollar(W, front, flesh, size, shut, base === 'vest' ? 0.2 : 0.3, wide, !!LAPEL[base]);
+      bare = shirtCollar(W, front, flesh, size, shut, 0.3, wide, !!LAPEL[base]);
     yield;
     if (LAPEL[base] && !shut) shirtFront(W, front, cut, base, LAPEL[base]!, size, size.ny - buttonOf(size, shut, wide));
     if (jewel) pendant(W, front, flesh, jewel, size, shut ? 0.075 : 0.05, shut ? 0.007 : 0.0022, wide ? bare : null);

@@ -47,7 +47,7 @@ export function reviveCloset(l: Life) {
     for (const id of new Set(c.sets ?? [])) l.money += SUIT_PRICE[id] ?? 0;
   }
   l.outfit = 'suit';
-  l.closet = { ...freshCloset(), items: [...new Set(c?.items ?? [])].filter(isWear) };
+  l.closet = { ...freshCloset(), on: {}, items: [...new Set(c?.items ?? [])].filter(isWear) };
   // 分類が変わった服（首飾りなど）も、いまの部位へ移して着たままにする
   if (c && l.plus) fillCloset(l);
   for (const id of Object.values(c?.on ?? {}))
