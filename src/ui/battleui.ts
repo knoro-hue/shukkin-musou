@@ -12,23 +12,38 @@ import type { Screen } from './screen';
 
 /** 敵の頭の上に出す名前と体力。grand は強敵、bare は名前を外して棒だけ */
 interface FoeTag {
+  /** 誰の札か。同じ相手には、ずっと同じ札を使う */ key: object;
   x: number;
   y: number;
   behind: boolean;
   name: string;
-  hp: number;
+  /** いまの体力と、その上限 */ hp: number;
+  max: number;
   guard: number;
   on: boolean;
   grand: boolean;
   bare: boolean;
   weak: ElementId | null;
   /** 掛かっている弱体 */ ills: string;
-  /** 自分。名前の代わりに体力の数を出し、棒は緑にする */ me?: boolean;
+  /** 自分。名前は出さず、棒は緑にする */ me?: boolean;
 }
+/** 札に見せている値。本当の体力を、少し遅れてなめらかに追う */
+interface Slot {
+  p: FoeTag;
+  /** 棒と数字が見せている体力 */ hp: number;
+  /** 減る前の体力。白い帯で少し残す */ lag: number;
+  /** 最後に減った時刻と、倒れた時刻（秒） */ hit: number;
+  gone: number;
+}
+/** 残りの割合（%）。生きている間は1を下回らず、減っていれば100にしない */
+export const percent = (hp: number, max: number) =>
+  hp <= 0 ? 0 : hp >= max ? 100 : Math.max(1, Math.min(99, Math.round((hp / max) * 100)));
 /** エンカウント戦の画面：刀で切り裂く移行、敵の紹介、敵の体力、戦績 */
 export abstract class BattleUi extends SheetUi {
   onPunch = () => {};
   private bars5: HTMLElement[] = [];
+  private slots: (Slot | null)[] = [];
+  private barT = 0;
   private pane: HTMLCanvasElement;
   /** 幕の裏で支度をする間、黒い画面に出す合図 */ private veil = document.createElement('div');
   /** 切り裂かれる、直前の画面 */ private still = document.createElement('canvas');
@@ -45,7 +60,7 @@ export abstract class BattleUi extends SheetUi {
     for (let i = 0; i <= MAX_FOES; i++)
       this.bars5.push(
         add(
-          '<div class="foe hide"><b></b><div class="bar life"><i class="lag"></i><i class="main"></i></div><div class="bar poise"><i class="main"></i></div><p class="ills"></p></div>',
+          '<div class="foe hide"><b></b><p class="num"><span></span><em></em></p><div class="bar life"><i class="lag"></i><i class="main"></i></div><div class="bar poise"><i class="main"></i></div><p class="ills"></p></div>',
         ),
       );
     add('<div id="versus" class="hide"><div class="band"></div><em></em><b></b><span class="lv"></span><p></p></div>');
@@ -203,8 +218,36 @@ export abstract class BattleUi extends SheetUi {
         { duration: 240, delay: 120 + i * 70, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' },
       );
   }
-  /** 敵の頭の上の、レベルと名前と体力 */
-  foes(list: FoeTag[]) {
+  /** 相手ごとに札を割り当てる。倒れた相手の札は、棒が空になるまで残す */
+  private seat(list: FoeTag[], now: number) {
+    const S = this.slots;
+    for (let i = 0; i < this.bars5.length; i++) {
+      const s = S[i];
+      if (!s) continue;
+      const p = list.find((q) => q.key === s.p.key);
+      if (p) {
+        if (p.hp < s.p.hp) s.hit = now;
+        s.p = p;
+        s.gone = 0;
+      } else if (!list.length || (s.gone && now - s.gone > 0.9)) S[i] = null;
+      else if (!s.gone) {
+        s.gone = s.hit = now;
+        s.p = { ...s.p, hp: 0, on: false };
+      }
+    }
+    for (const p of list) {
+      if (S.some((s) => s?.p.key === p.key)) continue;
+      const i = this.bars5.findIndex((_, i) => !S[i]);
+      if (i >= 0) S[i] = { p, hp: p.hp, lag: p.hp, hit: 0, gone: 0 };
+    }
+  }
+  /** 敵と自分の頭の上の、名前と体力。棒はどの相手も同じ長さで、残りの割合を表す */
+  foes(tags: FoeTag[]) {
+    const now = performance.now() / 1000,
+      dt = Math.min(0.1, now - this.barT);
+    this.barT = now;
+    this.seat(tags, now);
+    const list = this.slots.flatMap((s) => (s ? [s.p] : []));
     const W = this.root.clientWidth,
       H = this.root.clientHeight;
     // 重なる名札は、上へずらして読めるようにする
@@ -213,19 +256,26 @@ export abstract class BattleUi extends SheetUi {
       while (
         done.some(
           (q) =>
-            Math.abs(q.x - p.x) * W < (!p.bare ? 176 : p.grand || q.grand ? 160 : 116) &&
-            Math.abs(q.y - p.y) * H < (p.bare ? 20 : p.grand || q.grand ? 58 : 42),
+            Math.abs(q.x - p.x) * W < 160 &&
+            Math.abs(q.y - p.y) * H < (p.bare && q.bare ? 34 : 54) + (q.on ? 18 : 0) + (q.ills ? 18 : 0),
         )
       )
         p.y -= 10 / H;
       done.push(p);
     }
     this.bars5.forEach((e, i) => {
-      const p = list[i],
+      const s = this.slots[i],
+        p = s?.p,
         on = !!p && !p.behind && p.x > -0.05 && p.x < 1.05 && p.y > 0.02 && p.y < 0.95;
       this.set(`foe${i}`, on, () => e.classList.toggle('hide', !on));
+      if (!s || !p) return;
+      // 数字と棒は一緒に減らし、減った分は白く残してから追わせる
+      s.hp += (p.hp - s.hp) * (1 - Math.exp(-dt * 6));
+      if (Math.abs(p.hp - s.hp) < Math.max(0.5, p.max * 0.002)) s.hp = p.hp;
+      if (s.lag < s.hp) s.lag = s.hp;
+      else if (now - s.hit > 0.55) s.lag += (s.hp - s.lag) * (1 - Math.exp(-dt * 7));
       if (!on) return;
-      const edge = p.grand ? 124 : 78;
+      const edge = 80;
       e.style.transform = `translate(${Math.max(edge, Math.min(W - edge, p.x * W))}px, ${Math.max(0.17, p.y) * H}px) translate(-50%, -100%)`;
       this.set(`foeN${i}`, p.name + p.weak, () => {
         const b = e.firstElementChild!;
@@ -243,13 +293,21 @@ export abstract class BattleUi extends SheetUi {
         b.append(tag);
       });
       this.set(`foeM${i}`, !!p.me, () => e.classList.toggle('me', !!p.me));
-      if (p.me) this.set('meLow', p.hp < 0.3, () => e.classList.toggle('low', p.hp < 0.3));
+      const low = p.hp < p.max * 0.3;
+      if (p.me) this.set('meLow', low, () => e.classList.toggle('low', low));
       this.set(`foeB${i}`, `${p.grand}${p.bare}`, () => {
         e.classList.toggle('grand', p.grand);
         e.classList.toggle('bare', p.bare);
       });
-      this.set(`foeH${i}`, Math.round(p.hp * 200), () => {
-        e.querySelectorAll<HTMLElement>('.life i').forEach((q) => (q.style.transform = `scaleX(${p.hp})`));
+      const hp = Math.ceil(s.hp),
+        rate = percent(hp, p.max);
+      this.set(`foeH${i}`, `${hp}/${p.max}`, () => {
+        e.querySelector('.num span')!.textContent = `${hp} / ${p.max}`;
+        e.querySelector('.num em')!.textContent = `${rate}%`;
+      });
+      this.set(`foeW${i}`, `${(s.hp / p.max).toFixed(3)} ${(s.lag / p.max).toFixed(3)}`, () => {
+        e.querySelector<HTMLElement>('.life .main')!.style.transform = `scaleX(${s.hp / p.max})`;
+        e.querySelector<HTMLElement>('.life .lag')!.style.transform = `scaleX(${s.lag / p.max})`;
       });
       this.set(`foeG${i}`, Math.round(p.guard * 50), () => {
         e.querySelector<HTMLElement>('.poise i')!.style.transform = `scaleX(${p.guard})`;

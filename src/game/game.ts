@@ -983,7 +983,7 @@ export class Game extends MenuFlow {
     );
     ui.status(l);
     ui.arena(this.fighting);
-    // 敵の体力は頭の上に出す。強敵は一回り大きく、弱点も添える。こちらが攻める間は、名前を外して棒だけにする
+    // 敵の体力は頭の上に出す。棒の長さは全員同じ。強敵は名前を大きくし、弱点も添える。こちらが攻める間は、名前を外す
     const top = this.boss?.alive
       ? this.boss
       : w.living.find((f) => f instanceof Mob && (f.shine > 0 || f.maxHp > 700 || f.poise > 0));
@@ -993,11 +993,13 @@ export class Game extends MenuFlow {
         : [
             {
               ...w.cam.project(p.x, p.y + p.model.height + 0.3, p.z),
-              name: `${Math.ceil(p.hp)}`,
+              key: p,
+              name: '',
               grand: false,
               weak: null,
               bare: false,
-              hp: p.hp / p.maxHp,
+              hp: p.hp,
+              max: Math.round(p.maxHp),
               guard: 0,
               ills: chips(p.buff),
               on: false,
@@ -1005,12 +1007,14 @@ export class Game extends MenuFlow {
             },
             ...w.living.map((f) => ({
               ...w.cam.project(f.x, f.y + f.model.height + 0.28, f.z),
+              key: f,
               // 長い役職は端で切れるので、強敵は名前だけにする
               name: `Lv${f.lv} ${f === top ? f.name.split(' ').pop() : f.name}`,
               grand: f === top,
               weak: f === top ? f.weak : null,
               bare: w.fight?.phase === 'attack',
-              hp: f.hp / f.maxHp,
+              hp: f.hp,
+              max: Math.round(f.maxHp),
               guard: f.guard / f.maxGuard,
               ills: f.ills,
               on: w.fight?.busyTurn === false && f === w.fight.target,
