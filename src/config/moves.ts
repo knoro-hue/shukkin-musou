@@ -257,7 +257,6 @@ export const STYLES: Record<StyleId, Style> = {
         stage: 'kabuto',
       }),
       tech('嵐舞・三日月払', 'らんぶ・みかづきばらい', ['sweepA'], 6, 'reap', {
-        area: 'all',
         spin: 1,
         word: 'ゴォォッ',
         stage: 'mikazuki',

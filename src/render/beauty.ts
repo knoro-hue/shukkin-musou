@@ -133,6 +133,35 @@ vec3 bosom(vec3 c){
 }
 `;
 
+/**
+ * 決めの場面の、顔の陰影。顔の面はなめらかに見せるため向きをそろえてあり、照明を当てても影が出ない。目の位置を基準に描き足す。
+ * 光は画面の左上から。右の頬とあご、前髪の下、鼻の脇と下、下くちびるの下に影を落とし、左の頬と鼻すじを明るくする
+ */
+const VISAGE = `
+vec3 visage(vec3 c){
+  vec3 p = artP(); float side = p.x * uFront, front = smoothstep(-2.6, -1.2, p.z); if (front <= 0.) return c;
+  vec3 dusk = vec3(.80, .60, .62), o = c;
+  // 右の頬からあごへ回る、大きな影
+  float edge = .84 + .24 * smoothstep(-.4, -1.3, p.y) - .55 * smoothstep(-1.5, -2.9, p.y); o = mix(o, c * dusk, smoothstep(edge - .22, edge + .5, side) * .95);
+  // 前髪の影。房の形にうねる
+  float bang = .36 + .13 * sin(p.x * 3.1 + .6) + .07 * sin(p.x * 7.3); o = mix(o, c * vec3(.82, .64, .68), smoothstep(bang - .16, bang + .22, p.y) * .9);
+  // まぶたのくぼみ
+  vec2 l = vec2((abs(p.x) - 1.02) / .8, (p.y - .5) / .2); o = mix(o, o * vec3(.88, .68, .68), exp(-dot(l, l)) * .4);
+  // 鼻：影の側の脇と、先の下。上には光
+  float ny = smoothstep(-1.25, -.95, p.y) * smoothstep(-.05, -.85, p.y), nw = mix(.1, .3, smoothstep(.1, -1.1, p.y));
+  o = mix(o, o * vec3(.84, .62, .62), ny * smoothstep(0., .1, side) * smoothstep(nw + .28, nw - .05, side) * .55);
+  vec2 u = vec2((side - .06) / .17, (p.y + 1.3) / .07); o = mix(o, c * vec3(.74, .46, .46), exp(-dot(u, u)) * .6);
+  vec2 g = vec2((side + .05) / .05, (p.y + 1.02) / .11); o += vec3(.10, .09, .08) * exp(-dot(g, g)); o += c * smoothstep(.1, .02, abs(side + .05)) * smoothstep(-.95, -.55, p.y) * smoothstep(.0, -.5, p.y) * .07;
+  // 頬：左に淡い光、両方に血色
+  vec2 k = vec2((side + 1.2) / .5, (p.y + .72) / .2); o += vec3(.075, .06, .055) * exp(-dot(k, k));
+  vec2 b = vec2((abs(p.x) - 1.24) / .6, (p.y + .95) / .32); o = mix(o, o * vec3(1.02, .72, .70), exp(-dot(b, b)) * .3);
+  // くちびる：赤みと、下の影、下くちびるの光
+  vec2 m = vec2(p.x / .42, (p.y + 2.02) / .1); o = mix(o, c * vec3(.94, .55, .55), exp(-dot(m, m)) * .42);
+  vec2 w = vec2(p.x / .3, (p.y + 2.3) / .075); o = mix(o, o * vec3(.84, .64, .64), exp(-dot(w, w)) * .55);
+  return mix(c, o, front);
+}
+`;
+
 /** 材質の名前 → 塗り方。塗り直さないものは null */
 const styleOf = (name: string): [glsl: string, face: boolean] | null =>
   /EyeIris/i.test(name)
@@ -163,7 +192,7 @@ export function embellish(s: THREE.ShaderMaterial) {
   s.fragmentShader = s.fragmentShader
     .replace(
       'void postCorrection() {',
-      `${PARS}${flesh ? `uniform vec3 uGloss;${SHEEN}${face ? '' : DECOLLETE}` : ''}vec3 gBase, gNormal;${k[0]}\nvoid postCorrection() {`,
+      `${PARS}${flesh ? `uniform vec3 uGloss;${SHEEN}${face ? VISAGE : DECOLLETE}` : ''}vec3 gBase, gNormal;${k[0]}\nvoid postCorrection() {`,
     )
     .replace(
       'material.diffuseColor = diffuseColor.rgb;',
@@ -173,7 +202,7 @@ export function embellish(s: THREE.ShaderMaterial) {
       '#include <tonemapping_fragment>',
       `#ifndef OUTLINE\n  if (uArt > 0.) gl_FragColor.rgb = paint(gBase, gNormal, normalize(vViewPosition));\n${
         flesh
-          ? `else { ${face ? '' : 'gl_FragColor.rgb = bosom(gl_FragColor.rgb);'} vec2 sh = sheenAt(normalize(gNormal), normalize(vViewPosition), vArt) * uGloss.x * ${face ? FLESH.face.toFixed(2) : '1.'} * (1. - uDark); gl_FragColor.rgb += (1. - gl_FragColor.rgb) * (sh.x * ${FLESH.core.toFixed(2)} + sh.y * ${FLESH.veil.toFixed(2)}) * .8; }`
+          ? `else { if (uStage > 0.) { gl_FragColor.rgb = mix(gl_FragColor.rgb, gBase * vec3(.84, .80, .79), uStage * .6); ${face ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, visage(gl_FragColor.rgb), uStage);' : ''} } ${face ? '' : 'gl_FragColor.rgb = bosom(gl_FragColor.rgb);'} vec2 sh = sheenAt(normalize(gNormal), normalize(vViewPosition), vArt) * uGloss.x * ${face ? FLESH.face.toFixed(2) : '1.'} * (1. - uDark); gl_FragColor.rgb += (1. - gl_FragColor.rgb) * (sh.x * ${FLESH.core.toFixed(2)} + sh.y * ${FLESH.veil.toFixed(2)}) * .8; }`
           : ''
       }\n#endif\n#include <tonemapping_fragment>`,
     );
@@ -222,6 +251,11 @@ export class Beauty {
       this.front = Math.sign(this.eye.z - V.setFromMatrixPosition(M.copy(inv).invert()).z) || 1;
       this.head = { bone: m.skeleton.bones[i], inv: M.copy(inv).multiply(m.bindMatrix).clone() };
     }
+  }
+  /** ふだんの画面で、顔の陰影を描くための目の位置を渡す */
+  anchor() {
+    ART.uEyeM.value.copy(this.eye);
+    ART.uFront.value = this.front;
   }
   /** 塗りを始める。key は画面から見た光の向き。先に cam と体の行列を更新しておく */
   begin(

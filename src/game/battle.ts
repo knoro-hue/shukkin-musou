@@ -443,7 +443,8 @@ export abstract class BattleFlow extends HomeFlow {
       z,
       hard: true,
       y: h * (0.52 + 0.2 * e),
-      dist: 3.5 - 1.35 * e,
+      // 武器の先まで収まるように、刀だけは長い分、さらに引く
+      dist: 3.7 - (p.own === 'harisen' ? 0.9 : 1.25) * e,
       height: h * (0.5 + 0.22 * e),
       yaw: p.dir - 0.38 + 0.1 * e,
       fov: 40,
@@ -461,7 +462,9 @@ export abstract class BattleFlow extends HomeFlow {
     if (k < 1 - soft * 0.6) p.model.pose('walk', this.world.time, 14);
     else {
       if (p.weapon) p.weapon.held.strict = true;
-      p.model.pose(p.stance, this.world.time, 9);
+      // 双剣のふだんの構えは、刃が左右へ大きくはみ出す。画面に収まる、交差の構えで見せる
+      if (p.own === 'rulers') p.model.pose('key:morphRulers', Math.max(0, t - MORPH.walk), 9);
+      else p.model.pose(p.stance, this.world.time, 9);
     }
   }
   /** 消える直前の、武器の線 */ private melted: Span[] = [];

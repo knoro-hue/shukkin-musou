@@ -956,6 +956,12 @@ if (uStage > 0.) { vec3 sn = normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), s
           ) +
         // 房や服の重なりに、仕上げの線を引かせない
         `${s.transparent ? '' : 'if (uMark > .5) gl_FragColor.a = .5;'}\n}`;
+      // 口の線は細く、黒いままだと点々に見える。肌になじむ赤茶にする
+      if (/FaceMouth/.test(q.name))
+        s.fragmentShader = s.fragmentShader.replace(
+          '  // #include <color_fragment>',
+          '  diffuseColor.rgb = mix(vec3(.46, .19, .18), diffuseColor.rgb, smoothstep(.05, .16, dot(diffuseColor.rgb, vec3(.333))));\n  // #include <color_fragment>',
+        );
       if (PAINTED.test(q.name)) {
         const hair = /hair|髪/i.test(q.name),
           // 髪は、模様の暗い毛先まで選んだ色が見えるように、濃淡を弱める
@@ -1523,6 +1529,7 @@ export class Avatar {
   }
   /** 決めの場面の照明 */
   light(k: number) {
+    if (k > 0) this.body.beauty.anchor();
     this.body.stage.value = k;
   }
   /** 部屋着に替える・戻す */

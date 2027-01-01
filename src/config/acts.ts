@@ -1091,7 +1091,6 @@ export const STAGES = {
       { t: 2.66, z: -1.5, y: 0, e: 1.7 },
       { t: 3.1, z: -2.1, e: -2 },
     ],
-    herd: [0.7, 2.2],
     foe: [
       { t: 0.74, z: 0, x: 0, y: 0, face: 0, key: 'limp' },
       // 相手は途中までしか浮かない。その上まで跳び越してから、落ちざまに斬る
@@ -1107,9 +1106,9 @@ export const STAGES = {
     cuts: [
       { t: 0, shot: 'skid' },
       { t: 0.56, shot: 'low', blend: 0.14 },
-      { t: 0.86, shot: 'all', blend: 0.14 },
-      { t: 1.3, shot: 'allup', blend: 0.3 },
-      { t: 2.4, shot: 'all', blend: 0.2 },
+      { t: 0.86, shot: 'rise', blend: 0.14 },
+      { t: 1.5, shot: 'air', blend: 0.3 },
+      { t: 2.45, shot: 'duel', blend: 0.25 },
     ],
     cues: [
       [0, 'dash', 0.18],
