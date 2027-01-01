@@ -16,6 +16,7 @@ const ART = {
   /** 縁に当てる、技の色 */ uAcc: { value: new THREE.Color() },
   uHairZ: { value: null as THREE.Texture | null },
   uProj: { value: new THREE.Vector2(1, 1) },
+  /** 決めの場面の、胸の厚み（0〜1） */ uSwell: { value: 0 },
 };
 /** 髪だけを描くための層 */
 export const HAIR_LAYER = 5;
@@ -26,12 +27,12 @@ export const HAIR_LAYER = 5;
  */
 const SWELL = [0.06, 1.122, 0.064, 0.062, 0.03].map((v) => v.toFixed(4)),
   SWELL_GLSL = `
-float swell(vec3 p){ vec2 q = vec2((abs(p.x) - ${SWELL[0]}) / ${SWELL[2]}, (p.y - ${SWELL[1]}) / ${SWELL[3]}); float r = dot(q, q); return exp(-r * r) * smoothstep(.0, .05, p.z * uFront) * ${SWELL[4]} * uStage; }
+float swell(vec3 p){ vec2 q = vec2((abs(p.x) - ${SWELL[0]}) / ${SWELL[2]}, (p.y - ${SWELL[1]}) / ${SWELL[3]}); float r = dot(q, q); return exp(-r * r) * smoothstep(.0, .05, p.z * uFront) * ${SWELL[4]} * uSwell; }
 /** 帯とコルセットは胸と同じくらい前へ出ていて、胸が平らに見える元になる。決めの場面だけ、胴を細く絞る */
-float tuck(vec3 p){ float k = (p.y - 1.) / .05; return exp(-k * k) * smoothstep(.16, .12, abs(p.x)) * uStage; }
+float tuck(vec3 p){ float k = (p.y - 1.) / .05; return exp(-k * k) * smoothstep(.16, .12, abs(p.x)) * uSwell; }
 `;
 const ART_VERT = {
-  head: `varying vec3 vArt, vArtN; uniform float uArt, uFront, uStage; uniform vec4 uEyeM;${SWELL_GLSL}`,
+  head: `varying vec3 vArt, vArtN; uniform float uArt, uFront, uSwell; uniform vec4 uEyeM;${SWELL_GLSL}`,
   /** あごを細く、目を少しだけ大きくする */
   body: (face: boolean) => `
   if (uArt > 0.) { ${
@@ -126,6 +127,10 @@ vec3 paint(vec3 c, vec3 n0, vec3 v){ vec3 p = artP(); float y = (p.y - uIris.y) 
 const LASH = `
 vec3 paint(vec3 c, vec3 n0, vec3 v){ vec3 p = artP(); float o = smoothstep(1.25, 1.95, abs(p.x)); return mix(c * .5, c * .7 + vec3(.05, .008, .014), o * .7); }`;
 
+/** 口の中。奥ほど暗い赤にし、歯の白だけを残す */
+const MOUTH = `
+vec3 paint(vec3 c, vec3 n0, vec3 v){ float white = smoothstep(.62, .86, min(c.g, c.b)); return mix(mix(c, vec3(dot(c, vec3(.333))), .1) * vec3(.50, .33, .36), vec3(.90, .86, .88), white); }`;
+
 /**
  * 胸元の陰影。元の絵は肌が1色なので、形に沿って描き足す。数は立ち姿での場所（m）
  * 谷間の細い影と、そこへ落ちるゆるい赤み、ふくらみの上の淡い光、鎖骨の線
@@ -181,13 +186,15 @@ const styleOf = (name: string): [glsl: string, face: boolean] | null =>
       ? [WHITE, true]
       : /Eyelash|Eyeline/i.test(name)
         ? [LASH, true]
-        : /Face_\d+_SKIN/i.test(name)
-          ? [SKIN, true]
-          : /Body_\d+_SKIN/i.test(name)
-            ? [SKIN, false]
-            : /hair/i.test(name)
-              ? [HAIR, false]
-              : null;
+        : /FaceMouth/i.test(name)
+          ? [MOUTH, true]
+          : /Face_\d+_SKIN/i.test(name)
+            ? [SKIN, true]
+            : /Body_\d+_SKIN/i.test(name)
+              ? [SKIN, false]
+              : /hair/i.test(name)
+                ? [HAIR, false]
+                : null;
 /** MToon の材質に、塗り直しを足す */
 export function embellish(s: THREE.ShaderMaterial) {
   Object.assign(s.uniforms, ART);
@@ -202,7 +209,7 @@ export function embellish(s: THREE.ShaderMaterial) {
         face
           ? '#include <beginnormal_vertex>'
           : `#include <beginnormal_vertex>
-  if (uStage > 0. && position.z * uFront > 0.) { const float h = .004; float c = swell(position); vec2 g = vec2(swell(position + vec3(h, 0., 0.)) - c, swell(position + vec3(0., h, 0.)) - c) / h; objectNormal = normalize(objectNormal - vec3(g, 0.) * 1.3); }`,
+  if (uSwell > 0. && position.z * uFront > 0.) { const float h = .004; float c = swell(position); vec2 g = vec2(swell(position + vec3(h, 0., 0.)) - c, swell(position + vec3(0., h, 0.)) - c) / h; objectNormal = normalize(objectNormal - vec3(g, 0.) * 1.3); }`,
       );
   if (!k) return;
   // 首と顔の肌にも、体と同じツヤをのせる
@@ -222,7 +229,9 @@ export function embellish(s: THREE.ShaderMaterial) {
       `#ifndef OUTLINE\n  if (uArt > 0.) { gl_FragColor.rgb = paint(gBase, gNormal, normalize(vViewPosition)); ${flesh && !face ? 'gl_FragColor.rgb = bosom(gl_FragColor.rgb);' : ''} }\n${
         flesh
           ? `else { if (uStage > 0.) { gl_FragColor.rgb = mix(gl_FragColor.rgb, gBase * vec3(.84, .80, .79), uStage * .6); ${face ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, visage(gl_FragColor.rgb), uStage);' : ''} } ${face ? '' : 'gl_FragColor.rgb = bosom(gl_FragColor.rgb);'} vec2 sh = sheenAt(normalize(gNormal), normalize(vViewPosition), vArt) * uGloss.x * ${face ? FLESH.face.toFixed(2) : '1.'} * (1. - uDark); gl_FragColor.rgb += (1. - gl_FragColor.rgb) * (sh.x * ${FLESH.core.toFixed(2)} + sh.y * ${FLESH.veil.toFixed(2)}) * .8; }`
-          : ''
+          : k[0] === MOUTH
+            ? 'else if (uStage > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, paint(gBase, gNormal, normalize(vViewPosition)), uStage);'
+            : ''
       }\n#endif\n#include <tonemapping_fragment>`,
     );
 }
@@ -275,6 +284,23 @@ export class Beauty {
   anchor() {
     ART.uEyeM.value.copy(this.eye);
     ART.uFront.value = this.front;
+  }
+  /** 胸の厚みを出す。戦う姿で、大きく写すときだけ使う */
+  swell(k: number) {
+    ART.uSwell.value = k;
+  }
+  /** 口のまわりが、画面のどこに写るか。[横, 縦（0〜1、左上から）, 半径（横幅に対する割合）] */
+  mouth(cam: THREE.PerspectiveCamera): [number, number, number] | null {
+    if (!this.head) return null;
+    const { x, y, z, w } = this.eye,
+      at = (dx: number) =>
+        new THREE.Vector3(x + dx * w, y - 1.3 * w, z + this.front * 0.2 * w)
+          .applyMatrix4(this.head!.inv)
+          .applyMatrix4(this.head!.bone.matrixWorld)
+          .project(cam),
+      a = at(0),
+      b = at(1);
+    return [a.x / 2 + 0.5, 0.5 - a.y / 2, Math.hypot(b.x - a.x, (b.y - a.y) / cam.aspect) / 2];
   }
   /** 塗りを始める。key は画面から見た光の向き。先に cam と体の行列を更新しておく */
   begin(

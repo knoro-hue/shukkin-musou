@@ -32,7 +32,7 @@ import { OUTFIT_IDS, OUTFITS, type OutfitId } from '../config/heroes';
 import { gainsOf, lookCode, PAJAMA, WARDROBE, type Closet } from '../config/wear';
 import { hasLook, isSewn, loadLook, tailor } from '../render/people';
 import { Player } from '../player/player';
-import { renderCutin, renderCutinLater } from '../render/portraits';
+import { renderCutin, renderCutinLater, renderLips } from '../render/portraits';
 import type { CharModel } from '../render/rig';
 import { newStats, store } from '../save/save';
 import { SAGA, sagaNow, sagaWhen } from '../story/saga';
@@ -92,6 +92,7 @@ export abstract class Flow {
   protected faces: Record<string, string> = {};
   /** 先に描いて、すぐ出せる状態で持っておく顔の絵 */ private drawn = new Map<string, HTMLImageElement>();
 
+  /** 技の顔に重ねる口。服装ごとに1組 */ private lips: { look: string; src: string[] } = { look: '', src: [] };
   /** カットインの顔。主人公・服装・属性の組み合わせごとに1度だけ描く */
   protected face() {
     const { cut, outfit, element } = this.player,
@@ -209,6 +210,15 @@ export abstract class Flow {
       }
       this.drawn.set(key, im);
       this.faces[key] = im.src;
+    }
+    const look = `${p.cut}-${p.outfit}`;
+    if (this.lips.look !== look) {
+      await new Promise((done) => setTimeout(done, 60));
+      if (!go()) return;
+      const src = await journal.span('口の絵', () => renderLips(display.renderer, p.cut, p.outfit, this.inks[0]));
+      this.lips.src.forEach((q) => URL.revokeObjectURL(q));
+      this.lips = { look, src };
+      this.ui.lips(src);
     }
     await this.warmMoods(400, () => go() && !this.fighting);
   }

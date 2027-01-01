@@ -320,7 +320,10 @@ export abstract class TalkFlow extends Flow {
       // 決め台詞は、映像が終わると自分で次へ進む
       const tk = this.token;
       this.ui.talk(null);
-      this.ui.cutin(s.title, s.text, this.talkFace(s.mood), 2100);
+      const face = this.talkFace(s.mood);
+      this.ui.cutin(s.title, s.text, face, 2100);
+      // 会話の顔は角度が違うので、技の顔の口は重ねない
+      if (face !== this.face()) this.ui.mute();
       audio.sfx('special');
       const on = () => {
         if (tk !== this.token || this.mode !== 'talk' || this.story.step !== s) return;

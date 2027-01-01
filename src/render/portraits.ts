@@ -104,7 +104,14 @@ const fine = (from: HTMLCanvasElement) => {
   return cv;
 };
 /** 通常技のカットインの顔。縦長の帯に合わせ、顔は上の真ん中、下は技名のために胸元で空ける */
-function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: Element, shot: BandShot) {
+function shootCutin(
+  r: THREE.WebGLRenderer,
+  cut: 'f' | 'm',
+  outfit: string,
+  el: Element,
+  shot: BandShot,
+  /** 口の開き（0〜1） */ say = 0,
+) {
   const { mien } = shot;
   // 顔から胸元までを、斜めから写す。手と武器は入れない
   const { w: W, h: H } = CUT,
@@ -125,21 +132,29 @@ function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: 
   AVATAR.body?.wear(m);
   // 技のカットインは、戦う姿の顔。会話の決め台詞は、いまの姿のまま
   const form = AVATAR.body?.form;
-  if (shot === BAND_SHOT) AVATAR.body?.turn('armed');
-  m.speech = { vowels: [0, 0, 0, 0, 0], mien };
+  const band = shot === BAND_SHOT;
+  if (band) AVATAR.body?.turn('armed');
+  m.speech = { vowels: [0.8 * say, 0, 0.15 * say, 0, 0], mien };
   m.group.rotation.y = shot.turn;
   scene.add(m.group);
   m.pose('stand', 0.2, 999);
   m.update(1);
+  // 体は横へ向けて胸を張り、顔だけをこちらへ戻す
+  if (band) {
+    m.group.rotation.y += BODY.turn;
+    m.bone.torso.rotateX(-BODY.arch);
+    m.bone.neck.rotateX(BODY.arch);
+    m.bone.head.rotateY(-BODY.turn);
+  }
   m.bone.head.rotateY(-0.12);
   m.bone.head.rotateX(mien.chin * 0.6);
   m.bone.head.rotateZ(mien.tilt);
   m.group.updateMatrixWorld(true);
   const head = m.bone.head.getWorldPosition(new THREE.Vector3()),
     k = m.height / 1.75,
-    high = 0.462 * k,
+    high = (band ? 0.52 : 0.462) * k,
     d = high / 2 / Math.tan((cam.fov * Math.PI) / 360),
-    y = head.y - 0.045 * k,
+    y = head.y - (band ? 0.075 : 0.045) * k,
     // 顔は左寄り。視線の先の右側を空ける
     x = head.x + 0.115 * k;
   cam.position.set(x, y - 0.03 * d, head.z + d);
@@ -148,12 +163,15 @@ function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: 
   cam.updateMatrixWorld(true);
   const beauty = AVATAR.body?.beauty;
   const plain = AVATAR.body?.sharp();
+  if (band) beauty?.swell(1);
   beauty?.begin(r, scene, cam, el.b, H * 2);
   r.setRenderTarget(rt);
   r.setClearColor(0x000000, 0);
   r.clear();
   r.render(scene, cam);
+  const lips = beauty?.mouth(cam) ?? null;
   beauty?.end();
+  beauty?.swell(0);
   plain?.();
   if (form) AVATAR.body?.turn(form);
   AVATAR.body?.goHome();
@@ -162,8 +180,10 @@ function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: 
   r.setClearColor(clear, alpha);
   sun.dispose();
   back.dispose();
-  return { rt, W, H };
+  return { rt, W, H, lips };
 }
+/** 技のカットインの、顔に対する体の向き（rad）と、胸を張る傾き */
+const BODY = { turn: 0.38, arch: 0.14 };
 /** 下から照らす、にらみ顔の灯り */
 export function menaceRig(el: { a: number; b: number }) {
   const scene = new THREE.Scene(),
@@ -266,4 +286,38 @@ async function picture(r: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, W: n
   im.src = URL.createObjectURL(blob);
   await im.decode();
   return im;
+}
+
+/** 技のカットインの口。閉じた顔の上に重ねる、半開きと全開の口もとだけの絵。大きさは顔の絵と同じで、まわりは透けている */
+export async function renderLips(
+  r: THREE.WebGLRenderer,
+  cut: 'f' | 'm',
+  outfit: string,
+  el: Element,
+): Promise<string[]> {
+  const out: string[] = [],
+    { outW: W, outH: H } = CUT;
+  for (const say of [0.45, 1]) {
+    const q = shootCutin(r, cut, outfit, el, BAND_SHOT, say),
+      im = await picture(r, q.rt, q.W, q.H);
+    if (!q.lips) return [];
+    const [cv, g] = makeCanvas(W, H),
+      k = q.lips[2] * W,
+      soft = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    soft.addColorStop(0.72, '#000');
+    soft.addColorStop(1, '#0000');
+    g.save();
+    g.translate(q.lips[0] * W, q.lips[1] * H);
+    g.scale(k * 0.66, k * 0.52);
+    g.fillStyle = soft;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+    g.globalCompositeOperation = 'source-in';
+    g.drawImage(im, 0, 0, W, H);
+    const blob = await new Promise<Blob | null>((done) => cv.toBlob(done, 'image/png'));
+    if (blob) out.push(URL.createObjectURL(blob));
+    URL.revokeObjectURL(im.src);
+    cv.width = 0;
+  }
+  return out;
 }

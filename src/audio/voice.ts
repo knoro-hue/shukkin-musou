@@ -261,6 +261,19 @@ export class VoiceController {
       q.send.gain.setTargetAtTime(q.wet * RING.throw, t + RING.back, 0.08);
     }
   }
+  /** いま鳴っている声の大きさ（0〜1）。口の動きに使う */
+  level(who: string): number {
+    const t = this.ctx?.currentTime ?? 0;
+    for (const [id, q] of this.now) {
+      if (t >= q.end || !id.startsWith(`${who}.`)) continue;
+      const d = q.b.getChannelData(0),
+        i = Math.floor((q.at + (t - q.from) * q.rate) * q.b.sampleRate);
+      let sum = 0;
+      for (let k = Math.max(0, i - 600); k < Math.min(d.length, i + 600); k += 4) sum += d[k] * d[k];
+      return Math.min(1, Math.sqrt(sum / 300) * 4.5);
+    }
+    return 0;
+  }
   /** 鳴っている声を、ぷつっと言わせずに止める */
   private cut(id: string) {
     const q = this.now.get(id),

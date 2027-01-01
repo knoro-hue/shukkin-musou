@@ -130,7 +130,7 @@ export abstract class Hud {
     add('<div id="boast"></div>');
     add('<div id="headline"></div>');
     add(
-      '<div id="cut" class="hide"><div class="band"><u></u><img alt=""><div class="tx"><b></b><span></span></div></div><div class="arc"></div><div class="plate"><em></em><b></b></div></div>',
+      '<div id="cut" class="hide"><div class="band"><u></u><img class="face" alt=""><img class="lip" alt=""><img class="lip" alt=""><div class="tx"><b></b><span></span></div></div><div class="arc"></div><div class="plate"><em></em><b></b></div></div>',
     );
     add(
       '<div id="intro" class="hide"><div class="vig"></div><div class="e"></div><div class="v"></div><div class="n"></div><div class="l"></div></div>',
@@ -811,7 +811,7 @@ export abstract class Hud {
     q('.plate b').innerHTML = rows
       .map((r) => `<s>${[...r].map((t) => `<i style="--i:${n++}">${t}</i>`).join('')}</s>`)
       .join('');
-    q<HTMLImageElement>('img').src = face;
+    this.portrait(face, !!foe);
     c.classList.remove('hide');
     c.animate([{ opacity: 1 }, { opacity: 1, offset: 0.94 }, { opacity: 0 }], {
       duration: long,
@@ -825,14 +825,15 @@ export abstract class Hud {
       ],
       { duration: long, fill: 'both' },
     );
-    q('img').animate(
-      [
-        { transform: 'translateX(-30%) scale(1.5)' },
-        { transform: 'none', offset: 0.13 },
-        { transform: 'translateX(1.5%) scale(1.07)' },
-      ],
-      { duration: long, fill: 'both' },
-    );
+    for (const im of c.querySelectorAll('img'))
+      im.animate(
+        [
+          { transform: 'translateX(-30%) scale(1.5)' },
+          { transform: 'none', offset: 0.13 },
+          { transform: 'translateX(1.5%) scale(1.07)' },
+        ],
+        { duration: long, fill: 'both' },
+      );
     // 1文字ずつ、奥から叩きつける
     const each = Math.min(48, (long * 0.42) / n);
     for (const e of q('.plate').querySelectorAll<HTMLElement>('i'))
@@ -844,6 +845,34 @@ export abstract class Hud {
         ],
         { duration: 170, delay: 90 + Number(e.style.getPropertyValue('--i')) * each, fill: 'both' },
       );
+  }
+  private speaks = false;
+  /** 顔の絵を替える。口を動かせるのは、主人公の技の顔だけ */
+  private portrait(face: string, foe: boolean) {
+    this.el.cut.querySelector<HTMLImageElement>('.face')!.src = face;
+    this.speaks = !foe;
+    this.mouth(0);
+  }
+  /** 口を動かさない顔にする */
+  mute() {
+    this.speaks = false;
+    this.mouth(0);
+  }
+  /** 技の顔に重ねる、半開きと全開の口 */
+  lips(src: string[]) {
+    this.el.cut.querySelectorAll<HTMLImageElement>('.lip').forEach((im, i) => {
+      if (src[i]) im.src = src[i];
+      else im.removeAttribute('src');
+    });
+  }
+  /** 声の大きさ（0〜1）に合わせて、口を開け閉めする */
+  mouth(level: number) {
+    const k = !this.speaks || level < 0.14 ? 0 : level < 0.45 ? 1 : 2;
+    this.set('mouth', k, () =>
+      this.el.cut
+        .querySelectorAll<HTMLElement>('.lip')
+        .forEach((im, i) => (im.style.opacity = i + 1 === k ? '1' : '0')),
+    );
   }
   /** 顔の帯。rank（奥義・最終奥義）を渡すと、帯のふちに電撃を走らせ、技名は下の帯に大きく出す */
   cutin(title: string, line: string, face: string, long = 1150, rank = '', foe = '') {
@@ -859,7 +888,7 @@ export abstract class Hud {
     q('.arc').innerHTML = rank ? sparks() : '';
     q('.plate em').textContent = rank;
     c.style.setProperty('--n', String(Math.max(4, ...parts.map((t) => [...t].length))));
-    q<HTMLImageElement>('img').src = face;
+    this.portrait(face, !!foe);
     q('.band b').innerHTML = q('.plate b').innerHTML = '';
     q(rank ? '.plate b' : '.band b').innerHTML = parts
       .map((q) => `<s>${[...q].map((t) => `<i style="--i:${n++}">${t}</i>`).join('')}</s>`)
@@ -881,15 +910,16 @@ export abstract class Hud {
       ],
       { ...o, easing: 'linear' },
     );
-    q('img').animate(
-      [
-        { transform: 'translateX(50%) scale(1.2)' },
-        { transform: 'translateX(2%) scale(1.05)', offset: 0.16 },
-        { transform: 'translateX(-1%) scale(1)', offset: 0.86 },
-        { transform: 'translateX(-70%)' },
-      ],
-      { ...o, easing: 'linear' },
-    );
+    for (const im of c.querySelectorAll('img'))
+      im.animate(
+        [
+          { transform: 'translateX(50%) scale(1.2)' },
+          { transform: 'translateX(2%) scale(1.05)', offset: 0.16 },
+          { transform: 'translateX(-1%) scale(1)', offset: 0.86 },
+          { transform: 'translateX(-70%)' },
+        ],
+        { ...o, easing: 'linear' },
+      );
     q('.tx').animate(
       [
         { transform: 'translateX(-30%)', opacity: 0 },

@@ -352,6 +352,8 @@ export class Player {
     this.model.load = 0;
   }
   /** 勝った後の動き。step は段、t は姿勢に入ってからの秒 */
+  /** いま話している声の大きさと、口の開き（0〜1） */ loud = 0;
+  private open = 0;
   celebrate(step: VictoryStep, t: number) {
     const m = this.model,
       held = this.weapon?.held,
@@ -385,7 +387,8 @@ export class Player {
       m.pose(S.idle, this.w.time, 10);
       return;
     }
-    m.speech = { vowels: [0, 0, 0, 0, 0], mien };
+    this.open += (this.loud - this.open) * 0.45;
+    m.speech = { vowels: [0.75 * this.open, 0, 0.15 * this.open, 0, 0], mien };
     m.nod = [mien.chin * k, -VICTORY.glance * k, mien.tilt * k];
     m.pose('stand', 0.4, k < 1 ? 9 : 999);
     placeArms(m, arms, k);

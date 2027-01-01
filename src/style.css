@@ -1366,8 +1366,8 @@ button {
   position: absolute;
   left: 0;
   right: 0;
-  top: 12%;
-  height: 41%;
+  top: 11%;
+  height: 46%;
   background: linear-gradient(100deg, var(--void) 4%, var(--a) 50%, var(--b));
 }
 #cut u {
@@ -1390,6 +1390,9 @@ button {
   height: 100%;
   object-fit: cover;
   object-position: 34% 50%;
+}
+#cut .lip {
+  opacity: 0;
 }
 #cut .tx {
   position: absolute;

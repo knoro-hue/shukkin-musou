@@ -576,6 +576,10 @@ export class Game extends MenuFlow {
         `${m.fps}fps 最低${m.low} 計算${m.calc} 描画${m.draw} ${this.display.state} 音${sounding.n} ${this.where()}`,
       );
     if (m) this.ui.fps(`${m.fps}fps`);
+    // 声に合わせて、帯の顔と、勝った姿の口を動かす
+    const voice = audio.voice.level(this.player.hero);
+    this.ui.mouth(voice);
+    this.player.loud = voice;
     const t0 = performance.now();
     const real = steady(ms);
     if (!this.veiled) this.display.clock(ms);

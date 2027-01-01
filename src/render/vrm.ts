@@ -1553,6 +1553,7 @@ export class Avatar {
   light(k: number) {
     if (k > 0) this.body.beauty.anchor();
     this.body.stage.value = k;
+    this.body.beauty.swell(k);
   }
   /** 部屋着に替える・戻す */
   relax(on: boolean) {
