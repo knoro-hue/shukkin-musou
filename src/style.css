@@ -1121,11 +1121,49 @@ button {
   white-space: pre-line;
   margin-top: 6px;
 }
+#tut .who {
+  display: none;
+}
+#tut.lesson {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  column-gap: 12px;
+  text-align: left;
+  background: var(--brace), linear-gradient(90deg, #0a1524f2, #0f2135ea);
+  border: 1px solid var(--faint);
+  padding: 10px 14px 10px 8px;
+}
+#tut.lesson.hide {
+  display: none;
+}
+#tut.lesson .who {
+  display: block;
+  grid-row: 1 / 3;
+  text-align: center;
+  font: 700 14px var(--mincho);
+  white-space: nowrap;
+}
+#tut.lesson .who img {
+  display: block;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 2px;
+}
+#tut.lesson b {
+  font-size: 18px;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+}
+#tut.lesson em {
+  margin-top: 2px;
+  font: 500 14px/1.5 var(--gothic);
+}
 /* 敵の顔と名前に重ならない側へ */
 #tut.lesson ~ #skip {
   right: auto;
   left: calc(var(--sl) + 14px);
-  top: calc(var(--st) + 164px);
+  top: calc(var(--st) + 188px);
 }
 #cmd button.hint {
   z-index: 1;
@@ -1489,44 +1527,49 @@ button {
 #intro .vig {
   position: absolute;
   inset: 0;
-  background: linear-gradient(var(--void) 0 4%, transparent 22% 70%, var(--void) 94%);
-}
-#intro canvas {
-  position: absolute;
-  left: 50%;
-  top: 40%;
-  width: 96cqw;
-  height: 96cqw;
-  margin: -48cqw;
-  filter: drop-shadow(0 0 14px #2d6f9c);
+  background: linear-gradient(var(--void) 0 3%, transparent 18% 58%, var(--void) 96%);
 }
 #intro .v {
   position: absolute;
   right: calc(var(--sr) + 4cqw);
-  top: 9%;
-  font: 700 min(40px, 5.4cqh) / 1.12 var(--mincho);
-  background: var(--brace), var(--pane);
-  padding: 14px 8px;
+  top: calc(var(--st) + 6%);
+  font: 700 min(46px, 6cqh) / 1.08 var(--mincho);
+  padding: 14px 10px;
+  text-shadow:
+    0 0 14px var(--foe),
+    0 0 4px #000;
+  border-right: 2px solid var(--foe);
 }
 #intro .v span {
   display: block;
 }
 #intro .e {
   position: absolute;
-  left: calc(var(--sl) + 20px);
-  top: 7%;
-  font: 400 24px var(--latin);
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
+  left: calc(var(--sl) + 18px);
+  bottom: calc(var(--sb) + 21%);
+  font: 400 20px var(--latin);
+  letter-spacing: 0.26em;
   text-shadow: 0 0 6px #000;
+}
+#intro .n {
+  position: absolute;
+  left: calc(var(--sl) + 18px);
+  right: 14px;
+  bottom: calc(var(--sb) + 15%);
+  font: 700 26px/1.2 var(--mincho);
+  white-space: nowrap;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--foe);
+  text-shadow:
+    0 0 10px var(--foe),
+    0 2px 0 #000;
 }
 #intro .l {
   position: absolute;
-  left: 14px;
+  left: calc(var(--sl) + 18px);
   right: 14px;
-  bottom: 10%;
-  text-align: center;
-  font: 700 18px var(--gothic);
+  top: calc(85% - var(--sb) + 10px);
+  font: 700 17px/1.45 var(--gothic);
   text-shadow:
     0 0 6px #000,
     0 2px 0 #000;

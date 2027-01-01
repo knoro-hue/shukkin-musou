@@ -130,6 +130,10 @@ export class FoeArm {
   private o = new THREE.Object3D();
   /** 分銅を飛ばしている先と、伸び具合（0〜1） */ private aim: THREE.Vector3 | null = null;
   private out = 0;
+  show(on: boolean) {
+    this.part.visible = on;
+    for (const o of [this.chain, this.ball]) if (o) o.visible = on;
+  }
   constructor(
     readonly id: FoeArmId,
     private model: CharModel,

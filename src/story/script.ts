@@ -375,7 +375,9 @@ export const NPCS: NpcDef[] = [
     pose: 'fold',
     model: i ? LOOKS.joker2 : LOOKS.joker,
     foe: 'joker',
-    when: (l, e) => jokerOut(l.seed, l.day, e) && jokerOf(l.seed, l.day) === i,
+    // 本筋の夜は、必ず西尾が待っている
+    when: (l, e) =>
+      e && sagaNow(l)?.who === JOKER.id ? !i : jokerOut(l.seed, l.day, e) && jokerOf(l.seed, l.day) === i,
     *talk(c) {
       const w = c.life.jokers ?? 0,
         other = JOKER.names[1 - i].split(' ')[1];

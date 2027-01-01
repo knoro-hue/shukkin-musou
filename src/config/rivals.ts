@@ -1,4 +1,4 @@
-/** 会社の強敵。上にいるほど強い（名前は姓だけを借りた架空の人物）。幹部戦になる3人の体力は bosses.ts */
+/** 会社の強敵。役職が上ほど強く、リーダーの4人は本筋で戦う順に強くなる（名前は姓だけを借りた架空の人物）。幹部戦になる3人の体力は bosses.ts */
 export interface RivalDef {
   /** 登場人物の id */ id: string;
   name: string;
@@ -20,9 +20,9 @@ export const RIVALS: RivalDef[] = [
   { id: 'C', name: '尾崎', post: 'エグゼクティブ・オフィサー', power: 1, speed: 1, poise: 0 },
   { id: 'G', name: '佐久間', post: 'エグゼクティブ・オフィサー', power: 1, speed: 1, poise: 0 },
   { id: 'kawabe', name: '喜田村', post: 'リーダー', hp: 640, power: 1.3, speed: 1.12, poise: 3 },
-  { id: 'noguchi', name: '飯打', post: 'リーダー', hp: 520, power: 1.2, speed: 1.08, poise: 2 },
-  { id: 'nagashima', name: '長島', post: 'リーダー', hp: 470, power: 1.15, speed: 1.06, poise: 2 },
-  { id: 'morishita', name: '前島', post: 'リーダー', hp: 420, power: 1.1, speed: 1.05, poise: 1 },
+  { id: 'noguchi', name: '飯打', post: 'リーダー', hp: 720, power: 1.3, speed: 1.2, poise: 3 },
+  { id: 'nagashima', name: '長島', post: 'リーダー', hp: 790, power: 1.3, speed: 1.25, poise: 3 },
+  { id: 'morishita', name: '前島', post: 'リーダー', hp: 880, power: 1.35, speed: 1.25, poise: 4 },
 ];
 /** ジョーカー。2人いて、夜ごとにどちらか1人が出る。4週に一度は必ず、それ以外の夜もまれに、帰り道で待っている */
 export const JOKER = {

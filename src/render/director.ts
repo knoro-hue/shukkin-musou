@@ -1257,6 +1257,20 @@ export const SHOTS = {
       sec: 1.2,
       hand: 1.4,
     }),
+    /** 主人公を真ん中に、頭上から降るものまで入れる */
+    doom: s({
+      see: ['hero'],
+      yaw: [1.2, 0.95],
+      dist: [5.4, 4.8],
+      height: [0.8, 0.7],
+      look: [1.9, 1.7],
+      fov: [58, 54],
+      roll: [0.06, -0.03],
+      tall: 2.2,
+      root: true,
+      sec: 1.3,
+      hand: 1.4,
+    }),
     up: s({
       see: ['foe'],
       yaw: [2.6, 2.9],

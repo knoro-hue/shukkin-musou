@@ -16,6 +16,7 @@ import { Guardian } from './guardian';
 import { Spirit } from './spirit';
 import { Petals } from './petals';
 import { Realm } from './realm';
+import { Relief } from './relief';
 
 interface P {
   x: number;
@@ -78,6 +79,7 @@ export class Effects {
   readonly magic = new Sorcery();
   /** 空気のゆがみ */ readonly air = new Air();
   readonly board = new Board();
+  /** 判・大時計・言葉の輪 */ readonly relief = new Relief();
   /** 床から昇る龍 */ private wyrm = new Dragon();
   private wyrmT = -1;
   private wyrmSec = 1;
@@ -261,6 +263,7 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
       this.guard.group,
       this.ice.group,
       this.board.mesh,
+      this.relief.group,
       this.wyrm.group,
       this.veil,
     );
@@ -822,6 +825,7 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
     this.guard.update(game);
     this.ice.update(game);
     this.board.update(dt);
+    this.relief.update(dt);
     this.pawStep(game);
     this.darkT = Math.max(0, this.darkT - game);
     this.hazeT = Math.max(0, this.hazeT - game);
@@ -888,6 +892,7 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
     this.guard.hide();
     this.ice.hide();
     this.board.hide();
+    this.relief.clear();
     this.wyrm.hide();
     this.wyrmUp = false;
     this.wyrmT = -1;

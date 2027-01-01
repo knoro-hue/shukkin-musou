@@ -254,6 +254,10 @@ export class CatModel {
     this.pose('stand', 0);
     this.update(0);
   }
+  /** 頭の場所 */
+  face(o: THREE.Vector3) {
+    return this.bones[B.head].getWorldPosition(o);
+  }
   /** 姿勢を決める。t は秒。歩きと走りだけは、足運びの回数（1で1周） */
   pose(p: CatPose, t: number) {
     const r = this.rig,

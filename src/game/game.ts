@@ -59,7 +59,7 @@ import { AutoWalk } from './auto';
 import { Guide } from './guide';
 import { Screen } from '../ui/screen';
 import { Ui, type MenuActions } from '../ui/ui';
-import { INTRO_SEC, type GoalInfo, type Mode } from './common';
+import { INTRO, type GoalInfo, type Mode } from './common';
 import { Display } from './display';
 import { MenuFlow } from './menu';
 
@@ -786,13 +786,14 @@ export class Game extends MenuFlow {
     }
     if (this.mode === 'home') this.homeTick(real);
     else audio.flow(null);
+    if (this.mode === 'intro') this.walkIn(real);
     for (const f of w.foes)
-      if (f instanceof Mob) {
+      if (f instanceof Mob && !(f === this.star && this.mode === 'intro')) {
         f.dir = f.dirToPlayer;
         f.model.pose('idle', w.time + f.slot, 12);
         f.sync(real);
       }
-    if (this.boss) {
+    if (this.boss && this.mode !== 'intro') {
       if (this.mode === 'finisher') this.boss.model.pose('robotFinal', w.time, 8);
       this.boss.t += real;
       this.boss.sync(real);
@@ -833,7 +834,7 @@ export class Game extends MenuFlow {
   private updateMode(real: number) {
     if (this.mode === 'encounter') this.updateEncounter();
     if (this.mode === 'victory') this.updateVictory();
-    if (this.mode === 'intro' && this.modeT >= INTRO_SEC) this.endIntro();
+    if (this.mode === 'intro' && this.modeT >= INTRO.end) this.endIntro();
     if (this.mode === 'reveal' && this.modeT >= 3.6) this.endReveal();
     if (this.mode === 'finisher') this.updateFinisher(real);
     if (this.mode === 'focus') this.updateFocus(real);

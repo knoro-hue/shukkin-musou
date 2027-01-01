@@ -8,15 +8,17 @@ import { Mob, type Foe } from '../battle/foe';
 import { DROPS } from '../config/arms';
 import { ARENAS, type ArenaId } from '../config/arenas';
 import { FOES } from '../config/voice';
+import { INTRO } from './common';
+import { billOf } from '../config/bossarts';
 import { ENCOUNTER, FIGHT_MIN, FRIENDS, LUNGE, MERCY, RARES, TOUGH, type RareId, type SpoilId } from '../config/battle';
-import { BOSSES, FINISHER, type BossId } from '../config/bosses';
+import { FINISHER, type BossId } from '../config/bosses';
 import { STAGES, stageIndex } from '../config/stages';
 import { TEXT } from '../config/dialogue';
 import type { EnemyId } from '../config/enemies';
 import { DEBT } from '../config/grow';
 import { LIFE } from '../config/life';
 import { SHADOW } from '../config/look';
-import { renderMenace } from '../render/portraits';
+import { renderCat, renderMenace } from '../render/portraits';
 import { JOKER, RIVALS, VILLAINS } from '../config/rivals';
 import { MAX_FOES } from '../config/tuning';
 import { BREAK, RANKS } from '../config/turns';
@@ -422,6 +424,10 @@ export abstract class BattleFlow extends HomeFlow {
     if (b.boss) this.summon(b.boss);
     else b.team.forEach((f, i) => this.place(f, i, b));
     // 名のある相手の、カットインの顔。戦いの途中で描くと止まるので、幕の裏で描いておく
+    if (b.lesson) {
+      this.ui.catName = w.cat.name;
+      this.ui.catFace ||= renderCat(this.display.renderer, w.cat.id);
+    }
     this.foeFaces.clear();
     for (const f of w.foes)
       if (f.kit?.phases.length || f.isBoss)
@@ -482,7 +488,8 @@ export abstract class BattleFlow extends HomeFlow {
       `[encounter] ready=${e.ms}ms loaded=${Math.round((r.at || performance.now()) - r.from)}ms${late ? ' TIMEOUT' : ''} cam=(${e.cam}) ` +
         e.foes.map((f) => `${f.name}: visible=${f.visible} opacity=${f.opacity} pos=(${f.at})`).join(' / '),
     );
-    if (b.boss) this.bossIntro(b.boss);
+    const star = w.foes[0];
+    if (billOf(star.key) && !b.practice) this.entrance(b, star);
     else this.show(b);
     this.ui.slash(false);
   }
@@ -517,7 +524,7 @@ export abstract class BattleFlow extends HomeFlow {
         ];
     m.maxHp = m.hp = Math.round((rv?.hp ?? m.hp) * k.hp * T.hp * (f.hp ?? 1) * (rare?.hp ?? 1));
     m.power *= k.power * T.power * (rare?.power ?? 1);
-    if (this.sagaFight) m.power *= Math.max(MERCY.min, 1 - MERCY.step * b.lost);
+    if (this.sagaFight || m.kit) m.power *= this.mercy;
     if (rare) {
       m.model.glow.set(rare.color).multiplyScalar(0.16);
       m.shine = rare.color;
@@ -527,6 +534,10 @@ export abstract class BattleFlow extends HomeFlow {
     m.dir = m.dirToPlayer;
     m.sync(0);
     w.foes.push(m);
+  }
+  /** 名のある相手に負けるたびに、次の威力を下げる倍率 */
+  private get mercy() {
+    return Math.max(MERCY.min, 1 - MERCY.step * (this.battle?.lost ?? 0));
   }
   /** 敵の名前とレベルを見せる */
   private show(b: Battle) {
@@ -985,41 +996,192 @@ export abstract class BattleFlow extends HomeFlow {
     const k = foeForce(this.life, 'boss', id);
     b.steady(b.maxGuard * k.guard);
     b.pace *= k.pace;
-    b.toughen(k.lv, k.hp * TOUGH.boss.hp, k.power * TOUGH.boss.power);
+    b.toughen(k.lv, k.hp * TOUGH.boss.hp, k.power * TOUGH.boss.power * this.mercy);
     w.foes.push(b);
     b.model.closeup = true;
     b.sync(1);
   }
-  private bossIntro(id: BossId) {
+  // --- 名のある相手の登場 ---
+  /** 登場する相手 */ protected star: Foe | null = null;
+  /** 登場の、済ませた区切りの数 */ private cut = 0;
+  private tread = 0;
+  /** 影だけの姿で歩み寄り、武器を振り下ろした光で正体を現す。負けた後のやり直しでは、現す所から */
+  private entrance(b: Battle, f: Foe) {
     const w = this.world,
-      b = this.boss!,
-      h = b.model.height;
-    b.model.silhouette(true, id === 'C' ? 0xff60a0 : id === 'G' ? 0xffa040 : 0xff3030);
+      c = f.kit?.el.a ?? 0xff3030;
+    this.star = f;
+    this.cut = this.tread = 0;
+    b.step = 'show';
+    f.model.silhouette(true, c);
+    f.arm?.show(false);
+    for (const o of w.foes) {
+      if (o.voice) void audio.voice.load(o.voice);
+      if (o !== f) o.model.group.visible = false;
+    }
     this.setMode('intro');
+    if (b.lost) this.modeT = INTRO.raise;
     this.input.setEnabled(true);
-    w.setLight(0x000000, 0x000000, 0x000000, new THREE.Color(BOSSES[id].light.bg).multiplyScalar(4).getHex(), 8, 40);
-    w.cam.focus = { x: 0, y: h * 0.62, z: b.z, dist: h * 2.3, height: h * 0.35 };
-    w.cam.cut();
+    w.setLight(0x000000, 0x000000, 0x000000, new THREE.Color(c).multiplyScalar(0.16).getHex(), 7, 34);
+    // 天井や窓の明かりも沈めて、輪郭だけを見せる
+    w.fx.blaze.mood(true, c);
+    w.fx.blaze.dim = 1;
     audio.play('');
-    audio.sfx('warn');
-    this.ui.bossIntro(id);
-    const tk = ++this.token;
-    window.setTimeout(() => {
-      if (tk === this.token && this.mode === 'intro') {
-        audio.sfx('stamp');
-        vibrate(60);
+    this.walkIn(0);
+    w.cam.cut();
+  }
+  /** 登場を1コマ進める */
+  protected walkIn(real: number) {
+    const f = this.star,
+      w = this.world,
+      p = this.player,
+      { cam } = w,
+      B = w.fx.blaze,
+      I = INTRO,
+      t = this.modeT;
+    if (!f) return;
+    const h = f.model.height,
+      big = f.radius > 1,
+      el = f.kit?.el ?? SHADOW,
+      z = f.home.z,
+      swing = bladeOf('heavy');
+    f.dir = 0;
+    if (t < I.raise) {
+      // 床を鳴らして近づく。足もと → 全身
+      const k = t / I.raise,
+        far = big ? 2 : 3.6;
+      f.x = f.home.x;
+      f.z = z - far * (1 - k);
+      f.model.pose(big ? f.idlePose : 'walk', w.time, 14);
+      if (k * 3 > this.tread) {
+        this.tread++;
+        audio.sfx('heavy');
+        w.fx.addShake(0.14);
+        w.fx.dust(f.x, f.z, 0);
+        B.light(f.x, f.z, 4, el.a, 1.2);
+        vibrate(14);
       }
-    }, 860);
+      cam.focus =
+        k < 0.5
+          ? { x: 0, y: h * 0.16, z: f.z, dist: h * 1.15, height: h * 0.14, yaw: 0.55, hard: true }
+          : { x: 0, y: h * 0.56, z, dist: h * (2.5 - k * 0.4), height: h * 0.2, yaw: -0.3, hard: true };
+    } else if (t < I.show) {
+      // 顔に寄り、武器を振り上げて、光を集める
+      const k = (t - I.raise) / (I.show - I.raise);
+      if (this.cut < 1) {
+        this.cut = 1;
+        f.z = z;
+        f.arm?.show(true);
+        audio.sfx('warn');
+        B.converge(f.x, h * 0.9, z, 60, 4, el);
+        B.circle(f.x, 0.02, z, 2.6, el, 1, 3);
+      }
+      if (big) f.model.pose('robotUpR', t, 12);
+      else f.model.pose('swing:heavy', -swing.s.pre * (0.5 + k * 0.5), 14);
+      B.aura(f.x, 0, z, el, 0.9, 2);
+      cam.focus = {
+        x: f.x,
+        y: h * 0.84,
+        z,
+        dist: h * (1.15 - k * 0.15),
+        height: h * 0.62,
+        yaw: 0.75,
+        roll: 0.1 - k * 0.05,
+        hard: true,
+      };
+    } else if (t < I.arm) {
+      const q = t - I.show;
+      if (this.cut < 2) {
+        this.cut = 2;
+        this.bare();
+        const x = f.x + Math.sin(f.dir) * 1.3,
+          y = z + Math.cos(f.dir) * 1.3;
+        B.crack(x, y, 2.8, el, 2.4);
+        B.light(x, y, 7, el.a, 2.2);
+        B.pillar(f.x - 1.7, z - 1.6, 0.6, 8, el, 0.8);
+        B.pillar(f.x + 1.7, z - 1.6, 0.6, 8, el, 0.8);
+        B.circle(f.x, 0.02, z, 3.2, el, 1.8, 1.5);
+        B.dome(x, 0.2, y, 4, el, 0.6);
+        B.sparks(x, 0.5, y, 60, el, 12, 1.5);
+        w.fx.ring(x, y, 7, el.b, 0.5);
+        w.fx.shock(x, 1, y);
+        w.fx.flash = 0.5;
+        w.fx.addShake(0.7);
+        w.fx.punch(0.8);
+        audio.sfx('break');
+        audio.sfx('shout');
+        audio.say(f.voice, 'big');
+        vibrate([50, 30, 120]);
+        const s = billOf(f.key)!;
+        this.ui.entrance(s, f.name, f.lv, `#${new THREE.Color(el.a).getHexString()}`);
+      }
+      // 振り下ろした形を見せてから、構え直す
+      if (q < 0.7) f.model.pose(big ? 'robotDownR' : 'swing:heavy', Math.min(swing.s.post * 0.9, q * 1.4), 30);
+      else f.model.pose(f.idlePose, w.time, 7);
+      const cut = 0.8,
+        k = q < cut ? q / cut : Math.min(1, (q - cut) / (I.arm - I.show - cut)),
+        e = 1 - (1 - k) ** 3;
+      cam.focus =
+        q < cut
+          ? {
+              x: f.x,
+              y: h * 0.46,
+              z: z + 0.3,
+              dist: h * (1.35 + 0.2 * e),
+              height: h * 0.26,
+              yaw: -0.5 + k * 0.1,
+              roll: -0.07 * (1 - k),
+              hard: true,
+            }
+          : // 顔を見上げて、にらみつける表情を写す
+            { x: f.x, y: h * 0.78, z, dist: h * (0.95 - 0.1 * e), height: h * 0.66, yaw: -0.3, roll: 0.05, hard: true };
+    } else {
+      // 主人公が武器を抜いて、向かい合う
+      const k = Math.min(1, (t - I.arm) / (I.end - I.arm)),
+        y = p.model.height;
+      if (this.cut < 3) {
+        this.cut = 3;
+        this.ui.introOff();
+        p.weapon?.held.take();
+        audio.cue('draw', 0.9);
+        w.fx.ring(p.x, p.z, 3, 0xffffff, 0.4);
+      }
+      f.model.pose(f.idlePose, w.time, 10);
+      cam.focus = {
+        x: p.x,
+        y: y * 0.78,
+        z: p.z,
+        dist: 2.1 + k * 0.25,
+        height: y * 0.6,
+        yaw: p.dir + 0.55 - k * 0.15,
+        hard: true,
+      };
+    }
+    f.sync(real);
+  }
+  /** 影の姿と暗がりを解いて、曲を始める */
+  private bare() {
+    const f = this.star!;
+    f.model.silhouette(false);
+    f.arm?.show(true);
+    this.world.fx.blaze.mood(false);
+    this.world.fx.blaze.dim = 0;
+    for (const o of this.world.foes) o.model.group.visible = true;
+    this.stageLight();
+    audio.play(this.boss?.boss.track ?? f.kit!.track);
   }
   protected endIntro() {
-    const b = this.boss!;
+    const f = this.star!;
     this.token++;
-    b.model.silhouette(false);
+    this.bare();
+    f.x = f.home.x;
+    f.z = f.home.z;
+    f.dir = f.dirToPlayer;
+    f.sync(0);
+    if (this.cut < 3) this.player.weapon?.held.take();
+    this.star = null;
     this.ui.introOff();
-    this.stageLight();
-    audio.play(b.boss.track);
     this.engage();
-    this.ui.toast(b.boss.hint, 3);
+    if (this.boss) this.ui.toast(this.boss.boss.hint, 3);
   }
   protected endReveal() {
     const b = this.boss!,

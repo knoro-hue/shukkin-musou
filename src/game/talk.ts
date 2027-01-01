@@ -9,7 +9,7 @@ import { dunning, repay, yen } from '../life/life';
 import { DEBT } from '../config/grow';
 import { CAT, COLLECTOR, deliver, FIRST, isPest } from '../story/script';
 import { type Actor } from '../story/story';
-import type { After, Ctx, Talk } from '../story/types';
+import type { After, Ctx, Step, Talk } from '../story/types';
 import { CHAPTERS, opens, REWARD, SAGA } from '../story/saga';
 import type { Focus } from '../render/camera';
 import { Flow } from './flow';
@@ -49,6 +49,8 @@ export abstract class TalkFlow extends Flow {
         yaw: y + 0.34,
       };
     }
+    this.front = w.cam.focus;
+    this.seen = '';
     this.story.begin(t, a);
     this.showTalk();
     // 本筋の会話には、決め台詞がある
@@ -236,7 +238,8 @@ export abstract class TalkFlow extends Flow {
   /** 本筋の場面を始める。章の頭では、題を大きく出す */
   private scene(a: Actor) {
     const s = SAGA[this.life.saga.at],
-      play = () =>
+      play = () => {
+        this.duet = true;
         this.say(s.talk, a, (r) => {
           if (!r.hit) {
             this.sagaNext(r);
@@ -247,6 +250,7 @@ export abstract class TalkFlow extends Flow {
           this.player.heal(999);
           this.enrage(a);
         });
+      };
     if (!opens(this.life)) {
       play();
       return;
@@ -265,19 +269,27 @@ export abstract class TalkFlow extends Flow {
   protected sagaWon() {
     const s = SAGA[this.life.saga.at],
       tk = ++this.token;
+    // 負けた相手も、その場で言い残す。話が済んだら去る
+    const a = this.story.actor(s.who),
+      stay = (on: boolean) => {
+        if (!a) return;
+        a.out = !on;
+        this.story.refresh();
+      };
+    stay(true);
     window.setTimeout(() => {
       if (tk !== this.token || this.mode !== 'play') return;
-      const p = this.player,
-        y = this.world.cam.yaw;
-      this.say(s.won!, null, (r) => this.sagaNext(r));
-      p.dir = y + 0.3;
-      this.world.cam.focus = { x: p.x, z: p.z, y: 0.95, dist: 2.5, height: 1.45, yaw: y };
+      this.duet = true;
+      this.say(s.won!, a ?? null, (r) => {
+        stay(false);
+        this.sagaNext(r);
+      });
     }, 900);
   }
   private sagaNext(r: After) {
     const l = this.life,
       s = SAGA[l.saga.at];
-    l.saga = { at: l.saga.at + 1, day: l.day };
+    l.saga = { ...l.saga, at: l.saga.at + 1, day: l.day };
     if (s.clue) this.ui.report({ label: `証拠「${s.clue[0]}」を手に入れた`, pay: 0, rating: 0 });
     if (r.end) {
       l.money += REWARD.money;
@@ -316,9 +328,51 @@ export abstract class TalkFlow extends Flow {
     }
     if (s) {
       this.player.model.talking = s.k === 'say' && s.who === WORLD.hero;
-      this.catCut(s.k === 'say' && s.who === CAT);
+      const cat = s.k === 'say' && s.who === CAT;
+      this.catCut(cat);
+      if (this.duet && !cat) this.turnTo(s);
       this.ui.talk(s, s.who === WORLD.hero);
     } else this.endTalk();
+  }
+
+  /** 本筋の会話。話す人が替わるたびに、その人の顔へ切り返す */ private duet = false;
+  /** 会話の相手を写す構図と、いま写している人 */ private front: Focus | null = null;
+  private seen = '';
+  private turnTo(s: Step) {
+    const { cam } = this.world,
+      p = this.player,
+      a = this.story.with,
+      me = s.k === 'say' && s.who === WORLD.hero,
+      // 相手のほかに、その場にいる人が口を開いたとき
+      o = me || s.k !== 'say' ? null : this.story.actors.find((q) => q !== a && q.shown && q.def.name === s.who),
+      key = me ? 'me' : o ? o.def.id : 'with';
+    if (key === this.seen) return;
+    this.seen = key;
+    if (me) cam.focus = this.near(p.x, p.z, p.model.height, a ? dirTo(p.x, p.z, a.x, a.z) : p.dir);
+    else if (o) {
+      const sit = o.pose === 'sitWork' || o.pose === 'sit';
+      cam.focus = this.near(o.x, o.z, o.model.height * (sit ? 0.78 : 1), o.dir);
+    } else cam.focus = this.front;
+    cam.snap();
+  }
+  /** 顔を正面寄りから写す構図。壁・机・人に隠れない向きと近さを選ぶ */
+  private near(x: number, z: number, h: number, dir: number): Focus {
+    const { stage } = this.world,
+      sight = stage.sight(),
+      lift = stage.lift(x, z),
+      from = new Vector3(x, lift + h * 0.92, z),
+      to = new Vector3(),
+      FAR = 1.75;
+    let best = { yaw: dir - 0.55, d: 1.1 };
+    for (const turn of [-0.55, 0.55, -0.9, 0.9, -1.3, 1.3, 0.2]) {
+      const yaw = dir + turn;
+      to.set(x + Math.sin(yaw) * (FAR + 0.2), lift + h * 0.88, z + Math.cos(yaw) * (FAR + 0.2));
+      const d = Math.min(FAR, sight(from, to) - 0.2);
+      if (d > best.d + 0.05) best = { yaw, d };
+      if (d >= FAR - 0.01) break;
+    }
+    const d = best.d;
+    return { x, z, y: lift + h * 0.93 - d * 0.27, dist: d, height: lift + h * 0.88, yaw: best.yaw };
   }
 
   /** 猫が口をはさむ間だけ、カメラを猫へ向ける */
@@ -408,7 +462,8 @@ export abstract class TalkFlow extends Flow {
     this.then = null;
     this.player.model.talking = false;
     this.ui.talk(null);
-    this.aside = null;
+    this.aside = this.front = null;
+    this.duet = false;
     this.world.cam.focus = null;
     this.begin();
     f?.(a);

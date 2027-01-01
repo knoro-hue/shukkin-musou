@@ -78,9 +78,17 @@ export function gapOf(f: Foe, ref: SwingRef) {
 }
 /**
  * 武器を振り上げてから、跳び込んで叩き斬る。sec は振り上げて見せる秒、high は跳ぶ高さ。
- * 当たる瞬間に終わる。振り上げた形のまま跳ぶので、走る・止まる・振りかぶるの3手に分かれず、速く見える
+ * 当たる瞬間に終わる。each には、当たるまでの残り秒を渡す。振り上げた形のまま跳ぶので、走る・止まる・振りかぶるの3手に分かれず、速く見える
  */
-export function* pounce(F: Fight, f: Foe, D: Defence, ref: SwingRef, sec: number, high: number): Script {
+export function* pounce(
+  F: Fight,
+  f: Foe,
+  D: Defence,
+  ref: SwingRef,
+  sec: number,
+  high: number,
+  each?: (left: number) => void,
+): Script {
   const { p, w } = F,
     b = bladeOf(ref),
     x0 = f.x,
@@ -112,6 +120,7 @@ export function* pounce(F: Fight, f: Foe, D: Defence, ref: SwingRef, sec: number
       }
     }
     if (F.guarding && all - t < 0.14) D.brace();
+    each?.(all - t);
     D.step();
     yield;
   }

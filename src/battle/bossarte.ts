@@ -18,6 +18,7 @@ interface Stage {
   f: Foe;
   D: Defence;
   el: Element;
+  /** 最後に跳び込む間も続ける演出。当たるまでの残り秒を受け取る */ tail?: (left: number) => void;
 }
 const ease = (k: number) => k * k * (3 - 2 * k);
 /** 姿を消し、残像を残して別の所に現れる */
@@ -43,6 +44,154 @@ function gash({ F, f, el }: Stage, tilt: number, len = 5) {
   vibrate(12);
 }
 const SCENES: Record<string, Scene> = {
+  /** 千年決裁：天から、巨大な承認の判が降ってくる */
+  *kawabe(q) {
+    const { F, f, D, el } = q,
+      { p, w } = F,
+      B = w.fx.blaze,
+      R = w.fx.relief;
+    F.director.play(SHOTS.boss.up, p, f);
+    yield* F.wait(0.35, () => {
+      f.act('swing:heavy', -0.24, 18);
+      B.aura(f.x, 0, f.z, el, 1, 3);
+      D.step();
+    });
+    F.director.play(SHOTS.boss.doom, p, f, 1, 0, dirTo(p.x, p.z, f.x, f.z));
+    B.circle(p.x, 0.03, p.z, 2.1, el, 1.6, 2);
+    w.fx.papers(p.x, 4, p.z, 40, 0xffffff, 5);
+    audio.sfx('warn');
+    const turn = dirTo(p.x, p.z, f.x, f.z);
+    yield* F.wait(0.6, (k) => {
+      const e = 1 - (1 - k) ** 3;
+      R.put('seal', p.x, 6.4 - 2.7 * e, p.z, 0.5 + 1.05 * e, turn + (1 - e) * 2.4, el, e);
+      B.sparks(p.x + rand(-1.4, 1.4), 3.4, p.z + rand(-1.4, 1.4), 2, el, 4);
+      w.fx.addShake(0.05 + 0.05 * k);
+      f.act('swing:heavy', -0.24, 18);
+      D.step();
+    });
+    q.tail = (left) => {
+      const k = Math.max(0, 1 - left / 0.16);
+      R.put('seal', p.x, 3.7 * (1 - k * k), p.z, 1.55, turn, el, 1, left < 0.03 ? 0.32 : 0.06);
+    };
+  },
+  /** 責任転嫁・無明剣：全ての光が消え、闇の中から斬りつける */
+  *noguchi(q) {
+    const { F, f, D, el } = q,
+      { p, w } = F,
+      B = w.fx.blaze;
+    F.director.play(SHOTS.boss.wide, p, f, 1, 0, dirTo(p.x, p.z, f.x, f.z));
+    w.fx.blackout(1.15);
+    audio.sfx('dodge');
+    yield* F.wait(0.32, () => {
+      f.act('charge', f.t, 18);
+      D.step();
+    });
+    for (let i = 0; i < 7; i++) {
+      const a = i * 2.3 + 0.6;
+      blink(q, ...round(F, a, 2.2));
+      B.slash(p.x, rand(0.9, 1.5), p.z, a, 2 + i * 0.12, 1.5, (i % 2 ? 1 : -1) * rand(0.2, 1.3), el, 0.34, 0.86);
+      gash(q, rand(-1.2, 1.2), 8);
+      yield* F.wait(Math.max(0.05, 0.17 - i * 0.02), () => {
+        f.act('swing:cross', 0.05, 40);
+        D.step();
+      });
+    }
+    blink(q, ...round(F, Math.PI, 3.4));
+    yield* F.wait(0.14, () => {
+      f.act('swing:cross', -0.24, 40);
+      D.step();
+    });
+  },
+  /** 無限長話・言霊縛り：語った言葉が輪になって、体を縛り上げる */
+  *nagashima(q) {
+    const { F, f, D, el } = q,
+      { p, w } = F,
+      B = w.fx.blaze,
+      R = w.fx.relief;
+    F.director.play(SHOTS.boss.up, p, f);
+    audio.sfx('shout');
+    yield* F.wait(0.3, () => {
+      f.act('charge', f.t, 14);
+      B.aura(f.x, 0, f.z, el, 1, 3);
+      D.step();
+    });
+    F.director.play(SHOTS.boss.doom, p, f, 1, 0, dirTo(p.x, p.z, f.x, f.z));
+    w.fx.shroud(1.4, 0.75);
+    const words = (r: number, t: number, k = 1, stay = 0.06) => {
+      for (let i = 0; i < 4; i++)
+        R.put(
+          'words',
+          p.x,
+          0.35 + i * 0.52,
+          p.z,
+          r * (1 + 0.16 * Math.abs(i - 1.5)),
+          (i % 2 ? -1 : 1) * t * 5 + i,
+          el,
+          k,
+          stay,
+        );
+    };
+    const t0 = F.clock;
+    let beat = 0;
+    yield* F.wait(0.95, (k) => {
+      words(3.4 - 2.5 * ease(k), F.clock - t0, Math.min(1, k * 4));
+      if (k * 5 > beat) {
+        beat++;
+        audio.sfx('hit');
+        w.fx.addShake(0.1);
+        B.sparks(p.x, 1.2, p.z, 10, el, 6);
+      }
+      f.act('charge', f.t, 14);
+      D.step();
+    });
+    B.twister(p.x, p.z, 1.1, 3.6, el, 0.7);
+    audio.sfx('break');
+    q.tail = (left) => words(0.9 - 0.25 * Math.max(0, 1 - left / 0.3), F.clock - t0, 1, left < 0.03 ? 0.25 : 0.06);
+  },
+  /** 締切崩落：大時計が回りきった瞬間、大地ごと崩れ落ちる */
+  *morishita(q) {
+    const { F, f, D, el } = q,
+      { p, w } = F,
+      B = w.fx.blaze,
+      R = w.fx.relief,
+      turn = dirTo(p.x, p.z, f.x, f.z),
+      // 横から写すカメラへ、文字盤の正面を向ける
+      side = turn - 2.05,
+      back = 1.5,
+      x = p.x - Math.sin(side) * back,
+      z = p.z - Math.cos(side) * back,
+      dial = (k: number, on = 1, size = 2.1, stay = 0.06) => {
+        R.put('dial', x, 2.2, z, size, side, el, on, stay);
+        // 長い針と短い針。最後に、ちょうど真上で重なる
+        R.put('hand', x, 2.2, z, size, side, el, on, stay, (1 - k) * Math.PI * 8);
+        R.put('hand', x, 2.2, z, size * 0.62, side, el, on, stay, ((1 - k) * Math.PI * 8) / 12);
+      };
+    F.director.play(SHOTS.boss.up, p, f);
+    yield* F.wait(0.3, () => {
+      f.act('swing:heavy', -0.24, 18);
+      B.aura(f.x, 0, f.z, el, 1, 3);
+      D.step();
+    });
+    F.director.play(SHOTS.boss.doom, p, f, 1, 0, turn);
+    let n = 0;
+    yield* F.wait(0.95, (k) => {
+      dial(k * k, Math.min(1, k * 5), 1.3 + 0.8 * ease(Math.min(1, k * 2)));
+      while (n < k * 7) {
+        const [a, b] = round(F, n * 2.4, 2.6 - n * 0.28);
+        n++;
+        B.pit(a, b, 0.5, 2.4);
+        B.crack(a, b, 1, el, 1.4);
+        B.pillar(a, b, 0.4, 3, el, 0.5);
+        w.fx.debris(a, b, 0.3, 8, 0x8a7a60);
+        w.fx.addShake(0.16);
+        audio.sfx(n % 2 ? 'hit' : 'heavy');
+      }
+      f.act('swing:heavy', -0.24, 18);
+      D.step();
+    });
+    audio.sfx('warn');
+    q.tail = (left) => dial(1, 1, 2.1 + 0.5 * Math.max(0, 1 - left / 0.2), left < 0.03 ? 0.3 : 0.06);
+  },
   /** 永劫回廊：時の輪に閉じ込め、四方八方から斬り続ける */
   *M(q) {
     const { F, f, D, el } = q,
@@ -223,7 +372,7 @@ export function* grandArte(F: Fight, f: Foe, a: FoeAct, D: Defence, el: Element)
     D.step();
   });
   yield* (SCENES[f.key] ?? SCENES.dark)(q);
-  yield* pounce(F, f, D, a.poses?.[0] ?? 'heavy', a.beats[0] * 0.5, f.y > 1 ? 0 : 0.9);
+  yield* pounce(F, f, D, a.poses?.[0] ?? 'heavy', a.beats[0] * 0.5, f.y > 1 ? 0 : 0.9, q.tail);
   F.later(0.55, () => w.fx.blaze.mood(false));
   // 一撃の後も、光が広がり続ける
   const [x, z] = [p.x, p.z];

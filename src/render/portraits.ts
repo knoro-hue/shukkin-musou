@@ -2,6 +2,8 @@ import { BAND_SHOT, type BandShot } from '../config/cutkeys';
 import * as THREE from 'three';
 import { BOSSES, BOSS_ORDER, type BossId } from '../config/bosses';
 import type { Element } from '../config/look';
+import type { CatId } from '../config/cats';
+import { CatModel } from './cat';
 import { bossModel, heroModel } from './models';
 import type { CharModel } from './rig';
 import { makeCanvas } from './textures';
@@ -41,6 +43,39 @@ export function renderPortraits(r: THREE.WebGLRenderer): Record<BossId, string> 
   }
   r.setRenderTarget(old);
   r.setClearColor(clear, alpha);
+  rt.dispose();
+  sun.dispose();
+  return out;
+}
+/** 手ほどきの吹き出しに添える、猫の顔 */
+export function renderCat(r: THREE.WebGLRenderer, id: CatId): string {
+  const W = 224,
+    rt = new THREE.WebGLRenderTarget(W, W, { samples: 4 }),
+    scene = new THREE.Scene(),
+    cam = new THREE.PerspectiveCamera(22, 1, 0.05, 10),
+    sun = new THREE.DirectionalLight(0xffffff, 2.2),
+    m = new CatModel(id),
+    old = r.getRenderTarget(),
+    clear = r.getClearColor(new THREE.Color()),
+    alpha = r.getClearAlpha();
+  rt.texture.colorSpace = THREE.SRGBColorSpace;
+  sun.position.set(1, 2, 3);
+  scene.add(sun, new THREE.HemisphereLight(0xffffff, 0x907868, 1.6), m.group);
+  m.pose('sit', 0.1);
+  m.update(1);
+  m.group.rotation.y = 0.3;
+  m.group.updateMatrixWorld(true);
+  const o = m.face(new THREE.Vector3());
+  cam.position.set(o.x, o.y + 0.06, o.z + 1);
+  cam.lookAt(o.x + 0.012, o.y + 0.022, o.z);
+  r.setRenderTarget(rt);
+  r.setClearColor(0x000000, 0);
+  r.clear();
+  r.render(scene, cam);
+  const out = grab(r, rt, W, W);
+  r.setRenderTarget(old);
+  r.setClearColor(clear, alpha);
+  m.dispose();
   rt.dispose();
   sun.dispose();
   return out;

@@ -7,10 +7,11 @@ import { jokerOf, jokerOut, NPCS } from '../../src/story/script';
 
 const hpOf = (r: (typeof RIVALS)[number]) => r.hp ?? BOSSES[r.id as 'M' | 'C' | 'G'].hp;
 describe('登場人物の名前と強さ', () => {
-  it('強敵は上から順に強く、会話相手の名前と一致する', () => {
+  it('強敵は役職の順に強く、リーダーは本筋で戦う順に強くなる。名前は会話相手と一致する', () => {
     expect(RIVALS.map((r) => r.name)).toEqual(['永井', '松浦', '尾崎', '佐久間', '喜田村', '飯打', '長島', '前島']);
     // 尾崎は、盾をなくした代わりに体力だけが飛び抜けて多い
-    const rest = RIVALS.filter((r) => r.id !== 'C');
+    const lead = RIVALS.filter((r) => r.post === 'リーダー'),
+      rest = [...RIVALS.filter((r) => r.id !== 'C' && r.post !== 'リーダー'), ...[...lead].reverse()];
     for (let i = 1; i < rest.length; i++) expect(hpOf(rest[i])).toBeLessThan(hpOf(rest[i - 1]));
     expect(BOSSES.C.hp).toBeGreaterThan(BOSSES.M.hp);
     for (const r of RIVALS) {

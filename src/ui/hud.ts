@@ -10,7 +10,7 @@ import { TEXT } from '../config/dialogue';
 import { INPUT } from '../config/tuning';
 import { WORLD } from '../config/world';
 import type { CameraRig } from '../render/camera';
-import { brushLetter } from '../render/textures';
+import type { Bill } from '../config/bossarts';
 import type { Stick } from '../input/stick';
 import { pawMark } from './glyphs';
 import type { Screen } from './screen';
@@ -50,6 +50,8 @@ export abstract class Hud {
   protected cache = new Map<string, string | number | boolean>();
   protected hudOn = false;
   portraits: () => Record<BossId, string> = () => ({}) as Record<BossId, string>;
+  /** 手ほどきをする猫の、顔と名前 */ catFace = '';
+  catName = '';
   /** 選んだ主人公の名前 */ hero = '';
   /** 会話を進める。選択肢では選んだ番号 */
   onTalk: (choice: number) => void = () => {};
@@ -110,7 +112,7 @@ export abstract class Hud {
     add(
       '<div id="talk" class="hide"><div class="panel"><div class="nm"></div><div class="tx"></div><div class="op"></div><div class="nx">▼</div></div></div>',
     );
-    add('<div id="tut" class="hide"><b></b><em></em></div>');
+    add('<div id="tut" class="hide"><div class="who"><img alt=""><span></span></div><b></b><em></em></div>');
     add('<div id="stick" class="hide"><i></i></div>');
     add('<div id="chain"></div>');
     add('<div id="fps"></div>');
@@ -130,7 +132,7 @@ export abstract class Hud {
       '<div id="cut" class="hide"><div class="band"><u></u><img alt=""><div class="tx"><b></b><span></span></div></div><div class="arc"></div><div class="plate"><em></em><b></b></div></div>',
     );
     add(
-      '<div id="intro" class="hide"><div class="vig"></div><div class="e"></div><div class="v"></div><div class="l"></div></div>',
+      '<div id="intro" class="hide"><div class="vig"></div><div class="e"></div><div class="v"></div><div class="n"></div><div class="l"></div></div>',
     );
     add(
       '<div id="reveal" class="hide"><div class="p"><div class="t"></div><div class="n"></div><div class="q"></div></div></div>',
@@ -716,7 +718,10 @@ export abstract class Hud {
       n = { attack: 1, brace: 1, guard: 2, hold: 2, tech: 3, special: 4 }[step];
     this.toast('', 0.01);
     this.el.tut.querySelector('b')!.textContent = say;
-    this.el.tut.querySelector('em')!.textContent = `初戦の手ほどき ${n}/4\n${note}`;
+    this.el.tut.querySelector('em')!.textContent = note;
+    const who = this.el.tut.querySelector<HTMLElement>('.who')!;
+    who.querySelector('img')!.src = this.catFace;
+    who.querySelector('span')!.textContent = `${this.catName}　${n}/4`;
     this.el.skip.textContent = '手ほどきをとばす';
   }
   /** 詠唱と決め台詞の字幕。詠唱は1文字ずつ浮かび、決め台詞は一度に大きく出る */
@@ -917,34 +922,36 @@ export abstract class Hud {
   }
 
   // --- 登場・撃破・とどめ ---
-  bossIntro(id: BossId) {
+  /** 名のある相手の登場。異名を縦に、名前と開口一番を下に出す。foe はその相手の色 */
+  entrance(b: Bill, name: string, lv: number, foe: string) {
     const e = this.el.intro,
-      b = BOSSES[id];
+      q = (s: string) => e.querySelector<HTMLElement>(s)!;
     e.classList.remove('hide');
-    e.querySelector('canvas')?.remove();
-    const q = (s: string) => e.querySelector<HTMLElement>(s)!;
-    q('.v').innerHTML = [...b.ability].map((c) => `<span>${c}</span>`).join('');
-    q('.e').textContent = b.abilityEn;
-    q('.l').textContent = `「${b.openLine}」`;
-    const cv = brushLetter(id, 480, '#e8f4fb');
-    e.append(cv);
-    const o = (fill: FillMode = 'both') => ({ duration: 170, fill, easing: 'cubic-bezier(.2,1.4,.4,1)' });
-    cv.animate(
-      [
-        { opacity: 0, transform: 'scale(3.6) rotate(-14deg)' },
-        { opacity: 1, transform: 'scale(1) rotate(-5deg)' },
-      ],
-      { ...o(), delay: 800 },
+    e.style.setProperty('--foe', foe);
+    q('.v').innerHTML = [...b.title].map((c) => `<span>${c}</span>`).join('');
+    q('.e').textContent = `${b.en}　Lv.${lv}`;
+    putName(q('.n'), name);
+    q('.l').textContent = `「${b.line}」`;
+    [...q('.v').children].forEach((c, i) =>
+      c.animate(
+        [
+          { opacity: 0, transform: 'scale(2.8)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 150, delay: 120 + i * 45, fill: 'both', easing: 'cubic-bezier(.2,1.4,.4,1)' },
+      ),
     );
-    q('.e').animate([{ opacity: 0 }, { opacity: 1 }], { ...o(), delay: 1000 });
-    q('.v').animate(
-      [
-        { opacity: 0, transform: 'translateY(-60px)' },
-        { opacity: 1, transform: 'none' },
-      ],
-      { ...o(), delay: 1250 },
-    );
-    q('.l').animate([{ opacity: 0 }, { opacity: 1 }], { ...o(), delay: 1500 });
+    const slide = (s: string, x: string, delay: number) =>
+      q(s).animate(
+        [
+          { opacity: 0, transform: `translateX(${x})` },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 200, delay, fill: 'both', easing: 'ease-out' },
+      );
+    slide('.e', '-40px', 200);
+    slide('.n', '-60px', 380);
+    slide('.l', '40px', 620);
   }
   introOff() {
     this.el.intro.classList.add('hide');

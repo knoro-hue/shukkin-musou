@@ -1,3 +1,5 @@
+import type { TrackId } from '../audio/tracks';
+import { BOSSES, type BossId } from './bosses';
 import type { FoeAct } from './enemies';
 import { SHADOW, type Element } from './look';
 
@@ -21,6 +23,13 @@ export interface BossKit {
   /** 予告してから放つ大技と、構えたときの一言 */ ult?: { act: FoeAct; line: string };
   /** 大技の構えに入る間隔（手番）。最後の段階では1つ短い */ every: number;
   phases: Phase[];
+  /** 戦いの曲 */ track: TrackId;
+  /** 登場で出す異名と、開口一番。幹部の3人は bosses.ts */ bill?: Bill;
+}
+export interface Bill {
+  title: string;
+  en: string;
+  line: string;
 }
 const el = (a: number, b: number, kind: Element['kind'] = 'light'): Element => ({ kind, a, b });
 type More = Partial<FoeAct>;
@@ -63,6 +72,7 @@ export const KITS: Record<string, BossKit> = {
       { name: '議題増殖', kind: 'rush', dmg: 1.2, beats: [0.42], heavy: true, drain: 30 },
     ],
     ult: { act: arte('永劫回廊', 2.5, 'heavy', { root: true }), line: '結論は、永遠に先送りだ' },
+    track: 'exec',
     every: 4,
     phases: [
       { at: 0.65, line: 'この議題、まだ終わっていない', power: 1.12, pace: 1.1 },
@@ -78,6 +88,7 @@ export const KITS: Record<string, BossKit> = {
       quake('一律削減', 0, { share: 0.4 }),
     ],
     ult: { act: arte('全額否認・零', 2.3, 'cross', { cut: 1 }), line: '貴方の存在を、計上しません' },
+    track: 'exec',
     every: 4,
     phases: [
       { at: 0.6, line: 'その命、無駄な支出です', power: 1.1, pace: 1.15 },
@@ -94,6 +105,7 @@ export const KITS: Record<string, BossKit> = {
       quake('獅子の咆哮', 0.85, { root: true }),
     ],
     ult: { act: arte('獅子爆炎斧', 2.7, 'heavy'), line: '魂を燃やせェッ！' },
+    track: 'exec',
     every: 4,
     phases: [
       { at: 0.6, line: '気合が足りんッ！', power: 1.15, pace: 1.08 },
@@ -110,6 +122,8 @@ export const KITS: Record<string, BossKit> = {
       swing('首切り', 1.4, 'cross', { drain: 25 }),
     ],
     ult: { act: arte('最高決議・天上断罪', 2.7, 'heavy', { cut: 0.5 }), line: '頭が高い。裁きの時間だ' },
+    track: 'throne',
+    bill: { title: '絶対王政', en: 'THE THRONE', line: 'よかろう。王に挑む顔を、見せてみよ' },
     every: 4,
     phases: [
       { at: 0.65, line: '私の前で、立つことを許した覚えはない', power: 1.12, pace: 1.1 },
@@ -122,6 +136,8 @@ export const KITS: Record<string, BossKit> = {
     look: 'blade',
     arts: [swing('更迭', 1.4, 'heavy', { drain: 30 }), quake('粛清の輪', 0, { share: 0.35 })],
     ult: { act: arte('粛清・奈落落とし', 2.6, 'heavy', { cut: 0.5 }), line: '奈落で、己の無力を数えろ' },
+    track: 'throne',
+    bill: { title: '粛清の判', en: 'PURGE', line: '貴様の人生に、終わりの判を押してやる' },
     every: 4,
     phases: [
       { at: 0.6, line: '私を本気にさせた罪は重いぞ', power: 1.12, pace: 1.1 },
@@ -132,14 +148,19 @@ export const KITS: Record<string, BossKit> = {
     el: el(0x3cff9a, 0xe0ffe8),
     look: 'dark',
     arts: [quake('圧力', 0.8, { drain: 20 })],
+    track: 'boss',
+    bill: { title: '夜逃げの達人', en: 'RUNAWAY', line: '俺を追ったやつは、全員、闇に消えたんだよ' },
+    ult: { act: arte('夜逃げ・影隠れ', 1.9, 'cross'), line: '捕まえてみな。影ごとな' },
     every: 5,
-    phases: [],
+    phases: [{ at: 0.5, line: 'まだだ、まだ逃げ切れる', power: 1.06, pace: 1.06 }],
   },
   hiruma2: {
     el: el(0x3cff9a, 0xe0ffe8),
     look: 'dark',
     arts: [quake('圧力', 0.8, { drain: 20 }), buff('裏金投入', { heal: 0.05, rage: 0.08 })],
     ult: { act: arte('闇決算', 2.2, 'cross'), line: '証拠ごと、消えてもらう' },
+    track: 'boss',
+    bill: { title: '裏帳簿の亡者', en: 'BLACK BOOK', line: '金こそが、この世の真理だァ！' },
     every: 5,
     phases: [{ at: 0.5, line: '金なら、いくらでもある', power: 1.1, pace: 1.08 }],
   },
@@ -152,41 +173,84 @@ export const KITS: Record<string, BossKit> = {
       swing('首狩り', 1.4, 'cross', { cut: 0.4 }),
     ],
     ult: { act: arte('切り札・冥府の宣告', 2.6, 'cross', { cut: 1 }), line: '最後の一枚を、めくろう' },
+    track: 'joker',
+    bill: { title: '冥府の切り札', en: 'THE JOKER', line: 'さあ、運命をめくろう' },
     every: 4,
     phases: [
       { at: 0.6, line: 'ショウダウンだ', power: 1.12, pace: 1.12 },
       { at: 0.25, line: '面白い。仮面を外そう', power: 1.18, pace: 1.12 },
     ],
   },
-  // リーダーの4人は、固有技を1つずつ
+  // 喜田村：判を待たせ、承認の重みで押し潰す
   kawabe: {
     el: el(0xffa040, 0xffe8c0),
     look: 'seal',
-    arts: [quake('承認遅延', 0.9, { root: true })],
-    every: 5,
-    phases: [{ at: 0.4, line: 'その案件、握り潰す', power: 1.12, pace: 1.1 }],
+    arts: [quake('承認遅延', 0.9, { root: true }), swing('差し戻し', 1.3, 'heavy', { drain: 25 })],
+    ult: { act: arte('千年決裁', 2.3, 'heavy'), line: '千年待て。それが、私の決裁だ' },
+    track: 'leader',
+    bill: { title: '千年の決裁者', en: 'THE SEAL', line: '君の未来は、まだ承認待ちだ' },
+    every: 4,
+    phases: [
+      { at: 0.6, line: 'その案件、握り潰す', power: 1.1, pace: 1.08 },
+      { at: 0.3, line: '却下だ。存在ごと却下だ', power: 1.12, pace: 1.1 },
+    ],
   },
+  // 飯打：姿をくらまし、責任ごと斬りつける
   noguchi: {
-    el: el(0x5cc8ff, 0xe0f6ff, 'wind'),
+    el: el(0x5cc8ff, 0xe0f6ff),
     look: 'blade',
-    arts: [{ name: '丸投げ', kind: 'rush', dmg: 1.3, beats: [0.42], heavy: true, drain: 30 }],
-    every: 5,
-    phases: [{ at: 0.4, line: '後は任せた、とは言わせん', power: 1.12, pace: 1.1 }],
+    arts: [
+      { name: '丸投げ', kind: 'rush', dmg: 1.3, beats: [0.42], heavy: true, drain: 30 },
+      swing('無責任・影抜き', 1.2, 'cross', { cut: 0.3 }),
+    ],
+    ult: { act: arte('責任転嫁・無明剣', 2.2, 'cross', { cut: 0.5 }), line: '私は見ていない。この世の、何もかも' },
+    track: 'leader',
+    bill: { title: '無明の丸投げ剣', en: 'THE BLIND BLADE', line: '後は任せた。……お前の、墓守にな' },
+    every: 4,
+    phases: [
+      { at: 0.6, line: '後は任せた、とは言わせん', power: 1.1, pace: 1.1 },
+      { at: 0.3, line: '記憶にない。ゆえに、罪もない', power: 1.12, pace: 1.1 },
+    ],
   },
+  // 長島：終わらない言葉で縛る
   nagashima: {
     el: el(0xc070ff, 0xf0dcff),
     look: 'dark',
-    arts: [quake('終わらない長話', 0.7, { seal: 'tech' })],
-    every: 5,
-    phases: [{ at: 0.4, line: '話はまだ、序章だ', power: 1.12, pace: 1.1 }],
+    arts: [
+      quake('終わらない長話', 0.7, { seal: 'tech' }),
+      { name: '揚げ足取り', kind: 'chain', dmg: 0.9, beats: [0.36], poses: ['chopL'], root: true },
+    ],
+    ult: {
+      act: arte('無限長話・言霊縛り', 2.2, 'cross', { seal: 'tech' }),
+      line: '一から話そう。宇宙の、始まりからだ',
+    },
+    track: 'leader',
+    bill: { title: '言霊の語り部', en: 'ENDLESS TALE', line: '少し、いいかね。……永遠に、だ' },
+    every: 4,
+    phases: [
+      { at: 0.6, line: '話はまだ、序章だ', power: 1.1, pace: 1.08 },
+      { at: 0.3, line: '要するに、と言ってからが長いのだよ', power: 1.12, pace: 1.1 },
+    ],
   },
+  // 前島：外堀を埋め、締切で押し潰す
   morishita: {
-    el: el(0x70e060, 0xe8ffd8, 'earth'),
+    el: el(0x70e060, 0xe8ffd8),
     look: 'fire',
-    arts: [buff('根回し', { rage: 0.12, heal: 0.05 })],
-    every: 5,
-    phases: [{ at: 0.4, line: '外堀は、もう埋めてある', power: 1.12, pace: 1.1 }],
+    arts: [buff('根回し', { rage: 0.12, heal: 0.05 }), quake('外堀埋め', 0, { share: 0.3 })],
+    ult: { act: arte('締切崩落', 2.3, 'heavy', { drain: 30 }), line: '締切は……たった今だ' },
+    track: 'leader',
+    bill: { title: '根回しの策士', en: 'DEADLINE', line: 'お前の逃げ道なら、先週のうちに潰してある' },
+    every: 4,
+    phases: [
+      { at: 0.6, line: '外堀は、もう埋めてある', power: 1.1, pace: 1.08 },
+      { at: 0.3, line: '時は、我が味方だ', power: 1.12, pace: 1.1 },
+    ],
   },
+};
+/** 登場の場面に出す言葉 */
+export const billOf = (key: string): Bill | null => {
+  const b = BOSSES[key as BossId];
+  return KITS[key]?.bill ?? (b ? { title: b.ability, en: b.abilityEn, line: b.openLine } : null);
 };
 /** 封じられる手番の数と、気合を重ねられる回数 */
 export const SEAL_TURNS = 2;
