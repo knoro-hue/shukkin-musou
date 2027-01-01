@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { VRM, VRMHumanBoneName } from '@pixiv/three-vrm';
 import { GLOSS, GONE_CUT, GONE_MIX, GONE_PARS, HAIR_FLOW, HAIR_MARK, WIPE_CUT, WIPE_MIX, WIPE_PARS } from './materials';
 import type { CharModel } from './rig';
+import type { GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 import { caster } from './shade';
 import { Springs, still, type Sway } from './spring';
 import { bundles } from './strands';
@@ -956,6 +957,66 @@ export class VrmBody {
       }
     this.turn(this.form);
   }
+  /** 縮める前の絵（圧縮したまま）。縮めた絵から引く */ full = new Map<unknown, Blob>();
+  /** 縮める前の大きさで開いた絵 */ private clear: Map<unknown, THREE.Texture> | null = null;
+  private clearT = 0;
+  private ended = false;
+  /**
+   * カットインを描く前に、顔と髪の絵を元の大きさで開いておく。ふだんの画面では使わないので、しばらく使わなければ手放す。
+   * 描画装置へは1枚ずつ、間を空けて送る
+   */
+  async sharpen(r: THREE.WebGLRenderer) {
+    window.clearTimeout(this.clearT);
+    this.clearT = window.setTimeout(() => this.blunt(), 4000);
+    if (this.clear) return;
+    const L = (this.clear = new Map<unknown, THREE.Texture>()),
+      like = new Map<unknown, THREE.Texture>();
+    for (const u of this.slots()) like.set(u.value.source, u.value);
+    try {
+      for (const [src, blob] of this.full) {
+        const was = like.get(src);
+        if (!was) continue;
+        const im = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+        if (this.ended || this.clear !== L) return im.close();
+        const t = was.clone();
+        t.source = new THREE.Source(im);
+        t.needsUpdate = true;
+        r.initTexture(t);
+        // 送り終えたら、手元の分は閉じる
+        im.close();
+        L.set(src, t);
+        await new Promise((done) => setTimeout(done, 30));
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+  }
+  /** 細かい絵に差し替える。返り値を呼ぶと、元へ戻る */
+  sharp() {
+    const undo: (() => void)[] = [];
+    for (const u of this.slots()) {
+      const was = u.value,
+        t = this.clear?.get(was.source);
+      if (!t) continue;
+      u.value = t;
+      undo.push(() => (u.value = was));
+    }
+    return () => undo.forEach((f) => f());
+  }
+  private blunt() {
+    for (const t of this.clear?.values() ?? []) t.dispose();
+    this.clear = null;
+  }
+  /** 絵を差す所ぜんぶ */
+  private slots() {
+    const out = new Set<{ value: THREE.Texture }>();
+    this.vrm.scene.traverse((o) => {
+      for (const q of [(o as THREE.Mesh).material ?? []].flat())
+        for (const u of Object.values((q as THREE.ShaderMaterial).uniforms ?? {}))
+          if ((u.value as THREE.Texture | null)?.isTexture) out.add(u as { value: THREE.Texture });
+    });
+    return out;
+  }
   /** 部屋着か（0か1）。スーツの型のまま、布だけを起毛の縞に替える。モデルを作り直さないので、待たせない */
   private plush = { value: 0 };
   private resting = false;
@@ -1290,6 +1351,9 @@ export class VrmBody {
   }
 
   dispose() {
+    this.ended = true;
+    window.clearTimeout(this.clearT);
+    this.blunt();
     this.attach(null);
     const mats = new Set<THREE.ShaderMaterial>(),
       seen = new Set<THREE.Texture>();
@@ -1334,6 +1398,12 @@ export class Avatar {
   /** 下から y の高さまで、戦う姿に変える。終わったら turn で決める */
   wipe(y: number, color: number) {
     this.body.wipe(y, color);
+  }
+  sharpen(r: THREE.WebGLRenderer) {
+    return this.body.sharpen(r);
+  }
+  sharp() {
+    return this.body.sharp();
   }
   /** 部屋着に替える・戻す */
   relax(on: boolean) {
@@ -1392,9 +1462,9 @@ export const isVrm = (b: ArrayBuffer) => b.byteLength > 20 && new DataView(b).ge
 
 /** 電話では、大きすぎる貼り絵を縮めてメモリを節約する */
 function shrink(root: THREE.Object3D, most: number) {
-  const done = new Set<THREE.Texture>(),
-    // 1枚の絵を、いくつもの部品が使い回している。縮めた絵も1枚だけ作り、描画装置へ何度も送らない
-    small = new Map<unknown, THREE.Texture['source']>();
+  const small = new Map<unknown, THREE.Texture['source']>();
+  // 1枚の絵を、いくつもの部品が使い回している。縮めた絵も1枚だけ作り、描画装置へ何度も送らない
+  const done = new Set<THREE.Texture>();
   const fit = (t: unknown) => {
     const x = t as THREE.Texture | null;
     if (!x?.isTexture || done.has(x)) return;
@@ -1422,6 +1492,27 @@ function shrink(root: THREE.Object3D, most: number) {
       for (const u of Object.values((m as THREE.ShaderMaterial).uniforms ?? {})) fit(u.value);
     }
   });
+  return small;
+}
+
+/** 読み込んだ絵 → 圧縮したままの元データ。most より大きい絵だけ */
+async function packed(parser: GLTFParser, most: number) {
+  const out = new Map<unknown, Blob>(),
+    { images = [], textures = [] } = parser.json as {
+      images?: { bufferView?: number; mimeType?: string }[];
+      textures?: { source?: number; extensions?: Record<string, { source?: number }> }[];
+    };
+  for (const [i, q] of textures.entries()) {
+    const from = images[q.extensions?.EXT_texture_webp?.source ?? q.source ?? -1];
+    if (from?.bufferView === undefined) continue;
+    const im = ((await parser.getDependency('texture', i)) as THREE.Texture | null)?.image as { width: number } | null;
+    if (!im || im.width <= most || out.has(im)) continue;
+    out.set(
+      im,
+      new Blob([(await parser.getDependency('bufferView', from.bufferView)) as ArrayBuffer], { type: from.mimeType }),
+    );
+  }
+  return out;
 }
 
 /** VRM を読み込んで、着せられる形にする。使うときだけライブラリを取りに行く */
@@ -1447,6 +1538,14 @@ export async function parseVrm(data: ArrayBuffer, part: Part = 'all', id = '', m
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(vrm);
-  if (isTouch()) shrink(gltf.scene, most);
-  return new VrmBody(vrm, part, id);
+  const full = new Map<unknown, Blob>();
+  if (isTouch()) {
+    const own = id in AVATARS ? await packed(gltf.parser, most) : null,
+      small = shrink(gltf.scene, most);
+    // 主人公だけは、カットインのために元の絵も、圧縮したまま持っておく
+    for (const [im, blob] of own ?? []) if (small.has(im)) full.set(small.get(im), blob);
+  }
+  const body = new VrmBody(vrm, part, id);
+  body.full = full;
+  return body;
 }

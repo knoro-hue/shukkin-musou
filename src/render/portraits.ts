@@ -83,7 +83,7 @@ export function renderCat(r: THREE.WebGLRenderer, id: CatId): string {
 const grab = (r: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, W: number, H: number) => {
   const px = new Uint8Array(W * H * 4);
   r.readRenderTargetPixels(rt, 0, 0, W, H, px);
-  return sheet(px, W, H).toDataURL();
+  return (W === CUT.w ? fine(sheet(px, W, H)) : sheet(px, W, H)).toDataURL();
 };
 /** 読み戻した画素は下から並んでいるので、上下を返して紙に写す */
 const sheet = (px: Uint8Array, W: number, H: number) => {
@@ -93,12 +93,21 @@ const sheet = (px: Uint8Array, W: number, H: number) => {
   g.putImageData(im, 0, 0);
   return cv;
 };
+/** カットインの絵：描く大きさと、仕上げの大きさ。大きく描いて縮め、線をなめらかにする。仕上げは、いちばん細かい電話の画面に合わせる */
+const CUT = { w: 1770, h: 840, outW: 1392, outH: 660 };
+/** 仕上げの大きさへ縮める */
+const fine = (from: HTMLCanvasElement) => {
+  const [cv, g] = makeCanvas(CUT.outW, CUT.outH);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(from, 0, 0, cv.width, cv.height);
+  from.width = 0;
+  return cv;
+};
 /** 通常技のカットインの顔。縦長の帯に合わせ、顔は上の真ん中、下は技名のために胸元で空ける */
 function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: Element, shot: BandShot) {
   const { mien } = shot;
   // 細い帯に合わせた横長の絵。顔だけを大きく、斜めから写す
-  const W = 1180,
-    H = 560,
+  const { w: W, h: H } = CUT,
     rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(),
@@ -138,12 +147,14 @@ function shootCutin(r: THREE.WebGLRenderer, cut: 'f' | 'm', outfit: string, el: 
   cam.rotateZ(shot.roll);
   cam.updateMatrixWorld(true);
   const beauty = AVATAR.body?.beauty;
-  beauty?.begin(r, scene, cam, el.b);
+  const plain = AVATAR.body?.sharp();
+  beauty?.begin(r, scene, cam, el.b, H * 2);
   r.setRenderTarget(rt);
   r.setClearColor(0x000000, 0);
   r.clear();
   r.render(scene, cam);
   beauty?.end();
+  plain?.();
   if (form) AVATAR.body?.turn(form);
   AVATAR.body?.goHome();
   m.dispose();
@@ -170,8 +181,7 @@ export function menaceRig(el: { a: number; b: number }) {
  * 下からの光で影を濃くし、見下ろす角度で写す
  */
 export async function renderMenace(r: THREE.WebGLRenderer, m: CharModel, el: Element): Promise<string> {
-  const W = 1180,
-    H = 560,
+  const { w: W, h: H } = CUT,
     rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }),
     home = m.group.parent,
     was = { p: m.group.position.clone(), r: m.group.rotation.clone() };
@@ -243,7 +253,7 @@ export async function renderCutinLater(
 async function picture(r: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, W: number, H: number) {
   const px = new Uint8Array(W * H * 4);
   await r.readRenderTargetPixelsAsync(rt, 0, 0, W, H, px).finally(() => rt.dispose());
-  const blob = await new Promise<Blob | null>((done) => sheet(px, W, H).toBlob(done, 'image/png'));
+  const blob = await new Promise<Blob | null>((done) => fine(sheet(px, W, H)).toBlob(done, 'image/png'));
   if (!blob) throw new Error('カットインの絵を作れない');
   const im = new Image();
   im.src = URL.createObjectURL(blob);

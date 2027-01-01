@@ -206,7 +206,13 @@ export class Beauty {
     }
   }
   /** 塗りを始める。key は画面から見た光の向き。先に cam と体の行列を更新しておく */
-  begin(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, accent: THREE.ColorRepresentation) {
+  begin(
+    r: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    cam: THREE.PerspectiveCamera,
+    accent: THREE.ColorRepresentation,
+    /** 髪の影の細かさ。止め絵では細かくする */ fine = 0,
+  ) {
     if (!this.head) return;
     ART.uEyeM.value.copy(this.eye);
     ART.uIris.value.copy(this.iris);
@@ -219,7 +225,7 @@ export class Beauty {
     for (const q of this.lines) q.visible = true;
     // 髪の奥行きだけを描く
     r.getDrawingBufferSize(SIZE);
-    const h = Math.min(720, SIZE.y);
+    const h = fine || Math.min(720, SIZE.y);
     DEPTH.setSize(Math.round(h * cam.aspect), h);
     const old = r.getRenderTarget(),
       mask = cam.layers.mask,
@@ -246,6 +252,7 @@ export class Beauty {
 const SIZE = new THREE.Vector2(),
   DEPTH = new THREE.WebGLRenderTarget(8, 8, {
     type: THREE.HalfFloatType,
+    format: THREE.RedFormat,
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
   }),

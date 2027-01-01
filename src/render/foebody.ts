@@ -24,7 +24,7 @@ function sweep() {
 }
 async function build(d: FoeBody): Promise<Slot> {
   const key = keyOf(d),
-    body = new Avatar(await parseVrm(await stocked(`foes/${d.file}.bin`), d.own ? 'all' : 'head', d.file, 768));
+    body = new Avatar(await parseVrm(await stocked(`foes/${d.file}.bin`), d.own ? 'all' : 'head', d.file));
   body.turn('armed');
   return { key, body, on: null };
 }

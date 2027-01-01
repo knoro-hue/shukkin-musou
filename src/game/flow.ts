@@ -120,6 +120,8 @@ export abstract class Flow {
       if (this.faces[key]) continue;
       await new Promise((done) => setTimeout(done, gap));
       if (!on()) return;
+      await AVATAR.body?.sharpen(this.display.renderer);
+      if (!on()) return;
       const im = await renderCutinLater(this.display.renderer, cut, outfit, element, TALK_SHOTS[mood]);
       if (this.player.outfit !== outfit || this.faces[key]) {
         URL.revokeObjectURL(im.src);
@@ -196,6 +198,7 @@ export abstract class Flow {
       if (this.faces[key]) continue;
       // 1枚ずつ、間を空けて描く
       await new Promise((done) => setTimeout(done, 60));
+      await AVATAR.body?.sharpen(display.renderer);
       if (!go()) return;
       const im = await journal.span('顔の絵', () => renderCutinLater(display.renderer, p.cut, p.outfit, el));
       if (this.warmT !== turn || this.faces[key]) {
