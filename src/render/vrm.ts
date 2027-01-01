@@ -78,16 +78,14 @@ const SIDES = [
     top: '.93',
   },
   /**
-   * 体つき。脚を長く、胴を短くし、腰から下の布を細く見せる。
-   * waist はくびれ、hips は腰の太さ。型紙（f / m）ごとに変える
+   * 服の太さ。型紙は、元のモデルの体より太く作ってある。その差を戻し、元の体の線に合わせる割合。
+   * 骨の長さ（頭身・脚と胴の比）は、元のモデルのまま変えない
    */
-  FIGURE = {
-    leg: 1.2,
-    trunk: 0.82,
-    thigh: 0.78,
-    shin: 0.76,
-    f: { waist: 0.8, hips: 0.88 },
-    m: { waist: 0.86, hips: 0.87 },
+  GIRTH = {
+    thigh: 0.8,
+    shin: 0.78,
+    f: { waist: 0.82, hips: 0.88 },
+    m: { waist: 0.84, hips: 0.86 },
   },
   /** 髪の骨に足す風の強さ、束ごとのやわらかさの幅 */ BREEZE = { wind: 0.7, soft: [0.85, 1.25], drag: [1.05, 1.5] },
   /** 体の移動のうち、揺れに伝えない割合。[髪, 服] */ CARRY = [0.8, 0.92],
@@ -337,10 +335,7 @@ export class VrmBody {
     private Joint: typeof VRMSpringBoneJoint,
     readonly part: Part = 'all',
     /** 用意したモデルの id */ readonly id = '',
-    tall = 1,
   ) {
-    // 端末から選んだモデルは、元の体つきのまま
-    if (id) this.stretch(tall);
     const h = vrm.humanoid,
       at = (n: VRMHumanBoneName) => h.getNormalizedBoneNode(n),
       meta = vrm.meta as { metaVersion?: string; title?: string; name?: string };
@@ -393,87 +388,9 @@ export class VrmBody {
     };
   }
 
-  /**
-   * 頭と髪はそのままに、首から下だけを伸ばして頭身を上げる。腕は横、足と胴は縦に k 倍、太さは控えめに。
-   * 関節の場所を動かし、皮の付き方（元の姿勢の逆行列）にも同じ伸びを入れる
-   */
-  private stretch(k: number) {
-    const h = this.vrm.humanoid,
-      root = this.vrm.scene,
-      w = k ** 0.55,
-      human = new Map<THREE.Object3D, VRMHumanBoneName>(),
-      was = new Map<THREE.Object3D, THREE.Matrix4>(),
-      now = new Map<THREE.Object3D, THREE.Matrix4>(),
-      at = (o: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(was.get(o)!),
-      size = (n: string) =>
-        /Eye|jaw|head/.test(n)
-          ? new THREE.Vector3(1, 1, 1)
-          : /UpperArm|LowerArm/.test(n)
-            ? new THREE.Vector3(k, w, w)
-            : /Leg/.test(n)
-              ? new THREE.Vector3(w, k * FIGURE.leg, w)
-              : /hips|spine|hest|neck/.test(n)
-                ? new THREE.Vector3(w, k * FIGURE.trunk, w)
-                : new THREE.Vector3(w, w, w);
-    root.updateMatrixWorld(true);
-    root.traverse((o) => was.set(o, o.matrixWorld.clone()));
-    for (const n of Object.keys(h.humanBones) as VRMHumanBoneName[]) {
-      const o = h.getRawBoneNode(n);
-      if (o) human.set(o, n);
-    }
-    const first = h.getRawBoneNode('hips')!,
-      hip = at(first);
-    // 足首より下は足の伸びに合わせる。床の高さは変えない
-    const foot = h.getRawBoneNode('leftFoot')!,
-      ankle = at(foot).y,
-      rise = (hip.y - ankle) * k * FIGURE.leg + ankle * w;
-    const walk = (o: THREE.Object3D, up: THREE.Matrix4 | null) => {
-      const n = human.get(o);
-      let m = up;
-      if (n) {
-        const p = at(o),
-          q = up ? p.clone().applyMatrix4(up) : new THREE.Vector3(p.x, rise, p.z),
-          s = size(n);
-        m = new THREE.Matrix4().compose(q.sub(p.multiply(s)), new THREE.Quaternion(), s);
-      }
-      if (m) {
-        now.set(o, m);
-        o.position.copy(o.parent!.worldToLocal(at(o).applyMatrix4(m)));
-        o.updateMatrixWorld(true);
-      }
-      for (const c of [...o.children]) walk(c, m);
-    };
-    walk(first, null);
-    // 動きを渡すための骨（向きのそろった骨組み）も、同じ場所へ
-    root.updateMatrixWorld(true);
-    const line = [...human].map(([raw, n]) => ({ raw, node: h.getNormalizedBoneNode(n)! }));
-    const deep = (o: THREE.Object3D) => {
-      let d = 0;
-      for (let q = o.parent; q; q = q.parent) d++;
-      return d;
-    };
-    for (const { raw, node } of line.sort((a, b) => deep(a.node) - deep(b.node))) {
-      node.position.copy(node.parent!.worldToLocal(raw.getWorldPosition(new THREE.Vector3())));
-      node.updateMatrixWorld(true);
-    }
-    const done = new Set<THREE.Skeleton>();
-    root.traverse((o) => {
-      const sk = (o as THREE.SkinnedMesh).skeleton;
-      if (!sk || done.has(sk)) return;
-      done.add(sk);
-      sk.boneInverses = sk.bones.map((b, i) => {
-        const m = now.get(b);
-        return m
-          ? b.matrixWorld.clone().invert().multiply(m).multiply(was.get(b)!).multiply(sk.boneInverses[i])
-          : sk.boneInverses[i];
-      });
-    });
-    this.vrm.springBoneManager?.setInitState();
-  }
-
   /** 体つきの倍率。自分のVRMは女性用の値 */
   private get shape() {
-    return FIGURE[AVATARS[this.id as AvatarId]?.cut ?? 'f'];
+    return GIRTH[AVATARS[this.id as AvatarId]?.cut ?? 'f'];
   }
   /** 頭の寸法 */ private cap!: Skullcap;
   private decks: Partial<Record<'face' | 'ear', { id: WearId; o: THREE.Group }>> = {};
@@ -1218,13 +1135,25 @@ export class VrmBody {
       ['fing2', 0.9],
       ['hips', this.shape.hips],
       ['spine', this.shape.waist],
-      ['leg1', FIGURE.thigh],
-      ['leg2', FIGURE.shin],
+      ['leg1', GIRTH.thigh],
+      ['leg2', GIRTH.shin],
     ] as const) {
       size[n][0] *= k;
       size[n][2] *= k;
     }
     this.heel = m.jointY('footL') * foot;
+    const long = (...n: string[]) => {
+      let own = 0,
+        doll = 0;
+      for (let i = 1; i < n.length; i++) {
+        const [p, q] = [at.get(n[i - 1]), at.get(n[i])];
+        if (!p || !q) return 1;
+        own += p.distanceTo(q);
+        doll += m.span(n[i - 1], n[i]);
+      }
+      return THREE.MathUtils.clamp(own / Math.max(0.01, doll), 0.7, 1.4);
+    };
+    this.reach = { arm: long('armL1', 'armL2', 'handL'), leg: long('legL1', 'legL2', 'footL') };
     this.sizes = [...node].map(([from, to]) => ({
       from,
       to,
@@ -1277,6 +1206,28 @@ export class VrmBody {
     this.gone.value = look.gone ?? 0;
   }
 
+  /** ゲームの人形に対する、腕と脚の長さの比 */ private reach = { arm: 1, leg: 1 };
+  /**
+   * 脚の伸び具合を、ゲームの姿勢とそろえる高さへ、腰を上下させる。
+   * 脚の長さや靴底の厚みはモデルごとに違い、足だけを床に合わせると、膝が余って曲がる
+   */
+  private settle(m: CharModel, lift: number, upright: number, size: number) {
+    if (upright <= 0) return;
+    let up = 9;
+    for (const [a, , , g] of this.limbs) {
+      if (!g.startsWith('foot')) continue;
+      const foot = m.bone[g].getWorldPosition(T),
+        want = foot.distanceTo(m.bone[`leg${g.slice(-1)}1`].getWorldPosition(U)) * this.reach.leg;
+      foot.y += lift * m.scale;
+      a.getWorldPosition(U);
+      const flat = Math.hypot(foot.x - U.x, foot.z - U.z);
+      up = Math.min(up, foot.y + Math.sqrt(Math.max(0, want * want - flat * flat)) - U.y);
+    }
+    up = THREE.MathUtils.clamp(up, -0.1, 0.1) * upright;
+    if (Math.abs(up) < 1e-4) return;
+    this.hips.position.y += up / size / m.scale;
+    THREE.Group.prototype.updateMatrixWorld.call(this.group, true);
+  }
   /** ゲームの骨の姿勢を写す */
   private follow(m: CharModel) {
     const put = (o: THREE.Object3D, q: THREE.Quaternion) =>
@@ -1307,12 +1258,29 @@ export class VrmBody {
       upright = THREE.MathUtils.smoothstep(new THREE.Vector3(0, 1, 0).applyQuaternion(Q).y, 0.6, 0.92),
       mid = this.hips.getWorldPosition(new THREE.Vector3()),
       floor = this.group.getWorldPosition(new THREE.Vector3()).y;
+    this.settle(m, lift, upright, size);
     side.setY(0).normalize();
     const ahead = new THREE.Vector3(-side.z, 0, side.x);
+    // 両手で柄を握る・腕を組むなど、手どうしが近い間は、ゲームの手の位置をそのまま使う
+    const apart = THREE.MathUtils.smoothstep(
+      m.bone.handL.getWorldPosition(T).distanceTo(m.bone.handR.getWorldPosition(U)),
+      0.28,
+      0.5,
+    );
     for (const [a, b, c, g] of this.limbs) {
       m.bone[g].getWorldPosition(T);
       const leg = g.startsWith('foot');
-      if (leg) T.add(U.set(0, lift * m.scale, 0));
+      if (leg) {
+        T.add(U.set(0, lift * m.scale, 0));
+        // 体を下げて座っているときは、足が床へ沈まない
+        if (m.floor > 0) T.y = Math.max(T.y, floor + m.floor + this.heel * m.scale);
+      } else if (apart > 0) {
+        // 手が離れている間は、肩から見た伸び具合をそろえる。腕の長さの違いで、ひじが余って曲がるのを防ぐ
+        const s = g.slice(-1);
+        m.bone[`arm${s}1`].getWorldPosition(U);
+        const way = T.clone().sub(U).multiplyScalar(this.reach.arm);
+        T.lerp(a.getWorldPosition(U).add(way), apart);
+      }
       c.getWorldQuaternion(END);
       const keep = END.clone(),
         // 蹴り上げた足と、倒れているときは、動きのまま
@@ -1459,7 +1427,7 @@ function shrink(root: THREE.Object3D, most: number) {
 }
 
 /** VRM を読み込んで、着せられる形にする。使うときだけライブラリを取りに行く */
-export async function parseVrm(data: ArrayBuffer, part: Part = 'all', id = '', tall = 1): Promise<VrmBody> {
+export async function parseVrm(data: ArrayBuffer, part: Part = 'all', id = ''): Promise<VrmBody> {
   if (!isVrm(data)) throw new Error('VRMファイルではありません');
   const [{ GLTFLoader }, { VRMLoaderPlugin, VRMSpringBoneJoint, VRMUtils }] = await Promise.all([
     import('three/addons/loaders/GLTFLoader.js'),
@@ -1482,5 +1450,5 @@ export async function parseVrm(data: ArrayBuffer, part: Part = 'all', id = '', t
   VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(vrm);
   if (isTouch()) shrink(gltf.scene, 1024);
-  return new VrmBody(vrm, VRMSpringBoneJoint, part, id, tall);
+  return new VrmBody(vrm, VRMSpringBoneJoint, part, id);
 }

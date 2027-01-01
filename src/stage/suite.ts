@@ -237,6 +237,9 @@ export class Shadow {
             col = mix(col, vec3(.86, .92, .97), drop * step(abs(id + .5), 4.) * smoothstep(0., .05, y) * smoothstep(1.7, .5, y) * .45);
             // くもり。上ほど湯気がこもる
             col = mix(col, vec3(.86, .885, .91), .2 + .1 * smoothstep(.9, 1.9, p.y));
+            // 足もとから立ちのぼる湯気。ゆっくり揺れながら、腰から下を包む
+            float haze = sin(p.x * 5. + uT * .6) * .05 + sin(p.x * 11. - uT * .9) * .03;
+            col = mix(col, vec3(.87, .893, .915), smoothstep(1.02, .5, p.y + haze) * .9);
             gl_FragColor = vec4(col, uK);
           }`,
       }),

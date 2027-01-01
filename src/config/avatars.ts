@@ -2,7 +2,7 @@ import type { HeroId } from './heroes';
 
 /**
  * 主人公に選べるキャラ（public/models/<id>.vrm と、選ぶ画面の絵 <id>.webp）。すべて VRoid 公式の CC0 サンプル。
- * voice は声、cut は服の型紙（f＝女性用、m＝男性用）、tall は8頭身にするための首から下の伸ばし方（倍率）、
+ * voice は声、cut は服の型紙（f＝女性用、m＝男性用）、
  * hp・speed・power は体力（足し算）と足の速さ・威力（倍率）
  */
 export interface AvatarDef {
@@ -13,7 +13,6 @@ export interface AvatarDef {
   note: string;
   voice: HeroId;
   cut: 'f' | 'm';
-  tall: number;
   /** まつ毛と目のふちの線の色。素材の色のままでは困るときだけ書く */ lash?: string;
   /** 素材の太い毛束を、細い束に編み直す */ recut?: boolean;
   /** 編み直すときの切り方。back は頭の真ん中から後ろへ出てよい長さ（m）、eyes は目にかかる前髪を残す割合 */ trim?: {
@@ -34,7 +33,6 @@ export const AVATARS = {
     note: '足が速い',
     voice: 'shino',
     cut: 'f',
-    tall: 1.11,
     hp: -10,
     speed: 1.1,
     power: 1,
@@ -50,7 +48,6 @@ export const AVATARS = {
     note: '一撃が重く、足はゆっくり',
     voice: 'shibu',
     cut: 'f',
-    tall: 1.11,
     hp: 10,
     speed: 0.96,
     power: 1.05,
@@ -65,7 +62,6 @@ export const AVATARS = {
     note: '打たれ強い',
     voice: 'fumiriya',
     cut: 'm',
-    tall: 1,
     hp: 30,
     speed: 0.95,
     power: 1.03,

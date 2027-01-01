@@ -240,8 +240,9 @@ export class Player {
     this.z = z;
     this.dir = dir;
     this.state = 'free';
-    this.vx = this.vz = this.y = 0;
+    this.vx = this.vz = this.y = this.floor = 0;
   }
+  /** 低い椅子に合わせて体を下げた量（m）。足裏は、その分だけ上の、元の床に残す */ floor = 0;
   /** 戦いを始める。前の勝利の姿勢や、しまった武器が残っていれば、必ず手に戻す */
   fight() {
     this.state = 'fight';
@@ -867,6 +868,7 @@ export class Player {
     const foe = this.special?.foe ?? this.w.fight?.target ?? null,
       y = this.y + (this.special?.y ?? 0);
     this.model.place(this.x, y, this.z, this.dir + this.model.veer + this.twirl, y, foe, dt);
+    this.model.floor = this.floor;
     this.hold(dt);
     if (dt > 0) this.model.update(dt);
     this.streak(dt);

@@ -314,9 +314,7 @@ export abstract class Flow {
         // 2体分の絵がメモリに重なると、電話では落ちることがある。前のモデルを片づけてから組み立てる
         AVATAR.body?.dispose();
         AVATAR.body = null;
-        AVATAR.body = new Avatar(
-          await parseVrm(data, whole ? 'all' : 'head', file ? '' : style.who, file ? 1 : this.kit.tall),
-        );
+        AVATAR.body = new Avatar(await parseVrm(data, whole ? 'all' : 'head', file ? '' : style.who));
         AVATAR.body.deck(this.worn.on);
         this.paint();
         this.player.suitUp();

@@ -12,11 +12,11 @@ import { AVATAR, Avatar, parseVrm } from '../../src/render/vrm';
 const q = new URLSearchParams(location.search),
   who = (q.get('who') ?? 'shino') as AvatarId,
   code = q.get('wear') ?? 'suit',
-  { cut, tall } = AVATARS[who];
+  { cut } = AVATARS[who];
 await loadPeople();
 await loadLook(suitName(cut, code));
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }),
-  body = new Avatar(await parseVrm(await (await fetch(`/models/${who}.vrm`)).arrayBuffer(), 'head', who, tall));
+  body = new Avatar(await parseVrm(await (await fetch(`/models/${who}.vrm`)).arrayBuffer(), 'head', who));
 AVATAR.body = body;
 document.body.style.background = '#1d2b3c';
 const put = (src: string, name: string, w: number) => {

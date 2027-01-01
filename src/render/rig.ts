@@ -53,7 +53,6 @@ const M4 = new THREE.Matrix4(),
   /** 手のひらの表面までの深さ。柄の芯までの深さに対する割合 */ SURFACE = 0.3,
   RIGHT = new THREE.Vector3(1, 0, 0),
   AHEAD = new THREE.Vector3(0, 0, 1),
-  SHINS = ['L', 'R'].map((n) => [B(`leg${n}2`), B(`foot${n}`)]),
   NECK = B('neck'),
   TRUNK = [B('spine'), B('torso'), B('neck'), B('head')],
   /** 腰から手までの骨。[左, 右] */
@@ -636,19 +635,13 @@ export class CharModel {
   /** 素材か、手付けの姿勢かを見分けて読む */
   private slackOf = '';
   /** 手の中での、柄の傾き（左、右） */ readonly slack = [new THREE.Quaternion(), new THREE.Quaternion()] as const;
-  /** 座ったとき、ひざから先を前へ出す角度。脚の長い人の足が、床に埋まらないようにする */ extend = 0;
+  /** 床の高さ（足もとから見た m）。低い椅子に合わせて体を下げたときも、足裏は床に着ける */ floor = 0;
   private read(name: string, t: number, out: typeof TO, more: Brace) {
     const id = keyOf(name);
     if (!id) {
       this.slackOf = '';
       for (const q of this.slack) q.slerp(NONE, 0.3);
-      const ground = motion(name, t, out, more);
-      if (this.extend && /^(sit|craft)/.test(name))
-        for (const [shin, foot] of SHINS) {
-          out.q[shin].multiply(Q.setFromAxisAngle(RIGHT, -this.extend));
-          out.q[foot].premultiply(Q.setFromAxisAngle(RIGHT, this.extend));
-        }
-      return ground;
+      return motion(name, t, out, more);
     }
     solve(id, keyTime(name, t), this.rest, this.leg, this.sole, out);
     // 技に入る所だけ、なめらかに移す。振りの途中では、遅れると刃がそれる

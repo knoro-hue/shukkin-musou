@@ -235,9 +235,9 @@ export abstract class HomeFlow extends WorkFlow {
       m = p.model,
       at = (n: string) => m.bones[BONES.indexOf(n)].getWorldPosition(new THREE.Vector3());
     this.homePose = pose;
-    // ももを座面に載せると足が床より下へ出る人は、足が床に着くまで、ひざから先を前へ伸ばす
-    for (m.extend = 0; m.extend < 1; m.extend += 0.06) {
-      p.seat(c.x, c.z, c.dir);
+    // ももが座面に載る高さへ体を下げ、足裏は床に残す。膝の位置が変わるので、測り直して詰める
+    for (let i = 0; i < 4; i++) {
+      if (!i) p.seat(c.x, c.z, c.dir);
       m.pose(pose, 0, 999);
       p.sync(1 / 60);
       m.group.updateMatrixWorld(true);
@@ -247,8 +247,8 @@ export abstract class HomeFlow extends WorkFlow {
         push = c.edge + SIT.knee - ahead;
       p.x += Math.sin(c.dir) * push;
       p.z += Math.cos(c.dir) * push;
-      p.y = c.seat + SIT.thigh - Math.min(h.y, knee.y);
-      if (p.y > -0.006) break;
+      p.y += c.seat + SIT.thigh - h.y;
+      p.floor = Math.max(0, -p.y);
     }
     p.sync(1 / 60);
     AVATAR.body?.calm();

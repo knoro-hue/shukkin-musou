@@ -19,7 +19,7 @@ const q = new URLSearchParams(location.search),
   W = +(q.get('w') ?? 260),
   H = +(q.get('h') ?? 420),
   zoom = +(q.get('zoom') ?? 0),
-  { cut, tall } = AVATARS[who];
+  { cut } = AVATARS[who];
 // ツヤは、ゲームの「標準」の強さで見る
 GLOSS.value.setScalar(+(q.get('gloss') ?? 0.6));
 await loadPeople();
@@ -34,7 +34,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 2);
 sun.position.set(2, 5, 6);
 s.add(sun);
 const cam = new THREE.PerspectiveCamera(20, W / H, 0.1, 50),
-  body = new Avatar(await parseVrm(await (await fetch(`/models/${who}.vrm`)).arrayBuffer(), 'head', who, tall));
+  body = new Avatar(await parseVrm(await (await fetch(`/models/${who}.vrm`)).arrayBuffer(), 'head', who));
 for (const [row, id] of ids.entries()) {
   // 「+」を含めば着せ替えの鍵そのもの、一式の名前なら一式だけ
   const code = id.includes('+') ? id : id.startsWith('=') ? id.slice(1) : `${base}+${id}`;
