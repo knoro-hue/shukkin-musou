@@ -10,7 +10,7 @@ import { DASH, FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
 import { BARE, BOOST, FINISH_ARTE, FURY, GAP, GUARD, POWER } from '../config/turns';
 import { bladeOf, PHASES, timeOf, type Blade, type Phase5, type SwingRef } from '../config/swings';
 import { postureOf } from '../config/posture';
-import { BULKY, STANCES, VICTORY, type VictoryStep } from '../config/stance';
+import { BULKY, STANCES, SNOWMELT, VICTORY, type VictoryStep } from '../config/stance';
 import { WEAPONS, type GearId, type WeaponId } from '../config/weapons';
 import { audio, vibrate } from '../audio/audio';
 import type { World } from '../combat/world';
@@ -355,17 +355,18 @@ export class Player {
       m.pose(S.idle, this.w.time, 10);
       return;
     }
-    // 武器を魔力に戻して消し、素手で腕を組む。組み終えた後は、息づかいも、まばたきも入れない
+    // 武器を魔力に戻して消し、素手で腕を組む。組み終えた後は、まばたきを入れない
     const { mien, still, arms, curl, melt, cross } = VICTORY,
       go = ([a, b]: readonly [number, number]) => {
         const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
         return k * k * (3 - 2 * k);
       },
-      gone = go(melt),
+      snow = this.element.kind === 'water',
+      gone = go(snow ? SNOWMELT : melt),
       k = go(cross);
     if (held?.shown) {
       held.strict = false;
-      if (gone < 1) held.grow(1 - gone);
+      if (gone < 1) snow ? held.fray(gone) : held.grow(1 - gone);
       else {
         held.show(false);
         m.grasp = 'open';
@@ -379,6 +380,10 @@ export class Player {
     m.nod = [mien.chin * k, 0, mien.tilt * k];
     m.pose('fold', still, k < 1 ? 9 : 999);
     crossArms(m, arms, curl, k);
+    // 静かな息づかい。胸が上下し、腕と肩がそれに付いていく。顔の向きは動かさない
+    const b = Math.sin(((t - cross[0]) / VICTORY.breath.sec) * Math.PI * 2) * VICTORY.breath.lift * k;
+    m.bone.torso.rotateX(-b);
+    m.bone.neck.rotateX(b);
   }
   /** 向きを変える。max はこのコマで回れる角度 */
   face(dir: number, max: number) {

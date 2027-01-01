@@ -352,6 +352,7 @@ export class VrmBody {
   private flash = { value: new THREE.Vector4() };
   private glow = { value: new THREE.Color(0) };
   private dark = { value: 0 };
+  /** 決めの場面の照明の強さ（0〜1） */ readonly stage = { value: 0 };
   /** 変身の境目の高さと色 */ private edge = { value: -99 };
   private edgeC = { value: new THREE.Color(0) };
   /** 束ごとのしなり。ゲームの骨に付いたばね（spring.ts）の値を借りる */ private sway = {
@@ -921,6 +922,7 @@ export class VrmBody {
         uHit: this.flash,
         uGlowUp: this.glow,
         uDark: this.dark,
+        uStage: this.stage,
         uMark: HAIR_MARK,
         uGone: this.gone,
         uWipe: this.edge,
@@ -930,7 +932,7 @@ export class VrmBody {
       if ((s as MToon & { isOutline?: boolean }).isOutline) s.visible = false;
       const end = s.fragmentShader.lastIndexOf('}');
       s.fragmentShader =
-        'uniform vec4 uHit; uniform vec3 uGlowUp; uniform float uDark, uMark;\n' +
+        'uniform vec4 uHit; uniform vec3 uGlowUp; uniform float uDark, uMark, uStage;\n' +
         GONE_PARS +
         WIPE_PARS +
         s.fragmentShader
@@ -939,6 +941,12 @@ export class VrmBody {
           .replace(
             '#include <tonemapping_fragment>',
             `{ vec3 c = gl_FragColor.rgb * ${TONE.gain}; float m = max(c.r, max(c.g, c.b)), k = ${TONE.knee}, top = ${TONE.top}; if (m > k) c *= (k + (top - k) * (1. - exp(-(m - k) / (top - k)))) / m; gl_FragColor.rgb = c; }
+` +
+              // 決めの場面の照明。左の斜め上からの温かい光で面を立て、右のふちに涼しい光を沿わせる
+              `#ifndef OUTLINE
+if (uStage > 0.) { vec3 sn = normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), sv = normalize(vViewPosition); float key = smoothstep(-.25, .85, dot(sn, normalize(vec3(-.55, .72, .5)))), rim = pow(1. - max(dot(sn, sv), 0.), 3.) * smoothstep(-.1, .6, sn.x);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * mix(vec3(.80, .78, .88), vec3(1.10, 1.07, 1.02), key) + vec3(.34, .44, .58) * rim, uStage); }
+#endif
 ` +
               'gl_FragColor.rgb = mix(gl_FragColor.rgb * (1. - uDark) + uGlowUp, uHit.rgb, uHit.a);\n' +
               GONE_MIX +
@@ -1512,6 +1520,10 @@ export class Avatar {
   }
   vivid(r: THREE.WebGLRenderer, on: boolean) {
     return this.body.vivid(r, on);
+  }
+  /** 決めの場面の照明 */
+  light(k: number) {
+    this.body.stage.value = k;
   }
   /** 部屋着に替える・戻す */
   relax(on: boolean) {

@@ -121,6 +121,8 @@ export const CHAIN = {
 /** 被弾でのけぞる角度の上限。腰から順に、背骨・胸・首・頭 */
 export const RECOIL = { spine: 0.16, torso: 0.18, neck: 0.12, head: 0.2 };
 
+/** 氷の刀が、先から雪に崩れ始める時点と、柄まで消え終わる時点（勝利の場面の秒） */
+export const SNOWMELT = [0.2, 1.1] as const;
 /** 勝った後の流れ（秒）。wait：とどめの余韻 → pose：武器を魔力に戻して消し、腕を組んで決める → 戦績の画面 */
 export const VICTORY = {
   wait: 0.75,
@@ -134,6 +136,7 @@ export const VICTORY = {
     R: { elbow: [0.02, -0.19, 0], wrist: [0.04, -0.12, 0.012], point: [-1, 0.1, -0.2], roll: 0 },
   } as Record<'L' | 'R', Limb>,
   /** 添えた手の、指の曲げ（rad） */ curl: 0.4,
+  /** 息づかい。1回の長さ（秒）と、胸の傾き（rad） */ breath: { sec: 3.8, lift: 0.02 },
   /** カメラ。斜めの遠くから回り込み、正面へ寄る。[始まり, 終わり] */ cam: {
     yaw: [-1.05, 0] as const,
     dist: [4.6, 1.78] as const,

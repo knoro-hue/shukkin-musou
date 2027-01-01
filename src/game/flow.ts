@@ -438,6 +438,7 @@ export abstract class Flow {
 
   protected setMode(m: Mode) {
     if (m !== 'victory') {
+      AVATAR.body?.light(0);
       this.ui.boast(null);
     }
     if (m !== 'play') {

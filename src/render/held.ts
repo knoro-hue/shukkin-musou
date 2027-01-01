@@ -8,7 +8,7 @@ import { WEAPONS, type WeaponId } from '../config/weapons';
 import { clamp } from '../core/math';
 import { BOOK, bookHalf, BORE, leatherOf, sheathGeometry, weaponGeometry } from './arsenal';
 import { shun } from './posture';
-import { metalMaterial, outlineMaterial } from './materials';
+import { bladeMaterial, bladeLine } from './materials';
 import { caster } from './shade';
 import type { CharModel } from './rig';
 
@@ -69,7 +69,7 @@ export class Held {
     this.stance = STANCES[WEAPONS[id].style];
     const make = (g: THREE.BufferGeometry) => {
         const m = new THREE.Group();
-        m.add(new THREE.Mesh(g, metalMaterial()), new THREE.Mesh(g, outlineMaterial(0.007)), caster(new THREE.Mesh(g)));
+        m.add(new THREE.Mesh(g, bladeMaterial()), new THREE.Mesh(g, bladeLine(0.007)), caster(new THREE.Mesh(g)));
         this.parts.push(m);
         return m;
       },
@@ -126,7 +126,7 @@ export class Held {
         const h = bookHalf(s, kind, tier),
           m = new THREE.Group();
         h.scale(k, k, k);
-        m.add(new THREE.Mesh(h, metalMaterial()), new THREE.Mesh(h, outlineMaterial(0.007)), caster(new THREE.Mesh(h)));
+        m.add(new THREE.Mesh(h, bladeMaterial()), new THREE.Mesh(h, bladeLine(0.007)), caster(new THREE.Mesh(h)));
         part.add(m);
         return m;
       });
@@ -194,8 +194,29 @@ export class Held {
     if (this.fixed) for (const q of this.parts) q.scale.setScalar(Math.max(0.01, k));
   }
   private form = 1;
+  private worn = 0;
+  /** 先の方から雪に崩れた度合い（0〜1）。形は縮めず、そのままの大きさで欠けていく */
+  fray(k: number) {
+    if (k === this.worn) return;
+    this.worn = k;
+    for (const p of this.parts)
+      p.traverse((c) => {
+        const g = ((c as THREE.Mesh).material as THREE.Material | undefined)?.userData.fray as
+          { value: number } | undefined;
+        // 柄の端まで残さず崩す
+        if (g) g.value = k > 0 ? this.tip + 0.12 - (this.tip + 0.55) * k : 99;
+        // 影も、残っている分だけにする
+        else if ((c as THREE.Mesh).isMesh) c.scale.y = Math.max(0.01, 1 - k);
+      });
+    this.saya?.traverse((c) => {
+      const g = ((c as THREE.Mesh).material as THREE.Material | undefined)?.userData.gone as
+        { value: number } | undefined;
+      if (g) g.value = k;
+    });
+  }
   /** 武器ごと隠す、出す。変身の前は、武器を持っていない姿を見せる */
   show(on: boolean) {
+    if (on) this.fray(0);
     if (this.fixed) this.knuckles(on);
     for (const m of this.mounts) {
       m.equip.visible = on;
@@ -240,7 +261,7 @@ export class Held {
       this.model.bone.hips.add(s);
       const g = sheathGeometry(this.tip, this.size),
         b = new THREE.Group();
-      b.add(new THREE.Mesh(g, metalMaterial()), new THREE.Mesh(g, outlineMaterial(0.007)), caster(new THREE.Mesh(g)));
+      b.add(new THREE.Mesh(g, bladeMaterial()), new THREE.Mesh(g, bladeLine(0.007)), caster(new THREE.Mesh(g)));
       s.add(b);
       this.saya = b;
     }

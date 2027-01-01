@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Element } from '../config/look';
-import type { Effects } from './effects';
+import { SNOW, type Effects } from './effects';
 
 /**
  * 武器の出現と消滅に、武器の属性をまとわせる。
@@ -246,6 +246,87 @@ export function wreathe(
           3.4,
         );
       }
+    }
+  }
+}
+
+/**
+ * 氷の刀が、吹雪になって消える。毎コマ呼ぶ。k は崩れた度合い（1 を超えたら、残りの雪が流れ去るだけ）。
+ * 雪は刃の欠けた所から生まれ、体の後ろを吹き抜ける
+ */
+export function blizzard(
+  fx: Effects,
+  x: number,
+  z: number,
+  dir: number,
+  spans: readonly Span[],
+  k: number,
+  time: number,
+  dt: number,
+) {
+  const { blaze: B, magic: M } = fx,
+    // 風は、刀の側から体の後ろを回って、反対の側へ吹き抜ける。顔の前は通さない
+    // 手元に近い雪だけは、刀の側の外へ逃がしてから後ろへ流す。胸や顔の前を横切らせない
+    grip = Math.max(0, Math.min(1, (0.5 - Math.max(0, 1 - k)) / 0.3)),
+    over = -1.9 + 3.4 * grip,
+    back = 2.7 - 0.9 * grip,
+    wx = Math.cos(dir) * over - Math.sin(dir) * back,
+    wz = -Math.sin(dir) * over - Math.cos(dir) * back,
+    fade = Math.max(0, 1 - Math.max(0, k - 1) / 0.25),
+    front = Math.max(0, 1 - k);
+  // 背中で渦を巻く粉雪。顔と体の前には通さない。始めの1コマで流し始め、あとは自分で消える
+  if (k < 0.3 && !M.snowing)
+    M.storm({ x: x - Math.sin(dir) * 1.75, y: 0, z: z - Math.cos(dir) * 1.75 }, 1.5, 2.8, 2.4, SNOW, {
+      spin: 2.6,
+      rise: 0.8,
+      size: 0.017,
+      long: 0.5,
+      side: 0.3,
+      solid: 0.85,
+    });
+  for (const s of spans) {
+    // 多くは欠けた所から、残りはまだ形のある刃の肌からはがれる
+    const from = (i: number) =>
+      at(s, k < 1 && i % 4 === 0 ? rand(0, front) : Math.min(1, Math.max(0, front + rand(-0.03, 0.14))));
+    // 粉雪。丸くやわらかい粒が、うねる風に乗って、ひとかたまりずつ振れながら流れる
+    for (let i = count(640 * fade, dt); i > 0; i--) {
+      const p = from(i),
+        v = rand(0.3, 1.2),
+        g = Math.sin(time * 8 + i) * 0.35;
+      B.puff(
+        p.x + rand(-0.03, 0.03),
+        p.y + rand(-0.03, 0.03),
+        p.z + rand(-0.03, 0.03),
+        [wx * v + rand(-0.35, 0.35), rand(-0.1, 1) + g, wz * v + rand(-0.35, 0.35)],
+        rand(0.8, 1.8),
+        // ときどき、ぼたん雪
+        i % 9 ? rand(0.016, 0.042) : rand(0.05, 0.075),
+        i % 3 ? 0xffffff : 0xcdeafc,
+        1.5,
+        3,
+        0,
+        -0.3,
+        0.8,
+      );
+    }
+    // 雪けむり。粒の間を埋め、帯になって流れる
+    for (let i = count(40 * fade, dt); i > 0; i--) {
+      const p = from(1),
+        v = rand(0.4, 0.95);
+      B.puff(
+        p.x,
+        p.y,
+        p.z,
+        [wx * v, rand(0.1, 0.6), wz * v],
+        rand(0.6, 1.2),
+        rand(0.2, 0.46),
+        i % 2 ? 0xffffff : 0xd6eefc,
+        1.3,
+        3,
+        1,
+        -0.2,
+        0.8,
+      );
     }
   }
 }

@@ -641,6 +641,10 @@ void main(){ float s = position.x, w = position.y; vec3 p = at(s, w), d = normal
     );
     this.flakes.visible = true;
   }
+  /** 吹雪が流れているか */
+  get snowing() {
+    return this.flakes.visible;
+  }
   /** 暗転の幕の後ろへ、吹雪を下げる */
   dim(on: boolean) {
     this.snowOrder ??= this.flakes.renderOrder;

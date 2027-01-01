@@ -262,6 +262,48 @@ const METAL = `
   float ed = 1. - abs(dot(mn, mv)); outgoingLight += (diffuseColor.rgb + .15) * smoothstep(.6, .75, ed) * w * .5; }
 #include <opaque_fragment>`;
 
+/**
+ * 武器を、先の方から雪の粒に崩す。uFray は残っている所の高さ（元の形での長さの向き。99 で使わない）。
+ * 境目は細かな粒の形に欠け、きわだけが白く凍る
+ */
+const FRAY_PARS = `uniform float uFray; varying vec3 vBlade;
+float fHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float frayAt() { return vBlade.y - uFray + (fHash(floor(vBlade * 260.)) * .55 + fHash(floor(vBlade * 90.)) * .45 - .5) * .2; }\n`;
+function frayed<T extends THREE.Material>(m: T, glow: boolean): T {
+  const was = m.onBeforeCompile,
+    fray = (m.userData.fray = { value: 99 });
+  m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r);
+    sh.uniforms.uFray = fray;
+    sh.vertexShader =
+      'varying vec3 vBlade;\n' +
+      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBlade = position;');
+    sh.fragmentShader =
+      FRAY_PARS +
+      sh.fragmentShader
+        // 輪郭線は、地金より先に消す。欠けた縁に黒い点を残さない
+        .replace('void main() {', `void main() {\nif (uFray < 50. && frayAt() > ${glow ? '0.' : '-.16'}) discard;`)
+        .replace(
+          '#include <opaque_fragment>',
+          glow
+            ? '#include <opaque_fragment>\nif (uFray < 50.) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.1, 1.25, 1.35), smoothstep(-.2, 0., frayAt()) * .9);'
+            : '#include <opaque_fragment>',
+        );
+  };
+  return m;
+}
+/** 手に持つ武器の、地金と輪郭線 */
+export const bladeMaterial = () => {
+  const m = frayed(metalMaterial(), true);
+  m.customProgramCacheKey = () => 'metal-fray';
+  return m;
+};
+export const bladeLine = (width: number) => {
+  const m = frayed(outlineMaterial(width), false);
+  m.customProgramCacheKey = () => 'outline-fray';
+  return m;
+};
+
 /** 物・備品のセル塗り */
 export function toonMaterial(side: THREE.Side = THREE.FrontSide): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, side });

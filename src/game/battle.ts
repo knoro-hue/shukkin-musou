@@ -29,9 +29,9 @@ import { dirTo, pick } from '../core/math';
 import { AVATAR } from '../render/vrm';
 import type { Blaze } from '../render/blaze';
 import { HEROES } from '../config/heroes';
-import { erupt, gather, wreathe, type Span } from '../render/summon';
+import { blizzard, erupt, gather, wreathe, type Span } from '../render/summon';
 import { MORPH, RISES } from '../config/flourish';
-import { VICTORY, victoryAt } from '../config/stance';
+import { SNOWMELT, VICTORY, victoryAt } from '../config/stance';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
 import { SHOTS } from '../render/director';
 import { spendItem } from '../life/items';
@@ -587,7 +587,22 @@ export abstract class BattleFlow extends HomeFlow {
       t = this.modeT - VICTORY.wait;
     if (!held || this.waved) return;
     const dt = this.passed(this.modeT),
-      [from, till] = VICTORY.melt;
+      snow = el.kind === 'water',
+      [from, till] = snow ? SNOWMELT : VICTORY.melt;
+    if (snow) {
+      // 氷の刀は、先から雪に崩れ、吹雪にさらわれて消える。砕けさせない
+      const k = (t - from) / (till - from);
+      if (held.shown) this.melted = held.spans;
+      if (k < 0 || !this.melted.length) return;
+      if (!this.gust) {
+        this.gust = true;
+        audio.cue('el.wind', 0.9);
+        vibrate(15);
+      }
+      blizzard(this.world.fx, this.player.x, this.player.z, this.player.dir, this.melted, k, this.modeT, dt);
+      if (k > 1.5) this.waved = true;
+      return;
+    }
     if (held.shown) {
       // 属性が燃え立ってから、先の方からほどけていく
       const k = Math.min(1, Math.max(0, (t - from) / (till - from)));
@@ -958,7 +973,8 @@ export abstract class BattleFlow extends HomeFlow {
     const b = this.battle!,
       l = this.life,
       p = this.player;
-    this.swept = this.waved = false;
+    this.swept = this.waved = this.gust = false;
+    this.melted = [];
     this.setMode('victory');
     // 絵は先に開いておき、画面は、次にカメラが切り替わる所で細かくする
     if (!this.dojo.on) void AVATAR.body?.sharpen(this.display.renderer);
@@ -976,6 +992,7 @@ export abstract class BattleFlow extends HomeFlow {
     }
   }
   /** 勝った後に、武器が消え終えたか */ private waved = false;
+  /** 刀をさらう風が吹き始めたか */ private gust = false;
   /** 前に言った決め台詞の番号 */ private boast = 0;
   /** 勝った後の段と、その進み具合 */
   protected get victory() {
@@ -1015,6 +1032,7 @@ export abstract class BattleFlow extends HomeFlow {
       h = p.model.height,
       V = VICTORY.cam,
       mix = ([a, b]: readonly [number, number]) => a + (b - a) * e;
+    AVATAR.body?.light(e);
     w.cam.focus = {
       x: p.x,
       y: h * 0.56 + (h * 0.44 - 0.42) * e,

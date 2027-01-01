@@ -115,6 +115,24 @@ vec3 paint(vec3 c, vec3 n0, vec3 v){ vec3 p = artP(); float y = (p.y - uIris.y) 
 const LASH = `
 vec3 paint(vec3 c, vec3 n0, vec3 v){ vec3 p = artP(); float o = smoothstep(1.25, 1.95, abs(p.x)); return mix(c * .5, c * .7 + vec3(.05, .008, .014), o * .7); }`;
 
+/**
+ * 胸元の陰影。元の絵は肌が1色なので、形に沿って描き足す。数は立ち姿での場所（m）
+ * 谷間の細い影と、そこへ落ちるゆるい赤み、ふくらみの上の淡い光、鎖骨の線
+ */
+const DECOLLETE = `
+vec3 bosom(vec3 c){
+  float x = abs(vArt.x), y = vArt.y, front = smoothstep(.015, .045, vArt.z * uFront) + smoothstep(1.2, 1.24, y) * smoothstep(-.01, .02, vArt.z * uFront);
+  if (front <= 0. || y < 1.06 || y > 1.3) return c;
+  float span = smoothstep(1.075, 1.105, y) * (1. - smoothstep(1.15, 1.2, y)), w = mix(.0125, .0045, smoothstep(1.11, 1.19, y));
+  float deep = exp(-x * x / (w * w)) * span, soft = exp(-x * x / .00075) * smoothstep(1.07, 1.11, y) * (1. - smoothstep(1.14, 1.215, y));
+  c *= mix(vec3(1.), vec3(.93, .76, .74), soft * .62 * min(front, 1.)); c *= mix(vec3(1.), vec3(.70, .40, .40), deep * .62 * min(front, 1.));
+  vec2 h = vec2((x - .05) / .024, (y - 1.158) / .017); c += vec3(.085, .07, .06) * exp(-dot(h, h)) * min(front, 1.);
+  float line = 1.243 + x * .13, run = smoothstep(.008, .022, x) * (1. - smoothstep(.07, .105, x));
+  c *= mix(vec3(1.), vec3(.84, .66, .64), exp(-pow((y - line + .0065) / .0055, 2.)) * run * .5); c += vec3(.06, .05, .045) * exp(-pow((y - line - .002) / .004, 2.)) * run;
+  return c;
+}
+`;
+
 /** 材質の名前 → 塗り方。塗り直さないものは null */
 const styleOf = (name: string): [glsl: string, face: boolean] | null =>
   /EyeIris/i.test(name)
@@ -145,7 +163,7 @@ export function embellish(s: THREE.ShaderMaterial) {
   s.fragmentShader = s.fragmentShader
     .replace(
       'void postCorrection() {',
-      `${PARS}${flesh ? `uniform vec3 uGloss;${SHEEN}` : ''}vec3 gBase, gNormal;${k[0]}\nvoid postCorrection() {`,
+      `${PARS}${flesh ? `uniform vec3 uGloss;${SHEEN}${face ? '' : DECOLLETE}` : ''}vec3 gBase, gNormal;${k[0]}\nvoid postCorrection() {`,
     )
     .replace(
       'material.diffuseColor = diffuseColor.rgb;',
@@ -155,7 +173,7 @@ export function embellish(s: THREE.ShaderMaterial) {
       '#include <tonemapping_fragment>',
       `#ifndef OUTLINE\n  if (uArt > 0.) gl_FragColor.rgb = paint(gBase, gNormal, normalize(vViewPosition));\n${
         flesh
-          ? `else { vec2 sh = sheenAt(normalize(gNormal), normalize(vViewPosition), vArt) * uGloss.x * ${face ? FLESH.face.toFixed(2) : '1.'} * (1. - uDark); gl_FragColor.rgb += (1. - gl_FragColor.rgb) * (sh.x * ${FLESH.core.toFixed(2)} + sh.y * ${FLESH.veil.toFixed(2)}) * .8; }`
+          ? `else { ${face ? '' : 'gl_FragColor.rgb = bosom(gl_FragColor.rgb);'} vec2 sh = sheenAt(normalize(gNormal), normalize(vViewPosition), vArt) * uGloss.x * ${face ? FLESH.face.toFixed(2) : '1.'} * (1. - uDark); gl_FragColor.rgb += (1. - gl_FragColor.rgb) * (sh.x * ${FLESH.core.toFixed(2)} + sh.y * ${FLESH.veil.toFixed(2)}) * .8; }`
           : ''
       }\n#endif\n#include <tonemapping_fragment>`,
     );

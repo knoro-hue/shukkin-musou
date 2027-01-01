@@ -298,8 +298,11 @@ export class Blaze {
       ...BLEND,
       uniforms: { ...SPARE },
       vertexShader: nearer(`attribute vec3 iPos, iVel; attribute vec4 iCol, iDat; varying vec2 v; varying vec4 vC, vD;
-      void main(){ v = uv; vC = iCol; vD = iDat; vec4 m = modelViewMatrix * vec4(iPos, 1.); vec2 p = position.xy; if (iDat.z < .5) { vec3 d = (modelViewMatrix * vec4(iVel, 0.)).xyz; float s = length(d.xy) + .001; vec2 a = d.xy / s, b = vec2(-a.y, a.x); m.xy += a * p.x * (iDat.x * 1.5 + s * .055) + b * p.y * iDat.x * .5; } else { float a = iDat.w * 6.28 + iDat.y * (iDat.z > 1.5 ? 9. : 1.4), sq = iDat.z > 1.5 ? .25 + abs(cos(iDat.w * 40. + iDat.y * 11.)) : 1.; m.xy += mat2(cos(a), -sin(a), sin(a), cos(a)) * (p * vec2(sq, 1.)) * iDat.x * (iDat.z > 1.5 ? 1. : .5 + iDat.y * 1.3); } gl_Position = projectionMatrix * m; }`),
-      fragmentShader: `varying vec2 v; varying vec4 vC, vD; ${NOISE} void main(){ vec2 p = v * 2. - 1.; float a, t = 1., k = floor(vD.y * 8.) / 8.; if (vD.z > 1.5) { float e = p.y + .75, f = min(e, 1.3 - abs(p.x) * 2.6 - e * .75); a = ed(0., f) * step(k, .86); t = mix(.5, 1.1, step(p.x, p.y * .3)); } else if (vD.z < .5) { float w = (1. - p.x * p.x) * (1. - vD.y * vD.y), q = abs(p.y) / max(w, .01); a = smoothstep(1., .35, q) * smoothstep(0., .15, w); t = mix(.75, 1.9, smoothstep(.6, .0, q) * (1. - vD.y)); } else { float n = fbm(p * 2.2 + vD.w * 37.), m = fbm((p + vec2(-.22, .3)) * 2.2 + vD.w * 37.), q = n * (1.3 - dot(p, p)); a = ed(k * .75 + .12, q) * ed(length(p), 1.); t = mix(.55, 1., ed(m - .02, n)); a *= mix(.5, ${f2(A.smoke)}, vC.a); } if (a < .01) discard; vec3 c = vC.rgb; c /= max(1., max(c.r, max(c.g, c.b))); gl_FragColor = vec4(c * t * a, a);${END}}`,
+      void main(){ v = uv; vC = iCol; vD = iDat; vec4 m = modelViewMatrix * vec4(iPos, 1.); vec2 p = position.xy; if (iDat.z > 2.5) { vec2 d = (modelViewMatrix * vec4(iVel, 0.)).xy; float s = length(d) + .001; vec2 a = d / s; m.xy += a * p.x * (iDat.x + s * .01) + vec2(-a.y, a.x) * p.y * iDat.x; } else if (iDat.z < .5) { vec3 d = (modelViewMatrix * vec4(iVel, 0.)).xyz; float s = length(d.xy) + .001; vec2 a = d.xy / s, b = vec2(-a.y, a.x); m.xy += a * p.x * (iDat.x * 1.5 + s * .055) + b * p.y * iDat.x * .5; } else { float a = iDat.w * 6.28 + iDat.y * (iDat.z > 1.5 ? 9. : 1.4), sq = iDat.z > 1.5 ? .25 + abs(cos(iDat.w * 40. + iDat.y * 11.)) : 1.; m.xy += mat2(cos(a), -sin(a), sin(a), cos(a)) * (p * vec2(sq, 1.)) * iDat.x * (iDat.z > 1.5 ? 1. : .5 + iDat.y * 1.3); } gl_Position = projectionMatrix * m; }`).replace(
+        /\}\s*$/,
+        ' if (iDat.z > 2.5) gl_Position = projectionMatrix * m; }',
+      ),
+      fragmentShader: `varying vec2 v; varying vec4 vC, vD; ${NOISE} void main(){ vec2 p = v * 2. - 1.; float a, t = 1., k = floor(vD.y * 8.) / 8.; if (vD.z > 2.5) { a = smoothstep(1., .15, length(p)) * smoothstep(0., .08, vD.y) * (1. - smoothstep(.5, 1., vD.y)) * mix(1., .13, vC.a); t = 1.3; } else if (vD.z > 1.5) { float e = p.y + .75, f = min(e, 1.3 - abs(p.x) * 2.6 - e * .75); a = ed(0., f) * step(k, .86); t = mix(.5, 1.1, step(p.x, p.y * .3)); } else if (vD.z < .5) { float w = (1. - p.x * p.x) * (1. - vD.y * vD.y), q = abs(p.y) / max(w, .01); a = smoothstep(1., .35, q) * smoothstep(0., .15, w); t = mix(.75, 1.9, smoothstep(.6, .0, q) * (1. - vD.y)); } else { float n = fbm(p * 2.2 + vD.w * 37.), m = fbm((p + vec2(-.22, .3)) * 2.2 + vD.w * 37.), q = n * (1.3 - dot(p, p)); a = ed(k * .75 + .12, q) * ed(length(p), 1.); t = mix(.55, 1., ed(m - .02, n)); a *= mix(.5, ${f2(A.smoke)}, vC.a); } if (a < .01) discard; vec3 c = vC.rgb; c /= max(1., max(c.r, max(c.g, c.b))); gl_FragColor = vec4(c * t * a, a);${END}}`,
     });
     const parts = new THREE.Mesh(g, pm);
     parts.frustumCulled = false;
@@ -397,7 +400,7 @@ export class Blaze {
   }
 
   // --- 粒 ---
-  /** kind 0=筋 1=炎や煙。solid は 0 で光、1 で煙 */
+  /** kind 0=筋 1=炎や煙 2=かけら 3=丸くやわらかい雪。体の後ろを通れば、ちゃんと隠れる（solid が 1 なら、薄いもや）。solid は 0 で光、1 で煙 */
   /** 粒の量（0〜1）。画質の段に合わせて減らす */ spray = 1;
   /** 燃えるもの・ただようものを受け持つ */ fire: Fire | null = null;
   /** 霊力の玉を受け持つ */ soul: Sorcery | null = null;
@@ -411,7 +414,7 @@ export class Blaze {
     size: number,
     color: number,
     power = 1.6,
-    kind: 0 | 1 | 2 = 0,
+    kind: 0 | 1 | 2 | 3 = 0,
     solid = 0,
     g = 0,
     drag = 1.5,
