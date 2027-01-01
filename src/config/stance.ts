@@ -133,14 +133,22 @@ export const VICTORY = {
   /** 添えた手の、指の曲げ（rad） */ curl: 0.4,
   /** カメラを正面から外す角度と、顔をカメラへ戻す角度（rad） */ slant: 0.72,
   turn: 0.36,
-  /** 決め顔。技のカットインと同じ、眉を寄せて上目でにらむ、殺気のある顔 */ mien: {
+  /**
+   * 決め顔。眉を寄せ、あごを引いてにらむ。目の形は元のモデルのまま大きく残す。
+   * 目つきを鋭くする部品を強くかけると、目がつぶれて別人に見える
+   */ mien: {
     ...BAND_MIEN,
-    // 口は、にやりとしすぎない元の形
-    grin: 0.12,
-    left: 0.25,
-    right: 1.15,
-    tilt: 0.06,
-    gaze: [-5, 7],
+    brow: 0.85,
+    glare: 0.35,
+    narrow: 0,
+    squintL: 0.06,
+    squintR: 0.06,
+    grin: 0,
+    left: 0.1,
+    right: 0.55,
+    chin: 0.17,
+    tilt: 0.05,
+    gaze: [-5, 6],
   } as Mien,
 };
 export type VictoryStep = 'WAIT' | 'VICTORY_POSE' | 'RESULT_UI';

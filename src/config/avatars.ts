@@ -16,12 +16,18 @@ export interface AvatarDef {
   tall: number;
   /** まつ毛と目のふちの線の色。素材の色のままでは困るときだけ書く */ lash?: string;
   /** 毛先の長さと向きのばらつき（0〜1）。切りそろえた短い髪が、1枚の板に見えるのを防ぐ */ tuft?: number;
+  /** 素材の太い毛束を、細い束に編み直す */ recut?: boolean;
+  /** 編み直すときの切り方。back は頭の真ん中から後ろへ出てよい長さ（m）、eyes は目にかかる前髪を残す割合 */ trim?: {
+    back: number;
+    eyes: number;
+  };
   hp: number;
   speed: number;
   power: number;
 }
 export const AVATARS = {
   shino: {
+    recut: true,
     name: '志乃',
     read: 'シノ',
     en: 'Accounting',
@@ -35,9 +41,10 @@ export const AVATARS = {
     power: 1,
   },
   shibu: {
-    // 素材の線は鮮やかな青紫で、下まぶたがくまに見える
-    lash: '#4a1626',
-    tuft: 1,
+    recut: true,
+    // 素材の青紫を、くまに見えない深さまで落とす
+    lash: '#3b1c66',
+    tuft: 0.35,
     name: '紅音',
     read: 'アカネ',
     en: 'Design',
@@ -51,6 +58,8 @@ export const AVATARS = {
     power: 1.05,
   },
   fumiriya: {
+    recut: true,
+    trim: { back: 0.1, eyes: 0.84 },
     name: '遊助',
     read: 'ユウスケ',
     en: 'General affairs',

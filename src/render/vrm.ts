@@ -1,9 +1,10 @@
 import { Beauty, embellish } from './beauty';
 import * as THREE from 'three';
+import { recut } from './haircut';
 import { Face, type Mien } from './mien';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { VRM, VRMHumanBoneName, VRMSpringBoneJoint } from '@pixiv/three-vrm';
-import { GONE_CUT, GONE_MIX, GONE_PARS, HAIR_FLOW, HAIR_MARK } from './materials';
+import { GLOSS, GONE_CUT, GONE_MIX, GONE_PARS, HAIR_FLOW, HAIR_MARK } from './materials';
 import type { CharModel } from './rig';
 import { caster } from './shade';
 import { Springs, still, type Sway } from './spring';
@@ -381,6 +382,7 @@ export class VrmBody {
     this.group.add(vrm.scene);
     this.prune();
     this.cap = this.gauge();
+    if (id) this.barber();
     this.sow();
     this.loosen();
     this.dress();
@@ -645,10 +647,57 @@ export class VrmBody {
           t = new THREE.Color(hex || '#000').multiplyScalar(k);
         // w は元の模様の明るさ。割って明暗だけを残す
         v.value.set(t.r, t.g, t.b, hex ? (q.userData.ref ??= lightOf(q)) : 0);
+        // 素材の照りは元の髪の色をしている。染めたら、その色の照りに替える
+        const un = (q as THREE.ShaderMaterial).uniforms;
+        if (hair)
+          for (const [k, strong] of [
+            ['emissive', 0.9],
+            ['matcapFactor', 0.15],
+          ] as const) {
+            const now = un?.[k]?.value as THREE.Color | undefined;
+            if (!now) continue;
+            const own = ((q.userData.shine ??= {})[k] ??= now.clone()) as THREE.Color;
+            now.copy(own);
+            if (!hex) continue;
+            const lit = (own.r * 0.3 + own.g * 0.59 + own.b * 0.11) * strong,
+              top = Math.max(t.r, t.g, t.b, 0.02);
+            // 髪の色を明るくした光。白さを少しだけ混ぜる
+            now.setRGB(...([t.r, t.g, t.b].map((c) => lit * (0.25 + (0.75 * c) / top)) as [number, number, number]));
+          }
       }
     });
   }
 
+  /** 素材の太い毛束を、細い束に編み直す */
+  private barber() {
+    const head = this.vrm.humanoid.getRawBoneNode('head') as THREE.Bone | null,
+      done: THREE.SkinnedMesh[] = [];
+    if (!head || !(AVATARS[this.id as AvatarId] as AvatarDef | undefined)?.recut) return;
+    this.vrm.scene.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (m.isSkinnedMesh && isHairMesh(m) && !TRIMS.test(`${this.id}-${nameOf(m)}`)) done.push(m);
+    });
+    done.forEach((m, k) => {
+      const i = m.skeleton.bones.indexOf(head);
+      // 形を作ったときの座標での、頭の真ん中
+      const mid =
+        i >= 0
+          ? new THREE.Vector3().setFromMatrixPosition(m.skeleton.boneInverses[i].clone().invert())
+          : m.worldToLocal(head.getWorldPosition(new THREE.Vector3()));
+      mid.y += 0.085;
+      const eye = this.vrm.humanoid.getRawBoneNode('leftEye') as THREE.Bone | null,
+        j = eye ? m.skeleton.bones.indexOf(eye) : -1,
+        trim = (AVATARS[this.id as AvatarId] as AvatarDef).trim;
+      recut(
+        m,
+        mid,
+        k + 1,
+        trim && j >= 0
+          ? { ...trim, eye: new THREE.Vector3().setFromMatrixPosition(m.skeleton.boneInverses[j].clone().invert()) }
+          : undefined,
+      );
+    });
+  }
   /**
    * 毛束の1本ごとに、揺れの骨を入れ直す。素材の骨は十数本しかなく、何本もの毛束がひとまとめに動くため。
    * 毛束の中心に沿って骨を並べ、近くにある元の骨から硬さと当たり判定を受け継ぐ
@@ -693,8 +742,11 @@ export class VrmBody {
         locks.push({ m, ids, at, hi, lo });
       }
     }
-    // 長い束から順に、上限まで
+    // 長い束から順に、上限まで。細く分けた束は、どの帯からも1本ずつ先に選び、残りはその骨に付ける
     locks.sort((a, b) => b.hi - b.lo - (a.hi - a.lo));
+    const turnOf = new Map<THREE.SkinnedMesh, number>(),
+      rank = new Map(locks.map((q) => [q, (turnOf.set(q.m, (turnOf.get(q.m) ?? 0) + 1), turnOf.get(q.m)!)]));
+    locks.sort((a, b) => rank.get(a)! - rank.get(b)!);
     const rest = locks.splice(isTouch() ? SOW.phone : SOW.most),
       chains: { m: THREE.SkinnedMesh; first: number; n: number; hi: number; lo: number; mid: THREE.Vector3[] }[] = [];
     const grown = new Map<THREE.SkinnedMesh, { root: number; bones: THREE.Bone[]; inv: THREE.Matrix4[] }>();
@@ -1058,7 +1110,7 @@ export class VrmBody {
       if (PAINTED.test(q.name)) {
         const hair = /hair|髪/i.test(q.name),
           // 髪は、模様の暗い毛先まで選んだ色が見えるように、濃淡を弱める
-          soft = hair ? '.42' : '.6';
+          soft = hair ? '.62' : '.6';
         s.userData.tint = s.uniforms.uTint = { value: new THREE.Vector4(0, 0, 0, 0) };
         s.fragmentShader =
           `uniform vec4 uTint;\nvec3 tinted(vec3 c) { return min(uTint.rgb * pow(max(dot(c, vec3(.3, .59, .11)), .0004) / uTint.w, ${soft}), vec3(1.)); }\n` +
@@ -1072,6 +1124,26 @@ export class VrmBody {
               '  if (uTint.w > 0.) material.shadeColor = pow(diffuseColor.rgb, vec3(1.25)) * vec3(.62, .58, .66);\n  material.shadingShift = shadingShiftFactor;',
             );
         if (hair) {
+          // 束ごとの明るさの違いと、根元から毛先への濃淡。1色のかたまりに見せない
+          const trim = TRIMS.test(`${this.id}-${q.name}`);
+          if (!trim)
+            s.fragmentShader = s.fragmentShader
+              .replace(
+                '  // #include <color_fragment>',
+                '  diffuseColor.rgb *= mix(1., (.8 + .34 * vLock.x) * mix(.78, 1.16, smoothstep(-1., .9, vLock.y)), vLock.z);\n  // #include <color_fragment>',
+              )
+              .replace(
+                '#include <tonemapping_fragment>',
+                `#ifndef OUTLINE
+                if (vLock.z > .5) { // 頭の丸みを巡る光の輪。束ごとに高さがずれて、切れ切れに光る
+                  vec3 hn = normalize(gNormal), hv = normalize(vViewPosition), hu = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);
+                  float a = dot(hn, hu) - .58 - (vLock.x - .5) * .2, b = a + .3, f = smoothstep(.1, .75, dot(hn, hv)), g = exp(-a * a / .009) + .3 * exp(-b * b / .006);
+                  gl_FragColor.rgb += (gBase * 1.5 + .035) * g * f * (.35 + .65 * fract(vLock.x * 7.3)) * uShine.y; }
+                #endif
+                #include <tonemapping_fragment>`,
+              );
+          s.uniforms.uShine = GLOSS;
+          s.fragmentShader = 'varying vec3 vLock; uniform vec3 uShine;\n' + s.fragmentShader;
           // 細い毛束は縁の光に全体が覆われ、白い線に見えるので弱める
           (s.uniforms.parametricRimColorFactor?.value as THREE.Color | undefined)?.multiplyScalar(0.25);
           (s.uniforms.matcapFactor?.value as THREE.Color | undefined)?.multiplyScalar(0.4);
@@ -1079,7 +1151,7 @@ export class VrmBody {
       }
       Object.assign(s.uniforms, this.sway);
       s.vertexShader =
-        `attribute vec4 aHair, aCore; uniform float uBreath, uTurned, uWave, uTuft, uRush; varying float vCut;\n${HAIR_FLOW}` +
+        `attribute vec4 aHair, aCore; uniform float uBreath, uTurned, uWave, uTuft, uRush; varying float vCut; varying vec3 vLock;\n${HAIR_FLOW}` +
         s.vertexShader
           .replace(
             '#include <skinbase_vertex>',
@@ -1090,7 +1162,7 @@ export class VrmBody {
           .replace(
             '#include <morphtarget_vertex>',
             `#include <morphtarget_vertex>
-          vCut = 0.;
+          vCut = 0.; vLock = vec3(fract(aHair.z * 5.17), aHair.x, step(.0001, abs(aHair.x) + aHair.z));
           if (under) { // 先を細くとがらせて終わらせる。前髪は地肌が出ないので、下地を出さない
             float end = .84 + .2 * fract(aHair.z * 23.1), x = max(aHair.x, 0.); transformed = mix(aCore.xyz, transformed, (1. - .12 * x) * (1. - smoothstep(end - .2, end, x))); vCut = max(x - end, cos(aHair.w * 6.28319) - .8); }
           else if (aHair.x > 0.) { float s = aHair.x; vec4 hair = aHair;
