@@ -8,22 +8,9 @@
       "win": "[cool, dramatic, triumphant]{}",
       "shout": "[cool, sharp shout]<forceful>{}</forceful>",
       "hurt": "[suppressed pain, short]{}",
-      "atk": [
-        "はっ！",
-        "たあっ！",
-        "せいっ！",
-        "やあっ！"
-      ],
-      "end": [
-        "はああっ！",
-        "せやあっ！",
-        "これで！"
-      ],
-      "hurtLines": [
-        "くっ！",
-        "うっ！",
-        "まだよ！"
-      ],
+      "atk": ["はっ！", "たあっ！", "せいっ！", "やあっ！"],
+      "end": ["はああっ！", "せやあっ！", "これで！"],
+      "hurtLines": ["くっ！", "うっ！", "まだよ！"],
       "sample": "私はシノ。剣の道に、迷いはない。来るなら、覚悟を決めなさい。一太刀で終わらせる。",
       "seed": 3
     },
@@ -52,178 +39,223 @@
   },
   "foes": {
     "yakara": {
-      "caption": "柄の悪い中年の男。低くどすの利いた、しゃがれた声。けんか腰。",
-      "sample": "おい、どこ見て歩いてんだ。なめてんのか、こら。ただじゃおかねえぞ。",
-      "style": "[angry, rough shout]{}",
+      "caption": "中年の男性。低く太い、ざらついたしゃがれ声。",
+      "sample": "[furious, rough shouting]おいコラ！どこ見て歩いてんだ！[scoffing laugh]なめてんじゃねえぞ、ああ？ぶっ潰してやる！",
+      "style": "[furious, rough shouting]{}",
+      "manner": "けんか腰のチンピラの怒鳴り声。巻き舌で、言葉をたたきつけるように、荒々しく大きな抑揚で叫ぶ。",
+      "tags": {
+        "open": "[menacing, rough shouting]{}",
+        "yell": "[furious yell]{}",
+        "big": "[furious, roaring]<forceful>{}</forceful>",
+        "ouch": "[pained groan][furious]{}",
+        "down": "[pained, breathless]{}[weak groan]"
+      },
       "lines": {
-        "open": [
-          "やんのか、コラ！",
-          "ぶっ飛ばすぞ！"
-        ],
-        "yell": [
-          "オラァ！",
-          "くらえ！"
-        ],
-        "big": [
-          "覚悟しろ！"
-        ],
-        "ouch": [
-          "いってえ！",
-          "この野郎！"
-        ],
-        "down": [
-          "覚えてろよ……"
-        ]
+        "open": ["やんのか、コラ！", "ぶっ飛ばすぞ！", "なめてんじゃねえぞ！"],
+        "yell": ["オラァ！", "くらいやがれ！", "どきやがれ！"],
+        "big": ["これで、しまいだァ！", "ぶっ潰れろォ！"],
+        "ouch": ["いってえ！", "この野郎！"],
+        "down": ["覚えて、やがれ……"]
       }
     },
     "drunk": {
-      "caption": "ひどく酔っぱらった中年の男。ろれつの回らない、間延びした声。",
-      "sample": "ひっく、なんだよぉ。俺はまだまだ、飲めるんだぞぉ。もう一杯、持ってこぉい。",
+      "caption": "中年の男性。やや高めの、鼻にかかったしゃがれ声。",
+      "sample": "[drunk, slurred, laughing]うぃー、[hiccup]なんだよぉ！俺はまだまだ、飲めるんだぞぉ！[laughing]もう一杯、持ってこぉい！",
       "style": "[drunk, slurred]{}",
+      "manner": "泥酔した男。ろれつが回らず、語尾を長く伸ばし、声が上下に大きく揺れる。機嫌よく、ときどき急に怒鳴る。",
+      "tags": {
+        "open": "[drunk, slurred, loud]{}",
+        "yell": "[drunk, grunting shout]{}",
+        "big": "[drunk, excited shouting]<forceful>{}</forceful>",
+        "ouch": "[drunk, whining]{}",
+        "down": "[drunk, sleepy, trailing off]{}[long sigh]"
+      },
       "lines": {
-        "open": [
-          "かかってこぉい！",
-          "酔ってねえってば！"
-        ],
-        "yell": [
-          "うぃー！",
-          "どっこいしょー！"
-        ],
-        "big": [
-          "一気に、いくぞぉ！"
-        ],
-        "ouch": [
-          "いてえよぉ！",
-          "目が回るぅ！"
-        ],
-        "down": [
-          "もう、飲めない……"
-        ]
+        "open": ["かかってこぉい！", "酔ってねえってばぁ！"],
+        "yell": ["うぃーっ！", "どっこいしょお！", "そぉれっ！"],
+        "big": ["一気に、いくぞぉー！"],
+        "ouch": ["いてえよぉ！", "目が回るぅ！"],
+        "down": ["もう、飲めないぃ……"]
       }
     },
     "hype": {
-      "caption": "興奮して浮かれた若い男。高めで明るく、勢いのある声。",
-      "sample": "うわあ、最高だよ！今日は人生でいちばんの日だ！みんな、盛り上がっていこうぜ！",
+      "caption": "若い男性。高めで明るく、張りのある声。",
+      "sample": "[ecstatic, shouting]うおおお、最高だぁー！[laughing]みんな、盛り上がっていこうぜー！今日は、人生でいちばんの日だ！",
       "style": "[excited, shouting]{}",
+      "manner": "興奮しきった若者の絶叫。勢いがあり、笑い混じりで、語尾を跳ね上げて大きく叫ぶ。",
+      "tags": {
+        "open": "[ecstatic, shouting]{}",
+        "yell": "[excited, laughing shout]{}",
+        "big": "[ecstatic, screaming]<forceful>{}</forceful>",
+        "ouch": "[surprised, pained yelp]{}",
+        "down": "[exhausted, breathless]{}[long sigh]"
+      },
       "lines": {
-        "open": [
-          "いくぜ、いくぜー！",
-          "盛り上がってきたー！"
-        ],
-        "yell": [
-          "いえーい！",
-          "それー！"
-        ],
-        "big": [
-          "最高潮だー！"
-        ],
-        "ouch": [
-          "いたいって！",
-          "マジか！"
-        ],
-        "down": [
-          "もう無理……"
-        ]
+        "open": ["いくぜ、いくぜー！", "盛り上がってきたー！"],
+        "yell": ["いえーい！", "そぉれー！", "もういっちょー！"],
+        "big": ["最高潮だぁー！"],
+        "ouch": ["いったぁ！", "うわっ、マジか！"],
+        "down": ["もう、無理ぃ……"]
       }
     },
     "office": {
-      "caption": "気弱でまじめな会社員の若い男。少しあわてた声。",
-      "sample": "あの、すみません。急にそういうことをされると、とても困ります。やめてください。",
-      "style": "[nervous, shouting]{}",
+      "caption": "二十代後半の男性。中くらいの高さの、細く澄んだ声。",
+      "sample": "[panicked, flustered]ちょ、ちょっと待ってください！[sharp gasp]そういうのは困ります！本当に、やめてくださいってば！",
+      "style": "[panicked]{}",
+      "manner": "追い詰められた気弱な会社員。声が裏返りかけ、早口で、必死に叫ぶ。",
+      "tags": {
+        "open": "[panicked, trembling]{}",
+        "yell": "[desperate shout]{}",
+        "big": "[desperate, angry shouting]<forceful>{}</forceful>",
+        "ouch": "[pained yelp]{}",
+        "down": "[defeated, weak]{}[shaky exhale]"
+      },
       "lines": {
-        "open": [
-          "やめてください！",
-          "訴えますよ！"
-        ],
-        "yell": [
-          "えいっ！",
-          "このっ！"
-        ],
-        "big": [
-          "本気ですよ！"
-        ],
-        "ouch": [
-          "痛いです！",
-          "ひどい！"
-        ],
-        "down": [
-          "早退します……"
-        ]
+        "open": ["や、やめてください！", "訴えますよ！"],
+        "yell": ["えぇいっ！", "このぉっ！", "来ないでください！"],
+        "big": ["もう、本気ですよ！"],
+        "ouch": ["痛いっ！", "ひどいじゃないですか！"],
+        "down": ["早退、します……"]
       }
     },
     "lady": {
-      "caption": "落ち着いた大人の女性。はっきりした、気の強い声。",
-      "sample": "ちょっと、どういうつもりなの。いい加減にしないと、本気で怒りますよ。",
+      "caption": "三十代の女性。中くらいの高さの、芯のある澄んだ声。",
+      "sample": "[annoyed, sharp]ちょっと、どういうつもり？[scoffing]いい加減にしなさい！本気で怒るわよ！",
       "style": "[annoyed, sharp]{}",
+      "manner": "気の強い大人の女性。ぴしゃりと言い切り、いら立ちと見下しをはっきり抑揚に出す。",
+      "tags": {
+        "open": "[annoyed, sharp]{}",
+        "yell": "[sharp battle cry]{}",
+        "big": "[furious, commanding shout]<forceful>{}</forceful>",
+        "ouch": "[pained gasp]{}",
+        "down": "[exhausted, breathy]{}[long breathy sigh]"
+      },
       "lines": {
-        "open": [
-          "いい度胸ね！",
-          "怒りますよ！"
-        ],
-        "yell": [
-          "はいっ！",
-          "そこ！"
-        ],
-        "big": [
-          "お仕置きです！"
-        ],
-        "ouch": [
-          "痛っ！",
-          "何するの！"
-        ],
-        "down": [
-          "もう帰ります……"
-        ]
+        "open": ["いい度胸ね！", "怒るわよ！"],
+        "yell": ["はぁっ！", "そこよ！", "甘いわ！"],
+        "big": ["お仕置きよ！"],
+        "ouch": ["きゃっ！", "何するのよ！"],
+        "down": ["もう、帰るわ……"]
       }
     },
     "elder": {
-      "caption": "威厳のある初老の男。低く太い、よく通る声。会社の重役。",
-      "sample": "君は、自分が何をしているのか分かっているのかね。身の程を、教えてやろう。",
-      "style": "[commanding, stern]{}",
+      "caption": "六十代の男性。低く太い、重々しく響く声。",
+      "sample": "[stern, thunderous]若造が、身の程を知れ！[low growl]わしを誰だと思っておる！教育してやろう！",
+      "style": "[stern, commanding]{}",
+      "manner": "威厳のある老人の一喝。腹から響く低い声で、言葉を重く区切り、雷を落とすように怒鳴る。",
+      "tags": {
+        "open": "[stern, thunderous]{}",
+        "yell": "[gruff shout]{}",
+        "big": "[furious, thunderous roar]<forceful>{}</forceful>",
+        "ouch": "[pained grunt][furious]{}",
+        "down": "[shocked, hoarse, weak]{}[low groan]"
+      },
       "lines": {
-        "open": [
-          "身の程を知れ！",
-          "教育が必要だな。"
-        ],
-        "yell": [
-          "甘い！",
-          "ぬるいわ！"
-        ],
-        "big": [
-          "思い知れ！"
-        ],
-        "ouch": [
-          "ぐっ、貴様！",
-          "無礼者！"
-        ],
-        "down": [
-          "この私が……"
-        ]
+        "open": ["身の程を、知れぇい！", "教育が、必要だな。"],
+        "yell": ["甘いわ！", "ぬるい！", "ふんっ！"],
+        "big": ["思い知れぇい！"],
+        "ouch": ["ぐぬっ、貴様！", "無礼者ぉ！"],
+        "down": ["この、わしが……"]
       }
     },
     "joker": {
-      "caption": "不気味で芝居がかった、謎めいた道化の男。ねっとりとした、余裕のある声。",
-      "sample": "ようこそ、夜の舞台へ。切り札は、最後まで見せないものだよ。ふふふ。",
+      "caption": "三十代の男性。中くらいの高さの、ねっとりと絡みつく声。",
+      "sample": "[theatrical, sinister]さあさあ、ようこそ、夜の舞台へ！[low sinister chuckle]切り札は、最後まで見せないものさ。[laughing maniacally]",
       "style": "[theatrical, sinister]{}",
+      "manner": "狂気じみた道化。歌うように抑揚をつけ、ささやきと高笑いを行き来する、大げさな芝居口調。",
+      "tags": {
+        "open": "[theatrical, sinister, playful]{}",
+        "yell": "[playful, taunting shout]{}",
+        "big": "[maniacal, laughing shout]<forceful>{}</forceful>",
+        "ouch": "[amused, pained]{}",
+        "down": "[theatrical, breathless]{}[soft chuckle]"
+      },
       "lines": {
-        "open": [
-          "さあ、開演だ。",
-          "遊ぼうか。"
-        ],
-        "yell": [
-          "ほら！",
-          "そこだ！"
-        ],
-        "big": [
-          "切り札だ！"
-        ],
-        "ouch": [
-          "やるねえ！",
-          "おっと！"
-        ],
-        "down": [
-          "お見事……"
-        ]
+        "open": ["さあ、開演だぁ！", "遊ぼうか、お嬢さん。"],
+        "yell": ["ほぅら！", "そこだよ！", "あははっ！"],
+        "big": ["切り札だぁー！"],
+        "ouch": ["おぉっと！", "やるねえ！"],
+        "down": ["お見事、ブラボー……"]
+      }
+    },
+    "girl": {
+      "caption": "二十歳前後の女性。高めで明るく、やわらかい声。",
+      "sample": "[flustered, upset]もう、ひどーい！[sharp gasp]わたし、怒ったんだからね！覚悟してよね！",
+      "style": "[upset, energetic]{}",
+      "manner": "元気な若い女性。むきになって怒っていて、声がよくはずみ、高い声で感情いっぱいに叫ぶ。",
+      "tags": {
+        "open": "[pouting, angry, energetic]{}",
+        "yell": "[energetic battle cry]{}",
+        "big": "[furious, shouting]<forceful>{}</forceful>",
+        "ouch": "[surprised, pained squeal]{}",
+        "down": "[tearful, weak]{}[soft sob]"
+      },
+      "lines": {
+        "open": ["もう、怒ったんだから！", "覚悟してよね！"],
+        "yell": ["えーいっ！", "とりゃあっ！", "やぁっ！"],
+        "big": ["ぜったい、許さないんだからー！"],
+        "ouch": ["いったーい！", "きゃあっ！"],
+        "down": ["もう、だめぇ……"]
+      }
+    },
+    "empress": {
+      "caption": "三十代の女性。低めで艶のある、冷たく響く声。",
+      "sample": "[cold, contemptuous]その程度で、わたくしの前に立つつもり？[soft scornful laugh]身の程を、教えてあげるわ。[commanding]ひれ伏しなさい！",
+      "style": "[cold, contemptuous]{}",
+      "manner": "冷酷な女帝。余裕のある低い声で見下し、急に鋭く命じる。ゆっくりした言い回しと、鋭い叫びの落差が大きい。",
+      "tags": {
+        "open": "[cold, sinister, amused]{}",
+        "yell": "[sharp, contemptuous shout]{}",
+        "big": "[commanding, furious shouting]<forceful>{}</forceful>",
+        "ouch": "[pained gasp][furious]{}",
+        "down": "[shocked, breathless, trembling]{}"
+      },
+      "lines": {
+        "open": ["その首、経費で落としてあげる。", "無駄は、切り捨てるわ。"],
+        "yell": ["消えなさい！", "目障りよ！", "はぁっ！"],
+        "big": ["ひれ伏しなさい！", "すべて、削ってあげるわ！"],
+        "ouch": ["くっ……よくも！", "許さないわ！"],
+        "down": ["そんな……私が、赤字……？"]
+      }
+    },
+    "exec": {
+      "caption": "三十代の男性。低めで張りのある、なめらかな声。",
+      "sample": "[arrogant, sneering]おや、まだ立っているのか。[scornful chuckle]いいだろう、格の違いを見せてやる！[commanding]跪け！",
+      "style": "[arrogant, sneering]{}",
+      "manner": "傲慢なエリート。鼻で笑うような余裕のある口調から、一気に声を張り上げて威圧する。",
+      "tags": {
+        "open": "[arrogant, smug]{}",
+        "yell": "[fierce shout]{}",
+        "big": "[furious, roaring]<forceful>{}</forceful>",
+        "ouch": "[pained grunt][furious]{}",
+        "down": "[shocked, dying breath]{}[weak exhale]"
+      },
+      "lines": {
+        "open": ["格の違いを、見せてやろう。", "君の席は、もうないぞ。"],
+        "yell": ["遅い！", "散れ！", "無駄だァ！"],
+        "big": ["これが、決定事項だァ！", "跪けぇ！"],
+        "ouch": ["ぐあっ……貴様ぁ！", "なにっ！？"],
+        "down": ["ばかな……この、私が……"]
+      }
+    },
+    "guts": {
+      "caption": "三十代の男性。太く力強い、少しかすれた熱い声。",
+      "sample": "[fiery, roaring]うおおお！声が小さぁい！[laughing loudly]気合だ、気合が足りんのだぁー！",
+      "style": "[fiery, roaring]{}",
+      "manner": "熱血の猛者。腹の底から絶叫し、語尾を吠えるように伸ばす。とにかく声が大きく、熱い。",
+      "tags": {
+        "open": "[fiery, roaring]{}",
+        "yell": "[roaring battle cry]{}",
+        "big": "[furious, screaming roar]<forceful>{}</forceful>",
+        "ouch": "[pained grunt]{}",
+        "down": "[exhausted, hoarse, satisfied]{}[long exhale]"
+      },
+      "lines": {
+        "open": ["声が小さぁい！", "気合を、入れろぉー！"],
+        "yell": ["うおぉっ！", "どりゃあぁ！", "燃えろぉ！"],
+        "big": ["根性ぉー、全開だぁー！"],
+        "ouch": ["ぐおっ！", "効かぁん！"],
+        "down": ["燃え、尽きたぜ……"]
       }
     }
   }
