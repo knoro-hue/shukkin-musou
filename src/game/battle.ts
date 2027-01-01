@@ -522,17 +522,24 @@ export abstract class BattleFlow extends HomeFlow {
     }
     if (t >= MORPH.end) this.engage();
   }
-  /** 決めで武器を振った瞬間の、光と音 */
-  private sweep(power: number) {
-    const w = this.world,
-      p = this.player,
-      x = p.x + Math.sin(p.dir) * 0.7,
-      z = p.z + Math.cos(p.dir) * 0.7;
-    audio.sfx('swingHeavy', p.armed ?? undefined);
-    w.fx.blaze.sparks(x, 1.1, z, 24, p.element, 7, 0.9);
-    w.fx.blaze.streak(x, 1.1, z, 2.6, -0.6, p.element, 0.2, 0.02);
-    w.fx.addShake(0.1 + power * 0.2);
-    vibrate(20);
+  /** 勝った後、武器が先から魔力の光に戻って消える */
+  private dissolve() {
+    const held = this.player.weapon?.held,
+      B = this.world.fx.blaze,
+      el = this.player.element,
+      t = this.modeT - VICTORY.wait;
+    if (!held || this.waved || t < VICTORY.melt[0]) return;
+    if (held.shown) {
+      for (const m of held.muzzles) B.sparks(m.x, m.y, m.z, 3, el, 1.3, 1.1);
+      return;
+    }
+    this.waved = true;
+    for (const h of this.palms()) {
+      B.flare(h.x, h.y, h.z, 0.4, el, 0.3);
+      B.sparks(h.x, h.y, h.z, 16, el, 2.2, 1.3);
+    }
+    audio.cue('draw', 0.5);
+    vibrate(15);
   }
 
   /** 戦いの場を組み立てて、全員を立たせる */
@@ -881,7 +888,7 @@ export abstract class BattleFlow extends HomeFlow {
       p.heal(p.maxHp - hp);
     }
   }
-  /** 勝った後に、武器を振り終えたか */ private waved = false;
+  /** 勝った後に、武器が消え終えたか */ private waved = false;
   /** 前に言った決め台詞の番号 */ private boast = 0;
   /** 勝った後の段と、その進み具合 */
   protected get victory() {
@@ -910,25 +917,22 @@ export abstract class BattleFlow extends HomeFlow {
       audio.say(p.hero, `win-${this.boast + 1}`);
       this.ui.boast(L[this.boast]);
     }
-    if (!this.waved && this.modeT - VICTORY.wait >= SHOWS[p.styleId].arc - 0.05) {
-      this.waved = true;
-      this.sweep(0.6);
-    }
-    // 武器を振る間は引いて見せ、決めた顔と胸元まで寄る。下の戦績に隠れないよう、顔は画面の上へ置く
-    const c = Math.min(1, Math.max(0, (k * VICTORY.pose - 0.3) / 0.75)),
-      e = c * c * (3 - 2 * c),
+    this.dissolve();
+    // 斜めの遠くから回り込みながら、決めた顔と腕組みの正面へ寄る。下の戦績に隠れないよう、顔は画面の上へ置く
+    const c = Math.min(1, (k * VICTORY.pose) / (VICTORY.pose - 0.5)),
+      e = c * c * c * (c * (c * 6 - 15) + 10),
       h = p.model.height,
-      yaw = p.dir - VICTORY.slant;
+      V = VICTORY.cam,
+      mix = ([a, b]: readonly [number, number]) => a + (b - a) * e;
     w.cam.focus = {
-      // 右手の武器が切れないよう、少し武器の側を映す
-      x: p.x - Math.cos(p.dir) * 0.11 * e,
-      y: h - 0.37,
-      z: p.z + Math.sin(p.dir) * 0.11 * e,
-      dist: 3.1 - e * 0.95,
-      height: h - 0.33,
-      yaw,
+      x: p.x,
+      y: h * 0.56 + (h * 0.44 - 0.42) * e,
+      z: p.z,
+      dist: mix(V.dist),
+      height: h + mix(V.rise),
+      yaw: p.dir + mix(V.yaw),
       fov: 32,
-      shift: 0.17,
+      shift: 0.17 * e,
     };
     if (step !== 'RESULT_UI' || this.ui.menuOpen) return;
     if (b.practice || !b.fallen.length) {

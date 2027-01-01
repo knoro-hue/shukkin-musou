@@ -21,8 +21,12 @@ function turn(b: THREE.Object3D, q: THREE.Quaternion) {
   b.updateWorldMatrix(false, true);
 }
 const at = (b: THREE.Object3D) => b.getWorldPosition(new THREE.Vector3());
-/** 腕組みを、胸の下で組み直す。元の姿勢のひじと手首をずらし、2本の骨の長さを保って曲げ直す */
-export function crossArms(m: CharModel, limbs: Record<'L' | 'R', Limb>, curl: number) {
+/** 腕組みを、胸の下で組み直す。k は効かせる度合い。元の姿勢のひじと手首をずらし、2本の骨の長さを保って曲げ直す */
+export function crossArms(m: CharModel, limbs: Record<'L' | 'R', Limb>, curl: number, k = 1) {
+  const moved = (['L', 'R'] as const).flatMap((s) =>
+      [`arm${s}1`, `arm${s}2`, `hand${s}`, `fing${s}1`, `fing${s}2`].map((n) => m.bone[n]),
+    ),
+    was = moved.map((b) => b.quaternion.clone());
   m.group.updateMatrixWorld(true);
   const turned = m.group.getWorldQuaternion(new THREE.Quaternion()),
     size = m.height / 1.6;
@@ -59,4 +63,6 @@ export function crossArms(m: CharModel, limbs: Record<'L' | 'R', Limb>, curl: nu
     turn(hand, Q1.setFromUnitVectors(at(tip).sub(at(hand)).normalize(), dir));
     turn(hand, Q1.setFromAxisAngle(dir, roll * s));
   }
+  // 組み始めは、いまの姿勢からなめらかに移る
+  if (k < 1) moved.forEach((b, i) => b.quaternion.slerp(was[i], 1 - k));
 }

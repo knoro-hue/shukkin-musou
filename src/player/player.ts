@@ -29,7 +29,7 @@ import { ELEMENT, imbued, INFUSE, type ElementDef } from '../config/elements';
 import { Special } from './special';
 import type { P3 } from '../render/blaze';
 import { Trail } from '../render/trail';
-import { SHOWS } from '../config/flourish';
+import { crossArms } from '../render/crossarm';
 import type { Form } from '../render/vrm';
 import { graspOf, Held } from '../render/held';
 import { heroModel, suitName } from '../render/models';
@@ -357,14 +357,30 @@ export class Player {
       m.pose(S.idle, this.w.time, 10);
       return;
     }
-    // 武器をひと振りして、決めの姿で止まる。止まった後は、息づかいも、まばたきも入れない
-    const { mien, turn } = VICTORY,
-      { win } = SHOWS[this.styleId],
-      k = Math.min(1, t / VICTORY.still);
-    held?.equip();
+    // 武器を魔力に戻して消し、素手で腕を組む。組み終えた後は、息づかいも、まばたきも入れない
+    const { mien, still, arms, curl, melt, cross } = VICTORY,
+      go = ([a, b]: readonly [number, number]) => {
+        const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
+        return k * k * (3 - 2 * k);
+      },
+      gone = go(melt),
+      k = go(cross);
+    if (held?.shown) {
+      held.strict = false;
+      if (gone < 1) held.grow(1 - gone);
+      else {
+        held.show(false);
+        m.grasp = 'open';
+      }
+    }
+    if (t < cross[0]) {
+      m.pose(S.idle, this.w.time, 10);
+      return;
+    }
     m.speech = { vowels: [0, 0, 0, 0, 0], mien };
-    m.nod = [mien.chin * k, -turn * k, mien.tilt * k];
-    this.keyed(`key:${win}`, Math.min(t, VICTORY.still));
+    m.nod = [mien.chin * k, 0, mien.tilt * k];
+    m.pose('fold', still, k < 1 ? 9 : 999);
+    crossArms(m, arms, curl, k);
   }
   /** 向きを変える。max はこのコマで回れる角度 */
   face(dir: number, max: number) {

@@ -1,3 +1,4 @@
+import type { Limb } from '../render/crossarm';
 import { BAND_MIEN } from './cutkeys';
 import type { Mien } from '../render/mien';
 import type { OutfitId } from './heroes';
@@ -119,14 +120,24 @@ export const CHAIN = {
 /** 被弾でのけぞる角度の上限。腰から順に、背骨・胸・首・頭 */
 export const RECOIL = { spine: 0.16, torso: 0.18, neck: 0.12, head: 0.2 };
 
-/** 勝った後の流れ（秒）。wait：とどめの余韻 → pose：上半身に寄って決め台詞 → 戦績の画面 */
+/** 勝った後の流れ（秒）。wait：とどめの余韻 → pose：武器を魔力に戻して消し、腕を組んで決める → 戦績の画面 */
 export const VICTORY = {
   wait: 0.75,
   /** しまった武器が、鞘の位置へ落ち着くまで */ settle: 0.14,
-  pose: 2.3,
-  /** 武器を振って、決めの姿で止まる時点（秒）。ここから先は動かさない */ still: 1.05,
-  /** カメラを正面から外す角度と、顔をカメラへ戻す角度（rad） */ slant: -0.38,
-  turn: -0.16,
+  pose: 2.7,
+  /** 武器が先から魔力に戻り始める時点と、消え終わる時点（秒） */ melt: [0.25, 0.75] as const,
+  /** 腕を組み始める時点と、組み終わる時点（秒） */ cross: [0.7, 1.4] as const,
+  /** 腕組みの姿を止める時点（素材の秒） */ still: 0.9,
+  /** 腕組み。左手を右の腕にそっと乗せ、右手は左のひじの内側へ入れる */ arms: {
+    L: { elbow: [0.02, -0.19, 0.02], wrist: [-0.02, -0.08, 0.055], point: [-0.9, -0.25, -0.5], roll: 0.3 },
+    R: { elbow: [0.02, -0.19, 0], wrist: [0.04, -0.12, 0.012], point: [-1, 0.1, -0.2], roll: 0 },
+  } as Record<'L' | 'R', Limb>,
+  /** 添えた手の、指の曲げ（rad） */ curl: 0.4,
+  /** カメラ。斜めの遠くから回り込み、正面へ寄る。[始まり, 終わり] */ cam: {
+    yaw: [-1.05, 0] as const,
+    dist: [4.6, 1.78] as const,
+    rise: [0.35, -0.38] as const,
+  },
   /**
    * 決め顔。眉を寄せ、あごを引いてにらむ。目の形は元のモデルのまま大きく残す。
    * 目つきを鋭くする部品を強くかけると、目がつぶれて別人に見える
