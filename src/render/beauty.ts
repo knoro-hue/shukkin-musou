@@ -24,9 +24,11 @@ export const HAIR_LAYER = 5;
  * 決めの場面だけの、胸のふくらみ。腕を組むと胸元が平らに見えるので、肌も服も同じ量だけ前へ出し、面の向きもそれに合わせて影を付ける。
  * 数は立ち姿での場所（m）。[左右, 高さ, 広がり, 高さの広がり, 前へ出す量]
  */
-const SWELL = [0.064, 1.122, 0.046, 0.05, 0.034].map((v) => v.toFixed(4)),
+const SWELL = [0.064, 1.122, 0.046, 0.05, 0.05].map((v) => v.toFixed(4)),
   SWELL_GLSL = `
-float swell(vec3 p){ vec2 q = vec2((abs(p.x) - ${SWELL[0]}) / ${SWELL[2]}, (p.y - ${SWELL[1]}) / ${SWELL[3]}); if (q.y < 0.) q.y *= 1.35; return exp(-dot(q, q)) * smoothstep(.0, .05, p.z * uFront) * ${SWELL[4]} * uStage; }
+float swell(vec3 p){ vec2 q = vec2((abs(p.x) - ${SWELL[0]}) / ${SWELL[2]}, (p.y - ${SWELL[1]}) / ${SWELL[3]}); if (q.y < 0.) q.y *= 1.5; return exp(-dot(q, q)) * smoothstep(.0, .05, p.z * uFront) * ${SWELL[4]} * uStage; }
+/** 帯とコルセットは胸と同じくらい前へ出ていて、胸が平らに見える元になる。決めの場面だけ、胴を細く絞る */
+float tuck(vec3 p){ float k = (p.y - 1.) / .05; return exp(-k * k) * smoothstep(.16, .12, abs(p.x)) * uStage; }
 `;
 const ART_VERT = {
   head: `varying vec3 vArt, vArtN; uniform float uArt, uFront, uStage; uniform vec4 uEyeM;${SWELL_GLSL}`,
@@ -38,7 +40,7 @@ const ART_VERT = {
     q.x *= 1. - jaw * .075; vec2 o = vec2(abs(q.x) - 1., q.y - .02); float g = exp(-dot(o * vec2(.95, 1.15), o * vec2(.95, 1.15)) * 1.5) * smoothstep(-1.2, -.5, q.z * uFront); q.y += o.y * g * .085; q.x += sign(q.x) * o.x * g * .05; transformed = uEyeM.xyz + q * uEyeM.w;`
       : ''
   } }
-  ${face ? '' : 'transformed.z += swell(position) * uFront; transformed.y += swell(position) * .18;'}
+  ${face ? '' : 'transformed.z += swell(position) * uFront; transformed.y += swell(position) * .18; float tk = tuck(position); transformed.x *= 1. - tk * .07; transformed.z -= max(position.z * uFront - .02, 0.) * uFront * tk * .24;'}
   vArt = transformed; vArtN = normal;`,
 };
 const PARS = `varying vec3 vArt, vArtN; uniform float uArt, uFront; uniform vec4 uEyeM, uIris; uniform vec3 uKey, uAcc; uniform sampler2D uHairZ; uniform vec2 uProj;

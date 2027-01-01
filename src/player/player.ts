@@ -386,7 +386,7 @@ export class Player {
       return;
     }
     m.speech = { vowels: [0, 0, 0, 0, 0], mien };
-    m.nod = [mien.chin * k, 0, mien.tilt * k];
+    m.nod = [mien.chin * k, -VICTORY.glance * k, mien.tilt * k];
     m.pose('fold', still, k < 1 ? 9 : 999);
     crossArms(m, arms, curl, k);
     // 静かな息づかい。胸が上下し、腕と肩がそれに付いていく。顔の向きは動かさない

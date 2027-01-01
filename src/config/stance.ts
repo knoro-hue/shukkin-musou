@@ -138,10 +138,11 @@ export const VICTORY = {
     R: { elbow: [0.02, -0.22, 0], wrist: [0.04, -0.158, 0.018], point: [-1, 0.1, -0.2], roll: 0 },
   } as Record<'L' | 'R', Limb>,
   /** 添えた手の、指の曲げ（rad） */ curl: 0.4,
-  /** 胸を張る傾き（rad） */ arch: 0.13,
+  /** 胸を張る傾き（rad） */ arch: 0.17,
+  /** 横向きの体から、カメラへ振り返る首の向き（rad） */ glance: 0.42,
   /** 息づかい。1回の長さ（秒）と、胸の傾き（rad） */ breath: { sec: 3.8, lift: 0.02 },
   /** カメラ。斜めの遠くから回り込み、顔と胸の厚みが見える斜め前で止まる。[始まり, 終わり] */ cam: {
-    yaw: [-1.5, -0.86] as const,
+    yaw: [-1.6, -1.08] as const,
     dist: [4.6, 1.78] as const,
     rise: [0.35, -0.38] as const,
   },
