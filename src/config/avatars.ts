@@ -15,7 +15,6 @@ export interface AvatarDef {
   cut: 'f' | 'm';
   tall: number;
   /** まつ毛と目のふちの線の色。素材の色のままでは困るときだけ書く */ lash?: string;
-  /** 毛先の長さと向きのばらつき（0〜1）。切りそろえた短い髪が、1枚の板に見えるのを防ぐ */ tuft?: number;
   /** 素材の太い毛束を、細い束に編み直す */ recut?: boolean;
   /** 編み直すときの切り方。back は頭の真ん中から後ろへ出てよい長さ（m）、eyes は目にかかる前髪を残す割合 */ trim?: {
     back: number;
@@ -44,7 +43,6 @@ export const AVATARS = {
     recut: true,
     // 素材の青紫を、くまに見えない深さまで落とす
     lash: '#3b1c66',
-    tuft: 0.35,
     name: '紅音',
     read: 'アカネ',
     en: 'Design',

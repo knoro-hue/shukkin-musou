@@ -214,7 +214,9 @@ export class CharModel {
   /** 主人公や話し相手。いつも近くで見る */ portrait = false;
   /** カメラから遠い。面を細かくしても見分けがつかないので、元の形で描く */ distant = false;
   private refine() {
-    const on = NEAR.on && this.portrait && !this.distant && !!this.far;
+    // 仕立て直した服は、もう面が細かい。さらに4倍にしても見た目は変わらず、描く量だけ増える
+    const rough = (this.near.index?.count ?? 0) < 15_000 * 3,
+      on = NEAR.on && this.portrait && !this.distant && !!this.far && rough;
     if (on === this.fine) return;
     this.fine = on;
     const g = on ? smoothShape(this.near) : this.near;

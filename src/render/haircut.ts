@@ -7,8 +7,8 @@ import * as THREE from 'three';
 const CUT = {
   /** 細い束の幅（m） */ wide: 0.0075,
   /** 1本の帯から作る束の数の上限 */ most: 6,
-  /** 長さ方向の刻み（m）と、その数の範囲 */ step: 0.014,
-  rows: [7, 20] as const,
+  /** 長さ方向の刻み（m）と、その数の範囲 */ step: 0.021,
+  rows: [6, 13] as const,
   /** となりの束と重ねる割合 */ lap: 1.75,
   /** 短くする割合の最大。前髪は目にかからない程度に散らす */ short: 0.13,
 };
@@ -171,7 +171,6 @@ export function recut(
         [-1, 0],
         [0, 1],
         [1, 0],
-        [0, -0.6],
       ] as const) {
         C.copy(c)
           .addScaledVector(q.a, x * w)
@@ -191,9 +190,10 @@ export function recut(
         }
       }
       if (!j) continue;
-      const [p0, q0] = [base + (j - 1) * 4, base + j * 4];
-      for (let k = 0; k < 4; k++) {
-        const e = (k + 1) % 4;
+      const [p0, q0] = [base + (j - 1) * 3, base + j * 3];
+      // 外から見える2面だけを張る。裏は両面塗りで足りる
+      for (let k = 0; k < 2; k++) {
+        const e = k + 1;
         I.push(p0 + k, q0 + k, p0 + e, p0 + e, q0 + k, q0 + e);
       }
     }
