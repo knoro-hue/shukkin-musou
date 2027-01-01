@@ -46,6 +46,14 @@
         text-indent: 0.36em;
         text-shadow: 0 1px 4px #060b14;
       }
+      /* 数字の幅をそろえ、進んでも左右に揺れないようにする */
+      #boot b {
+        font-size: 26px;
+        font-weight: 200;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.06em;
+        text-indent: 0.06em;
+      }
       #boot img {
         width: min(92vw, 52vh);
         margin-bottom: 7vh;
@@ -59,6 +67,7 @@
       <div style="width: 260px; height: 3px; background: #ffffff30; overflow: hidden">
         <i style="display: block; height: 100%; background: #e8f4fb; transform: scaleX(0); transform-origin: left"></i>
       </div>
+      <b>0.00%</b>
       <span>NOW LOADING</span>
     </div>
     <script type="module" src="/src/main.ts"></script>

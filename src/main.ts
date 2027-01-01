@@ -25,17 +25,39 @@ try {
   const boot = document.getElementById('boot'),
     bar = boot?.querySelector('i'),
     text = boot?.querySelector('span'),
+    rate = boot?.querySelector('b');
+  let goal = 0,
+    now = 0,
+    was = performance.now();
+  const paint = () => {
+      if (bar) bar.style.transform = `scaleX(${now})`;
+      if (rate) rate.textContent = `${(now * 100).toFixed(2)}%`;
+    },
+    // 実際に進んだ所まで、数字と棒をなめらかに追わせる。進んでいないのに先へは行かない
+    chase = (t: number) => {
+      if (!boot?.isConnected) return;
+      now += (goal - now) * (1 - Math.exp(-Math.max(0, t - was) / 90));
+      was = t;
+      paint();
+      requestAnimationFrame(chase);
+    },
     // 場所や中身の名前は出さない。何をしているかだけを、英語で短く見せる
     show = (k: number, what: string) => {
-      if (bar) bar.style.transform = `scaleX(${k})`;
+      goal = Math.max(goal, Math.min(1, k));
       if (text) text.textContent = what ? `${what} LOADING` : 'READY';
     };
+  requestAnimationFrame(chase);
   show(0.02, 'DATA');
   // 本体は素材を使いながら組み立つので、素材がそろってから読み込む
   await loadKit((k) => show(0.02 + k * 0.38, 'DATA'));
   show(0.4, 'CHARACTER');
   const { boot: start } = await import('./boot');
   await start(root, (k, what) => show(0.45 + k * 0.55, what));
+  // 100.00% を見せてから、幕を外す
+  show(1, '');
+  now = 1;
+  paint();
+  await new Promise((go) => setTimeout(go, 180));
   boot?.remove();
 } catch (err) {
   console.error(err);

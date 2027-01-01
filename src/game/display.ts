@@ -177,15 +177,15 @@ export class Display {
    * 技の光や残像は、隠れたまま待っている。初めて見せる瞬間に、描画装置の側の用意で止まらないよう、画面の外で一度だけ描いておく。
    * 数個ずつ進め、間で go を確かめる。go を渡さなければ、幕の裏などで一度に済ませる
    */
-  async rehearse(scene: THREE.Scene, roots: THREE.Object3D[], cam: THREE.Camera, go?: () => boolean) {
+  async rehearse(scene: THREE.Scene, roots: THREE.Object3D[], cam: THREE.Camera, go?: (k: number) => boolean, per = 4) {
     const L: THREE.Object3D[] = [];
     for (const g of roots)
       g.traverse((o) => {
         if (materials(o).length && !this.drilled.has(o)) L.push(o);
       });
-    for (let i = 0; i < L.length; i += go ? 4 : L.length) {
-      if (go && !go()) return false;
-      this.drill(scene, L.slice(i, go ? i + 4 : L.length), cam);
+    for (let i = 0; i < L.length; i += go ? per : L.length) {
+      if (go && !go(i / L.length)) return false;
+      this.drill(scene, L.slice(i, go ? i + per : L.length), cam);
       if (go) await new Promise((done) => setTimeout(done, 16));
     }
     return true;
@@ -287,16 +287,17 @@ export class Display {
   }
   private met = new WeakSet<object>();
   /** 組み立てたプログラムは、初めて使うときにも中身の確かめで待たされる。少しずつ先に済ませる。go が false を返したらやめる */
-  async meet(go: () => boolean) {
-    for (const p of [...(this.renderer.info.programs ?? [])] as unknown as (Kept & {
+  async meet(go: (k: number) => boolean) {
+    const L = [...(this.renderer.info.programs ?? [])] as unknown as (Kept & {
       isReady(): boolean;
       getUniforms(): unknown;
-    })[]) {
+    })[];
+    for (const [i, p] of L.entries()) {
       if (this.met.has(p) || p.usedTimes < 1 || !p.isReady()) continue;
       this.met.add(p);
       p.getUniforms();
       await new Promise((done) => setTimeout(done, 16));
-      if (!go()) return false;
+      if (!go((i + 1) / L.length)) return false;
     }
     return true;
   }

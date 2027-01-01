@@ -529,13 +529,19 @@ export class Game extends MenuFlow {
     progress(0.8, 'CHARACTER');
     this.toTitle();
     await this.startVrm();
+    progress(0.83, 'CHARACTER');
     await this.foresee().catch((e) => console.warn(e));
     // 題名の絵が覆っていて、遊び始めるまで1コマも描かれない。最初の1コマと技の光も、ここで済ませる
-    progress(0.95, 'EFFECT');
+    progress(0.87, 'EFFECT');
     await new Promise((done) => setTimeout(done, 0));
     this.draw();
-    await this.display.meet(() => true);
-    await this.display.rehearse(this.world.scene, this.effects, this.world.cam.cam);
+    // 細かく区切って進め、進み具合の数字を止めない
+    const step = (from: number, to: number) => (k: number) => {
+      progress(from + (to - from) * k, 'EFFECT');
+      return true;
+    };
+    await this.display.meet(step(0.88, 0.94));
+    await this.display.rehearse(this.world.scene, this.effects, this.world.cam.cam, step(0.94, 1), 16);
     progress(1, '');
     audio.preload();
     requestAnimationFrame((t) => {
