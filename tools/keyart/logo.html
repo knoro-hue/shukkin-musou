@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8" /><title>題名の字</title>
+<!-- 題名の字を、透けた絵として描く。tools/keyart/README.md の手順で public/title/logo.webp にする -->
+<style>
+  @font-face { font-family: m; src: url(/@fs/tmp/fonts/ZenOldMincho-Bold.ttf); }
+  @font-face { font-family: l; src: url(/@fs/tmp/fonts/Rajdhani-SemiBold.ttf); }
+  body { margin: 0; background: transparent; }
+</style>
+<svg width="1290" height="640" viewBox="0 0 1290 640" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="a" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" /><stop offset=".42" stop-color="#eef4ff" /><stop offset=".5" stop-color="#8fa9e8" />
+      <stop offset=".56" stop-color="#d9e6ff" /><stop offset=".8" stop-color="#fff" /><stop offset="1" stop-color="#ffc9a0" />
+    </linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe9b8" /><stop offset=".3" stop-color="#c98a3c" /><stop offset=".5" stop-color="#fff3d0" /><stop offset=".72" stop-color="#b9742c" /><stop offset="1" stop-color="#ffe2a6" />
+    </linearGradient>
+    <linearGradient id="s" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4cc4ff" stop-opacity="0" /><stop offset=".35" stop-color="#9fe2ff" /><stop offset=".6" stop-color="#fff" /><stop offset="1" stop-color="#ff8a4c" stop-opacity="0" />
+    </linearGradient>
+    <filter id="b" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="26" /></filter>
+    <filter id="c" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="7" /></filter>
+    <g id="t" font-family="m" font-weight="700" text-anchor="middle" transform="skewX(-7)">
+      <text x="262" y="300" font-size="262">出</text>
+      <text x="506" y="318" font-size="250">勤</text>
+      <text x="808" y="372" font-size="352">戦</text>
+      <text x="1126" y="352" font-size="290">記</text>
+    </g>
+  </defs>
+  <use href="#t" fill="#0a0626" stroke="#0a0626" stroke-width="70" stroke-linejoin="round" filter="url(#b)" opacity=".9" />
+  <use href="#t" fill="#7a5bff" stroke="#7a5bff" stroke-width="30" stroke-linejoin="round" filter="url(#c)" opacity=".85" />
+  <path d="M40 452 Q640 372 1262 418 Q640 398 40 452Z" fill="url(#s)" stroke="url(#s)" stroke-width="12" filter="url(#c)" />
+  <use href="#t" fill="#120a36" stroke="#120a36" stroke-width="30" stroke-linejoin="round" />
+  <use href="#t" fill="url(#g)" stroke="url(#g)" stroke-width="15" stroke-linejoin="round" />
+  <use href="#t" fill="#1a1048" stroke="#1a1048" stroke-width="7" stroke-linejoin="round" />
+  <use href="#t" fill="url(#a)" stroke="url(#a)" stroke-width="2.5" />
+  <path d="M40 452 Q640 384 1262 418 Q640 396 40 452Z" fill="url(#s)" />
+  <g font-family="l" font-weight="600" text-anchor="middle">
+    <text x="600" y="520" font-size="58" letter-spacing="19" fill="#0a0626" stroke="#0a0626" stroke-width="16" stroke-linejoin="round" opacity=".8" filter="url(#c)">PUNCH IN, FIGHT ON</text>
+    <text x="600" y="520" font-size="58" letter-spacing="19" fill="#fff">PUNCH IN, FIGHT ON</text>
+  </g>
+  <text x="1130" y="522" font-family="m" font-weight="700" font-size="60" text-anchor="middle" fill="#ffe2ae" stroke="#120a36" stroke-width="12" paint-order="stroke" stroke-linejoin="round">（仮）</text>
+</svg>

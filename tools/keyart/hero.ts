@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { VICTORY } from '../../src/config/stance';
-import type { WeaponId } from '../../src/config/weapons';
 import { crossArms } from '../../src/render/crossarm';
 import { bookHalf, weaponGeometry } from '../../src/render/arsenal';
 import { GLOSS, metalMaterial } from '../../src/render/materials';
@@ -74,45 +73,45 @@ await save('hero-n', s, cam);
 s.overrideMaterial = null;
 m.group.visible = false;
 
-// 武器：主人公の背後に、扇のように浮かべる
-interface Put {
-  id: WeaponId;
-  p: [number, number, number];
-  r: [number, number, number];
-  k: number;
-  flip?: boolean;
-}
-const SET: [string, Put[]][] = JSON.parse(q.get('set') ?? 'null') ?? [
-  ['ice', [{ id: 'harisen', p: [-0.1, 1.05, -0.7], r: [0, 0.5, 0.62], k: 1.25 }]],
-  [
-    'wind',
-    [
-      { id: 'rulers', p: [0.12, 1.12, -0.6], r: [0, -0.4, -0.5], k: 1.35 },
-      { id: 'rulers', p: [0.16, 0.98, -0.55], r: [0, -0.4, -1.02], k: 1.35 },
-    ],
-  ],
-  ['bolt', [{ id: 'stapler', p: [-0.47, 0.72, 0.25], r: [0.2, 0.9, 0.9], k: 1.5 }]],
-  ['fire', [{ id: 'fists', p: [0.43, 0.6, 0.35], r: [0.3, -0.6, 0.4], k: 1.7 }]],
-  ['dark', [{ id: 'psy', p: [-0.42, 0.36, 0.45], r: [0.5, 0.5, 0.25], k: 1.5 }]],
-];
-for (const [name, L] of SET) {
-  const g = new THREE.Group();
-  for (const w of L) {
-    const o = new THREE.Group();
-    if (w.id === 'psy')
-      for (const side of [1, -1] as const) {
-        const half = new THREE.Mesh(bookHalf(side, 0, 3), metalMaterial(THREE.DoubleSide));
-        half.rotation.y = -side * 0.3;
-        o.add(half);
-      }
-    else o.add(new THREE.Mesh(weaponGeometry(w.id, 0, 3), metalMaterial(THREE.DoubleSide)));
-    o.position.set(...w.p);
-    o.rotation.set(w.r[0], w.r[1], w.r[2], 'ZYX');
-    o.scale.setScalar(w.k);
-    g.add(o);
-  }
+// 武器：1つずつ、長い向きを縦にして、画面いっぱいに写す。置き方は compose.py で決める
+const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
+flat.position.z = 10;
+flat.updateMatrixWorld(true);
+for (const id of ['harisen', 'rulers', 'stapler', 'fists', 'psy'] as const) {
+  const o = new THREE.Group(),
+    metal = () => metalMaterial(THREE.DoubleSide);
+  if (id === 'psy')
+    for (const side of [1, -1] as const) {
+      const half = new THREE.Mesh(bookHalf(side, 0, 3), metal());
+      half.rotation.y = -side * 0.3;
+      o.add(half);
+    }
+  else o.add(new THREE.Mesh(weaponGeometry(id, 0, 3), metal()));
+  const size = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()),
+    ax = (['x', 'y', 'z'] as const).slice().sort((a, b) => size[b] - size[a]),
+    unit = (a: 'x' | 'y' | 'z') => new THREE.Vector3(+(a === 'x'), +(a === 'y'), +(a === 'z')),
+    Y = unit(ax[0]),
+    X = unit(ax[1]),
+    Z = X.clone().cross(Y),
+    g = new THREE.Group(),
+    turned = new THREE.Group();
+  turned.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z).transpose());
+  turned.add(o);
+  g.add(turned);
+  g.rotation.y = id === 'psy' ? 0 : 0.35;
   s.add(g);
-  await save(`w-${name}`, s, cam);
+  g.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(g),
+    c = b.getCenter(new THREE.Vector3()),
+    d = b.getSize(new THREE.Vector3()),
+    h = Math.max(d.y, (d.x * H) / W) * 0.52;
+  flat.top = h;
+  flat.bottom = -h;
+  flat.right = (h * W) / H;
+  flat.left = -flat.right;
+  flat.updateProjectionMatrix();
+  g.position.sub(c);
+  await save(`w-${id}`, s, flat);
   s.remove(g);
 }
 document.title = 'done';

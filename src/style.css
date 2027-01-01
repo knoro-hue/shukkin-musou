@@ -2062,48 +2062,129 @@ button {
 }
 #logo {
   position: absolute;
-  top: 15cqh;
+  top: calc(var(--st) + 2.5cqh);
   left: 4cqw;
   width: auto;
   text-align: center;
   pointer-events: none;
   right: 4cqw;
 }
-#logo b {
+#logo img {
   display: block;
-  font: 700 min(17cqw, 14cqh) / 1.1 var(--mincho);
-  letter-spacing: 0.08em;
-  color: #fff;
-  text-shadow:
-    0 0 4px #060b1490,
-    0 0 34px #2d6f9c;
+  width: min(100%, 50cqh);
+  margin: auto;
 }
-#logo b,
+
 .pop.word,
 #combo,
 #rank b {
   paint-order: stroke fill;
 }
-#logo span {
-  display: inline-block;
-  margin-top: 10px;
-  padding: 7px 26px;
-  border-block: 1px solid var(--line);
-  background: linear-gradient(90deg, #0a152400, var(--pane) 20% 80%, #0a152400);
-  font: 500 15px var(--gothic);
-  letter-spacing: 0.16em;
+/* 題名の1枚絵。起動の直後と、その次の一覧の後ろに敷く */
+.sheet.cover::before,
+.sheet.front::before {
+  content: none;
 }
-#logo i {
-  font: 500 16px var(--gothic);
-  font-style: normal;
-  text-shadow: 0 0 5px #000;
+.sheet.front:not(.dim):not(.dark):not(.pick):not(.hub) {
+  background:
+    linear-gradient(#060b1420 20%, #060b14a0 52%, #060b14f0 74%),
+    url('/title/cover.webp') 50% 30% / cover;
 }
-#logo .en {
+.sheet.cover:not(.dim):not(.dark):not(.pick):not(.hub) {
+  padding: 0;
+  overflow: hidden;
+  background: var(--void);
+}
+.cover > .main {
   display: block;
-  margin-bottom: 8px;
-  letter-spacing: 0.4em;
+  overflow: visible;
+}
+.cover > .side {
+  display: none;
+}
+.sheet.cover > .main > .keyart {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  background:
+    linear-gradient(#060b1400 62%, #060b14d8 88%, var(--void)),
+    url('/title/cover.webp') 50% 30% / cover;
+  transform-origin: 48% 32%;
+  animation: loom 16s ease-in-out infinite alternate;
+}
+@keyframes loom {
+  to {
+    transform: scale(1.06);
+  }
+}
+.cover .logo {
+  margin: 0;
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sb) + 25cqh);
+  width: min(96cqw, 56cqh);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+/* 枠も地も付けず、字と光だけで見せる */
+.cover :is(.go, .rights) {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: none;
+  border: 0;
   color: #fff;
-  text-shadow: 0 0 5px #000;
+}
+.cover .go {
+  bottom: calc(var(--sb) + 14cqh);
+  min-width: 72cqw;
+  min-height: 68px;
+  font: 700 31px/1 var(--mincho);
+  letter-spacing: 0.42em;
+  text-indent: 0.42em;
+  text-shadow:
+    0 0 3px var(--void),
+    0 0 16px #6fb8ff,
+    0 0 34px #3d7cff;
+  animation: breathe 1.7s ease-in-out infinite alternate;
+}
+/* 字の下を走る、細い光 */
+.cover .go::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 6px;
+  height: 2px;
+  background: linear-gradient(90deg, #7fc8ff00, #d8f0ff 50%, #7fc8ff00);
+}
+@keyframes breathe {
+  to {
+    opacity: 0.58;
+  }
+}
+.cover .go:active {
+  animation: none;
+  text-shadow: 0 0 22px #fff;
+}
+.cover .rights {
+  bottom: calc(var(--sb) + 6.4cqh);
+  min-width: 150px;
+  min-height: 46px;
+  font: 500 16px/1 var(--gothic);
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+  text-shadow: 0 1px 4px var(--void);
+}
+.cover small {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--sb) + 2.6cqh);
+  text-align: center;
+  font: 400 14px/1 var(--latin);
+  letter-spacing: 0.08em;
+  color: var(--mid);
 }
 .set {
   display: flex;
@@ -2143,12 +2224,14 @@ button {
 }
 .help {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 6px 12px;
   font: 500 15px var(--gothic);
   align-items: center;
+  overflow-wrap: anywhere;
 }
 .help b {
+  overflow-wrap: normal;
   color: var(--ice);
   border-left: 2px solid var(--line);
   background: linear-gradient(90deg, var(--glass), transparent);

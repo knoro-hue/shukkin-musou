@@ -28,21 +28,30 @@
         z-index: 99;
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 12px;
         align-items: center;
-        justify-content: center;
-        background: #060b14;
+        justify-content: flex-end;
+        padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 9vh);
+        background:
+          linear-gradient(#060b1400 62%, #060b14d8 88%, #060b14),
+          url('/title/cover.webp') 50% 30% / cover,
+          #060b14;
         color: #e8f4fb;
-        font: 500 16px sans-serif;
+        font: 500 15px sans-serif;
         letter-spacing: 0.1em;
+        text-shadow: 0 1px 4px #060b14;
+      }
+      #boot img {
+        width: min(92vw, 52vh);
+        margin-bottom: 7vh;
       }
     </style>
   </head>
   <body>
     <div id="app"></div>
     <div id="boot">
-      <b style="font-size: 30px">出勤戦記（仮）</b>
-      <div style="width: 260px; height: 3px; background: #1b3550; overflow: hidden">
+      <img src="/title/logo.webp" alt="出勤戦記（仮）" />
+      <div style="width: 260px; height: 3px; background: #ffffff30; overflow: hidden">
         <i style="display: block; height: 100%; background: #e8f4fb; transform: scaleX(0); transform-origin: left"></i>
       </div>
       <span>読み込み中</span>

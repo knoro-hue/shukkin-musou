@@ -88,8 +88,23 @@ export interface NightActions {
   cuddle(): void;
   repay(): boolean;
 }
+/** 題名の字の絵 */
+const LOGO = `${import.meta.env.BASE_URL}title/logo.webp`;
 /** メニューの中身：題名・主人公選び・設定・自宅・結果 */
 export class Ui extends TestUi {
+  /** 起動して最初の1枚絵。スタートを押すと、題名の一覧へ進む */
+  cover(go: () => void) {
+    const again = () => this.cover(go);
+    this.open(
+      `<div class="keyart"></div><img class="logo" src="${LOGO}" alt="${WORLD.title}${WORLD.titleNote}"><button class="go" data-a="go">スタート</button><button class="rights" data-a="rights">権利表記</button><small>&copy;2027 ${WORLD.title}</small>`,
+      'cover',
+      { go, rights: () => this.credits(again, '権利表記') },
+    );
+  }
+  /** 題名の絵で画面が覆われ、奥の街を描かなくてよいか */
+  get covered() {
+    return !!this.sheet?.el.matches('.cover, .front');
+  }
   title(a: MenuActions, run: Kept | null, shelf: Kept | null, s: Settings) {
     const again = () => this.title(a, run, shelf, s),
       kept = (plus: boolean) => [run, shelf].some((q) => q?.plus === plus),
@@ -107,13 +122,13 @@ export class Ui extends TestUi {
         armed = id;
       },
       el = this.open(
-        `<div id="logo"><em class="en">Punch in, fight on</em><b>${WORLD.title}</b><i>${WORLD.titleNote}</i><br><span>平社員、本日も出勤。</span></div>
+        `<div id="logo"><img src="${LOGO}" alt="${WORLD.title}${WORLD.titleNote}"></div>
       ${run ? `<button class="btn main" data-a="cont">つづきから<small>${run.note}</small></button>` : `<button class="btn main" data-a="new">${name.new}</button>`}
       ${shelf ? `<button class="btn" data-a="other">${shelf.plus ? '強くての続き' : 'ふつうの続き'}<small>${shelf.note}</small></button>` : ''}
       <div class="row">${run ? `<button class="btn" data-a="new">${name.new}</button>` : ''}<button class="btn" data-a="plus">${name.plus}</button></div>
       <div class="row"><button class="btn" data-a="style">キャラ設定</button><button class="btn" data-a="test">テストモード</button></div>
       <div class="row"><button class="btn" data-a="roster">エグゼクティブ名簿</button><button class="btn" data-a="set">設定</button></div>`,
-        '',
+        'front',
         {
           cont: () => a.continueRun(),
           other: () => a.other(),
@@ -703,9 +718,9 @@ export class Ui extends TestUi {
     );
   }
   /** 素材の出典。README を見ない人にも伝わるように、ゲームの中にも出す */
-  private credits(back: () => void) {
+  private credits(back: () => void, head = '素材の出典') {
     this.open(
-      `<h2>素材の出典</h2><div class="help">${TEXT.credits.map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
+      `<h2>${head}</h2><div class="help">${TEXT.credits.map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
       'dark help-sheet',
       { back },
     );

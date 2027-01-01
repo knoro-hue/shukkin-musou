@@ -76,8 +76,16 @@ export abstract class MenuFlow extends BattleFlow {
         note: `${r.life.plus ? '強くて　' : ''}${dateOf(r.life.day).text}・第${weekOf(r.life.day)}週　月給${yen(r.life.pay)}`,
         plus: !!r.life.plus,
       };
-    this.ui.title(this.actions, note(store.data.run), note(store.data.shelf), store.data.settings);
+    const menu = () => this.ui.title(this.actions, note(store.data.run), note(store.data.shelf), store.data.settings);
+    // 1枚絵は、起動して最初の1回だけ。検証（?debug）では飛ばす
+    if (this.greeted) menu();
+    else
+      this.ui.cover(() => {
+        this.greeted = true;
+        menu();
+      });
   }
+  private greeted = /[?&]debug/.test(location.search) && !/[?&]cover/.test(location.search);
 
   /** はじめの服装 */
   protected outfit(): OutfitId {

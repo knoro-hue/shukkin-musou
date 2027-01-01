@@ -608,8 +608,8 @@ export class Game extends MenuFlow {
       this.ui.update(real);
     }
     const t1 = performance.now();
-    // 止めている間は絵が変わらない。設定の反映のために、ときどきだけ描いて端末を休ませる
-    const idle = this.paused && !this.glass && !this.outside && now - this.drawnAt < 400;
+    // 題名の絵の裏は描かない。止めている間は絵が変わらない。設定の反映のために、ときどきだけ描いて端末を休ませる
+    const idle = this.ui.covered || (this.paused && !this.glass && !this.outside && now - this.drawnAt < 400);
     if (!this.veiled && !idle) {
       this.drawnAt = now;
       this.draw();
