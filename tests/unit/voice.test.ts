@@ -108,8 +108,8 @@ describe('声', () => {
   });
   it('どの技にも、1つずつ違う短い詠唱と決め台詞がある', () => {
     const all = Object.values(VERSES).flat();
-    expect(all).toHaveLength(27);
-    expect(new Set(all.map((q) => q.chant)).size).toBe(27);
+    expect(all).toHaveLength(25);
+    expect(new Set(all.map((q) => q.chant)).size).toBe(25);
     // 斬る瞬間は黙る技もある
     const said = all.map((q) => q.release).filter(Boolean);
     expect(new Set(said).size).toBe(said.length);

@@ -1,3 +1,4 @@
+import { chips } from '../config/debuffs';
 import { AVATAR } from '../render/vrm';
 import { Atlas } from '../render/textures';
 import * as THREE from 'three';
@@ -18,7 +19,7 @@ import { ITEMS } from '../config/items';
 import { held, itemNote } from '../life/items';
 import { coachOf } from '../life/coach';
 import { buyShard, light } from '../life/crystal';
-import { audio, setVibrate, vibrate } from '../audio/audio';
+import { audio } from '../audio/audio';
 import type { BossId } from '../config/bosses';
 import { TEXT } from '../config/dialogue';
 import { carry, floorName, inHall } from '../config/hall';
@@ -30,7 +31,7 @@ import { STARTERS } from '../config/heroes';
 import { WEAPONS, type GearId } from '../config/weapons';
 import { angDiff, clamp, turnTo } from '../core/math';
 import { Mob, type Foe } from '../battle/foe';
-import { brief } from '../config/moves';
+import { detail } from '../config/moves';
 import type { FightView } from '../ui/command';
 import { Input } from '../input/input';
 import { equip } from '../life/life';
@@ -65,6 +66,14 @@ import { Display } from './display';
 import { MenuFlow } from './menu';
 
 /** 時間が流れる場面。ほかの場面では体の動きだけを進める */
+/** 命令の一覧の札に出す、武器の短い名前 */
+const ARM_SHORT: Record<GearId, string> = {
+  psy: '魔導書',
+  fists: '革拳',
+  rulers: '双刀',
+  harisen: '太刀',
+  stapler: '魔銃',
+};
 const LIVE: Mode[] = ['play', 'dead', 'reveal', 'ending', 'lift', 'victory'];
 /** 1回に進める時間の上限。低fpsでも速度と当たり判定を変えない */
 
@@ -204,7 +213,6 @@ export class Game extends MenuFlow {
       const F = this.world.fight;
       if (this.mode === 'play' && !this.paused && F?.phase === 'command' && !F.lesson) this.rearm(id);
     };
-    this.ui.onTarget = () => this.world.fight?.aim(null);
     this.ui.onPunch = () => this.punch();
     this.ui.onGrab = () => {
       const t = this.talkTarget;
@@ -454,7 +462,6 @@ export class Game extends MenuFlow {
     audio.setVolume(s.volume);
     audio.voice.on = s.voice;
     this.world.fx.shakeOn = s.shake;
-    setVibrate(s.vibrate);
     this.ui.mirror(s.leftHand, s.fold);
     this.world.cam.hand = s.leftHand ? -1 : 1;
     this.display.setParts(s.parts);
@@ -563,13 +570,12 @@ export class Game extends MenuFlow {
     if (early(ms, store.data.settings.cap)) return;
     this.last = now;
     if (document.hidden) return;
-    const m = this.meter.add(ms),
-      seen = store.data.settings.fps || this.dojo.on;
+    const m = this.meter.add(ms);
     if (m)
       journal.note(
         `${m.fps}fps 最低${m.low} 計算${m.calc} 描画${m.draw} ${this.display.state} 音${sounding.n} ${this.where()}`,
       );
-    if (m || !seen) this.ui.fps(seen && m ? `${m.fps}fps` : null);
+    if (m) this.ui.fps(`${m.fps}fps`);
     const t0 = performance.now();
     const real = steady(ms);
     if (!this.veiled) this.display.clock(ms);
@@ -995,7 +1001,7 @@ export class Game extends MenuFlow {
               bare: false,
               hp: p.hp / p.maxHp,
               guard: 0,
-              ills: '',
+              ills: chips(p.buff),
               on: false,
               me: true,
             },
@@ -1054,8 +1060,6 @@ export class Game extends MenuFlow {
       lesson: F.lesson,
       phase: F.phase,
       style: p.styleId,
-      target: F.target.name,
-      many: w.living.length > 1,
       attack: F.attack.name,
       gear: p.own as GearId,
       arms: F.lesson
@@ -1063,13 +1067,13 @@ export class Game extends MenuFlow {
         : STARTERS.map((id) => ({
             id,
             style: WEAPONS[id].style,
-            name: WEAPONS[id].name,
+            name: ARM_SHORT[id],
             lv: armState(this.life, id).rank,
           })),
       techs: F.techs.map((m) => ({
         m,
         el: m.element ?? elementOf(p.styleId),
-        note: brief(m),
+        more: detail(p.styleId, m),
         cost: F.cost(m),
         ok: !F.blocked({ kind: 'tech', m }),
       })),
@@ -1085,7 +1089,7 @@ export class Game extends MenuFlow {
       punch: PAWS.punch.note,
       cat: w.cat.name,
       flee: F.canFlee,
-      order: F.order(6).map((f) => ({ name: f === 'cat' ? w.cat.name : f ? f.name : '自分', me: !f || f === 'cat' })),
+      order: F.order(5).map((f) => ({ name: f === 'cat' ? w.cat.name : f ? f.name : '自分', me: !f || f === 'cat' })),
     };
   }
   /** 殴りかかれる相手。話せる人か、18階ですぐそばを歩く社員 */
@@ -1220,7 +1224,6 @@ export class Game extends MenuFlow {
         this.crestN = w.stage.lightCrests(n);
         if (this.crestN > before) {
           audio.sfx('crest');
-          vibrate(20);
         }
         if (this.crestT > 2.1) {
           this.ui.toast(TEXT.crest, 2);

@@ -580,12 +580,7 @@ export class Ui extends TestUi {
   }
   /** play は遊んでいる途中か。操作の説明・姿・やり直し・終了も、ここにまとめる */
   settings(a: MenuActions, s: Settings, back: () => void, play = false) {
-    const sw = (
-      k: 'voice' | 'shake' | 'vibrate' | 'leftHand' | 'fxaa' | 'fps',
-      label: string,
-      on = 'オン',
-      off = 'オフ',
-    ) =>
+    const sw = (k: 'voice' | 'shake' | 'leftHand' | 'fxaa', label: string, on = 'オン', off = 'オフ') =>
       `<div class="set">${label}<button class="btn sw ${s[k] ? 'on' : ''}" data-a="${k}">${s[k] ? on : off}</button></div>`;
     const lv = Math.round(s.volume * 5),
       draw = () => {
@@ -607,10 +602,6 @@ export class Ui extends TestUi {
             document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
           ).then(draw, () => this.toast('この環境では全画面にできません', 1.8));
         },
-        fps: () => {
-          s.fps = !s.fps;
-          draw();
-        },
         fxaa: () => {
           s.fxaa = !s.fxaa;
           draw();
@@ -625,10 +616,6 @@ export class Ui extends TestUi {
         },
         shake: () => {
           s.shake = !s.shake;
-          draw();
-        },
-        vibrate: () => {
-          s.vibrate = !s.vibrate;
           draw();
         },
         leftHand: () => {
@@ -663,7 +650,7 @@ export class Ui extends TestUi {
       `<h2>${play ? '設定' : '環境設定'}</h2>
       <h3>画質</h3>${KINDS.map((k) => `<div class="set">${PARTS[k]}<button class="btn sw on" data-a="q-${k}">${GRADE3[s.parts[k]]}</button></div>`).join('')}<div class="set">上限fps<button class="btn sw on" data-a="cap">${s.cap}</button></div>${sw('fxaa', '輪郭をなめらかに（FXAA）')}${sw('shake', '強い光と反転')}
       <h3>音</h3><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div>${sw('voice', '声')}
-      <h3>操作と表示</h3>${sw('leftHand', '利き手（画面を左右反転）', '左利き', '右利き')}${sw('vibrate', '振動（対応端末のみ）')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${sw('fps', 'fpsの表示')}${play ? `<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div><div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="again">画面を再読み込み</button><button class="btn" data-a="cred">素材の出典</button></div>${play ? '<div class="row"><button class="btn" data-a="help">操作</button><button class="btn" data-a="mark">属性</button></div><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>' : ''}<button class="btn main" data-a="back">もどる</button>`,
+      <h3>操作と表示</h3>${sw('leftHand', '利き手（画面を左右反転）', '左利き', '右利き')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${play ? `<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div><div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="again">画面を再読み込み</button><button class="btn" data-a="cred">素材の出典</button></div>${play ? '<div class="row"><button class="btn" data-a="help">操作</button><button class="btn" data-a="mark">属性</button></div><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>' : ''}<button class="btn main" data-a="back">もどる</button>`,
       'dark',
       acts,
     );

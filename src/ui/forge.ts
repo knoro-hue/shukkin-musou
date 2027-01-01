@@ -18,7 +18,7 @@ import { CATS } from '../config/cats';
 import { myCat } from '../life/cats';
 import { FX, GRADES } from '../config/affix';
 import type { Oracle } from '../render/oracle';
-import { audio, vibrate } from '../audio/audio';
+import { audio } from '../audio/audio';
 import { yen, type Life } from '../life/life';
 import { ITEM_IDS, ITEMS, STORES, type ItemId, type StoreId } from '../config/items';
 import { held, itemNote } from '../life/items';
@@ -183,12 +183,10 @@ export abstract class ForgeUi extends BoardUi {
     o.brew(best, (c) => {
       if (c === 'rise') {
         audio.sfx('crest');
-        vibrate(40);
         return;
       }
       audio.sfx('break');
       audio.sfx(best === 3 ? 'clear' : best === 2 ? 'perfect' : 'pickup');
-      vibrate(best === 3 ? [40, 40, 40, 40, 160] : 30);
       done();
     });
   }

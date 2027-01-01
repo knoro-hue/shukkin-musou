@@ -1,5 +1,5 @@
 import { frame, shoulder } from '../render/framing';
-import { audio, vibrate } from '../audio/audio';
+import { audio } from '../audio/audio';
 import { PLAIN_LIGHT, type Element } from '../config/look';
 import { firstHit, lastHit, SEAL, type Beat, type SpecialDef } from '../config/specials';
 import { STAGES, type Stage } from '../config/acts';
@@ -350,7 +350,6 @@ export class Special {
     const { w, target: T } = this;
     this.hurt(dmg, true, false, late);
     w.hitProps(T.x, T.z, r * 0.6, 60);
-    vibrate([40, 30, 120]);
     w.fx.shock(T.x, 1.2, T.z);
     this.ended = true;
     w.fx.slow(0.22, this.fin.slow);

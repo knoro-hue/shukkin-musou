@@ -158,11 +158,10 @@ describe('壁', () => {
 
 describe('気力と闘気', () => {
   it('強い技ほど、威力も、たまる闘気も大きい。1気力あたりの威力は2を下回らない', () => {
-    for (const L of Object.values(TIERS))
-      L.forEach((t, i) => {
-        expect(t.dmg / t.cost).toBeGreaterThan(2);
-        if (i) expect(t.dmg).toBeGreaterThan(L[i - 1].dmg);
-      });
+    TIERS.forEach((t, i) => {
+      expect(t.dmg / t.cost).toBeGreaterThan(2);
+      if (i) expect(t.dmg).toBeGreaterThan(TIERS[i - 1].dmg);
+    });
     // 最終奥義は闘気100。2回分までためられる
     expect([FURY.arte, FURY.top]).toEqual([100, 200]);
   });

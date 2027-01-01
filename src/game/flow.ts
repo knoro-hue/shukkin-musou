@@ -6,7 +6,7 @@ import { peopleMaps } from '../render/people';
 import { streetPhotos } from '../render/photo';
 import { JERK } from '../config/street';
 import { WEAPONS } from '../config/weapons';
-import { audio, vibrate } from '../audio/audio';
+import { audio } from '../audio/audio';
 import { Boss } from '../battle/bosses';
 import { World } from '../combat/world';
 import { LIFE, type Outcome } from '../config/life';
@@ -545,7 +545,6 @@ export abstract class Flow {
     this.ui.way(null);
     this.ui.tag(null);
     audio.sfx('elevator');
-    vibrate(20);
     this.ui.elevator(true, title, sub);
     const tk = ++this.token,
       { hp, gauge } = this.player;
@@ -774,7 +773,6 @@ export abstract class Flow {
       good = r.pay > 0 || r.rating > 0;
     if (show) this.ui.report(r);
     audio.sfx(good ? 'clear' : r.pay < 0 || r.rating < 0 ? 'guard' : 'ui');
-    if (!good && r.pay < 0) vibrate(40);
     return r;
   }
 }

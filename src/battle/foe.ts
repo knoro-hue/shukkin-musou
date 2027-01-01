@@ -2,7 +2,7 @@ import { voiceKind, type VoiceKind } from '../config/voice';
 import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
 import { CRAFT } from '../config/crafts';
-import { DEBUFFS, DEBUFF_IDS, SEAL_REST, type DebuffId } from '../config/debuffs';
+import { chips, EFFECTS, SEAL_REST, wane, type EffectId, type Worn } from '../config/debuffs';
 import type { KeyId } from '../config/keys';
 import { CRASH } from '../config/battle';
 import { WEAK, WEAK_RIVAL, type ElementId } from '../config/elements';
@@ -102,7 +102,7 @@ export class Foe {
   weak: ElementId | null = null;
   /** 残りの手番 */ burn = { n: 0, dmg: 0 };
   chillN = 0;
-  /** 技で付けられた弱体の、残りの手番（config/debuffs.ts） */ readonly ill: Partial<Record<DebuffId, number>> = {};
+  /** 技で付けられた弱体の、残りの手番（config/debuffs.ts） */ ill: Worn = {};
   private bled = 0;
   /** 次に大技封じが掛かるまで */ private sealRest = 0;
   t = Math.random() * 5;
@@ -279,27 +279,24 @@ export class Foe {
   }
 
   /** 弱体を付ける。dmg は出血の元になる威力。掛からなければ false */
-  weaken(id: DebuffId, dmg: number): boolean {
+  weaken(id: EffectId, dmg: number): boolean {
     if (!this.alive || (id === 'seal' && this.sealRest)) return false;
-    if (id === 'seal') this.sealRest = DEBUFFS.seal.n + SEAL_REST;
-    if (id === 'bleed') this.bled = Math.max(this.ill.bleed ? this.bled : 0, dmg * DEBUFFS.bleed.k);
-    this.ill[id] = DEBUFFS[id].n;
+    if (id === 'seal') this.sealRest = EFFECTS.seal.n + SEAL_REST;
+    if (id === 'bleed') this.bled = Math.max(this.ill.bleed ? this.bled : 0, dmg * EFFECTS.bleed.k);
+    this.ill[id] = EFFECTS[id].n;
     return true;
   }
   /** 掛かっている弱体の倍率。無ければ 1 */
-  worn(id: 'atk' | 'def' | 'slow') {
-    return this.ill[id] ? DEBUFFS[id].k : 1;
+  worn(id: 'atk' | 'def' | 'slow' | 'late' | 'tech' | 'crush') {
+    return this.ill[id] ? EFFECTS[id].k : 1;
   }
-  /** 手番が終わった。弱体の残りを1つ減らす */
+  /** 手番が終わった */
   wane() {
-    for (const id of DEBUFF_IDS) if (this.ill[id]) this.ill[id]!--;
+    wane(this.ill);
     if (this.sealRest) this.sealRest--;
   }
-  /** 名札に出す、弱体の短い名前 */
   get ills() {
-    return DEBUFF_IDS.filter((id) => this.ill[id])
-      .map((id) => `${DEBUFFS[id].chip}${this.ill[id]}`)
-      .join(' ');
+    return chips(this.ill);
   }
   /** この手番に出す技。大技を封じられている間は、ふつうの技だけになり、大技の順番は後へずれる */
   plan(): FoeAct {
@@ -348,7 +345,7 @@ export class Foe {
     this.guard = this.maxGuard;
     this.hp = this.maxHp;
     this.burn.n = this.burn.dmg = this.chillN = this.sealRest = this.bled = 0;
-    for (const id of DEBUFF_IDS) delete this.ill[id];
+    this.ill = {};
     this.dir = this.dirToPlayer;
     this.model.present();
     this.sync(0);
@@ -420,7 +417,13 @@ export class Foe {
     this.hush = h.hush ?? 0;
     this.taken = h.dmg * (this.broken ? BREAK.mul : 1);
     if (!this.w.practice) this.hp = Math.max(h.spare ? Math.min(1, this.hp) : this.floor, this.hp - this.taken);
-    if (this.hp > 0 && !this.broken && !this.w.practice && !this.w.fight?.lesson && (this.guard -= h.crush) <= 0)
+    if (
+      this.hp > 0 &&
+      !this.broken &&
+      !this.w.practice &&
+      !this.w.fight?.lesson &&
+      (this.guard -= h.crush * this.worn('crush')) <= 0
+    )
       this.crumble();
     // 前の一撃の反応がまだなら、いまの一撃とまとめて1回だけ反応する
     if (this.late) h = { ...h, down: h.down || this.late.h.down, knock: Math.max(h.knock, this.late.h.knock) };

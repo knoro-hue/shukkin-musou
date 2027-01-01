@@ -2,7 +2,7 @@ import { FINISH_FEEL } from '../config/finish';
 import type { FinishPlan } from '../render/finishvfx';
 import { Vector3 } from 'three';
 import { audio } from '../audio/audio';
-import { DEBUFFS } from '../config/debuffs';
+import { effect, EFFECTS } from '../config/debuffs';
 import { GIFT } from '../config/arms';
 import { flurry, STYLES, type MoveDef } from '../config/moves';
 import { CASTS, PUNCH, type CastCue, type CastKey, type CastLine } from '../config/esper';
@@ -963,8 +963,8 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
         o.chill();
         w.events.popup('硬直', o.x, o.model.height + 0.7, o.z, 'perfect');
       }
-      if (hit && last && m.weaken && o.weaken(m.weaken, o.taken)) {
-        const d = DEBUFFS[m.weaken];
+      if (hit && last && m.effect && !effect(m.effect).self && o.weaken(m.effect, o.taken)) {
+        const d = EFFECTS[m.effect];
         F.later(0.45, () => {
           if (!o.alive) return;
           w.events.popup(d.name, o.x, o.model.height + 1, o.z, 'perfect');
@@ -972,6 +972,18 @@ export function blow(F: Fight, q: Beat, i: number, f: Foe, tech: boolean, span: 
           audio.sfx('warn');
         });
       }
+    }
+    // 自分への強化は、技の終わりに1度だけ掛かる
+    if (tech && final && m.effect && effect(m.effect).self && !w.practice) {
+      const d = EFFECTS[m.effect];
+      // この手番の終わりに1つ減るので、1つ多く入れる
+      p.buff[m.effect] = d.n + 1;
+      F.later(0.45, () => {
+        w.events.popup(d.name, p.x, 2.5, p.z, 'perfect');
+        w.fx.blaze.circle(p.x, 0.03, p.z, 1.5, p.hue, 0.8, 4);
+        w.fx.blaze.converge(p.x, 1.2, p.z, 20, 2, p.hue);
+        audio.sfx('heal');
+      });
     }
     if (fist && !tech) {
       w.fx.hitStop(fist.hit);

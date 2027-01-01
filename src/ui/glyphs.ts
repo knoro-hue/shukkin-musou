@@ -177,12 +177,11 @@ const ELEMENT_ART: Record<ElementId, string> = {
     line('M-27 -7H10a8.5 8.500 0 1 0 -8.500 -8.500', 5) +
     line('M-22 5H19a7.500 7.500 0 1 1 -7.500 7.500', 5) +
     line('M-27 17H-2a6 6 0 1 1 -6 6', 5),
-  earth:
-    '<path d="M-28 22 -17 -6 -5 -12 3 22z"/><path d="M1 -2 9 -24 20 -15 28 22H8z"/>' +
-    '<path d="M-5 -12 3 22H-9l-2 -20zM20 -15 28 22H19l-3 -24z" fill="var(--in)" opacity="0.55"/>',
   light:
     '<path d="M0 -31 5.500 -5.500 31 0 5.500 5.500 0 31 -5.500 5.500 -31 0 -5.500 -5.500z"/>' +
     [45, 135, 225, 315].map((r) => at('<path d="M-2.400 -11 0 -23 2.400 -11z"/>', r)).join(''),
+  // 欠けた月と、吸い込まれる影
+  dark: '<path d="M8 -29A29 29 0 1 0 29 9 23 23 0 1 1 8 -29z"/><path d="M14 -15 16.500 -7.500 24 -5 16.500 -2.500 14 5 11.500 -2.500 4 -5 11.500 -7.500z" fill="var(--in)"/>',
 };
 /** 絵の色と、内側の明るい色 */
 const ELEMENT_INK: Record<ElementId, [string, string]> = {
@@ -190,8 +189,8 @@ const ELEMENT_INK: Record<ElementId, [string, string]> = {
   water: ['#8fdcff', '#ffffff'],
   bolt: ['#b9a8ff', '#ffffff'],
   wind: ['#8ff0c0', '#ffffff'],
-  earth: ['#d9b07a', '#fff0d0'],
   light: ['#ffe48a', '#ffffff'],
+  dark: ['#b07cff', '#f0dcff'],
 };
 export const elementGlyph = (id: ElementId) =>
   `<svg class="el" viewBox="-32 -32 64 64" fill="currentColor" style="color:${ELEMENT_INK[id][0]};--in:${ELEMENT_INK[id][1]}" role="img" aria-label="${ELEMENT[id].mark}属性">${ELEMENT_ART[id]}</svg>`;

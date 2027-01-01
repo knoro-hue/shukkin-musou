@@ -30,14 +30,12 @@ export interface Settings {
   volume: number;
   /** 声 */ voice: boolean;
   shake: boolean;
-  vibrate: boolean;
   /** 左利き：画面の並びを左右反転する */ leftHand: boolean;
   /** 行き先の案内を畳んでいる */ fold: boolean;
   /** 人・技・地面・建物それぞれの画質 */ parts: Parts;
   /** 画質の始めの設定の版 */ tuned: number;
   /** 1秒に描く枚数の上限 */ cap: Cap;
   /** 輪郭のギザギザをならす */ fxaa: boolean;
-  /** 1秒に描いた枚数を画面に出す */ fps: boolean;
 }
 interface SaveData {
   version: 1;
@@ -63,14 +61,12 @@ const defaults = (): SaveData => ({
     volume: 0.7,
     voice: true,
     shake: true,
-    vibrate: true,
     leftHand: false,
     fold: false,
     parts: { ...FIRST_PARTS },
     tuned: 3,
     cap: 60,
     fxaa: true,
-    fps: false,
   },
   look: null,
   style: structuredClone(PLAIN_STYLE),

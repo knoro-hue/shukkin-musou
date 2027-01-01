@@ -2,7 +2,7 @@ import { restShapes } from '../render/smooth';
 import { signed, yen } from '../life/life';
 import { tire } from '../life/fatigue';
 import * as THREE from 'three';
-import { audio, vibrate } from '../audio/audio';
+import { audio } from '../audio/audio';
 import { Boss, Joker, summonBoss } from '../battle/bosses';
 import { Mob, type Foe } from '../battle/foe';
 import { DROPS } from '../config/arms';
@@ -100,7 +100,8 @@ const VOICE_OF = {
   water: 'el.ice',
   bolt: 'el.bolt',
   wind: 'el.wind',
-  earth: 'el.earth',
+  rock: 'el.earth',
+  dark: 'el.earth',
   light: 'el.light',
 } as const;
 /** エンカウント戦：元の場所を隠して戦いの場へ移り、終わると結果を反映して戻る */
@@ -376,7 +377,6 @@ export abstract class BattleFlow extends HomeFlow {
         w.fx.flash = 0.3;
         this.story.struck = q.a;
         audio.sfx('heavy', T.arm);
-        vibrate([30, 20, 60]);
       }
       if (this.modeT >= at + T.keep) this.shut();
     } else if (b.step === 'shut') {
@@ -533,7 +533,6 @@ export abstract class BattleFlow extends HomeFlow {
         B.sparks(p.x, top, p.z, 26, el, 4, 1);
         w.fx.flash = 0.16;
         audio.cue('draw', 0.6);
-        vibrate([20, 20, 40]);
       }
     }
     const held = p.weapon?.held,
@@ -567,7 +566,6 @@ export abstract class BattleFlow extends HomeFlow {
         audio.cue(VOICE_OF[el.kind], 1);
         audio.cue('draw', 0.8);
         audio.cue('boom', 0.5);
-        vibrate([30, 20, 90]);
       }
       // 現れた後も、構えている間はまとい続ける
       const calm = Math.max(0, 1 - Math.max(0, t - MORPH.grown) / 1.1);
@@ -600,7 +598,6 @@ export abstract class BattleFlow extends HomeFlow {
       if (!this.gust) {
         this.gust = true;
         audio.cue('el.wind', 0.9);
-        vibrate(15);
       }
       blizzard(this.world.fx, this.player.x, this.player.z, this.player.dir, this.melted, k, this.modeT, dt);
       if (k > 1.5) this.waved = true;
@@ -619,7 +616,6 @@ export abstract class BattleFlow extends HomeFlow {
     for (const h of this.palms()) B.flare(h.x, h.y, h.z, 0.4, el, 0.3);
     audio.cue(VOICE_OF[el.kind], 0.8);
     audio.cue('draw', 0.5);
-    vibrate(15);
   }
 
   /** 戦いの場を組み立てて、全員を立たせる */
@@ -928,7 +924,6 @@ export abstract class BattleFlow extends HomeFlow {
     w.fx.slow(0.2, 0.7);
     w.fx.impact = 0.15;
     w.fx.papers(f.x, 2, f.z, 24, 0xffffff, 9);
-    vibrate([60, 40, 120]);
     if (f.fixed) {
       this.unveil(f);
       return;
@@ -1029,7 +1024,7 @@ export abstract class BattleFlow extends HomeFlow {
       this.ui.boast(L[this.boast]);
     }
     this.dissolve();
-    // 斜めの遠くから回り込みながら、決めた顔と腕組みの正面へ寄る。下の戦績に隠れないよう、顔は画面の上へ置く
+    // 遠くから回り込みながら、決めた顔と腕組みの斜め前へ寄る。下の戦績に隠れないよう、顔は画面の上へ置く
     const c = Math.min(1, (k * VICTORY.pose) / (VICTORY.pose - 0.5)),
       e = c * c * c * (c * (c * 6 - 15) + 10),
       h = p.model.height,
@@ -1324,7 +1319,6 @@ export abstract class BattleFlow extends HomeFlow {
         audio.sfx('heavy');
         w.fx.dust(f.x, f.z, 0);
         B.light(f.x, f.z, 4, el.a, 1.2);
-        vibrate(14);
       }
       cam.focus =
         k < 0.5
@@ -1375,7 +1369,6 @@ export abstract class BattleFlow extends HomeFlow {
         audio.sfx('break');
         audio.sfx('shout');
         audio.say(f.voice, 'big');
-        vibrate([50, 30, 120]);
         const s = billOf(f.key)!;
         this.ui.entrance(s, f.name, f.lv, `#${new THREE.Color(el.a).getHexString()}`);
       }
@@ -1483,7 +1476,6 @@ export abstract class BattleFlow extends HomeFlow {
       this.finRate *= FINISHER.easierPerFail;
       this.fin = FINISHER.start;
       audio.sfx('heavy');
-      vibrate(80);
       this.player.hp = Math.max(1, this.player.hp - FINISHER.failDmg);
       this.ui.toast(TEXT.finisherFail, 1.4);
       this.modeT = 0;
@@ -1494,7 +1486,6 @@ export abstract class BattleFlow extends HomeFlow {
     if (this.modeT < 0.5) return;
     this.fin += FINISHER.perTap;
     audio.sfx('push');
-    vibrate(10);
     this.ui.finisher(Math.min(1, this.fin), true);
     if (this.fin >= 1) {
       this.ui.finisher(null);
@@ -1553,7 +1544,6 @@ export abstract class BattleFlow extends HomeFlow {
     else if (this.mode === 'focus' && this.modeT > 0.6 && this.focus && !this.focus.done) {
       const r = this.focus.tap();
       audio.sfx(r === 'perfect' ? 'perfect' : r === 'good' ? 'push' : 'guard');
-      vibrate(r === 'miss' ? 30 : 12);
       this.ui.focus(this.focus, null, r);
     } else if (this.mode === 'ending' && this.modeT > 1.5) this.yearEnd();
   }

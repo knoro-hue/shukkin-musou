@@ -1,5 +1,6 @@
+import { EFFECTS, wane } from '../config/debuffs';
 import { FINISH_PHASES } from '../config/finish';
-import { audio, vibrate } from '../audio/audio';
+import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
 import type { FoeAct } from '../config/enemies';
 import { ITEMS, type ItemId } from '../config/items';
@@ -114,6 +115,7 @@ export class Fight {
     this.director.crowd = () => this.w.living;
     this.director.zoom = STANCES[this.p.styleId].cam;
     this.director.bound = this.w.stage.def.theme === 'akiba' ? 99 : 8.4;
+    this.p.buff = {};
     this.p.lives = this.p.fx('revive') ? 1 : 0;
     this.p.gauge = Math.max(this.p.gauge, ZEAL.start + (this.p.has('zeal1') ? BOOST.start : 0));
   }
@@ -139,8 +141,8 @@ export class Fight {
       if (t.key === PAL) continue;
       const f = t.key ? this.foeOf(t.key)! : null;
       t.pace = f
-        ? (f.pace * crowd) / Math.max(f.chillN ? AILMENT.slow : 1, f.worn('slow'))
-        : this.p.arm.speed * this.p.nimble * (this.p.flowing ? 1.12 : 1);
+        ? (f.pace * crowd) / Math.max(f.chillN ? AILMENT.slow : 1, f.worn('slow'), f.worn('late'))
+        : this.p.arm.speed * this.p.nimble * (this.p.flowing ? 1.12 : 1) * (this.p.buff.haste ? EFFECTS.haste.k : 1);
     }
     if (!this.target.alive && live.length) this.target = this.nearest();
   }
@@ -412,7 +414,7 @@ export class Fight {
     const { p, w } = this;
     this.guarding = false;
     this.rounds++;
-    p.addGauge(ZEAL.turn);
+    p.addGauge(ZEAL.turn + (p.buff.reload ? EFFECTS.reload.k : 0));
     // 結晶盤の体力：手番ごとに少し戻る
     const well = Math.min(p.maxHp - p.hp, p.maxHp * p.traits.regen);
     if (well >= 1) {
@@ -435,6 +437,11 @@ export class Fight {
       f = this.target;
     this.phase = 'watch';
     p.vivid = c.kind === 'tech' || c.kind === 'special';
+    p.primed = 1;
+    if (c.kind === 'tech' && p.buff.focus) {
+      p.primed = EFFECTS.focus.k;
+      delete p.buff.focus;
+    }
     let weight: number = WEIGHT.attack;
     if (c.kind === 'attack') {
       w.events.tutorial('command');
@@ -472,13 +479,14 @@ export class Fight {
       w.events.popup('守りを固めた', p.x, 2.5, p.z, 'word');
       audio.sfx('guard');
       audio.cue('el.light', 0.7);
-      vibrate(25);
       yield* this.wait(0.95, () => p.model.pose('shieldUp', w.time, 16));
     } else {
       this.onFlee();
       yield* this.wait(9);
       return;
     }
+    p.primed = 1;
+    wane(p.buff);
     this.phase = 'watch';
     this.engage([]);
     if (p.cheerN) p.cheerN--;

@@ -391,17 +391,3 @@ class AudioEngine {
   }
 }
 export const audio = new AudioEngine();
-
-/** 非対応端末や設定オフでは何もしない */
-let vibrateOn = true;
-export const setVibrate = (on: boolean) => {
-  vibrateOn = on;
-};
-export function vibrate(ms: number | number[]) {
-  if (!vibrateOn) return;
-  try {
-    navigator.vibrate?.(ms);
-  } catch {
-    /* 非対応 */
-  }
-}

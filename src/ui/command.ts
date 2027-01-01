@@ -1,4 +1,3 @@
-import { putName } from './named';
 import type { Command, Lesson, Phase } from '../battle/fight';
 import type { MoveDef, StyleId } from '../config/moves';
 import type { ItemId } from '../config/items';
@@ -24,12 +23,10 @@ export interface FightView {
   /** 初戦の手ほどきの段 */ lesson: Lesson | null;
   phase: Phase;
   style: StyleId;
-  /** 狙っている相手と、替えられるか */ target: string;
-  many: boolean;
   attack: string;
   /** 持っている武器と、持ち替えられる武器 */ gear: GearId;
   arms: { id: GearId; style: StyleId; name: string; lv: number }[];
-  techs: { m: MoveDef; el: ElementId; note: string; cost: number; ok: boolean }[];
+  techs: { m: MoveDef; el: ElementId; more: [string, string][]; cost: number; ok: boolean }[];
   items: { id: ItemId; name: string; note: string; n: number }[];
   /** 最終奥義 */ arte: { name: string; ok: boolean };
   /** 猫の番に選べる手 */ paws: { id: PawId; name: string; note: string; ok: boolean }[];
@@ -40,11 +37,12 @@ export interface FightView {
 }
 type Page = 'main' | 'tech' | 'item' | 'paw';
 
+/** 押し続けてから、詳しい説明が出るまで（ミリ秒） */
+const TIP = 380;
 /** ターン制の操作：命令の一覧、行動順 */
 export abstract class CommandUi extends BattleUi {
   /** 命令。できなければ理由が返る */
   onCommand: (c: Command) => string = () => '';
-  /** 狙う相手を替える */ onTarget = () => {};
   /** 武器を持ち替える。番は使わない */ onArm: (id: GearId) => void = () => {};
   private page: Page = 'main';
   private turn: Phase | '' = '';
@@ -64,7 +62,8 @@ export abstract class CommandUi extends BattleUi {
       `<div class="v ${k}"><b>${name}</b><span><strong></strong></span><div class="tube"><i class="lag"></i><i class="main"></i></div></div>`;
     add(`<div id="vital" class="hide">${g('zl', '気力')}${g('fy', '闘気')}</div>`);
     add('<div id="act" class="hide"><small></small><b></b><em></em></div>');
-    let held: { id: number; x: number; y: number; k: string } | null = null;
+    let held: { id: number; x: number; y: number; k: string; t: number } | null = null;
+    add('<div id="tip" class="hide"></div>');
     const c = add('<div id="cmd" class="hide"></div>');
     c.addEventListener('pointerdown', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-k]');
@@ -72,15 +71,26 @@ export abstract class CommandUi extends BattleUi {
       if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
       e.stopPropagation();
       // 一覧はなぞって送れるよう、離したときに選ぶ
-      if (b.classList.contains('row')) held = { id: e.pointerId, y: e.clientY, x: e.clientX, k: b.dataset.k! };
-      else this.acts[b.dataset.k!]?.();
+      if (b.classList.contains('row')) {
+        // 押し続けると、選ばずに詳しい説明を出す
+        const k = b.dataset.k!;
+        window.clearTimeout(held?.t);
+        held = { id: e.pointerId, y: e.clientY, x: e.clientX, k, t: window.setTimeout(() => this.tip(k), TIP) };
+      } else this.acts[b.dataset.k!]?.();
     });
     c.addEventListener('pointerup', (e) => {
       const h = held;
       held = null;
+      window.clearTimeout(h?.t);
+      if (this.tipped) return this.tip(null);
       if (h?.id === e.pointerId && Math.hypot(e.clientX - h.x, e.clientY - h.y) < 12) this.acts[h.k]?.();
     });
-    c.addEventListener('pointercancel', () => (held = null));
+    c.addEventListener('pointercancel', () => {
+      window.clearTimeout(held?.t);
+      held = null;
+      this.tip(null);
+    });
+    c.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   hud(on: boolean) {
@@ -88,6 +98,16 @@ export abstract class CommandUi extends BattleUi {
     if (!on) this.fight(null);
   }
 
+  private tipped = false;
+  /** 技の詳しい説明。一覧の上に浮かべ、指を離すと消える */
+  private tip(k: string | null) {
+    const t = k === null ? undefined : this.view?.techs[Number(/^t(\d+)$/.exec(k)?.[1])];
+    this.tipped = !!t;
+    this.show('tip', !!t);
+    if (!t) return;
+    this.el.tip.innerHTML = `<h3>${elementGlyph(t.el)}${t.m.name}<em>気力${t.cost}</em></h3>${t.more.map(([a, b]) => `<p><b>${a}</b>${b}</p>`).join('')}`;
+    this.el.tip.style.setProperty('--rise', `${this.tall + 6}px`);
+  }
   /** 毎コマ呼ぶ。変わった所だけを書き直す */
   fight(v: FightView | null) {
     this.view = v;
@@ -100,6 +120,7 @@ export abstract class CommandUi extends BattleUi {
       this.lesson(step);
       this.el.cmd.dataset.lesson = step ?? '';
     });
+    if (!mine && this.tipped) this.tip(null);
     if (!v) {
       this.page = 'main';
       this.act(null);
@@ -148,8 +169,6 @@ export abstract class CommandUi extends BattleUi {
       v.phase,
       v.style,
       v.arms.map((q) => q.id + q.lv).join(),
-      v.target,
-      v.many,
       v.arte.name + v.arte.ok,
       v.phase === 'cat' && v.paws.map((q) => q.id + q.note).join(),
       v.flee,
@@ -174,7 +193,7 @@ export abstract class CommandUi extends BattleUi {
       };
     const row = (k: string, name: string, tag: string | number, note: string, ok: boolean, run: () => void) => {
       A[k] = run;
-      return `<button data-k="${k}" class="row${ok ? '' : ' off'}"><b>${name}</b><em>${tag}</em><small>${note}</small></button>`;
+      return `<button data-k="${k}" class="row${ok ? '' : ' off'}"><b>${name}</b><em>${tag}</em>${note && `<small>${note}</small>`}</button>`;
     };
     let html = '';
     const bag = () =>
@@ -215,37 +234,35 @@ export abstract class CommandUi extends BattleUi {
       const rows =
         this.page === 'tech'
           ? v.techs.map((t, i) =>
-              row(`t${i}`, elementGlyph(t.el) + t.m.name, t.cost, t.note, t.ok, go({ kind: 'tech', m: t.m })),
+              row(`t${i}`, elementGlyph(t.el) + t.m.name, t.cost, '', t.ok, go({ kind: 'tech', m: t.m })),
             )
           : this.page === 'paw'
             ? v.paws.map((q) => row(`paw-${q.id}`, q.name, '', q.note, q.ok, go({ kind: 'paw', id: q.id })))
             : v.items.map((t) => row(t.id, t.name, t.n, t.note, true, go({ kind: 'item', id: t.id })));
       A.back = page('main');
-      html = `<button data-k="back" class="back">もどる</button><div class="rows">${rows.join('')}</div>`;
+      html = `<div class="rows">${rows.join('')}</div>`;
     }
     let arms = '';
     // 武器の札。一覧からも技からも、全部の武器へすぐ替えられる
     if (v.phase === 'command' && v.arms.length && this.page !== 'item') {
       const tabs = v.arms.map((q) => {
         A[`arm-${q.id}`] = () => this.onArm(q.id);
-        return `<button data-k="arm-${q.id}" class="arm${q.id === v.gear ? ' on' : ''}" aria-label="${q.name}"><i>${glyph(q.style, 'light')}</i><small>Lv${q.lv}</small></button>`;
+        return `<button data-k="arm-${q.id}" class="arm${q.id === v.gear ? ' on' : ''}" aria-label="${q.name}">${q.name}</button>`;
       });
       arms = `<div class="armrow">${tabs.join('')}</div>`;
     }
-    A.aim = () => this.onTarget();
     A.menu = () => this.onPause();
     if (v.lesson && this.page === 'main')
       html = html.replace(/data-k="(\w+)" class="/g, (q, k) => `${q}${k === v.lesson ? 'hint ' : 'off '}`);
     this.el.cmd.classList.toggle('wide', this.page !== 'main');
-    this.el.cmd.innerHTML = `${arms}<div class="aimrow"><button data-k="aim" class="aim${v.many ? '' : ' one'}"><small>狙い</small><b></b>${v.many ? '<em>替える</em>' : ''}</button><button data-k="menu" class="menu">メニュー</button></div>${html}`;
-    putName(this.el.cmd.querySelector('.aim b')!, v.target);
+    this.el.cmd.innerHTML = `${arms}${html}<div class="foot"><button data-k="menu" class="menu">メニュー</button>${this.page === 'main' ? '' : '<button data-k="back" class="back">もどる</button>'}</div>`;
     this.tall = this.el.cmd.offsetHeight;
   }
 
   /** キーボードの 1〜6 で選ぶ */
   commandKey(n: number) {
     if (this.view?.phase !== 'command' && this.view?.phase !== 'cat') return;
-    const L = [...this.el.cmd.querySelectorAll<HTMLElement>('[data-k]:not(.aim):not(.back):not(.arm)')];
+    const L = [...this.el.cmd.querySelectorAll<HTMLElement>('[data-k]:not(.menu):not(.back):not(.arm)')];
     this.acts[L[n]?.dataset.k ?? '']?.();
   }
   /** 敵が出す技の名前。null で消す */

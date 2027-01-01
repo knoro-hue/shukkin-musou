@@ -2,7 +2,7 @@ import { FIELD, GLOW } from './tier';
 import { GRAIN_GLSL } from './noise';
 import * as THREE from 'three';
 import { CELFX, onTwos } from '../config/celfx';
-import { ELEMENTS, GRIT, RUBBLE, type Element } from '../config/look';
+import { lit, ELEMENTS, GRIT, RUBBLE, type Element } from '../config/look';
 import type { Air } from './air';
 import { rand } from '../core/math';
 import { GROUND, nearer } from './ground';
@@ -439,7 +439,7 @@ export class Blaze {
   }
   /** 四方へ飛ぶ火花 */
   sparks(x: number, y: number, z: number, n: number, el: Element, speed = 9, up = 0.6) {
-    if (el.kind === 'wind' || el.kind === 'earth') {
+    if (el.kind === 'wind' || el.kind === 'rock') {
       this.grit(x, y, z, Math.ceil(n * 0.7), speed);
       return;
     }
@@ -514,7 +514,7 @@ export class Blaze {
   }
   /** 炎・水しぶき・風・土煙 */
   smoke(x: number, y: number, z: number, n: number, el: Element, r = 0.5, size = 0.9, rise = 1.6) {
-    const dust = el.kind === 'earth',
+    const dust = el.kind === 'rock',
       soft = el.kind === 'wind' || el.kind === 'water';
     for (let i = 0; i < n; i++) {
       const a = rand(0, 6.283),
@@ -610,7 +610,7 @@ export class Blaze {
   }
   flare(x: number, y: number, z: number, r: number, el: Element, t = 0.22) {
     // 風は光らない。氷と石は、日を返す程度
-    if (el.kind === 'wind' || el.kind === 'earth') return;
+    if (el.kind === 'wind' || el.kind === 'rock') return;
     if (el.kind === 'water') r *= 0.55;
     this.take('flare', x, y, z, el, t, r, r, r, [0.75, 1.25]);
   }
@@ -659,11 +659,11 @@ export class Blaze {
   dome(x: number, y: number, z: number, r: number, el: Element, t = 0.45) {
     // 衝撃は、色の球ではなく、空気の圧で見せる。術の光（light）だけは球も描く
     this.air?.shock(x, y, z, r, t);
-    if (el.kind !== 'light') return;
+    if (!lit(el)) return;
     this.take('dome', x, y, z, el, t, r, r, r, [0.15, 1]);
   }
   pillar(x: number, z: number, r: number, h: number, el: Element, t = 0.9) {
-    if (el.kind !== 'light' && el.kind !== 'bolt') {
+    if (!lit(el) && el.kind !== 'bolt') {
       // 炎・冷気・土煙が、その場から吹き上がる
       const hot = el.kind === 'fire';
       for (let i = 0; i < 16; i++) {
@@ -728,18 +728,8 @@ export class Blaze {
   }
   crack(x: number, z: number, r: number, el: Element, t = 1.6) {
     // 割れ目が光るのは、炎と術だけ。ほかは、床が割れて口を開ける
-    const f = this.take(
-      'crack',
-      x,
-      GROUND.crack,
-      z,
-      el.kind === 'fire' || el.kind === 'light' ? el : RUBBLE,
-      t,
-      r,
-      1,
-      r,
-    );
-    f.u.uP.value.set(el.kind === 'fire' || el.kind === 'light' ? 1 : 0, 0);
+    const f = this.take('crack', x, GROUND.crack, z, el.kind === 'fire' || lit(el) ? el : RUBBLE, t, r, 1, r);
+    f.u.uP.value.set(el.kind === 'fire' || lit(el) ? 1 : 0, 0);
     f.mesh.rotation.y = rand(0, 6);
   }
   /** 竜巻。cone は、底が広く上が細い円錐にする */
@@ -757,7 +747,7 @@ export class Blaze {
       const a = rand(0, 3.14);
       for (let i = 0; i < 4; i++)
         this.streak(x, y, z, rand(1.7, 3.1), a + i * 0.785 + rand(-0.2, 0.2), el, rand(0.16, 0.3), rand(0.02, 0.05));
-      if (el.kind !== 'wind' && el.kind !== 'earth') this.embers(x, y, z, 14, el);
+      if (el.kind !== 'wind' && el.kind !== 'rock') this.embers(x, y, z, 14, el);
     }
     if (!heavy && flare >= 0.5) this.streak(x, y, z, 1.6, rand(-0.9, 0.9), el, 0.16, 0.04);
   }
@@ -794,7 +784,7 @@ export class Blaze {
   }
   /** 立てた輪。dir の向きへ面を向ける。seal は、中に陣の模様を入れる */
   ring(x: number, y: number, z: number, dir: number, r: number, el: Element, t = 0.35, seal = false) {
-    if (el.kind !== 'light') {
+    if (!lit(el)) {
       // 空気の圧の輪
       this.air?.ring(x, y, z, dir, r, t * 1.2);
       return;
@@ -810,7 +800,7 @@ export class Blaze {
   }
   /** 周りから1点へ吸い込まれる、霊力の玉 */
   converge(x: number, y: number, z: number, n: number, r: number, el: Element) {
-    if (el.kind === 'light') {
+    if (lit(el)) {
       this.soul?.gather(x, y, z, Math.max(1, Math.round(n * 0.4)), r, el, 0.4 + r * 0.1);
       return;
     }

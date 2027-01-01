@@ -4,7 +4,8 @@ import { Timeline, WINDOWS } from '../battle/timeline';
 import { PIERCE } from '../config/bossarts';
 import type { HeroId } from '../config/heroes';
 import { topOf } from '../config/wear';
-import { DEBUFFS } from '../config/debuffs';
+import { DRAIN_MAX, EFFECTS, frail, type Worn } from '../config/debuffs';
+import type { ElementId } from '../config/elements';
 import { GRAND_TECH, STYLES, type MoveDef, type Style, type StyleId } from '../config/moves';
 import { TEXT } from '../config/dialogue';
 import { DASH, FEEL, PLAYER, VENDING_HEAL } from '../config/tuning';
@@ -13,7 +14,7 @@ import { bladeOf, PHASES, timeOf, type Blade, type Phase5, type SwingRef } from 
 import { postureOf } from '../config/posture';
 import { BULKY, STANCES, SNOWMELT, VICTORY, type VictoryStep } from '../config/stance';
 import { WEAPONS, type GearId, type WeaponId } from '../config/weapons';
-import { audio, vibrate } from '../audio/audio';
+import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
 import { angDiff, damp, dirTo, lerp, rand, turnTo } from '../core/math';
 import type { Foe, Hit } from '../battle/foe';
@@ -150,9 +151,16 @@ export class Player {
     return this.mine;
   }
   /** 猫の応援が続く、残りの手番 */ cheerN = 0;
+  /** 技で自分に掛けた強化の、残りの手番 */ buff: Worn = {};
+  /** 「集中」で上がっている、この技の倍率 */ primed = 1;
   /** 威力の倍率 */ get might() {
     return (
-      this.power * this.arm.atk * (this.cheerN > 0 ? CHEER : 1) * (this.hp <= this.maxHp / 2 ? 1 + this.fx('rage') : 1)
+      (this.buff.might ? EFFECTS.might.k : 1) *
+      this.primed *
+      this.power *
+      this.arm.atk *
+      (this.cheerN > 0 ? CHEER : 1) *
+      (this.hp <= this.maxHp / 2 ? 1 + this.fx('rage') : 1)
     );
   }
   /** 気力の上限。限界突破で増える */
@@ -401,7 +409,6 @@ export class Player {
     this.model.flash(0xff3030, 0.14);
     audio.sfx('hurt');
     audio.say(this.hero, 'hurt');
-    vibrate(50);
     this.w.breakCombo();
     this.w.events.popup(`-${Math.round(v)}`, this.x, 2.2, this.z, 'ouch');
   }
@@ -412,7 +419,11 @@ export class Player {
       this.model.flash(0xff8080);
       return;
     }
-    dmg *= PLAYER.damageTakenMul * this.taken * (guarding ? GUARD.taken * (this.gift('aegis') ? GIFT.aegis : 1) : 1);
+    dmg *=
+      PLAYER.damageTakenMul *
+      this.taken *
+      (this.buff.ward ? EFFECTS.ward.k : 1) *
+      (guarding ? GUARD.taken * (this.gift('aegis') ? GIFT.aegis : 1) : 1);
     // 初戦では倒れない
     if (w.gentle) dmg = Math.min(dmg, Math.max(1, this.hp - this.maxHp * 0.4));
     if (this.can('sturdy')) dmg = Math.min(dmg, this.maxHp * ABILITY.sturdy * (pierce ? PIERCE : 1));
@@ -420,7 +431,6 @@ export class Player {
     this.model.flash(0xff3030, 0.14);
     audio.sfx('hurt');
     audio.say(this.hero, 'hurt');
-    vibrate(50);
     w.breakCombo();
     w.events.popup(`-${Math.max(1, Math.round(dmg))}`, this.x, 2.2, this.z, 'ouch');
     w.fx.hitStop(0.045);
@@ -490,7 +500,6 @@ export class Player {
     // 始めの一言は、カットインの口の動きに合わせて、映像の側が言わせる
     w.events.arte(this.special.d.name, this.special.d.line, this.special.el, arte, this.special.d.hold);
     audio.sfx('special');
-    vibrate([20, 30, 60]);
     return true;
   }
   /** 終わった、または場面が切り替わる。演出を残さずやめる */
@@ -655,9 +664,10 @@ export class Player {
   bite(f: Foe) {
     return (
       f.worn('def') *
+      frail(f.ill, this.element.kind as ElementId) *
       (f.weak === this.element.kind ? INFUSE.weak + this.fx('weak') : 1) *
       (f.broken && this.can('breaker') ? ABILITY.breaker : 1) *
-      (this.element.kind === 'earth' ? INFUSE.power : 1) *
+      (this.element.kind === 'dark' ? INFUSE.power : 1) *
       (this.element.kind === 'bolt' ? 1 + INFUSE.shock * this.arm.elem : 1)
     );
   }
@@ -665,7 +675,7 @@ export class Player {
   infuse<T extends Hit>(h: T): T {
     const k = this.element.kind;
     if (k === 'wind') return { ...h, knock: h.knock * INFUSE.knock };
-    return k === 'earth' ? { ...h, crush: h.crush * INFUSE.stagger } : h;
+    return k === 'dark' ? { ...h, crush: h.crush * INFUSE.stagger } : h;
   }
   private weakT = 0;
   /** 当たった後の効果 */
@@ -718,7 +728,10 @@ export class Player {
   /** 1人に1回当てる。どの攻撃もここを通る。もう倒れていたら false */
   land(f: Foe, p: { x: number; z: number }, o: Blow): boolean {
     const { w, arm } = this,
-      crit = !!o.sure || (!o.quiet && Math.random() < arm.crit + (f.ill.mark ? DEBUFFS.mark.k : 0)),
+      crit =
+        !!o.sure ||
+        (!o.quiet &&
+          Math.random() < arm.crit + (f.ill.mark ? EFFECTS.mark.k : 0) + (this.buff.keen ? EFFECTS.keen.k : 0)),
       live = !o.quiet && !w.practice,
       // 冥府：幹部のほかは一撃で沈める
       reap = live && !f.isBoss && !f.kit && Math.random() < this.fx('exec'),
@@ -746,6 +759,14 @@ export class Player {
     if (well >= 1) {
       this.heal(well);
       tell(`+${Math.round(well)}`, this.x, 2.4, this.z, 'item');
+    }
+    const sip =
+      live && this.buff.drain
+        ? Math.min((before - Math.max(0, f.hp)) * EFFECTS.drain.k, this.maxHp * DRAIN_MAX, this.maxHp - this.hp)
+        : 0;
+    if (sip >= 1) {
+      this.heal(sip);
+      tell(`+${Math.round(sip)}`, this.x, 2.1, this.z, 'item');
     }
     const [ix, iz] = touch(o.sx, o.sz, p),
       tall = f.isBoss ? 2.8 : 2.1,

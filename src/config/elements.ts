@@ -1,22 +1,22 @@
 import type { BossId } from './bosses';
 import type { EnemyId } from './enemies';
-import { ELEMENTS, HOLY, REAL, STONE, type Element } from './look';
+import { ELEMENTS, DARK, HOLY, REAL, type Element } from './look';
 import type { StyleId } from './moves';
 
 /** 属性。武器ごとに決まり、魔導書だけが術ごとに使い分ける */
-export type ElementId = 'fire' | 'water' | 'bolt' | 'wind' | 'earth' | 'light';
+export type ElementId = 'fire' | 'water' | 'bolt' | 'wind' | 'light' | 'dark';
 export interface ElementDef extends Element {
   /** ボタンに出す1文字 */ mark: string;
   name: string;
   note: string;
 }
 export const ELEMENT: Record<ElementId, ElementDef> = {
-  fire: { ...ELEMENTS.fists, mark: '炎', name: 'ファイア', note: '当てた相手が燃え、2手番のあいだ体力が減る' },
+  fire: { ...ELEMENTS.fists, mark: '火', name: 'ファイア', note: '当てた相手が燃え、2手番のあいだ体力が減る' },
   water: { ...ELEMENTS.harisen, mark: '氷', name: 'ブリザード', note: '当てた相手の番が、2手番のあいだ遅くなる' },
   bolt: { ...ELEMENTS.stapler, mark: '雷', name: 'サンダー', note: '電気が走り、威力が2割上がる' },
   wind: { ...ELEMENTS.rulers, mark: '風', name: 'エアロ', note: '遠くへ吹き飛ばし、気力が3割多くたまる' },
-  earth: { ...STONE, mark: '地', name: 'ストーン', note: '威力が1割上がり、相手の体勢を崩しやすい' },
   light: { ...HOLY, mark: '光', name: 'ホーリー', note: '当てるたびに体力が少し戻る' },
+  dark: { ...DARK, mark: '闇', name: 'ダーク', note: '威力が1割上がり、相手の体勢を崩しやすい' },
 };
 export const ELEMENT_IDS = Object.keys(ELEMENT) as ElementId[];
 
@@ -37,7 +37,7 @@ export const INFUSE = {
 export const WEAK_BOSS: Record<BossId, ElementId> = { M: 'wind', C: 'bolt', G: 'water', H: 'fire' };
 export const WEAK_RIVAL: Record<string, ElementId> = {
   president: 'light',
-  kawabe: 'earth',
+  kawabe: 'dark',
   noguchi: 'bolt',
   nagashima: 'fire',
   morishita: 'water',
@@ -53,17 +53,21 @@ export const WEAK: Record<EnemyId, ElementId> = {
   tourist: 'fire',
   pack: 'bolt',
   mate: 'wind',
-  maid: 'earth',
-  chief: 'earth',
+  maid: 'dark',
+  chief: 'dark',
   collector: 'fire',
   thug: 'bolt',
   joker: 'light',
 };
 
 /** その武器の属性 */
-export const elementOf = (style: StyleId): ElementId => ELEMENTS[style].kind;
+export const elementOf = (style: StyleId): ElementId => ELEMENTS[style].kind as ElementId;
 /** 技に乗せる属性。id は術が決める属性、dark は魔導書の紫のまま見せる術（黒い炎・重力・次元の穴） */
 export const imbued = (style: StyleId, id?: ElementId, dark = !id): ElementDef => {
   const d = ELEMENT[id ?? elementOf(style)];
-  return style === 'psy' && dark ? { ...d, a: ELEMENTS.psy.a, b: ELEMENTS.psy.b } : { ...d, ...REAL[d.kind] };
+  return d.kind === 'dark'
+    ? d
+    : style === 'psy' && dark
+      ? { ...d, a: ELEMENTS.psy.a, b: ELEMENTS.psy.b }
+      : { ...d, ...REAL[d.kind] };
 };

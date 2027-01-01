@@ -1,15 +1,15 @@
 /**
  * 武器ごとの技。ここだけを変えれば、動き・威力・光・技表の全てに反映される。
- * 「攻撃」は渾身の1撃。「技」は武器ごとに5種類（魔導書だけ7種類）で、上の段ほど強く、気力も多く使う。
+ * 「攻撃」は渾身の1撃。「技」は武器ごとに5種類で、上の段ほど強く、気力も多く使う。
  * 奥義は specials.ts、最終奥義は artes.ts。光の形は render/arts.ts。
  */
 import type { ArtId } from '../render/arts';
 import { FURY } from './turns';
 import { WEAPON_FINISH, type FinishVfx } from './finish';
 import { ARTES } from './artes';
-import { DEBUFFS, WEAKEN, type DebuffId } from './debuffs';
+import { EFFECTS, TECH_EFFECTS, effect, type EffectId } from './debuffs';
 import type { CraftId } from './crafts';
-import type { ElementId } from './elements';
+import { ELEMENT, elementOf, type ElementId } from './elements';
 import type { StageId } from './acts';
 import { SPECIALS } from './specials';
 import type { SwingRef } from './swings';
@@ -65,7 +65,7 @@ export interface MoveDef {
   dark?: boolean;
   /** 奥義の台本で見せる、技の最後の1つ */ grand?: boolean;
   /** 痺れさせ、次の番を遅らせる */ stun?: boolean;
-  /** 締めで付ける弱体（config/debuffs.ts） */ weaken?: DebuffId;
+  /** 締めで付ける効果（config/debuffs.ts） */ effect?: EffectId;
 }
 export interface Style {
   name: string;
@@ -91,24 +91,13 @@ export function flurry(id: StyleId, m: MoveDef, more: readonly number[]): MoveDe
 }
 type Tier = { cost: number; dmg: number };
 /** 技の段。上の段ほど、気力と威力（合計）が大きい。どれも最初から使える */
-export const TIERS: Record<5 | 7, readonly Tier[]> = {
-  5: [
-    { cost: 12, dmg: 66 },
-    { cost: 22, dmg: 88 },
-    { cost: 36, dmg: 118 },
-    { cost: 50, dmg: 148 },
-    { cost: 68, dmg: 188 },
-  ],
-  7: [
-    { cost: 12, dmg: 66 },
-    { cost: 18, dmg: 80 },
-    { cost: 26, dmg: 98 },
-    { cost: 36, dmg: 118 },
-    { cost: 46, dmg: 140 },
-    { cost: 57, dmg: 164 },
-    { cost: 68, dmg: 188 },
-  ],
-};
+export const TIERS: readonly Tier[] = [
+  { cost: 12, dmg: 66 },
+  { cost: 22, dmg: 88 },
+  { cost: 36, dmg: 118 },
+  { cost: 50, dmg: 148 },
+  { cost: 68, dmg: 188 },
+];
 /** 全員に届く技は、1人あたりを軽くする */
 const SPREAD = 0.74;
 type Opt = Partial<MoveDef>;
@@ -136,7 +125,7 @@ const hit = (name: string, dmg: number, ref: SwingRef, crush: number, o: Opt = {
   /** power は武器の重さによる威力の倍率 */
   ladder = (power: number, L: Opt[]): MoveDef[] =>
     L.map((m, i) => {
-      const { cost, dmg } = TIERS[L.length as 5 | 7][i],
+      const { cost, dmg } = TIERS[i],
         area = m.area ?? 'one',
         all = area === 'all' ? SPREAD : 1;
       return {
@@ -325,13 +314,6 @@ export const STYLES: Record<StyleId, Style> = {
     attack: hit('魔弾', 44, 'invoke', 4, { way: 'stay', shot: { ...ORB, n: 2 }, multi: 2, word: 'キィン' }),
     techs: ladder(1, [
       spell('ファイアーボール', 'ふぁいあーぼーる', 5, 'mote', { element: 'fire', word: 'ゴォッ', stage: 'mijin' }),
-      spell('トルネード', 'とるねーど', 4, 'chains', {
-        element: 'wind',
-        area: 'all',
-        stun: true,
-        word: 'ズバババッ',
-        stage: 'sabaku',
-      }),
       spell('ライトニング', 'らいとにんぐ', 11, 'gravity', {
         element: 'bolt',
         word: 'ズガァァン',
@@ -351,18 +333,11 @@ export const STYLES: Record<StyleId, Style> = {
         stage: 'danpen',
       }),
       spell('ブラックホール', 'ぶらっくほーる', 7, 'domain', {
-        element: 'earth',
+        element: 'dark',
         stage: 'shoku',
         area: 'all',
         multi: 6,
         word: 'ゴォォォッ',
-      }),
-      spell('アトミックレイ', 'あとみっくれい', 10, 'mirror', {
-        element: 'light',
-        dark: true,
-        stun: true,
-        word: 'ズババババッ',
-        stage: 'hankyo',
       }),
     ]),
   },
@@ -371,20 +346,17 @@ export const STYLES: Record<StyleId, Style> = {
 for (const [id, s] of Object.entries(STYLES))
   s.techs.forEach((m, i) => {
     m.finishVfxPreset = WEAPON_FINISH[id as StyleId][i];
-    m.weaken = WEAKEN[id as StyleId][i];
+    m.effect = TECH_EFFECTS[id as StyleId][i];
     // 技の弾は、放つ段階が見える長さで飛ぶ。矢になるものは、さらに長く
     if (m.shot) m.shot = { ...m.shot, fly: m.finishVfxPreset.preset === 'light_arrows' ? 0.2 : 0.14 };
   });
 
 /** 技の最後の1つ。奥義の台本（specials.ts）で見せ、必ず会心になる。hits は持たず、dmg は合計 */
-export const GRAND_TIER: Record<5 | 7, Tier> = {
-  5: { cost: 85, dmg: 480 },
-  7: { cost: 85, dmg: 480 },
-};
+export const GRAND_TIER: Tier = { cost: 85, dmg: 480 };
 export const GRAND_TECH = Object.fromEntries(
-  Object.entries(STYLES).map(([id, s]) => {
+  Object.keys(STYLES).map((id) => {
     const d = SPECIALS[id as StyleId],
-      { cost, dmg } = GRAND_TIER[s.techs.length as 5 | 7],
+      { cost, dmg } = GRAND_TIER,
       area = d.area ?? 'all';
     return [
       id,
@@ -410,7 +382,6 @@ const AREA: Record<Area, string> = { one: '1人', all: '全員' };
 /** 技の特徴。いちばん目立つものから2つまで */
 const traits = (m: MoveDef) =>
   [
-    m.weaken && DEBUFFS[m.weaken].name,
     m.grand && '必ず会心',
     m.way === 'behind' && '背後・会心',
     m.launch && '打ち上げ',
@@ -424,10 +395,16 @@ const traits = (m: MoveDef) =>
     .join('');
 /** 技の説明。威力と特徴は、数値から作る */
 export const describe = (m: MoveDef): string =>
-  `${AREA[m.area]}　威力 ${Math.round(m.dmg * (m.hits.length || 1))}${traits(m)}`;
-/** 戦いの一覧に出す、1行の説明。弱体を先に、全員に届く技だけは範囲も書く */
-export const brief = (m: MoveDef): string =>
-  `威力${Math.round(m.dmg * (m.hits.length || 1))}　${m.area === 'all' ? '全員 ' : ''}${m.weaken ? DEBUFFS[m.weaken].name : '必ず会心'}`;
+  `${AREA[m.area]}　威力 ${Math.round(m.dmg * (m.hits.length || 1))}${m.effect ? `　${EFFECTS[m.effect].name}` : ''}${traits(m)}`;
+/** 戦いの一覧に出す、効果の名前 */
+export const brief = (m: MoveDef): string => (m.effect ? EFFECTS[m.effect].name : '必ず会心');
+/** 長押しで出す、技の詳しい説明 [見出し, 中身] */
+export const detail = (id: StyleId, m: MoveDef): [string, string][] => [
+  ['属性', `${ELEMENT[m.element ?? elementOf(id)].mark}　${ELEMENT[m.element ?? elementOf(id)].note}`],
+  ['威力', `${Math.round(m.dmg * (m.hits.length || 1))}　${m.area === 'all' ? '敵全員' : '敵1人'}`],
+  ...(m.effect ? [[EFFECTS[m.effect].name, effect(m.effect).note] as [string, string]] : []),
+  ...(traits(m) ? [['特徴', traits(m).trim()] as [string, string]] : []),
+];
 /** 技表 [使い方, 技の名前, 説明, 読み, 属性] */
 export const moveList = (id: StyleId): [string, string, string, string?, ElementId?][] => [
   ['攻撃', STYLES[id].attack.name, describe(STYLES[id].attack)],

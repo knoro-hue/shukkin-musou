@@ -139,8 +139,8 @@ export const VICTORY = {
   } as Record<'L' | 'R', Limb>,
   /** 添えた手の、指の曲げ（rad） */ curl: 0.4,
   /** 息づかい。1回の長さ（秒）と、胸の傾き（rad） */ breath: { sec: 3.8, lift: 0.02 },
-  /** カメラ。斜めの遠くから回り込み、正面へ寄る。[始まり, 終わり] */ cam: {
-    yaw: [-1.05, 0] as const,
+  /** カメラ。斜めの遠くから回り込み、顔と胸の厚みが見える斜め前で止まる。[始まり, 終わり] */ cam: {
+    yaw: [-1.35, -0.62] as const,
     dist: [4.6, 1.78] as const,
     rise: [0.35, -0.38] as const,
   },

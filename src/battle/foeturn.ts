@@ -5,6 +5,7 @@ import type { FoeAct } from '../config/enemies';
 import type { FoeArmId } from '../config/foearms';
 import { ELEMENTS, SHADOW, type Element } from '../config/look';
 import { bladeOf, windup, type SwingRef } from '../config/swings';
+import { EFFECTS } from '../config/debuffs';
 import { AILMENT, BARE, FURY, GUARD, HOME, LEAP } from '../config/turns';
 import { clamp, dirTo, lerp, rand } from '../core/math';
 import { ABILITY } from '../config/crystal';
@@ -378,6 +379,17 @@ function strikeFx(F: Fight, f: Foe, a: FoeAct, el: Element) {
 function settle(F: Fight, f: Foe, a: FoeAct, el: Element, signed: boolean, D: Defence): React {
   const { p, w } = F,
     guard = F.guarding;
+  // 目がくらんだ相手は外し、身軽なときはかわす。防御しているときは、確かめずに受ける
+  if (!guard && !a.pierce) {
+    const dim = f.ill.blind && Math.random() < EFFECTS.blind.k;
+    if (dim || (p.buff.evade && Math.random() < EFFECTS.evade.k)) {
+      strikeFx(F, f, a, el);
+      w.events.popup(dim ? '外した' : '回避', p.x, 2.5, p.z, 'perfect');
+      w.fx.blaze.ghost(p.model, 0.35);
+      audio.sfx('dodge');
+      return 'hurt';
+    }
+  }
   strikeFx(F, f, a, el);
   if (f.kit && (a.kind === 'arte' || signed)) signature(w, f, p, el, f.kit.look, a.kind === 'arte');
   if (guard) {
@@ -393,11 +405,19 @@ function settle(F: Fight, f: Foe, a: FoeAct, el: Element, signed: boolean, D: De
   } else D.hurt(!!a.heavy);
   const was = p.hp;
   if (a.share) p.scrape(a.share * (F.guarding ? GUARD.taken : 1));
-  else p.receive(a.dmg * f.power * f.worn('atk') * GUARD.might, f.x, f.z, F.guarding, a.pierce);
+  else
+    p.receive(
+      a.dmg * f.power * f.worn('atk') * (a.heavy ? f.worn('tech') : 1) * GUARD.might,
+      f.x,
+      f.z,
+      F.guarding,
+      a.pierce,
+    );
   p.addFury((Math.max(0, was - p.hp) / p.maxHp) * FURY.hurt);
   // 茨：減らされた体力の何倍かを返す
-  if (p.fx('thorns') && was > p.hp && !p.isDown) {
-    const back = (was - p.hp) * p.fx('thorns');
+  const hex = f.ill.curse ? f.maxHp * EFFECTS.curse.k * (f.isBoss || f.poise > 0 ? 0.34 : 1) : 0;
+  if (((p.fx('thorns') && was > p.hp) || hex) && !p.isDown) {
+    const back = (was - p.hp) * p.fx('thorns') + hex;
     w.fx.blaze.sparks(f.x, 1.3, f.z, 14, p.hue, 8);
     w.events.popup(String(Math.max(1, Math.round(back))), f.x, f.model.height + 0.4, f.z, 'dmg');
     f.takeHit({ dmg: back, sx: p.x, sz: p.z, knock: 0, crush: 0, soft: true });

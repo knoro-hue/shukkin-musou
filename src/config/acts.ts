@@ -1311,30 +1311,6 @@ export const STAGES = {
     ],
     end: 2.1,
   }),
-  /** 深淵読本・鎖縛：底の広い竜巻が周りの全員を巻き上げ、風の刃で切り刻んで、床へ落とす */
-  sabaku: spell({
-    sky: true,
-    bare: true,
-    herd: [0.2, 9],
-    foe: [
-      { t: 0.2, z: 0, x: 0, y: 0, face: 0, r: 0, a: 0, key: 'limp' },
-      { t: 0.6, y: 0.3, face: 2, r: 2, a: 1.6, e: 1.6 },
-      { t: 1.1, y: 2.4, face: 7, r: 1.9, a: 6, e: 1.2 },
-      { t: 1.9, y: 4.6, face: 19, r: 1.3, a: 15, e: -1.4 },
-      { t: 3.22, y: 4.8, face: PI * 11, r: 0.9, a: 27, e: 1 },
-    ],
-    // 斬るのは、一番高く上がった所だけ
-    hits: [
-      ...Array.from({ length: 16 }, (_, i) => zap(+(1.98 + i * 0.07).toFixed(2), 0.012)),
-      zap(3.2, 0.24, { show: 'chin', fling: [2, 1] }),
-    ],
-    cuts: [{ t: 0, shot: 'allspot' }],
-    cues: [
-      [0, 'tempest', 3.06],
-      [1.96, 'mince', 1.24],
-    ],
-    end: 4.7,
-  }),
   /** 重圧・戒律：30m の雲から、特大の雷が落ちる */
   kairitsu: spell({
     sky: true,
@@ -1429,38 +1405,6 @@ export const STAGES = {
     ],
     end: 4.1,
   }),
-  /** 禁忌・反響鏡：周りに次元の穴が開き、あらゆる方向から光線が貫く */
-  hankyo: timed(
-    PACE.hankyo,
-    spell({
-      foe: [
-        { t: 0.92, z: 0, x: 0, y: 0, face: 0, key: 'cut' },
-        { t: 1.0, y: 0.5, key: 'limp' },
-        { t: 2.2, y: 1.1, face: 1.4, e: 1 },
-        // 頭上からの光に、床へ押し付けられる
-        { t: 2.46, y: 0, face: 1.4, e: 2, key: 'fell' },
-        { t: 3.3, y: 0 },
-      ],
-      hits: [
-        ...Array.from({ length: 12 }, (_, i) => zap(0.92 + i * 0.11, 0.016)),
-        ...Array.from({ length: 7 }, (_, i) => zap(+(2.46 + i * 0.11).toFixed(2), 0.02)),
-        zap(3.3, 0.28, { show: 'chin', fling: [5, 8] }),
-      ],
-      cuts: [
-        { t: 0, shot: 'rays' },
-        { t: 2.3, shot: 'struck', blend: 0.2 },
-      ],
-      cues: [
-        [0, 'rift', 0.9],
-        // 光線がやんでから言い放ち、最後の一発を落とす
-        [2.255, 'shout'],
-        [2.36, 'skyray', 0.96],
-        [3.3, 'devour', 1.25],
-        [3.46, 'blackburst', 1.2],
-      ],
-      end: 4.7,
-    }),
-  ),
   /** クリムゾンフレア：頭上に太陽を育て、投げ落として、辺り一面を焼き尽くす */
   crimson: spell({
     bare: true,

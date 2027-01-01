@@ -26,12 +26,10 @@ const NAMES: Record<StyleId, string[]> = {
   ],
   psy: [
     'ファイアーボール',
-    'トルネード',
     'ライトニング',
     'ブリザード',
     'シャイニングレイ',
     'ブラックホール',
-    'アトミックレイ',
     'クリムゾンフレア',
     '黒龍殺',
   ],
@@ -66,7 +64,7 @@ describe('武器ごとの技', () => {
       }
       for (const d of [SPECIALS[id], ARTES[id]]) expect(d.read, d.name).toMatch(/^[ぁ-んー・]+$/);
     }
-    expect(new Set(arts).size).toBe(27);
+    expect(new Set(arts).size).toBe(25);
   });
   it('天翔兜割は、頂点で0.15秒とどまって真下へ斬り、着地した後に次の振りがない', () => {
     const m = STYLES.harisen.techs[2];
@@ -79,10 +77,9 @@ describe('武器ごとの技', () => {
       expect(s.attack.cost, id).toBe(0);
     }
   });
-  it('技は武器ごとに6種類（魔導書は8種類）あり、どれも最初から使える。最後は奥義', () => {
+  it('技は武器ごとに6種類あり、どれも最初から使える。最後は奥義', () => {
     for (const [id, s] of all) {
-      const n = id === 'psy' ? 7 : 5;
-      expect(s.techs.length, id).toBe(n);
+      expect(s.techs.length, id).toBe(5);
       expect(allTechs(id), id).toEqual([...s.techs, GRAND_TECH[id]]);
       const g = GRAND_TECH[id],
         was = s.techs.at(-1)!;

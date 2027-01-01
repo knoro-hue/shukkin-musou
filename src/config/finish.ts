@@ -131,12 +131,10 @@ export const WEAPON_FINISH: Record<StyleId, readonly FinishVfx[]> = {
   ],
   psy: [
     wave('self', 70, 6, { n: 3, crack: true, size: 0.9 }),
-    slash('self', 80, 7, { n: 5, tilt: 1.2, fan: 2, size: 1.1 }),
     wave('self', 110, 7, { flat: true, crack: true }),
     ice('ice', 90, 7, { n: 11, size: 1.1 }),
     arrow('gold', 100, 8, { n: 12, tilt: 1.2 }),
-    wave('self', 110, 9, { flat: true, n: 5, size: 1.6 }),
-    hole('void', 110, 8, { size: 0.8 }),
+    hole('void', 110, 8, { size: 1.1 }),
     wave('gold', 280, 12, { flat: true, crack: true, size: 2 }),
     dragon('black_flame', 240, 12, { size: 1.15, strike: 1.5 }),
   ],

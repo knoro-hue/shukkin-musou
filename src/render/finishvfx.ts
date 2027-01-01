@@ -14,6 +14,7 @@ import {
   type Palette,
 } from '../config/finish';
 import type { Element } from '../config/look';
+import { lit } from '../config/look';
 import { clamp, rand } from '../core/math';
 import type { P3 } from './blaze';
 import { Dragon } from './dragon';
@@ -290,7 +291,7 @@ export class FinishVFXRunner {
         for (let i = 0; i < spec.n; i++) {
           // 打った向きへ、体を抜けて進みながら広がる
           const go = lay ? 0 : i * 0.62;
-          if (this.el.kind !== 'light') {
+          if (!lit(this.el)) {
             // 空気の圧が、体を抜けて走る
             if (lay) fx.air.ring(T.x, 0.12 + i * 0.1, T.z, 0, (2.3 + i * 0.5) * z, 0.45, 1.2, true);
             else
@@ -316,7 +317,7 @@ export class FinishVFXRunner {
             [0.4, (0.13 - i * 0.012) * z, i, 0],
           );
         }
-        if (this.el.kind !== 'light') {
+        if (!lit(this.el)) {
           fx.air.shock(T.x, T.y, T.z, 2.2 * z, 0.5, 1.2);
           fx.ring(T.x, T.z, 2.6 * z);
           if (spec.crack) fx.blaze.crack(T.x, T.z, 2 * z, this.el, 2);

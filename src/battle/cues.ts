@@ -1,4 +1,4 @@
-import { audio, vibrate } from '../audio/audio';
+import { audio } from '../audio/audio';
 import { NAMED } from '../config/voice';
 import { type SpecialDef } from '../config/specials';
 import { type CueId } from '../config/acts';
@@ -32,7 +32,7 @@ const BOLT: Element = { kind: 'bolt', a: 0x58b0ff, b: 0xf4fbff },
   WHITE: Element = { kind: 'light', a: 0xffffff, b: 0xffffff },
   SPARKS: Element = { kind: 'fire', a: 0xff9a30, b: 0xfff0c0 },
   /** 撃ち出した弾の色 */ SLUG: Element = { kind: 'light', a: 0xffb050, b: 0xfff4d8 },
-  DUST: Element = { kind: 'earth', a: 0x9a9488, b: 0xd0c8b8 },
+  DUST: Element = { kind: 'rock', a: 0x9a9488, b: 0xd0c8b8 },
   /** 投げ落とす火の玉の半径（m） */ BALL = 2.3,
   /** 頭上に育てる太陽の、高さと半径（m） */ SUN = { y: 28, r: 4.4 },
   /** 境界・蝕領域の、宙に開く穴の高さと半径（m） */ HOLE = { y: 3.7, r: 2.2 },
@@ -218,7 +218,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.chill(f.x, 0.4, f.z, 26, 5, 1);
     w.fx.flash = Math.max(w.fx.flash, 0.5);
     w.fx.punch(1);
-    vibrate([60, 30, 180]);
     // 昇っていく体のまわりで、氷の輪が次々に割れる
     often(F, 5, 0.035, () => {
       const o = mid(f);
@@ -391,7 +390,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         audio.sfx('special');
         audio.cue('boom', 0.8 + stage * 0.2, 1.1 - stage * 0.25);
         audio.say(p.hero, 'atk');
-        vibrate(30 + stage * 30);
       }
       // 段ごとに一気に太り、その後も脈打ちながら、じわじわ増す
       size += (STEP[stage][1] * (1 + k * 0.12) - size) * 0.3;
@@ -550,7 +548,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.cue('boom', 1, 0.7);
     audio.sfx('break');
     audio.sfx('special');
-    vibrate([140, 40, 280]);
     // 光の球が膨らんで消え、床を爆風が走る
     often(F, 30, 0.016, (i) => {
       const k = i / 30;
@@ -680,7 +677,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.cue('land');
     audio.cue('boom', 1, 0.7);
     audio.cue('crack', 1, 0.8);
-    vibrate([60, 20, 110]);
   },
   /** 宙の相手に撃ち込んだ弾が、まとめて爆ぜる */
   airburst: ({ F: { p, w }, f }) => {
@@ -703,7 +699,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.shock(o.x, o.y, o.z);
     w.fx.punch(0.9);
     audio.cue('boom', 1, 1);
-    vibrate([40, 20, 80]);
   },
   /** 納めた刃へ、吹雪が吸い込まれていく。v は秒数 */
   frostblade: ({ F }, v = 2) => {
@@ -855,7 +850,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     B.crack(p.x, p.z, 2.3, p.hue, 2);
     w.fx.shock(p.x, 1, p.z);
     w.fx.punch(0.7);
-    vibrate([30, 20, 60]);
     often(F, 17, 0.05, (i) => {
       if (i % 4 === 2) w.fx.ring(p.x, p.z, 2.6, p.hue.b, 0.4);
       const el = p.element;
@@ -997,7 +991,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.cue('boom', 1, 0.6);
     audio.cue('crack', 1);
     audio.sfx('break');
-    vibrate([80, 20, 200]);
     // 爆発が、輪になって外へ広がる
     [2.2, 4, 5.8].forEach((r, i) =>
       F.later(v * (0.12 + i * 0.26), () => {
@@ -1253,7 +1246,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.debris(o.x, o.z, 0.4, Math.round(14 * v), 0x8a93a8);
     w.fx.punch(0.8);
     audio.cue('boom', 0.9, 1.1);
-    vibrate([40, 20, 80]);
   },
   /** 右の拳に力が集まる。v は秒数 */
   fist: ({ F }, v = 0.6) => {
@@ -1320,7 +1312,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       w.fx.hitStop(0.06);
       audio.sfx('break');
       audio.cue('crack', 1);
-      vibrate([50, 20, 90]);
     });
   },
   wolf: ({ F: { p, w } }, v = 1.2) => {
@@ -1498,7 +1489,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.cue('boom', 0.9, 0.85);
     audio.sfx('break');
     audio.sfx('special');
-    vibrate([120, 40, 240]);
     often(F, 30, 0.016, (i) => {
       const k = i / 30;
       w.fx.magic.orb(2, 2, x, 1.2 + k, z, BALL + (1 - (1 - k) ** 3) * 3.2, 0xff7a20, 1 - Math.max(0, k - 0.3) / 0.7);
@@ -1666,7 +1656,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.scraps(o.x, 0.6, o.z, 16, 8);
     for (let i = 0; i < 8; i++) w.fx.dust(o.x, o.z, i * 0.785);
     w.fx.punch(0.9);
-    vibrate([50, 20, 90]);
     // 大きな刃が、向きを変えながら続けて昇る
     often(F, 5, 0.045, (i) => {
       const q = a + i * 1.05;
@@ -1790,7 +1779,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.air.ring(f.x, 0.3, f.z, 0, 4, 0.5, 1.5, true);
     audio.cue('crack', 1, 0.7);
     audio.cue('land', 1);
-    vibrate([60, 20, 120]);
   },
   // --- 太刀 ---
   /** 床一面を走る霜と、細かい氷の結晶。v は広がる半径 */
@@ -1944,7 +1932,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       B.sparks(x, y, z, 12, p.hue, 9);
       audio.sfx(i === 8 ? 'heavy' : 'hit');
       audio.sfx('swing');
-      vibrate(14);
     });
   },
   // --- 銃 ---
@@ -2202,7 +2189,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       });
     audio.cue('boom', 1, 0.75);
     audio.sfx('break');
-    vibrate([70, 20, 140]);
   },
   righten: ({ F: { p, w } }) => {
     p.weapon?.held.reverse(false);
@@ -2364,7 +2350,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       M.crackle(o, 4, 1.5, BOLT, 0.16);
       if (i % 2 === 0) B.sparks(o.x, o.y, o.z, 14, BOLT, 13);
     });
-    vibrate([60, 20, 60, 20, 260]);
   },
   melt: ({ F }, v = 2) => {
     const n = Math.round(v / 0.03);
@@ -2578,7 +2563,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       w.fx.punch(1);
       audio.cue('boom', 1, 0.5);
       audio.sfx('break');
-      vibrate([80, 20, 220]);
     });
   },
   /** 龍の頭の後ろに乗り、龍の見ている景色を写す。v 秒後に降りる */
@@ -2661,7 +2645,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.punch(0.8);
     audio.cue('boom', 1, 0.8);
     audio.cue('el.fire', 0.9, 0.7);
-    vibrate([40, 20, 90]);
   },
   /** 特大の黒い爆発。柱が立ち、輪が床を走る。v は大きさ */
   devour: ({ F, f }, v = 1.5) => {
@@ -2682,7 +2665,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.cue('boom', 1, 0.6);
     audio.sfx('break');
     audio.sfx('special');
-    vibrate([60, 30, 200]);
     // 黒い火柱が、しばらく昇り続ける
     often(F, 26, 0.03, (i) => {
       for (let q = 0; q < 6; q++) {
@@ -2854,7 +2836,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.punch(1);
     audio.cue('boom', 1, 0.85);
     audio.sfx('break');
-    vibrate([50, 20, 140]);
   },
   /** 全員を呑む、黒雲の竜巻。風の刃が、四方から走り続ける。v は秒数 */
   tempest: ({ F, f }, v = 2.5) => {
@@ -3019,7 +3000,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.cue('boom', 0.9, 0.8);
     audio.sfx('break');
     audio.sfx('special');
-    vibrate([120, 40, 260]);
     // 太陽が割れて、ふくらみながら空へ昇る
     often(F, 56, 0.016, (i) => {
       const k = i / 56;
@@ -3186,7 +3166,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.debris(p.x, p.z, 0.3, 20, 0x6a6478);
     audio.sfx('heavy', 'psy');
     audio.cue('boom', 1, 0.7);
-    vibrate([60, 20, 120]);
     often(F, Math.round(v / 0.05), 0.05, () => {
       w.fx.crown(HEAD);
       F.director.mark = { x: HEAD.x, y: HEAD.y, z: HEAD.z, r: 1.25 };
@@ -3209,7 +3188,6 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     w.fx.debris(p.x, p.z, 0.3, 20, 0x6a6478);
     audio.sfx('heavy', 'psy');
     audio.cue('boom', 1, 0.7);
-    vibrate([60, 20, 120]);
     often(F, Math.round(v / 0.05), 0.05, (i) => {
       const q = part(F, 'handR');
       w.fx.mount(HEAD);
@@ -3245,7 +3223,6 @@ function thunder(F: Fight, f: { x: number; z: number }, k: number) {
   w.fx.invert(0.06);
   w.fx.punch(1);
   w.fx.shock(f.x, 1, f.z);
-  vibrate([80, 30, 200]);
   B.pillar(f.x, f.z, 0.9 * k, 30, BOLT, 0.5);
   B.crack(f.x, f.z, 4.4, BOLT, 2.6);
   B.dome(f.x, 0.2, f.z, 3.6, BOLT, 0.45);

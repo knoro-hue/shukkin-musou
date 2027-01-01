@@ -1,4 +1,4 @@
-import { audio, vibrate } from '../audio/audio';
+import { audio } from '../audio/audio';
 import type { FlowId, FoeAct } from '../config/enemies';
 import type { FoeArmId } from '../config/foearms';
 import type { Element } from '../config/look';
@@ -38,7 +38,6 @@ function graze({ F, f, D, el }: Stage, tilt: number, size = 1) {
   w.fx.hitStop(0.035);
   w.fx.punch(0.16);
   audio.sfx('swingHeavy', 'rulers');
-  vibrate(12);
   if (F.guarding) {
     w.fx.ward.struck();
     D.brace();
@@ -258,7 +257,6 @@ export const FLOWS: Record<FlowId, Flow> = {
       B.flare(p.x, 1.1, p.z, 0.9, el, 0.14);
       B.sparks(p.x, 1.2, p.z, 7, el, 7);
       audio.sfx('hit');
-      vibrate(10);
       if (!F.guarding) D.hurt(false);
       yield* F.wait(0.085, () => {
         f.act('swing:chopL', 0.04, 30);
@@ -476,5 +474,4 @@ export function finale(F: Fight, f: Foe, a: FoeAct, el: Element) {
   w.fx.ring(p.x, p.z, 3.6 * k, el.b, 0.45);
   w.fx.slow(0.3, a.heavy ? 0.24 : 0.14);
   F.director.play(SHOTS.boss.hit, p, f);
-  vibrate(a.heavy ? [40, 20, 70] : 35);
 }

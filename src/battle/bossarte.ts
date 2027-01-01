@@ -1,4 +1,4 @@
-import { audio, vibrate } from '../audio/audio';
+import { audio } from '../audio/audio';
 import type { FoeAct } from '../config/enemies';
 import type { Element } from '../config/look';
 import { dirTo, rand } from '../core/math';
@@ -40,7 +40,6 @@ function gash({ F, f, el }: Stage, tilt: number, len = 5) {
   B.sparks(p.x, 1.2, p.z, 12, el, 10);
   w.fx.hitStop(0.03);
   audio.sfx('swingHeavy', 'rulers');
-  vibrate(12);
 }
 const SCENES: Record<string, Scene> = {
   /** 千年決裁：天から、巨大な承認の判が降ってくる */

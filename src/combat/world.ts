@@ -10,7 +10,7 @@ import type { Site } from '../config/arenas';
 import { LIGHT, type Element, type ElementKind } from '../config/look';
 import { CASTER, type Shade } from '../render/shade';
 import { FIELD } from '../render/tier';
-import { audio, vibrate } from '../audio/audio';
+import { audio } from '../audio/audio';
 import type { Foe } from '../battle/foe';
 import type { Player } from '../player/player';
 import type { Stage, Prop } from '../stage/stage';
@@ -23,7 +23,8 @@ const ELEMENT_SOUND = {
   water: 'ice',
   bolt: 'bolt',
   wind: 'wind',
-  earth: 'earth',
+  rock: 'earth',
+  dark: 'earth',
   light: 'light',
 } as const satisfies Record<ElementKind, string>;
 
@@ -153,8 +154,7 @@ export class World {
     this.fx.hitStop(stop);
     if (heavy) {
       this.fx.ring(x, z, 2.6, el.b);
-      vibrate(35);
-    } else vibrate(12);
+    }
     audio.sfx(heavy ? 'heavy' : 'hit');
     // 技の強い一撃には、属性の音を重ねる
     if (heavy && el === p.element) audio.cue(`el.${ELEMENT_SOUND[p.element.kind]}`, 0.5, 1, 0.03);
@@ -173,7 +173,6 @@ export class World {
     this.events.popup(TEXT.crash, x, 3.1, z, 'perfect');
     audio.sfx('break');
     audio.cue('crack', 0.9);
-    vibrate(40);
   }
 
   /**

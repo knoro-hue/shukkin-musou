@@ -101,8 +101,10 @@ export const GRADES: Record<string, Grade> = {
 
 /** 強敵の気配 */
 export const MENACE = { kind: 'fire', a: 0xff1420, b: 0xff8a6a } as const;
-/** 技の属性。色と、当たったときに散るもの */
-export type ElementKind = 'fire' | 'water' | 'bolt' | 'wind' | 'earth' | 'light';
+/** 技の属性と、割れた床などの石（rock）。色と、当たったときに散るもの */
+export type ElementKind = 'fire' | 'water' | 'bolt' | 'wind' | 'light' | 'dark' | 'rock';
+/** 光をそのまま見せる属性か。ほかは、炎・霜・土煙などの実物で見せる */
+export const lit = (el: { kind: ElementKind }) => el.kind === 'light' || el.kind === 'dark';
 export interface Element {
   kind: ElementKind;
   /** 主の色と、芯の色 */ a: number;
@@ -117,17 +119,18 @@ export const REAL: Record<ElementKind, { a: number; b: number }> = {
   water: { a: 0xa6cade, b: 0xf6fbff },
   bolt: { a: 0x9fb6ff, b: 0xffffff },
   wind: { a: 0xc6c8c4, b: 0xffffff },
-  earth: { a: 0xb8a284, b: 0xeadfce },
+  rock: { a: 0xb8a284, b: 0xeadfce },
+  dark: { a: 0x8a4cff, b: 0xe6d2ff },
   light: { a: 0xffe2ae, b: 0xffffff },
 };
 /** 風が巻き上げる、土ぼこりの色 */
 export const GRIT = { a: 0xb9ab95, b: 0xe8e2d6 };
 /** 割れた床の、暗い口と、欠けた縁の色 */
-export const RUBBLE: Element = { kind: 'earth', a: 0x2a2622, b: 0x6a6258 };
+export const RUBBLE: Element = { kind: 'rock', a: 0x2a2622, b: 0x6a6258 };
 /** 属性をのせない「攻撃」の光。鋼の白 */
 export const PLAIN_LIGHT: Element = { kind: 'light', a: 0xb9c4d0, b: 0xffffff };
-/** 属性「地」「光」の色と、強敵がまとう紫の雷 */
-export const STONE: Element = { kind: 'earth', a: 0xffa010, b: 0xfff0a0 };
+/** 属性「闇」「光」の色と、強敵がまとう紫の雷 */
+export const DARK: Element = { kind: 'dark', a: 0x8a4cff, b: 0xe6d2ff };
 export const HOLY: Element = { kind: 'light', a: 0xffd078, b: 0xffffff };
 export const SHADOW: Element = { kind: 'bolt', a: 0x8a4cff, b: 0xe8d8ff };
 /** 武器ごとの属性。拳は炎、双剣は風、刀は氷、拳銃は雷。魔導書は術ごとに全属性を使い分ける（moves.ts の element） */
@@ -136,5 +139,5 @@ export const ELEMENTS: Record<StyleId, Element> = {
   rulers: { kind: 'wind', a: 0x24d890, b: 0xe0ffd0 },
   harisen: { kind: 'water', a: 0x5cb8f0, b: 0xf0fbff },
   stapler: { kind: 'bolt', a: 0xffdc28, b: 0xfffbe0 },
-  psy: { kind: 'light', a: 0x8a5cff, b: 0xf0e0ff },
+  psy: { kind: 'dark', a: 0x8a5cff, b: 0xf0e0ff },
 };
