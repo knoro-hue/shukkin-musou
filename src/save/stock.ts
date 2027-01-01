@@ -31,6 +31,14 @@ export function stocked(path: string, on = SHELF): Promise<ArrayBuffer> {
   get.then(done, done);
   return get;
 }
+/** もう端末に入っているか */
+export async function shelved(path: string) {
+  try {
+    return !!(await (await caches.open(SHELF)).match(`${import.meta.env.BASE_URL}${path}`));
+  } catch {
+    return false;
+  }
+}
 /** paths に無いもの（前の版の素材）を、置き場から消す */
 export async function prune(on: string, paths: string[]) {
   try {
@@ -42,13 +50,15 @@ export async function prune(on: string, paths: string[]) {
   }
 }
 /** 残りを、遊んでいる裏で1つずつ端末に入れる。古い版の素材は消す */
-export async function stockAll(paths: string[]) {
+export async function stockAll(paths: string[]): Promise<boolean> {
   try {
-    for (const k of await caches.keys()) if (k.startsWith('shukkin-assets-') && k !== SHELF) await caches.delete(k);
     await navigator.storage?.persist?.();
     const shelf = await caches.open(SHELF);
     for (const p of paths) if (!(await shelf.match(`${import.meta.env.BASE_URL}${p}`))) await stocked(p);
+    for (const k of await caches.keys()) if (k.startsWith('shukkin-assets-') && k !== SHELF) await caches.delete(k);
+    return true;
   } catch (e) {
     console.info('素材を端末に入れられませんでした', e);
+    return false;
   }
 }

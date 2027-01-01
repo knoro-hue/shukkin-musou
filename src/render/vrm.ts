@@ -1119,7 +1119,10 @@ if (uStage > 0.) { vec3 sn = normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), s
       u.value = t;
       undo.push(() => (u.value = was));
     }
-    return () => undo.forEach((f) => f());
+    return () => {
+      undo.forEach((f) => f());
+      this.linger();
+    };
   }
   private blunt() {
     this.opening = null;

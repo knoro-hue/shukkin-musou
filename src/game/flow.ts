@@ -26,7 +26,8 @@ import { elementOf, imbued, type ElementDef } from '../config/elements';
 import { STYLES } from '../config/moves';
 import { AVATARS, dyeKey, type Colors, type DyeId } from '../config/avatars';
 import { heroModel, suitName } from '../render/models';
-import { stockAll, stocked } from '../save/stock';
+import { goOffline, offline } from '../save/offline';
+import { shelved, stockAll, stocked } from '../save/stock';
 import { OUTFIT_IDS, OUTFITS, type OutfitId } from '../config/heroes';
 import { gainsOf, lookCode, PAJAMA, WARDROBE, type Closet } from '../config/wear';
 import { hasLook, isSewn, loadLook, tailor } from '../render/people';
@@ -306,20 +307,33 @@ export abstract class Flow {
     // 自分のVRMを選べた頃に、端末へ残したファイルを片づける
     globalThis.indexedDB?.deleteDatabase('shukkin-avatar');
     await this.compose();
-    void this.foresee().catch((e) => console.warn(e));
-    void stockAll([
-      `models/${this.style.who}.bin`,
-      ...FOE_FILES,
-      ...OUTFIT_IDS.flatMap((o) => ['bin', 'webp'].map((x) => `people/${this.kit.cut}-${o}.${x}`)),
-    ]);
+    offline.changed = () => this.ui.offline();
+    void goOffline(() =>
+      stockAll([
+        `models/${this.style.who}.bin`,
+        ...FOE_FILES,
+        ...(WARDROBE ? OUTFIT_IDS.flatMap((o) => ['bin', 'webp'].map((x) => `people/${this.kit.cut}-${o}.${x}`)) : []),
+      ]),
+    );
   }
 
-  /** 題名の絵を見せている裏で、主人公と名のある敵の塗りを、全部の場所の分だけ組み立てておく */
-  private async foresee() {
-    const go = () => this.mode === 'title',
-      { cam } = this.world;
-    await this.display.foresee(this.player.model.group, cam.cam);
-    await rehearseFoes((g) => this.display.foresee(g, cam.cam, go), go);
+  /**
+   * 主人公と名のある敵の塗りを、全部の場所の分だけ組み立てておく。読み込みの画面の裏で済ませ、遊び始めてから止めない。
+   * 敵のモデルがまだ端末に無い初めての起動では、主人公だけにする。敵は遊んでいる裏で届く
+   */
+  protected async foresee() {
+    const { cam } = this.world.cam;
+    await this.display.foresee(this.player.model.group, cam);
+    for (const f of ['suit', 'armed'] as const) {
+      AVATAR.body?.turn(f);
+      this.display.upload(this.world.scene, cam);
+    }
+    AVATAR.body?.turn('suit');
+    if (await shelved(FOE_FILES[0]))
+      await rehearseFoes(
+        (g) => this.display.foresee(g, cam),
+        () => true,
+      );
   }
   /** シャワーの後、家を出るまではパジャマで過ごす。能力は、選んでいる服のまま変わらない */
   protected get cozy() {

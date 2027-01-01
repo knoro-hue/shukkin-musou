@@ -15,8 +15,10 @@ export async function loadKit(step: (k: number) => void = () => {}) {
       step((got += q.size) / all);
     }),
   );
-  void prune(
-    KIT,
-    L.map(([, q]) => `kit/${q.file}`),
-  );
 }
+/** 前の版の素材を消す */
+export const tidyKit = () =>
+  prune(
+    KIT,
+    Object.values(INDEX).map((q) => `kit/${q.file}`),
+  );

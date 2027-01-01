@@ -1,402 +1,102 @@
 {
- "fumiriya/arte-fists": [
-  7,
-  "[cold, menacing]最終奥義、無明崩壊。"
- ],
- "fumiriya/arte-fists-cry": [
-  1,
-  "[furious, shouting]<forceful>この一撃で、無明に沈め！</forceful>"
- ],
- "fumiriya/arte-harisen": [
-  7,
-  "[cold, menacing]最終奥義、煉獄殺。"
- ],
- "fumiriya/arte-harisen-cry": [
-  1,
-  "[furious, shouting]<forceful>参る！</forceful>"
- ],
- "fumiriya/arte-psy": [
-  7,
-  "[cold, menacing]最終奥義、黒龍殺。"
- ],
- "fumiriya/arte-psy-cry": [
-  3,
-  "[furious, shouting]<forceful>いでよ！黒龍！</forceful>"
- ],
- "fumiriya/arte-rulers": [
-  7,
-  "[cold, menacing]最終奥義、九十九乱舞。"
- ],
- "fumiriya/arte-rulers-cry": [
-  1,
-  "[furious, shouting]<forceful>この刃で眠れ！</forceful>"
- ],
- "fumiriya/arte-stapler": [
-  7,
-  "[cold, menacing]最終奥義、終焉の裁き。"
- ],
- "fumiriya/arte-stapler-cry": [
-  7,
-  "[furious, shouting]<forceful>雷神よ、裁きを下せ！</forceful>"
- ],
- "fumiriya/special-fists": [
-  3,
-  "[cold, menacing]おうぎ、はこうしょう"
- ],
- "fumiriya/special-fists-cry": [
-  7,
-  "[furious, shouting]<forceful>天狼の咆哮を喰らえ！</forceful>"
- ],
- "fumiriya/special-harisen": [
-  7,
-  "[cold, menacing]奥義、一閃。"
- ],
- "fumiriya/special-harisen-cry": [
-  1,
-  "[furious, shouting]<forceful>氷に散れ！</forceful>"
- ],
- "fumiriya/special-psy": [
-  1,
-  "[cold, menacing]奥義、クリムゾンフレア。"
- ],
- "fumiriya/special-psy-cry": [
-  7,
-  "[furious, shouting]<forceful>堕ちろ！紅き太陽！</forceful>"
- ],
- "fumiriya/special-rulers": [
-  3,
-  "[cold, menacing]おうぎ、そうえいじゅうじざん"
- ],
- "fumiriya/special-rulers-cry": [
-  1,
-  "[furious, shouting]<forceful>我が、刃！よけれるか！</forceful>"
- ],
- "fumiriya/special-stapler": [
-  1,
-  "[cold, menacing]奥義、零距離処刑弾。"
- ],
- "fumiriya/special-stapler-cry": [
-  7,
-  "[furious, shouting]<forceful>死ね！</forceful>"
- ],
- "fumiriya/win-1": [
-  7,
-  "[arrogant, dramatic, menacing]俺の中の獣が、まだ足りぬと吠えている。"
- ],
- "fumiriya/win-2": [
-  7,
-  "[arrogant, dramatic, menacing]神に祈れ。俺が、その神も喰らう。"
- ],
- "fumiriya/win-3": [
-  7,
-  "[arrogant, dramatic, menacing]終焉とは、俺の名だ。刻んでおけ。"
- ],
- "shibu/arte-fists": [
-  7,
-  "[playful, mysterious]最終奥義、無明崩壊。"
- ],
- "shibu/arte-fists-cry": [
-  7,
-  "[fierce, shouting]<forceful>この一撃で、無明に沈め！</forceful>"
- ],
- "shibu/arte-harisen": [
-  7,
-  "[playful, mysterious]最終奥義、煉獄殺。"
- ],
- "shibu/arte-harisen-cry": [
-  1,
-  "[fierce, shouting]<forceful>参る！</forceful>"
- ],
- "shibu/arte-psy": [
-  7,
-  "[playful, mysterious]最終奥義、黒龍殺。"
- ],
- "shibu/arte-psy-cry": [
-  7,
-  "[fierce, shouting]<forceful>いでよ！黒龍！</forceful>"
- ],
- "shibu/arte-rulers": [
-  7,
-  "[playful, mysterious]最終奥義、九十九乱舞。"
- ],
- "shibu/arte-rulers-cry": [
-  7,
-  "[fierce, shouting]<forceful>この刃で眠れ！</forceful>"
- ],
- "shibu/arte-stapler": [
-  7,
-  "[playful, mysterious]最終奥義、終焉の裁き。"
- ],
- "shibu/arte-stapler-cry": [
-  7,
-  "[fierce, shouting]<forceful>雷神よ、裁きを下せ！</forceful>"
- ],
- "shibu/special-fists": [
-  7,
-  "[playful, mysterious]奥義、覇光掌。"
- ],
- "shibu/special-fists-cry": [
-  7,
-  "[fierce, shouting]<forceful>天狼の咆哮を喰らえ！</forceful>"
- ],
- "shibu/special-harisen": [
-  1,
-  "[playful, mysterious]奥義、一閃。"
- ],
- "shibu/special-harisen-cry": [
-  7,
-  "[fierce, shouting]<forceful>氷に散れ！</forceful>"
- ],
- "shibu/special-psy": [
-  1,
-  "[playful, mysterious]奥義、クリムゾンフレア。"
- ],
- "shibu/special-psy-cry": [
-  1,
-  "[fierce, shouting]<forceful>堕ちろ！紅き太陽！</forceful>"
- ],
- "shibu/special-rulers": [
-  1,
-  "[playful, mysterious]奥義、双影十字斬。"
- ],
- "shibu/special-rulers-cry": [
-  3,
-  "[fierce, shouting]<forceful>我が、刃！よけれるか！</forceful>"
- ],
- "shibu/special-stapler": [
-  7,
-  "[playful, mysterious]奥義、零距離処刑弾。"
- ],
- "shibu/special-stapler-cry": [
-  7,
-  "[fierce, shouting]<forceful>死ね！</forceful>"
- ],
- "shibu/win-1": [
-  7,
-  "[seductive, dramatic, amused]闇に抱かれて、堕ちていきなさい。"
- ],
- "shibu/win-2": [
-  7,
-  "[seductive, dramatic, amused]あなたの絶望、とても甘かったわ。"
- ],
- "shibu/win-3": [
-  7,
-  "[seductive, dramatic, amused]深淵の口づけは、いかがだったかしら。"
- ],
- "shino/arte-fists": [
-  1,
-  "[cool, confident, dramatic]最終奥義、無明崩壊。"
- ],
- "shino/arte-fists-cry": [
-  7,
-  "[fierce, passionate, commanding shout]<forceful>この一撃で、無明に沈め！</forceful>"
- ],
- "shino/arte-harisen": [
-  11,
-  "[cool, confident, dramatic]最終奥義、煉獄殺。"
- ],
- "shino/arte-harisen-cry": [
-  1,
-  "[fierce, passionate, commanding shout]<forceful>参る！</forceful>"
- ],
- "shino/arte-psy": [
-  7,
-  "[cool, confident, dramatic]最終奥義、黒龍殺。"
- ],
- "shino/arte-psy-cry": [
-  1,
-  "[fierce, passionate, commanding shout]<forceful>いでよ！黒龍！</forceful>"
- ],
- "shino/arte-rulers": [
-  7,
-  "[cool, confident, dramatic]最終奥義、九十九乱舞。"
- ],
- "shino/arte-rulers-cry": [
-  7,
-  "[fierce, passionate, commanding shout]<forceful>この刃で眠れ！</forceful>"
- ],
- "shino/arte-stapler": [
-  1,
-  "[cool, confident, dramatic]最終奥義、終焉の裁き。"
- ],
- "shino/arte-stapler-cry": [
-  1,
-  "[fierce, passionate, commanding shout]<forceful>雷神よ、裁きを下せ！</forceful>"
- ],
- "shino/chant-fists-1": [
-  7,
-  "[cool, confident, dramatic]灰になれ。"
- ],
- "shino/chant-fists-2": [
-  7,
-  "[cool, confident, dramatic]裁きの時だ。"
- ],
- "shino/chant-fists-3": [
-  7,
-  "[cool, confident, dramatic]空へ還れ。"
- ],
- "shino/chant-fists-4": [
-  1,
-  "[cool, confident, dramatic]これでも喰らえ。"
- ],
- "shino/chant-fists-5": [
-  5,
-  "[cool, confident, dramatic]急所は見えた"
- ],
- "shino/chant-harisen-1": [
-  9,
-  "[cool, confident, dramatic]天を裂け。"
- ],
- "shino/chant-harisen-2": [
-  7,
-  "[cool, confident, dramatic]見えるか。"
- ],
- "shino/chant-harisen-3": [
-  7,
-  "[cool, confident, dramatic]天より下る。"
- ],
- "shino/chant-harisen-4": [
-  7,
-  "[cool, confident, dramatic]嵐を呼ぶ。"
- ],
- "shino/chant-harisen-5": [
-  3,
-  "[cool, confident, dramatic]こおりよ、みちろ"
- ],
- "shino/chant-psy-1": [
-  7,
-  "[cool, confident, dramatic]集え、炎よ。"
- ],
- "shino/chant-psy-2": [
-  7,
-  "[cool, confident, dramatic]縛れ、風の鎖。"
- ],
- "shino/chant-psy-3": [
-  1,
-  "[cool, confident, dramatic]轟け、雷よ。"
- ],
- "shino/chant-psy-4": [
-  7,
-  "[cool, confident, dramatic]目覚めよ、氷。"
- ],
- "shino/chant-psy-5": [
-  7,
-  "[cool, confident, dramatic]降れ、星の光。"
- ],
- "shino/chant-psy-6": [
-  1,
-  "[cool, confident, dramatic]開け、闇の門。"
- ],
- "shino/chant-psy-7": [
-  7,
-  "[cool, confident, dramatic]映せ、禁忌の鏡。"
- ],
- "shino/chant-rulers-1": [
-  7,
-  "[cool, confident, dramatic]舞え、双つの刃。"
- ],
- "shino/chant-rulers-2": [
-  7,
-  "[cool, confident, dramatic]風よ、刃となれ。"
- ],
- "shino/chant-rulers-3": [
-  1,
-  "[cool, confident, dramatic]夜叉が笑う。"
- ],
- "shino/chant-rulers-4": [
-  7,
-  "[cool, confident, dramatic]行くぞ。"
- ],
- "shino/chant-rulers-5": [
-  3,
-  "[cool, confident, dramatic]十字に眠れ"
- ],
- "shino/chant-stapler-1": [
-  4,
-  "[cool, confident, dramatic]耐えれるか。"
- ],
- "shino/chant-stapler-2": [
-  7,
-  "[cool, confident, dramatic]全員纏めてかかってこい。"
- ],
- "shino/chant-stapler-3": [
-  7,
-  "[cool, confident, dramatic]舐めるなよ。"
- ],
- "shino/chant-stapler-4": [
-  7,
-  "[cool, confident, dramatic]隙だらけだ。"
- ],
- "shino/chant-stapler-5": [
-  7,
-  "[cool, confident, dramatic]この一撃に耐えれるか。"
- ],
- "shino/release-harisen-1": [
-  3,
-  "[cold, sharp, commanding]<forceful>つばめがえし</forceful>"
- ],
- "shino/rise-1": [
-  2,
-  "[cool, confident, dramatic]目覚めろ、我が魔装。"
- ],
- "shino/rise-2": [
-  7,
-  "[cool, confident, dramatic]運命は、私が殺す。"
- ],
- "shino/rise-3": [
-  7,
-  "[cool, confident, dramatic]退屈させるなよ。"
- ],
- "shino/special-fists": [
-  1,
-  "[cool, confident, dramatic]奥義、覇光掌。"
- ],
- "shino/special-fists-cry": [
-  1,
-  "[fierce, passionate, commanding shout]<forceful>天狼の咆哮を喰らえ！</forceful>"
- ],
- "shino/special-harisen": [
-  1,
-  "[cool, confident, dramatic]奥義、一閃。"
- ],
- "shino/special-harisen-cry": [
-  3,
-  "[fierce, passionate, commanding shout]<forceful>氷に散れ！</forceful>"
- ],
- "shino/special-psy": [
-  1,
-  "[cool, confident, dramatic]奥義、クリムゾンフレア。"
- ],
- "shino/special-psy-cry": [
-  1,
-  "[fierce, passionate, commanding shout]<forceful>堕ちろ！紅き太陽！</forceful>"
- ],
- "shino/special-rulers": [
-  1,
-  "[cool, confident, dramatic]奥義、双影十字斬。"
- ],
- "shino/special-rulers-cry": [
-  7,
-  "[fierce, passionate, commanding shout]<forceful>我が、刃！よけれるか！</forceful>"
- ],
- "shino/special-stapler": [
-  7,
-  "[cool, confident, dramatic]奥義、零距離処刑弾。"
- ],
- "shino/special-stapler-cry": [
-  1,
-  "[fierce, passionate, commanding shout]<forceful>死ね！</forceful>"
- ],
- "shino/win-1": [
-  7,
-  "[cool, dramatic, triumphant]お前達に、二度目の夜明けはない。"
- ],
- "shino/win-2": [
-  7,
-  "[cool, dramatic, triumphant]眠りなさい。永遠の時の底で。"
- ],
- "shino/win-3": [
-  1,
-  "[cool, dramatic, triumphant]我が名を、冥府への土産にしなさい。"
- ]
+  "fumiriya/arte-fists": [7, "[cold, menacing]最終奥義、無明崩壊。"],
+  "fumiriya/arte-fists-cry": [1, "[furious, shouting]<forceful>この一撃で、無明に沈め！</forceful>"],
+  "fumiriya/arte-harisen": [7, "[cold, menacing]最終奥義、煉獄殺。"],
+  "fumiriya/arte-harisen-cry": [1, "[furious, shouting]<forceful>参る！</forceful>"],
+  "fumiriya/arte-psy": [7, "[cold, menacing]最終奥義、黒龍殺。"],
+  "fumiriya/arte-psy-cry": [3, "[furious, shouting]<forceful>いでよ！黒龍！</forceful>"],
+  "fumiriya/arte-rulers": [7, "[cold, menacing]最終奥義、九十九乱舞。"],
+  "fumiriya/arte-rulers-cry": [1, "[furious, shouting]<forceful>この刃で眠れ！</forceful>"],
+  "fumiriya/arte-stapler": [7, "[cold, menacing]最終奥義、終焉の裁き。"],
+  "fumiriya/arte-stapler-cry": [7, "[furious, shouting]<forceful>雷神よ、裁きを下せ！</forceful>"],
+  "fumiriya/special-fists": [3, "[cold, menacing]おうぎ、はこうしょう"],
+  "fumiriya/special-fists-cry": [7, "[furious, shouting]<forceful>天狼の咆哮を喰らえ！</forceful>"],
+  "fumiriya/special-harisen": [7, "[cold, menacing]奥義、一閃。"],
+  "fumiriya/special-harisen-cry": [1, "[furious, shouting]<forceful>氷に散れ！</forceful>"],
+  "fumiriya/special-psy": [1, "[cold, menacing]奥義、クリムゾンフレア。"],
+  "fumiriya/special-psy-cry": [7, "[furious, shouting]<forceful>堕ちろ！紅き太陽！</forceful>"],
+  "fumiriya/special-rulers": [3, "[cold, menacing]おうぎ、そうえいじゅうじざん"],
+  "fumiriya/special-rulers-cry": [1, "[furious, shouting]<forceful>我が、刃！よけれるか！</forceful>"],
+  "fumiriya/special-stapler": [1, "[cold, menacing]奥義、零距離処刑弾。"],
+  "fumiriya/special-stapler-cry": [7, "[furious, shouting]<forceful>死ね！</forceful>"],
+  "fumiriya/win-1": [7, "[arrogant, dramatic, menacing]俺の中の獣が、まだ足りぬと吠えている。"],
+  "fumiriya/win-2": [7, "[arrogant, dramatic, menacing]神に祈れ。俺が、その神も喰らう。"],
+  "fumiriya/win-3": [7, "[arrogant, dramatic, menacing]終焉とは、俺の名だ。刻んでおけ。"],
+  "shibu/arte-fists": [7, "[playful, mysterious]最終奥義、無明崩壊。"],
+  "shibu/arte-fists-cry": [7, "[fierce, shouting]<forceful>この一撃で、無明に沈め！</forceful>"],
+  "shibu/arte-harisen": [7, "[playful, mysterious]最終奥義、煉獄殺。"],
+  "shibu/arte-harisen-cry": [1, "[fierce, shouting]<forceful>参る！</forceful>"],
+  "shibu/arte-psy": [7, "[playful, mysterious]最終奥義、黒龍殺。"],
+  "shibu/arte-psy-cry": [7, "[fierce, shouting]<forceful>いでよ！黒龍！</forceful>"],
+  "shibu/arte-rulers": [7, "[playful, mysterious]最終奥義、九十九乱舞。"],
+  "shibu/arte-rulers-cry": [7, "[fierce, shouting]<forceful>この刃で眠れ！</forceful>"],
+  "shibu/arte-stapler": [7, "[playful, mysterious]最終奥義、終焉の裁き。"],
+  "shibu/arte-stapler-cry": [7, "[fierce, shouting]<forceful>雷神よ、裁きを下せ！</forceful>"],
+  "shibu/special-fists": [7, "[playful, mysterious]奥義、覇光掌。"],
+  "shibu/special-fists-cry": [7, "[fierce, shouting]<forceful>天狼の咆哮を喰らえ！</forceful>"],
+  "shibu/special-harisen": [1, "[playful, mysterious]奥義、一閃。"],
+  "shibu/special-harisen-cry": [7, "[fierce, shouting]<forceful>氷に散れ！</forceful>"],
+  "shibu/special-psy": [1, "[playful, mysterious]奥義、クリムゾンフレア。"],
+  "shibu/special-psy-cry": [1, "[fierce, shouting]<forceful>堕ちろ！紅き太陽！</forceful>"],
+  "shibu/special-rulers": [1, "[playful, mysterious]奥義、双影十字斬。"],
+  "shibu/special-rulers-cry": [3, "[fierce, shouting]<forceful>我が、刃！よけれるか！</forceful>"],
+  "shibu/special-stapler": [7, "[playful, mysterious]奥義、零距離処刑弾。"],
+  "shibu/special-stapler-cry": [7, "[fierce, shouting]<forceful>死ね！</forceful>"],
+  "shibu/win-1": [7, "[seductive, dramatic, amused]闇に抱かれて、堕ちていきなさい。"],
+  "shibu/win-2": [7, "[seductive, dramatic, amused]あなたの絶望、とても甘かったわ。"],
+  "shibu/win-3": [7, "[seductive, dramatic, amused]深淵の口づけは、いかがだったかしら。"],
+  "shino/arte-fists": [1, "[cool, confident, dramatic]最終奥義、無明崩壊。"],
+  "shino/arte-fists-cry": [7, "[fierce, passionate, commanding shout]<forceful>この一撃で、無明に沈め！</forceful>"],
+  "shino/arte-harisen": [11, "[cool, confident, dramatic]最終奥義、煉獄殺。"],
+  "shino/arte-harisen-cry": [1, "[fierce, passionate, commanding shout]<forceful>参る！</forceful>"],
+  "shino/arte-psy": [7, "[cool, confident, dramatic]最終奥義、黒龍殺。"],
+  "shino/arte-psy-cry": [1, "[fierce, passionate, commanding shout]<forceful>いでよ！黒龍！</forceful>"],
+  "shino/arte-rulers": [7, "[cool, confident, dramatic]最終奥義、九十九乱舞。"],
+  "shino/arte-rulers-cry": [7, "[fierce, passionate, commanding shout]<forceful>この刃で眠れ！</forceful>"],
+  "shino/arte-stapler": [1, "[cool, confident, dramatic]最終奥義、終焉の裁き。"],
+  "shino/arte-stapler-cry": [1, "[fierce, passionate, commanding shout]<forceful>雷神よ、裁きを下せ！</forceful>"],
+  "shino/chant-fists-1": [7, "[cool, confident, dramatic]灰になれ。"],
+  "shino/chant-fists-2": [7, "[cool, confident, dramatic]裁きの時だ。"],
+  "shino/chant-fists-3": [7, "[cool, confident, dramatic]空へ還れ。"],
+  "shino/chant-fists-4": [1, "[cool, confident, dramatic]これでも喰らえ。"],
+  "shino/chant-fists-5": [5, "[cool, confident, dramatic]急所は見えた"],
+  "shino/chant-harisen-1": [9, "[cool, confident, dramatic]天を裂け。"],
+  "shino/chant-harisen-2": [7, "[cool, confident, dramatic]見えるか。"],
+  "shino/chant-harisen-3": [7, "[cool, confident, dramatic]天より下る。"],
+  "shino/chant-harisen-4": [7, "[cool, confident, dramatic]嵐を呼ぶ。"],
+  "shino/chant-harisen-5": [3, "[cool, confident, dramatic]こおりよ、みちろ"],
+  "shino/chant-psy-1": [7, "[cool, confident, dramatic]集え、炎よ。"],
+  "shino/chant-psy-2": [7, "[cool, confident, dramatic]縛れ、風の鎖。"],
+  "shino/chant-psy-3": [1, "[cool, confident, dramatic]轟け、雷よ。"],
+  "shino/chant-psy-4": [7, "[cool, confident, dramatic]目覚めよ、氷。"],
+  "shino/chant-psy-5": [7, "[cool, confident, dramatic]降れ、星の光。"],
+  "shino/chant-psy-6": [1, "[cool, confident, dramatic]開け、闇の門。"],
+  "shino/chant-psy-7": [7, "[cool, confident, dramatic]映せ、禁忌の鏡。"],
+  "shino/chant-rulers-1": [7, "[cool, confident, dramatic]舞え、双つの刃。"],
+  "shino/chant-rulers-2": [7, "[cool, confident, dramatic]風よ、刃となれ。"],
+  "shino/chant-rulers-3": [1, "[cool, confident, dramatic]夜叉が笑う。"],
+  "shino/chant-rulers-4": [7, "[cool, confident, dramatic]行くぞ。"],
+  "shino/chant-rulers-5": [3, "[cool, confident, dramatic]十字に眠れ"],
+  "shino/chant-stapler-1": [4, "[cool, confident, dramatic]耐えれるか。"],
+  "shino/chant-stapler-2": [7, "[cool, confident, dramatic]全員纏めてかかってこい。"],
+  "shino/chant-stapler-3": [7, "[cool, confident, dramatic]舐めるなよ。"],
+  "shino/chant-stapler-4": [7, "[cool, confident, dramatic]隙だらけだ。"],
+  "shino/chant-stapler-5": [7, "[cool, confident, dramatic]この一撃に耐えれるか。"],
+  "shino/release-harisen-1": [3, "[cold, sharp, commanding]<forceful>つばめがえし</forceful>"],
+  "shino/rise-1": [2, "[cool, confident, dramatic]目覚めろ、我が魔装。"],
+  "shino/rise-2": [7, "[cool, confident, dramatic]運命は、私が殺す。"],
+  "shino/rise-3": [7, "[cool, confident, dramatic]退屈させるなよ。"],
+  "shino/special-fists": [1, "[cool, confident, dramatic]奥義、覇光掌。"],
+  "shino/special-fists-cry": [1, "[fierce, passionate, commanding shout]<forceful>天狼の咆哮を喰らえ！</forceful>"],
+  "shino/special-harisen": [1, "[cool, confident, dramatic]奥義、一閃。"],
+  "shino/special-harisen-cry": [3, "[fierce, passionate, commanding shout]<forceful>氷に散れ！</forceful>"],
+  "shino/special-psy": [1, "[cool, confident, dramatic]奥義、クリムゾンフレア。"],
+  "shino/special-psy-cry": [1, "[fierce, passionate, commanding shout]<forceful>堕ちろ！紅き太陽！</forceful>"],
+  "shino/special-rulers": [1, "[cool, confident, dramatic]奥義、双影十字斬。"],
+  "shino/special-rulers-cry": [7, "[fierce, passionate, commanding shout]<forceful>我が、刃！よけれるか！</forceful>"],
+  "shino/special-stapler": [7, "[cool, confident, dramatic]奥義、零距離処刑弾。"],
+  "shino/special-stapler-cry": [1, "[fierce, passionate, commanding shout]<forceful>死ね！</forceful>"],
+  "shino/win-1": [7, "[cool, dramatic, triumphant]お前達に、二度目の夜明けはない。"],
+  "shino/win-2": [7, "[cool, dramatic, triumphant]眠りなさい。永遠の時の底で。"],
+  "shino/win-3": [1, "[cool, dramatic, triumphant]我が名を、冥府への土産にしなさい。"]
 }

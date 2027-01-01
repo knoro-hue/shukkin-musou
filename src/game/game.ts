@@ -549,9 +549,17 @@ export class Game extends MenuFlow {
       await run();
     }
     display.rig(menaceRig(SHADOW));
-    progress(1, '');
+    progress(0.8, 'CHARACTER');
     this.toTitle();
     await this.startVrm();
+    await this.foresee().catch((e) => console.warn(e));
+    // 題名の絵が覆っていて、遊び始めるまで1コマも描かれない。最初の1コマと技の光も、ここで済ませる
+    progress(0.95, 'EFFECT');
+    await new Promise((done) => setTimeout(done, 0));
+    this.draw();
+    await this.display.meet(() => true);
+    await this.display.rehearse(this.world.scene, this.effects, this.world.cam.cam);
+    progress(1, '');
     audio.preload();
     requestAnimationFrame((t) => {
       this.last = t;

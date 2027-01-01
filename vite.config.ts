@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { packKit } from './tools/kit/pack.ts';
+import { packOffline } from './tools/offline/pack.ts';
 import { packVoices } from './tools/voice/pack.ts';
 
 /** 感想に添える、いまの版 */
@@ -46,6 +47,12 @@ export default defineConfig({
   build: { target: 'es2021', chunkSizeWarningLimit: 3000 },
   // 声の束と、その一覧。voice に音源を足したら、ビルドし直すだけで鳴る
   plugins: [
+    {
+      // 全部を書き出した後に、オフラインの係を作る
+      name: 'offline',
+      apply: 'build',
+      writeBundle: { order: 'post', sequential: true, handler: (o) => packOffline(o.dir!) },
+    },
     bundle('voices', 'voice', packs),
     // 人物・動き・街・写真・書体。プログラムには埋め込まない
     bundle('kit', 'kit', kits),

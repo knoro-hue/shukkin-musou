@@ -2,17 +2,31 @@
 <!-- 題名の字を、透けた絵として描く。縁取りはせず、字の形・金属の階調・柔らかい影だけで見せる。
      書体は Cinzel Bold（npm の @fontsource/cinzel、SIL OFL 1.1）と Zenオールド明朝。同じ場所に置いて開く -->
 <style>
-  @font-face { font-family: c; src: url(cinzel.woff2); }
-  @font-face { font-family: m; src: url(ZenOldMincho-Bold.ttf); }
-  body { margin: 0; background: transparent; }
+  @font-face {
+    font-family: c;
+    src: url(cinzel.woff2);
+  }
+  @font-face {
+    font-family: m;
+    src: url(ZenOldMincho-Bold.ttf);
+  }
+  body {
+    margin: 0;
+    background: transparent;
+  }
 </style>
 <svg width="1290" height="560" viewBox="0 0 1290 560" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="0" y1="130" x2="0" y2="345">
-      <stop offset="0" stop-color="#ffffff" /><stop offset=".45" stop-color="#f4f7ff" /><stop offset=".78" stop-color="#c9d6ff" /><stop offset="1" stop-color="#a9b9f5" />
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset=".45" stop-color="#f4f7ff" />
+      <stop offset=".78" stop-color="#c9d6ff" />
+      <stop offset="1" stop-color="#a9b9f5" />
     </linearGradient>
     <linearGradient id="s" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#fff" stop-opacity="0" /><stop offset=".5" stop-color="#fff" /><stop offset="1" stop-color="#fff" stop-opacity="0" />
+      <stop offset="0" stop-color="#fff" stop-opacity="0" />
+      <stop offset=".5" stop-color="#fff" />
+      <stop offset="1" stop-color="#fff" stop-opacity="0" />
     </linearGradient>
     <filter id="b" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="30" /></filter>
     <filter id="c" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="9" /></filter>
@@ -21,7 +35,9 @@
       <text x="262" y="306" font-size="200" textLength="792" lengthAdjust="spacing">ASPLAT</text>
       <text x="1030" y="338" font-size="270">A</text>
     </g>
-    <g id="k" font-family="m" font-weight="700" font-size="50"><text x="368" y="440" textLength="560">ラスプラータ</text></g>
+    <g id="k" font-family="m" font-weight="700" font-size="50">
+      <text x="368" y="440" textLength="560">ラスプラータ</text>
+    </g>
   </defs>
   <!-- 絵の上でも読めるよう、後ろを柔らかく沈める -->
   <ellipse cx="645" cy="300" rx="560" ry="130" fill="#0a0626" filter="url(#b)" opacity=".5" />
