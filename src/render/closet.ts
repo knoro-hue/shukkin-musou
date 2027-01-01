@@ -15,7 +15,9 @@ import {
   bibOf,
   buttonOf,
   throat,
+  hemline,
   shirtCollar,
+  tailOf,
   shoes,
   SHOES,
   smooth,
@@ -620,6 +622,59 @@ function part(r: Raw, gap: (y: number) => number, s: Surface, nz: number): Raw {
   return { ...W.done(), index: Uint16Array.from(I), far: Uint16Array.from(F) };
 }
 
+/** keep が負になる所を切り落とす。三角の途中で切るので、縁はなめらかな線になる */
+function snip(r: Raw, keep: (p: V3, sleeve: boolean) => number): Raw {
+  const W = new Sewing(),
+    seen = new Map<string, number>(),
+    N = r.pos.length / 3,
+    get = (i: number): Point => ({
+      p: [r.pos[i * 3], r.pos[i * 3 + 1], r.pos[i * 3 + 2]],
+      n: [r.nor[i * 3], r.nor[i * 3 + 1], r.nor[i * 3 + 2]],
+      uv: [r.uv[i * 2], r.uv[i * 2 + 1]],
+      sk: [...r.sk.subarray(i * 4, i * 4 + 4)],
+      wt: [...r.wt.subarray(i * 4, i * 4 + 4)],
+    }),
+    d = new Float32Array(N),
+    put = (key: string, make: () => Point) => {
+      let j = seen.get(key);
+      if (j === undefined) seen.set(key, (j = W.add(make())));
+      return j;
+    },
+    I: number[] = [],
+    F: number[] = [];
+  for (let i = 0; i < N; i++)
+    d[i] = keep([r.pos[i * 3], r.pos[i * 3 + 1], r.pos[i * 3 + 2]], armShare(r.sk, r.wt, i * 4) > 0.5);
+  for (const [src, dst] of [
+    [r.index, I],
+    [r.far, F],
+  ] as const)
+    for (let q = 0; q < src.length; q += 3) {
+      const poly: number[] = [];
+      for (let k = 0; k < 3; k++) {
+        const [i, j] = [src[q + k], src[q + ((k + 1) % 3)]];
+        if (d[i] >= 0) poly.push(put(`${i}`, () => get(i)));
+        if (d[i] >= 0 === d[j] >= 0) continue;
+        poly.push(
+          put(`${Math.min(i, j)}-${Math.max(i, j)}`, () => {
+            const [a, b] = [get(i), get(j)],
+              t = d[i] / (d[i] - d[j]),
+              mix = (u: number[], v: number[]) => u.map((w, n) => w + (v[n] - w) * t),
+              near = t < 0.5 ? a : b;
+            return {
+              p: mix(a.p, b.p) as V3,
+              n: mix(a.n, b.n) as V3,
+              uv: mix(a.uv, b.uv) as [number, number],
+              sk: near.sk,
+              wt: near.wt,
+            };
+          }),
+        );
+      }
+      for (let k = 1; k + 1 < poly.length; k++) dst.push(poly[0], poly[k], poly[k + 1]);
+    }
+  return { ...W.done(), index: Uint16Array.from(I), far: Uint16Array.from(F) };
+}
+
 /**
  * 上着の型紙を、ブルゾンの形に直す。胸の開きを閉じ、裾を腰まで詰めて、しぼった上に布をためる。
  * hem は元の裾の高さ
@@ -995,6 +1050,16 @@ export function* sewing(name: string, cloth: (name: string) => Cloth): Generator
       // ベストの下のシャツは、合わせのすき間から出ないように奥へ下げる
       if (base === 'vest' && inner(...o.uv) && o.p[2] > size.nz)
         o.p[2] -= 0.014 * smooth(size.ny - 0.17, size.ny - 0.22, o.p[1]);
+      // ベストの肩は、シャツの肩から浮かせる。同じ高さだと、腕を組んだときにシャツが破れ出る
+      if (
+        base === 'vest' &&
+        o.p[1] > size.ny - 0.24 &&
+        (tops(...o.uv) || inner(...o.uv)) &&
+        armShare(o.sk, o.wt) < 0.5
+      ) {
+        const k = (tops(...o.uv) ? 0.007 : -0.007) * smooth(size.ny - 0.24, size.ny - 0.17, o.p[1]);
+        for (const i of [0, 1, 2]) o.p[i] += o.n[i] * k;
+      }
       // 低い襟と胸当ての下になる元のシャツは、縁が破れて見えないように奥へ下げる
       if (bib && (inner(...o.uv) || within(INNER2, ...o.uv)) && o.p[2] > size.nz) {
         const k = smooth(size.ny - 0.125, size.ny - 0.095, o.p[1]) * smooth(0.11, 0.088, Math.abs(o.p[0]));
@@ -1024,30 +1089,36 @@ export function* sewing(name: string, cloth: (name: string) => Cloth): Generator
       FINE.set(A.raw, (fine = dense(flat.done())));
       yield;
     }
-    /** 羽織る・出して着るシャツは、裾を脇で切り上げて、前と後ろを長く垂らす */
-    const tail = top.loose && style.collar !== 'crew' ? 0.05 : 0;
+    /** 羽織る・出して着るシャツは、裾を脇で丸く切り上げて、前と後ろを長く垂らす */
+    const tail = top.loose && style.collar !== 'crew' ? tailOf(top, size) : null;
     const bust = cut === 'f' ? bustline(A.raw, b, top.loose || top.quilt ? 0.85 : 1) : null;
     cut1.take(fine, tops, (o) => {
       form!.shape(o);
       toSleeve(o);
       if (bust && armShare(o.sk, o.wt) < 0.5) bust(o.p);
-      if (tail && armShare(o.sk, o.wt) < 0.5) {
-        const side = Math.abs(Math.sin(Math.atan2(o.p[0], o.p[2] - size.zc)));
-        o.p[1] += tail * smooth(0.55, 1, side) * smooth(size.hem + 0.15, size.hem, o.p[1]);
-      }
+      // 裾の線で切れるように、布を少し長くしておく
+      if (tail && armShare(o.sk, o.wt) < 0.5) o.p[1] -= 0.022 * smooth(size.hem + 0.12, size.hem, o.p[1]);
     });
     yield;
     const whole = facing(cut1.done());
     yield;
     const gap = gapOf(top, size),
       rest = form!.rest,
-      cloth1 = part(
+      opened = part(
         whole,
         (y) => Math.max(0, gap(y) - rest(y)),
-        new Surface(whole, hem - 0.01, size.ny + 0.03),
+        new Surface(whole, hem - 0.03, size.ny + 0.03),
         size.nz,
       );
     yield;
+    const cloth1 = tail ? snip(opened, (p, sleeve) => (sleeve ? 1 : tail.keep(p))) : opened;
+    yield;
+    if (tail) {
+      const trunk = new Sewing();
+      trunk.take(cloth1, (u, v) => u < TOPS[2] && v < SLEEVE[1]);
+      hemline(W, new Surface(trunk.done(), hem - 0.01, hem + 0.16), top, size, tail);
+      yield;
+    }
     W.take(cloth1, () => true);
     yield;
     yield* trim(W, new Surface(cloth1, hem - 0.01, size.ny + 0.03), flesh, top, size, (y) => Math.max(rest(y), gap(y)));

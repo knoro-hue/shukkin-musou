@@ -1,3 +1,5 @@
+import type { Limb } from '../render/crossarm';
+import { BAND_MIEN } from './cutkeys';
 import type { Mien } from '../render/mien';
 import type { OutfitId } from './heroes';
 import type { StyleId } from './moves';
@@ -124,20 +126,17 @@ export const VICTORY = {
   /** 手から離れた武器が、鞘の位置へ落ち着くまで */ settle: 0.14,
   pose: 1.9,
   /** 腕組みの姿を止める時点（秒）。ここから先は動かさない */ still: 0.9,
+  /** 腕組み。胸の下で組み、手は開いて反対の腕に添える */ arms: {
+    L: { elbow: [0, -0.08, 0], wrist: [0.04, -0.06, 0.03], point: [-1, 0.12, -0.4], roll: 0 },
+    R: { elbow: [0, -0.1, 0], wrist: [0.03, -0.03, 0.04], point: [-0.6, 0.8, 0], roll: 0.4 },
+  } as Record<'L' | 'R', Limb>,
+  /** 添えた手の、指の曲げ（rad） */ curl: 0.4,
   /** カメラを正面から外す角度と、顔をカメラへ戻す角度（rad） */ slant: 0.72,
   turn: 0.36,
-  /** 決め顔。口は閉じ、片方の端だけでニヤリと笑う。あごを引いて、上目でカメラを見すえる */ mien: {
-    brow: 0.35,
-    glare: 0.3,
-    grin: 0.12,
-    left: 0.25,
-    right: 1.15,
-    narrow: 0.1,
-    chin: 0.24,
-    tilt: 0.05,
-    squintL: 0,
-    squintR: 0,
-    gaze: [-6, 6],
+  /** 決め顔。技のカットインと同じ、眉を寄せて上目でにらむ、殺気のある顔 */ mien: {
+    ...BAND_MIEN,
+    tilt: 0.06,
+    gaze: [-5, 7],
   } as Mien,
 };
 export type VictoryStep = 'WAIT' | 'VICTORY_POSE' | 'RESULT_UI';

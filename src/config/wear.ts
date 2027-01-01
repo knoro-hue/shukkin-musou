@@ -91,9 +91,14 @@ export interface Garment extends Gain {
   /** 太さ。1 が型紙のまま、小さいほど細い */ width?: number;
   skirt?: SkirtCut;
   shoe?: ShoeCut;
-  /** 指輪・首飾り・耳飾りの形。plain は石なし、wide は幅広、stone は大きめの石、drop は小さな石、plate は平たい板、bar は横棒、pearls は粒の列、hoop は輪、double は二連、eternity は石をひと回り、layer は長さの違う2本、long は長い鎖、ほかは透かしの形 */
+  /** 指輪・首飾り・耳飾りの形。plain は石なし、wide は幅広、stone は大きめの石、drop は小さな石、plate は平たい板、bar は横棒、pearls は粒の列、hoop は輪、double は二連、eternity は石をひと回り、layer は長さの違う2本、triple は3本、curb はつなぎ目の細かい鎖、bold は太い鎖、ball は粒の鎖、twist はねじり鎖、long は長い鎖、ほかは透かしの形 */
   gem?:
     | 'plain'
+    | 'curb'
+    | 'bold'
+    | 'ball'
+    | 'twist'
+    | 'triple'
     | 'wide'
     | 'stone'
     | 'drop'
@@ -263,22 +268,22 @@ const WEAR = W({
   eternity: { part: 'ring', genre: '高級', name: '金剛石を巡らせた指輪', cloth: '白金の輪を、小粒の石が一周する', price: 280_000, dye: '#dde3ea', dye2: '#e4f5ff', gem: 'eternity', keen: 0.05, speed: 0.05 },
   diamondring: { part: 'ring', genre: '高級', name: '金剛石の指輪', cloth: '白金の輪に、透明な石を1つ', price: 360_000, dye: '#dde3ea', dye2: '#d9f1ff', gem: 'stone', keen: 0.06, power: 0.05 },
   // --- 首飾り ---
-  chain: { part: 'necklace', genre: '首飾り', name: '銀の首飾り', cloth: '細い鎖に青い石', price: 14_800, dye: '#c4ccd4', dye2: '#3c7ac8', gem: 'drop', keen: 0.02 },
+  chain: { part: 'necklace', genre: '首飾り', name: '銀の鎖', cloth: 'ほどよい太さの、つなぎ目の細かい鎖', price: 14_800, dye: '#c4ccd4', gem: 'curb', keen: 0.02 },
   plainchain: { part: 'necklace', genre: '首飾り', name: '細い銀の鎖', cloth: '石の無い、ごく細い鎖', price: 7_800, dye: '#cdd4da', gem: 'plain', speed: 0.01 },
-  goldbar: { part: 'necklace', genre: '首飾り', name: '金の横棒の首飾り', cloth: '細い鎖に、小さな横棒', price: 19_800, dye: '#d9b25a', gem: 'bar', yen: 0.03 },
-  coin: { part: 'necklace', genre: '首飾り', name: '銀の円板の首飾り', cloth: '小さな丸い板', price: 11_800, dye: '#c0c8cf', gem: 'plate', guard: 0.01, hp: 4 },
+  goldbar: { part: 'necklace', genre: '首飾り', name: '太めの金の鎖', cloth: '厚みのある鎖。1本で決まる', price: 19_800, dye: '#d9b25a', gem: 'bold', yen: 0.03 },
+  coin: { part: 'necklace', genre: '首飾り', name: '銀の粒の鎖', cloth: '小さな丸い粒をつないだ鎖', price: 11_800, dye: '#c0c8cf', gem: 'ball', guard: 0.01, hp: 4 },
   pearls: { part: 'necklace', genre: '首飾り', name: 'パールの首飾り', cloth: '小粒のパールをひと連', price: 38_000, dye: '#f4efe8', gem: 'pearls', shard: 0.05 },
   goldchain: { part: 'necklace', genre: '首飾り', name: '細い金の鎖', cloth: '石の無い、ごく細い鎖', price: 16_800, dye: '#d9b25a', gem: 'plain', start: 3 },
-  layergold: { part: 'necklace', genre: '首飾り', name: '二連の金の首飾り', cloth: '長さの違う2本の鎖', price: 28_800, dye: '#d9b25a', gem: 'layer', yen: 0.02, start: 3 },
-  layersilver: { part: 'necklace', genre: '首飾り', name: '二連の銀の首飾り', cloth: '長さの違う2本の鎖', price: 18_800, dye: '#c8cfd6', gem: 'layer', speed: 0.02 },
-  moonneck: { part: 'necklace', genre: '首飾り', name: '三日月の首飾り', cloth: '透かしの三日月', price: 16_800, dye: '#d9b25a', gem: 'moon', shard: 0.03 },
-  starneck: { part: 'necklace', genre: '首飾り', name: '星の首飾り', cloth: '透かしの星', price: 14_800, dye: '#c8cfd6', gem: 'star', keen: 0.02 },
-  crossneck: { part: 'necklace', genre: '首飾り', name: '十字の首飾り', cloth: '透かしの十字', price: 14_800, dye: '#c8cfd6', gem: 'cross', guard: 0.02 },
-  ringneck: { part: 'necklace', genre: '首飾り', name: '輪の首飾り', cloth: '鎖に通した小さな輪', price: 13_800, dye: '#c8cfd6', gem: 'ring', hp: 8 },
-  rubyneck: { part: 'necklace', genre: '首飾り', name: '赤いしずくの首飾り', cloth: '金の鎖に、赤い石', price: 32_000, dye: '#d9b25a', dye2: '#b3202f', gem: 'drop', power: 0.03 },
-  amber: { part: 'necklace', genre: '首飾り', name: '琥珀の首飾り', cloth: '金の鎖に、飴色の石', price: 24_800, dye: '#d9b25a', dye2: '#c9842c', gem: 'stone', hp: 12 },
+  layergold: { part: 'necklace', genre: '首飾り', name: '二連の金の鎖', cloth: '長さの違う2本の鎖', price: 28_800, dye: '#d9b25a', gem: 'layer', yen: 0.02, start: 3 },
+  layersilver: { part: 'necklace', genre: '首飾り', name: '二連の銀の鎖', cloth: '長さの違う2本の鎖', price: 18_800, dye: '#c8cfd6', gem: 'layer', speed: 0.02 },
+  moonneck: { part: 'necklace', genre: '首飾り', name: '金の粒の鎖', cloth: '小さな金の粒をつないだ鎖', price: 16_800, dye: '#d9b25a', gem: 'ball', shard: 0.03 },
+  starneck: { part: 'necklace', genre: '首飾り', name: '銀のねじり鎖', cloth: '2本の細い線をねじった鎖', price: 14_800, dye: '#c8cfd6', gem: 'twist', keen: 0.02 },
+  crossneck: { part: 'necklace', genre: '首飾り', name: '黒い銀の鎖', cloth: 'いぶした黒。細く沿う', price: 14_800, dye: '#3c3f48', gem: 'curb', guard: 0.02 },
+  ringneck: { part: 'necklace', genre: '首飾り', name: '太めの銀の鎖', cloth: '厚みのある銀の鎖', price: 13_800, dye: '#c8cfd6', gem: 'bold', hp: 8 },
+  rubyneck: { part: 'necklace', genre: '首飾り', name: '赤い金の鎖', cloth: '赤みのある金。細く光る', price: 32_000, dye: '#d69a86', gem: 'curb', power: 0.03 },
+  amber: { part: 'necklace', genre: '首飾り', name: '金のねじり鎖', cloth: '2本の金の線をねじった鎖', price: 24_800, dye: '#d9b25a', gem: 'twist', hp: 12 },
   blackpearls: { part: 'necklace', genre: '首飾り', name: '黒い粒の首飾り', cloth: '小粒の黒い石をひと連', price: 26_000, dye: '#26272e', gem: 'pearls', power: 0.02, keen: 0.01 },
-  diamond: { part: 'necklace', genre: '高級', name: '金剛石の首飾り', cloth: '白金の鎖に、大粒の石', price: 480_000, dye: '#dde3ea', dye2: '#bfe6ff', gem: 'stone', keen: 0.07, power: 0.06, yen: 0.1 },
+  diamond: { part: 'necklace', genre: '高級', name: '白金の三連の鎖', cloth: '長さの違う3本の白金の鎖', price: 480_000, dye: '#dde3ea', gem: 'triple', keen: 0.07, power: 0.06, yen: 0.1 },
   // --- 耳飾り ---
   studs: { part: 'ear', genre: '耳飾り', name: '銀の耳飾り', cloth: '小さな丸い粒', price: 5_800, dye: '#cdd4da', gem: 'plain', keen: 0.01 },
   pearlstuds: { part: 'ear', genre: '耳飾り', name: 'パールの耳飾り', cloth: 'パールを1粒ずつ', price: 14_800, dye: '#f4efe8', gem: 'pearls', shard: 0.03 },

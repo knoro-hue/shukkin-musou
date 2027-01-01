@@ -1,4 +1,3 @@
-import { isMotif, motif } from './motif';
 import * as THREE from 'three';
 import type { Garment } from '../config/wear';
 import type { Raw } from './hair';
@@ -316,6 +315,7 @@ export class Surface {
     return { sk: L.map((q) => q[0]), wt: L.map((q) => q[1] / sum) };
   }
 }
+const clampTo = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const TRI = new THREE.Triangle(),
   PT = new THREE.Vector3(),
   HIT = new THREE.Vector3(),
@@ -449,7 +449,7 @@ export class Trimmer {
       });
   }
   /** 線に沿う細い管。鎖や指輪に使う */
-  tube(c: Dye, at: (t: number) => V3, r: number, n: number, shut = false) {
+  tube(c: Dye, at: (t: number) => V3, size: number | ((t: number) => number), n: number, shut = false) {
     const P = Array.from({ length: n + 1 }, (_, i) => new THREE.Vector3(...at(i / n)));
     this.sheet(n, 6, c, (u, v) => {
       const i = Math.round(u * n),
@@ -459,7 +459,8 @@ export class Trimmer {
           .normalize(),
         s = new THREE.Vector3(0.13, 0.9, 0.41).cross(d).normalize(),
         t = d.clone().cross(s),
-        a = -v * Math.PI * 2;
+        a = -v * Math.PI * 2,
+        r = typeof size === 'number' ? size : size(u);
       return P[i]
         .clone()
         .addScaledVector(s, Math.cos(a) * r)
@@ -499,6 +500,74 @@ export const gapOf = (g: Garment, { ny, hem }: Size) => {
       : top * smooth(ny - (g.style?.collar === 'rib' ? 0.05 : 0.075), ny - 0.015, y);
 };
 
+/** 出して着るシャツの裾の形 */
+export interface Tail {
+  /** 向き a での、裾の高さ */ line: (a: number) => number;
+  /** 布を残す所で正 */ keep: (p: V3) => number;
+  /** 前の割れの、頂点の高さ。割れの無い服では null */ slit: number | null;
+}
+/** 裾の割れの、前立ての側の端と、裾での幅 */
+const SLIT = { x: 0.0175, wide: 0.03, tall: 0.085 };
+export function tailOf(g: Garment, { hem, zc }: Size): Tail {
+  const polo = g.style?.front === 'half',
+    rise = polo ? 0.018 : 0.062,
+    line = (a: number) => hem + rise * Math.abs(Math.sin(a)) ** 2.4,
+    slit = g.style?.front === 'snap' ? hem + SLIT.tall : null;
+  return {
+    line,
+    slit,
+    keep: ([x, y, d]) => {
+      const low = y - line(Math.atan2(x, d - zc));
+      if (slit === null || d < zc || y > slit || x < SLIT.x) return low;
+      // いちばん下のボタンから、前が山の形に割れる
+      return Math.min(low, Math.max(SLIT.x - x, x - SLIT.x - (SLIT.wide * (slit - y)) / SLIT.tall));
+    },
+  };
+}
+/** 裾の縁。三つ折りの厚みと、ぐるりと走る縫い目。s は胴だけの面 */
+export function hemline(out: Sewer, s: Surface, g: Garment, z: Size, tail: Tail) {
+  const t = new Trimmer(out, s),
+    { zc, hem } = z,
+    open = g.style?.front === 'open' ? gapOf(g, z)(hem) + 0.006 : 0,
+    front = s.reach(hem + 0.012, 0, zc) || 0.13,
+    from = Math.atan2(open || (tail.slit ? SLIT.x + SLIT.wide + 0.001 : 0), front),
+    to = Math.PI * 2 + Math.atan2(open ? -open : tail.slit ? SLIT.x : 0, front),
+    N = 120,
+    R = Array.from({ length: N + 1 }, (_, i) => {
+      const a = lerp(from, to, i / N);
+      return s.reach(tail.line(a) + 0.006, a, zc) || s.reach(tail.line(a) + 0.014, a, zc);
+    }),
+    // 測った半径のむらをならす
+    even = R.map((_, i) => {
+      const L = [-2, -1, 0, 1, 2].map((k) => R[Math.max(0, Math.min(N, i + k))]).filter((v) => v > 0);
+      return L.reduce((a, v) => a + v, 0) / Math.max(1, L.length);
+    }),
+    at = (u: number, up: number, lift: number): V3 => {
+      const a = lerp(from, to, u),
+        f = Math.min(N - 0.001, Math.max(0, u * N)),
+        i = Math.floor(f),
+        r = lerp(even[i], even[i + 1], f - i) + lift;
+      return [Math.sin(a) * r, tail.line(a) + up, zc + Math.cos(a) * r];
+    },
+    c: Cloth = (p) => s.print(p);
+  // 表 → 縁 → 裏
+  t.sheet(
+    N,
+    4,
+    c,
+    (u, v) => {
+      const k = Math.round(v * 4);
+      return at(u, [0.012, 0.005, -0.0015, -0.0015, 0.012][k], [0.0006, 0.0024, 0.0018, -0.0018, -0.003][k]);
+    },
+    undefined,
+    true,
+  );
+  // 縫い目は、糸の目が見える点線にする
+  const n = 92;
+  for (let i = 0; i < n; i++)
+    t.sheet(1, 1, 'seam', (u, v) => at((i + 0.2 + u * 0.58) / n, 0.0098 - v * 0.0016, 0.0032 - v * 0.0004));
+}
+
 /** くだけた上着の部品をすべて付ける。body は肌（首まわり）の面 */
 export function* trim(
   out: Sewer,
@@ -535,6 +604,7 @@ export function* trim(
         ),
       );
 
+  /** 前の割れの頂点 */ const slit = g.loose ? tailOf(g, z).slit : null;
   // --- 中のシャツ。丸首 ---
   const zr = nz + 0.012,
     up = body.base(ny, zr),
@@ -596,7 +666,7 @@ export function* trim(
       fabric,
       [
         [0, top + (st.front === 'none' ? 0.004 : st.front === 'half' ? -0.08 : -0.004)],
-        [0, hem + 0.009],
+        [0, slit ?? hem + 0.009],
       ],
       0.056,
       // 前に何も重ねない服では、合わせ目の輪郭線より外へ出して隠す
@@ -672,7 +742,8 @@ export function* trim(
           0.0044,
         ),
       );
-      for (let i = 0; i < 6; i++) t.stud('metal', 0, lerp(top - 0.014, hem + 0.02, i / 5), 0.0062, 0.0075);
+      for (let i = 0; i < 6; i++)
+        t.stud('metal', 0, lerp(top - 0.014, hem + (slit ? 0.1 : 0.02), i / 5), 0.0062, g.loose ? 0.0115 : 0.0075);
     }
   }
 
@@ -733,6 +804,136 @@ export function* trim(
 
   yield;
   // --- 襟。首の付け根の線を、前から後ろへたどる ---
+  /**
+   * シャツの襟。首に沿って台がまっすぐ立ち、折り山から羽根が外へ開く。
+   * 先は胸に貼り付けず、肩と鎖骨の上に浮かせる。その下は、前立てが V の形に開く
+   */
+  const crisp = () => {
+    const wide = st.wide ?? 1,
+      yc = ny - 0.026,
+      TH = 0.0024,
+      N = 64,
+      raw = Array.from({ length: N + 1 }, (_, i): V3 => {
+        // a は前の端（0.62）から、うなじ（π）を回って反対の端まで
+        const a = lerp(0.62, Math.PI * 2 - 0.62, i / N),
+          f = 0.5 + 0.5 * Math.cos(a),
+          y = lerp(ny + 0.016, yc, f ** 0.9),
+          r = clampTo(
+            Math.max(s.reach(Math.min(y, ny + 0.004), a, zr) * 0.9, body.reach(y, a, zr) + 0.008),
+            0.06,
+            0.098,
+          );
+        return [Math.sin(a) * r, y, zr + Math.cos(a) * r];
+      }),
+      foot = raw.map((_, i) => {
+        const L = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((k) => raw[Math.max(0, Math.min(N, i + k))]);
+        return [0, 1, 2].map((k) => L.reduce((a, p) => a + p[k], 0) / 9) as V3;
+      }),
+      at = (u: number): V3 => {
+        const f = Math.min(N - 0.001, Math.max(0, u * N)),
+          i = Math.floor(f);
+        return [0, 1, 2].map((k) => lerp(foot[i][k], foot[i + 1][k], f - i)) as V3;
+      },
+      leaf = (u: number, v: number, back = 0): V3 => {
+        const b = at(u),
+          f = fore(u),
+          m = u < 0.5 ? 1 : -1,
+          tip = smooth(0.5, 1, f),
+          // 台の高さ。前も低くしすぎない
+          rise = lerp(0.036, 0.03, tip) * lerp(1, wide, 0.5),
+          [ix, iz] = away(b, lerp(0.001, 0.006, tip)),
+          fold: V3 = [b[0] + ix, b[1] + rise, b[2] + iz],
+          [ox, oz] = away(b, 0.017),
+          end: V3 = [
+            lerp(b[0] + ox, b[0] + m * 0.04 * wide, tip),
+            lerp(b[1] - 0.008, b[1] - 0.038 * wide, tip),
+            b[2] + oz * (1 - tip),
+          ];
+        // 先は、布から指1本ぶん浮く
+        if (tip > 0) end[2] = lerp(end[2], s.at(end[0], end[1]) + 0.013, tip);
+        const p = [0, 1, 2].map((k) => lerp(fold[k], end[k], v)) as V3,
+          // 折り山のすぐ下でふくらみ、先へ向けてまっすぐ落ちる
+          [bx, bz] = away(b, 0.0065 * Math.sin(Math.PI * v ** 0.6) - back * TH);
+        p[0] += bx;
+        p[1] += 0.003 * Math.sin(Math.PI * v ** 0.6) - back * TH * 0.4;
+        p[2] += bz;
+        return v > 0.25 ? s.snap(p, 0.0045 + 0.0035 * v - back * TH) : p;
+      };
+    // 台の内側。首の側から見える
+    t.sheet(
+      N,
+      3,
+      own,
+      (u, v) => {
+        const b = at(1 - u),
+          q = leaf(1 - u, 0),
+          // 下は首の肌の中まで差し込み、奥が透けないようにする
+          k = smooth(0.34, 1, v),
+          [ix, iz] = away(b, -0.022 * k);
+        return [
+          lerp(q[0], b[0], Math.min(1, v * 3)) + ix,
+          lerp(q[1], b[1], Math.min(1, v * 3)) - 0.03 * k,
+          lerp(q[2], b[2], Math.min(1, v * 3)) + iz,
+        ];
+      },
+      undefined,
+      true,
+    );
+    // 羽根。表 → 縁 → 裏と、ひと続きにする
+    t.sheet(
+      N,
+      12,
+      own,
+      (u, v) => {
+        const i = Math.round(v * 12);
+        return i < 8 ? leaf(1 - u, i / 7) : leaf(1 - u, 1 - (i - 8) / 4, 1);
+      },
+      undefined,
+      true,
+    );
+    // 前の端の切り口と、縁に沿う縫い目
+    for (const u of [0, 1])
+      t.sheet(1, 8, 'seam', (k, v) => {
+        const a = leaf(u, v, (u ? 1 - k : k) * 1.3);
+        return [a[0] - (u ? -1 : 1) * 0.0006, a[1], a[2] + 0.0004];
+      });
+    t.sheet(N, 1, 'seam', (u, v) => {
+      const p = leaf(1 - u, 0.86 + v * 0.035),
+        [x, d] = away(p, 0.0009);
+      return [p[0] + x, p[1] + 0.0003, p[2] + d + 0.0003];
+    });
+    // 台の下から第二ボタンまで、前立てが V に開く。布を内へ折り返した厚みを見せる
+    if (st.front !== 'none')
+      both((m) => {
+        const end = at(m > 0 ? 0 : 1),
+          low = st.front === 'open' ? top + 0.004 : top,
+          x0 = st.front === 'open' ? e(top) : 0.002,
+          // 襟の付け根から、ボタンへ向かう線
+          line = (v: number): [number, number] => [lerp(Math.abs(end[0]), x0, v ** 0.92), lerp(end[1] + 0.004, low, v)];
+        t.sheet(
+          5,
+          14,
+          fabric,
+          (u, v) => {
+            const k = Math.round((m > 0 ? u : 1 - u) * 5),
+              [x, y] = line(v),
+              q = x + [0.001, -0.0015, 0.001, 0.011, 0.021, 0.03][k];
+            return [
+              m * q,
+              y,
+              Math.max(s.at(m * q, y), s.at(m * (x + 0.03), y) - 0.01) + [-0.011, 0.001, 0.006, 0.006, 0.005, 0.001][k],
+            ];
+          },
+          undefined,
+          true,
+        );
+        t.sheet(1, 14, 'seam', (u, v) => {
+          const [x, y] = line(v),
+            q = x + 0.0175 + (m > 0 ? u : 1 - u) * 0.0015;
+          return [m * q, y, Math.max(s.at(m * q, y), s.at(m * (x + 0.03), y) - 0.01) + 0.0066];
+        });
+      });
+  };
   const yf = top + 0.004,
     side = (y: number, a: number): V3 => {
       const r = Math.max(s.reach(y, a, zr), 0.052);
@@ -765,7 +966,8 @@ export function* trim(
       const l = Math.hypot(x, d - zr) || 1;
       return [(x / l) * by, ((d - zr) / l) * by];
     };
-  if (st.collar === 'point') {
+  if (st.collar === 'point' && !g.home) crisp();
+  else if (st.collar === 'point') {
     // 折り返した襟。台から立ち上がり、外へ折れて、前はとがった先になる
     const wide = st.wide ?? 1,
       leaf = (u: number, v: number, up = 0): V3 => {
@@ -1105,10 +1307,10 @@ export function shirtCollar(
         m = u < 0.5 ? 1 : -1,
         f = front(u),
         b = ring(a, 0.0025),
-        top: V3 = [b[0], b[1] + lerp(0.021, 0.017, f), b[2] + 0.003 * f],
+        top: V3 = [b[0], b[1] + lerp(0.034, 0.029, f), b[2] + 0.005 * f],
         o = ring(a, under ? 0.0085 : 0.0125),
-        tip: V3 = under ? [m * (wide ? 0.05 : 0.037), ny - 0.085, 0] : [m * (wide ? 0.06 : 0.047), ny - 0.079, 0];
-      tip[2] = zs(tip[0], tip[1]) + 0.0085;
+        tip: V3 = under ? [m * (wide ? 0.05 : 0.037), ny - 0.085, 0] : [m * (wide ? 0.072 : 0.062), ny - 0.062, 0];
+      tip[2] = zs(tip[0], tip[1]) + (under ? 0.0085 : 0.014);
       const end: V3 = [lerp(o[0], tip[0], f), lerp(o[1] - 0.012, tip[1], f), lerp(o[2], tip[2], f)],
         p = [0, 1, 2].map((k) => lerp(top[k], end[k], v)) as V3,
         // 折り山のすぐ下で、いちばん丸くふくらむ
@@ -1173,14 +1375,14 @@ export function crew(out: Sewer, s: Surface, body: Surface, z: Size) {
   );
 }
 
-/** 首飾り。鎖は首から胸元へ下がり、石は開いた襟の中に収まる */
+/** 首飾り。鎖だけを、首から胸元へ丸く下げる。先には何も付けない */
 export function pendant(
   out: Sewer,
   s: Surface,
   body: Surface,
   g: Garment,
   z: Size,
-  /** 首の付け根から石までの長さ */ deep: number,
+  /** 首の付け根から、鎖のいちばん低い所までの長さ */ deep: number,
   /** 面から浮かせる量 */ lift: number,
   /** 開いた襟の中の肌。あれば、鎖は布の下を通って肌の上に出る */ bare: Bare | null = null,
 ) {
@@ -1202,14 +1404,16 @@ export function pendant(
               bare.neck(m * 0.95, 0.6, 0.002),
               bare.neck(m * 0.5, 0.95, 0.003),
               hang(m * 0.017, lerp(ny - 0.02, low, 0.45)),
-              hang(m * 0.0008, low - 0.001),
+              hang(m * 0.009, low + 0.003),
+              hang(m * 0.0004, low),
             ]
           : [
               ring(m * 2.2),
               ring(m * 1.6),
               [side[0] * m, side[1], side[2]],
               hang(m * 0.026, lerp(ny - 0.012, low, 0.55)),
-              hang(m * 0.0008, low - 0.001),
+              hang(m * 0.009, low + 0.003),
+              hang(m * 0.0004, low),
             ],
       ),
     whole = (u: number) => {
@@ -1218,34 +1422,34 @@ export function pendant(
       return drop(m)(1 - k);
     };
   if (bare) t.pin = () => 0;
-  // 二連は、短い1本を内側に足す
-  if (g.gem === 'layer') pendant(out, s, body, { ...g, gem: 'plain' }, z, deep - 0.02, lift, bare);
+  // 二連・三連は、短い物を内側に足す
+  const more = g.gem === 'triple' ? 2 : g.gem === 'layer' ? 1 : 0;
+  for (let i = 1; i <= more; i++) pendant(out, s, body, { ...g, gem: 'plain' }, z, deep - 0.015 * i, lift, bare);
   if (g.gem === 'pearls') {
     for (let i = 0; i <= 34; i++) t.bead('chain', whole((i + 0.5) / 35), [0.0046, 0.0046, 0.0046]);
     return;
   }
-  t.tube('chain', whole, g.gem === 'bar' ? 0.0014 : 0.0012, 48);
-  const [x, y, d] = hang(0, low - 0.004);
-  if (g.gem === 'drop' || g.gem === 'stone')
-    t.bead('jewel', [x, y - 0.004, d + 0.002], g.gem === 'stone' ? [0.0075, 0.0095, 0.005] : [0.0052, 0.0085, 0.004]);
-  if (g.gem === 'layer') t.bead('chain', [x, y - 0.001, d + 0.001], [0.0032, 0.0032, 0.0026]);
-  if (isMotif(g.gem)) {
-    const k = g.gem;
-    t.tube(
-      'chain',
-      (u) => {
-        const [mx, my] = motif(k, u);
-        const q = hang(x + mx * 0.008, y - (deep < 0.04 ? 0.003 : 0.0075) + my * 0.008);
-        // 透かしの形が肌に沈まないように、胸の丸みに沿わせて浮かせる
-        return [q[0], q[1], Math.max(q[2], d) + 0.003];
-      },
-      0.0014,
-      52,
-      true,
-    );
+  if (g.gem === 'twist') {
+    // 2本の線を、互いに巻き付ける
+    for (const o of [0, Math.PI])
+      t.tube(
+        'chain',
+        (u) => {
+          const p = whole(u),
+            a = u * Math.PI * 2 * 30 + o;
+          return [p[0] + Math.cos(a) * 0.0006, p[1] + Math.sin(a) * 0.0011, p[2] + Math.cos(a) * 0.0009];
+        },
+        0.0011,
+        180,
+      );
+    return;
   }
-  if (g.gem === 'plate') t.bead('chain', [x, y - 0.003, d + 0.001], [0.0075, 0.0075, 0.0018]);
-  if (g.gem === 'bar') t.bead('chain', [x, y, d + 0.001], [0.0135, 0.0018, 0.0018]);
+  const beat = (n: number, a: number, b: number) => (u: number) =>
+    lerp(a, b, Math.abs(Math.sin(u * Math.PI * n)) ** 0.7);
+  if (g.gem === 'ball') t.tube('chain', whole, beat(42, 0.0008, 0.0023), 168);
+  else if (g.gem === 'curb') t.tube('chain', whole, beat(48, 0.0012, 0.0018), 144);
+  else if (g.gem === 'bold') t.tube('chain', whole, beat(34, 0.0019, 0.0029), 136);
+  else t.tube('chain', whole, 0.0012, 64);
 }
 
 /** 指輪。左手の薬指に通す。hand は手の肌の形 */
