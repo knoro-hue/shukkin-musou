@@ -3,6 +3,7 @@ import FILES from 'virtual:voices';
 import { filesOf, swayOf, VoiceController } from '../../src/audio/voice';
 import { ARTES } from '../../src/config/artes';
 import { STYLES, type StyleId } from '../../src/config/moves';
+import { RISES } from '../../src/config/flourish';
 import { VERSES } from '../../src/config/verses';
 import { HERO_IDS } from '../../src/config/heroes';
 import { MOBS, PESTS } from '../../src/story/script';
@@ -98,8 +99,9 @@ describe('声', () => {
       expect(L).toHaveLength(STYLES[arm as StyleId].techs.length);
       L.forEach((_, i) => keys.push(`chant-${arm}-${i + 1}`, `release-${arm}-${i + 1}`));
     }
+    RISES.forEach((_, i) => keys.push(`rise-${i + 1}`));
     // 言葉を変えて、まだ録り直していない声。tools/voice/speak.py で書き出したら、ここから消す
-    const pending = ['chant-harisen-1'];
+    const pending: string[] = [];
     for (const id of HERO_IDS)
       for (const k of keys.filter((q) => !pending.includes(q)))
         expect(filesOf(id, k).length, `${id} ${k}`).toBeGreaterThan(0);

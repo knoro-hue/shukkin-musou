@@ -165,6 +165,7 @@ export const LINES: Record<string, LineDef> = {
     'cutin',
   ),
   arte: line(3, 0.3, 'cutin'),
+  /** 変身して構えるときの一言。rise-<番号> */ rise: line(2, 0.26, 'chant'),
   /** 技の前の詠唱。chant-<武器>-<番号> */ chant: line(2, 0.26, 'chant'),
   /** 技の決め台詞。release-<武器>-<番号> */ release: line(3, 0.26, 'cutin', 'end'),
 };

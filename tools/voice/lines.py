@@ -13,6 +13,9 @@ def lines(root):
             # 空の決め台詞は、何も言わない技
             if m[2]:
                 out.append((f'release-{arm}-{i}', [m[2]], 'release'))
+    # 変身して構えるときの一言
+    rises = re.search(r"RISES = \[([^\]]*)\]", read('flourish'))[1]
+    out += [(f'rise-{i}', [t], 'chant') for i, t in enumerate(re.findall(r"'([^']*)'", rises), 1)]
     # 必殺技・奥義。始めの一言（溜め）と、放つ瞬間の技名（解放）を、必ず別の音源に分ける
     for file, key in (('specials', 'special'), ('artes', 'arte')):
         arm = ''

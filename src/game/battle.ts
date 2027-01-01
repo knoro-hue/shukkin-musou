@@ -30,7 +30,7 @@ import { AVATAR } from '../render/vrm';
 import type { Blaze } from '../render/blaze';
 import { HEROES } from '../config/heroes';
 import { erupt, gather, wreathe, type Span } from '../render/summon';
-import { MORPH, SHOWS } from '../config/flourish';
+import { MORPH, RISES } from '../config/flourish';
 import { VICTORY, victoryAt } from '../config/stance';
 import { bladeOf, timeOf, type Blade, type SwingRef } from '../config/swings';
 import { SHOTS } from '../render/director';
@@ -473,6 +473,7 @@ export abstract class BattleFlow extends HomeFlow {
     return d > 0 && d < 0.1 ? d : 1 / 60;
   }
   /** 変身の言葉を言ったか */ private spoke = false;
+  /** 前に言った変身の言葉 */ private rise = Math.floor(Math.random() * RISES.length);
   /** 武器が現れる手。片手の武器は右手だけ */
   private palms() {
     const { id } = this.player.weapon!,
@@ -487,7 +488,6 @@ export abstract class BattleFlow extends HomeFlow {
       t = this.modeT,
       B = w.fx.blaze,
       el = p.element,
-      S = SHOWS[p.styleId],
       q = t - MORPH.burst;
     w.cam.focus = this.morphCam(t);
     if (this.swing === 0 && t >= MORPH.rise) {
@@ -572,8 +572,10 @@ export abstract class BattleFlow extends HomeFlow {
     }
     if (!this.spoke && t >= MORPH.line) {
       this.spoke = true;
-      this.ui.boast(S.line);
-      audio.say(p.hero, S.say);
+      // 直前と同じ言葉は続けない
+      this.rise = (this.rise + 1 + Math.floor(Math.random() * (RISES.length - 1))) % RISES.length;
+      this.ui.boast(RISES[this.rise]);
+      audio.say(p.hero, `rise-${this.rise + 1}`);
     }
     if (t >= MORPH.end) this.engage();
   }

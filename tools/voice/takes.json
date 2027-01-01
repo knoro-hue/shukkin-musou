@@ -243,6 +243,10 @@
   5,
   "[cool, confident, dramatic]急所は見えた"
  ],
+ "shino/chant-harisen-1": [
+  9,
+  "[cool, confident, dramatic]天を裂け。"
+ ],
  "shino/chant-harisen-2": [
   7,
   "[cool, confident, dramatic]見えるか。"
@@ -326,6 +330,22 @@
  "shino/chant-stapler-5": [
   7,
   "[cool, confident, dramatic]この一撃に耐えれるか。"
+ ],
+ "shino/release-harisen-1": [
+  3,
+  "[cold, sharp, commanding]<forceful>つばめがえし</forceful>"
+ ],
+ "shino/rise-1": [
+  2,
+  "[cool, confident, dramatic]目覚めろ、我が魔装。"
+ ],
+ "shino/rise-2": [
+  7,
+  "[cool, confident, dramatic]運命は、私が殺す。"
+ ],
+ "shino/rise-3": [
+  7,
+  "[cool, confident, dramatic]退屈させるなよ。"
  ],
  "shino/special-fists": [
   1,

@@ -1,23 +1,5 @@
-import type { StyleId } from './moves';
-
-/** 変身の流れと言葉 */
-export interface Show {
-  /** 構えるときの一言。録音のある、その武器の詠唱から選ぶ */ line: string;
-  say: string;
-}
-export const SHOWS: Record<StyleId, Show> = {
-  fists: { line: '裁きの時だ', say: 'chant-fists-2' },
-  rulers: {
-    line: '夜叉が笑う',
-    say: 'chant-rulers-3',
-  },
-  harisen: { line: '参る', say: 'chant-harisen-1' },
-  stapler: {
-    line: '舐めるなよ',
-    say: 'chant-stapler-3',
-  },
-  psy: { line: '開け、闇の門', say: 'chant-psy-6' },
-};
+/** 変身して構えるときの一言。どの武器でも、この中から無作為に1つ。声は rise-<番号> */
+export const RISES = ['目覚めろ、我が魔装', '運命は、私が殺す', '退屈させるなよ'];
 /**
  * 変身の流れ（秒）。奥から back（m）だけ歩いて来て、walk で立ち止まる。
  * その間、rise から burst にかけて魔法陣が足元から頭の上まで上がり、通り過ぎた所から戦う姿に変わる。
@@ -30,7 +12,7 @@ export const MORPH = {
   walk: 1.75,
   arms: 1.7,
   grown: 2.35,
-  line: 2.45,
-  end: 3.95,
+  line: 1.8,
+  end: 4.15,
   skip: 0.35,
 };
