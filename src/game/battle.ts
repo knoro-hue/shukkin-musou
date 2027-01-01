@@ -658,6 +658,7 @@ export abstract class BattleFlow extends HomeFlow {
         void this.display.rehearse(w.scene, this.effects, c.cam);
         r.built = true;
       };
+    const close = this.dojo.on ? null : this.vivid(true);
     // 名のある相手には、近くで見せるモデルを着せる。顔のカットインは、着せてから描く
     undressFoes();
     const dressed = Promise.all(
@@ -676,7 +677,7 @@ export abstract class BattleFlow extends HomeFlow {
           if (this.ready === r) this.foeFaces.set(f, src);
           else URL.revokeObjectURL(src);
         });
-      await Promise.all([this.display.prepare(w.scene, c.cam), ...faces]).catch((e) => console.warn(e));
+      await Promise.all([this.display.prepare(w.scene, c.cam), close, ...faces]).catch((e) => console.warn(e));
       done();
     });
   }
@@ -959,6 +960,8 @@ export abstract class BattleFlow extends HomeFlow {
       p = this.player;
     this.swept = this.waved = false;
     this.setMode('victory');
+    // 絵は先に開いておき、画面は、次にカメラが切り替わる所で細かくする
+    if (!this.dojo.on) void AVATAR.body?.sharpen(this.display.renderer);
     this.hush();
     this.ui.hud(false);
     this.world.endFight();
@@ -996,6 +999,7 @@ export abstract class BattleFlow extends HomeFlow {
       }
       w.cam.shot = null;
       w.cam.cut();
+      if (!this.dojo.on) void this.vivid(true);
       AVATAR.body?.calm();
       audio.play('result');
       // 決め台詞。同じ言葉を続けない

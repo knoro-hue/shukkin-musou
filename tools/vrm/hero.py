@@ -151,8 +151,8 @@ home = next((x for x in j['nodes'] if next(i for i, y in enumerate(j['nodes']) i
 for mi, name, sk in new_nodes:
     j['nodes'].append({'name': name, 'mesh': mi, 'skin': sk}); (home['children'] if home else top).append(len(j['nodes']) - 1)
 for s in j['skins']: s['inverseBindMatrices'] = put(read(s['inverseBindMatrices']), j['accessors'][s['inverseBindMatrices']])
-# 貼り絵。顔と髪は細かく残す
-MOST = {'Quanstella_Face': 2048, 'Quanstella_Hair': 2048, 'Quanstella_Hairwithalpha': 2048}
+# 貼り絵。顔・髪・衣装は細かく残す。電話では、近くで見せる間だけ使う（vrm.ts の sharpen）
+MOST = {'Quanstella_costume': 2048, 'Quanstella_Face': 2048, 'Quanstella_Hair': 2048, 'Quanstella_Hairwithalpha': 2048}
 paint_at = {}
 use = {t['index'] for m in mats for t in [m['pbrMetallicRoughness'].get('baseColorTexture')] if t} | {t for p in props for t in p['textureProperties'].values()}
 for m in mats:

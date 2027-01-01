@@ -3,7 +3,7 @@ import { GRADES } from '../config/look';
 import { cheapShadows } from '../render/materials';
 import { Post } from '../render/post';
 import { Shade } from '../render/shade';
-import { ART, FIRST_PARTS, BACK, GLOW, HUMAN, ROOM_BACK, NEAR, TIER, type Parts } from '../render/tier';
+import { ART, FIRST_PARTS, BACK, GLOW, HUMAN, ROOM_BACK, NEAR, TIER, VIVID, type Parts } from '../render/tier';
 
 /** 練習で描く物だけを写す層 */
 const DRILL = 30;
@@ -51,12 +51,39 @@ export class Display {
   resize(width = this.width, height = this.height) {
     this.width = width;
     this.height = height;
-    this.ratio = this.fixedRatio ?? this.grade.ratio;
+    this.ratio = this.goal;
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(width, height, false);
     this.post.reset();
   }
 
+  /** 主人公を近くで見せる場面か */ keen = false;
+  private best = VIVID.ratio;
+  private spent = { n: 0, ms: 0 };
+  private get goal() {
+    const { level, ratio } = this.grade;
+    return (
+      this.fixedRatio ??
+      (this.keen && level === 'full' ? Math.max(ratio, Math.min(this.best, window.devicePixelRatio || 1)) : ratio)
+    );
+  }
+  /** 画面をいちばん細かくする・戻す。描く先を作り直すので、場面の切れ目で呼ぶ */
+  vivid(on: boolean, cap = 60) {
+    if (this.keen === on) return;
+    this.keen = on;
+    const { n, ms } = this.spent;
+    // 間に合っていなければ、次の場面から少し下げる。見せている途中では変えない
+    if (!on && n > 20 && ms / n > (1000 / Math.min(60, cap || 60)) * VIVID.late)
+      this.best = Math.max(this.grade.ratio, Math.min(this.best, window.devicePixelRatio || 1) * VIVID.step);
+    this.spent = { n: 0, ms: 0 };
+    if (this.goal !== this.ratio) this.resize();
+  }
+  /** 近くで見せている間の、1コマの長さを数える */
+  clock(ms: number) {
+    if (!this.keen || ms > 200) return;
+    this.spent.n++;
+    this.spent.ms += ms;
+  }
   private parts: Parts = { ...FIRST_PARTS };
   private set = false;
   /** 人・技・地面・建物それぞれの画質にする。決めた画質は、重くなっても動かさない */
@@ -93,9 +120,9 @@ export class Display {
     return { level, ratio: Math.min(ratio, window.devicePixelRatio || 1) };
   }
   private apply() {
-    const { level, ratio } = this.grade;
+    const { level } = this.grade;
     this.shade.size = level === 'full' ? 1536 : 1024;
-    if (level === this.post.level && ratio === this.ratio) return;
+    if (level === this.post.level && this.goal === this.ratio) return;
     this.post.level = level;
     NEAR.on = level === 'full';
     this.resize();

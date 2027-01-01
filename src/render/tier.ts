@@ -25,6 +25,8 @@ export const HUMAN: Record<Grade3, { level: Level; ratio: number }> = {
   2: { level: 'mid', ratio: 1.4 },
   3: { level: 'full', ratio: 1.75 },
 };
+/** 戦いの始まりと勝利だけの、画面の細かさの上限。電話の画面の1点ずつまで描く。間に合わない端末では step を掛けて下げる */
+export const VIVID = { ratio: 3, step: 0.8, /** 1コマがこの倍率より遅れたら、次から下げる */ late: 1.7 };
 /** 技の粒の量 */
 export const ART: Record<Grade3, number> = { 1: 0.4, 2: 0.7, 3: 1 };
 /** 背景の、画面に対する細かさ。人物より粗く描いて重ねる */

@@ -435,6 +435,7 @@ export class VrmBody {
     this.group.add(vrm.scene);
     this.prune();
     this.cap = this.gauge();
+    this.lips();
     this.split();
     this.loosen();
     this.leash();
@@ -672,6 +673,87 @@ export class VrmBody {
     });
   }
 
+  /**
+   * 閉じた口の線は、幅0.3mmほどの板でできていて、離れると1画素より細くなり、点々に途切れる。上下に少し広げておく。
+   * 鼻先の小さな板も、黒い点1つにしか見えないので外す。鼻の形は、顔の絵のほうに描いてある
+   */
+  private lips() {
+    const wide = 0.0008,
+      ahead = this.old ? -1 : 1;
+    this.vrm.scene.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh || !/FaceMouth|Face_\d+_SKIN/.test(nameOf(m)) || !m.geometry.index) return;
+      const g = m.geometry,
+        p = g.getAttribute('position'),
+        I = g.index!.array,
+        seat = new Map<string, number>(),
+        at: number[] = [];
+      for (let i = 0; i < p.count; i++) {
+        const k = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(5)).join();
+        if (!seat.has(k)) seat.set(k, seat.size);
+        at[i] = seat.get(k)!;
+      }
+      const top = at.map((_, i) => i),
+        root = (i: number): number => (top[i] === i ? i : (top[i] = root(top[i]))),
+        size = new Map<number, number>();
+      for (let i = 0; i < I.length; i += 3) for (const k of [1, 2]) top[root(at[I[i]])] = root(at[I[i + k]]);
+      for (let i = 0; i < I.length; i++) size.set(root(at[I[i]]), (size.get(root(at[I[i]])) ?? 0) + 1);
+      g.setIndex([...I].filter((i) => size.get(root(at[i]))! > 6));
+      if (!/FaceMouth/.test(nameOf(m))) return;
+      // 絵の黒い所を使う面が、口の線
+      const uv = g.getAttribute('uv'),
+        map = ([m.material].flat()[0] as MToon).map,
+        L = new Set<number>();
+      if (!map?.image || !uv) return;
+      const [, c] = makeCanvas(256, 256);
+      c.drawImage(map.image as CanvasImageSource, 0, 0, 256, 256);
+      const px = c.getImageData(0, 0, 256, 256).data,
+        pick = (v: number) => Math.min(255, Math.max(0, Math.floor(v * 256)));
+      for (let i = 0; i < I.length; i += 3) {
+        const T = [I[i], I[i + 1], I[i + 2]],
+          u = T.reduce((n, k) => n + uv.getX(k), 0) / 3,
+          v = T.reduce((n, k) => n + uv.getY(k), 0) / 3,
+          k = (pick(v) * 256 + pick(u)) * 4;
+        if (px[k] + px[k + 1] + px[k + 2] < 300) T.forEach((q) => L.add(q));
+      }
+      // 横の同じ所に並ぶ点の、真ん中から上下へ分ける。端へ行くほど細くする
+      const mid = new Map<number, [number, number]>(),
+        far = Math.max(...[...L].map((i) => Math.abs(p.getX(i))), 1e-6),
+        seatOf = (i: number) => Math.round(p.getX(i) / 0.0002);
+      for (const i of L) {
+        const [n, y] = mid.get(seatOf(i)) ?? [0, 0];
+        mid.set(seatOf(i), [n + 1, y + p.getY(i)]);
+      }
+      for (const i of L) {
+        const [n, y] = mid.get(seatOf(i))!,
+          half = (wide / 2) * Math.max(0.25, 1 - (Math.abs(p.getX(i)) / far) ** 4);
+        p.setY(i, y / n + (p.getY(i) < y / n ? -half : half));
+        p.setZ(i, p.getZ(i) + ahead * 0.0005);
+      }
+      // 元の形は正面が空いているので、手前の上下の点をつないでふさぐ
+      const rows = new Map<number, { up: number; low: number }>();
+      for (const i of [...L].sort((a, b) => (p.getZ(a) - p.getZ(b)) * ahead)) {
+        const k = seatOf(i),
+          q = rows.get(k) ?? { up: i, low: i };
+        // 後ろから順に見るので、最後に残るのは、いちばん手前の点
+        if (p.getY(i) > mid.get(k)![1] / mid.get(k)![0]) q.up = i;
+        else q.low = i;
+        rows.set(k, q);
+      }
+      const R = [...rows.values()].filter((q) => q.up !== q.low).sort((a, b) => p.getX(a.up) - p.getX(b.up)),
+        more = [...g.index!.array];
+      for (let i = 1; i < R.length; i++) {
+        const [a, b] = [R[i - 1], R[i]];
+        for (const [x, y, z] of [
+          [a.up, a.low, b.up],
+          [b.up, a.low, b.low],
+        ])
+          more.push(x, y, z, x, z, y);
+      }
+      g.setIndex(more);
+      p.needsUpdate = true;
+    });
+  }
   /** 姿ごとの部品。suit はスーツと短い髪、armed は元のモデルの衣装と長い髪 */
   private forms: Record<Form, THREE.Object3D[]> = { suit: [], armed: [] };
   /** いまの姿 */ form: Form = 'suit';
@@ -966,9 +1048,12 @@ export class VrmBody {
    * 描画装置へは1枚ずつ、間を空けて送る
    */
   async sharpen(r: THREE.WebGLRenderer) {
-    window.clearTimeout(this.clearT);
-    this.clearT = window.setTimeout(() => this.blunt(), 4000);
-    if (this.clear) return;
+    this.linger();
+    // 開いている途中なら、終わるまで待つ
+    return (this.opening ??= this.open(r));
+  }
+  private opening: Promise<void> | null = null;
+  private async open(r: THREE.WebGLRenderer) {
     const L = (this.clear = new Map<unknown, THREE.Texture>()),
       like = new Map<unknown, THREE.Texture>();
     for (const u of this.slots()) like.set(u.value.source, u.value);
@@ -991,6 +1076,25 @@ export class VrmBody {
       console.warn(e);
     }
   }
+  private linger() {
+    window.clearTimeout(this.clearT);
+    this.clearT = window.setTimeout(() => this.keen || this.blunt(), 4000);
+  }
+  /** 近くで見せている間か。その間は、細かい絵のまま描く */ private keen: { back?: () => void } | null = null;
+  /** 近くで見せる間だけ、細かい絵にする */
+  async vivid(r: THREE.WebGLRenderer, on: boolean) {
+    if (!on) {
+      if (!this.keen) return;
+      this.keen.back?.();
+      this.keen = null;
+      this.linger();
+      return;
+    }
+    if (this.keen) return;
+    const k: { back?: () => void } = (this.keen = {});
+    await this.sharpen(r);
+    if (this.keen === k) k.back = this.sharp();
+  }
   /** 細かい絵に差し替える。返り値を呼ぶと、元へ戻る */
   sharp() {
     const undo: (() => void)[] = [];
@@ -1004,6 +1108,7 @@ export class VrmBody {
     return () => undo.forEach((f) => f());
   }
   private blunt() {
+    this.opening = null;
     for (const t of this.clear?.values() ?? []) t.dispose();
     this.clear = null;
   }
@@ -1404,6 +1509,9 @@ export class Avatar {
   }
   sharp() {
     return this.body.sharp();
+  }
+  vivid(r: THREE.WebGLRenderer, on: boolean) {
+    return this.body.vivid(r, on);
   }
   /** 部屋着に替える・戻す */
   relax(on: boolean) {

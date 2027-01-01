@@ -65,8 +65,8 @@ export const CAMERA = {
   damp: 4.5,
 };
 
-/** 肌・髪・服のツヤの段（なし・控えめ・標準・強め）の強さ */
-export const GLOSS_STEPS = [0, 0.3, 0.6, 1.2];
+/** 肌・髪・服のツヤの強さ */
+export const GLOSS_AT: [number, number, number] = [0.6, 0.6, 0.6];
 
 export const FEEL = {
   /** 当たった瞬間に時間を止める秒数。軽い1撃と、締めの1撃 */

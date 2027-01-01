@@ -27,7 +27,6 @@ import { LIFE } from '../config/life';
 import { SHADOW, MENACE } from '../config/look';
 import { JOKER } from '../config/rivals';
 import type { Theme } from '../config/stages';
-import { GLOSS_STEPS } from '../config/tuning';
 import { WEAPONS } from '../config/weapons';
 import { angDiff, clamp, turnTo } from '../core/math';
 import { Mob, type Foe } from '../battle/foe';
@@ -36,7 +35,7 @@ import type { FightView } from '../ui/command';
 import { Input } from '../input/input';
 import { equip } from '../life/life';
 import { Player } from '../player/player';
-import { GLOSS, outlineMaterial, metalMaterial, toonMaterial } from '../render/materials';
+import { outlineMaterial, metalMaterial, toonMaterial } from '../render/materials';
 import { photoTexture } from '../render/photo';
 import { menaceRig, renderPortraits } from '../render/portraits';
 import { Springs } from '../render/spring';
@@ -479,7 +478,6 @@ export class Game extends MenuFlow {
       this.post.smooth = s.fxaa;
       this.post.reset();
     }
-    GLOSS.value.set(...(s.gloss.map((k) => GLOSS_STEPS[k] ?? 1) as [number, number, number]));
   }
 
   private sized = '';
@@ -582,6 +580,7 @@ export class Game extends MenuFlow {
     if (m || !seen) this.ui.fps(seen && m ? `${m.fps}fps` : null);
     const t0 = performance.now();
     const real = steady(ms);
+    if (!this.veiled) this.display.clock(ms);
     this.dtMax = Math.max(real, this.dtMax * 0.98);
     this.inspect();
     const space = this.cosmos.on ? this.cosmos : this.oracle.on ? this.oracle : null;

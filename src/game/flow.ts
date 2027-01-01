@@ -446,6 +446,12 @@ export abstract class Flow {
     }
     this.mode = m;
     this.modeT = 0;
+    if (this.display.keen && !['encounter', 'intro', 'reveal', 'victory'].includes(m)) void this.vivid(false);
+  }
+  /** 戦いの始まりと勝利の間だけ、画面も主人公の絵も、いちばん細かくする */
+  protected vivid(on: boolean) {
+    this.display.vivid(on, store.data.settings.cap);
+    return AVATAR.body?.vivid(this.display.renderer, on && this.display.post.level === 'full');
   }
 
   /** 帯を途中でやめる */

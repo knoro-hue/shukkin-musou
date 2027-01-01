@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLOSS_AT } from '../config/tuning';
 import { SPARE, SPARE_GLSL } from './glare';
 import { DYE } from './coat';
 import { CEL, HAIR, SKIN } from '../config/look';
@@ -40,8 +41,8 @@ const celled = (sh: Shader, lo: number, hi: number, dark: number) => {
     );
 };
 
-/** 肌・髪・服のツヤの強さ（設定）。1 が標準、0 で消える */
-export const GLOSS = { value: new THREE.Vector3(1, 1, 1) };
+/** 肌・髪・服のツヤの強さ */
+export const GLOSS = { value: new THREE.Vector3(...GLOSS_AT) };
 
 /**
  * 肌のツヤ。x は丸みの高い所のぼけた明るみ、y は面全体のやわらかい照り。濡れた物のような、細く白い筋は作らない。n と e は画面から見た面の向きと、目への向き。
