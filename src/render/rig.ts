@@ -286,9 +286,47 @@ export class CharModel {
   }
   /** 服の型紙としての体か。モデルを着るまで、何も描かない */ private shell = false;
   /** 服の骨。モデルの関節に合わせて、位置と長さを変えて置く */ private fit: THREE.Bone[] | null = null;
+  /** 借り物のモデルを着る前の姿。脱いだら戻す（名のある敵） */ private own: {
+    near: THREE.BufferGeometry;
+    far: THREE.BufferGeometry | undefined;
+    sk: THREE.Skeleton;
+    geos: THREE.BufferGeometry[];
+  } | null = null;
+  /** モデルを着ているか */
+  get dressed() {
+    return !!this.body;
+  }
+  /** モデルを借りて着る用意。suit なら頭だけを隠し、そうでなければ体ごと隠す */
+  borrow(suit: boolean) {
+    if (this.shell) return;
+    const L = this.group.children.slice(0, 3) as THREE.SkinnedMesh[],
+      own = { near: this.near, far: this.far, sk: L[0].skeleton, geos: L.map((q) => q.geometry) };
+    if (suit) this.cover(null, true);
+    else this.shell = true;
+    this.own = own;
+  }
+  /** 借りる前の姿に戻す */
+  private giveBack() {
+    const o = this.own!,
+      L = this.group.children.slice(0, 3) as THREE.SkinnedMesh[];
+    this.own = null;
+    this.shell = false;
+    this.near = o.near;
+    this.far = o.far;
+    this.fit = null;
+    L.forEach((q, i) => {
+      q.geometry = o.geos[i];
+      if (q.skeleton !== o.sk) q.bind(o.sk, q.bindMatrix);
+    });
+    (this.toon.userData.flesh as THREE.Vector3 | undefined)?.set(1, 1, 1);
+  }
   /** モデルを着る。suit なら主人公の服を、モデルの体型に合わせて重ねる */
   cover(b: Avatar | null, shell = this.shell) {
     this.body = b;
+    if (!b && this.own) {
+      this.giveBack();
+      shell = false;
+    }
     if (shell && !this.shell) {
       this.shell = true;
       const at = (n: string) => this.restAt(n);

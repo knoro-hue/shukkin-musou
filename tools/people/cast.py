@@ -85,7 +85,7 @@ for who, head in HEADS.items():
 
 # 会社の人と通行人にも、同じ仕立ての服を着せる（服装、布の色、首の高いニットの色）
 WORK = {
-    'M': ('three', (92, 64, 48)), 'C': ('double', (74, 58, 104)), 'G': ('blazer', (42, 84, 66)),
+    'M': ('three', (34, 44, 88)), 'G': ('blazer', (150, 40, 30)),
     'ghost': ('suit', (92, 88, 130)), 'ghostPaper': ('vest', (118, 92, 142)), 'oda': ('suit', (96, 116, 150)),
     'reception': ('suit', (84, 124, 176)), 'kawabe': ('three', (92, 96, 92)), 'morishita': ('knit', (214, 138, 142)), 'kuroki': ('coat', (58, 60, 80)),
     'sakura': ('tweed', (196, 168, 132), (244, 238, 228)), 'noguchi': ('vest', (72, 92, 86)), 'tamura': ('blazer', (62, 86, 134)), 'ichinose': ('double', (90, 90, 108)),
@@ -96,6 +96,26 @@ WORK = {
 FRESH = dict(reception=AA, morishita=AA, sakura=AA, oda=AC, kuroki=AC, tamura=AC, kawabe=AC)
 for who, w in WORK.items():
     if who in FRESH: CAST[who]['face'] = FRESH[who]
-    c = CAST[who]; girl = who in ('C', 'reception', 'morishita', 'sakura', 'ichinose', 'walk2'); c.setdefault('face', c['body'])
+    c = CAST[who]; girl = who in ('reception', 'morishita', 'sakura', 'ichinose', 'walk2'); c.setdefault('face', c['body'])
     for k in ('vest', 'tie', 'bottom'): c.pop(k, None)
     c.update(body=HF if girl else HM, wear=wear(*w), tris=round(c.get('tris', 6400) * .9), **(dict(shoes=SB) if girl else {}))
+
+# 役職者。近くでは public/foes のモデルの頭を載せる（src/config/foebodies.ts）ので、遠くの姿も髪と瞳の色をそろえておく
+SILK = (200, 30, 48)
+def boss(face, hair, hairc, iris, kind, col, tie=None, **kw):
+    w = wear(kind, col)
+    if tie and 'tie' in w: w['tie'] = dict(w['tie'], col=tie, col2=tone(tie, 1.3))
+    return dict(dict(body=HM, face=face, hair=hair, hairc=hairc, iris=iris, wear=w, mood=('Angry', .5), tris=7600), **kw)
+CAST.update({
+    'president': boss(AC, AC, (214, 218, 232), (200, 40, 50), 'coat', (214, 212, 222), SILK),
+    'mido': boss(AC, AC, (48, 40, 66), (176, 112, 255), 'coat', (30, 26, 42), (120, 70, 190)),
+    'hiruma': boss(HM, HM, (232, 192, 96), (170, 50, 36), 'double', (116, 20, 40)),
+    'iiboshi': boss(FU, FU, (122, 74, 192), (224, 160, 48), 'three', (72, 40, 112), (224, 170, 60)),
+    'nagashima': boss(HM, HM, (31, 74, 80), (64, 192, 176), 'suit', (20, 52, 60), (64, 192, 176)),
+    'kitamura': boss(FU, FU, (154, 164, 180), (80, 128, 192), 'double', (62, 72, 92)),
+    'iiuchi': boss(HM, HM, (192, 48, 40), (240, 160, 32), 'vest', (34, 32, 42), SILK),
+    'joker': boss(VT, VT, (236, 238, 246), (90, 200, 90), 'double', (232, 228, 240)),
+    'joker2': boss(AC, AC, (232, 232, 240), (64, 255, 144), 'double', (30, 26, 36)),
+    'maejima': dict(body=SB, hair=SN, hairc=(74, 58, 112), iris=(230, 200, 80), vest=(34, 30, 44), tie=(230, 90, 170), bottom=(206, 112, 146), mood=('Angry', .4), tris=7600),
+})
+CAST['M'].update(hair=FU, hairc=(216, 176, 88), iris=(48, 96, 192)); CAST['G'].update(hairc=(240, 120, 24), iris=(48, 160, 96), tone=(255, 240, 228))

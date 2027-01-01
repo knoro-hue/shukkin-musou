@@ -32,35 +32,6 @@ const camera = (b: Props) => {
   );
 };
 
-/** 燕尾の上着と、鈴の付いた三つ角の帽子。色は、真ん中・左・右の角と上着 */
-const jester = (top: number, left: number, right: number, coat: number) => (b: Props) => {
-  const h = b.rig.origin('head'),
-    y = b.mark.top[1] - h[1] - 0.035,
-    z = 0.012;
-  for (const [q, r, c] of [
-    [0, 0, top],
-    [-1, 0.95, left],
-    [1, -0.95, right],
-  ] as const)
-    b.add('head', new THREE.ConeGeometry(0.085, 0.27, 14), c, {
-      p: [q * 0.1, y + (q ? 0.07 : 0.13), z],
-      r: [q ? 0 : -0.25, 0, r],
-    }).add('head', new THREE.SphereGeometry(0.024, 10, 8), 0xf0c84a, {
-      p: [q * 0.215, y + (q ? 0.145 : 0.27), z - (q ? 0 : 0.035)],
-    });
-  b.add('head', new THREE.CylinderGeometry(b.mark.wide + 0.02, b.mark.wide + 0.012, 0.035, 26), 0xf0c84a, {
-    p: [0, y + 0.005, z],
-  });
-  b.box('torso', 0.34, 0.62, 0.02, coat, { p: [0, -0.02, -0.17], r: [0.12, 0, 0] }).box(
-    'torso',
-    0.05,
-    0.05,
-    0.02,
-    left,
-    { p: [0, 0.36, 0.155], r: [0, 0, 0.78] },
-  );
-};
-
 /** 頭に巻いた布。片側に結び目が垂れる */
 const band = (c: number) => (b: Props) => {
   const h = b.rig.origin('head'),
@@ -74,7 +45,7 @@ const band = (c: number) => (b: Props) => {
 /** 会話相手の見た目 */
 export const LOOKS = {
   kowaku: make('student', { variant: 'kowaku', scale: 1.08, glasses: true, extra: lanyard }),
-  nagashima: make('oda', { variant: 'nagashima', scale: 1.13, glasses: true, extra: lanyard }),
+  nagashima: make('nagashima', { scale: 1.18 }),
   film: make('tamura', { variant: 'film', scale: 1.08, glasses: true, extra: camera }),
   smoke: make('oda', { variant: 'smoke', scale: 1.12, mustache: 0x3a2c24 }),
   preach: make('kawabe', { variant: 'preach', scale: 1.06, glasses: true, mustache: 0xb4b0ac }),
@@ -155,26 +126,15 @@ export const LOOKS = {
   oda: make('oda', { scale: 1.06, extra: lanyard }),
   guard: make('guard', { scale: 1.16, cap: 0x1e2c48, extra: badge }),
   reception: make('reception', { scale: 1.06, extra: lanyard }),
-  kawabe: make('kawabe', { glasses: true, extra: lanyard }),
-  morishita: make('morishita', { scale: 1.05, extra: lanyard }),
+  kawabe: make('kitamura', { scale: 1.16 }),
+  morishita: make('maejima', { scale: 1.12 }),
   kuroki: make('kuroki', { extra: lanyard }),
   sakura: make('sakura', { scale: 1.05, glasses: true, extra: lanyard }),
-  noguchi: make('noguchi', { extra: lanyard }),
-  president: make('kawabe', {
-    variant: 'president',
-    scale: 1.18,
-    glasses: true,
-    mustache: 0xe8e4e0,
-    extra: (b) => {
-      b.box('torso', 0.07, 0.07, 0.012, 0xe8c040, { line: 0.3, p: [0.09, 0.32, 0.155] });
-    },
-  }),
+  noguchi: make('iiuchi', { scale: 1.16 }),
+  president: make('president', { scale: 1.2 }),
   // 肩に掛けた黒い長外套と、金の縁・飾緒。だれが見ても、この階でいちばん偉そうな人
-  mido: make('kuroki', {
-    variant: 'mido',
-    scale: 1.27,
-    glasses: true,
-    mustache: 0x8a8690,
+  mido: make('mido', {
+    scale: 1.24,
     extra: (b) => {
       const open = 1.15,
         sheet = (r0: number, r1: number, h: number, y: number, c: number, gap = open) =>
@@ -210,27 +170,14 @@ export const LOOKS = {
       });
     },
   }),
-  hiruma: make('uncle', {
-    variant: 'hiruma',
-    scale: 1.2,
-    mustache: 0x3a2c28,
-    extra: (b) => {
-      b.add('torso', new THREE.TorusGeometry(0.1, 0.014, 6, 20), 0xf0c84a, {
-        line: 0.4,
-        p: [0, 0.36, 0.09],
-        r: [1.1, 0, 0],
-      });
-    },
-  }),
+  hiruma: make('hiruma', { scale: 1.2 }),
   shiraishi: make('guard', { variant: 'shiraishi', scale: 1.14, glasses: true, extra: badge }),
-  joker: make('kuroki', { variant: 'joker', scale: 1.2, extra: jester(0x7a28c8, 0xc81e3a, 0x18181f, 0x3a1060) }),
-  joker2: make('ichinose', { variant: 'joker2', scale: 1.22, extra: jester(0x18181f, 0x1c8a6a, 0xe0a020, 0x0c4034) }),
+  joker: make('joker', { scale: 1.2 }),
+  joker2: make('joker2', { scale: 1.22 }),
   tamura: make('tamura', { extra: lanyard }),
   // 胸に金の星と、赤い胸飾りを付けた、気取った上司
-  iiboshi: make('oda', {
-    variant: 'iiboshi',
+  iiboshi: make('iiboshi', {
     scale: 1.17,
-    mustache: 0x2c2428,
     extra: (b) => {
       const s = new THREE.Shape(
         Array.from({ length: 10 }, (_, i) => {
@@ -242,7 +189,7 @@ export const LOOKS = {
       b.add('torso', new THREE.ExtrudeGeometry(s, { depth: 0.006, bevelEnabled: false }), 0xf0c84a, {
         line: 0.3,
         p: [0.1, 0.33, 0.155],
-      }).box('torso', 0.06, 0.03, 0.012, 0xb8202c, { line: 0.3, p: [0.1, 0.27, 0.155], r: [0, 0, 0.2] });
+      });
     },
   }),
   hinata: make('phone', { variant: 'hinata', scale: 1.05, extra: lanyard }),

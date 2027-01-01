@@ -35,11 +35,11 @@ export interface Person {
 }
 
 /** スカートの人物。蹴りや転倒で足が上がっても困らないよう、下に黒いショートパンツを履かせる */
-const SKIRTS = new Set(['mint']);
+const SKIRTS = new Set(['mint', 'C', 'maejima']);
 /** コートと長いカーディガンの人物。裾が揺れる（tools/people/cast.py） */
 /** すそが体から離れて揺れる上着 */
 export const JACKET = /^[fm]-(suit|three|double|blazer|tweed)$/;
-const LONG = /-(coat|knit)$|^(kuroki|morishita|uncle|walk2|walk3)$/;
+const LONG = /-(coat|knit)$|^(kuroki|morishita|uncle|walk2|walk3|president|mido)$/;
 const maps = new Map<string, THREE.Texture>(),
   people = new Map<string, Person>(),
   files = new Map<string, Uint8Array>(),

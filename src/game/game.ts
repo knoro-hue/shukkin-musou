@@ -1008,7 +1008,8 @@ export class Game extends MenuFlow {
             },
             ...w.living.map((f) => ({
               ...w.cam.project(f.x, f.y + f.model.height + 0.28, f.z),
-              name: `Lv${f.lv} ${f.name}`,
+              // 長い役職は端で切れるので、強敵は名前だけにする
+              name: `Lv${f.lv} ${f === top ? f.name.split(' ').pop() : f.name}`,
               grand: f === top,
               weak: f === top ? f.weak : null,
               bare: w.fight?.phase === 'attack',

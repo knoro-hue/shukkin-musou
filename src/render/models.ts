@@ -162,8 +162,8 @@ function robot(): CharModel {
 
 /** 幹部。背丈は人の範囲に収め、飾りは付けない */
 export function bossModel(id: BossId): CharModel {
-  if (id === 'M') return figure({ key: id, scale: 1.24, glasses: true, mustache: 0x9a9aa4 });
-  if (id === 'C') return figure({ key: id, scale: 1.2, glasses: true });
-  if (id === 'G') return figure({ key: id, scale: 1.28 });
+  if (id === 'M') return figure({ key: id, scale: 1.22 });
+  if (id === 'C') return figure({ key: id, scale: 1.16 });
+  if (id === 'G') return figure({ key: id, scale: 1.26 });
   return robot();
 }

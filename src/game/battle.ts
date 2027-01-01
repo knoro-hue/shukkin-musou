@@ -22,6 +22,7 @@ import { graspOf } from '../render/held';
 import { renderCat, renderMenace } from '../render/portraits';
 import { JOKER, RIVALS, VILLAINS } from '../config/rivals';
 import { MAX_FOES } from '../config/tuning';
+import { dressFoe, undressFoes } from '../render/foebody';
 import { BREAK, RANKS } from '../config/turns';
 import { dirTo, pick } from '../core/math';
 import { AVATAR } from '../render/vrm';
@@ -605,9 +606,6 @@ export abstract class BattleFlow extends HomeFlow {
       this.ui.catFace ||= renderCat(this.display.renderer, w.cat.id);
     }
     this.foeFaces.clear();
-    for (const f of w.foes)
-      if (f.kit?.phases.length || f.isBoss)
-        this.foeFaces.set(f, renderMenace(this.display.renderer, f.model, f.kit?.el ?? SHADOW));
     for (const f of w.foes) f.present();
     w.cat.come();
     // 残像の入れ物は、幕の裏で全部作っておく。戦いの途中で新しく作らない
@@ -628,7 +626,22 @@ export abstract class BattleFlow extends HomeFlow {
         void this.display.rehearse(w.scene, this.effects, c.cam);
         r.built = true;
       };
-    this.display.prepare(w.scene, c.cam).then(done, done);
+    // 名のある相手には、近くで見せるモデルを着せる。顔のカットインは、着せてから描く
+    undressFoes();
+    const dressed = Promise.all(
+      w.foes.map((f, i) => {
+        const who = b.boss ?? b.team[i]?.who ?? '',
+          id = who === JOKER.id && f.name.includes(JOKER.names[1]) ? 'joker2' : who;
+        return dressFoe(f.model, id, () => this.ready === r);
+      }),
+    );
+    void dressed.then(() => {
+      if (this.ready !== r) return;
+      for (const f of w.foes)
+        if (f.kit?.phases.length || f.isBoss)
+          this.foeFaces.set(f, renderMenace(this.display.renderer, f.model, f.kit?.el ?? SHADOW));
+      this.display.prepare(w.scene, c.cam).then(done, done);
+    });
   }
   /** 幕の裏で画面を描かずに待つ間 */
   protected get veiled() {

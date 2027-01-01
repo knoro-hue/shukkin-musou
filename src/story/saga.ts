@@ -271,7 +271,7 @@ export const SAGA: SagaStep[] = [
       yield say(ME, 'ドロン倉庫の請求書を、見てほしいんです。');
       yield say(OZA, '………………。');
       yield say(OZA, '同じ番号の請求書が、2枚。片方は3千万、片方は3億。差額は、どこへ消えたのです？');
-      const a = yield ask('尾崎の眼鏡が光った。', ['御堂さんの懐だと思います', '一緒に取り返しませんか'], OZA);
+      const a = yield ask('尾崎の目が光った。', ['御堂さんの懐だと思います', '一緒に取り返しませんか'], OZA);
       yield say(
         OZA,
         a

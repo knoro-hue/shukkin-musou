@@ -1231,6 +1231,10 @@ export class Avatar {
   get id() {
     return this.body.id;
   }
+  /** その人物が着ているか */
+  worn(m: CharModel) {
+    return this.host === m;
+  }
   /** 着せる人物を替える。null なら脱がせる */
   wear(m: CharModel | null) {
     if (this.host === m) return;
