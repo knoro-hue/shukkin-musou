@@ -2306,7 +2306,7 @@ groups['猫の番と、奥義の技・最終奥義'] = async (n) => {
         o.did > 100 &&
         o.gauge < 60 &&
         o.kept >= 100 &&
-        !!o.early &&
+        !o.early &&
         !o.again &&
         o.left >= 100 &&
         o.left < 200,
