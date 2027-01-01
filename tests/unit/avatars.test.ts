@@ -10,7 +10,8 @@ describe('主人公の3Dモデル', () => {
     expect(readdirSync('public/models')).toEqual(['hero.bin']);
     const b = readFileSync('public/models/hero.bin');
     expect(b.length).toBeLessThan(5_500_000);
-    for (const mark of ['glTF', 'VRM', 'Quanstella']) expect(b.includes(mark), mark).toBe(false);
+    // 3文字だけだと、暗号の中に偶然並ぶことがある。中身の書式どおりの並びで探す
+    for (const mark of ['glTF', '"VRM"', 'Quanstella']) expect(b.includes(mark), mark).toBe(false);
   });
   it('開けると、塗りと表情に使う部品がそろっている。耳飾りは無い', async () => {
     const b = Buffer.from(await unseal(new Uint8Array(readFileSync('public/models/hero.bin')).buffer)),
