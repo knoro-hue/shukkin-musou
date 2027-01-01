@@ -767,13 +767,44 @@ function cinch(r: Raw, b: Record<string, V3>, k: number, /** 外側の服も絞�
   return { ...r, pos };
 }
 
+/**
+ * 女性の型紙の、胸の立体。布を胸の下で少し体へ寄せ、胸と腰の間に段を付ける。胸から裾へまっすぐ落とすだけだと、箱に埋もれて見える。
+ * k は寄せる強さ。体に沿わせるのではなく、裁ち方（ダーツ）で形を出す
+ */
+function bustline(r: Raw, b: Record<string, V3>, k: number) {
+  const zc = b.hips[2];
+  let far = -9,
+    top = b.torso[1];
+  // 前へいちばん張り出した高さ
+  for (let i = 0; i < r.pos.length / 3; i++) {
+    const [x, y, z] = [Math.abs(r.pos[i * 3]), r.pos[i * 3 + 1], r.pos[i * 3 + 2]];
+    if (x < 0.04 || x > 0.1 || y < b.torso[1] - 0.06 || y > b.neck[1] - 0.08) continue;
+    if (!within(TOPS, r.uv[i * 2], r.uv[i * 2 + 1]) || z <= far) continue;
+    far = z;
+    top = y;
+  }
+  return (p: V3) => {
+    const d = top - p[1],
+      front = smooth(0, 0.07, p[2] - zc),
+      // 胸のすぐ下でいちばん深く、腰骨へ向けて元の幅へ戻す
+      side = Math.abs(p[0]),
+      // 真ん中は、左右の胸の間を布が渡る。急に落とすと、そこだけ三角の影が出る
+      dip = smooth(0.005, 0.085 + 0.065 * smooth(0.08, 0.03, side), d) * smooth(0.3, 0.15, d) * k;
+    p[0] *= 1 - 0.13 * dip;
+    p[2] -= (0.027 * front - 0.008 * (1 - front)) * dip;
+    // 左右の丸み。真ん中は布が渡るので、くぼませすぎない
+    const e = ((side - 0.062) / 0.05) ** 2 + (d / 0.06) ** 2;
+    p[2] += 0.009 * k * front * Math.exp(-e);
+  };
+}
+
 /** 仕立ての上着の、腰の絞り（体の線ではなく、服の裁ち方）。書いていない型は、まっすぐ落とす */
 const DARTS: Partial<Record<string, number>> = { suit: 0.075, three: 0.07, blazer: 0.06, tweed: 0.045, trench: 0.17 };
 /**
  * 上着を胸からまっすぐ落とす。型紙は胸の下や腰で体に沿っているので、胸の張りと裾の幅を結んだ線まで外へ出し、
  * 服の形を保つ。k は腰の絞り
  */
-function hang(r: Raw, b: Record<string, V3>, k: number): Raw {
+function hang(r: Raw, b: Record<string, V3>, k: number, shape: ((p: V3) => void) | null = null): Raw {
   const pos = r.pos.slice(),
     sk = r.sk.slice(),
     wt = r.wt.slice(),
@@ -800,6 +831,15 @@ function hang(r: Raw, b: Record<string, V3>, k: number): Raw {
     pos[i * 3] = Math.sin(a) * rad;
     pos[i * 3 + 2] = zc + Math.cos(a) * rad;
   }
+  if (shape)
+    for (let i = 0; i < pos.length / 3; i++) {
+      const [u, v] = [r.uv[i * 2], r.uv[i * 2 + 1]];
+      if (!(within(TOPS, u, v) || within(INNER, u, v) || within(INNER2, u, v)) || armShare(sk, wt, i * 4) > 0.5)
+        continue;
+      const q: V3 = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
+      shape(q);
+      pos.set(q, i * 3);
+    }
   const o = facing({ ...r, pos, sk, wt }),
     nor = r.nor.slice();
   for (let i = 0; i < nor.length / 3; i++)
@@ -851,7 +891,11 @@ export function* sewing(name: string, cloth: (name: string) => Cloth): Generator
     fit = (c: Cloth, shell = false) => ({ ...c, raw: cinch(c.raw, c.bones, NIP[cut as 'f' | 'm'], shell) }),
     dart = (DARTS[top?.trench ? 'trench' : base] ?? 0) * (cut === 'f' ? 1 : 0.6),
     A0 = cloth(baseOf(name)),
-    A = top?.style ? A0 : base === 'vest' ? fit(A0, true) : { ...A0, raw: hang(fit(A0).raw, A0.bones, dart) },
+    A = top?.style
+      ? A0
+      : base === 'vest'
+        ? fit(A0, true)
+        : { ...A0, raw: hang(fit(A0).raw, A0.bones, dart, cut === 'f' ? bustline(A0.raw, A0.bones, 1) : null) },
     B = fit(cloth(`${cut}-${low ? (low.from ?? 'suit') : outfit}`)),
     /** 上着とパンツが同じ一式か */ same = baseOf(name) === `${cut}-${low ? (low.from ?? 'suit') : outfit}`,
     W = new Sewing(),
@@ -982,9 +1026,11 @@ export function* sewing(name: string, cloth: (name: string) => Cloth): Generator
     }
     /** 羽織る・出して着るシャツは、裾を脇で切り上げて、前と後ろを長く垂らす */
     const tail = top.loose && style.collar !== 'crew' ? 0.05 : 0;
+    const bust = cut === 'f' ? bustline(A.raw, b, top.loose || top.quilt ? 0.85 : 1) : null;
     cut1.take(fine, tops, (o) => {
       form!.shape(o);
       toSleeve(o);
+      if (bust && armShare(o.sk, o.wt) < 0.5) bust(o.p);
       if (tail && armShare(o.sk, o.wt) < 0.5) {
         const side = Math.abs(Math.sin(Math.atan2(o.p[0], o.p[2] - size.zc)));
         o.p[1] += tail * smooth(0.55, 1, side) * smooth(size.hem + 0.15, size.hem, o.p[1]);
@@ -1133,6 +1179,16 @@ export function* sewing(name: string, cloth: (name: string) => Cloth): Generator
     // 内ももは、元の位置より内へは寄せない
     if ((p[0] - from) * side < 0) p[0] = from + (p[0] - from) * 0.35;
   };
+  // 上の服を胸の下で寄せた分だけ、中に入るパンツの腰も寄せる。そのままだと、ベルトが上着を突き抜ける
+  const waist = cut === 'f' && (style || LAPEL[base]) ? bustline(A.raw, b, 1) : null,
+    tuckIn = (p: V3, n: V3) => {
+      const k = smooth(hem + 0.01, hem + 0.06, p[1]);
+      if (!waist || !k) return;
+      const q: V3 = [p[0], p[1], p[2]];
+      waist(q);
+      p[0] += (q[0] - p[0] - n[0] * 0.006) * k;
+      p[2] += (q[2] - p[2] - n[2] * 0.006) * k;
+    };
   let edge = 0;
   if (low?.skirt) {
     // 下にはくタイツ。スーツのズボンを、脚の太さまで絞る
@@ -1156,6 +1212,7 @@ export function* sewing(name: string, cloth: (name: string) => Cloth): Generator
     edge = W.skirt(B, low.skirt, hem < hip + 0.05 ? hem : 9);
   } else
     W.take(B.raw, pants, ({ p, n }) => {
+      tuckIn(p, n);
       // どのパンツも、太ももから足首へ細くする。太い形の物は控えめに
       const wide = (low?.width ?? 1) > 1.1;
       if (low?.barrel) {

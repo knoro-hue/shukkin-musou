@@ -99,7 +99,6 @@ export class Cat {
       size: number;
       roll: number;
       pose: CatPose;
-      /** 動かさずに見せる時刻 */ still?: number;
     } | null,
   ) {
     if (!q && this.held) this.come();
@@ -148,8 +147,8 @@ export class Cat {
       this.z = q.z;
       this.dir = q.dir;
       this.job = null;
-      this.model.pose(q.pose, q.still ?? this.t);
-      this.sync(q.still === undefined ? dt : Math.max(dt, 0.5));
+      this.model.pose(q.pose, this.t);
+      this.sync(dt);
       return;
     }
     if (this.stage) this.perform(dt);

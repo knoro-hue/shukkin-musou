@@ -775,27 +775,15 @@ export abstract class BattleFlow extends HomeFlow {
       h = p.model.height,
       yaw = p.dir - VICTORY.slant;
     w.cam.focus = {
-      x: p.x + Math.cos(yaw) * (w.cat.joins ? 0.07 : 0),
-      y: h - 0.4,
-      z: p.z - Math.sin(yaw) * (w.cat.joins ? 0.07 : 0),
-      dist: 1.95 - e * 0.2,
-      height: h - 0.36,
+      x: p.x,
+      y: h - 0.37,
+      z: p.z,
+      dist: 1.68 - e * 0.2,
+      height: h - 0.33,
       yaw,
       fov: 32,
       shift: 0.17,
     };
-    // 猫は、主人公の脇から顔を出す。足もとは画面の外
-    if (w.cat.joins)
-      w.cat.puppet({
-        x: p.x + Math.cos(yaw) * 0.29 + Math.sin(yaw) * 0.16,
-        y: h - 1.06,
-        z: p.z - Math.sin(yaw) * 0.29 + Math.cos(yaw) * 0.16,
-        dir: yaw - 0.15,
-        size: 0.72,
-        roll: 0,
-        pose: 'sit',
-        still: 1.2,
-      });
     if (step !== 'RESULT_UI' || this.ui.menuOpen) return;
     if (b.practice || !b.fallen.length) {
       this.leave();

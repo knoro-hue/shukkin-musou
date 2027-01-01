@@ -339,13 +339,23 @@ export class Player {
       held.stow();
     }
     held?.knuckles(false);
-    // 魔導書は手を開いて持つ。腕組みでは、ほかの武器と同じに指を畳む
-    if (m.grasp === 'open') m.grasp = 'hilt';
+    // 魔導書は手を開き、革拳は固く握る。腕組みでは、ほかの武器と同じ指にそろえる
+    m.grasp = 'hilt';
     // 止め絵。息づかいも、まばたきも、口の動きも入れない
     const { mien, turn, still } = VICTORY;
     m.speech = { vowels: [0, 0, 0, 0, 0], mien };
     m.nod = [mien.chin, -turn, mien.tilt];
     m.pose('fold', still, 999);
+    if (this.cut !== 'm') return;
+    // 男性は袖が太く、手首が反対の腕に埋まる。ひじを少し開いて、手を腕の上に載せる
+    for (const side of ['L', 'R'] as const) {
+      const b = m.bone[`arm${side}2`];
+      b.parent!.updateWorldMatrix(true, false);
+      const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(
+        b.parent!.getWorldQuaternion(new THREE.Quaternion()).invert(),
+      );
+      b.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, side === 'L' ? 0.15 : -0.15));
+    }
   }
   /** 向きを変える。max はこのコマで回れる角度 */
   face(dir: number, max: number) {

@@ -473,8 +473,6 @@ export abstract class Flow {
     if (m !== 'victory') {
       this.ui.boast(null);
       this.display.still = false;
-      // 決めポーズの猫を、放してやる
-      if (this.mode === 'victory') this.world.cat.puppet(null);
     }
     if (m !== 'play') {
       this.player.stopSpecial();

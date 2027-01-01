@@ -94,7 +94,7 @@ export class Held {
       };
     const worn = WORN[id];
     if (worn) {
-      model.gloves(leatherOf(kind, tier));
+      model.gloves((this.leather = leatherOf(kind, tier)));
       worn.forEach((name, i) => {
         const g = weaponGeometry(id, kind, tier, i === 1);
         for (const s of ['R', 'L']) {
@@ -191,10 +191,13 @@ export class Held {
   get shaft(): THREE.Object3D | null {
     return this.stowed || this.single ? null : (this.mounts[0]?.part ?? null);
   }
-  /** 革拳の、拳の金具を見せるか。握った形に合わせて作ってあるので、手を開く決めポーズでは外す */
+  /** 革拳を見せるか。腕組みでは、手甲も拳の金具も、重なった腕を突き抜けるので外し、素手にする */
   knuckles(on: boolean) {
-    if (this.fixed) this.parts.slice(2).forEach((q) => (q.visible = on));
+    if (!this.fixed) return;
+    this.parts.forEach((q) => (q.visible = on));
+    this.model.gloves(on ? this.leather : null);
   }
+  private leather: number | null = null;
   /** 片手で振る間。左手を柄に添えない */ single = false;
   /** 左の腰の鞘 */ private waist: THREE.Group | null = null;
   private saya: THREE.Object3D | null = null;
