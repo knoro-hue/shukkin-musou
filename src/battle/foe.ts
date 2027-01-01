@@ -266,9 +266,9 @@ export class Foe {
   }
   /** これより下へは減らない */
   protected get floor() {
-    // 初戦の手ほどきでは、奥義を見せるまで倒れない
+    // 初戦の手ほどきでは、最終奥義を使うまで倒れない
     const { lesson } = this.w.fight ?? {};
-    if (lesson && lesson !== 'tech') return Math.ceil(this.maxHp * 0.3);
+    if (lesson && lesson !== 'special') return Math.ceil(this.maxHp * 0.3);
     // 段階を飛ばして倒されないよう、区切りごとに踏みとどまる
     const q = this.w.practice ? null : this.kit?.phases[this.stage];
     return q ? this.maxHp * (q.at - 0.002) : 0;
@@ -593,7 +593,7 @@ export class Foe {
     this.crashT = 0.8;
     this.kx *= -0.35;
     this.kz *= -0.35;
-    const dmg = Math.min(CRASH.max, this.maxHp * CRASH.rate, this.hp - 1);
+    const dmg = Math.min(CRASH.max, this.maxHp * CRASH.rate, this.hp - Math.max(1, this.floor));
     if (dmg > 0) this.hp -= dmg;
     this.w.crash(x, z, dmg);
   }

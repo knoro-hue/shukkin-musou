@@ -40,8 +40,8 @@ export type Phase = 'command' | 'cat' | 'attack' | 'defend' | 'watch';
 export type React = 'guard' | 'hurt';
 
 /** 初戦の手ほどきの段。brace と hold は敵の番 */
-export type Lesson = 'attack' | 'brace' | 'guard' | 'hold' | 'tech';
-const LESSONS: Lesson[] = ['attack', 'brace', 'guard', 'hold', 'tech'];
+export type Lesson = 'attack' | 'brace' | 'guard' | 'hold' | 'tech' | 'special';
+const LESSONS: Lesson[] = ['attack', 'brace', 'guard', 'hold', 'tech', 'special'];
 /** カメラがこれより近い相手は、体の内側が写るので描かない（m） */
 const SIGHT = 0.9;
 /** 大人数のとき、細かい形で描く人数 */
@@ -82,6 +82,7 @@ export class Fight {
     // 最後の段で倒し切れなかったら、もう一度
     if (next) this.lesson = next;
     if (this.lesson === 'tech') this.p.gauge = this.p.gaugeTop;
+    if (this.lesson === 'special') this.p.fury = this.p.furyTop;
     this.queue();
   }
   /** 手ほどきの段に合わせて、次に動く者を決める */

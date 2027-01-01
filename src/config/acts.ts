@@ -1025,6 +1025,8 @@ export const STAGES = {
     cuts: [{ t: 0, shot: 'vee' }],
     cues: [
       [0, 'ghost'],
+      // 斬る前に、技名を言う
+      [0.02, 'shout'],
       [0.12, 'dust'],
     ],
     end: 1.7,

@@ -140,7 +140,7 @@ export abstract class BattleFlow extends HomeFlow {
       for (let i = 0; i < n; i++)
         team.push({ id: 'thug', name, model: [LOOKS.oda, LOOKS.student, LOOKS.guard][i % 3] });
     };
-    // 最初の戦いは、1対1で、攻撃・防御・技をひととおり教える
+    // 最初の戦いは、1対1で、攻撃・防御・技・最終奥義をひととおり教える
     const lesson = !this.life.taught && !this.testing && !this.sagaFight;
     if (this.sagaFight && d.id.startsWith('hiruma')) helpers(d.id === 'hiruma' ? 1 : 2, '蛭間の用心棒');
     else if (lesson) team.length = 1;
