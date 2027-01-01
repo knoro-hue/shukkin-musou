@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Grade } from '../config/look';
-import { FIELD, type Level } from './tier';
+import { FIELD, GLOW, MIST, type Level } from './tier';
 import { CELFX } from '../config/celfx';
 import { HAIR_MARK } from './materials';
 import { SPARE, SPARE_GLSL, spare } from './glare';
@@ -40,8 +40,8 @@ export class Post {
   back: { group: THREE.Object3D; floor: THREE.Object3D; ground: THREE.Object3D[]; field: number; town: number } | null =
     null;
   private backs: (THREE.WebGLRenderTarget | null)[] = [null, null];
-  /** 炎と煙。何重にも重なって重いので、半分の細かさの別の絵に描いて重ねる。null なら分けない */
-  mist: THREE.Object3D | null = null;
+  /** 炎・煙・閃光・光の柱。何重にも重なって重いので、粗い別の絵（MIST）に描いて重ねる */
+  glow: THREE.Object3D[] = [];
   private fog: THREE.WebGLRenderTarget | null = null;
   grade!: Grade;
   /** 武器を握っている手の骨。この周りだけ光を弱める */ hands: THREE.Object3D[] = [];
@@ -251,11 +251,13 @@ export class Post {
     }
     return ok && gl.getError() === 0 ? small : { type: THREE.HalfFloatType };
   }
-  /** 炎と煙を描く、半分の細かさの絵 */
+  /** 炎・煙・ぼやけた光を描く、粗い絵 */
   private fogTo() {
-    return (this.fog ??= new THREE.WebGLRenderTarget(this.main!.width >> 1, this.main!.height >> 1, {
-      type: THREE.HalfFloatType,
-    }));
+    return (this.fog ??= new THREE.WebGLRenderTarget(
+      Math.max(2, Math.round(this.main!.width * MIST)),
+      Math.max(2, Math.round(this.main!.height * MIST)),
+      { type: THREE.HalfFloatType },
+    ));
   }
   /** 材質の準備を、実際に描く先と同じ条件で行う。mist は炎と煙、air は空気のゆがみの絵 */
   target<T>(f: () => T, to: 'main' | 'mist' | 'air' = 'main'): T {
@@ -421,8 +423,8 @@ export class Post {
     scene.matrixWorldAutoUpdate = true;
     r.autoClear = auto;
   }
-  /** 炎と煙を、人や街に隠れる所を守って粗い絵に描き、画面へ重ねる */
-  private smother(mist: THREE.Object3D, cam: THREE.PerspectiveCamera) {
+  /** 炎・煙・ぼやけた光を、人や街に隠れる所を守って粗い絵に描き、画面へ重ねる */
+  private smother(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
     const r = this.r,
       auto = r.autoClear,
       old = r.getClearColor(this.ink),
@@ -438,7 +440,15 @@ export class Post {
     this.sink.uniforms.t.value = this.main!.depthTexture;
     this.pass(this.sink, null, fog);
     SPARE.uFrame.value.set(w, h);
-    r.render(mist as THREE.Scene, cam);
+    const sky = scene.background,
+      mask = cam.layers.mask;
+    scene.background = null;
+    scene.matrixWorldAutoUpdate = false;
+    cam.layers.set(GLOW);
+    r.render(scene, cam);
+    cam.layers.mask = mask;
+    scene.matrixWorldAutoUpdate = true;
+    scene.background = sky;
     SPARE.uFrame.value.set(this.main!.width, this.main!.height);
     this.pass(this.veil, fog, this.main);
     r.autoClear = auto;
@@ -451,24 +461,23 @@ export class Post {
     r.getDrawingBufferSize(this.size);
     spare(this.hands, cam, this.size.x, this.size.y);
     if (this.level === 'off') {
+      cam.layers.enable(GLOW);
       r.setRenderTarget(null);
       r.render(scene, cam);
       return;
     }
     if (!this.main) this.make();
     r.setRenderTarget(this.main);
-    const mist = this.main!.depthTexture && this.mist?.children.some((o) => o.visible) ? this.mist : null;
-    if (mist) mist.visible = false;
+    const mist = !!this.main!.depthTexture && this.glow.some((o) => o.visible);
+    if (mist) cam.layers.disable(GLOW);
+    else cam.layers.enable(GLOW);
     HAIR_MARK.value = 1;
     const B = this.back;
     // 街の影を写し直すコマは、全部そろえて描く
     if (B?.group.visible && Math.min(B.field, B.town) < 0.99 && !r.shadowMap.needsUpdate) this.apart(scene, cam);
     else r.render(scene, cam);
     HAIR_MARK.value = 0;
-    if (mist) {
-      mist.visible = true;
-      this.smother(mist, cam);
-    }
+    if (mist) this.smother(scene, cam);
     this.breathe(cam);
     const auto = r.autoClear,
       C = this.chain,

@@ -33,3 +33,7 @@ export const ART: Record<Grade3, number> = { 1: 0.4, 2: 0.7, 3: 1 };
 export const BACK: Record<Grade3, number> = { 1: 0.42, 2: 0.65, 3: 1 };
 /** 地面だけを描くときの層 */
 export const FIELD = 7;
+/** 輪郭のぼやけた技の光（炎・煙・閃光・光の柱など）の層。粗い絵に1回だけ描いて、画面へ重ねる */
+export const GLOW = 9;
+/** その粗い絵の、画面に対する細かさ。重なるほど効くので、技の光を盛っても重くなりにくい */
+export const MIST = 0.42;

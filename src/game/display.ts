@@ -3,7 +3,7 @@ import { GRADES } from '../config/look';
 import { cheapShadows } from '../render/materials';
 import { Post } from '../render/post';
 import { Shade } from '../render/shade';
-import { ART, FIRST_PARTS, BACK, HUMAN, ROOM_BACK, STILL_RATIO, NEAR, TIER, type Parts } from '../render/tier';
+import { ART, FIRST_PARTS, BACK, GLOW, HUMAN, ROOM_BACK, STILL_RATIO, NEAR, TIER, type Parts } from '../render/tier';
 
 /** 練習で描く物だけを写す層 */
 const DRILL = 30;
@@ -102,10 +102,10 @@ export class Display {
   }
   private apply() {
     const { level, ratio } = this.grade;
+    this.shade.size = level === 'full' ? 1536 : 1024;
     if (level === this.post.level && ratio === this.ratio) return;
     this.post.level = level;
     NEAR.on = level === 'full';
-    this.shade.size = level === 'full' ? 1536 : 1024;
     this.resize();
   }
 
@@ -193,7 +193,8 @@ export class Display {
         g = n.geometry as THREE.InstancedBufferGeometry;
       this.drilled.add(o);
       o.frustumCulled = false;
-      o.layers.enable(DRILL);
+      const soft = o.layers.isEnabled(GLOW);
+      if (!soft) o.layers.enable(DRILL);
       undo.push(() => {
         o.frustumCulled = frustumCulled;
         o.layers.disable(DRILL);
@@ -221,10 +222,14 @@ export class Display {
       for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q === top) return true;
       return false;
     };
-    const { mist } = this.post,
-      air = this.post.air?.scene;
-    if (L.some((o) => !within(o, mist) && !within(o, air))) this.post.target(() => r.render(scene, eye));
-    if (mist && L.some((o) => within(o, mist))) this.post.target(() => r.render(mist as THREE.Scene, eye), 'mist');
+    const air = this.post.air?.scene,
+      soft = (o: THREE.Object3D) => o.layers.isEnabled(GLOW);
+    if (L.some((o) => !soft(o) && !within(o, air))) this.post.target(() => r.render(scene, eye));
+    if (L.some(soft)) {
+      eye.layers.set(GLOW);
+      this.post.target(() => r.render(scene, eye), 'mist');
+      eye.layers.set(DRILL);
+    }
     if (air && L.some((o) => within(o, air))) this.post.target(() => r.render(air, eye), 'air');
     scene.background = sky;
     r.autoClear = auto;

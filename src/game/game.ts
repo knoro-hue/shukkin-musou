@@ -670,7 +670,7 @@ export class Game extends MenuFlow {
     } else P.heat.w = 0;
     w.cast(this.display.shade);
     P.air = this.display.warp ? f.air : null;
-    P.mist = f.fire.group;
+    P.glow = f.glow;
     P.back = {
       group: w.stage.group,
       floor: f.blaze.floor,

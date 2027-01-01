@@ -1,4 +1,5 @@
 import { GRAIN_GLSL } from './noise';
+import { GLOW } from './tier';
 import { CELFX } from '../config/celfx';
 import * as THREE from 'three';
 import { rand } from '../core/math';
@@ -22,7 +23,7 @@ interface Lick {
 }
 /** 黒い炎。芯は黒く、縁だけが紫に光る */
 export const BLACK = -1;
-const N: Record<Kind, number> = { flame: 420, ember: 200, smoke: 110 };
+const N: Record<Kind, number> = { flame: 640, ember: 420, smoke: 200 };
 const VERT = `attribute vec4 pos, vel; attribute vec3 mis, hue; uniform float uT; varying vec2 v; varying vec3 vC; varying float vA, vS, vT, vG;
 void main(){
   float t = uT - pos.w, a = t / vel.w; vA = a; vC = hue; vS = mis.y; vT = t; v = uv * 2. - 1.;
@@ -160,6 +161,7 @@ class Flock {
 }
 export class Fire {
   readonly group = new THREE.Group();
+  /** 粗い絵に描く形 */ readonly soft: THREE.Mesh[];
   private flames = new Flock('flame', 4.6);
   private embers = new Flock('ember', 4.8);
   private soot = new Flock('smoke', 4.4);
@@ -189,7 +191,9 @@ export class Fire {
     this.floor.scale.setScalar(4.2);
     this.floor.visible = false;
     this.floor.renderOrder = 1;
-    this.group.add(this.floor, this.soot.mesh, this.flames.mesh, this.embers.mesh);
+    this.soft = [this.floor, this.soot.mesh, this.flames.mesh, this.embers.mesh];
+    for (const m of this.soft) m.layers.set(GLOW);
+    this.group.add(...this.soft);
   }
   /** カメラから見て、体の手前に来る所か。姿を隠さないよう、そこの火は減らす */
   front(x: number, z: number, cam: THREE.Vector3Like, cx: number, cz: number) {

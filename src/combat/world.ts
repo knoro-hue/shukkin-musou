@@ -146,8 +146,9 @@ export class World {
     // 技と奥義では、当たった所に属性が散る。連打の途中は、ごく小さく
     if (p.vivid || p.special) this.fx.touch(x, y, z, p.element, heavy ? 1.3 : stop < 0.035 ? 0.45 : 0.8);
     if (heavy) {
-      this.fx.punch(0.35);
+      this.fx.punch(0.5);
       this.fx.shock(x, y, z);
+      this.fx.focus(0.12);
     }
     this.fx.hitStop(stop);
     this.fx.addShake(shake);

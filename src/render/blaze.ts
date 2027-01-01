@@ -1,4 +1,4 @@
-import { FIELD } from './tier';
+import { FIELD, GLOW } from './tier';
 import { GRAIN_GLSL } from './noise';
 import * as THREE from 'three';
 import { CELFX, onTwos } from '../config/celfx';
@@ -13,7 +13,7 @@ import type { CharModel } from './rig';
 import { makeCanvas } from './textures';
 
 /** 光る演出の部品：火花と炎・斬撃・閃光・衝撃の球・光の柱・稲妻・陣・地割れ・竜巻・残像。すべて使い回す */
-const N = 900,
+const N = 1400,
   A = CELFX.alpha,
   f2 = (n: number) => n.toFixed(3);
 export const NOISE = `${SPARE_GLSL}${GRAIN_GLSL}float fbm(vec2 p){ return ns(p) * .55 + ns(p * 2.1) * .3 + ns(p * 4.3) * .15; }
@@ -64,6 +64,7 @@ type Kind =
 /** 床に寝かせる形 */
 const FLAT: Kind[] = ['crack', 'circle', 'gash', 'pit', 'under'],
   /** 床に刻む跡 */ CARVED: Kind[] = ['crack', 'gash', 'pit'],
+  /** 輪郭がぼやけ、広く塗る形。粗い絵に描く */ SOFT: Kind[] = ['flare', 'dome', 'pillar', 'twister', 'beam', 'halo'],
   /** 刻んだ跡が残る長さの上限（秒） */ SCAR = 2;
 const BILL =
   'vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); vec2 s = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));';
@@ -73,14 +74,14 @@ const SH: Record<
 > = {
   // uP: x=半角 y=内側の半径
   slash: {
-    n: 12,
+    n: 20,
     geo: () => new THREE.PlaneGeometry(2, 1, 40, 1),
     vs: 'float a = position.x * uP.x, w = pow(max(0., 1. - position.x * position.x), .6), r = mix(1. - (1. - uP.y) * w, 1., position.y + .5); gl_Position = projectionMatrix * modelViewMatrix * vec4(sin(a) * r, 0., cos(a) * r, 1.);',
     fs: `float x = v.x, head = uK * 3.4, n = fbm(vec2(x * 2.2 + uS, v.y * 11.)), y = v.y + (n - .5) * .5 * (1. - v.y);
       float a = ed(x, head) * ed(head - 1.5 + n * .5, x) * ed(.2, y) * gone(ns(vec2(x * 13. + uS, v.y * 5.)), smoothstep(.45, 1., uK)); gl_FragColor = ink(.12 + smoothstep(.15, .9, y) * .5 + smoothstep(.8, .97, v.y) * .5 + (n - .5) * .3, a, uA, uB);`,
   },
   flare: {
-    n: 8,
+    n: 10,
     front: true,
     geo: () => new THREE.PlaneGeometry(2, 2),
     order: 6,
@@ -92,7 +93,7 @@ const SH: Record<
   },
   // 相手を貫く細い光の線。uP.x=傾き
   streak: {
-    n: 12,
+    n: 22,
     front: true,
     order: 6,
     geo: () => new THREE.PlaneGeometry(2, 2),
@@ -253,6 +254,7 @@ export type DropShape = 'spear' | 'needle' | 'meteor';
 
 export class Blaze {
   readonly group = new THREE.Group();
+  /** 粗い絵に描く形 */ readonly soft: THREE.Mesh[] = [];
   /** 床に刻む跡。床と同じ細かさで描く */ readonly floor = new THREE.Group();
   /** 奥義の間だけ、空と周りを暗くして光を見せる（0〜1） */
   dim = 0;
@@ -338,6 +340,10 @@ export class Blaze {
           mesh.layers.enable(FIELD);
           this.floor.add(mesh);
         } else this.group.add(mesh);
+        if (SOFT.includes(k)) {
+          mesh.layers.set(GLOW);
+          this.soft.push(mesh);
+        }
         return {
           mesh,
           u: m.uniforms,
@@ -589,6 +595,10 @@ export class Blaze {
     const f = this.take('slash', x, y, z, el, t, r, r, r, [0.92, 1.12]);
     f.mesh.rotation.set(0, dir, tilt, 'YXZ');
     f.u.uP.value.set(Math.min(half, 3.1), inner);
+    // 振り抜いた外側に、細い残光を少し長く残す
+    const g = this.take('slash', x, y, z, el, t * 1.5, r, r, r, [1.06, 1.34]);
+    g.mesh.rotation.copy(f.mesh.rotation);
+    g.u.uP.value.set(Math.min(half, 3.1), Math.max(0.86, inner));
     return f;
   }
   /** 光の後ろの影。flat は床に寝かせる */
@@ -735,11 +745,35 @@ export class Blaze {
   }
 
   // --- 組み合わせ ---
-  /** 当たりの手応え。小さな火花と細い線だけで、煙も爆発も出さない。技ごとの形は arts.ts が受け持つ */
+  /** 当たりの手応え。強い一撃は、影・放射の線・舞い上がる火の粉まで重ねる。技ごとの形は arts.ts が受け持つ */
   hit(x: number, y: number, z: number, heavy: boolean, el: Element, flare = heavy ? 1 : 0.5) {
     this.flare(x, y, z, flare, el, 0.1);
-    this.sparks(x, y, z, heavy ? 18 : 6, el, heavy ? 11 : 7);
+    this.sparks(x, y, z, heavy ? 34 : 9, el, heavy ? 14 : 8);
+    if (heavy) {
+      this.under(x, y, z, 1.5, el, 0.3);
+      const a = rand(0, 3.14);
+      for (let i = 0; i < 4; i++)
+        this.streak(x, y, z, rand(1.7, 3.1), a + i * 0.785 + rand(-0.2, 0.2), el, rand(0.16, 0.3), rand(0.02, 0.05));
+      if (el.kind !== 'wind' && el.kind !== 'earth') this.embers(x, y, z, 14, el);
+    }
     if (!heavy && flare >= 0.5) this.streak(x, y, z, 1.6, rand(-0.9, 0.9), el, 0.16, 0.04);
+  }
+  /** 当たった所から舞い上がり、ゆっくり消える火の粉 */
+  private embers(x: number, y: number, z: number, n: number, el: Element) {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, 6.283),
+        s = rand(1.2, 5);
+      this.fire?.spark({
+        x,
+        y,
+        z,
+        v: [Math.cos(a) * s, rand(0.5, 4.5), Math.sin(a) * s],
+        life: rand(0.5, 1.2),
+        size: rand(0.012, 0.03),
+        rise: 1.6,
+        tint: el.kind === 'fire' ? undefined : i % 3 ? el.a : el.b,
+      });
+    }
   }
   /** 床を照らす役。戦いの場がつなぐ */ light: (x: number, z: number, r: number, color: number, k: number) => void =
     () => {};

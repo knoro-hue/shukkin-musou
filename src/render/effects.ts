@@ -78,6 +78,7 @@ export class Effects {
   readonly fire = new Fire();
   readonly magic = new Sorcery();
   /** 空気のゆがみ */ readonly air = new Air();
+  /** 粗い絵にまとめて描く、ぼやけた光 */ readonly glow: THREE.Object3D[] = [...this.fire.soft, ...this.blaze.soft];
   readonly board = new Board();
   /** 判・大時計・言葉の輪 */ readonly relief = new Relief();
   /** 床から昇る龍 */ private wyrm = new Dragon();
