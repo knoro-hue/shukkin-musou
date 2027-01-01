@@ -624,15 +624,27 @@ export abstract class Flow {
   }
 
   /** テストモードで試しているもの。この間は、何も保存に残さない */ protected testing: 'home' | 'boss' | null = null;
+  /** 駅ビルへ入る前の、街の場所と体の具合 */
+  protected outside: {
+    x: number;
+    z: number;
+    dir: number;
+    yaw: number;
+    hp: number;
+    gauge: number;
+    fury: number;
+  } | null = null;
   protected save(fresh = false) {
     refill(this.life);
     if (this.testing) return;
     const p = this.player,
       // 戦いの途中なら、始める前の場所と体の具合を残す
-      at = this.battle?.back ?? { x: p.x, z: p.z, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge, fury: p.fury };
+      // 駅ビルにいる間は、入る前の街の場所を残す
+      at = this.battle?.back ??
+        this.outside ?? { x: p.x, z: p.z, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge, fury: p.fury };
     store.saveRun({
       life: { ...this.life, job: null },
-      stage: this.stageI,
+      stage: this.outside ? stageIndex('akiba') : this.stageI,
       evening: this.evening,
       hp: at.hp,
       gauge: at.gauge,

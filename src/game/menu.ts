@@ -7,14 +7,15 @@ import { LIFE } from '../config/life';
 import { STAGES } from '../config/stages';
 import { RETRY_MIN_HP } from '../config/tuning';
 import { COACH, COACH_NAME, coachOf, DONE, prepare } from '../life/coach';
-import { dirTo } from '../core/math';
+import {} from '../core/math';
 import { dateOf, newLife, reviveLife, weekOf, yen, type Life } from '../life/life';
 import { OUTFITS, STARTERS, type Choice, type OutfitId } from '../config/heroes';
 import { elementOf } from '../config/elements';
 import { WEAPONS } from '../config/weapons';
 import { payHair } from '../life/salon';
 import type { HairId } from '../config/hairs';
-import { ITEMS, type StoreId } from '../config/items';
+import { ITEMS, STORES, type StoreId } from '../config/items';
+import { MALL, type ShopId } from '../config/mall';
 import { buyItem, spendItem } from '../life/items';
 import { empower, refill } from '../life/plus';
 import { newStats, store, type RunSave } from '../save/save';
@@ -51,6 +52,7 @@ export abstract class MenuFlow extends BattleFlow {
   // --- メニュー操作 ---
   protected toTitle() {
     this.testing = null;
+    this.outside = null;
     this.ui.verdict(null);
     this.demo = null;
     this.token++;
@@ -407,39 +409,22 @@ export abstract class MenuFlow extends BattleFlow {
         this.ui.coach(true);
       });
     };
-    const a = id === 'wear' ? this.story.actor('shop-wear') : null;
-    if (!a) {
-      open();
-      return;
-    }
-    // 洋装店の前まで、連れて行く
-    this.input.release();
-    this.setMode('lift');
-    this.input.setEnabled(false);
-    this.ui.hud(false);
-    this.ui.fade(true, '洋装店へ');
-    const tk = ++this.token;
-    window.setTimeout(() => {
-      if (tk !== this.token) return;
-      const p = this.player,
-        [x, z] = this.facing(a);
-      p.seat(x, z, dirTo(x, z, a.x, a.z));
-      this.world.stage.rise(x, z);
-      this.world.cat.come();
-      this.world.cam.snap(p.dir + Math.PI);
-    }, 900);
-    window.setTimeout(() => {
-      if (tk !== this.token) return;
-      this.ui.fade(false);
-      open();
-    }, 1500);
+    open();
   }
   /** 店の売り場。買い終わるまで、街の時間は止まる */
-  protected shopping(id: StoreId) {
+  protected shopping(id: StoreId | 'mall') {
     this.paused = true;
     this.input.setEnabled(false);
     this.ui.hud(false);
+    if (id === 'mall') {
+      this.enterMall();
+      return;
+    }
     const leave = () => {
+      if (this.outside) {
+        this.floorGuide(id as ShopId);
+        return;
+      }
       this.resume();
       this.ui.hud(true);
     };
@@ -472,6 +457,95 @@ export abstract class MenuFlow extends BattleFlow {
         leave,
       );
     open();
+  }
+  // --- 駅ビル ---
+  /** 街から館内へ移る。中にいる間、街の時間は止まる */
+  private enterMall() {
+    const p = this.player,
+      tk = ++this.token;
+    audio.sfx('elevator');
+    this.ui.fade(true, MALL.name);
+    window.setTimeout(() => {
+      if (tk !== this.token) return;
+      this.outside = { x: p.x, z: p.z, dir: p.dir, yaw: this.world.cam.yaw, hp: p.hp, gauge: p.gauge, fury: p.fury };
+      this.loadStage('mall');
+      p.dropWeapon();
+      this.floorGuide(null);
+      this.ui.fade(false);
+    }, 700);
+  }
+  private leaveMall() {
+    const p = this.player,
+      o = this.outside!,
+      tk = ++this.token;
+    this.ui.closeSheet();
+    this.ui.fade(true, '駅前へ');
+    window.setTimeout(() => {
+      if (tk !== this.token) return;
+      this.outside = null;
+      this.loadStage('akiba');
+      p.seat(o.x, o.z, o.dir);
+      p.sync(0);
+      this.world.cam.focus = null;
+      this.world.cat.come();
+      this.world.cam.snap(o.yaw);
+      this.talkCd = 1;
+      this.grown();
+      this.resume();
+      this.ui.hud(true);
+      this.save();
+      this.ui.fade(false);
+    }, 700);
+  }
+  /** 館内の案内。店を押すとその前へ行き、もう一度押すか「入る」で売り場が開く */
+  private floorGuide(at: ShopId | null) {
+    const p = this.player,
+      cam = this.world.cam;
+    this.browseT = 0;
+    if (at) {
+      const [x, z] = STORES[at].at,
+        s = Math.sign(x);
+      // 店員と反対の側に立ち、売り場のほうを見る
+      p.seat(s * 4.6, z - s * 1.5, (s * Math.PI) / 2 + 0.5);
+      cam.focus = {
+        x: s * 7,
+        y: 1.95,
+        z,
+        dist: 9.6,
+        height: 2.1,
+        yaw: -s * (Math.PI / 2 - 0.1),
+        shift: 0.2,
+        hard: true,
+      };
+    } else {
+      p.seat(...MALL.hall, Math.PI);
+      cam.focus = { x: 0, y: 1.7, z: -2.4, dist: 9.4, height: 2.5, yaw: 0, shift: 0.17, hard: true };
+    }
+    p.sync(0);
+    if (this.world.cat.model) this.world.cat.model.group.visible = false;
+    cam.snap();
+    this.ui.mall(this.life, at, this.story.actor(`shop-${at}`)?.def.name ?? '', {
+      go: (id) => this.floorGuide(id),
+      enter: (id) => this.shopping(id),
+      bag: () => this.openBag(() => this.floorGuide(at)),
+      leave: () => this.leaveMall(),
+    });
+  }
+  private browseT = 0;
+  /** 館内の1コマ。人だけが動く */
+  protected browse(real: number) {
+    const dt = Math.min(real, 0.05),
+      w = this.world;
+    this.browseT += dt;
+    this.player.model.pose('stand', this.browseT, 14);
+    this.player.sync(dt);
+    for (const a of this.story.actors) {
+      a.model.group.visible = a.shown;
+      a.model.pose(a.pose ?? 'stand', this.browseT + a.x, 8);
+      a.model.update(dt);
+    }
+    w.cam.update(dt || 1 / 60, this.player, [], 0);
+    w.mood(dt);
   }
   protected openBag(back: () => void) {
     const p = this.player;

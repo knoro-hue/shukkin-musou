@@ -10,6 +10,7 @@ import { sagaNow } from './saga';
 import type { Job } from '../life/jobs';
 import { dateOf, dunning, roll, weekOf, yen, type Life } from '../life/life';
 import { bossModel, enemyModel } from '../render/models';
+import { MALL } from '../config/mall';
 import { LOOKS } from './cast';
 import type { VoiceKind } from '../config/voice';
 import type { Ctx, NpcDef, SpotDef, Step, Talk } from './types';
@@ -223,7 +224,7 @@ const clerk = (id: StoreId, name: string, model: NpcDef['model'], lines: string[
     o = 0.75;
   return {
     id: `shop-${id}`,
-    stage: 'akiba',
+    stage: id === 'dark' ? 'akiba' : 'mall',
     name,
     x: x + Math.cos(dir) * u + Math.sin(dir) * o,
     z: z - Math.sin(dir) * u + Math.cos(dir) * o,
@@ -462,6 +463,44 @@ export const NPCS: NpcDef[] = [
     },
   },
   ...PESTS.map(pestNpc),
+  // --- 駅ビル。店はこの中に並ぶ ---
+  {
+    id: 'mall-guide',
+    stage: 'akiba',
+    name: '駅ビル案内 大塚',
+    x: MALL.gate[0] - 0.75,
+    z: MALL.gate[1] - 1.95,
+    dir: MALL.gate[2],
+    model: LOOKS.guide,
+    foe: 'mate',
+    *talk(c) {
+      const lines = [
+        'いらっしゃいませ。美容院も、洋装店も、お薬も、お食事も、この中ですよ。',
+        '出勤前のお買い物、間に合いますよ。館内では、時計を見なくて大丈夫です。',
+        '雨の日も、喧嘩のあとも、駅ビルへどうぞ。',
+      ];
+      if ((yield ask(lines[today(c, lines.length, 21)], ['駅ビルに入る', 'また今度'], '駅ビル案内 大塚')) === 0)
+        c.after.store = 'mall';
+    },
+  },
+  ...(
+    [
+      ['買い物客 美咲', LOOKS.tourC, 2.6, -6.4, 2.4, '新しい髪型、どれにしようかな。'],
+      ['買い物客 直人', LOOKS.tourB, -2.4, -13.2, -1, 'ここのバーガー、ボリュームすごいんだよ。'],
+    ] as const
+  ).map(([name, model, x, z, dir, line], i): NpcDef => ({
+    id: `mall-${i}`,
+    stage: 'mall',
+    name,
+    x,
+    z,
+    dir,
+    model,
+    foe: 'mate',
+    *talk() {
+      yield say(name, line);
+    },
+  })),
   // --- 店 ---
   clerk('drug', '薬局 早川', LOOKS.clerkA, [
     'いらっしゃいませ。二日酔いですか、喧嘩ですか。',

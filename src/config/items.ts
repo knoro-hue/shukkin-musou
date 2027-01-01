@@ -1,6 +1,6 @@
 /**
  * 道具。体力とやる気を戻す。戦いでは「道具」、ふだんは一時停止の「持ち物」から使う。
- * 店は街にある3軒と、洋装店・美容院、、路地の闇商人（売り物は config/crystal.ts）。店員の場所と売り場は、story/script.ts と stage/storefronts.ts
+ * 店は駅ビルの中の5軒（config/mall.ts・stage/mall.ts）と、路地の闇商人（売り物は config/crystal.ts、屋台は stage/storefronts.ts）
  */
 export type ItemId = 'bandage' | 'salve' | 'elixir' | 'drink' | 'burger' | 'meal' | 'coffee' | 'sandwich' | 'cake';
 export type StoreId = 'drug' | 'burger' | 'cafe' | 'dark' | 'wear' | 'salon';
@@ -24,13 +24,17 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   cake: { name: 'ケーキセット', store: 'cafe', price: 1_100, heal: 0.3, zeal: 35, ease: 12 },
 };
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
-/** at は売り場の場所と、正面の向き */
+/** at は売り場の場所と、正面の向き。闇商人のほかは、駅ビルの館内の座標 */
 export const STORES: Record<StoreId, { name: string; note: string; at: [number, number, number] }> = {
-  drug: { name: 'カエル薬局', note: '薬は体力をよく戻す。戦いの前にそろえておこう', at: [-16.6, -24, Math.PI / 2] },
-  burger: { name: 'テイジバーガー', note: '食事は、体力とやる気の両方が戻る', at: [-47, -77.4, Math.PI] },
-  cafe: { name: '喫茶 ひとやすみ', note: '飲み物と甘い物は、やる気がよく戻る', at: [-16.4, -57, Math.PI / 2] },
-  wear: { name: '洋装店 いとぐち', note: '', at: [-16.6, -33.4, Math.PI / 2] },
-  salon: { name: '美容院 ひとふさ', note: '', at: [-16.6, -44.5, Math.PI / 2] },
+  drug: { name: 'カエル薬局', note: '薬は体力をよく戻す。戦いの前にそろえておこう', at: [7.6, -10.2, -Math.PI / 2] },
+  burger: { name: 'テイジバーガー', note: '食事は、体力とやる気の両方が戻る', at: [-7.6, -10.2, Math.PI / 2] },
+  cafe: { name: '喫茶 ひとやすみ', note: '飲み物と甘い物は、やる気がよく戻る', at: [7.6, -18.6, -Math.PI / 2] },
+  wear: {
+    name: '洋装店 いとぐち',
+    note: '服は、体力や威力が上がる防具になる。試着は無料',
+    at: [7.6, -1, -Math.PI / 2],
+  },
+  salon: { name: '美容院 ひとふさ', note: '髪型を5種から選べる。試すだけなら無料', at: [-7.6, -1, Math.PI / 2] },
   dark: { name: '闇のカケラ商', note: '', at: [-57, -77.4, Math.PI] },
 };
 /** 1種類につき持てる数 */

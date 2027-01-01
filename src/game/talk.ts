@@ -20,7 +20,7 @@ import type { World } from '../combat/world';
 export abstract class TalkFlow extends Flow {
   /** 話した相手を怒らせる（battle.ts） */
   protected abstract enrage(a: Actor): void;
-  /** 店の売り場を開く */ protected abstract shopping(id: StoreId): void;
+  /** 店の売り場を開く */ protected abstract shopping(id: StoreId | 'mall'): void;
   /** 仕事の結果を出す（work.ts） */
   protected abstract finishJob(r: 'great' | 'ok' | 'fail', call: boolean): void;
 

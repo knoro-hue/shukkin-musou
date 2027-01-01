@@ -2315,25 +2315,25 @@ groups['猫の番とユニット奥義'] = async (n) => {
   }
 };
 groups['店と持ち物'] = async (n) => {
-  const d = await open(runAt(0, [-6, -40, 0], { money: 9000 }), {}),
+  const d = await open(runAt(0, [2.4, 5.4, -0.9], { money: 9000 }), {}),
     get = (f, a) => d.page.evaluate(f, a);
+  // 入口の案内係に話して、館内へ入る
+  await get(() => __game.talkTo(__game.story.actor('mall-guide')));
+  await chat(d, 0);
+  await d.page.waitForFunction(() => __game.outside && document.querySelector('[data-a=salon]'));
+  await sleep(900);
   for (const [id, item] of [
     ['drug', 'salve'],
     ['burger', 'burger'],
     ['cafe', 'cake'],
   ]) {
-    await get((id) => {
-      const g = __game,
-        a = g.story.actors.find((q) => q.def.id === `shop-${id}`);
-      g.player.x = a.x + Math.sin(a.def.dir) * 1.4;
-      g.player.z = a.z + Math.cos(a.def.dir) * 1.4;
-      g.player.hp = 40;
-      g.life.bag = {};
-    }, id);
-    await sleep(500);
-    const near = await get(() => __game.story.near(__game.player.x, __game.player.z)?.a?.def.id);
-    await get((id) => __game.talkTo(__game.story.actors.find((q) => q.def.id === `shop-${id}`)), id);
-    await chat(d, 0);
+    await get(() => {
+      __game.player.hp = 40;
+      __game.life.bag = {};
+    });
+    await d.button(`[data-a=${id}]`);
+    await sleep(700);
+    await d.button('[data-a=enter]');
     await sleep(400);
     const layout = await get(LAYOUT);
     await d.page.screenshot({ path: `${SHOTS}store-${id}.png` });
@@ -2352,20 +2352,20 @@ groups['店と持ち物'] = async (n) => {
     await sleep(400);
     await d.button('[data-a=back]');
     await sleep(400);
-    const end = await get(() => [__game.mode, __game.paused]);
+    const end = await get(() => [__game.def.theme, !!document.querySelector('[data-a=enter]')]);
     ok(
-      `${n} ${id}：店員に話すと買え、持ち物から使えて、街へ戻る`,
-      near === `shop-${id}` &&
-        got[0] === 1 &&
-        got[1] < was &&
-        hp[0] > 45 &&
-        hp[1] === 0 &&
-        end[0] === 'play' &&
-        !end[1],
-      JSON.stringify([near, was, got, hp, end]),
+      `${n} ${id}：館内で選んで入ると買え、持ち物から使えて、案内へ戻る`,
+      got[0] === 1 && got[1] < was && hp[0] > 45 && hp[1] === 0 && end[0] === 'mall' && end[1],
+      JSON.stringify([was, got, hp, end]),
     );
     ok(`${n} ${id}：文字とボタンの大きさ`, !layout.length, layout.join(' / '));
   }
+  await d.button('[data-a=back]');
+  await d.page.waitForFunction(() => !__game.outside && __game.mode === 'play' && !__game.paused);
+  ok(
+    `${n} 外へ出ると、入る前の場所に戻る`,
+    await get(() => __game.def.theme === 'akiba' && Math.abs(__game.player.x - 2.4) < 0.5),
+  );
   ok(`${n} エラーなし`, !d.errors.length, d.errors.join());
   await d.browser.close();
 };

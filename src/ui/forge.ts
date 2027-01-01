@@ -273,7 +273,7 @@ export abstract class ForgeUi extends BoardUi {
             this.toast(no || `${ITEMS[id].name}を使った`, 1.4);
           };
           return this.good(id, '<em>使う</em>', n);
-        }).join('') || '<p>何も持っていない。街の薬局・バーガー店・喫茶店で買える</p>'
+        }).join('') || '<p>何も持っていない。駅ビルの薬局・バーガー店・喫茶店で買える</p>'
       }</div><button class="btn main" data-a="back">もどる</button>`,
       'dark',
       acts,

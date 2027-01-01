@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { STORES, type StoreId } from '../config/items';
+import { STORES } from '../config/items';
+import { MALL } from '../config/mall';
 import type { GeoBag } from '../render/geo';
 import { overlay } from '../render/paint';
 import { Atlas, fitText, verticalText, type UV } from '../render/textures';
@@ -393,15 +394,11 @@ function pawn(k: number) {
 export function storefronts(bag: GeoBag, boxes: Box[]) {
   const at = new Atlas(2048, 2048),
     pn = new Panels();
-  // 1つの枠に、入口の奥の絵と、屋台の看板6枚を縦に並べる
-  const CELL = 464,
+  // 1つの枠に、入口の奥の絵と、屋台の看板2枚を縦に並べる
+  const CELL = 264,
     STAND = [
-      ['drug', '薬', '#2c8a5a'],
-      ['burger', '食', '#c83a2c'],
-      ['cafe', '茶', '#5a3c2c'],
-      ['dark', '闇', '#2a1e40'],
-      ['wear', '服', '#23395c'],
-      ['salon', '髪', '#a8446a'],
+      ['dark', '闇', '#2a1e40', STORES.dark.name],
+      ['mall', '駅', '#2f5d50', `${MALL.name} 入口`],
     ] as const;
   let cell: UV | null = null;
   const part = (y: number, h: number): UV => {
@@ -417,16 +414,16 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
         g.fillStyle = 'rgba(255,236,190,.4)';
         g.fillRect(x + 20, 10, 24, 5);
       }
-      STAND.forEach(([id, mark, c], i) => {
-        const y = 124 + i * 57;
+      STAND.forEach(([, mark, c, name], i) => {
+        const y = 124 + i * 68;
         g.fillStyle = c;
-        g.fillRect(0, y, w, 54);
+        g.fillRect(0, y, w, 65);
         g.fillStyle = '#fff';
         g.beginPath();
-        g.ellipse(110, y + 27, 42, 23, 0, 0, 7);
+        g.ellipse(110, y + 32, 44, 27, 0, 0, 7);
         g.fill();
-        text(g, mark, 110, y + 29, 70, 36, c);
-        text(g, STORES[id].name, 375, y + 29, 420, 40, '#fff');
+        text(g, mark, 110, y + 35, 74, 42, c);
+        text(g, name, 375, y + 34, 420, 44, '#fff');
       });
     });
     const [u0, v0, u1, v1] = cell,
@@ -472,12 +469,8 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
     }),
     lobby: part(0, 120),
     // 屋台の看板
-    drug: part(124, 54),
-    stand: part(181, 54),
-    cafe: part(238, 54),
-    dark: part(295, 54),
-    wear: part(352, 54),
-    salon: part(409, 54),
+    dark: part(124, 65),
+    mall: part(192, 65),
     stone: at.add(150, 420, (g, w, h) => {
       g.fillStyle = '#c2bfb8';
       g.fillRect(0, 0, w, h);
@@ -521,18 +514,16 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
     boxes.push({ minX: X - 1, maxX: X + 0.98, minZ: z - 1.5, maxZ: z + 1.5 });
   }
 
-  // --- 薬局・バーガー・喫茶の売り場：日よけの付いた屋台。看板は遠くからも読める大きさにする ---
-  for (const id of Object.keys(STORES) as StoreId[]) {
-    const [x, z, ry] = STORES[id].at,
-      c = Math.cos(ry),
+  // --- 闇商人と、駅ビルの入口の受付：日よけの付いた屋台。看板は遠くからも読める大きさにする ---
+  for (const [id, [x, z, ry]] of [
+    ['dark', STORES.dark.at],
+    ['mall', MALL.gate],
+  ] as const) {
+    const c = Math.cos(ry),
       s = Math.sin(ry),
       [main, pale] = {
-        drug: [0x2c8a5a, 0xf0f8f2],
-        burger: [0xc83a2c, 0xfbe8c0],
-        cafe: [0x5a3c2c, 0xf0e2cc],
         dark: [0x2a1e40, 0x5c4a78],
-        wear: [0x23395c, 0xe8e2d4],
-        salon: [0xa8446a, 0xfbeaf0],
+        mall: [0x2f5d50, 0xf6f4ef],
       }[id],
       p = (u: number, y: number, o: number): [number, number, number] => [x + c * u + s * o, y, z - s * u + c * o],
       b = (u: number, y: number, o: number, w: number, h: number, d: number, col: number, tilt = 0) =>
@@ -546,57 +537,10 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
     b(0, 3.25, 0.35, 3.3, 1.1, 0.18, main);
     for (const q of [0, Math.PI]) {
       const [a, , d] = p(0, 0, 0.35 + (q ? -0.11 : 0.11));
-      pn.add(a, 3.25, d, 3.14, 0.96, U[id === 'burger' ? 'stand' : id], ry + q);
-    }
-    // 洋装店は、つるした服と、店の前の着せ替え人形
-    if (id === 'wear') {
-      b(0, 2.2, -0.7, 2.9, 0.05, 0.05, 0xb8c0c8);
-      [0x7c2434, 0x26304e, 0xd59a2c, 0x59633f, 0xe6adb8, 0x24242a, 0x8fb9dc, 0xc4a87c, 0xf1f0ec, 0x33564a].forEach(
-        (col, i) => {
-          const u = (i - 4.5) * 0.28;
-          b(u, 1.78, -0.7, 0.07, 0.72, 0.42, col);
-          b(u, 2.16, -0.7, 0.02, 0.09, 0.02, 0xb8c0c8);
-        },
-      );
-      for (const [u, top, low, skirt] of [
-        [-2.15, 0xd59a2c, 0x282932, false],
-        [2.15, 0xe6adb8, 0x2b3a60, true],
-      ] as [number, number, number, boolean][]) {
-        const cy = (y: number, r0: number, r1: number, h: number, col: number, o = 0) => {
-          const q = p(u + o, y, 0.35);
-          bag.add(new THREE.CylinderGeometry(r0, r1, h, 14), col, { p: q, r: [0, ry, 0] });
-        };
-        cy(0.03, 0.24, 0.26, 0.06, 0x3a4048);
-        if (skirt) {
-          cy(0.72, 0.13, 0.3, 0.46, low);
-          for (const o of [-0.08, 0.08]) cy(0.28, 0.05, 0.04, 0.5, 0xe8dcc8, o);
-        } else for (const o of [-0.09, 0.09]) cy(0.5, 0.1, 0.09, 0.9, low, o);
-        cy(1.18, 0.19, 0.16, 0.5, top);
-        for (const o of [-0.25, 0.25]) cy(1.14, 0.062, 0.05, 0.56, top, o);
-        cy(1.49, 0.045, 0.06, 0.14, 0xe8dcc8);
-        const h = p(u, 1.65, 0.35);
-        bag.add(new THREE.SphereGeometry(0.11, 14, 10), 0xe8dcc8, { p: h, s: [0.9, 1.15, 1] });
-        const [mx, , mz] = p(u, 0, 0.35);
-        boxes.push({ minX: mx - 0.3, maxX: mx + 0.3, minZ: mz - 0.3, maxZ: mz + 0.3 });
-      }
-    }
-    // 美容院は、大きな鏡と椅子、回る看板
-    if (id === 'salon') {
-      for (const u of [-0.8, 0.8]) {
-        b(u, 1.85, -0.9, 0.86, 1.2, 0.06, 0xe8c06a);
-        b(u, 1.85, -0.86, 0.74, 1.08, 0.04, 0xcfe6f2);
-      }
-      const pole = p(-2.05, 0, 0.35);
-      for (let i = 0; i < 8; i++)
-        bag.add(new THREE.CylinderGeometry(0.13, 0.13, 0.16, 14), [0xf6f6f6, 0xc8384a, 0xf6f6f6, 0x2c5aa8][i % 4], {
-          p: [pole[0], 0.78 + i * 0.16, pole[2]],
-        });
-      bag.add(new THREE.CylinderGeometry(0.17, 0.2, 0.7, 14), 0xb8c0c8, { p: [pole[0], 0.35, pole[2]] });
-      bag.add(new THREE.CylinderGeometry(0.17, 0.17, 0.1, 14), 0xb8c0c8, { p: [pole[0], 2.03, pole[2]] });
-      boxes.push({ minX: pole[0] - 0.25, maxX: pole[0] + 0.25, minZ: pole[2] - 0.25, maxZ: pole[2] + 0.25 });
+      pn.add(a, 3.25, d, 3.14, 0.96, U[id], ry + q);
     }
     // 棚と、台に並べた品物
-    for (let r = 0; r < (id === 'wear' || id === 'salon' ? 0 : 3); r++) {
+    for (let r = 0; r < (id === 'mall' ? 0 : 3); r++) {
       b(0, 1.45 + r * 0.42, -0.82, 2.9, 0.04, 0.26, 0x6a5a4c);
       for (let i = 0; i < 12; i++)
         b(

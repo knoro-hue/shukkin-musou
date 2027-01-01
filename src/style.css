@@ -2542,6 +2542,19 @@ button {
 .pick > .main {
   flex: 1 1 0;
 }
+/* 駅ビルの案内。店がよく見えるよう、暗くするのは下の札だけ */
+.sheet.pick.mall {
+  background: linear-gradient(#060b1430, transparent 14% 58%, #081220e8 74%);
+}
+/* 店の前では、看板を隠さない */
+.mall .plate.bare {
+  visibility: hidden;
+}
+.mall .arms .btn {
+  padding-inline: 0;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
 /* カラーパレット */
 .palette {
   display: grid;

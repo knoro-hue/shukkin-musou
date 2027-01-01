@@ -13,6 +13,7 @@ import {
 } from '../config/wear';
 import { HAIR_IDS, HAIRS, type HairId } from '../config/hairs';
 import { STORES } from '../config/items';
+import { MALL, SHOP_IDS, SHOP_KINDS, type ShopId } from '../config/mall';
 import { isOn, nameOf, owns, priceOf, type AnyWear } from '../life/closet';
 import { yen, type Life } from '../life/life';
 import { RoomUi } from './roomui';
@@ -160,6 +161,24 @@ export abstract class WearUi extends RoomUi {
           neck: 'neck',
         } as const
       )[at],
+    );
+  }
+  /** 駅ビルの案内。店を押すとその前まで行き、選んだ店に入る */
+  mall(
+    l: Life,
+    at: ShopId | null,
+    clerk: string,
+    a: { go(id: ShopId): void; enter(id: ShopId): void; bag(): void; leave(): void },
+  ) {
+    const acts: Record<string, () => void> = { back: a.leave, bag: a.bag, enter: () => at && a.enter(at) };
+    for (const id of SHOP_IDS) acts[id] = () => (id === at ? a.enter(id) : a.go(id));
+    this.open(
+      `<div class="plate${at ? ' bare' : ''}"><em class="en">Station mall</em><b>${MALL.name}</b><span>所持金 ${yen(l.money)}</span></div>
+      <div class="to-side arms n${SHOP_IDS.length} words">${SHOP_IDS.map((id) => `<button class="btn arm${id === at ? ' on' : ''}" data-a="${id}">${SHOP_KINDS[id]}</button>`).join('')}</div>
+      <div class="to-side about">${at ? `<h3>${STORES[at].name}</h3><p class="say">${STORES[at].note}</p><p class="say">${clerk}　所持金 ${yen(l.money)}</p>` : '<h3>館内のご案内</h3><p class="say">行きたい店を押すと、その前まで行く。館内にいる間、時計は進まない</p>'}</div>
+      <div class="row"><button class="btn" data-a="back">外へ出る</button>${at ? '<button class="btn main" data-a="enter">店に入る</button>' : '<button class="btn" data-a="bag">持ち物</button>'}</div>`,
+      'pick mall',
+      acts,
     );
   }
   /** 美容院。押すと試せて、払うと決まる。払わずに出ると、元の髪型に戻る */

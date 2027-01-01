@@ -592,6 +592,9 @@ export class Game extends MenuFlow {
     if (this.glass) {
       this.reflect(real);
       this.ui.update(real);
+    } else if (this.outside && this.paused) {
+      this.browse(real);
+      this.ui.update(real);
     } else if (!this.paused) {
       this.world.fx.blaze.spray =
         this.world.fx.petals.spray =
@@ -604,7 +607,7 @@ export class Game extends MenuFlow {
     }
     const t1 = performance.now();
     // 止めている間は絵が変わらない。設定の反映のために、ときどきだけ描いて端末を休ませる
-    const idle = this.paused && !this.glass && now - this.drawnAt < 400;
+    const idle = this.paused && !this.glass && !this.outside && now - this.drawnAt < 400;
     if (!this.veiled && !idle) {
       this.drawnAt = now;
       this.draw();

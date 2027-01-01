@@ -192,7 +192,7 @@ export class Ui extends TestUi {
       ],
       hair: [
         HAIR_IDS.map((k) => cell(`vrm-${k}`, k === hair, HAIRS[k].name, HAIRS[k].name)),
-        `<h3>${HAIRS[hair].name}</h3><p class="say">${HAIRS[hair].note}。出勤してからは、駅前の「${STORES.salon.name}」で替えられる</p>`,
+        `<h3>${HAIRS[hair].name}</h3><p class="say">${HAIRS[hair].note}。出勤してからは、駅ビルの「${STORES.salon.name}」で替えられる</p>`,
       ],
       color: [[], ''],
     }[this.tab] as [string[], string];

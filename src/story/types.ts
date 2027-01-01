@@ -21,7 +21,7 @@ export interface After {
   /** 集団が道をあける */ clear?: boolean;
   /** 帰り方 */ home?: boolean;
   /** メインストーリーの結末 */ end?: boolean;
-  /** 店の売り場を開く */ store?: StoreId;
+  /** 店の売り場を開く。mall は駅ビルへ入る */ store?: StoreId | 'mall';
   /** 取り立てへの返事 */ debt?: 'pay' | 'wait';
 }
 /** 会話の中から見えるものと、起こせること */

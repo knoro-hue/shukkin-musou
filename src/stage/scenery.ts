@@ -11,6 +11,7 @@ import { painted } from '../render/paint';
 import { Atlas, fitText, makeCanvas, repeatTexture } from '../render/textures';
 import type { Ground } from './city';
 import { home } from './home';
+import { mall } from './mall';
 import { office } from './office';
 import type { Box } from './collision';
 import { disposeGroup, Panels } from './panels';
@@ -281,6 +282,8 @@ export const buildScenery = (
     ? akiba(def, evening)
     : def.theme === 'home'
       ? home(def, evening, room)
-      : def.theme === 'office'
-        ? office(def, evening)
-        : interior(def);
+      : def.theme === 'mall'
+        ? mall(def, evening)
+        : def.theme === 'office'
+          ? office(def, evening)
+          : interior(def);

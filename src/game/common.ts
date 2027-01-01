@@ -29,6 +29,7 @@ export const LIGHTS: Record<
   evening: { sky: 0xe0b8d8, ground: 0xa07880, key: 0xffb070, bg: 0xf0b89c, near: 50, far: 300 },
   office: { sky: 0xf6f9ff, ground: 0xb4bac8, key: 0xffffff, bg: 0xdfe5ee, near: 30, far: 80 },
   home: { sky: 0xffffff, ground: 0xffffff, key: 0xfffdfa, bg: 0xf4f4f3, near: 30, far: 80 },
+  mall: { sky: 0xffffff, ground: 0xfff6ea, key: 0xfff8ec, bg: 0xf2eee6, near: 30, far: 80 },
   top: { sky: 0xd8b0a0, ground: 0x4a2830, key: 0xffd8b0, bg: 0x1e0c12, near: 22, far: 60 },
 };
 export interface GoalInfo {

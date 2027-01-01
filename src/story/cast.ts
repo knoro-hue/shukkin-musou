@@ -123,6 +123,7 @@ export const LOOKS = {
   clerkA: make('reception', { variant: 'clerkA', scale: 1.05, glasses: true, extra: lanyard }),
   clerkB: make('student', { variant: 'clerkB', scale: 1.06, cap: 0xc8281c }),
   clerkD: make('sakura', { variant: 'clerkD', scale: 1.08 }),
+  guide: make('reception', { variant: 'guide', scale: 1.08 }),
   clerkE: make('alex', { variant: 'clerkE', scale: 1.1, glasses: true }),
   clerkC: make('uncle', { variant: 'clerkC', scale: 1.12, mustache: 0x6a5a50 }),
   // 頭巾と口布と長外套の闇商人。首から結晶を下げている

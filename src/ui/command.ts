@@ -195,7 +195,7 @@ export abstract class CommandUi extends BattleUi {
         itemGlyph('bag'),
         '道具',
         v.items.length ? `${v.items.reduce((n, q) => n + q.n, 0)}個` : 'なし',
-        v.items.length ? page('item') : () => this.toast('街の薬局や喫茶店で買える', 1.6),
+        v.items.length ? page('item') : () => this.toast('駅ビルの薬局や喫茶店で買える', 1.6),
         v.items.length ? '' : 'off',
       );
     if (v.phase === 'cat' && this.page === 'main') {
