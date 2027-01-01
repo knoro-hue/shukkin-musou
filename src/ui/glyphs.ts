@@ -101,6 +101,17 @@ export const ITEM: Record<ItemId | 'bag', string> = {
 };
 export const itemGlyph = (id: ItemId | 'bag') =>
   `<svg viewBox="-32 -32 64 64" fill="currentColor" aria-hidden="true">${ITEM[id]}</svg>`;
+/** 渦を巻いて噴き上がる炎。左右に小さな火の舌が立つ */
+const BLAZE =
+  '<path d="M0 32C-13 30 -24 22 -26 9 -28 -3 -22 -11 -27 -25 -19 -20 -15 -14 -14 -7 -12 -17 -12 -24 -3 -33 -3 -25 2 -20 7 -12 10 -17 11 -22 8 -30 19 -23 21 -14 20 -6 23 -8 25 -11 26 -16 31 -3 29 9 24 17 19 26 11 31 0 32z"/><path d="M17 -32C21 -29 23 -26 22 -21 19 -24 18 -27 17 -32zM-20 -31C-16 -29 -15 -26 -16 -22 -19 -24 -20 -27 -20 -31z"/>';
+/** 炎の中に抜く武器の、傾き・大きさ・位置 */
+const CORE: Record<StyleId, [number, number, number, number]> = {
+  fists: [0, 0.72, 0, 11],
+  rulers: [0, 0.74, 0, 9],
+  harisen: [32, 0.78, 0, 8],
+  stapler: [-14, 0.74, 3, 11],
+  psy: [0, 0.68, 0, 11],
+};
 /** 身をかがめて駆け抜ける人 */
 const DODGE =
   '<circle cx="13" cy="-18" r="6"/>' +
@@ -120,11 +131,8 @@ export function glyph(id: StyleId, k: PadIcon): string {
   if (k === 'dodge') s = DODGE;
   else if (k === 'guard') s = SHIELD;
   else if (k === 'skill') s = SKILL[id];
-  else if (k === 'special')
-    s =
-      Array.from({ length: 12 }, (_, i) =>
-        at(`<path d="M-2.200 -${i % 2 ? 23 : 21}L0 -${i % 2 ? 30 : 34}L2.200 -${i % 2 ? 23 : 21}z"/>`, i * 30),
-      ).join('') + at(w, 0, 0.66);
+  // 奥義：燃え上がる炎の中に、武器を白く抜く
+  else if (k === 'special') s = BLAZE + `<g fill="var(--cut)">${at(w, ...CORE[id])}</g>`;
   else if (RANGED.has(id))
     s =
       k === 'light'

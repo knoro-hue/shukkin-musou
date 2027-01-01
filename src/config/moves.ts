@@ -420,5 +420,10 @@ export const moveList = (id: StyleId): [string, string, string, string?, Element
     m.read,
     m.element,
   ]),
-  ['最終奥義', ARTES[id].name, `威力${ARTE_DMG}　全体　リミット${FURY.arte}で使える`, ARTES[id].read],
+  [
+    '最終奥義',
+    ARTES[id].name,
+    `威力${ARTE_DMG}　${ARTES[id].area === 'one' ? '単体' : '全体'}　リミット${FURY.arte}で使える`,
+    ARTES[id].read,
+  ],
 ];
