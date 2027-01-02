@@ -205,11 +205,14 @@ export const GUN_KEYS = settle({
     // 弾を込め、閉じた手のまま、まっすぐ構える
     ...reload(0.74).slice(0, -1),
     K(0.8, AIM, -2),
-    K(2.36, AIM, 1),
-    ...recoil(2.4, AIM, 0.16),
-    K(3.9, AIM, 1),
-    K(4.6, REST, 1.4),
-    K(5.2, REST),
+    // 雷球が育つほど、反動をこらえて腰を落とす
+    K(2.2, AIM, 1),
+    K(3.9, AIM, 1, { hip: [0, -0.07, -0.02] }),
+    K(4.06, AIM, 1),
+    ...recoil(4.1, AIM, 0.16),
+    K(5.6, AIM, 1),
+    K(6.3, REST, 1.4),
+    K(6.9, REST),
   ),
   /** 3連装・咆哮：立ったまま、片手で続けざまに3発撃つ */
   sanren: chain(
@@ -362,7 +365,7 @@ export const GUN_KEYS = settle({
   ),
 } satisfies Record<string, Key[]>);
 export const GUN_BEATS: Partial<Record<keyof typeof GUN_KEYS, readonly number[]>> = {
-  shinpan: [0, 2.4],
+  shinpan: [0, 4.1],
   sanren: [0, 0.3, 0.48, 0.66],
   soukyu: [0, 1.02, 1.5, 1.7, 1.92],
   kage: [0, 1.24].map(PACE.kage),

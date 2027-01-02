@@ -1983,7 +1983,7 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     const o = headOf(f);
     F.director.mark = { x: o.x, y: o.y + 0.22, z: o.z, r: 0.62 };
   },
-  /** 突きつけた銃口から、倒れた頭へ1発。光も欠片も、撃ち抜いた一点からだけ出す */
+  /** 突きつけた銃口から、倒れた頭へ1発。着弾の一点から、爆発と衝撃波が広がる */
   headshot: ({ F, f }) => {
     const { p, w } = F,
       B = w.fx.blaze,
@@ -2003,16 +2003,53 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     B.sparks(o.x, o.y, o.z, 10, p.hue, 10, 1);
     M.crackle(o, 5, 0.5, p.hue, 0.22);
     F.later(0.08, () => M.crackle(headOf(f), 3, 0.38, p.hue, 0.2));
-    // 頭の下の床だけが割れて、沈む
-    B.crack(o.x, o.z, 1.1, p.hue, 2.2);
-    w.fx.air.ring(o.x, 0.06, o.z, 0, 1, 0.34, 1.1, true);
-    B.smoke(o.x, 0.1, o.z, 6, DUST, 0.5, 0.5, 0.6);
-    w.fx.debris(o.x, o.z, 0.12, 5, 0x8a93a8);
     w.fx.shell(a.x, a.y, a.z);
-    w.fx.punch(1);
     audio.cue('stapler.cannon', 1, 0.8);
-    audio.cue('boom', 0.8, 1);
+    audio.cue('boom', 1, 0.9);
     audio.cue('crack', 0.9);
+    // 一瞬遅れて、同じ一点から爆発が膨らむ。中心を1つにそろえ、外へ向かう動きだけにする
+    F.later(0.035, () => {
+      w.fx.flash = Math.max(w.fx.flash, 0.5);
+      w.fx.punch(1.6);
+      w.fx.fireball(o.x, 0.45, o.z, 1.5);
+      B.flare(o.x, 0.5, o.z, 3.2, SLUG, 0.26);
+      B.light(o.x, o.z, 9, 0xffb070, 1.8);
+      // 球の衝撃波と、床を走る3重の輪
+      w.fx.shock(o.x, 0.4, o.z);
+      w.fx.air.shock(o.x, 0.4, o.z, 4.2, 0.55, 1.5);
+      for (const k of [0, 1, 2])
+        F.later(k * 0.06, () => w.fx.air.ring(o.x, 0.08 + k * 0.05, o.z, 0, 2.6 + k * 1.5, 0.5, 1.5, true));
+      // 床を、放射状に稲妻が走る
+      for (let i = 0; i < 9; i++) {
+        const q = i * 0.698 + rand(-0.2, 0.2),
+          d = rand(2.2, 3.6);
+        M.bolt(floor, { x: o.x + Math.sin(q) * d, y: 0.05, z: o.z + Math.cos(q) * d }, p.hue, 0.7, 0.26);
+      }
+      B.pit(o.x, o.z, 1.5, 4);
+      B.crack(o.x, o.z, 3.8, p.hue, 3);
+      B.grit(o.x, 0.3, o.z, 46, 15);
+      B.sparks(o.x, 0.4, o.z, 46, SLUG, 15, 1.2);
+      w.fx.debris(o.x, o.z, 0.3, 26, 0x8a93a8);
+      audio.cue('boom', 1, 0.55);
+      audio.sfx('break');
+      // 爆風が、土煙の輪になって外へ広がる
+      often(F, 9, 0.03, (i) => {
+        const k = 1 - i / 9;
+        for (let n = 0; n < 8; n++) {
+          const q = n * 0.785 + i * 0.3,
+            r = 0.5 + i * 0.32;
+          w.fx.fire.smoke({
+            x: o.x + Math.cos(q) * r,
+            y: 0.25,
+            z: o.z + Math.sin(q) * r,
+            v: [Math.cos(q) * 8 * k, rand(0.4, 1.6), Math.sin(q) * 8 * k],
+            life: rand(0.5, 0.95),
+            size: rand(0.4, 0.75),
+            rise: 1.2,
+          });
+        }
+      });
+    });
   },
   /** 離れた相手の、足元の床を撃つ */
   feet: ({ F, f, a }) => {
@@ -2038,6 +2075,56 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       n: 1,
       fly: 0,
       later: (sec, run) => F.later(sec, run),
+    });
+  },
+  /** 空と床から集まる電撃を吸って、銃口の先で雷球が育つ。放つ直前に、ぐっと縮む。v は秒数 */
+  thunderball: ({ F, a }, v = 1.9) => {
+    const { p, w } = F,
+      B = w.fx.blaze,
+      M = w.fx.magic,
+      n = Math.round(v / 0.016),
+      s = Math.sin(a),
+      c = Math.cos(a);
+    audio.sfx('inhale');
+    audio.sfx('charge');
+    audio.cue('el.bolt', 0.7, 1.3);
+    B.mood(true, 0x10204a);
+    often(F, n, 0.016, (i) => {
+      const k = i / n,
+        grow = 0.08 + 0.95 * k ** 1.35,
+        r = (k > 0.93 ? grow * (1 - 0.55 * ((k - 0.93) / 0.07)) : grow) * (1 + 0.035 * Math.sin(i * 0.9)),
+        g = tipOf(F),
+        o = { x: g.x + s * (0.06 + r), y: g.y, z: g.z + c * (0.06 + r) };
+      F.director.mark = { x: o.x, y: o.y, z: o.z, r: 0.3 + r * 0.9 };
+      M.orb(0, 0, o.x, o.y, o.z, r, 0x4aa0ff, 1);
+      M.orb(1, 0, o.x, o.y, o.z, r * 0.6, 0xe8f6ff, 1);
+      if (i % 6 === 0) B.flare(o.x, o.y, o.z, r * 0.7, p.hue, 0.13);
+      M.gather(o.x, o.y, o.z, 2 + Math.round(k * 3), 2 + r * 2.4, p.hue, 0.42);
+      B.light(o.x, o.z, 2 + k * 3, 0x6ab4ff, 0.3 + k * 0.5);
+      const q = rand(0, 6.283);
+      // 周りの宙と床から、電撃が球へ吸い寄せられる
+      if (i % 4 === 0) {
+        const d = r + rand(1.4, 2.6),
+          e = rand(-0.5, 1.1);
+        M.bolt(
+          { x: o.x + Math.cos(q) * d, y: Math.max(0.05, o.y + e * d), z: o.z + Math.sin(q) * d },
+          o,
+          p.hue,
+          0.26 + k * 0.4,
+          0.14,
+        );
+      }
+      // 球の表面を這う放電
+      if (i % 5 === 0) M.crackle(o, 2 + Math.round(k * 4), r * 1.35, p.hue, 0.13);
+      // 育つ節目ごとに、雷雲から1本落ちてきて、ひと回り太る
+      if (i === Math.round(n * 0.3) || i === Math.round(n * 0.55) || i === Math.round(n * 0.78)) {
+        M.bolt({ x: o.x + rand(-1, 1), y: 9, z: o.z + rand(-1, 1) }, o, p.hue, 1 + k, 0.24);
+        B.flare(o.x, o.y, o.z, 0.8 + r * 1.3, p.hue, 0.18);
+        B.sparks(o.x, o.y, o.z, 14, p.hue, 8);
+        w.fx.air.shock(o.x, o.y, o.z, 1 + r, 0.3, 0.8);
+        w.fx.dust(o.x, o.z, q);
+        audio.cue('el.bolt', 0.6 + k * 0.4, 1.3 - k * 0.5);
+      }
     });
   },
   /** 左右の銃で、回りながら全方位へ撃つ */

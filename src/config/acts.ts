@@ -195,8 +195,12 @@ export type CueId =
   | 'feet'
   | 'aim'
   | 'headshot'
-  | 'verdict';
+  | 'verdict'
+  /** 銃口に電撃が集まり、雷球が育つ。v は秒数 */
+  | 'thunderball';
 type StageShot =
+  | 'thunderball'
+  | 'blastout'
   /** V の字の斬り返しを、相手の斜め後ろから */
   | 'vee'
   | 'titan'
@@ -1484,40 +1488,43 @@ export const STAGES = {
     glide: [98, 99],
     path: [
       { t: 0, z: -4, x: 0, y: 0, face: 0 },
-      { t: 5.2, z: -4 },
+      { t: 6.9, z: -4 },
     ],
     foe: [
       { t: 0, z: 0, x: 0, y: 0, face: 0, key: 'still' },
       // 雷に縫い止められて震え、撃ち終わりと同時に、その場へ倒れる
-      { t: 2.44, z: 0, key: 'zapped' },
+      { t: 4.14, z: 0, key: 'zapped' },
     ],
     hits: [
-      { at: 2.4, whip: 0.08, stop: 0.12, shot: true },
+      { at: 4.1, whip: 0.08, stop: 0.12, shot: true },
       ...Array.from({ length: 12 }, (_, i) => ({
-        at: +(2.54 + i * 0.1).toFixed(3),
+        at: +(4.24 + i * 0.1).toFixed(3),
         whip: 0.04,
         stop: 0.008,
         shot: true,
       })),
-      { at: 3.8, whip: 0.1, stop: 0.26, shot: true, show: 'splay', fling: [0, 2.4] },
+      { at: 5.5, whip: 0.1, stop: 0.26, shot: true, show: 'splay', fling: [0, 2.4] },
     ],
     cuts: [
       { t: 0, shot: 'gunB' },
       { t: 0.9, shot: 'stormhead' },
       { t: 1.7, shot: 'gunB' },
-      { t: 2.34, shot: 'doom' },
+      // 「裁きを下せ」と言い終えてから、銃口の雷球が育つのを見せる
+      { t: 2.1, shot: 'thunderball' },
+      { t: 4.04, shot: 'doom' },
     ],
     cues: [
       [0.02, 'reload', 0.74],
-      [0.3, 'cloud', 4.4],
+      [0.3, 'cloud', 6.1],
       [0.9, 'gather'],
       [1.7, 'scope'],
-      [2.2, 'hush'],
-      [2.36, 'name'],
-      [2.4, 'ruin', 1.4],
-      [3.8, 'judge'],
+      [2.08, 'thunderball', 1.98],
+      [3.96, 'hush'],
+      [4.06, 'name'],
+      [4.1, 'ruin', 1.4],
+      [5.5, 'judge'],
     ],
-    end: 5.2,
+    end: 6.9,
   },
   sanren: {
     keys: 'sanren',
@@ -1732,7 +1739,7 @@ export const STAGES = {
     gap: 3.6,
     ref: 'fire',
     lift: true,
-    // 締めの光は、頭の一点に集める（cues.ts の headshot）。体を包む輪や爆発は出さない
+    // 締めの爆発も衝撃波も、撃ち抜いた頭の一点から広げる（cues.ts の headshot）。体を包む輪は出さない
     bare: true,
     stay: true,
     glide: [0.56, 0.84],
@@ -1772,7 +1779,9 @@ export const STAGES = {
       { t: 1.18, shot: 'ground', blend: 0.1 },
       { t: 1.64, shot: 'floor', blend: 0.2 },
       { t: 2.82, shot: 'muzzle' },
-      { t: 3.62, shot: 'skid', blend: 0.6 },
+      // 着弾と同時に引いて、爆発の全体を見せる
+      { t: 3.03, shot: 'blastout', blend: 0.3 },
+      { t: 3.72, shot: 'skid', blend: 0.6 },
     ],
     cues: [
       [0.16, 'feet'],
