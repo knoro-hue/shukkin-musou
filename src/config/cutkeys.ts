@@ -1,19 +1,19 @@
 import type { Mien } from '../render/mien';
 
-/** 技の帯に出す、殺気のある顔。笑わずに口を結び、影に沈んだ目もとから、縮んだ瞳だけを光らせて見すえる */
+/** 技の帯に出す顔。笑わずに口を結び、眉を寄せて見すえる。目もとに影は落とさない（恨んでいるように見える） */
 export const BAND_MIEN: Mien = {
-  brow: 1.3,
-  low: 0.7,
+  brow: 1.2,
+  low: 0.5,
   glare: 1,
   narrow: 0.35,
-  small: 0.22,
-  kill: 1,
+  small: 0.12,
+  kill: 0.68,
   grin: 0,
   left: 0,
   right: 0,
-  press: 0.5,
-  squintL: 0.1,
-  squintR: 0.1,
+  press: 0.35,
+  squintL: 0.05,
+  squintR: 0.05,
   chin: 0.28,
   tilt: 0.11,
   gaze: [-3, 5],

@@ -89,9 +89,6 @@ vec3 paint(vec3 c, vec3 n0, vec3 v){
     vec2 h = vec2((side + .06) / .12, (p.y + 2.06) / .028); o = mix(o, vec3(1., .93, .92), smoothstep(1.2, .4, dot(h, h)) * .55);
     vec2 w = vec2(p.x / .3, (p.y + 2.28) / .06); o = mix(o, o * vec3(.88, .66, .66), exp(-dot(w, w)) * .5);
   }
-  // 殺気：眉から目の下までを、うねる縁の影に沈める
-  float gloom = smoothstep(-.62, -.34, p.y + .05 * sin(p.x * 5.) - .1 * abs(p.x)) * face * uKill.x;
-  o = mix(o, vivid(c * vec3(.25, .17, .29), .9) + c * uAcc * .07, gloom * .94);
   return o + uAcc * artRim(n0, v, .36) * .4;
 }`;
 const HAIR = `

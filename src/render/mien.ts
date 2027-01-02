@@ -17,7 +17,7 @@ export interface Mien {
   /** 口を結ぶ */ press?: number;
   /** 瞳を小さくする */ small?: number;
   /** 眉を目のすぐ上まで下げる */ low?: number;
-  /** 殺気（0〜1）。目もとに影を落とし、瞳の光を消して、虹彩だけを光らせる */ kill?: number;
+  /** 殺気（0〜1）。瞳の光を抑えて、瞳そのものを光らせる */ kill?: number;
   /** 瞳の向き [左へ, 上へ]（度） */ gaze: readonly [number, number];
 }
 /** 表情の部品の名前の終わり → 使う値 */
