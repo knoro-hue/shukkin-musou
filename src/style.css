@@ -1545,11 +1545,10 @@ button {
   text-align: center;
   font-size: min(21cqw, calc(94cqw / var(--n)));
   line-height: 1.05;
-  letter-spacing: -0.02em;
-  -webkit-text-stroke: 9px var(--void);
-  text-shadow:
-    0 0 22px #4aa8ff,
-    0 6px 0 var(--void);
+  letter-spacing: 0;
+  -webkit-text-stroke: 8px var(--void);
+  /* 光のにじみは付けない。iPhone では縁の太さごと濃く光り、1文字ずつ分かれた隣の字へ重なって読めなくなる */
+  text-shadow: 0 5px 0 var(--void);
 }
 #cut.finale .plate b s + s {
   margin-left: 0;
@@ -1567,7 +1566,7 @@ button {
   translate: 0 -62%;
   rotate: -4.6deg;
   font-size: min(11cqw, calc(60cqw / var(--n)));
-  text-shadow: 0 0 12px #4aa8ff;
+  text-shadow: 0 2px 0 var(--void);
 }
 /* 敵の帯。色は、その相手の技の色（--foe）を画面の側が渡す */
 #cut.menacing .band {
@@ -1584,12 +1583,6 @@ button {
 }
 #cut.menacing.finale .plate {
   background: none;
-}
-#cut.menacing .plate b,
-#cut.menacing.finale .plate b {
-  text-shadow:
-    0 0 20px var(--foe),
-    0 6px 0 var(--void);
 }
 #cut.menacing .arc .glow {
   stroke: var(--foe);
@@ -3858,9 +3851,7 @@ body:has(#boot) .sheet {
   font: 700 calc(94cqw / max(var(--n, 8), 5)) / 1.1 var(--mincho);
   color: #fff;
   -webkit-text-stroke: 1.5px #fff;
-  text-shadow:
-    0 0 14px #000,
-    0 3px 6px #000;
+  text-shadow: 0 2px 3px #000c;
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
