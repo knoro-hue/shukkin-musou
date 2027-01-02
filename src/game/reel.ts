@@ -51,7 +51,7 @@ export abstract class ReelFlow extends BattleFlow {
       () => this.reelN >= 0 && this.reelN < PROLOGUE.length && this.reelT > 0.5 && this.nextCut(),
       () => this.reelN < PROLOGUE.length && this.nextCut(PROLOGUE.length),
     );
-    const voice = Promise.race([audio.voice.load(SCENE), new Promise((go) => setTimeout(go, 4000))]);
+    void audio.voice.load(SCENE);
     // 黒い幕が描かれてから、夜の街を組む
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -71,6 +71,8 @@ export abstract class ReelFlow extends BattleFlow {
         w.cam.focus = this.reelShot(0, 0);
         w.cam.cut();
         audio.play('joker');
+        // 街を組む間に声が手放されることがあるので、ここで待つ
+        const voice = Promise.race([audio.voice.load(SCENE), new Promise((go) => setTimeout(go, 6000))]);
         void voice.then(() => {
           if (tk === this.token && this.reelN < 0) this.nextCut(0);
         });
