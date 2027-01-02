@@ -5556,3 +5556,21 @@ svg.el {
   border: 0;
   opacity: 0.8;
 }
+
+/* 権利表記。長い文が読みやすいよう、見出しの下に1列で並べる */
+.rights .help {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  line-height: 1.7;
+}
+.rights .help span {
+  margin-bottom: 14px;
+}
+.rights a {
+  display: inline-block;
+  padding: 4px 0;
+  color: var(--ice);
+}
+.rights h3 {
+  margin-top: 22px;
+}

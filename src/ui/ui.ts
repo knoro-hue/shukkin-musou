@@ -93,7 +93,7 @@ export class Ui extends TestUi {
       'cover',
       {
         go,
-        rights: () => this.credits(again, '権利表記'),
+        rights: () => this.credits(again),
         home: () => install() || this.homeGuide(again),
         full: () => offline.start(),
       },
@@ -650,16 +650,20 @@ export class Ui extends TestUi {
       `<h2>${play ? '設定' : '環境設定'}</h2>
       <h3>画質</h3>${KINDS.map((k) => `<div class="set">${PARTS[k]}<button class="btn sw on" data-a="q-${k}">${GRADE3[s.parts[k]]}</button></div>`).join('')}<div class="set">上限fps<button class="btn sw on" data-a="cap">${s.cap}</button></div>${sw('fxaa', '輪郭をなめらかに（FXAA）')}${sw('shake', '強い光と反転')}
       <h3>音</h3><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div>${sw('voice', '声')}
-      <h3>操作と表示</h3>${sw('leftHand', '利き手（画面を左右反転）', '左利き', '右利き')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${play ? `<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div><div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="again">画面を再読み込み</button><button class="btn" data-a="cred">素材の出典</button></div>${play ? '<div class="row"><button class="btn" data-a="help">操作</button><button class="btn" data-a="mark">属性</button></div><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>' : ''}<button class="btn main" data-a="back">もどる</button>`,
+      <h3>操作と表示</h3>${sw('leftHand', '利き手（画面を左右反転）', '左利き', '右利き')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${play ? `<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div><div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="again">画面を再読み込み</button><button class="btn" data-a="cred">権利表記</button></div>${play ? '<div class="row"><button class="btn" data-a="help">操作</button><button class="btn" data-a="mark">属性</button></div><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>' : ''}<button class="btn main" data-a="back">もどる</button>`,
       'dark',
       acts,
     );
   }
-  /** 素材の出典。README を見ない人にも伝わるように、ゲームの中にも出す */
-  private credits(back: () => void, head = '素材の出典') {
+  /** 利用の決まりと、素材の出典。README を見ない人にも伝わるように、ゲームの中にも出す */
+  private credits(back: () => void) {
+    const link = (t: string) =>
+        t.replace(/https:\/\/[\w./~-]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`),
+      list = (L: [string, string][]) =>
+        `<div class="help">${L.map(([k, v]) => `<b>${k}</b><span>${link(v)}</span>`).join('')}</div>`;
     this.open(
-      `<h2>${head}</h2><div class="help">${TEXT.credits.map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join('')}</div><button class="btn main" data-a="back">もどる</button>`,
-      'dark help-sheet',
+      `<h2>権利表記</h2><p class="own">© 2027 ${WORLD.title} 制作者</p><h3>利用の決まり</h3>${list(TEXT.terms)}<h3>以下の方々の素材を使っています</h3>${list(TEXT.credits)}<p class="own"><a href="${import.meta.env.BASE_URL}licenses.txt" target="_blank" rel="noopener">プログラムと書体の許諾文（全文）</a></p><button class="btn main" data-a="back">もどる</button>`,
+      'dark help-sheet rights',
       { back },
     );
   }

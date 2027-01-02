@@ -1,12 +1,35 @@
 /** 台詞と画面の文言。短く、すぐ読めること */
 export const TEXT = {
   refund: '待ちなしで、もう一度使える',
+  /** 利用の決まり。TERMS.md と内容をそろえる */
+  terms: [
+    [
+      'この作品について',
+      '個人が作り、無料で公開しているゲームです。ゲームの構成・物語・台詞・プログラムと、独自に作った絵や形の著作権は、制作者にあります。登場する人物・会社・店は、すべて架空です。実在の地名と建物の名は舞台として使っているだけで、実在の会社や団体とは関係ありません。',
+    ],
+    [
+      '自由にできること',
+      '・個人で楽しむこと<br>・画面の写真や動画、実況を、営利を目的とせずに公開すること。作品名「RASPLATA（ラスプラータ）」を書き添えてください<br>・感想や紹介、営利を目的としないファンアートを作って公開すること',
+    ],
+    [
+      'してはいけないこと',
+      '・3Dモデル・絵・音声・音楽などのデータを取り出して使うこと、配り直すこと<br>・ゲームの全部や一部を複製して、別の場所で公開すること、売ること<br>・改造したものを公開すること<br>・自分が作ったと偽ること<br>・音声や画像を、AIの学習や、声・人物のなりすましに使うこと<br>・法律や公序良俗に反する使い方、人を傷つける使い方',
+    ],
+    [
+      '素材の扱い',
+      '下に挙げた素材は、それぞれの作者のものです。素材については、この決まりより、作者が定めた利用条件が優先します。とくに主人公の3Dモデルは、データの再配布が禁止されています。素材を使いたいときは、必ず元の配布場所から、条件を確かめて入手してください。',
+    ],
+    [
+      '免責',
+      '動作の保証はありません。保存した記録が消えること、予告なく内容を変えたり公開を終えたりすることがあります。このゲームを使って生じた損害について、制作者は責任を負いません。',
+    ],
+    [
+      'お問い合わせ',
+      '営利目的の利用や、ここに書かれていない使い方は、先にご相談ください。権利についてのご指摘も、こちらで受け付けています。<br>https://github.com/knoro-hue/shukkin-musou/issues',
+    ],
+  ] as [string, string][],
   /** 素材の出典。CREDITS.md と内容をそろえる */
   credits: [
-    [
-      'この作品',
-      '個人が作った、無料の非公式なゲーム。登場する人物・会社・店・祭りはすべて架空。実在の地名と建物の名は舞台として使っており、どの会社とも関係がない',
-    ],
     ['題名の絵', '主人公の3Dモデルと、写真を参考に描き起こした秋葉原駅・ベルサール秋葉原の絵を組み合わせて作成'],
     [
       '街',
@@ -16,7 +39,7 @@ export const TEXT = {
       '主人公',
       '「Quanstella（クアンステーラ）」もやしちゃん（もやししなしな）<br>https://moyashichan.booth.pm/items/5922294',
     ],
-    ['人物', 'VRoid Studio の公式サンプルモデルと、CC0 のサンプルモデルを加工'],
+    ['人物', 'pixiv の VRoid Studio 公式サンプルモデルと、CC0 のサンプルモデルを加工'],
     [
       '動き',
       'Quaternius Universal Animation Library 1・2（CC0）<br>CMU Graphics Lab Motion Capture Database（BVH変換 Bruce Hahne）<br>The motion data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.',
@@ -30,16 +53,20 @@ export const TEXT = {
       'Zen角ゴシック New・Zenオールド明朝（The Zen Kaku Gothic・Zen Old Mincho Project Authors）、Rajdhani（Indian Type Foundry）、Cinzel（The Cinzel Project Authors）。SIL Open Font License 1.1',
     ],
     ['路面・壁・空', 'Poly Haven の写真素材（CC0）を加工<br>https://polyhaven.com'],
-    ['効果音', 'OpenGameArt.org の CC0 の録音素材を重ねて加工（一覧は CREDITS.md）'],
+    [
+      '効果音',
+      'OpenGameArt.org の CC0 の録音素材を重ねて加工。素材ごとの一覧<br>https://github.com/knoro-hue/shukkin-musou/blob/main/CREDITS.md',
+    ],
     [
       '声',
-      '主人公：AIの音声合成 Irodori-TTS（MIT License、Chihiro Arata）で作った架空の声<br>強敵：HaelDB の録音（CC0）を加工<br>https://github.com/Aratako/Irodori-TTS　https://opengameart.org',
+      'AIの音声合成 Irodori-TTS（MIT License、Chihiro Arata）で作った、架空の声。実在の人の声はまねていない<br>https://github.com/Aratako/Irodori-TTS',
     ],
     [
       '音楽',
       'OpenGameArt.org の CC0 楽曲を加工<br>MintoDog、nene、HydroGene、Juhani Junkala、omfgdude（ループ編集 qubodup）<br>https://opengameart.org',
     ],
-    ['その他', '会社・人物・店名はすべて架空です'],
+    ['プログラム', 'three.js（three.js authors、MIT License）<br>@pixiv/three-vrm（pixiv Inc.、MIT License）'],
+    ['水音・料理の音', 'annatabernero「Shower」、Qwirkie「Sizzling meat 2」（freesound.org、CC0）を加工'],
   ] as [string, string][],
   /** 初戦の手ほどき。番ごとに、押すボタンと、その間の説明 */
   lesson: {

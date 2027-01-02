@@ -1,5 +1,7 @@
 # 素材の出典
 
+ゲームそのものの利用の決まりは [`TERMS.md`](TERMS.md) にあります。
+
 | 用途 | 素材 | 利用条件 |
 |---|---|---|
 | 街の建物と道路の形 | [Project PLATEAU](https://www.mlit.go.jp/plateau/) 3D都市モデル（東京都千代田区 2025年度、国土交通省）を加工して作成 | 公共データ利用規約（第1.0版）／[PLATEAU Site Policy](https://www.mlit.go.jp/plateau/site-policy/) |
@@ -21,7 +23,7 @@
 | BGM（自宅） | omfgdude の [Chill lofi inspired](https://opengameart.org/content/chill-lofi-inspired)（[qubodup によるループ編集](https://opengameart.org/content/chill-lofi-inspired-loop-edit)） | CC0 |
 | 戦いの効果音 | OpenGameArt.org の録音素材を重ねて加工：[75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)、[100-cc0-metal-and-wood-sfx](https://opengameart.org/content/100-cc0-metal-and-wood-sfx)、[20-sword-sound-effects-attacks-and-clashes](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes)、[80-cc0-rpg-sfx](https://opengameart.org/content/80-cc0-rpg-sfx)、[100-cc0-sfx-2](https://opengameart.org/content/100-cc0-sfx-2)、[swishes-sound-pack](https://opengameart.org/content/swishes-sound-pack)、[battle-sound-effects](https://opengameart.org/content/battle-sound-effects)、[rpg-sound-pack](https://opengameart.org/content/rpg-sound-pack)、[37-hitspunches](https://opengameart.org/content/37-hitspunches)、[gunshots](https://opengameart.org/content/gunshots)、[gunshot-sound-effect](https://opengameart.org/content/gunshot-sound-effect)、[gunshot-sounds](https://opengameart.org/content/gunshot-sounds)、[25-cc0-bang-firework-sfx](https://opengameart.org/content/25-cc0-bang-firework-sfx)、[chunky-explosion](https://opengameart.org/content/chunky-explosion)、[muffled-distant-explosion](https://opengameart.org/content/muffled-distant-explosion)、[freeze-spell-0](https://opengameart.org/content/freeze-spell-0)、[earth-element-magic-spell](https://opengameart.org/content/earth-element-magic-spell)、[synthesized-fire-sound-effect](https://opengameart.org/content/synthesized-fire-sound-effect)、[cure-magic](https://opengameart.org/content/cure-magic) | CC0（battle-sound-effects は複数の条件から CC0 を選択） |
 | シャワーの水音・料理の焼ける音 | annatabernero の「[Shower](https://freesound.org/s/223321/)」と、Qwirkie の「[Sizzling meat 2](https://freesound.org/s/341937/)」。[FSD50K](https://huggingface.co/datasets/Fhrozen/FSD50k) に収録の音源を取り寄せ、継ぎ目なく繰り返せる形に加工（`tools/sfx/flow.py`） | CC0（音源ごとの表記による） |
-| 声（主人公3人の全ての声） | AIの音声合成 [Irodori-TTS](https://github.com/Aratako/Irodori-TTS)（[v5-Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)）で事前に書き出し（`tools/voice/speak.py`）。声は文章の説明から作った架空のもので、特定の人の声はまねていない | MIT License。モデルの利用条件として、本人の同意のない声の模倣・なりすまし・誤情報への利用は禁止 |
+| 声（主人公・もちゃ・敵の全ての声） | AIの音声合成 [Irodori-TTS](https://github.com/Aratako/Irodori-TTS)（[v5-Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)）で事前に書き出し（`tools/voice/speak.py`）。声は文章の説明から作った架空のもので、特定の人の声はまねていない | MIT License。モデルの利用条件として、本人の同意のない声の模倣・なりすまし・誤情報への利用は禁止 |
 
 - VRM の読み込みには [@pixiv/three-vrm](https://github.com/pixiv/three-vrm)（MIT License、pixiv Inc.）を使っています
 
@@ -29,7 +31,7 @@ The motion data used in this project was obtained from mocap.cs.cmu.edu. The dat
 
 - PLATEAU のデータは、公開リポジトリ [OK-1234/akihabara-mini-city-plateau](https://github.com/OK-1234/akihabara-mini-city-plateau) の `assets/plateau` から取得し、必要な範囲を切り出して軽くしています。配布元（G空間情報センター）の原本とは照合していません。再利用するときは PLATEAU Site Policy の最新版を確認してください
 - VRoid のモデルは、公開リポジトリ madjin/vrm-samples から取得しました。AvatarSample_A・B・C 以外のファイルは、内部の表記が「CC0・商用利用可・利用者の制限なし」です。AvatarSample_A・B・C を含む `public/people`・`src/people`・`public/foes` のデータは CC0 ではないため、CC0 素材として配り直さないでください。元の .vrm は同梱していません
-- 同じ出典を、ゲームの「設定 → 素材の出典」にも表示しています
+- 同じ出典を、ゲームの「権利表記」にも表示しています
 - 店や看板の絵と、画面操作の音は、プログラムで描画・合成しています。戦いの効果音は `tools/sfx/build.py` で録音を重ねて1つのファイルにしました（`public/sfx`）
 - BGM のうち、リーダー戦・幹部戦・永井と御堂戦の3曲は、OpenGameArt の CC0 素材を集めた [nyuuzyou/OpenGameArt-CC0](https://huggingface.co/datasets/nyuuzyou/OpenGameArt-CC0) から取得しました
 - BGM は `tools/bgm/convert.py` で音量をそろえ、継ぎ目なく繰り返せるMP3に変換しました（`public/bgm`）
