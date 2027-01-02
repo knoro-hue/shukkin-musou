@@ -65,7 +65,9 @@ SHAPE = {'A': {'vrc.v_aa': 1}, 'I': {'vrc.v_ih': 1}, 'U': {'vrc.v_ou': 1}, 'E': 
          'Joy': {**both('Eye_Smile'), **both('Brow_Fun', .8), 'Mouth_Fun': 1}, 'Angry': {**both('Eye_Angry'), **both('Brow_Angry'), 'Mouth_Angry': .9},
          'Sorrow': {**both('Eye_Sad'), **both('Brow_Sad'), 'Mouth_Angry': .6}, 'Fun': {**both('Eye_Smile'), 'Mouth_Smile': .7},
          'Hero_BRW_Angry': both('Brow_Angry'), 'Hero_EYE_Angry': both('Eye_Angry'), 'Hero_EYE_Joy': both('Eye_Jitome'), 'Hero_MTH_Fun': {'Mouth_Smile': 1},
-         'Hero_BRW_Sorrow': both('Brow_Sad'), 'Hero_EYE_Sorrow': both('Eye_Relax'), 'Hero_MTH_Down': {'Mouth_Angry': 1}}
+         'Hero_BRW_Sorrow': both('Brow_Sad'), 'Hero_EYE_Sorrow': both('Eye_Relax'), 'Hero_MTH_Down': {'Mouth_Angry': 1},
+         # 技のカットインの、殺気のある顔
+         'Hero_EYE_Small': both('Eye_EyerisSmall'), 'Hero_BRW_Low': both('Brow_Down')}
 def slim(P):
     """服に隠れる太ももと二の腕を、少し細くする。動いても服を突き抜けない"""
     P = P.copy(); step = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))

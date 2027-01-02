@@ -11,11 +11,11 @@ describe('見た目', () => {
     for (const f of Object.values(SRC)) for (const c of f) if (c.charCodeAt(0) > 126 && !have.has(c)) miss.add(c);
     expect([...miss].join('')).toBe('');
   });
-  it('画面の部品は藍1色の濃淡だけ（本筋の帯の金色と、体力などの棒、回復の数を除く）で、文字は14px以上', () => {
+  it('画面の部品は藍1色の濃淡だけ（本筋の帯の金色と、体力などの棒、回復の数、行動順を除く）で、文字は14px以上', () => {
     expect(css.length).toBeGreaterThan(10000);
-    // 目立たせるために色を変えてよいのは、本筋の帯と、体力・気力・リミット・体勢の棒と、回復した数だけ
+    // 目立たせるために色を変えてよいのは、本筋の帯と、体力・気力・リミット・体勢の棒と、回復した数と、行動順（味方は青、敵は赤）だけ
     const plain = css.replace(
-      /[^{}]*(?:\.tale\b|\.bar\b|\.pop\.heal|#vital)[^{}]*\{[^{}]*\}|@keyframes tale-glow/g,
+      /[^{}]*(?:\.tale\b|\.bar\b|\.pop\.heal|#vital|#order)[^{}]*\{[^{}]*\}|@keyframes tale-glow/g,
       '',
     );
     expect(plain.length).toBeGreaterThan(css.length * 0.93);

@@ -1,17 +1,21 @@
 import type { Mien } from '../render/mien';
 
-/** 帯に出す決め顔。あごを引き、上目づかいでにらんだまま、片方の口の端だけで笑う */
+/** 技の帯に出す、殺気のある顔。笑わずに口を結び、影に沈んだ目もとから、縮んだ瞳だけを光らせて見すえる */
 export const BAND_MIEN: Mien = {
-  brow: 1.35,
+  brow: 1.3,
+  low: 0.7,
   glare: 1,
-  narrow: 0.12,
+  narrow: 0.35,
+  small: 0.22,
+  kill: 1,
   grin: 0,
   left: 0,
-  right: 1.3,
-  squintL: 0.28,
-  squintR: 0.24,
-  chin: 0.26,
-  tilt: 0.13,
+  right: 0,
+  press: 0.5,
+  squintL: 0.1,
+  squintR: 0.1,
+  chin: 0.28,
+  tilt: 0.11,
   gaze: [-3, 5],
 };
 /** 顔の帯の撮り方。turn は体を斜めに向ける角度、roll はカメラの傾き（rad） */

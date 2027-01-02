@@ -15,6 +15,9 @@ export interface Mien {
   /** 眉の内側を上げて、眉尻を下げる */ ease?: number;
   /** 目もとの力を抜く */ calm?: number;
   /** 口を結ぶ */ press?: number;
+  /** 瞳を小さくする */ small?: number;
+  /** 眉を目のすぐ上まで下げる */ low?: number;
+  /** 殺気（0〜1）。目もとに影を落とし、瞳の光を消して、虹彩だけを光らせる */ kill?: number;
   /** 瞳の向き [左へ, 上へ]（度） */ gaze: readonly [number, number];
 }
 /** 表情の部品の名前の終わり → 使う値 */
@@ -26,6 +29,8 @@ const PARTS: [RegExp, (m: Mien) => number][] = [
   [/_BRW_Sorrow$/, (m) => m.ease ?? 0],
   [/_EYE_Sorrow$/, (m) => m.calm ?? 0],
   [/_MTH_Down$/, (m) => m.press ?? 0],
+  [/_EYE_Small$/, (m) => m.small ?? 0],
+  [/_BRW_Low$/, (m) => m.low ?? 0],
 ];
 /**
  * 眉・目・口を別々に動かして、顔を作る。モデルに入っている部品を使い、

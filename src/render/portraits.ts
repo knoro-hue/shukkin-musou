@@ -164,6 +164,7 @@ function shootCutin(
   const beauty = AVATAR.body?.beauty;
   const plain = AVATAR.body?.sharp();
   if (band) beauty?.swell(1);
+  beauty?.kill(mien.kill ?? 0, mien.small);
   beauty?.begin(r, scene, cam, el.b, H * 2);
   r.setRenderTarget(rt);
   r.setClearColor(0x000000, 0);
@@ -172,6 +173,7 @@ function shootCutin(
   const lips = beauty?.mouth(cam) ?? null;
   beauty?.end();
   beauty?.swell(0);
+  beauty?.kill(0);
   plain?.();
   if (form) AVATAR.body?.turn(form);
   AVATAR.body?.goHome();

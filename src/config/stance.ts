@@ -1,5 +1,4 @@
 import type { Limb } from '../render/placearm';
-import { BAND_MIEN } from './cutkeys';
 import type { Mien } from '../render/mien';
 import type { OutfitId } from './heroes';
 import type { StyleId } from './moves';
@@ -154,7 +153,6 @@ export const VICTORY = {
    * 決め顔。眉を寄せ、あごを引いてにらむ。目の形は元のモデルのまま大きく残す。
    * 目つきを鋭くする部品を強くかけると、目がつぶれて別人に見える
    */ mien: {
-    ...BAND_MIEN,
     brow: 0.85,
     glare: 0.35,
     narrow: 0,

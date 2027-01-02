@@ -16,6 +16,7 @@ const ART = {
   /** 縁に当てる、技の色 */ uAcc: { value: new THREE.Color() },
   uHairZ: { value: null as THREE.Texture | null },
   uProj: { value: new THREE.Vector2(1, 1) },
+  /** 殺気のある顔（0〜1）と、瞳の縮み */ uKill: { value: new THREE.Vector2(0, 1) },
   /** 決めの場面の、胸の厚み（0〜1） */ uSwell: { value: 0 },
 };
 /** 髪だけを描くための層 */
@@ -44,7 +45,7 @@ const ART_VERT = {
   ${face ? '' : 'transformed.z += swell(position) * uFront; transformed.y += swell(position) * .18; float tk = tuck(position); transformed.x *= 1. - tk * .07; transformed.z -= max(position.z * uFront - .02, 0.) * uFront * tk * .24;'}
   vArt = transformed; vArtN = normal;`,
 };
-const PARS = `varying vec3 vArt, vArtN; uniform float uArt, uFront; uniform vec4 uEyeM, uIris; uniform vec3 uKey, uAcc; uniform sampler2D uHairZ; uniform vec2 uProj;
+const PARS = `varying vec3 vArt, vArtN; uniform float uArt, uFront; uniform vec4 uEyeM, uIris; uniform vec3 uKey, uAcc; uniform sampler2D uHairZ; uniform vec2 uProj, uKill;
 float a1(float x){ return fract(sin(x * 127.1) * 43758.5453); }
 float an(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(a1(i), a1(i + 1.), f); }
 float cut(float e, float x){ float w = fwidth(x) * .9 + .004; return smoothstep(e - w, e + w, x); }
@@ -88,6 +89,9 @@ vec3 paint(vec3 c, vec3 n0, vec3 v){
     vec2 h = vec2((side + .06) / .12, (p.y + 2.06) / .028); o = mix(o, vec3(1., .93, .92), smoothstep(1.2, .4, dot(h, h)) * .55);
     vec2 w = vec2(p.x / .3, (p.y + 2.28) / .06); o = mix(o, o * vec3(.88, .66, .66), exp(-dot(w, w)) * .5);
   }
+  // 殺気：眉から目の下までを、うねる縁の影に沈める
+  float gloom = smoothstep(-.62, -.34, p.y + .05 * sin(p.x * 5.) - .1 * abs(p.x)) * face * uKill.x;
+  o = mix(o, vivid(c * vec3(.25, .17, .29), .9) + c * uAcc * .07, gloom * .94);
   return o + uAcc * artRim(n0, v, .36) * .4;
 }`;
 const HAIR = `
@@ -110,7 +114,7 @@ vec3 paint(vec3 c, vec3 n0, vec3 v){
 }`;
 const IRIS = `
 vec3 paint(vec3 c, vec3 n0, vec3 v){
-  vec3 p = artP(); float sx = sign(p.x), kx = sign(uKey.x + .0001); vec2 q = vec2(p.x - sx * uIris.x, p.y - uIris.y) / uIris.w; float r = length(q), a = atan(q.y, q.x);
+  vec3 p = artP(); float sx = sign(p.x), kx = sign(uKey.x + .0001); vec2 q = vec2(p.x - sx * uIris.x, p.y - uIris.y) / (uIris.w * uKill.y); float r = length(q), a = atan(q.y, q.x);
   vec3 b = vivid(c, 1.3), o = b * mix(1.75, .42, smoothstep(-.75, .55, q.y));
   // 瞳の中の筋と、下にたまる光
   float ray = an(a * 13. + 40.) * .6 + an(a * 31. + 9.) * .4; o *= mix(1., .7 + ray * .7, smoothstep(.25, .5, r));
@@ -119,11 +123,12 @@ vec3 paint(vec3 c, vec3 n0, vec3 v){
   o *= mix(1., .32, smoothstep(.8, .97, r)); 
   // 光：大きな楕円と、反対の下に小さな丸、間に細い弧
   vec2 h = (q - vec2(kx * .30, .40)) / vec2(.23, .30), s = (q - vec2(-kx * .34, -.36)) / vec2(.12, .13), t = (q - vec2(kx * .05, .70)) / vec2(.4, .07);
+  vec3 dead = vivid(b, 1.5) * mix(.30, 1.9, smoothstep(.30, .80, r)) * mix(1.15, .7, smoothstep(-.6, .6, q.y)) * (.75 + ray * .5); dead = mix(dead, vec3(.01, .012, .03), 1. - cut(.34, length(q * vec2(1.5, .8)))); dead += (uAcc * .22 + vec3(.0, .07, .26)) * smoothstep(.38, .75, r) * (.6 + ray * .6); dead *= mix(1., .35, smoothstep(.88, 1., r));
   o = mix(o, vec3(1.), max(1. - cut(1., dot(h, h)), (1. - cut(1., dot(s, s))) * .9)); o = mix(o, vec3(.8, .9, 1.), smoothstep(1., .3, dot(t, t)) * .35);
-  return o;
+  return mix(o, dead, uKill.x);
 }`;
 const WHITE = `
-vec3 paint(vec3 c, vec3 n0, vec3 v){ vec3 p = artP(); float y = (p.y - uIris.y) / uIris.w; return mix(vec3(.90, .91, .95), vec3(.42, .42, .60), smoothstep(.05, .72, y)) * mix(.86, 1., smoothstep(1.75, 1.35, abs(p.x))); }`;
+vec3 paint(vec3 c, vec3 n0, vec3 v){ vec3 p = artP(); float y = (p.y - uIris.y) / uIris.w; return mix(vec3(.90, .91, .95), vec3(.42, .42, .60), smoothstep(.05, .72, y)) * mix(.86, 1., smoothstep(1.75, 1.35, abs(p.x))) * mix(vec3(1.), vec3(.30, .32, .46), uKill.x); }`;
 const LASH = `
 vec3 paint(vec3 c, vec3 n0, vec3 v){ vec3 p = artP(); float o = smoothstep(1.25, 1.95, abs(p.x)); return mix(c * .5, c * .7 + vec3(.05, .008, .014), o * .7); }`;
 
@@ -236,6 +241,8 @@ export function embellish(s: THREE.ShaderMaterial) {
     );
 }
 
+/** 瞳を小さくする形で、瞳の半径が縮む割合 */
+const SHRINK = 0.914;
 const V = new THREE.Vector3(),
   M = new THREE.Matrix4(),
   R = new THREE.Matrix3();
@@ -288,6 +295,10 @@ export class Beauty {
   /** 胸の厚みを出す。戦う姿で、大きく写すときだけ使う */
   swell(k: number) {
     ART.uSwell.value = k;
+  }
+  /** 殺気のある顔にする。small は瞳の縮み */
+  kill(k: number, small = 0) {
+    ART.uKill.value.set(k, 1 - small * SHRINK);
   }
   /** 口のまわりが、画面のどこに写るか。[横, 縦（0〜1、左上から）, 半径（横幅に対する割合）] */
   mouth(cam: THREE.PerspectiveCamera): [number, number, number] | null {
