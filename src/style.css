@@ -5574,3 +5574,24 @@ svg.el {
 .rights h3 {
   margin-top: 22px;
 }
+
+/* セーブを移す */
+.carry {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0;
+  padding: 10px;
+  font: 400 16px/1.4 var(--latin, monospace);
+  color: #fff;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  resize: none;
+  word-break: break-all;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.carry-sheet .said {
+  min-height: 3em;
+  color: var(--ice);
+}

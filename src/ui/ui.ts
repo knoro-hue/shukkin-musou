@@ -1,3 +1,4 @@
+import { pack, replaceWith, unpack } from '../save/carry';
 import { CAPS } from '../core/cap';
 import { GRADE3, PARTS, type Grade3, type PartKey } from '../render/tier';
 import { verdictHtml, type Verdict } from './hud';
@@ -596,6 +597,7 @@ export class Ui extends TestUi {
         mark: () => this.imbue(() => this.settings(a, s, back, play)),
         retry: () => a.reload(),
         title: () => a.title(),
+        carry: () => this.carry(() => this.settings(a, s, back, play)),
         cred: () => this.credits(() => this.settings(a, s, back, play)),
         full: () => {
           void (
@@ -650,10 +652,51 @@ export class Ui extends TestUi {
       `<h2>${play ? '設定' : '環境設定'}</h2>
       <h3>画質</h3>${KINDS.map((k) => `<div class="set">${PARTS[k]}<button class="btn sw on" data-a="q-${k}">${GRADE3[s.parts[k]]}</button></div>`).join('')}<div class="set">上限fps<button class="btn sw on" data-a="cap">${s.cap}</button></div>${sw('fxaa', '輪郭をなめらかに（FXAA）')}${sw('shake', '強い光と反転')}
       <h3>音</h3><div class="set">音量<div class="vol">${[0, 1, 2, 3, 4, 5].map((i) => `<button class="${i && i <= lv ? 'on' : ''}" data-a="v${i}">${i}</button>`).join('')}</div></div>${sw('voice', '声')}
-      <h3>操作と表示</h3>${sw('leftHand', '利き手（画面を左右反転）', '左利き', '右利き')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${play ? `<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div><div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="again">画面を再読み込み</button><button class="btn" data-a="cred">権利表記</button></div>${play ? '<div class="row"><button class="btn" data-a="help">操作</button><button class="btn" data-a="mark">属性</button></div><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>' : ''}<button class="btn main" data-a="back">もどる</button>`,
+      <h3>操作と表示</h3>${sw('leftHand', '利き手（画面を左右反転）', '左利き', '右利き')}${document.fullscreenEnabled ? `<div class="set">全画面<button class="btn sw ${document.fullscreenElement ? 'on' : ''}" data-a="full">${document.fullscreenElement ? 'オン' : 'オフ'}</button></div>` : ''}${play ? `<div class="set">動きの確認<button class="btn sw ${CHECK.now === 'off' ? '' : 'on'}" data-a="check">${CHECKS[CHECK.now]}</button></div><div class="set">武器と動きの表示<button class="btn sw ${CHECK.panel ? 'on' : ''}" data-a="panel">${CHECK.panel ? 'オン' : 'オフ'}</button></div>` : ''}<div class="row"><button class="btn" data-a="again">画面を再読み込み</button><button class="btn" data-a="cred">権利表記</button></div><div class="row"><button class="btn" data-a="carry">セーブを移す</button></div>${play ? '<div class="row"><button class="btn" data-a="help">操作</button><button class="btn" data-a="mark">属性</button></div><div class="row"><button class="btn" data-a="retry">保存から再開</button><button class="btn" data-a="title">タイトルへ</button></div>' : ''}<button class="btn main" data-a="back">もどる</button>`,
       'dark',
       acts,
     );
+  }
+  /** 記録を、別のURLや端末へ移す。写した文字を、移した先で貼り付ける */
+  private carry(back: () => void) {
+    let ready: object | null = null;
+    this.open(
+      `<h2>セーブを移す</h2><p>別のURLや端末で続きから遊べます。</p><h3>1. 移す元で写す</h3><button class="btn" data-a="copy">1. セーブをコピー</button><textarea class="carry" data-k="out" rows="3" readonly></textarea><h3>2. 移す先で貼り付ける</h3><textarea class="carry" data-k="in" rows="3" placeholder="コピーした文字を貼り付け" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea><p class="said"></p><button class="btn" data-a="load">2. 貼り付けたセーブに置き換える</button><button class="btn main" data-a="back">もどる</button>`,
+      'dark carry-sheet',
+      {
+        back,
+        copy: () => {
+          const t = box('out');
+          t.focus();
+          t.setSelectionRange(0, t.value.length);
+          void navigator.clipboard.writeText(t.value).then(
+            () => say('コピーしました。移す先の画面で貼り付けてください'),
+            () => say('自動でコピーできませんでした。上の欄を長押しして写してください'),
+          );
+        },
+        load: () => {
+          if (ready) {
+            replaceWith(ready);
+            return;
+          }
+          void unpack(box('in').value).then((d) => {
+            ready = d;
+            say(
+              d
+                ? 'いまのセーブは消えます。よければ、もう一度押してください'
+                : '読み取れませんでした。全部の文字が貼り付いているか確かめてください',
+            );
+          });
+        },
+      },
+    );
+    const box = (k: string) => document.querySelector<HTMLTextAreaElement>(`.carry[data-k="${k}"]`)!,
+      say = (t: string) => (document.querySelector('.carry-sheet .said')!.textContent = t);
+    box('in').addEventListener('input', () => (ready = null));
+    // コピーは、押した瞬間に済ませないと端末に断られるので、先に作っておく
+    void pack().then((t) => {
+      if (box('out')) box('out').value = t;
+    });
   }
   /** 利用の決まりと、素材の出典。README を見ない人にも伝わるように、ゲームの中にも出す */
   private credits(back: () => void) {

@@ -50,7 +50,7 @@ interface SaveData {
 }
 
 type Look = { outfit: OutfitId };
-const KEY = 'shukkin-musou-save';
+export const KEY = 'shukkin-musou-save';
 export const newStats = (): RunStats => ({ kills: 0, maxCombo: 0, damageCost: 0, deaths: 0, time: 0, bossTimes: {} });
 const defaults = (): SaveData => ({
   version: 1,
@@ -101,7 +101,9 @@ class SaveStore {
       /* 壊れた保存は初期値で始める */
     }
   }
+  /** 記録を入れ替えた後。開き直すまでの間に、元の記録で上書きしない */ closed = false;
   flush() {
+    if (this.closed) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(this.data));
     } catch {
