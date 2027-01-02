@@ -276,7 +276,9 @@ export abstract class MenuFlow extends ReelFlow {
   }
 
   pause() {
-    if (this.paused || this.dojo.on || !this.inRun || this.mode === 'dead') return;
+    // 冒頭の場面とエレベーターの映像は、メニューを挟まない。画面を離れて戻ると、続きから流れる
+    const movie = this.mode === 'reel' || this.mode === 'ride';
+    if (this.paused || this.dojo.on || !this.inRun || this.mode === 'dead' || movie) return;
     this.paused = true;
     this.input.setEnabled(false);
     audio.suspend();

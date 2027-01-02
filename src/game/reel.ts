@@ -48,7 +48,11 @@ export abstract class ReelFlow extends BattleFlow {
     this.reelV = new ReelView(
       this.ui.root,
       name,
-      () => this.reelN >= 0 && this.reelN < PROLOGUE.length && this.reelT > 0.5 && this.nextCut(),
+      () => {
+        // 画面を離れて戻った後、触るまで音が止まる端末がある
+        audio.unlock();
+        if (this.reelN >= 0 && this.reelN < PROLOGUE.length && this.reelT > 0.5) this.nextCut();
+      },
       () => this.reelN < PROLOGUE.length && this.nextCut(PROLOGUE.length),
     );
     void audio.voice.load(SCENE);

@@ -34,7 +34,14 @@ export class ReelView {
   }
   say(text: string) {
     const e = this.q('.sub');
-    e.textContent = text;
+    // 言葉の途中で折り返さないよう、読点ごとにまとめる
+    e.replaceChildren(
+      ...(text.match(/[^、。]+[、。]*/g) ?? []).map((t) => {
+        const s = document.createElement('span');
+        s.textContent = t;
+        return s;
+      }),
+    );
     e.animate(
       [
         { opacity: 0, transform: 'translateY(8px)' },

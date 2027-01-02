@@ -5406,6 +5406,10 @@ svg.el {
 }
 #reel::before {
   top: 0;
+  height: max(11cqh, var(--st) + 56px);
+}
+#reel .sub span {
+  display: inline-block;
 }
 #reel::after {
   bottom: 0;
@@ -5468,7 +5472,7 @@ svg.el {
 #reel .when {
   position: absolute;
   z-index: 2;
-  top: calc(11cqh + 18px);
+  top: calc(max(11cqh, var(--st) + 56px) + 18px);
   left: calc(var(--sl) + 20px);
   font: 400 16px/1.4 var(--gothic);
   letter-spacing: 0.12em;
