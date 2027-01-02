@@ -122,8 +122,9 @@ export const STAGES: StageDef[] = [
       { kind: 'shelf', x: -6.3, z: -3.3, rot: P / 2 },
       { kind: 'plant', x: -6.4, z: -19.6 },
       { kind: 'plant', x: 6.4, z: -19.6 },
-      { kind: 'plant', x: -3.2, z: FRONT.wall + 0.5 },
-      { kind: 'plant', x: 3.2, z: FRONT.wall + 0.5 },
+      // ガラスの入口（x 2.7〜4.9）をふさがないよう、その外側に置く
+      { kind: 'plant', x: -5.6, z: FRONT.wall + 0.6 },
+      { kind: 'plant', x: 5.6, z: FRONT.wall + 0.6 },
       { kind: 'plant', x: -4, z: -32.8 },
       { kind: 'plant', x: 4, z: -32.8 },
     ],

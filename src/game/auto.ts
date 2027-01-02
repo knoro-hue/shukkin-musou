@@ -1,7 +1,8 @@
 import type { Box } from '../stage/collision';
 
 /** 自動移動の道探し。いる所と行き先のまわりを升目に分け、壁と物をよけて歩く */
-const STEP = 0.35,
+const WIDE = 0.35,
+  /** 狭いすき間を探し直すときの升目 */ FINE = 0.15,
   /** 体の幅の分と、できれば空けたい幅 */ BODY = 0.44,
   ROOM = 0.8,
   /** 行き先の外側まで、回り道を探す幅 */ MARGIN = 12;
@@ -11,8 +12,10 @@ export interface Field {
   /** 歩ける範囲 */ area: Box;
   /** 街の壁までの距離 */ ground?: { dist(x: number, z: number): number } | null;
 }
-/** a から b の reach 以内まで。たどり着けなければ null */
-export function findPath(f: Field, a: XZ, b: XZ, reach = 0.4): XZ[] | null {
+/** a から b の reach 以内まで。たどり着けなければ null。粗い升目では抜けられない狭いすき間は、細かい升目で探し直す */
+export const findPath = (f: Field, a: XZ, b: XZ, reach = 0.4): XZ[] | null =>
+  search(f, a, b, reach, WIDE) ?? search(f, a, b, reach, FINE);
+function search(f: Field, a: XZ, b: XZ, reach: number, STEP: number): XZ[] | null {
   const x0 = Math.max(f.area.minX, Math.min(a[0], b[0]) - MARGIN),
     z0 = Math.max(f.area.minZ, Math.min(a[1], b[1]) - MARGIN),
     x1 = Math.min(f.area.maxX, Math.max(a[0], b[0]) + MARGIN),

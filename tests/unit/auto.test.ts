@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { railBoxes } from '../../src/config/street';
 import { HALL } from '../../src/config/hall';
-import { ROUTE } from '../../src/config/stages';
+import { FRONT } from '../../src/config/office';
+import { ROUTE, STAGES } from '../../src/config/stages';
 import { AutoWalk, findPath } from '../../src/game/auto';
 import { resolve, type Box } from '../../src/stage/collision';
 import { Ground } from '../../src/stage/city';
@@ -24,6 +25,22 @@ describe('自動移動', () => {
     }
     expect(got).toBe('there');
     expect(findPath({ boxes: [{ ...wall, maxX: 10 }], area }, [-5, 5], [-5, -5])).toBeNull();
+  });
+  it('体がやっと通るすき間も、立つ場所によらず抜けられる', () => {
+    const wall = (minX: number, maxX: number): Box => ({ minX, maxX, minZ: -0.2, maxZ: 0.2 });
+    for (let i = 0; i < 12; i++)
+      expect(
+        findPath({ boxes: [wall(-10, 1.3), wall(2.31, 10)], area }, [-5 + i * 0.07, 5 + i * 0.05], [-5, -5]),
+      ).not.toBeNull();
+  });
+  it('会社の入口の前に、物を置いていない', () => {
+    const r = 0.8;
+    for (const q of STAGES.find((q) => q.id === 'office')!.props)
+      if (Math.abs(q.z - FRONT.wall) < 1.6)
+        expect(
+          Math.abs(q.x) + r < FRONT.half || Math.abs(q.x) - 0.4 > FRONT.half + FRONT.gate,
+          `${q.kind} ${q.x}`,
+        ).toBe(true);
   });
   it('行き先が変わったら止まる', () => {
     const auto = new AutoWalk();
