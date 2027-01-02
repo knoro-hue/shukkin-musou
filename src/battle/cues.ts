@@ -51,6 +51,12 @@ const tipOf = (F: Fight, k = 1, i = 0): P3 => {
   (h.parts[i] ?? h.parts[0]).localToWorld(V.set(0, h.tip * k, h.bore));
   return { x: V.x, y: V.y, z: V.z };
 };
+/** 相手の頭の、いまの場所 */
+const headOf = (f: Foe): P3 => {
+  f.model.group.updateMatrixWorld(true);
+  f.model.bone.head.getWorldPosition(V);
+  return { x: V.x, y: V.y, z: V.z };
+};
 /** 左手にも銃を抜いているか */
 const paired = (F: Fight) => !!F.p.weapon?.held.parts[1]?.visible;
 /** 床の欠片や土ぼこりが、回り込みながら at へ吸い寄せられる。near から far（m）の間に、n 個出す */
@@ -1971,6 +1977,42 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       B.ring(o.x, o.y, o.z, p.dir, 0.7 + v * 0.3, p.hue, 0.3);
       audio.cue('el.bolt', 0.6 + v * 0.2, 1.1);
     });
+  },
+  /** 倒れた頭を、画面の真ん中に据える */
+  aim: ({ F, f }) => {
+    const o = headOf(f);
+    F.director.mark = { x: o.x, y: o.y + 0.22, z: o.z, r: 0.62 };
+  },
+  /** 突きつけた銃口から、倒れた頭へ1発。光も欠片も、撃ち抜いた一点からだけ出す */
+  headshot: ({ F, f }) => {
+    const { p, w } = F,
+      B = w.fx.blaze,
+      M = w.fx.magic,
+      a = tipOf(F),
+      o = headOf(f),
+      floor = { x: o.x, y: 0.03, z: o.z };
+    B.flare(a.x, a.y, a.z, 0.5, SLUG, 0.1);
+    B.trace(a, floor, SLUG, 0.16, 0.06);
+    B.trace(a, floor, p.hue, 0.34, 0.026);
+    for (const k of [0, 1]) M.bolt(a, floor, p.hue, 0.32 + k * 0.14, 0.2);
+    // 当たった所の、一点の閃光
+    B.flare(o.x, o.y, o.z, 0.9, p.hue, 0.2);
+    B.streak(o.x, o.y, o.z, 1.3, Math.PI / 2, p.hue, 0.18, 0.035);
+    B.streak(o.x, o.y, o.z, 1, 0, p.hue, 0.14, 0.03);
+    B.sparks(o.x, o.y, o.z, 22, SLUG, 7, 1.3);
+    B.sparks(o.x, o.y, o.z, 10, p.hue, 10, 1);
+    M.crackle(o, 5, 0.5, p.hue, 0.22);
+    F.later(0.08, () => M.crackle(headOf(f), 3, 0.38, p.hue, 0.2));
+    // 頭の下の床だけが割れて、沈む
+    B.crack(o.x, o.z, 1.1, p.hue, 2.2);
+    w.fx.air.ring(o.x, 0.06, o.z, 0, 1, 0.34, 1.1, true);
+    B.smoke(o.x, 0.1, o.z, 6, DUST, 0.5, 0.5, 0.6);
+    w.fx.debris(o.x, o.z, 0.12, 5, 0x8a93a8);
+    w.fx.shell(a.x, a.y, a.z);
+    w.fx.punch(1);
+    audio.cue('stapler.cannon', 1, 0.8);
+    audio.cue('boom', 0.8, 1);
+    audio.cue('crack', 0.9);
   },
   /** 離れた相手の、足元の床を撃つ */
   feet: ({ F, f, a }) => {

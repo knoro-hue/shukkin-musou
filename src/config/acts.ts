@@ -193,6 +193,8 @@ export type CueId =
   | 'descend'
   /** 足元を撃つ・雷の光線 */
   | 'feet'
+  | 'aim'
+  | 'headshot'
   | 'verdict';
 type StageShot =
   /** V の字の斬り返しを、相手の斜め後ろから */
@@ -235,6 +237,7 @@ type StageShot =
   | 'gunB'
   | 'head'
   | 'floor'
+  | 'muzzle'
   | 'near'
   | 'struck'
   | 'stormhead'
@@ -1729,6 +1732,8 @@ export const STAGES = {
     gap: 3.6,
     ref: 'fire',
     lift: true,
+    // 締めの光は、頭の一点に集める（cues.ts の headshot）。体を包む輪や爆発は出さない
+    bare: true,
     stay: true,
     glide: [0.56, 0.84],
     path: [
@@ -1740,8 +1745,8 @@ export const STAGES = {
       { t: 1.1, z: -0.5, y: 3.05 },
       { t: 1.2, z: -0.42, y: 1.3, e: 1.6 },
       { t: 1.32, z: -0.4, y: 1.0 },
-      { t: 1.56, z: 0.7, x: 0.75, y: 0, face: -0.98, e: 1 },
-      { t: 4.1, z: 0.7 },
+      { t: 1.56, z: 0.63, x: 0.6, y: 0, face: -0.98, e: 1 },
+      { t: 4.1, z: 0.63 },
     ],
     foe: [
       { t: 1.21, z: 0, x: 0, y: 0, face: 0, key: 'fell' },
@@ -1766,7 +1771,8 @@ export const STAGES = {
       { t: 0.96, shot: 'above', blend: 0.12 },
       { t: 1.18, shot: 'ground', blend: 0.1 },
       { t: 1.64, shot: 'floor', blend: 0.2 },
-      { t: 3.2, shot: 'skid', blend: 0.6 },
+      { t: 2.82, shot: 'muzzle' },
+      { t: 3.62, shot: 'skid', blend: 0.6 },
     ],
     cues: [
       [0.16, 'feet'],
@@ -1775,12 +1781,11 @@ export const STAGES = {
       [1.22, 'crash'],
       [1.84, 'lock'],
       [1.96, 'cutin', 0.8],
-      [2.72, 'gather'],
+      [2.8, 'aim'],
       [2.9, 'hush'],
       // 引き金と同時に言う
       [2.94, 'line'],
-      [3.0, 'fire', 2],
-      [3.02, 'boom', 0.55],
+      [3.0, 'headshot'],
     ],
     end: 4.1,
   },
