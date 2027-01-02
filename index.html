@@ -34,8 +34,8 @@
         justify-content: flex-end;
         padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 9vh);
         background:
-          linear-gradient(#060b1400 62%, #060b14d8 88%, #060b14),
-          url('/title/cover.webp') 50% 30% / cover,
+          linear-gradient(#060b1400 40%, #060b148c 72%, #060b14f0),
+          url('/title/cover.webp') 50% 50% / cover,
           #060b14;
         color: #e8f4fb;
         font:
@@ -55,8 +55,11 @@
         text-indent: 0.06em;
       }
       #boot img {
-        width: min(92vw, 52vh);
-        margin-bottom: 7vh;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(94vw, 56vh);
       }
     </style>
   </head>

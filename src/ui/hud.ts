@@ -1,3 +1,4 @@
+import { Film } from './film';
 import type { Lesson } from '../battle/fight';
 import { sparks } from './sparks';
 import { railHtml, type RailKey } from './rail';
@@ -87,6 +88,7 @@ export abstract class Hud {
       if (e.id) this.el[e.id] = e;
       return e;
     };
+    root.append(this.film.el);
     add('<div id="lines"></div>');
     add('<div id="flash"></div>');
     this.layer = add('<div id="layer"></div>');
@@ -1060,7 +1062,12 @@ export abstract class Hud {
       this.el.flash.style.opacity = flash ? '1' : '0';
     });
   }
+  private film = new Film();
+  /** 題名の映像で、画面が覆われているか */
+  abstract get covered(): boolean;
   update(dt: number) {
+    this.film.show(this.covered);
+    this.root.classList.toggle('filmed', this.covered);
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.el.toast.innerHTML = '';
     if (this.chainT > 0 && (this.chainT -= dt) <= 0) this.el.chain.innerHTML = '';
   }

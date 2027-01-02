@@ -90,7 +90,7 @@ export class Ui extends TestUi {
   cover(go: () => void) {
     const again = () => this.cover(go);
     this.open(
-      `<div class="keyart"></div><img class="logo" src="${LOGO}" alt="${WORLD.title}${WORLD.titleNote}"><button class="go" data-a="go">スタート</button><div class="foot">${installed() ? '' : '<button data-a="home">ホームに追加</button>'}<button data-a="rights">権利表記</button></div><div class="full">${this.fullHtml()}</div><small>&copy;2027 ${WORLD.title}</small>`,
+      `<button class="go" data-a="go" aria-label="スタート"><span>TAP TO START</span></button><img class="logo" src="${LOGO}" alt="${WORLD.title}${WORLD.titleNote}"><div class="foot">${installed() ? '' : '<button data-a="home">ホームに追加</button>'}<button data-a="rights">権利表記</button></div><div class="full">${this.fullHtml()}</div><small>&copy;2027 ${WORLD.title}</small>`,
       'cover',
       {
         go,
