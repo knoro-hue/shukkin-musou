@@ -696,7 +696,7 @@ export const SAGA: SagaStep[] = [
       yield say(ME, '……見ていてくれる人が、いたからね。');
       yield say(SANO, '……お先に、失礼します。ふふ。言えました。初めて。');
       yield say(ME, 'お疲れさまでした。……また明日。');
-      yield say(ME, '（任務完了。……なのに、明日も出勤する気でいる。悪くない会社に、なったからか）');
+      yield say(ME, '（任務完了。……なのに、明日も出勤する気でいる。悪くない会社だと、知ったからか）');
       c.after.end = true;
     },
   },

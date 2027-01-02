@@ -43,7 +43,7 @@ const vow = (key: string, text: string): Step => ({ k: 'say', who: ME, text, voi
 const mew = (key: string, text: string): Step => ({ k: 'say', who: CAT, text, voice: `tip-${key}` });
 /** 初日の駅前。潜入の始まり */
 export function* opening(): Talk {
-  yield vow('open-1', '秋葉原。標的のビルは、歩いてすぐだ。……潜入を開始する。');
+  yield vow('open-1', '秋葉原。潜入先のビルは、歩いてすぐだ。……潜入を開始する。');
   yield mew('open-2', 'いいかにゃ？ スパイは、目立っちゃだめだにゃ。ケンカは、ぜったい禁止だにゃ！');
   yield vow('open-3', 'わかっている。……気に入らない奴が、いなければな。');
 }
