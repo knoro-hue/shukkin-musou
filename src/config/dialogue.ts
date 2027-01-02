@@ -25,7 +25,7 @@ export const TEXT = {
     ],
     [
       'お問い合わせ',
-      '営利目的の利用や、ここに書かれていない使い方は、先にご相談ください。権利についてのご指摘も、こちらで受け付けています。<br>https://github.com/knoro-hue/shukkin-musou/issues',
+      '営利目的の利用や、ここに書かれていない使い方は、先にご相談ください。権利についてのご指摘も、こちらで受け付けています。<br>https://github.com/knoro-hue/rasplata/issues',
     ],
   ] as [string, string][],
   /** 素材の出典。CREDITS.md と内容をそろえる */
@@ -55,7 +55,7 @@ export const TEXT = {
     ['路面・壁・空', 'Poly Haven の写真素材（CC0）を加工<br>https://polyhaven.com'],
     [
       '効果音',
-      'OpenGameArt.org の CC0 の録音素材を重ねて加工。素材ごとの一覧<br>https://github.com/knoro-hue/shukkin-musou/blob/main/CREDITS.md',
+      'OpenGameArt.org の CC0 の録音素材を重ねて加工。素材ごとの一覧<br>https://github.com/knoro-hue/rasplata/blob/main/CREDITS.md',
     ],
     [
       '声',

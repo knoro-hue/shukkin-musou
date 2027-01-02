@@ -35,4 +35,4 @@
 
 営利目的の利用や、ここに書かれていない使い方は、先にご相談ください。権利についてのご指摘も、こちらで受け付けています。
 
-https://github.com/knoro-hue/shukkin-musou/issues
+https://github.com/knoro-hue/rasplata/issues
