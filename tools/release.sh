@@ -21,4 +21,4 @@ git add -A
 # 履歴を残さず、いつも1件だけにする
 git -c user.name=RASPLATA -c user.email=noreply@users.noreply.github.com commit -q --amend --no-edit --reset-author 2>/dev/null ||
   git -c user.name=RASPLATA -c user.email=noreply@users.noreply.github.com commit -qm '公開用ファイル'
-echo "用意できました: $OUT（git push --force origin main で公開）"
+echo "用意できました: $OUT（git push --force origin main main:gh-pages で公開）"
