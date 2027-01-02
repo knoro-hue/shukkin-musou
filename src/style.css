@@ -2067,17 +2067,29 @@ button {
   overflow: hidden;
   background: url('/title/cover.webp') 50% 50% / cover;
 }
+/* 読み込みの幕が外れるまで、題名のボタンは重ねて見せない */
+body:has(#boot) .sheet {
+  visibility: hidden;
+}
+/* 上の端は、時計の帯の色へなじませる */
+#film::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 12%;
+  background: linear-gradient(#060b14, #060b1400);
+}
 #film[hidden] {
   display: none;
 }
-#film video {
+#film :is(video, img) {
   width: 100%;
   height: 100%;
   object-fit: cover;
   opacity: 0;
   transition: opacity 0.5s;
 }
-#film.on video {
+#film.on :is(video, img) {
   opacity: 1;
 }
 .sheet.cover:not(.dim):not(.dark):not(.pick):not(.hub) {

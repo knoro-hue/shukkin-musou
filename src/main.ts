@@ -1,6 +1,6 @@
 import './style.css';
 import { loadKit } from './save/fetchkit';
-import { rolling } from './ui/film';
+import { firstRun, rolling } from './ui/film';
 
 const root = document.getElementById('app')!;
 
@@ -47,14 +47,18 @@ try {
       goal = Math.max(goal, Math.min(1, k));
       if (text) text.textContent = what ? `${what} LOADING` : 'READY';
     };
-  // 映像だけを先に読んで流し、そのあとで本体を読み込む
-  await rolling();
+  // 映像だけを先に読んで流す。1周のあいだは素材を取り寄せるだけにし、映像が引っかかる重い組み立ては、そのあとにする
+  const debug = new URLSearchParams(location.search).has('debug'),
+    film = !debug && (await rolling()),
+    kit = loadKit((k) => show(0.02 + k * 0.38, 'DATA'));
+  kit.catch(() => undefined);
+  if (film) await firstRun();
   boot?.classList.remove('wait');
   was = performance.now();
   requestAnimationFrame(chase);
   show(0.02, 'DATA');
   // 本体は素材を使いながら組み立つので、素材がそろってから読み込む
-  await loadKit((k) => show(0.02 + k * 0.38, 'DATA'));
+  await kit;
   show(0.4, 'CHARACTER');
   const { boot: start } = await import('./boot');
   await start(root, (k, what) => show(0.45 + k * 0.55, what));

@@ -13,7 +13,7 @@ def radial(a,k,cx=.5,cy=.45):
     return o/n
 def frame(i):
     L=[cv2.imread(f'{D}/{i:04d}-{j}.jpg').astype(np.float32)/255 for j in range(10) if os.path.exists(f'{D}/{i:04d}-{j}.jpg')]
-    n=len(L); k=[j for j in range(n) if not any(i*.0333333<c-1e-6<=i*.0333333+j*.0333333*.55/n for c in CUTS)]; L=[L[j] for j in k]
+    n=len(L); k=[j for j in range(n) if not any(i*.05<c-1e-6<=i*.05+j*.05*.55/n for c in CUTS)]; k=[j for j in k if not(j==0 and any(abs(i*.05-c)<1e-4 for c in CUTS))]; L=[L[j] for j in k]
     if len(L)==1: L=L*2
     a=np.zeros((H,W,3),np.float32); n=0
     G=[cv2.cvtColor(cv2.resize((x*255).astype(np.uint8),(W//2,H//2)),cv2.COLOR_BGR2GRAY) for x in L]
@@ -44,7 +44,7 @@ def frame(i):
 if pick is not None:
     for k,i in enumerate(pick): cv2.imwrite(f'{OUT}{k:02d}.jpg',(frame(i)*255).astype(np.uint8),[1,92])
     sys.exit()
-N=len(M); X=12
+N=len(M); X=8
 p=subprocess.Popen(f'ffmpeg -loglevel error -y -f rawvideo -pix_fmt bgr24 -s {W}x{H} -r {FPS} -i - -an -c:v libx264 -preset slow -crf {CRF} -pix_fmt yuv420p -profile:v high -level 4.0 -movflags +faststart -x264-params aq-mode=3:keyint=60 {OUT}'.split(),stdin=subprocess.PIPE)
 for i in range(X,N):
     o=frame(i)

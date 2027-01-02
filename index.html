@@ -22,6 +22,8 @@
     <link rel="manifest" href="/app.webmanifest" />
     <link rel="icon" type="image/png" href="/icon-180.png" />
     <meta name="apple-mobile-web-app-title" content="RASPLATA" />
+    <!-- 映像は、何よりも先に取りに行く -->
+    <link rel="preload" as="fetch" href="/title/night.mp4" crossorigin />
     <style>
       #boot {
         position: fixed;
@@ -43,11 +45,11 @@
         text-indent: 0.36em;
         text-shadow: 0 1px 4px #060b14;
       }
-      /* 映像が流れ始めるまでは、読み込みの数字を出さない */
-      #boot > :not(img) {
-        transition: opacity 0.5s;
+      /* はじめの1周は映像だけを見せ、題名も読み込みの数字も出さない */
+      #boot {
+        transition: opacity 0.7s;
       }
-      #boot.wait > :not(img) {
+      #boot.wait {
         opacity: 0;
       }
       /* 数字の幅をそろえ、進んでも左右に揺れないようにする */
@@ -72,7 +74,6 @@
     <div id="app">
       <div id="film">
         <video
-          src="/title/night.mp4"
           muted
           playsinline
           loop
