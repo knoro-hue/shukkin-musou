@@ -2079,17 +2079,28 @@ body:has(#boot) .sheet {
   height: 12%;
   background: linear-gradient(#060b14, #060b1400);
 }
+/* 流せなかった訳（ui/film.ts） */
+#film[data-why]::before {
+  content: attr(data-why);
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--st) + 8px);
+  left: 12px;
+  right: 12px;
+  font-size: 14px;
+  color: #8fa6b8;
+}
 #film[hidden] {
   display: none;
 }
-#film :is(video, img) {
+#film :is(canvas, video) {
   width: 100%;
   height: 100%;
   object-fit: cover;
   opacity: 0;
   transition: opacity 0.5s;
 }
-#film.on :is(video, img) {
+#film.on :is(canvas, video) {
   opacity: 1;
 }
 .sheet.cover:not(.dim):not(.dark):not(.pick):not(.hub) {

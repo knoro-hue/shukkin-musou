@@ -9,4 +9,6 @@
 2. `node shoot.mjs all.js fr 0 15.56 0.05 720 5` で全コマを書き出す（最後の数は、1コマの中をいくつに分けて撮るか。斬撃の場面だけ10にした）。0.05秒おきに撮り30fpsでつなぐので、1.5倍の速さになる
 3. `python3 join.py fr night.mp4 27` でつなぐ（opencv と ffmpeg が要る）。1枚目を webp にして `cover.webp` へ置く
 
+ゲームの中では、iPhone の自動再生の制限に左右されないよう、動画として再生せず、1コマずつ読み解いて描いている（`src/ui/filmcore.ts`）。
+
 場面の長さを変えたら、`join.py` の `CUTS` もそろえる。
