@@ -333,7 +333,7 @@ describe('もちゃの声', () => {
         said[who]++;
         expect(filesOf(who, s.voice), s.voice).toHaveLength(1);
       }
-    for (const p of PROLOGUE) expect(filesOf(SCENE, `say-${p.key}`), p.key).toHaveLength(1);
+    for (const p of PROLOGUE.filter((q) => q.text)) expect(filesOf(SCENE, `say-${p.key}`), p.key).toHaveLength(1);
     expect(said).toEqual({ [MEW]: 8, [SCENE]: 6 });
   });
 });

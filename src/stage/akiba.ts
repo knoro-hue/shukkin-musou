@@ -3,6 +3,7 @@ import { CLEAR_R } from '../config/arenas';
 import type { StageDef } from '../config/stages';
 import { floorAt, HALL, inHall } from '../config/hall';
 import { RAIL, railBoxes, RAILS, TERMINAL } from '../config/street';
+import { nightSky } from './night';
 import { WORLD } from '../config/world';
 import { walkerGeometry } from '../render/figure';
 import { GeoBag } from '../render/geo';
@@ -1066,6 +1067,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
   let clock = 3;
   const night = () => {
     dome.material.color.setRGB(0.05, 0.065, 0.17);
+    nightSky(group);
     hushed = true;
     for (const { material: m } of pics)
       if (m instanceof THREE.MeshLambertMaterial) {

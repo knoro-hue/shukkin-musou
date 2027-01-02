@@ -56,6 +56,8 @@ def vows(root):
     """冒頭と初日の場面で、主人公が話す言葉 → [(鍵, 文)]"""
     read = lambda f: open(f'{root}/src/{f}.ts', encoding='utf8').read()
     out = re.findall(r"key: '([\w-]+)', text: '([^']*)'", read('config/prologue'))
+    # 文の空いた場面（屋上へ跳ぶ所）は録らない
+    out = [q for q in out if q[1]]
     return [(f'say-{k}', t) for k, t in out + re.findall(r"yield vow\('([\w-]+)', '([^']*)'\)", read('story/script'))]
 
 

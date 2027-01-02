@@ -810,7 +810,8 @@ export class Game extends MenuFlow {
     const level = (o: { x: number; z: number }) => Math.abs(w.stage.lift(o.x, o.z)) < 0.2;
     const cat = w.cat;
     if (level(cat)) w.fx.shadow(cat.x, cat.z, 0.17);
-    for (const o of [p, ...w.foes]) if (level(o)) w.fx.shadow(o.x, o.z, o.radius);
+    for (const o of [p, ...w.foes])
+      if (level(o) && !(this.mode === 'reel' && this.aloft)) w.fx.shadow(o.x, o.z, o.radius);
     if (st.group.visible === false) return;
     st.goalId = goal?.id ?? null;
     st.sagaId = goal ? (this.saga?.id ?? null) : null;

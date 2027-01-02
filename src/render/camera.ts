@@ -245,7 +245,8 @@ export class CameraRig {
         e,
       );
     }
-    this.pos.y = Math.max(this.pos.y, this.lift(this.pos.x, this.pos.z) + 1);
+    // 舞台の外から写す構図では、床の高さにしばられない
+    if (!(shot ?? this.focus)?.free || fight) this.pos.y = Math.max(this.pos.y, this.lift(this.pos.x, this.pos.z) + 1);
     this.snapNext = false;
     this.cam.position.copy(this.pos);
     this.v.copy(this.look);

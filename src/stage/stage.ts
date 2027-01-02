@@ -7,6 +7,7 @@ import { monoGeometry } from '../render/mono';
 import { caster } from '../render/shade';
 import { FIELD } from '../render/tier';
 import { resolve, type Box, type Point } from './collision';
+import { CITY_LIGHTS } from './night';
 import { vendingModel } from './models';
 import { PROPS, type PropSpec } from './props';
 import { ARENA_R, CLEAR_R, type Site } from '../config/arenas';
@@ -159,6 +160,12 @@ export class Stage {
     this.scenery.loft?.(!!site);
     this.open(false);
     this.rise(0, 0);
+  }
+  /** 主人公が y まで跳び上がったように見せる。人は動かさず、景色を下げる */
+  hoist(y: number) {
+    this.group.position.y = -y;
+    const lights = this.group.getObjectByName(CITY_LIGHTS);
+    if (lights) lights.visible = y > 30;
   }
   night() {
     this.scenery.night?.();
