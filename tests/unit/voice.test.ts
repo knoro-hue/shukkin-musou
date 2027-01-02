@@ -6,7 +6,10 @@ import { STYLES, type StyleId } from '../../src/config/moves';
 import { RISES } from '../../src/config/flourish';
 import { VERSES } from '../../src/config/verses';
 import { HERO_IDS } from '../../src/config/heroes';
-import { halted, MOBS, patched, PESTS, wounded } from '../../src/story/script';
+import { CAT, halted, MOBS, opening, patched, PESTS, provoked, wounded } from '../../src/story/script';
+import { PROLOGUE } from '../../src/config/prologue';
+import { newLife } from '../../src/life/life';
+import type { Ctx } from '../../src/story/types';
 import { TEXT } from '../../src/config/dialogue';
 import { SPECIALS } from '../../src/config/specials';
 import {
@@ -16,6 +19,7 @@ import {
   FOES,
   LINES,
   MEW,
+  SCENE,
   lineOf,
   NAMED,
   SWAY,
@@ -127,7 +131,7 @@ describe('声', () => {
       expect(voiceKind(`${id}0`, id === 'tour' ? 'tourist' : 'pack')).toBe(m.voice);
   });
   it('置いてある音源は、どれも知っている人物と鍵の名前で、武器ごとの束に分かれている', () => {
-    const who = new Set<string>([...HERO_IDS, ...KINDS, MEW]),
+    const who = new Set<string>([...HERO_IDS, ...KINDS, MEW, SCENE]),
       keys = new Set([
         ...NAMED.values(),
         ...CRIES,
@@ -140,7 +144,10 @@ describe('声', () => {
       for (const [arm, p] of Object.entries(packs))
         for (const f of Object.keys(p.clips)) {
           expect(
-            f.replace(/-\d+$/, '') in LINES || keys.has(f) || (id === MEW && f.startsWith('tip-')),
+            f.replace(/-\d+$/, '') in LINES ||
+              keys.has(f) ||
+              (id === MEW && f.startsWith('tip-')) ||
+              (id === SCENE && f.startsWith('say-')),
             `${id}/${f}`,
           ).toBe(true);
           if (arm) expect(f, `${id}/${f}`).toContain(`-${arm}`);
@@ -313,14 +320,20 @@ describe('もちゃの声', () => {
   it('手ほどきの6つと、手当ての場面の台詞に、1つずつ声がある。ごはんの鳴き声もある', () => {
     for (const k of Object.keys(TEXT.lesson).filter((k) => k !== 'wrong'))
       expect(filesOf(MEW, `tip-${k}`), k).toHaveLength(1);
-    const keys: string[] = [];
-    for (const f of [wounded, halted, patched]) {
-      const t = f();
-      for (let q = t.next(0); !q.done; q = t.next(0))
-        if (q.value.k === 'say' && q.value.voice) keys.push(q.value.voice);
-    }
-    expect(keys.length).toBe(6);
-    for (const k of keys) expect(filesOf(MEW, k), k).toHaveLength(1);
     expect(filesOf(MEW, 'tip-meow').length).toBeGreaterThan(0);
+  });
+  it('冒頭と初日の朝は、主人公ともちゃの台詞のすべてに、1つずつ声がある', () => {
+    const c = { life: newLife(1), after: {}, fit: true } as unknown as Ctx,
+      said = { [MEW]: 0, [SCENE]: 0 };
+    for (const t of [opening(), provoked(c, '', ''), wounded(), halted(), patched()])
+      for (let q = t.next(0); !q.done; q = t.next(0)) {
+        const s = q.value;
+        if (s.k !== 'say' || !s.voice) continue;
+        const who = s.who === CAT ? MEW : SCENE;
+        said[who]++;
+        expect(filesOf(who, s.voice), s.voice).toHaveLength(1);
+      }
+    for (const p of PROLOGUE) expect(filesOf(SCENE, `say-${p.key}`), p.key).toHaveLength(1);
+    expect(said).toEqual({ [MEW]: 8, [SCENE]: 6 });
   });
 });

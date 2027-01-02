@@ -1,4 +1,4 @@
-import { MEW, voiceKind } from '../config/voice';
+import { MEW, SCENE, voiceKind } from '../config/voice';
 import { Vector3 } from 'three';
 import { audio } from '../audio/audio';
 import type { StoreId } from '../config/items';
@@ -14,13 +14,13 @@ import type { After, Ctx, Step, Talk } from '../story/types';
 import { CHAPTERS, opens, REWARD, SAGA } from '../story/saga';
 import type { Focus } from '../render/camera';
 import { tallFov } from '../render/framing';
-import { Flow } from './flow';
+import { RideFlow } from './ride';
 import { gather, type Guest } from './company';
 
 /** 会話 */
 /** 向きの差を、-π〜π に直す */
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-export abstract class TalkFlow extends Flow {
+export abstract class TalkFlow extends RideFlow {
   /** 話した相手を怒らせる（battle.ts） */
   protected abstract enrage(a: Actor): void;
   /** 店の売り場を開く */ protected abstract shopping(id: StoreId): void;
@@ -154,6 +154,8 @@ export abstract class TalkFlow extends Flow {
       this.story.place(a, p.x + (a.x - p.x) * k, p.z + (a.z - p.z) * k, dirTo(a.x, a.z, p.x, p.z), a.def.pose);
     this.input.release();
     audio.sfx('warn');
+    // 初戦の前だけは、主人公も言い返す。2人と猫の入る構図で見せる
+    if (a.def.id === FIRST && !this.life.taught) this.duet = true;
     this.talkTo(a);
     if (p.hp > p.maxHp * JERK.mercy) audio.say(v, `meet-${a.def.party ?? a.def.id}`);
   }
@@ -331,6 +333,11 @@ export abstract class TalkFlow extends Flow {
     this.save();
   }
 
+  /** 前の台詞の声を止める */
+  private mute() {
+    audio.silence(MEW);
+    audio.silence(SCENE);
+  }
   protected showTalk() {
     const s = this.story.step;
     if (s?.k === 'shout') {
@@ -355,10 +362,10 @@ export abstract class TalkFlow extends Flow {
       this.direct(s);
       this.ui.talk(s, s.who === WORLD.hero);
       // 次の台詞へ進んだら、前の声は止める
-      if (s.k === 'say' && s.voice) audio.say(MEW, s.voice);
-      else audio.silence(MEW);
+      this.mute();
+      if (s.k === 'say' && s.voice) audio.say(s.who === CAT ? MEW : SCENE, s.voice);
     } else {
-      audio.silence(MEW);
+      this.mute();
       this.endTalk();
     }
   }

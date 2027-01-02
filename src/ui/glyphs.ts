@@ -76,28 +76,30 @@ export const ITEM: Record<ItemId | 'bag', string> = {
   elixir:
     '<path d="M-6 -28h12v13l15 28c3 7 -1 14 -8 14h-26c-7 0 -11 -7 -8 -14l15 -28z"/>' + cut('M-13 8h26M-9 -20h18', 2.4),
   drink: '<path d="M-6 -29h12v7l5 8v38c0 3 -2 5 -5 5h-12c-3 0 -5 -2 -5 -5v-38l5 -8z"/>' + cut('M3 -7-5 7H4L-2 19', 3),
-  burger:
-    '<path d="M-25 -5c0 -26 50 -26 50 0zM-25 11h50v4c0 6 -4 9 -9 9h-32c-5 0 -9 -3 -9 -9z"/><rect x="-28" y="-2" width="56" height="10" rx="5"/>' +
-    cut('M-10 -15v.1M0 -18v.1M10 -15v.1M-27 3c9 5 9 -4 18 0s9 4 18 0 9 -4 18 0', 2.6),
-  meal:
-    at(
-      '<path d="M-25 -5c0 -26 50 -26 50 0zM-25 11h50v4c0 6 -4 9 -9 9h-32c-5 0 -9 -3 -9 -9z"/><rect x="-28" y="-2" width="56" height="10" rx="5"/>',
-      0,
-      0.68,
-      -11,
-      9,
-    ) +
-    '<path d="M9 -17h20l-3 42h-14z"/>' +
-    line('M19 -17l3 -12h6', 3) +
-    cut('M10 -8h18', 2.4),
-  coffee:
-    '<path d="M-24 -8h38v19c0 9 -6 15 -15 15h-8c-9 0 -15 -6 -15 -15z"/>' +
-    line('M14 -3h6c9 0 9 15 0 15h-7M-13 -15c-4 -5 4 -7 0 -13M1 -15c-4 -5 4 -7 0 -13', 3.6),
-  sandwich: '<path d="M-27 19 0 -24l27 43z"/>' + cut('M-21 9h42M-17 2.500h34', 2.8),
-  cake:
-    '<path d="M-26 -4 18 -20c6 4 8 10 8 16z"/><path d="M-26 -1h52v25h-52z"/>' +
-    cut('M-26 11h52', 3) +
-    '<circle cx="6" cy="-22" r="6"/>',
+  // 雪の結晶の付いた缶
+  cooler:
+    '<rect x="-15" y="-29" width="30" height="7" rx="2"/><path d="M-19 -19h38v38c0 5 -3 8 -8 8h-22c-5 0 -8 -3 -8 -8z"/>' +
+    cut('M0 -11v26M-11.300 -4.500 11.300 8.500M-11.300 8.500 11.300 -4.500', 3),
+  cell:
+    '<rect x="-8" y="-30" width="16" height="7" rx="2"/><rect x="-17" y="-21" width="34" height="50" rx="5"/>' +
+    cut('M4 -13-7 5H6L-4 21', 3.6),
+  // 弾
+  boost: [-15, 0, 15]
+    .map(
+      (x) =>
+        `<path d="M${x - 6} 24v-30c0 -9 3 -16 6 -20 3 4 6 11 6 20v30z"/>` + cut(`M${x - 6} 14h12M${x - 6} -5h12`, 2.4),
+    )
+    .join(''),
+  plate: '<path d="M-22 -24h44l6 14v20l-14 18h-28l-14 -18v-20z"/>' + cut('M-12 -12h24M-16 2h32M-10 15h20', 3.4),
+  smoke:
+    '<circle cx="-14" cy="-8" r="12"/><circle cx="4" cy="-15" r="14"/><circle cx="18" cy="-3" r="10"/><circle cx="0" cy="0" r="13"/><rect x="-9" y="15" width="18" height="14" rx="3"/>' +
+    cut('M-9 21h18', 2.4),
+  flash:
+    '<circle r="10"/>' +
+    line(
+      'M0 -29v12M0 29V17M-29 0h12M29 0H17M-20.500 -20.500l8 8M20.500 -20.500l-8 8M-20.500 20.500l8 -8M20.500 20.500l-8 -8',
+      5,
+    ),
 };
 export const itemGlyph = (id: ItemId | 'bag') =>
   `<svg viewBox="-32 -32 64 64" fill="currentColor" aria-hidden="true">${ITEM[id]}</svg>`;

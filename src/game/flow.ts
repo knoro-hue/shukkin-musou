@@ -1,3 +1,4 @@
+import { FRONT } from '../config/office';
 import { TALK_SHOTS, type Mood } from '../config/cutkeys';
 import type { Object3D } from 'three';
 import { journal } from '../core/journal';
@@ -7,7 +8,7 @@ import { streetPhotos } from '../render/photo';
 import { JERK } from '../config/street';
 import { WEAPONS } from '../config/weapons';
 import { audio } from '../audio/audio';
-import { MEW } from '../config/voice';
+import { MEW, SCENE } from '../config/voice';
 import { Boss } from '../battle/bosses';
 import { World } from '../combat/world';
 import { LIFE, type Outcome } from '../config/life';
@@ -468,7 +469,7 @@ export abstract class Flow {
     this.ui.introOff();
     this.ui.revealOff();
     this.ui.finisher(null);
-    this.ui.elevator(false);
+    this.endRide();
     this.ui.fade(false);
     this.ui.combo(0);
     this.ui.toast('', 0.01);
@@ -537,7 +538,7 @@ export abstract class Flow {
   /** その場所に入ったときの立ち位置 [x, z, カメラの向き]。向き 0 は奥(-z)を見る */
   protected spawn(id: Theme): [number, number, number] {
     if (id === 'akiba') return this.evening ? [HALL.lift.x + 2.4, HALL.lift.z, -Math.PI / 2] : [0, 6.5, 0];
-    return id === 'office' ? [0, 10.4, 0] : [0, 2.5, 0];
+    return id === 'office' ? [0, FRONT.back - 2.6, 0] : [0, 2.5, 0];
   }
 
   protected enter(at: [number, number, number], hp: number) {
@@ -547,32 +548,35 @@ export abstract class Flow {
     this.world.cam.snap(at[2]);
   }
 
-  /** 扉を閉めて場所を変える */
-  protected travel(to: Theme, title: string, sub: string, after?: () => void) {
+  /** エレベーターの映像を流す（ride.ts） */
+  protected abstract startRide(from: Theme, to: Theme, load: () => void, done: () => void): void;
+  protected abstract endRide(): void;
+  /** エレベーターで場所を変える。映像を流し、扉が閉まっている間に次の場所を組む */
+  protected travel(to: Theme, after?: () => void) {
     this.setMode('lift');
     this.input.setEnabled(false);
     this.world.endFight();
     this.ui.quest(null);
     this.ui.way(null);
     this.ui.tag(null);
-    audio.sfx('elevator');
-    this.ui.elevator(true, title, sub);
-    const tk = ++this.token,
+    const from = this.def.theme,
       { hp } = this.player;
-    window.setTimeout(() => {
-      if (tk !== this.token) return;
-      this.loadStage(to);
-      this.enter(this.spawn(to), Math.min(this.player.maxHp, hp + 15));
-      after?.();
-      this.save();
-    }, 700);
-    window.setTimeout(() => {
-      if (tk !== this.token) return;
-      this.ui.elevator(false);
-      this.begin();
-      this.input.setEnabled(!this.paused);
-      this.ui.toast(this.def.name, 1.8);
-    }, 1700);
+    this.startRide(
+      from,
+      to,
+      () => {
+        this.loadStage(to);
+        this.player.hp = Math.min(this.player.maxHp, hp + 15);
+      },
+      () => {
+        this.enter(this.spawn(to), this.player.hp);
+        after?.();
+        this.save();
+        this.begin();
+        this.input.setEnabled(!this.paused);
+        this.ui.toast(this.def.name, 1.8);
+      },
+    );
   }
 
   /** 能力と装備を体に反映する */
@@ -580,6 +584,8 @@ export abstract class Flow {
   private voices() {
     void audio.voice.equip(this.life.hero, WEAPONS[this.life.gear].style);
     void audio.voice.load(MEW);
+    // 主人公の台詞の声は、初日の朝にだけ使う
+    if (this.life.day === 1 && this.life.phase === 'commute') void audio.voice.load(SCENE);
   }
 
   protected grown() {

@@ -116,6 +116,17 @@ export class Cat {
     this.sync(dt);
   }
 
+  /** エレベーターの映像。決まった所を歩くか、座る */
+  ride(x: number, z: number, dir: number, walking: boolean) {
+    const go = Math.hypot(x - this.x, z - this.z);
+    Object.assign(this, { x, z, dir, y: 0, stray: 0, job: null });
+    if (!this.model) return;
+    this.t += 1 / 60;
+    if (walking) this.phase += Math.min(0.1, go / STRIDE.walk);
+    this.model.pose(walking ? 'walk' : 'sit', walking ? this.phase : this.t);
+    this.sync(1 / 60);
+  }
+
   // --- 自宅：気ままに歩き、飛び乗り、毛づくろいをする ---
   /** 家での気分。until まで続け、終わったら次を選ぶ */
   private mood: {

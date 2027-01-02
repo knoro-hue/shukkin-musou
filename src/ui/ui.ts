@@ -526,11 +526,11 @@ export class Ui extends TestUi {
     );
   }
   /** 仕事の成果。押すまで次へ進まない */
-  judged(v: Verdict, next: string, go: () => void) {
+  judged(v: Verdict, next: string, go: () => void, protest?: () => void) {
     this.open(
-      `<h2>仕事の成果</h2><div class="verdict ${v.good ? 'good' : 'bad'}">${verdictHtml(v)}</div><button class="btn main" data-a="ok">${next}</button>`,
+      `<h2>仕事の成果</h2><div class="verdict ${v.good ? 'good' : 'bad'}">${verdictHtml(v)}</div>${protest ? '<button class="btn main" data-a="p">ぶっ飛ばして、評価をくつがえす</button>' : ''}<button class="btn${protest ? '' : ' main'}" data-a="ok">${next}</button>`,
       'dim judged',
-      { ok: go },
+      { ok: go, ...(protest && { p: protest }) },
     );
   }
   /** 今日の増減と出来事 */

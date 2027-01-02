@@ -160,6 +160,9 @@ export class Stage {
     this.open(false);
     this.rise(0, 0);
   }
+  night() {
+    this.scenery.night?.();
+  }
   open(on: boolean) {
     this.scenery.open?.(on);
   }

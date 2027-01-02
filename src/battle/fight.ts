@@ -1,9 +1,9 @@
-import { EFFECTS, wane } from '../config/debuffs';
+import { effect, EFFECTS, wane } from '../config/debuffs';
 import { FINISH_PHASES } from '../config/finish';
 import { audio } from '../audio/audio';
 import type { World } from '../combat/world';
 import type { FoeAct } from '../config/enemies';
-import { ITEMS, type ItemId } from '../config/items';
+import { fightOnly, ITEMS, type ItemId } from '../config/items';
 import { allTechs, type MoveDef } from '../config/moves';
 import { ABILITY, type BoonId } from '../config/crystal';
 import { CHECK } from '../config/check';
@@ -543,6 +543,36 @@ export class Fight {
     audio.sfx('heal');
   }
   /** 道具を使う。取り出して、口へ運ぶか手当てする */
+  /** 便利道具の効き目 */
+  private gadget(id: ItemId) {
+    const { p, w } = this,
+      { cool, self, foes } = ITEMS[id],
+      { fx, events } = w;
+    if (cool) {
+      this.hasten(cool);
+      fx.ward.raise(0x1f8cff, 0xd6f4ff);
+      events.popup(`技の待ち -${cool}`, p.x, 2.6, p.z, 'word');
+      audio.cue('el.ice', 0.8);
+    }
+    if (self) {
+      // この手番の終わりに1つ減るので、その分を足しておく
+      p.buff[self] = effect(self).n + 1;
+      fx.ward.raise(self === 'might' ? 0xff5a2a : 0x2a8cff, self === 'might' ? 0xffd28a : 0xcdeeff);
+      events.popup(effect(self).name, p.x, 2.6, p.z, 'word');
+      audio.sfx('guard');
+    }
+    if (foes)
+      for (const f of w.living) {
+        f.weaken(foes, 0);
+        fx.blaze.sparks(f.x, 1.2, f.z, 16, p.hue, 6);
+        fx.ring(f.x, f.z, 2, foes === 'late' ? 0xffffff : 0x9aa4b0, 0.5);
+        events.popup(effect(foes).name, f.x, f.model.height + 0.9, f.z, 'item');
+      }
+    if (foes === 'late') {
+      fx.flash = 0.4;
+      audio.cue('el.light', 0.9);
+    } else if (foes) audio.cue('el.wind', 0.9);
+  }
   private *consume(id: ItemId): Script {
     const { p, w } = this,
       d = ITEMS[id];
@@ -550,7 +580,8 @@ export class Fight {
     w.events.move(d.name, true);
     this.director.play(SHOTS.parry, p, this.target);
     yield* this.wait(0.34, () => p.model.pose('grab', w.time, 12));
-    p.restore(d.heal, d.fury);
+    if (fightOnly(id)) this.gadget(id);
+    else p.restore(d.heal, d.fury);
     yield* this.wait(0.5, () => p.model.pose('cheer', w.time, 14));
   }
   /** 体勢が崩れた瞬間 */

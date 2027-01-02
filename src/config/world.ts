@@ -3,7 +3,7 @@ export const WORLD = {
   title: 'RASPLATA',
   titleNote: '（ラスプラータ）',
   building: 'ベルサール秋葉原',
-  company: 'カエリタイ商事',
+  company: 'フォースウェーブ商事',
   station: '秋葉原駅',
   exit: '電気街口',
   street: '電気街',

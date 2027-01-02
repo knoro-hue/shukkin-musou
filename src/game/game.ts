@@ -641,8 +641,8 @@ export class Game extends MenuFlow {
     // 帯を見せている間は、前のコマを出したままにする
     if (this.still > 0) return;
     const q = w.cam.focus;
-    const near = q && ['talk', 'encounter', 'victory'].includes(this.mode);
-    P.dof = near ? 0.95 : this.fighting ? 0.7 : 0.5;
+    const near = q && ['talk', 'encounter', 'victory', 'reel'].includes(this.mode);
+    P.dof = this.mode === 'reel' || this.mode === 'ride' ? 0.35 : near ? 0.95 : this.fighting ? 0.7 : 0.5;
     P.near = near ? q.dist + 0.9 : this.fighting ? 11 : 26;
     P.far = near ? q.dist + 9 : this.fighting ? 30 : 130;
     P.hands = (this.fighting && this.player.weapon?.held.hands) || [];
@@ -788,12 +788,14 @@ export class Game extends MenuFlow {
       this.boss.sync(real);
     }
     if (this.mode === 'home') w.cat.home(real);
-    else w.cat.rest(real);
+    else if (this.mode !== 'ride') w.cat.rest(real);
     w.stage.update(w.time, real, this.view);
     w.fx.update(real);
   }
   private restPose(): string {
     if (this.mode === 'finisher') return 'grab';
+    if (this.mode === 'reel') return this.reelPose;
+    if (this.mode === 'ride') return this.ridePose;
     if (this.fighting && this.mode !== 'focus') return this.player.weapon?.held.shown ? this.player.stance : 'stand';
     if (this.seated) return this.mode === 'talk' ? 'sitTalk' : 'sitWork';
     if (this.mode === 'home') return this.homePose;
@@ -823,6 +825,8 @@ export class Game extends MenuFlow {
   private updateMode(real: number) {
     if (this.mode === 'talk') this.turnToTalk(real);
     if (this.mode === 'encounter') this.updateEncounter();
+    if (this.mode === 'reel') this.updateReel(real);
+    if (this.mode === 'ride') this.updateRide(real);
     if (this.mode === 'victory') this.updateVictory();
     if (this.mode === 'intro' && this.modeT >= INTRO.end) this.endIntro();
     if (this.mode === 'reveal' && this.modeT >= 3.6) this.endReveal();

@@ -950,7 +950,13 @@ export function akiba(def: StageDef, evening = false): Scenery {
       return m;
     }),
   );
+  /** 冒頭の、人も車もいない夜 */
+  let hushed = false;
   const drawCars = (v?: View) => {
+    if (hushed) {
+      for (const m of carMesh.flat()) m.visible = false;
+      return;
+    }
     const n = new Map<THREE.InstancedMesh, number>(carMesh.flat().map((m) => [m, 0]));
     const put = (x: number, z: number, turn: number, kind: number, tint: number) => {
       const dx = x - (v?.x ?? 0),
@@ -1058,7 +1064,18 @@ export function akiba(def: StageDef, evening = false): Scenery {
   const CYCLE = 26,
     RED = 14;
   let clock = 3;
+  const night = () => {
+    dome.material.color.setRGB(0.05, 0.065, 0.17);
+    hushed = true;
+    for (const { material: m } of pics)
+      if (m instanceof THREE.MeshLambertMaterial) {
+        m.emissiveMap = m.map;
+        m.emissive.setScalar(0.85);
+        m.needsUpdate = true;
+      }
+  };
   return {
+    night,
     group,
     boxes,
     ground,
@@ -1125,6 +1142,7 @@ export function akiba(def: StageDef, evening = false): Scenery {
         { fx, fz } = p,
         fl = 1;
       walkers.forEach((w, i) => {
+        if (hushed) return;
         // 正面から来た人は、主人公の手前で横へよける
         const fx0 = p.px - (w.ax + w.dx * w.s),
           fz0 = p.pz - (w.az + w.dz * w.s),

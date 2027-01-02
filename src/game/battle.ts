@@ -1,5 +1,5 @@
 import { restShapes } from '../render/smooth';
-import { signed, yen } from '../life/life';
+import { overturn, signed, yen } from '../life/life';
 import { tire } from '../life/fatigue';
 import * as THREE from 'three';
 import { audio } from '../audio/audio';
@@ -95,7 +95,7 @@ export interface EncounterLog {
 const OPENING = { x: 0, y: 1.25, z: -2.6, dist: 3, height: 0.75, yaw: 0.95 };
 
 /** 属性の音 */
-const VOICE_OF = {
+export const VOICE_OF = {
   fire: 'el.fire',
   water: 'el.ice',
   bolt: 'el.bolt',
@@ -1219,6 +1219,22 @@ export abstract class BattleFlow extends HomeFlow {
       j = this.job,
       by = !!who && j?.by === who,
       to = !!who && j?.to === who;
+    if (this.grudge) {
+      const r = overturn(l, this.grudge);
+      this.grudge = null;
+      this.player.addFury(40);
+      audio.sfx('clear');
+      this.settleJob({
+        job: j?.title ?? '',
+        label: r.label,
+        good: true,
+        rows: [
+          ['月給', yen(r.pay, true), r.pay],
+          ['評価', signed(r.rating), r.rating],
+        ],
+      });
+      return;
+    }
     if (l.ask && l.ask === who) {
       l.ask = null;
       this.outcome('freed');
@@ -1541,6 +1557,11 @@ export abstract class BattleFlow extends HomeFlow {
   protected onPress() {
     audio.unlock();
     if (this.paused) return;
+    if (this.mode === 'ride' && this.modeT > 0.4) {
+      this.nextRide();
+      this.modeT = 0;
+      return;
+    }
     if (this.mode === 'encounter' && this.battle?.step === 'show' && this.modeT > 0.6) this.morph();
     else if (this.mode === 'encounter' && this.battle?.step === 'morph' && this.modeT > MORPH.skip) this.engage();
     else if (this.mode === 'intro' && this.modeT > 0.5) this.endIntro();

@@ -1,5 +1,6 @@
 import { relax } from './fatigue';
-import { BAG_MAX, ITEM_IDS, ITEMS, STARTER_BAG, type ItemId } from '../config/items';
+import { BAG_MAX, ITEM_IDS, ITEMS, STARTER_BAG, SWAPPED, type ItemId } from '../config/items';
+import { effect } from '../config/debuffs';
 import type { Life } from './life';
 
 export type Bag = Partial<Record<ItemId, number>>;
@@ -29,15 +30,21 @@ export const itemNote = (id: ItemId) =>
     ITEMS[id].heal && (ITEMS[id].heal >= 1 ? '体力が全て戻る' : `体力${Math.round(ITEMS[id].heal * 100)}%`),
     ITEMS[id].fury && `リミット+${ITEMS[id].fury}`,
     ITEMS[id].ease && `疲労-${ITEMS[id].ease}`,
+    ITEMS[id].cool && `全部の技の待ちを${ITEMS[id].cool}ターン縮める`,
+    ITEMS[id].self && effect(ITEMS[id].self).note.replace('自分：', ''),
+    ITEMS[id].foes && `敵全員：${effect(ITEMS[id].foes).note}`,
   ]
     .filter(Boolean)
     .join('　');
 /** 古い保存に道具が無ければ配り、壊れた値を直す */
 export function reviveBag(l: Life) {
-  const old = l.bag as Bag | undefined;
+  const old = l.bag && ({ ...l.bag } as Record<string, number>);
+  if (old)
+    for (const [was, id] of Object.entries(SWAPPED))
+      if (Number(old[was]) > 0) old[id] = (Number(old[id]) || 0) + Number(old[was]);
   l.bag = {};
   for (const id of ITEM_IDS) {
-    const n = Math.floor(Number((old ?? STARTER_BAG)[id]) || 0);
+    const n = Math.floor(Number((old ?? (STARTER_BAG as Record<string, number>))[id]) || 0);
     if (n > 0) l.bag[id] = Math.min(BAG_MAX, n);
   }
 }

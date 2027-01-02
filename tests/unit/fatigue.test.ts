@@ -18,11 +18,11 @@ describe('疲労度', () => {
     expect(l.tired).toBe(55);
     tire(l, 'drill');
     expect(l.tired).toBe(63);
-    l.bag.burger = 1;
-    spendItem(l, 'burger');
-    expect(l.tired).toBe(55);
+    l.bag.drink = 1;
+    spendItem(l, 'drink');
+    expect(l.tired).toBe(48);
     relax(l, 'sleep');
-    expect(l.tired).toBe(15);
+    expect(l.tired).toBe(8);
     // 寝ると週末も休む
     l.tired = 90;
     sleepWell(l);

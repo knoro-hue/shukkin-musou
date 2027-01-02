@@ -109,6 +109,8 @@ const shout = (rank: number, rest: number, max: number, or?: string): LineDef =>
     rest: 0,
     max: 0,
   });
+/** 冒頭と初日の場面で話す、主人公の声の置き場所。使うときだけ読む */
+export const SCENE = 'scene';
 /** もちゃの声の置き場所 */
 export const MEW = 'mocha';
 /** 敵の声の種類。文と演技は voice/manifest.json の foes */
@@ -176,6 +178,7 @@ export const LINES: Record<string, LineDef> = {
   big: { ...shout(2, 2, 0), reverb: 0.12 },
   ouch: shout(2, 2.5, 0),
   down: shout(3, 0.5, 0),
+  /** 場面で話す主人公の言葉。say-<鍵> */ say: line(1, 0, 'line'),
   /** 進行役のもちゃの言葉。tip-<鍵> */ tip: line(1, 0, 'line'),
   /** 勝利ポーズ */ win: line(3, 0.18, 'line'),
   /** 奥義の始めの一言と、放つ瞬間の技名（末尾が -cry）。special-<武器>、最終奥義は arte-<武器> */ special: line(

@@ -9,9 +9,9 @@ describe('道具', () => {
   it('はじめから少しだけ持ち、使うと減る', () => {
     const l = newLife(1);
     expect(l.bag).toEqual(STARTER_BAG);
-    for (let i = 0; i < STARTER_BAG.coffee!; i++) expect(spendItem(l, 'coffee')).toBe(true);
-    expect(spendItem(l, 'coffee')).toBe(false);
-    expect(held(l).map((q) => q.id)).toEqual(Object.keys(STARTER_BAG).filter((k) => k !== 'coffee'));
+    for (let i = 0; i < STARTER_BAG.cooler!; i++) expect(spendItem(l, 'cooler')).toBe(true);
+    expect(spendItem(l, 'cooler')).toBe(false);
+    expect(held(l).map((q) => q.id)).toEqual(Object.keys(STARTER_BAG).filter((k) => k !== 'cooler'));
   });
   it('お金と持てる数を守って買える', () => {
     const l = newLife(1);
@@ -27,7 +27,8 @@ describe('道具', () => {
     for (const s of Object.keys(STORES) as StoreId[])
       expect(s === 'dark' || s === 'wear' || ITEM_IDS.some((i) => ITEMS[i].store === s), s).toBe(true);
     for (const i of ITEM_IDS) {
-      expect(ITEMS[i].heal + ITEMS[i].fury, i).toBeGreaterThan(0);
+      const d = ITEMS[i];
+      expect(!!(d.heal || d.fury || d.cool || d.self || d.foes), i).toBe(true);
       expect(itemNote(i), i).not.toBe('');
       expect(ITEM[i], i).toBeTruthy();
     }
@@ -35,6 +36,8 @@ describe('道具', () => {
   });
   it('古い保存には配り、壊れた数は直す', () => {
     expect(reviveLife({ day: 3 }).bag).toEqual(STARTER_BAG);
+    // やめた食べ物は、ほかの道具に替わる
+    expect(reviveLife({ day: 3, bag: { coffee: 2, meal: 1, salve: 3 } as never }).bag).toEqual({ drink: 2, salve: 4 });
     expect(reviveLife({ day: 3, bag: { bandage: 99, cake: -1, x: 3 } as never }).bag).toEqual({ bandage: BAG_MAX });
   });
   it('はじめの武器は、刀', () => {

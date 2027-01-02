@@ -21,6 +21,7 @@ import {
   nextOf,
   WEEKS,
   overtimeYen,
+  overturn,
   payday,
   repay,
   reviveLife,
@@ -28,7 +29,18 @@ import {
   titleOf,
   yearRank,
 } from '../../src/life/life';
-import { deliver, meeting, NPCS, offer, opening, overtime, reaction, refused, leaving } from '../../src/story/script';
+import {
+  deliver,
+  meeting,
+  NPCS,
+  offer,
+  opening,
+  overtime,
+  protest,
+  reaction,
+  refused,
+  leaving,
+} from '../../src/story/script';
 import type { After, Ctx, Step, Talk } from '../../src/story/types';
 
 let seed = 1;
@@ -197,11 +209,10 @@ describe('成長と買い物', () => {
     l.body.dex = TRAIN.max;
     expect(learn(l, 'meeting', 'great')).toBeNull();
   });
-  it('残業は、しても断っても評価と月給が変わらず、した分の残業代だけが出る', () => {
+  it('残業は、しても評価と月給が変わらず、した分の残業代だけが出る', () => {
     const l = newLife(1),
       was = [l.rating, l.pay];
     apply(l, 'overtime');
-    apply(l, 'overtimeNo');
     expect([l.rating, l.pay]).toEqual(was);
     // 月給25万円なら、1時間あたり約1,488円の1.25倍で3時間
     expect(overtimeYen(l)).toBe(5580);
@@ -318,20 +329,24 @@ describe('成長と買い物', () => {
     expect([l.phase, l.slot, l.acts]).toEqual(['home', 0, 0]);
     expect(reviveLife({ ...old, day: 12 }).phase).toBe('job');
   });
-  it('残業は、引き受ける・断る・殴り倒すを最後まで選べる', () => {
-    const seen = new Set<number>();
-    for (let day = 1; day <= 40; day++)
-      for (const w of ['仕方ない|21時', '定時なので|それでも', '殴り倒']) {
-        const c = play(
-          overtime('kawabe'),
-          (s) => s.options.findIndex((o) => w.split('|').some((q) => o.startsWith(q))),
-          { ...newLife(3), day },
-        );
+  it('残業は、引き受けるか断るか。断ると必ず戦いになる', () => {
+    for (let day = 1; day <= 20; day++)
+      for (const w of ['21時', '断る']) {
+        const c = play(overtime('kawabe'), (s) => s.options.findIndex((o) => o.startsWith(w)), { ...newLife(3), day });
         fits(c.steps);
-        seen.add(c.steps.filter((s) => s.k === 'ask').length);
-        expect(w.startsWith('殴') ? c.after.hit : c.after.take).toBe(!w.startsWith('定時'));
+        expect([!!c.after.take, !!c.after.hit]).toEqual([w === '21時', w === '断る']);
       }
-    expect([...seen].sort()).toEqual([1, 2]);
+  });
+  it('下げられた評価は、殴り倒すと元に戻り、さらに上がる', () => {
+    const l = newLife(1),
+      was = [l.rating, l.pay],
+      lost = apply(l, 'fail');
+    expect(l.rating).toBeLessThan(was[0]);
+    const r = overturn(l, lost);
+    expect(l.rating).toBeGreaterThan(was[0]);
+    expect(l.pay).toBeGreaterThan(was[1]);
+    expect(r.rating).toBe(l.rating - was[0] - lost.rating);
+    fits(play(protest('kawabe'), () => 0, l).steps);
   });
 });
 describe('集中ゲージ', () => {
@@ -426,7 +441,7 @@ describe('仕事', () => {
       if (j.kind === 'errand') expect(play(deliver(j), hit).after.hit).toBe(true);
       if (j.kind === 'meeting') expect(play(meeting(j), hit).after.hit).toBe(true);
     }
-    expect(play(overtime('G'), hit).after.hit).toBe(true);
+    expect(play(overtime('G'), () => 1).after.hit).toBe(true);
   });
   it('名案を選べば会議は大成功、失言なら失敗', () => {
     for (const j of JOBS.filter((q) => q.kind === 'meeting'))

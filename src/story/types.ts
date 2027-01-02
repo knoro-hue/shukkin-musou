@@ -7,7 +7,7 @@ import type { Life } from '../life/life';
 import type { CharModel } from '../render/rig';
 
 export type Step =
-  /** voice は、もちゃの声の鍵 */
+  /** voice は、声の鍵。もちゃは voice/mocha、主人公は voice/scene から鳴らす */
   | { k: 'say'; who: string; text: string; voice?: string }
   /** hit は手が出る選択肢の番号。離れた所に置き、2回押して選ぶ */
   | { k: 'ask'; who: string; text: string; options: string[]; hit?: number }

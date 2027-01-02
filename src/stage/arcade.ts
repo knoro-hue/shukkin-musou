@@ -10,8 +10,8 @@ import { Panels } from './panels';
 /** 店ごとの色 [看板, 奥の壁, 床, 印の文字] */
 const LOOK: Record<ShopId, [number, number, number, string]> = {
   drug: [0x2c8a5a, 0xf2faf5, 0xe3ece6, '薬'],
-  burger: [0xc83a2c, 0xfff0cf, 0xd9b98a, '食'],
-  cafe: [0x5a3c2c, 0xe9dac2, 0x8a6446, '茶'],
+  gadget: [0x1f4f8a, 0xdfe6ee, 0xb9c2cc, '具'],
+  dark: [0x2a1e40, 0x3a2c56, 0x2c2636, '闇'],
 };
 const WOOD = 0xc9a77c,
   WHITE = 0xf6f4ef,
@@ -56,7 +56,7 @@ export function arcade(group: THREE.Group, boxes: Box[]) {
   floor.position.set(midX, 0.045, midZ);
   floor.receiveShadow = true;
   group.add(floor);
-  // 天井と、奥・左右の壁。外から見える側も、同じ壁で閉じる
+  // 天井と、奥・左右の壁。外から見える側も、同じ壁で閉じる。奥の壁は、店の壁と同じ面に重ねない（重なるとちらつく）
   const lid = new THREE.Mesh(
     new THREE.PlaneGeometry(way + 1, long + 1).rotateX(Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xf0ede6 }),
@@ -64,7 +64,7 @@ export function arcade(group: THREE.Group, boxes: Box[]) {
   lid.position.set(midX, T, midZ);
   group.add(lid);
   bag
-    .box(0.5, 5.7, long + 2, WHITE, { p: [BX - 0.25, 2.85, midZ] })
+    .box(0.5, 5.7, long + 2, WHITE, { p: [BX - 0.55, 2.85, midZ] })
     .box(way + 0.2, 5.7, 0.4, WHITE, { p: [midX, 2.85, z0 - 0.2] })
     .box(way - 1.6, 5.7, 2.5, WHITE, { p: [midX - 0.2, 2.85, z1 + 1.25] });
   for (let i = 0; i < 5; i++)
@@ -108,7 +108,7 @@ export function arcade(group: THREE.Group, boxes: Box[]) {
       back = -(D - 1.4),
       front = 1.4;
     // 床・奥の壁・両脇の壁・看板の帯
-    b(0, 0.02, (back + front) / 2, W - 0.3, 0.04, D, ground);
+    b(0, 0.035, (back + front) / 2, W - 0.3, 0.07, D, ground);
     // 奥の壁は、左右どちらの店も同じ明るさに見えるよう、陰を付けない
     lit(0, T / 2, back - 0.1, W, T, 0.2, new THREE.Color(pale).multiplyScalar(0.86).getHex());
     for (const u of [-W / 2, W / 2]) {
@@ -121,12 +121,12 @@ export function arcade(group: THREE.Group, boxes: Box[]) {
     const [a, , d] = p(0, 0, front + 0.13);
     panels.add(a, 3.95, d, 5.4, 1, sign(name, mark, main), ry);
     // 店の中の明かり
-    for (const u of [-2.2, 0, 2.2]) lit(u, 3.3, -0.4, 1.3, 0.05, 0.5, 0xfff6e2);
+    for (const u of [-2.2, 0, 2.2]) lit(u, 3.3, -0.4, 1.3, 0.05, 0.5, id === 'dark' ? 0x9a6cff : 0xfff6e2);
     // 売り台
     const wide = 3.6,
       at = 0;
-    b(at, 0.5, 0.1, wide, 1, 0.7, id === 'burger' ? main : WHITE);
-    b(at, 1.03, 0.1, wide + 0.16, 0.07, 0.86, id === 'cafe' ? 0x6a4630 : WOOD);
+    b(at, 0.5, 0.1, wide, 1, 0.7, id === 'drug' ? WHITE : main);
+    b(at, 1.03, 0.1, wide + 0.16, 0.07, 0.86, id === 'dark' ? 0x171222 : WOOD);
     b(at, 0.16, 0.48, wide, 0.32, 0.06, main);
     const [rx, , rz] = p(at, 0, 0.1);
     boxes.push({ minX: rx - 0.5, maxX: rx + 0.5, minZ: rz - wide / 2, maxZ: rz + wide / 2 });
@@ -148,48 +148,55 @@ export function arcade(group: THREE.Group, boxes: Box[]) {
       lit(2.9, 2.75, 1.2, 0.72, 0.22, 0.08, 0x3ad07a);
       lit(2.9, 2.75, 1.2, 0.22, 0.72, 0.08, 0x3ad07a);
       for (let i = 0; i < 7; i++) b((i - 3) * 0.44, 1.17, 0.15, 0.2, 0.2, 0.2, [main, 0xe8b84a, 0xffffff][i % 3]);
-    } else if (id === 'burger') {
-      // 光る品書きと、盆にのせたバーガー
-      for (const u of [-2, 0, 2]) {
-        b(u, 2.45, back + 0.08, 1.86, 1.06, 0.06, DARK);
-        lit(u, 2.45, back + 0.12, 1.74, 0.94, 0.03, 0xffe9b8);
-        cy(u - 0.35, 2.34, back + 0.16, 0.24, 0.24, 0.05, 0x7a4424);
-        ball(u - 0.35, 2.46, back + 0.14, 0.2, 0xd9923c);
-        for (const k of [0, 1, 2]) b(u + 0.4, 2.72 - k * 0.22, back + 0.15, 0.6, 0.06, 0.02, 0xc83a2c);
+    } else if (id === 'gadget') {
+      // 道具を掛けた穴あき板、色分けした弾薬箱、台の上の缶と弾
+      b(0, 2.05, back + 0.06, W - 1, 2.2, 0.06, 0x8b97a6);
+      for (let r = 0; r < 4; r++)
+        for (let i = 0; i < 11; i++) b((i - 5) * 0.48, 1.25 + r * 0.52, back + 0.095, 0.05, 0.05, 0.02, 0x5d6877);
+      for (let i = 0; i < 5; i++) {
+        const u = (i - 2) * 1.02;
+        cy(u - 0.2, 2.55, back + 0.2, 0.1, 0.1, 0.34, [0x3f7fc0, 0xe8b84a, 0xc8452c][i % 3]);
+        cy(u - 0.2, 2.75, back + 0.2, 0.05, 0.08, 0.07, DARK);
+        b(u + 0.16, 2.52, back + 0.17, 0.24, 0.42, 0.1, [DARK, 0x6a7686][i % 2]);
+        b(u, 1.72, back + 0.2, 0.62, 0.34, 0.22, [0x4a5a3c, 0xc8452c, 0x3f7fc0, 0x4a5a3c, 0xe8b84a][i]);
+        b(u, 1.72, back + 0.32, 0.36, 0.1, 0.02, 0xf3efe2);
+        b(u, 1.5, back + 0.2, 0.8, 0.04, 0.34, DARK);
       }
-      for (const u of [-1.2, 0, 1.2]) {
-        b(u, 1.08, 0.15, 0.62, 0.03, 0.42, 0x8a3a2a);
-        cy(u - 0.1, 1.12, 0.15, 0.13, 0.13, 0.05, 0x7a4424);
-        cy(u - 0.1, 1.16, 0.15, 0.14, 0.14, 0.03, 0x6fae3c);
-        ball(u - 0.1, 1.18, 0.15, 0.13, 0xd9923c);
-        cy(u + 0.18, 1.2, 0.1, 0.07, 0.055, 0.22, 0xffffff);
+      for (let i = 0; i < 6; i++) {
+        const u = (i - 2.5) * 0.52;
+        if (i % 2) {
+          b(u, 1.16, 0.15, 0.34, 0.18, 0.24, 0x4a5a3c);
+          b(u, 1.26, 0.15, 0.36, 0.03, 0.26, DARK);
+        } else {
+          cy(u, 1.2, 0.15, 0.09, 0.09, 0.26, [0x3f7fc0, 0xe8b84a, 0xc8452c][i / 2]);
+          cy(u, 1.35, 0.15, 0.04, 0.07, 0.05, DARK);
+        }
       }
     } else {
-      // 黒板、吊り下げの明かり、丸椅子、焼き菓子
-      b(-1.5, 2.3, back + 0.06, 2.6, 1.3, 0.06, WOOD);
-      b(-1.5, 2.3, back + 0.1, 2.44, 1.14, 0.04, 0x2c3a34);
-      for (let k = 0; k < 4; k++) b(-1.6 + (k % 2) * 0.2, 2.68 - k * 0.24, back + 0.13, 1.5, 0.05, 0.01, 0xf3efe2);
-      for (let r = 0; r < 3; r++) {
-        b(1.9, 1.3 + r * 0.5, back + 0.2, 2.6, 0.05, 0.3, 0x6a4630);
-        for (let i = 0; i < 9; i++)
-          cy(
-            0.85 + i * 0.26,
-            1.42 + r * 0.5,
-            back + 0.2,
-            0.07,
-            0.055,
-            0.16,
-            [0xffffff, 0xd9b98a, 0x8a5a3c][(i + r) % 3],
-          );
+      // 紫の幕を垂らした暗がりに、結晶のカケラが光る
+      for (let i = 0; i < 14; i++)
+        b((i - 6.5) * 0.44, 2.1, back + 0.1 + (i % 2) * 0.05, 0.42, 2.9, 0.06, i % 2 ? 0x3a2a5c : 0x2a1e44);
+      const gem = (u: number, y: number, o: number, k: number, col: number, on = true) =>
+        (on ? shine : bag).add(new THREE.OctahedronGeometry(k).scale(0.62, 1.3, 0.62), col, {
+          p: p(u, y, o),
+          r: [0, u * 2, 0.12],
+        });
+      const HUES = [0x7ad0ff, 0xff6a8a, 0xb07aff, 0x6affb0, 0xffd76a];
+      for (let r = 0; r < 2; r++) {
+        b(0, 1.5 + r * 0.72, back + 0.34, W - 1.6, 0.05, 0.34, 0x171222);
+        for (let i = 0; i < 8; i++)
+          gem((i - 3.5) * 0.6, 1.72 + r * 0.72, back + 0.34, 0.13 + ((i + r) % 3) * 0.03, HUES[(i * 3 + r) % 5]);
       }
-      for (const u of [-1.3, 0, 1.3]) {
-        cy(u, 2.9, 0.15, 0.012, 0.012, 0.9, DARK);
-        cy(u, 2.42, 0.15, 0.06, 0.2, 0.2, 0x3a2c24);
-        shine.add(new THREE.SphereGeometry(0.09, 10, 8), 0xffd890, { p: p(u, 2.34, 0.15) });
-        cy(u, 0.66, 0.85, 0.2, 0.2, 0.07, 0x8a4a34);
-        cy(u, 0.32, 0.85, 0.03, 0.16, 0.62, DARK);
+      for (let i = 0; i < 5; i++) {
+        const u = (i - 2) * 0.66;
+        cy(u, 1.1, 0.15, 0.14, 0.18, 0.08, 0x6a5326);
+        gem(u, 1.34, 0.15, 0.17, HUES[i]);
       }
-      for (let i = 0; i < 5; i++) ball((i - 2) * 0.5, 1.13, 0.2, 0.08, [0xd9923c, 0xf3d9b0, 0x8a4a2c][i % 3]);
+      for (const u of [-2.6, 2.6]) {
+        cy(u, 0.5, 0.7, 0.05, 0.16, 1, 0x171222);
+        ball(u, 1.06, 0.7, 0.16, 0x171222);
+        shine.add(new THREE.SphereGeometry(0.13, 12, 8), 0xb07aff, { p: p(u, 1.24, 0.7) });
+      }
     }
   }
   // --- 正面：柱、緑と白の日よけ、電球の列、遠くから読める大きな看板

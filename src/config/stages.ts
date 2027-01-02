@@ -1,3 +1,4 @@
+import { FRONT } from './office';
 import type { TrackId } from '../audio/tracks';
 import { HALL, HALL_IN, HALL_OUT } from './hall';
 
@@ -112,8 +113,8 @@ export const STAGES: StageDef[] = [
     floor: '18F',
     half: 20,
     zMin: -39,
-    zMax: 13.5,
-    doors: [{ x: 0, z: 12.4, r: 1.3 }],
+    zMax: FRONT.back,
+    doors: [{ x: 0, z: FRONT.back - 1.1, r: 1.3 }],
     props: [
       ...([4.9, 1.5, -7.9, -11.3, -14.7] as const).flatMap((z) => seat(-1, z)),
       ...([8.3, 4.9, 1.5, -11.3, -14.7] as const).flatMap((z) => seat(1, z)),
@@ -121,12 +122,14 @@ export const STAGES: StageDef[] = [
       { kind: 'shelf', x: -6.3, z: -3.3, rot: P / 2 },
       { kind: 'plant', x: -6.4, z: -19.6 },
       { kind: 'plant', x: 6.4, z: -19.6 },
+      { kind: 'plant', x: -3.2, z: FRONT.wall + 0.5 },
+      { kind: 'plant', x: 3.2, z: FRONT.wall + 0.5 },
       { kind: 'plant', x: -4, z: -32.8 },
       { kind: 'plant', x: 4, z: -32.8 },
     ],
     vending: [
       { x: -19.3, z: -36.4 },
-      { x: 3.6, z: 12.6 },
+      { x: 9.4, z: FRONT.back - 0.9 },
     ],
     posters: [
       { x: -1, z: 7.5, text: '消しゴムは\n三年使え' },

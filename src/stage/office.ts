@@ -13,6 +13,7 @@ import {
   ROOMS,
   STROLL,
   TABLE,
+  FRONT,
 } from '../config/office';
 import { CLEAR_R, LOFT } from '../config/arenas';
 import { WORLD } from '../config/world';
@@ -30,7 +31,7 @@ import type { Scenery, View } from './scenery';
 
 const P = Math.PI,
   WALL = 3.2,
-  NAMED = 14;
+  NAMED = 15;
 const BLACK = 0x2a2d34,
   WOOD = 0xe4e6ea,
   PALE = 0xf4f5f7,
@@ -277,7 +278,7 @@ export function office(def: StageDef, night: boolean): Scenery {
     wallArt((g, w, h) => {
       fitText(g, WORLD.company, w / 2, h * 0.42, w - 60, 72);
       g.fillRect(w * 0.2, h * 0.66, w * 0.6, 4);
-      fitText(g, '18階 オフィス', w / 2, h * 0.81, w - 60, 32);
+      fitText(g, '18階 エレベーターホール', w / 2, h * 0.81, w - 60, 32);
     }),
     P,
   );
@@ -296,6 +297,100 @@ export function office(def: StageDef, night: boolean): Scenery {
     }),
     P,
   );
+
+  const glass = new GeoBag(false, false);
+  // --- フロント：社名の壁と受付、両脇のガラスの入口、待合の長椅子 ---
+  const shine = new GeoBag(false, false);
+  {
+    const { wall: z, half, gate, desk, back } = FRONT,
+      d = back + 1.5 - z,
+      cz = z + d / 2;
+    // 石の床。オフィスの灰色の床と、はっきり分ける
+    b.box(H * 2 - 0.1, 0.016, d, 0xd6dae1, { p: [0, 0.008, cz] }).box(H * 2 - 0.1, 0.018, 0.1, BLUE, {
+      p: [0, 0.01, z],
+    });
+    for (let x = -18; x <= 18; x += 3) b.box(0.02, 0.018, d, 0xb4bac4, { p: [x, 0.009, cz] });
+    b.box(2.6, 0.02, back - desk - 1.6, 0x2f4f8c, { p: [0, 0.011, (back + desk) / 2 + 0.6] });
+    // 社名の壁
+    b.box(half * 2, WALL, 0.24, 0x1f2f55, { p: [0, WALL / 2, z] }).box(half * 2 + 0.1, 0.12, 0.3, 0xb89a6a, {
+      p: [0, 0.06, z],
+    });
+    for (let i = 0; i < 9; i++) b.box(0.05, WALL, 0.05, 0x2b3f6e, { p: [-half + 0.34 + i * 0.59, WALL / 2, z + 0.13] });
+    solid(0, z, half * 2, 0.3, true);
+    // 大きな看板なので、共用の画像とは別に持つ
+    const pic = document.createElement('canvas'),
+      w = (pic.width = 900),
+      h = (pic.height = 300),
+      g = pic.getContext('2d')!;
+    {
+      g.fillStyle = '#1f2f55';
+      g.fillRect(0, 0, w, h);
+      // 4つの波を重ねた、社の印
+      g.lineCap = 'round';
+      g.lineWidth = 11;
+      for (let i = 0; i < 4; i++) {
+        g.strokeStyle = ['#ffffff', '#a8d4ff', '#5fa8ee', '#2f72c8'][i];
+        g.beginPath();
+        for (let x = 0; x <= 120; x += 4) {
+          const y = 92 + i * 27 + Math.sin(x / 19 + i * 0.5) * 14;
+          if (x) g.lineTo(44 + x, y);
+          else g.moveTo(44, y);
+        }
+        g.stroke();
+      }
+      g.fillStyle = '#ffffff';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      fitText(g, WORLD.company, 540, 122, 640, 96);
+      g.fillStyle = '#a8c8f0';
+      fitText(g, 'FORCE WAVE TRADING CO., LTD.', 540, 208, 620, 36);
+    }
+    const print = new THREE.CanvasTexture(pic);
+    print.colorSpace = THREE.SRGBColorSpace;
+    const logo = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 1.5), new THREE.MeshBasicMaterial({ map: print }));
+    logo.position.set(0, 1.98, z + 0.17);
+    group.add(logo);
+    shine.box(half * 2 - 0.2, 0.03, 0.05, 0xffffff, { p: [0, WALL - 0.12, z + 0.18] });
+    // 受付台
+    b.box(3.4, 1.0, 0.62, 0xf1f3f6, { p: [0, 0.5, desk] })
+      .box(3.56, 0.06, 0.78, 0x8a6a4a, { p: [0, 1.03, desk] })
+      .box(3.42, 0.1, 0.64, 0x2f569c, { p: [0, 0.05, desk] })
+      .box(0.34, 0.24, 0.03, BLACK, { p: [0.95, 1.2, desk - 0.1], r: [-0.25, 0, 0] })
+      .box(0.24, 0.05, 0.18, 0x3c4450, { p: [-0.95, 1.09, desk] })
+      .box(0.3, 0.14, 0.04, 0xb89a6a, { p: [0, 1.13, desk + 0.24] });
+    shine.box(3.2, 0.03, 0.02, 0xbfe0ff, { p: [0, 0.86, desk + 0.32] });
+    solid(0, desk, 3.5, 0.75);
+    // ガラスの仕切り。社名の壁のすぐ脇が入口
+    for (const s of [1, -1]) {
+      const g0 = half + gate,
+        w = H - g0,
+        x = s * (g0 + w / 2);
+      glass.box(w, WALL - 0.3, 0.04, 0xbfe0ee, { p: [x, WALL / 2, z] });
+      b.box(w, 0.14, 0.1, 0x3c4450, { p: [x, 0.07, z] });
+      for (let i = 0; i <= 5; i++) b.box(0.07, WALL, 0.09, 0x3c4450, { p: [s * (g0 + (w * i) / 5), WALL / 2, z] });
+      b.box(H - half, 0.24, 0.14, 0x3c4450, { p: [s * (half + (H - half) / 2), WALL - 0.12, z] });
+      solid(x, z, w, 0.24);
+      // 社員証をかざす台
+      for (const q of [half + 0.28, g0 - 0.28]) {
+        b.box(0.2, 0.95, 0.9, 0xdfe3e9, { p: [s * q, 0.48, z + 0.75] }).box(0.22, 0.05, 0.92, 0x3c4450, {
+          p: [s * q, 0.96, z + 0.75],
+        });
+        shine.box(0.12, 0.012, 0.16, 0x6fe0a0, { p: [s * q, 0.992, z + 1.05] });
+        solid(s * q, z + 0.75, 0.22, 0.92);
+      }
+      // 待合
+      const bx = s * 9.5;
+      b.box(4.4, 0.02, 3.6, 0x8d9dbb, { p: [bx, 0.018, 18.4] });
+      for (const t of [1, -1]) {
+        b.box(3.0, 0.4, 0.8, 0x34456e, { p: [bx, 0.24, 18.4 + t * 1.35] }).box(3.0, 0.5, 0.2, 0x2a395e, {
+          p: [bx, 0.62, 18.4 + t * 1.7],
+        });
+        solid(bx, 18.4 + t * 1.45, 3.1, 0.95);
+      }
+      b.box(1.5, 0.05, 0.7, 0xe8ecf0, { p: [bx, 0.42, 18.4] }).box(1.2, 0.38, 0.1, 0x3c4450, { p: [bx, 0.2, 18.4] });
+      solid(bx, 18.4, 1.5, 0.7);
+    }
+  }
 
   // --- 植え込みのある木の大机 ---
   {
@@ -333,8 +428,7 @@ export function office(def: StageDef, night: boolean): Scenery {
   }
 
   // --- 会議室：低い腰壁とガラス ---
-  const glass = new GeoBag(false, false),
-    pane = (x: number, z: number, w: number, d: number) => {
+  const pane = (x: number, z: number, w: number, d: number) => {
       glass.box(Math.max(w, 0.04), 1.5, Math.max(d, 0.04), 0xbfe0ee, { p: [x, 1.75, z] });
       b.box(Math.max(w, 0.12), 1, Math.max(d, 0.12), PALE, { p: [x, 0.5, z] })
         .box(Math.max(w, 0.1), 0.08, Math.max(d, 0.1), 0x3c4450, { p: [x, 2.5, z] })
@@ -549,6 +643,7 @@ export function office(def: StageDef, night: boolean): Scenery {
     caster(new THREE.Mesh(room)),
     panels.mesh(tex),
   );
+  group.add(new THREE.Mesh(shine.build(), new THREE.MeshBasicMaterial({ vertexColors: true })));
   const nearSign = signs.mesh(tex);
   group.add(nearSign);
   const pane3 = new THREE.Mesh(

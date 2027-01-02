@@ -1,4 +1,3 @@
-import { STORES } from '../config/items';
 import type { GeoBag } from '../render/geo';
 import { overlay } from '../render/paint';
 import { Atlas, fitText, verticalText, type UV } from '../render/textures';
@@ -392,9 +391,8 @@ function pawn(k: number) {
 export function storefronts(bag: GeoBag, boxes: Box[]) {
   const at = new Atlas(2048, 2048),
     pn = new Panels();
-  // 1つの枠に、入口の奥の絵と、屋台の看板2枚を縦に並べる
-  const CELL = 264,
-    STAND = [['dark', '闇', '#2a1e40', STORES.dark.name]] as const;
+  // 1つの枠に、入口の奥の絵を置く
+  const CELL = 124;
   let cell: UV | null = null;
   const part = (y: number, h: number): UV => {
     cell ??= at.add(620, CELL, (g, w) => {
@@ -409,17 +407,6 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
         g.fillStyle = 'rgba(255,236,190,.4)';
         g.fillRect(x + 20, 10, 24, 5);
       }
-      STAND.forEach(([, mark, c, name], i) => {
-        const y = 124 + i * 68;
-        g.fillStyle = c;
-        g.fillRect(0, y, w, 65);
-        g.fillStyle = '#fff';
-        g.beginPath();
-        g.ellipse(110, y + 32, 44, 27, 0, 0, 7);
-        g.fill();
-        text(g, mark, 110, y + 35, 74, 42, c);
-        text(g, name, 375, y + 34, 420, 44, '#fff');
-      });
     });
     const [u0, v0, u1, v1] = cell,
       v = (k: number) => v1 - ((v1 - v0) * k) / CELL;
@@ -464,7 +451,6 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
     }),
     lobby: part(0, 120),
     // 屋台の看板
-    dark: part(124, 65),
     stone: at.add(150, 420, (g, w, h) => {
       g.fillStyle = '#c2bfb8';
       g.fillRect(0, 0, w, h);
@@ -506,50 +492,6 @@ export function storefronts(bag: GeoBag, boxes: Box[]) {
     bag.box(1.7, 13.6, 3, 0xb4b0a8, { p: [X + 0.1, 6.8, z] });
     pn.add(X + 0.97, 6.8, z, 3, 13.6, U.stone, Math.PI / 2);
     boxes.push({ minX: X - 1, maxX: X + 0.98, minZ: z - 1.5, maxZ: z + 1.5 });
-  }
-
-  // --- 闇商人：日よけの付いた屋台。看板は遠くからも読める大きさにする ---
-  for (const [id, [x, z, ry]] of [['dark', STORES.dark.at]] as const) {
-    const c = Math.cos(ry),
-      s = Math.sin(ry),
-      [main, pale] = {
-        dark: [0x2a1e40, 0x5c4a78],
-      }[id],
-      p = (u: number, y: number, o: number): [number, number, number] => [x + c * u + s * o, y, z - s * u + c * o],
-      b = (u: number, y: number, o: number, w: number, h: number, d: number, col: number, tilt = 0) =>
-        bag.box(w, h, d, col, { p: p(u, y, o), r: [tilt, ry, 0] });
-    b(0, 0.5, 0.1, 3, 1, 0.8, pale);
-    b(0, 0.28, 0.52, 3.04, 0.56, 0.06, main);
-    b(0, 1.04, 0.1, 3.2, 0.09, 1, 0x4a3a32);
-    b(0, 1.3, -1, 3.2, 2.6, 0.12, pale);
-    for (const u of [-1.55, 1.55]) for (const o of [-0.95, 0.75]) b(u, 1.35, o, 0.1, 2.7, 0.1, 0x3a4048);
-    for (let i = 0; i < 9; i++) b((i - 4) * 0.38, 2.62, 0.15, 0.38, 0.06, 2, i % 2 ? pale : main, 0.16);
-    b(0, 3.25, 0.35, 3.3, 1.1, 0.18, main);
-    for (const q of [0, Math.PI]) {
-      const [a, , d] = p(0, 0, 0.35 + (q ? -0.11 : 0.11));
-      pn.add(a, 3.25, d, 3.14, 0.96, U[id], ry + q);
-    }
-    // 棚と、台に並べた品物
-    for (let r = 0; r < 3; r++) {
-      b(0, 1.45 + r * 0.42, -0.82, 2.9, 0.04, 0.26, 0x6a5a4c);
-      for (let i = 0; i < 12; i++)
-        b(
-          (i - 5.5) * 0.23,
-          1.57 + r * 0.42,
-          -0.82,
-          0.14,
-          0.2,
-          0.14,
-          (id === 'dark' ? [0x7ad0ff, 0xff6a7a, 0xb07aff, 0x6affb0] : [0xffffff, main, 0xe8b84a, 0x7ab0d0])[
-            (i * 5 + r) % 4
-          ],
-        );
-    }
-    for (let i = 0; i < 5; i++) b((i - 2) * 0.5, 1.16, 0.25, 0.24, 0.16, 0.24, [main, 0xe8b84a, 0xffffff][i % 3]);
-    const hw = 1.65 * Math.abs(c) + 1.05 * Math.abs(s),
-      hd = 1.65 * Math.abs(s) + 1.05 * Math.abs(c),
-      [mx, , mz] = p(0, 0, -0.3);
-    boxes.push({ minX: mx - hw, maxX: mx + hw, minZ: mz - hd, maxZ: mz + hd });
   }
 
   const put = (f: Front) => {

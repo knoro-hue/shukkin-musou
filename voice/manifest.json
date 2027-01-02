@@ -25,7 +25,16 @@
         "まだよ！"
       ],
       "sample": "私はシノ。剣の道に、迷いはない。来るなら、覚悟を決めなさい。一太刀で終わらせる。",
-      "seed": 3
+      "seed": 3,
+      "manner": "冷たく凛とした女スパイ。低めに落ち着いて、間をとって言い切る。感情は抑えるが、芯に強さがある。",
+      "tags": {
+        "": "[cool, calm, low]{}",
+        "reel-2": "[cool, confident, proud]{}",
+        "reel-5": "[quiet, cold, slight smile]{}",
+        "open-3": "[cool, deadpan]{}",
+        "open-4": "[cold, menacing, low]<forceful>{}</forceful>",
+        "hurt-4": "[suppressed pain, cool]{}"
+      }
     },
     "mocha": {
       "caption": "アニメに出てくる、喋る子猫のマスコット。小さな男の子のような、とても高くてかわいい声。元気いっぱい。",
@@ -47,7 +56,9 @@
         "care-1": "[relieved, happy]{}",
         "care-2": "[cheerful, energetic]{}",
         "meow-1": "[happy, begging meow]{}",
-        "meow-2": "[sweet, purring meow]{}"
+        "meow-2": "[sweet, purring meow]{}",
+        "open-2": "[strict, whispering, worried]{}",
+        "open-5": "[shocked, comical shout]{}"
       }
     }
   },

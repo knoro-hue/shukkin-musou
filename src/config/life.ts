@@ -35,7 +35,7 @@ export type Outcome =
   | 'mate'
   | 'late'
   | 'overtime'
-  | 'overtimeNo'
+  | 'payback'
   | 'freed'
   | 'hanko'
   | 'zero'
@@ -51,10 +51,11 @@ export const DELTA: Record<Outcome, { pay: [number, number]; rating: [number, nu
   lucky: { pay: [2_000, 6_000], rating: [3, 6], label: '殴ったら見直された' },
   mate: { pay: [-8_000, -8_000], rating: [-5, -5], label: '同僚を殴った' },
   late: { pay: [-10_000, -10_000], rating: [-6, -6], label: '遅刻' },
-  // 残業は、しても断っても、評価にも月給にも響かない。した分は残業代だけを払う（overtimeYen）
+  // 残業は、しても評価にも月給にも響かない。断ると必ず戦いになり、勝てば評価が上がる。した分は残業代だけを払う（overtimeYen）
   overtime: { pay: [0, 0], rating: [0, 0], label: '残業した' },
-  overtimeNo: { pay: [0, 0], rating: [0, 0], label: '定時で帰った' },
-  freed: { pay: [-4_000, 0], rating: [-8, -3], label: '残業ごと殴り倒した' },
+  // 下げられた評価を、殴り倒して取り消させた。下がった分が戻り、さらにこれだけ上がる
+  payback: { pay: [2_000, 6_000], rating: [5, 9], label: '評価をくつがえした' },
+  freed: { pay: [0, 0], rating: [3, 6], label: '残業ごと殴り倒した' },
   hanko: { pay: [30_000, 50_000], rating: [15, 20], label: '直談判に勝った' },
   zero: { pay: [-30_000, -30_000], rating: [10, 10], label: '始末書' },
   dunned: { pay: [0, 0], rating: [-6, -3], label: '会社に取り立ての電話' },

@@ -93,6 +93,6 @@ describe('上司を殴る', () => {
       ...seen(overtime('M')(c())),
     ];
     expect(all.length).toBeGreaterThan(10);
-    for (const s of all) expect(s.k === 'ask' && s.options[s.hit!]).toMatch(/^殴/);
+    for (const s of all) expect(s.k === 'ask' && s.options[s.hit!]).toMatch(/^(殴|断る$)/);
   });
 });

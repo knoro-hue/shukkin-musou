@@ -52,6 +52,13 @@ def words(root):
     return out + [(f'tip-{k}', t) for k, t in re.findall(r"yield mew\('([\w-]+)', '([^']*)'\)", read('story/script'))]
 
 
+def vows(root):
+    """冒頭と初日の場面で、主人公が話す言葉 → [(鍵, 文)]"""
+    read = lambda f: open(f'{root}/src/{f}.ts', encoding='utf8').read()
+    out = re.findall(r"key: '([\w-]+)', text: '([^']*)'", read('config/prologue'))
+    return [(f'say-{k}', t) for k, t in out + re.findall(r"yield vow\('([\w-]+)', '([^']*)'\)", read('story/script'))]
+
+
 def meets(root):
     """街で絡んでくるときの台詞 → [(人, 声の種類, 文)]"""
     s = open(f'{root}/src/story/script.ts', encoding='utf8').read()

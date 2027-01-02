@@ -168,7 +168,7 @@ export class CameraRig {
         y = f.yaw ?? 0,
         sd = f.side ?? 0;
       let d = f.dist;
-      if (!fight || shot) {
+      if ((!fight || shot) && !f.free) {
         const hit = (k: number) => this.blocked(f.x + Math.sin(y) * k, f.z + Math.cos(y) * k);
         let low = d;
         while (low > 1.2 && hit(low)) low -= 0.2;

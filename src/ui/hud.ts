@@ -146,7 +146,6 @@ export abstract class Hud {
     add(
       `<div id="fin" class="hide"><div class="st">承認</div><div class="bar"><i class="main"></i></div><div class="msg">${TEXT.finisher}</div></div>`,
     );
-    add('<div id="lift"><i></i><i></i><div></div></div>');
     add('<div id="fade"><b></b></div>');
     const press = (id: string, f: () => void) =>
       this.el[id].addEventListener('pointerdown', (e) => {
@@ -1029,10 +1028,6 @@ export abstract class Hud {
     s.style.transform = `translateY(${22 - k * 62}cqh) scale(${1.12 - k * 0.45})`;
     this.el.fin.querySelector<HTMLElement>('.bar i')!.style.transform = `scaleX(${k})`;
     if (hit) s.animate([{ filter: 'brightness(2.4)' }, { filter: 'none' }], { duration: 90 });
-  }
-  elevator(on: boolean, text = '', sub = '') {
-    this.el.lift.classList.toggle('shut', on);
-    if (on) this.el.lift.querySelector('div')!.innerHTML = `${text}<small>${sub}</small>`;
   }
   /** 章の題 */
   chapter(no: string, title: string, note: string) {

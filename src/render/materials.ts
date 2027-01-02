@@ -3,6 +3,7 @@ import { GLOSS_AT } from '../config/tuning';
 import { SPARE, SPARE_GLSL } from './glare';
 import { DYE } from './coat';
 import { CEL, HAIR, SKIN } from '../config/look';
+import { MALL } from '../config/mall';
 import { BONES } from './motion';
 import { painted } from './paint';
 import { CAST, caster, castUniforms } from './shade';
@@ -109,6 +110,10 @@ const FINISH = `
   if (limb > .5 && uChest.y > 0. && vPlace.z > 0.) { float dy = uChest.x - vPlace.y, cx = abs(vPlace.x), in0 = smoothstep(.088, .15, dy), w0 = mix(.0016, .0034, in0);
     float fold = exp(-pow(cx / w0, 2.)) * smoothstep(.1, .128, dy), soft = exp(-pow(cx / mix(.006, .019, in0), 2.)) * in0;
     outgoingLight *= mix(vec3(1.), vec3(.66, .42, .38), clamp(soft * .5 + fold * .6, 0., .85) * uChest.y * step(dy, .24) * step(cx, .05)); }
+  // 屋根の下では日が差さないので、店の明かりの分だけ影の側を明るくする。顔が黒く沈まないようにする
+  { vec2 q = step(vec2(${MALL.cut.x0.toFixed(1)}, ${MALL.cut.z0.toFixed(1)}), vCast.xz) * step(vCast.xz, vec2(${(MALL.front - 0.6).toFixed(2)}, ${MALL.cut.z1.toFixed(1)}));
+    outgoingLight *= 1. + (1. - gLit) * mix(mix(.18, .6, skin), mix(.9, 1.25, skin), q.x * q.y);
+    outgoingLight = mix(outgoingLight, max(outgoingLight, diffuseColor.rgb * mix(.36, .78, skin)), q.x * q.y); }
   // 瞳と白目は、前髪の影の中でも沈ませない
   outgoingLight *= 1. + .45 * (1. - gLit) * max(step(.75, cu.x) * step(.5, cu.y) * step(cu.y, .75), step(.25, cu.x) * step(cu.x, .4375) * step(.625, cu.y) * step(cu.y, .6875));
   outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, 1.1);

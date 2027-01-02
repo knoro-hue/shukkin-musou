@@ -4,13 +4,14 @@ import { JOKER } from '../config/rivals';
 import type { TestSetup } from '../ui/testui';
 import { audio } from '../audio/audio';
 import { LIFE } from '../config/life';
+import { WORLD } from '../config/world';
 import { STAGES } from '../config/stages';
 import { RETRY_MIN_HP } from '../config/tuning';
 import { COACH, COACH_NAME, coachOf, DONE, prepare } from '../life/coach';
 import {} from '../core/math';
 import { dateOf, newLife, reviveLife, weekOf, yen, type Life } from '../life/life';
 import { OUTFITS, type OutfitId } from '../config/heroes';
-import { ITEMS, type StoreId } from '../config/items';
+import { fightOnly, ITEMS, type StoreId } from '../config/items';
 import { buyItem, spendItem } from '../life/items';
 import { empower, refill } from '../life/plus';
 import { newStats, store, type RunSave } from '../save/save';
@@ -20,7 +21,7 @@ import { buyWear, putOn, strip, type AnyWear } from '../life/closet';
 import type { View, WearActions } from '../ui/wearui';
 import type { Focus } from '../render/camera';
 import { clone, STATION_SHOT } from './common';
-import { BattleFlow } from './battle';
+import { ReelFlow } from './reel';
 import { master } from './dojo';
 
 /** 姿見の寄り方：[見る高さ（身長に対する割合）, 離れ方（m）, 上へ寄せる割合, 左へ寄せる割合] */
@@ -42,7 +43,7 @@ const VIEWS: Record<View, [number, number, number, number]> = {
 /** 寄ったときに、物が見える側へ回す向き */
 const FACE: Partial<Record<View, number>> = { gem: 0.1, ear: 0.95, ring: 1.35, hand: 1.2 };
 /** 題名・主人公選び・再開・一時停止 */
-export abstract class MenuFlow extends BattleFlow {
+export abstract class MenuFlow extends ReelFlow {
   // --- メニュー操作 ---
   protected toTitle() {
     this.testing = null;
@@ -192,6 +193,7 @@ export abstract class MenuFlow extends BattleFlow {
     this.load();
   }
 
+  /** 冒頭の場面を見終えた */ private reeled = false;
   /** 保存した所から始める */
   protected load() {
     this.testing = null;
@@ -210,7 +212,7 @@ export abstract class MenuFlow extends BattleFlow {
     this.grown();
     this.clock = run.clock;
     this.evening = run.evening;
-    this.job = null;
+    this.job = this.grudge = null;
     this.used = [];
     const l = this.life;
     if (l.phase === 'job') l.phase = 'desk';
@@ -225,6 +227,16 @@ export abstract class MenuFlow extends BattleFlow {
       return;
     }
     const old = run.stage === 1;
+    // 新しく始めたときだけ、冒頭の場面を先に流す
+    if (!this.reeled && !l.plus && l.day === 1 && l.phase === 'commute' && !run.pos && !old) {
+      this.ui.closeSheet();
+      this.playReel(l.name || WORLD.hero, () => {
+        this.reeled = true;
+        this.load();
+        this.reeled = false;
+      });
+      return;
+    }
     this.loadStage(STAGES[run.stage]?.id ?? 'akiba');
     this.enter((!old && run.pos) || this.spawn(this.def.id), Math.max(run.hp, 1));
     this.player.fury = Math.min(run.fury ?? 0, this.player.furyTop);
@@ -374,6 +386,7 @@ export abstract class MenuFlow extends BattleFlow {
       () => `体力 ${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}　リミット ${Math.floor(p.fury)}`,
       (id) => {
         const d = ITEMS[id];
+        if (fightOnly(id)) return '戦いの中で使う道具';
         if (p.hp >= p.maxHp && (!d.fury || p.fury >= p.furyTop)) return 'いまは使わなくてよい';
         if (!spendItem(this.life, id)) return '持っていない';
         p.restore(d.heal, d.fury);

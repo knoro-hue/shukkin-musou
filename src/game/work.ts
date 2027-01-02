@@ -5,11 +5,11 @@ import { MEET } from '../config/office';
 import { MY_SEAT } from '../config/stages';
 import { clamp, dirTo } from '../core/math';
 import { pickJob, type Job } from '../life/jobs';
-import { Focus, overtimeYen, roll, signed, yen } from '../life/life';
+import { Focus, type LogRow, overtimeYen, roll, signed, yen } from '../life/life';
 import { learn } from '../life/training';
 import { TRAITS } from '../config/crystal';
 import { WORK_UP } from '../config/grow';
-import { meeting, offer, overtime, reaction, refused } from '../story/script';
+import { meeting, offer, overtime, protest, reaction, refused } from '../story/script';
 import { type Actor } from '../story/story';
 import type { Verdict } from '../ui/hud';
 import { hm } from './common';
@@ -160,19 +160,38 @@ export abstract class WorkFlow extends TalkFlow {
         this.seated = false;
         this.player.seat(MEET.me.x, MEET.me.z + 1.2, 0);
       }
-      this.settleJob(v);
+      // 評価を下げた相手は、その場で殴り倒して、取り消させることができる
+      const boss = a ?? this.story.actor(j.by);
+      this.settleJob(v, r.rating < 0 && boss?.shown ? () => this.protest(boss, r) : undefined);
     });
     this.ui.verdict(v);
   }
   /** 成果の画面。ボタンを押すまで、時刻を進めない */
-  protected settleJob(v: Verdict) {
+  protected settleJob(v: Verdict, protest?: () => void) {
     this.setMode('lift');
     this.input.setEnabled(false);
     this.ui.hud(false);
     this.ui.verdict(null);
-    this.ui.judged(v, `${hm(LIFE.endMin)}へ進む`, () => {
-      this.ui.closeSheet();
-      this.closeJob();
+    this.ui.judged(
+      v,
+      `${hm(LIFE.endMin)}へ進む`,
+      () => {
+        this.ui.closeSheet();
+        this.closeJob();
+      },
+      protest,
+    );
+  }
+  /** 下げられた評価。勝つと、ここで取り消される分 */ protected grudge: LogRow | null = null;
+  private protest(a: Actor, r: LogRow) {
+    this.ui.closeSheet();
+    if (Math.hypot(a.x - this.player.x, a.z - this.player.z) > 3) {
+      const { x, z } = this.player;
+      this.story.place(a, x + 1.7, z - 0.6, dirTo(x + 1.7, z - 0.6, x, z));
+    }
+    this.say(protest(a.def.id), a, () => {
+      this.grudge = r;
+      this.enrage(a);
     });
   }
 
@@ -266,7 +285,7 @@ export abstract class WorkFlow extends TalkFlow {
       this.save();
     });
   }
-  /** 残業の頼みに答える。殴り倒せば残業なしで帰れる */
+  /** 残業の頼みに答える。断ると必ず戦いになり、勝てば残業なしで帰れる */
   protected askOvertime(id: string) {
     const l = this.life,
       a = this.story.actor(id),
@@ -286,11 +305,7 @@ export abstract class WorkFlow extends TalkFlow {
       }
       l.ask = null;
       this.story.home(a);
-      if (r.take) this.stayLate();
-      else {
-        this.outcome('overtimeNo');
-        this.save();
-      }
+      this.stayLate();
     });
   }
 }

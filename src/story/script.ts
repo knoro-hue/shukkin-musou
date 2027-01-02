@@ -1,5 +1,5 @@
 import { STORES, type StoreId } from '../config/items';
-import { headAt, MEET } from '../config/office';
+import { FRONT, headAt, MEET } from '../config/office';
 import { MY_SEAT } from '../config/stages';
 import { JOKER } from '../config/rivals';
 import { REWARD } from '../config/battle';
@@ -35,33 +35,41 @@ const chat = (name: string, salt: number, lines: string[]) =>
     yield say(name, lines[today(c, lines.length, salt)]);
   };
 
-/** 初日の駅前 */
-export function* opening(): Talk {
-  yield say(ME, `${WORLD.station}、${WORLD.exit}。今日から新しい年度だ。`);
-  yield say(ME, `会社は${WORLD.building}の18階。中央通りを渡って、歩いてすぐ。`);
-  yield say(ME, '来年の3月31日まで、週の頭に働いて、残りは家で休む。気に入らないことがあれば……その時だ。');
-}
-
 /** 相棒の猫。大事な場面でだけ、小声で口をはさむ */
 export const CAT = CATS.kinako.name;
+/** 声の付いた、主人公の台詞。声は voice/scene/say-<鍵>.mp3 */
+const vow = (key: string, text: string): Step => ({ k: 'say', who: ME, text, voice: `say-${key}` });
 /** 声の付いた、もちゃの台詞。声は voice/mocha/tip-<鍵>.mp3 */
 const mew = (key: string, text: string): Step => ({ k: 'say', who: CAT, text, voice: `tip-${key}` });
+/** 初日の駅前。潜入の始まり */
+export function* opening(): Talk {
+  yield vow('open-1', '秋葉原。標的のビルは、歩いてすぐだ。……潜入を開始する。');
+  yield mew('open-2', 'いいかにゃ？ スパイは、目立っちゃだめだにゃ。ケンカは、ぜったい禁止だにゃ！');
+  yield vow('open-3', 'わかっている。……気に入らない奴が、いなければな。');
+}
+/** 初戦の相手に絡まれた。言われたそばから、手が出る */
+export function* provoked(c: Ctx, name: string, rage: string): Talk {
+  yield say(name, rage);
+  yield vow('open-4', '……気に入らない奴は、ぶっ飛ばす。それだけだ。');
+  yield mew('open-5', '言ったそばからにゃー！？');
+  c.after.hit = true;
+}
 /** 初戦の後。傷を負い、最初の行き先が薬局になる */
 export function* wounded(): Talk {
   yield mew('hurt-1', 'にゃっ！ 腕、切れてるにゃ！ 血が出てるにゃ！');
-  yield say(ME, '……かすり傷だ。会社に行く。');
+  yield vow('hurt-4', '……かすり傷だ。任務に遅れる。');
   yield mew('hurt-2', 'だめだにゃ！ 手持ちの薬は戦いに取っておいて、先に薬局で薬を買うにゃ。');
   yield mew('hurt-3', '左手の、緑の看板の駅ビルの中だにゃ。');
 }
 /** 手当ての前に、会社のほうへ行こうとした */
 export function* halted(): Talk {
   yield mew('halt-1', '待つにゃ！ 会社より、傷の手当てが先だにゃ。');
-  yield say(ME, '……わかった。薬局に寄る。');
+  yield vow('halt-2', '……わかった。薬局に寄る。');
 }
 /** 薬を買って、手当てが済んだ */
 export function* patched(): Talk {
   yield mew('care-1', 'よし、血は止まったにゃ。');
-  yield say(ME, '問題ない。出勤する。');
+  yield vow('care-3', '問題ない。任務に戻る。');
   yield mew('care-2', '買った薬は、戦いの「道具」で使えるにゃ。さあ、会社へ行くにゃ！');
 }
 
@@ -235,7 +243,7 @@ const pestNpc = (p: Pest): NpcDef => ({
     // 駅から来る人にも、帰る人にも、正面から立ちはだかる
     return [x, z, turn + (e ? P : 0)];
   },
-  talk: (c) => clash(c, p.name, p.rage),
+  talk: (c) => (p.id === FIRST && !c.life.taught && c.fit ? provoked(c, p.name, p.rage) : clash(c, p.name, p.rage)),
 });
 /** 店員。声を掛けると売り場が開く */
 const clerk = (id: StoreId, name: string, model: NpcDef['model'], lines: string[], buy = '買い物をする'): NpcDef => {
@@ -496,7 +504,7 @@ export const NPCS: NpcDef[] = [
     foe: 'mate',
     *talk(c) {
       const lines = [
-        'いらっしゃいませ。お薬も、お食事も、ひと休みも、この中ですよ。',
+        'いらっしゃいませ。お薬も、便利な道具も、この中ですよ。',
         '出勤前のお買い物、間に合いますよ。奥の3軒は、お声を掛けるだけで買えます。',
         '雨の日も、喧嘩のあとも、駅ビルへどうぞ。',
       ];
@@ -505,8 +513,15 @@ export const NPCS: NpcDef[] = [
   },
   ...(
     [
-      ['買い物客 美咲', LOOKS.tourC, MALL.front - 5, -5.6, -1.2, 'お昼、ここで買っていこうかな。'],
-      ['買い物客 直人', LOOKS.tourB, MALL.front - 4.2, 1.6, -1.8, 'ここのバーガー、ボリュームすごいんだよ。'],
+      ['買い物客 美咲', LOOKS.tourC, MALL.front - 5, -5.6, -1.2, '薬局、朝から開いてるの助かるなあ。'],
+      [
+        '買い物客 直人',
+        LOOKS.tourB,
+        MALL.front - 4.2,
+        1.6,
+        -1.8,
+        'いちばん右の店、何を売ってるんだろう。……目が合った。',
+      ],
     ] as const
   ).map(([name, model, x, z, dir, line], i): NpcDef => ({
     id: `mall-${i}`,
@@ -526,13 +541,10 @@ export const NPCS: NpcDef[] = [
     'いらっしゃいませ。二日酔いですか、喧嘩ですか。',
     '無理は禁物ですよ。……と、毎朝言っています。',
   ]),
-  clerk('burger', '店員 丸山', LOOKS.clerkB, [
-    'ご一緒に、有休はいかがですか？',
-    '定時までに食べきれるサイズ、ございます。',
-  ]),
-  clerk('cafe', '店主 織部', LOOKS.clerkC, [
-    '急ぎの人ほど、座っていくものですよ。',
-    '今日の豆は深煎りです。あなたの目の下と同じ色。',
+  clerk('gadget', '店主 丸山', LOOKS.clerkC, [
+    '煙幕に、閃光弾。……用途？ 防災ですよ、防災。',
+    '技の連発で困ったら、冷却剤をどうぞ。頭も冷えます。',
+    'お客さん、堅気の目じゃないね。いや、何も聞きませんよ。',
   ]),
   ...(WARDROBE
     ? [
@@ -597,6 +609,22 @@ export const NPCS: NpcDef[] = [
     },
   },
   // --- 18階 ---
+  {
+    id: 'front',
+    stage: 'office',
+    name: '受付 白石',
+    x: 0,
+    z: FRONT.desk - 0.75,
+    dir: 0,
+    model: LOOKS.clerkA,
+    foe: 'mate',
+    talk: chat('受付 白石', 15, [
+      `おはようございます。${WORLD.company}です。……あ、社員の方でしたか。`,
+      '来客は10時から3件です。……お顔、見覚えがありませんね。新しい方ですか？',
+      'オフィスは、壁の両脇からどうぞ。社員証はかざすだけです。',
+      '昨日も、知らない会社の方が専務を訪ねていらっしゃいました。……内緒ですよ。',
+    ]),
+  },
   {
     id: 'sakura',
     stage: 'office',
@@ -1019,30 +1047,35 @@ export const meeting = (job: Job) =>
 /** 18時。帰ろうとすると声がかかることがある */
 export const overtime = (by: string) =>
   function* (c: Ctx): Talk {
-    const who = nameOf(by),
-      KO = '殴り倒して定時で帰る';
+    const who = nameOf(by);
     yield say(who, '18時か。……ところで、帰る前に「ちょっとだけ」いいかな。');
     yield say(CAT, '（小声で）残業は受けないほうがいいにゃ。「ちょっと」で済んだこと、ないにゃ。');
-    let a = yield fist('残業を頼まれた。', ['21時まで残業する', '定時なので帰る', KO]);
-    // 断っても食い下がられる日がある
-    if (a === 1 && today(c, 2, 42)) {
-      yield say(who, OVERTIME[today(c, OVERTIME.length, 43)]);
-      a = yield fist('食い下がられた。', ['仕方ない、残業する', 'それでも帰る', KO]);
+    if ((yield fist('残業を頼まれた。', ['21時まで残業する', '断る'])) === 0) {
+      c.after.take = true;
+      return;
     }
-    if (a === 0) c.after.take = true;
-    else if (a === 1) {
-      c.after.take = false;
-      yield say(ME, '定時なので。お先に失礼します。');
-    } else {
-      yield say(ME, '「ちょっとだけ」が、ちょっとで済んだことがありますか。');
-      c.after.hit = true;
-    }
+    // 断れば、必ず力ずくで止めに来る
+    yield say(ME, '断る。');
+    yield say(who, OVERTIME[today(c, OVERTIME.length, 43)]);
+    c.after.hit = true;
   };
 const OVERTIME = [
-  'みんな残っているんだよ。空気を読んでほしいなあ。',
-  '5分で終わる。前回は3時間かかったけど、5分だ。',
-  '君の代わりはいない。だから帰らないでくれ。',
-  '残業は心の栄養だよ。給料には出にくいけど。',
+  'みんな残っているんだ。……力ずくでも、座ってもらうよ。',
+  '5分で終わると言っているだろう！ 帰すものか！',
+  '君の代わりはいない。だから、ここは通さない。',
+  '断る、だと？ いい度胸だ。体で覚えてもらおう。',
+];
+/** 下げられた評価に、納得がいかない */
+export const protest = (by: string) =>
+  function* (c: Ctx): Talk {
+    yield say(ME, 'その評価、気に入らない。');
+    yield say(nameOf(by), GRUDGE[today(c, GRUDGE.length, 47)]);
+    c.after.hit = true;
+  };
+const GRUDGE = [
+  '評価を決めるのは私だ。文句があるなら、かかってきなさい。',
+  'ほう。では、その拳で証明してもらおうか。',
+  '口だけは一人前だな。いいだろう、相手をしてやる。',
 ];
 /** 18階のエレベーター前 */
 export function* leaving(c: Ctx): Talk {

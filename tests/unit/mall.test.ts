@@ -10,8 +10,8 @@ import { NPCS } from '../../src/story/script';
 
 describe('駅ビル', () => {
   const ground = new Ground([...HALL.rooms, MALL_ROOM], [...HALL.rails, ...HALL.stands]);
-  it('闇商人のほかの店は、すべてビルの中にあり、店員がいる', () => {
-    const open = (Object.keys(STORES) as StoreId[]).filter((id) => id !== 'dark' && id !== 'wear');
+  it('薬局・便利道具・闇商人は、すべてビルの中にあり、店員がいる', () => {
+    const open = (Object.keys(STORES) as StoreId[]).filter((id) => id !== 'wear');
     expect([...SHOP_IDS].sort()).toEqual(open.sort());
     for (const id of SHOP_IDS) {
       const c = NPCS.find((n) => n.id === `shop-${id}`)!;

@@ -8,6 +8,11 @@ export interface Seat {
 }
 const P = Math.PI,
   PITCH = 1.7;
+/**
+ * フロント。エレベーターを降りると、正面に社名の壁と受付がある。壁の両脇のガラスの入口から、オフィスへ入る。
+ * wall は社名の壁の z、half はその半分の幅、gate は入口の幅、back はエレベーターの前の z
+ */
+export const FRONT = { wall: 13.6, half: 2.7, gate: 2.2, desk: 15.5, back: 23 };
 /** 18階にいる人数（主人公と、名前のある人を含む） */
 export const HEADCOUNT = 140;
 /** 部署。s は左(-1)と右(1)、z0 は1列目の席。手前の2つと、中央の広場をはさんだ奥の2つに分かれる */

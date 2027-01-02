@@ -24,8 +24,8 @@ export const MALL_POSTS = [-3.8, 2.8];
 export const inMall = (x: number, z: number) => x < MALL.front && x > MALL.back && z > MALL.z0 && z < MALL.z1;
 /** 薬を買うまでは、この広場から出られない（x の左右の端と、北の端） */
 export const YARD = { x0: -34, x1: 24, z0: -24 };
-export type ShopId = Exclude<StoreId, 'dark' | 'wear'>;
+export type ShopId = Exclude<StoreId, 'wear'>;
 /** 北から順に並べる */
-export const SHOP_IDS: ShopId[] = ['drug', 'burger', 'cafe'];
+export const SHOP_IDS: ShopId[] = ['drug', 'gadget', 'dark'];
 /** 看板に出す短い名前 */
-export const SHOP_KINDS: Record<ShopId, string> = { drug: '薬局', burger: 'バーガー', cafe: '喫茶' };
+export const SHOP_KINDS: Record<ShopId, string> = { drug: '薬局', gadget: '便利道具', dark: '闇商人' };

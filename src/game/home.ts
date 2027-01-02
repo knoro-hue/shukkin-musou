@@ -4,7 +4,6 @@ import { audio } from '../audio/audio';
 import { MEW } from '../config/voice';
 import { LIFE } from '../config/life';
 import { CAT_HOME, GYM_AT, HOME } from '../config/stages';
-import { WORLD } from '../config/world';
 import { DRILLS, TRAIN } from '../config/training';
 import { TRAITS, type PathId } from '../config/crystal';
 import { actsLeft, FULL, restsLeft, cook, cuddle, drill, watch, sleepWell, wash } from '../life/training';
@@ -34,7 +33,6 @@ import * as THREE from 'three';
 import { store } from '../save/save';
 import { sagaNow } from '../story/saga';
 import { COLLECTOR, leaving, MONTHLY } from '../story/script';
-import { hm } from './common';
 import { coachOf } from '../life/coach';
 import { WorkFlow } from './work';
 import { easeFury, screenOf, type Room } from '../life/room';
@@ -861,22 +859,22 @@ export abstract class HomeFlow extends WorkFlow {
     if (t === 'akiba') {
       if (this.evening) this.goHome();
       else
-        this.travel('office', '▲ 18F', `${WORLD.company}　${hm(this.clock)}`, () => {
+        this.travel('office', () => {
           l.phase = 'desk';
         });
     } else if (t === 'office') {
       if (l.day >= LIFE.days) {
-        this.travel('top', '▲ 最上階', '……ボタンは押していない');
+        this.travel('top');
         return;
       }
       // 帰り道で本筋が進む日は、寄り道なしの帰宅を選べない
       if (sagaNow(l)?.stage === 'akiba') {
-        this.travel('akiba', '▼ 3F', '退 勤');
+        this.travel('akiba');
         return;
       }
       this.say(leaving, null, (a) => {
         if (a.home) this.goHome();
-        else this.travel('akiba', '▼ 3F', '退 勤');
+        else this.travel('akiba');
       });
     }
   }

@@ -266,10 +266,20 @@ export function apply(l: Life, kind: Outcome, r: () => number = Math.random): Lo
   if (kind === 'great' || kind === 'ok') s.jobs++;
   if (kind === 'fail') s.fail++;
   if (kind === 'refuse' || kind === 'forgiven') s.refuse++;
-  if (kind === 'punch' || kind === 'lucky' || kind === 'freed') s.punch++;
+  if (kind === 'punch' || kind === 'lucky' || kind === 'freed' || kind === 'payback') s.punch++;
   if (kind === 'mate') s.mate++;
   if (kind === 'late') s.late++;
   if (kind === 'overtime') s.overtime++;
+  return row;
+}
+/** 下げられた評価と月給を取り消させ、さらに上乗せする */
+export function overturn(l: Life, lost: LogRow): LogRow {
+  const was = [l.pay, l.rating];
+  l.pay += Math.max(0, -lost.pay);
+  l.rating = Math.min(100, l.rating + Math.max(0, -lost.rating));
+  const row = apply(l, 'payback');
+  row.pay = l.pay - was[0];
+  row.rating = l.rating - was[1];
   return row;
 }
 /** 残業代。月給から割り出した1時間分に、割り増しを掛ける */
