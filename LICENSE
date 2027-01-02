@@ -1,0 +1,17 @@
+Copyright (c) 2027 RASPLATA 制作者
+All rights reserved.
+
+このリポジトリは、オープンソースではありません。
+中身を見られるように公開していますが、複製・改変・再配布・販売・別の場所での公開を許可するものではありません。
+利用の決まりは TERMS.md にあります。
+
+This repository is NOT open source. The source is visible, but no permission is
+granted to copy, modify, redistribute, sell, or host it elsewhere.
+See TERMS.md (Japanese) for the terms of use.
+
+第三者の素材・書体・プログラムは、それぞれの利用条件に従います（CREDITS.md、public/licenses.txt）。
+Third-party assets, fonts and libraries remain under their own licenses
+(see CREDITS.md and public/licenses.txt).
+
+主人公の3Dモデル（public/models/hero.bin）は、作者の規約でデータの再配布が禁止されています。取り出して使わないでください。
+Extracting or redistributing the character model (public/models/hero.bin) is prohibited by its author.
