@@ -1991,15 +1991,15 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       a = tipOf(F),
       o = headOf(f),
       floor = { x: o.x, y: 0.03, z: o.z };
-    B.flare(a.x, a.y, a.z, 0.5, SLUG, 0.1);
-    B.trace(a, floor, SLUG, 0.16, 0.06);
+    B.flare(a.x, a.y, a.z, 0.5, p.hue, 0.1);
+    B.trace(a, floor, WHITE, 0.16, 0.06);
     B.trace(a, floor, p.hue, 0.34, 0.026);
     for (const k of [0, 1]) M.bolt(a, floor, p.hue, 0.32 + k * 0.14, 0.2);
     // 当たった所の、一点の閃光
     B.flare(o.x, o.y, o.z, 0.9, p.hue, 0.2);
     B.streak(o.x, o.y, o.z, 1.3, Math.PI / 2, p.hue, 0.18, 0.035);
     B.streak(o.x, o.y, o.z, 1, 0, p.hue, 0.14, 0.03);
-    B.sparks(o.x, o.y, o.z, 22, SLUG, 7, 1.3);
+    B.sparks(o.x, o.y, o.z, 22, p.hue, 8, 1.3);
     B.sparks(o.x, o.y, o.z, 10, p.hue, 10, 1);
     M.crackle(o, 5, 0.5, p.hue, 0.22);
     F.later(0.08, () => M.crackle(headOf(f), 3, 0.38, p.hue, 0.2));
@@ -2007,45 +2007,72 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     audio.cue('stapler.cannon', 1, 0.8);
     audio.cue('boom', 1, 0.9);
     audio.cue('crack', 0.9);
-    // 一瞬遅れて、同じ一点から爆発が膨らむ。中心を1つにそろえ、外へ向かう動きだけにする
+    // 一瞬遅れて、同じ一点から電撃が爆ぜる。火は使わない。中心を1つにそろえ、外へ向かう動きだけにする
     F.later(0.035, () => {
-      w.fx.flash = Math.max(w.fx.flash, 0.5);
+      const y = 0.5,
+        c = { x: o.x, y, z: o.z };
+      w.fx.flash = Math.max(w.fx.flash, 0.55);
       w.fx.punch(1.6);
-      w.fx.fireball(o.x, 0.45, o.z, 1.5);
-      B.flare(o.x, 0.5, o.z, 3.2, SLUG, 0.26);
-      B.light(o.x, o.z, 9, 0xffb070, 1.8);
+      B.flare(o.x, y, o.z, 3.4, p.hue, 0.28);
+      B.flare(o.x, y, o.z, 1.6, WHITE, 0.2);
+      // 天からの太い落雷が、同じ一点へ重なる
+      B.bolt(o.x, o.z, 26, BOLT, 6.5, 0.34);
+      M.bolt({ x: o.x + 0.6, y: 11, z: o.z - 0.4 }, c, p.hue, 2, 0.3);
+      // 膨らんで弾ける、放電の球
+      often(F, 26, 0.016, (i) => {
+        const k = i / 26,
+          r = 0.35 + 2.5 * (1 - (1 - k) ** 3),
+          fade = 1 - Math.max(0, k - 0.35) / 0.65;
+        M.orb(0, 0, o.x, y, o.z, r, 0x4aa0ff, fade);
+        if (k < 0.5) M.orb(1, 0, o.x, y, o.z, r * 0.55, 0xe8f6ff, 1 - k * 2);
+        B.light(o.x, o.z, 9, 0x6ab4ff, 1.5 * fade);
+        if (i % 2 === 0) M.crackle(c, 7, 0.8 + r * 1.15, p.hue, 0.16);
+      });
       // 球の衝撃波と、床を走る3重の輪
       w.fx.shock(o.x, 0.4, o.z);
       w.fx.air.shock(o.x, 0.4, o.z, 4.2, 0.55, 1.5);
       for (const k of [0, 1, 2])
         F.later(k * 0.06, () => w.fx.air.ring(o.x, 0.08 + k * 0.05, o.z, 0, 2.6 + k * 1.5, 0.5, 1.5, true));
-      // 床を、放射状に稲妻が走る
-      for (let i = 0; i < 9; i++) {
-        const q = i * 0.698 + rand(-0.2, 0.2),
-          d = rand(2.2, 3.6);
-        M.bolt(floor, { x: o.x + Math.sin(q) * d, y: 0.05, z: o.z + Math.cos(q) * d }, p.hue, 0.7, 0.26);
-      }
+      // 四方八方へ突き抜ける稲妻。床を走るものと、宙へ伸びるもの
+      for (const t of [0, 0.07, 0.15])
+        F.later(t, () => {
+          for (let i = 0; i < 12; i++) {
+            const q = i * 0.524 + rand(-0.25, 0.25),
+              d = rand(2.4, 4.2),
+              up = i % 2 ? rand(1, 3.4) : 0;
+            M.bolt(c, { x: o.x + Math.sin(q) * d, y: 0.05 + up, z: o.z + Math.cos(q) * d }, p.hue, up ? 0.9 : 0.7, 0.2);
+          }
+        });
+      // 収まったあとも、えぐれた床を残り火のように電気が這う
+      often(F, 16, 0.055, () => {
+        const q = rand(0, 6.283),
+          d = rand(0.3, 1.6),
+          g = { x: o.x + Math.sin(q) * d, y: 0.06, z: o.z + Math.cos(q) * d };
+        M.bolt(g, { x: g.x + rand(-1, 1), y: 0.05, z: g.z + rand(-1, 1) }, p.hue, 0.3, 0.13);
+        M.crackle(g, 2, 0.45, p.hue, 0.13);
+      });
       B.pit(o.x, o.z, 1.5, 4);
       B.crack(o.x, o.z, 3.8, p.hue, 3);
       B.grit(o.x, 0.3, o.z, 46, 15);
-      B.sparks(o.x, 0.4, o.z, 46, SLUG, 15, 1.2);
+      B.sparks(o.x, 0.4, o.z, 60, p.hue, 17, 1.2);
       w.fx.debris(o.x, o.z, 0.3, 26, 0x8a93a8);
       audio.cue('boom', 1, 0.55);
+      audio.cue('el.bolt', 1, 0.6);
       audio.sfx('break');
-      // 爆風が、土煙の輪になって外へ広がる
-      often(F, 9, 0.03, (i) => {
-        const k = 1 - i / 9;
-        for (let n = 0; n < 8; n++) {
-          const q = n * 0.785 + i * 0.3,
-            r = 0.5 + i * 0.32;
+      // 爆風が、低い土煙の輪になって外へ広がる
+      often(F, 7, 0.03, (i) => {
+        const k = 1 - i / 7;
+        for (let n = 0; n < 7; n++) {
+          const q = n * 0.898 + i * 0.3,
+            r = 1.2 + i * 0.4;
           w.fx.fire.smoke({
             x: o.x + Math.cos(q) * r,
-            y: 0.25,
+            y: 0.15,
             z: o.z + Math.sin(q) * r,
-            v: [Math.cos(q) * 8 * k, rand(0.4, 1.6), Math.sin(q) * 8 * k],
-            life: rand(0.5, 0.95),
-            size: rand(0.4, 0.75),
-            rise: 1.2,
+            v: [Math.cos(q) * 8 * k, rand(0.1, 0.6), Math.sin(q) * 8 * k],
+            life: rand(0.35, 0.7),
+            size: rand(0.3, 0.5),
+            rise: 0.6,
           });
         }
       });
@@ -2383,15 +2410,17 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
         y: Math.max(0.05, from.y + (1.1 - from.y) * Math.min(1, d / far) + y),
         z: from.z + c * d - s * x,
       });
-    // 銃口では細く、先へ行くほど太い。撃ち続けるほど、全体がふくらんでいく
+    // 刹那・対撃弾の光線を、そのまま巨大にしたもの。銃口から雷球の太さで一直線に貫き、撃ち続けるほど太る
     const long = far + 11,
-      size = (k: number) => ({ r: lerp(0.36, 0.6, k), flare: lerp(3, 10, k ** 1.3) }),
+      size = (k: number) => ({ r: lerp(1.5, 3, 1 - (1 - k) ** 2), flare: lerp(0.5, 1.6, k) }),
       /** 銃口から d 進んだ所の、光線の半径（m） */
       wide = (d: number, k: number) => size(k).r * (0.55 + (0.45 * d) / long) * (1 + size(k).flare * (d / long) ** 1.4),
       outer = B.beam(from.x, from.y, from.z, a, long, size(0).r, p.hue, v + 0.35, size(0).flare),
       body = B.beam(from.x, from.y, from.z, a, long, size(0).r * 0.7, BOLT, v + 0.35, size(0).flare),
       inner = B.beam(from.x, from.y, from.z, a, long, size(0).r * 0.34, WHITE, v + 0.35, size(0).flare);
-    B.flare(from.x, from.y, from.z, 1.6, p.hue, 0.3);
+    B.flare(from.x, from.y, from.z, 3.6, p.hue, 0.34);
+    w.fx.focus(0.5);
+    w.fx.punch(1.4);
     B.mood(true, 0x2a3a9a);
     F.later(v + 0.3, () => B.mood(false));
     w.fx.release(from.x, from.y, from.z, 1, 1);
@@ -2421,8 +2450,8 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
     const t0 = F.clock;
     F.director.ride = (eye, see) => {
       const k = clamp((F.clock - t0) / v, 0, 1),
-        o = at(-7.2 - k * 2.6, 0.95 + k * 0.2),
-        q = at(1.5 + k * 2, 0.12);
+        o = at(-8 - k * 2.8, -1.25 - k * 0.4),
+        q = at(1.5 + k * 2, -0.55);
       eye.set(o.x, 2.3 + k * 0.9, o.z);
       see.set(q.x, 1.5 + k * 0.8, q.z);
     };
@@ -2433,6 +2462,17 @@ export const CUES: Record<CueId, (s: Scene, v?: number) => void> = {
       outer(size(k).r, size(k).flare);
       body(size(k).r * 0.74, size(k).flare);
       inner(size(k).r * lerp(0.36, 0.58, k), size(k).flare);
+      // 銃口の閃光は、撃ち終わるまで消えない
+      if (i % 3 === 0) {
+        B.flare(from.x, from.y, from.z, 2.2 + k, p.hue, 0.15);
+        M.crackle(from, 4, 1.6 + k, BOLT, 0.14);
+      }
+      // 光線を輪切りにする衝撃の輪が、手前から奥へ走り続ける
+      if (i % 2 === 0) {
+        const d = 1 + ((i * 0.9) % (far + 6)),
+          q = on(d);
+        B.ring(q.x, q.y, q.z, a, wide(d, k) * 1.5, p.hue, 0.26);
+      }
       // 行き着く先は、まぶしくて見えない
       if (i % 2 === 0) {
         const o = on(long * 0.72);
@@ -3350,7 +3390,14 @@ function thunder(F: Fight, f: { x: number; z: number }, k: number) {
   B.crack(f.x, f.z, 4.4, BOLT, 2.6);
   B.dome(f.x, 0.2, f.z, 3.6, BOLT, 0.45);
   B.light(f.x, f.z, 9, 0x9ad0ff, 2);
-  if (k >= 1) w.fx.fireball(f.x, 0.5, f.z, 1.2);
+  // 落ちた所で、放電の球が膨らんで弾ける。火は混ぜない
+  if (k >= 1)
+    often(F, 22, 0.016, (i) => {
+      const q = i / 22,
+        r = 0.4 + 2.4 * (1 - (1 - q) ** 3);
+      w.fx.magic.orb(0, 0, f.x, 0.5, f.z, r, 0x4aa0ff, 1 - Math.max(0, q - 0.3) / 0.7);
+      if (i % 3 === 0) w.fx.magic.crackle({ x: f.x, y: 0.6, z: f.z }, 6, 0.8 + r, BOLT, 0.16);
+    });
   B.smoke(f.x, 0.3, f.z, Math.round(18 * k), DUST, 2.4, 1.8, 1);
   w.fx.debris(f.x, f.z, 0.5, 38, 0x8a93a8);
   w.fx.magic.scorch(f.x, f.z, 2.8, 1.4);

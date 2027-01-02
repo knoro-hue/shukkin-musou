@@ -599,7 +599,8 @@ void main(){ float d = max(pad(vec2(0., -.26), vec2(.5, .4)), max(max(pad(vec2(-
     } else if (el.kind === 'bolt') {
       M.crackle({ x, y, z }, Math.round(9 * s), 2.4 * s, el, 0.3);
       B.sparks(x, y, z, Math.round(26 * s), el, 13);
-      this.fire.burst(x, y, z, Math.round(6 * s), 2.4 * s, 1.8 * s, 0.2 * s);
+      // 雷に、火は混ぜない
+      M.crackle({ x, y, z }, Math.round(5 * s), 1.3 * s, el, 0.2);
       for (let i = 0; i < 5 * s; i++)
         this.fire.smoke({
           x,
