@@ -10,7 +10,6 @@ self.onmessage = (e: MessageEvent<{ canvas?: OffscreenCanvas; buf?: ArrayBuffer;
   try {
     film = playOn(canvas, buf, {
       drew: (n) => n < 9 && say('drew'),
-      lap: () => say('lap'),
       fail: (e) => say({ why: String(e).slice(0, 60) }),
     });
   } catch (e) {

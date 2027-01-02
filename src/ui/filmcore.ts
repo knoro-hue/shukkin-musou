@@ -85,7 +85,6 @@ export function parse(buf: ArrayBuffer): Clip {
 type Canvas = HTMLCanvasElement | OffscreenCanvas;
 export interface Tell {
   /** 何コマ描いたか */ drew(n: number): void;
-  /** 1周した */ lap(): void;
   fail(e: unknown): void;
 }
 /** canvas に繰り返し描き続ける。返すのは、流す・止めるの切り替え */
@@ -97,7 +96,6 @@ export function playOn(canvas: Canvas, buf: ArrayBuffer, tell: Tell) {
       typeof requestAnimationFrame === 'function' ? void requestAnimationFrame(f) : void setTimeout(f, 15);
   let i = 0,
     fed = 0,
-    lap = 0,
     drawn = 0,
     start = -1,
     on = true,
@@ -151,13 +149,8 @@ export function playOn(canvas: Canvas, buf: ArrayBuffer, tell: Tell) {
       }
       if (!show) return;
       g.drawImage(show, 0, 0, canvas.width, canvas.height);
-      const n = Math.floor(show.timestamp / clip.long);
       show.close();
       tell.drew(++drawn);
-      if (n > lap) {
-        lap = n;
-        tell.lap();
-      }
     } catch (e) {
       die(e);
     }

@@ -1,17 +1,16 @@
 import { playOn } from './filmcore';
 /**
  * 起動画面と題名の一覧の後ろで流す映像。作り方は tools/title/README.md。
- * #film は index.html に初めから置いてあり、ゲーム本体より先に読んで流す。
+ * #film は index.html に初めから置いてあり、本体の読み込みと同時に流し始める。
  * 1コマずつ自分で描く（filmcore.ts）。それができない端末では動画として流し、どちらもだめなら同じ場面の静止画のまま
  */
 const box = () => document.getElementById('film'),
   nap = (ms: number) => new Promise<void>((go) => setTimeout(go, ms)),
-  W = 720,
-  H = 1560;
+  W = 360,
+  H = 780;
 /** いまの流し方での、流す・止める */
 let drive: (on: boolean) => void = () => undefined,
   wanted = true,
-  laps = 0,
   /** 流せなかった訳。どの流し方もだめだったときだけ、画面の隅に小さく出す */ why = '';
 const live = () => drive(wanted && !document.hidden);
 
@@ -73,7 +72,6 @@ const byWorker = (buf: ArrayBuffer) =>
       w.onerror = no;
       w.onmessage = (e) => {
         if (e.data === 'drew' && ++n === 3) ok();
-        else if (e.data === 'lap') laps++;
         else if (typeof e.data === 'object') {
           why += ` W ${e.data.why}`;
           no();
@@ -89,7 +87,6 @@ const byWorker = (buf: ArrayBuffer) =>
       const el = sheet(),
         p = playOn(el, buf, {
           drew: (n) => n === 3 && ok(),
-          lap: () => laps++,
           fail: (e) => ((why += ` H ${String(e).slice(0, 60)}`), no()),
         });
       drive = (on) => p.run(on);
@@ -104,11 +101,8 @@ const byWorker = (buf: ArrayBuffer) =>
       el.disablePictureInPicture = true;
       el.tabIndex = -1;
       el.src = URL.createObjectURL(new Blob([buf], { type: 'video/mp4' }));
-      let was = 0;
       el.ontimeupdate = () => {
         if (el.currentTime > 0.05) ok();
-        if (el.currentTime < was - 1) laps++;
-        was = el.currentTime;
       };
       el.onerror = no;
       drive = (on) => (on ? void el.play().catch((e) => (why += ` V ${String(e).slice(0, 60)}`)) : el.pause());
@@ -116,11 +110,8 @@ const byWorker = (buf: ArrayBuffer) =>
       drive(true);
       return { el, end: () => el.pause() };
     });
-/**
- * 映像だけを丸ごと読み、流れ始めるのを見届ける。返すのは、流れているか。
- * 電波が遅いときは most ミリ秒で先へ進み、映像は届きしだい流れる
- */
-export async function rolling(most = 12000) {
+/** 映像を読んで、流し始める。本体の読み込みは待たせない */
+export async function rolling() {
   document.addEventListener('visibilitychange', live);
   const run = async () => {
     const r = await fetch(`${import.meta.env.BASE_URL}title/night.mp4`);
@@ -132,21 +123,7 @@ export async function rolling(most = 12000) {
     const el = box();
     if (el && !el.classList.contains('on')) el.dataset.why = `MOVIE${own ? '' : ' -'}${why}`;
   };
-  await Promise.race([run().catch((e) => console.warn('映像を流せません', e)), nap(most)]);
-  return !!box()?.classList.contains('on');
-}
-/** はじめの1周を見終わるまで待つ。画面に触れたら、そこで切り上げる */
-export function firstRun(most = 14000) {
-  return new Promise<void>((go) => {
-    const t0 = performance.now(),
-      end = () => {
-        clearInterval(id);
-        removeEventListener('pointerdown', end);
-        go();
-      },
-      id = setInterval(() => (laps > 0 || performance.now() - t0 > most) && end(), 60);
-    addEventListener('pointerdown', end);
-  });
+  await run().catch((e) => console.warn('映像を流せません', e));
 }
 export class Film {
   /** 見えている間だけ流す */
