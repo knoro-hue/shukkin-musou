@@ -47,26 +47,26 @@ try {
       goal = Math.max(goal, Math.min(1, k));
       if (text) text.textContent = what ? `${what} LOADING` : 'READY';
     };
-  // 映像だけを先に読んで流す。1周のあいだは素材を取り寄せるだけにし、映像が引っかかる重い組み立ては、そのあとにする
+  // 映像だけを先に読み、流れ始めたら、その裏ですぐに本体を読み込む。映像は別の働き手が描くので、重い組み立ての間も止まらない
   const debug = new URLSearchParams(location.search).has('debug'),
     film = !debug && (await rolling()),
-    kit = loadKit((k) => show(0.02 + k * 0.38, 'DATA'));
-  kit.catch(() => undefined);
-  if (film) await firstRun();
-  boot?.classList.remove('wait');
+    // はじめの1周は映像だけを見せる。読み込みがまだなら、そのあとで題名と進み具合を出す
+    seen = (film ? firstRun() : Promise.resolve()).then(() => boot?.classList.remove('wait'));
   was = performance.now();
   requestAnimationFrame(chase);
   show(0.02, 'DATA');
   // 本体は素材を使いながら組み立つので、素材がそろってから読み込む
-  await kit;
+  await loadKit((k) => show(0.02 + k * 0.38, 'DATA'));
   show(0.4, 'CHARACTER');
   const { boot: start } = await import('./boot');
   await start(root, (k, what) => show(0.45 + k * 0.55, what));
-  // 100.00% を見せてから、幕を外す
+  // 100.00% を見せてから、幕を外す。映像の途中なら、1周を見終わるまで待ち、題名が浮かび上がってから外す
   show(1, '');
   now = 1;
   paint();
-  await new Promise((go) => setTimeout(go, 180));
+  const early = !!boot?.classList.contains('wait');
+  await seen;
+  await new Promise((go) => setTimeout(go, early ? 750 : 180));
   boot?.remove();
 } catch (err) {
   console.error(err);
