@@ -88,7 +88,6 @@ export abstract class Hud {
       if (e.id) this.el[e.id] = e;
       return e;
     };
-    root.append(this.film.el);
     add('<div id="lines"></div>');
     add('<div id="flash"></div>');
     this.layer = add('<div id="layer"></div>');

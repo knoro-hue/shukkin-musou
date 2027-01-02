@@ -57,6 +57,24 @@ const sound = async (q, path) => {
   if (r.status === 200) await c.put(key, r.clone());
   return r;
 };
+/** 映像は、途中からの求め（Range）に応えないと、iPhone で流れない */
+const slice = async (q, r) => {
+  const m = /^bytes=(\d+)-(\d*)$/.exec(q.headers.get('range') ?? '');
+  if (!m) return r;
+  const all = await r.arrayBuffer(),
+    a = +m[1],
+    b = Math.min(all.byteLength - 1, m[2] ? +m[2] : Infinity);
+  if (a > b) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${all.byteLength}` } });
+  return new Response(all.slice(a, b + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': r.headers.get('Content-Type') ?? 'video/mp4',
+      'Content-Length': `${b - a + 1}`,
+      'Content-Range': `bytes ${a}-${b}/${all.byteLength}`,
+      'Accept-Ranges': 'bytes',
+    },
+  });
+};
 self.addEventListener('fetch', (e) => {
   const q = e.request,
     url = new URL(q.url),
@@ -66,5 +84,11 @@ self.addEventListener('fetch', (e) => {
   const path = decodeURIComponent(url.origin + url.pathname).slice(scope.length);
   if (MEDIA[path]) return e.respondWith(sound(q, path));
   // 人物や街の素材は、ゲームの側が端末に入れている（src/save/stock.ts）
-  if (SHELL.includes(path)) e.respondWith(caches.open(NOW).then(async (c) => (await c.match(path)) ?? fetch(q)));
+  if (SHELL.includes(path))
+    e.respondWith(
+      caches.open(NOW).then(async (c) => {
+        const r = await c.match(path);
+        return r ? slice(q, r) : fetch(q);
+      }),
+    );
 });

@@ -33,10 +33,7 @@
         align-items: center;
         justify-content: flex-end;
         padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 9vh);
-        background:
-          linear-gradient(#060b1400 40%, #060b148c 72%, #060b14f0),
-          url('/title/cover.webp') 50% 50% / cover,
-          #060b14;
+        background: linear-gradient(#060b1400 40%, #060b148c 72%, #060b14f0);
         color: #e8f4fb;
         font:
           300 14px 'Helvetica Neue',
@@ -45,6 +42,13 @@
         letter-spacing: 0.36em;
         text-indent: 0.36em;
         text-shadow: 0 1px 4px #060b14;
+      }
+      /* 映像が流れ始めるまでは、読み込みの数字を出さない */
+      #boot > :not(img) {
+        transition: opacity 0.5s;
+      }
+      #boot.wait > :not(img) {
+        opacity: 0;
       }
       /* 数字の幅をそろえ、進んでも左右に揺れないようにする */
       #boot b {
@@ -64,8 +68,23 @@
     </style>
   </head>
   <body>
-    <div id="app"></div>
-    <div id="boot">
+    <!-- 題名の映像。本体より先に読んで流し始め、読み込み中から題名まで途切れさせない（src/ui/film.ts） -->
+    <div id="app">
+      <div id="film">
+        <video
+          src="/title/night.mp4"
+          muted
+          playsinline
+          loop
+          autoplay
+          preload="auto"
+          disablepictureinpicture
+          disableremoteplayback
+          tabindex="-1"
+        ></video>
+      </div>
+    </div>
+    <div id="boot" class="wait">
       <img src="/title/logo.webp" alt="RASPLATA（ラスプラータ）" />
       <div style="width: 260px; height: 3px; background: #ffffff30; overflow: hidden">
         <i style="display: block; height: 100%; background: #e8f4fb; transform: scaleX(0); transform-origin: left"></i>

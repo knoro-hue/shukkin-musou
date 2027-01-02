@@ -30,7 +30,7 @@ export const TEXT = {
   ] as [string, string][],
   /** 素材の出典。CREDITS.md と内容をそろえる */
   credits: [
-    ['題名の映像', '主人公の3Dモデルを使ったゲーム画面に、ぼかしと光を重ねて作成'],
+    ['題名の映像', '主人公の3Dモデルで専用に振り付けて撮り、動きのぶれと光を重ねて作成'],
     [
       '街',
       '国土交通省 Project PLATEAU の3D都市モデル（東京都千代田区 2025年度）を加工して作成<br>https://www.mlit.go.jp/plateau/',

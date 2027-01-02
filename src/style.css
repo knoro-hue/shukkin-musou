@@ -66,6 +66,10 @@ html.own body {
 }
 #app {
   position: absolute;
+  /* 大きさは ui/screen.ts が決める。それまでは画面の中央に、縦長で置く */
+  width: min(100vw, 60vh);
+  height: 100%;
+  left: calc(50vw - min(50vw, 30vh));
   transform-origin: 0 0;
   overflow: hidden;
   background: var(--void);
@@ -78,6 +82,12 @@ html.own body {
   --sb: env(safe-area-inset-bottom, 0px);
   --sl: env(safe-area-inset-left, 0px);
   --sr: env(safe-area-inset-right, 0px);
+}
+@media (pointer: coarse) {
+  #app {
+    width: 100vw;
+    left: 0;
+  }
 }
 /* 横へ倒した端末では、中身を反対へ回して縦のまま見せる。切り欠きの位置も入れ替わる */
 #app.cw {
@@ -2049,7 +2059,7 @@ button {
 .sheet.front:not(.dim):not(.dark):not(.pick):not(.hub) {
   background: linear-gradient(#060b1459, #060b1400 30%, #060b1480 62%, #060b14e6 94%);
 }
-/* 起動画面と題名の後ろで流す、ぼかした夜の映像 */
+/* 起動画面と題名の後ろで流す、夜の映像 */
 #film {
   position: absolute;
   inset: 0;
@@ -2065,7 +2075,7 @@ button {
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 1.4s;
+  transition: opacity 0.5s;
 }
 #film.on video {
   opacity: 1;

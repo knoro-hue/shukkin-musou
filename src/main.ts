@@ -1,5 +1,6 @@
 import './style.css';
 import { loadKit } from './save/fetchkit';
+import { rolling } from './ui/film';
 
 const root = document.getElementById('app')!;
 
@@ -46,6 +47,10 @@ try {
       goal = Math.max(goal, Math.min(1, k));
       if (text) text.textContent = what ? `${what} LOADING` : 'READY';
     };
+  // 映像だけを先に読んで流し、そのあとで本体を読み込む
+  await rolling();
+  boot?.classList.remove('wait');
+  was = performance.now();
   requestAnimationFrame(chase);
   show(0.02, 'DATA');
   // 本体は素材を使いながら組み立つので、素材がそろってから読み込む
